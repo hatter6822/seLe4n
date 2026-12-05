@@ -20,6 +20,19 @@ a pool outlived its last capability and its untyped could never be reset
   acknowledged round for each bound ASID (`asidPoolReleaseRounds`,
   `asidPoolDeleteRounds`), as a root's delete posts one for its ASID. No root
   is written: a root the pool bound keeps its ASID and is stale.
+- **The compiled forms hold no pool across a write.** The pool is passed on
+  only as its slot word (`asidPoolSlotOf`, out of line), and each step reads
+  its entry from the state it is handed (`asidPoolEntryAt`). The release is
+  `asidPoolReleasedAt` (`asidPoolInvalidationsAt`), equal to the specification
+  by `asidPoolReleased_eq_at`. The tail is `retireRecordedTailImpl`, joined by
+  `@[csimp] retireRecordedTail_eq_impl`; it posts the pool's rounds
+  (`asidPoolDeleteRoundsAt`, `asidPoolReleaseRoundsAt`) before the retire,
+  over the state that still holds the pool. Rounds and retire commute
+  (`asidPoolDeleteRounds_retireCarvedObject`): the rounds read and write only
+  the TLB state (`asidReleaseRound_congr`, `asidPoolReleaseRounds_congr`), and
+  the release writes none of it (`asidPoolReleased_tlb_with`). This is seL4's
+  order too: `deleteASIDPool` flushes before it clears the slot. The
+  state-hold gate finds no new hold; its 1111 pinned entries are unchanged.
 - **Deleting the ASID-control capability does nothing to the table.** That
   capability names no object, so its delete retires nothing.
 - **The proofs.** Each delete path keeps the bundles and the projection:
@@ -79,7 +92,9 @@ address space.
 | `retireRecordedObject_preserves_tlbInvalidationConsistent_perCore` | A root's round | Plus a pool's rounds |
 | `Exerciser.rootTaskUntyped`, `Exerciser.rootTaskUntyped_below_rootServer`, `qemuVirtExerciserRootServer_layout`, `rpi5ExerciserMeasured_rootTaskUntyped_below_rootServer` | Less the pool untyped's top 16 KiB; the root task's untyped ends at the pool untyped's base (part 8) | The boot domain's whole part; it ends at the upper untyped's base (part 8's two layout rows reverted) |
 | `Exerciser.poolUntypedId`, `poolUntyped`, `poolUntypedBytes`, `poolUntypedSlot` | The exerciser's dedicated pool untyped | Removed |
-| `SystemState.poolTableSub`, `AsidPoolTable.clearSlot`, `poolAt?_clearSlot`, `poolAt?_of_clearSlot`, `asidPoolHeld`, `asidPoolEntryAsid`, `asidPoolInvalidations`, `withAsidPoolCleared`, `asidPoolReleased`, `asidPoolReleaseRounds`, `asidPoolDeleteRounds`, `retireRecordedTail`, `retireCarvedObject_asidLookup_of_pool`, `asidReleaseRound_entryOk`, `asidPoolReleaseRounds_preserves_tlbInvalidationConsistent_perCore`, `asidBindingsSub.of_poolTableSub`, `vspaceMapFromFrameCap_keeps_staleRoot` | — | Added |
+| `asidReleaseRound_scheduler`, `asidReleaseRound_machine`, `asidReleaseRound_cdt` | The round frames the scheduler, the machine and the CDT | Removed: `asidReleaseRound_eq_with` states that the round writes the TLB state alone, and the frame proofs read it |
+| `asidBindingsSub.of_poolsBindWithin` | From a kept pool table | Removed: `asidBindingsSub.of_poolTableSub` |
+| `SystemState.poolTableSub`, `AsidPoolTable.clearSlot`, `poolAt?_clearSlot`, `poolAt?_of_clearSlot`, `asidPoolHeld`, `asidPoolEntryAsid`, `asidPoolInvalidations`, `withAsidPoolCleared`, `asidPoolReleased`, `asidPoolReleaseRounds`, `asidPoolDeleteRounds`, `retireRecordedTail`, `retireCarvedObject_asidLookup_of_pool`, `asidReleaseRound_entryOk`, `asidPoolReleaseRounds_preserves_tlbInvalidationConsistent_perCore`, `asidBindingsSub.of_poolTableSub`, `vspaceMapFromFrameCap_keeps_staleRoot`, `asidPoolSlotOf`, `asidPoolEntryAt`, `asidPoolInvalidationsAt`, `asidPoolInvalidationsAt_eq`, `asidPoolReleasedAt`, `asidPoolReleased_eq_at`, `asidPoolInvalidations_tlb_with`, `asidPoolReleased_tlb_with`, `asidReleaseRound_congr`, `asidPoolReleaseRounds_congr`, `asidPoolDeleteRounds_congr`, `asidPoolDeleteRounds_retireCarvedObject`, `asidPoolReleaseRoundsAt`, `asidPoolReleaseRoundsAt_eq`, `asidPoolDeleteRoundsAt`, `asidPoolDeleteRounds_eq_at`, `retireRecordedTailImpl`, `retireRecordedTail_eq_impl` | — | Added |
 
 ## v0.37.113 — ASID pools, part 9: the pool capability names the pool object (WS-SX SX53.2)
 

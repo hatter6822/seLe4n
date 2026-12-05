@@ -207,6 +207,99 @@ theorem asidPoolReleased_poolAt? {st : SystemState} {id : SeLe4n.ObjId} {p : Asi
   · exact AsidPoolTable.poolAt?_of_clearSlot h
   · exact h
 
+/-- **A pool's slot, read out of line** as a word: the value a pool's release
+and its rounds take in place of the pool, so the pool itself is not live while
+the state is handed over. -/
+@[noinline] def asidPoolSlotOf (p : AsidPool) : Nat := p.slot
+
+/-- **Entry `n` of the pool at `id`, read from the state as its word**: `0`
+when `id` holds no pool or `n` is past the pool's last entry. -/
+@[inline] def asidPoolEntryAt (st : SystemState) (id : SeLe4n.ObjId) (n : Nat) : Nat :=
+  match st.asidPoolAt? id with
+  | some p => if h : n < asidPoolSize then p.entries[n] else 0
+  | none => 0
+
+/-- **`asidPoolInvalidations` as it runs**: each entry read from the state the
+step is handed (`asidPoolEntryAt`), so no pool read before the loop stays live
+while the ledger is written in place.  `asidPoolInvalidationsAt_eq` is the
+equality. -/
+def asidPoolInvalidationsAt (slot : Nat) (id : SeLe4n.ObjId) :
+    Nat → SystemState → SystemState
+  | 0, st => st
+  | n + 1, st =>
+    asidPoolInvalidationsAt slot id n
+      (if asidPoolEntryAt st id n = 0 ∨ asidPoolEntryAsid slot n = SeLe4n.ASID.invalid then st
+       else st.recordPhysicalWrite
+          (SeLe4n.Kernel.Architecture.PhysicalWrite.invalidateAsid (asidPoolEntryAsid slot n)))
+
+theorem asidPoolInvalidationsAt_eq {slot : Nat} {id : SeLe4n.ObjId} {p : AsidPool} :
+    ∀ (n : Nat) (st : SystemState), st.asidPoolAt? id = some p →
+      asidPoolInvalidationsAt slot id n st = asidPoolInvalidations slot p.entries n st
+  | 0, _, _ => rfl
+  | n + 1, st, hP => by
+    unfold asidPoolInvalidationsAt asidPoolInvalidations
+    by_cases hn : n < asidPoolSize
+    · simp only [asidPoolEntryAt, hP, dif_pos hn]
+      apply asidPoolInvalidationsAt_eq n
+      split
+      · exact hP
+      · exact hP
+    · simp only [asidPoolEntryAt, hP, dif_neg hn, true_or, if_true]
+      exact asidPoolInvalidationsAt_eq n st hP
+
+/-- **`asidPoolReleased` as it runs**: the pool's slot passed as a word and its
+entries read from the state (`asidPoolInvalidationsAt`), so no pool read
+before the release stays live while the state is written in place.
+`asidPoolReleased_eq_at` is the equality. -/
+def asidPoolReleasedAt (st : SystemState) (id : SeLe4n.ObjId) (slot : Nat) : SystemState :=
+  if st.asidPools.poolWord slot == asidEntryWord id then
+    withAsidPoolCleared (asidPoolInvalidationsAt slot id asidPoolSize st) slot
+  else st
+
+theorem asidPoolReleased_eq_at {st : SystemState} {id : SeLe4n.ObjId} {p : AsidPool}
+    (hP : st.asidPoolAt? id = some p) :
+    asidPoolReleased st id p = asidPoolReleasedAt st id p.slot := by
+  unfold asidPoolReleased asidPoolReleasedAt asidPoolHeld
+  rw [asidPoolInvalidationsAt_eq asidPoolSize st hP]
+
+/-- **The release reads no TLB state**: run over a state whose TLB, per-core
+views and shootdown state are replaced, it writes what it writes over the
+original and keeps the replacement. -/
+theorem asidPoolInvalidations_tlb_with (slot : Nat) (e : AsidPoolEntries) :
+    ∀ (n : Nat) (st : SystemState) t v sd,
+      asidPoolInvalidations slot e n { st with tlb := t, perCoreTlb := v, tlbShootdown := sd } =
+        { asidPoolInvalidations slot e n st with tlb := t, perCoreTlb := v, tlbShootdown := sd }
+  | 0, _, _, _, _ => rfl
+  | n + 1, st, t, v, sd => by
+    unfold asidPoolInvalidations
+    by_cases hn : n < asidPoolSize
+    · simp only [dif_pos hn]
+      by_cases he : e[n] = 0 ∨ asidPoolEntryAsid slot n = SeLe4n.ASID.invalid
+      · simp only [if_pos he]
+        exact asidPoolInvalidations_tlb_with slot e n st t v sd
+      · simp only [if_neg he]
+        rw [show ({ st with tlb := t, perCoreTlb := v, tlbShootdown := sd } : SystemState).recordPhysicalWrite
+            (SeLe4n.Kernel.Architecture.PhysicalWrite.invalidateAsid (asidPoolEntryAsid slot n)) =
+          { st.recordPhysicalWrite
+            (SeLe4n.Kernel.Architecture.PhysicalWrite.invalidateAsid (asidPoolEntryAsid slot n)) with
+              tlb := t, perCoreTlb := v, tlbShootdown := sd } from rfl]
+        exact asidPoolInvalidations_tlb_with slot e n _ t v sd
+    · simp only [dif_neg hn]
+      exact asidPoolInvalidations_tlb_with slot e n st t v sd
+
+theorem asidPoolReleased_tlb_with (st : SystemState) (id : SeLe4n.ObjId) (p : AsidPool)
+    (t v sd) :
+    asidPoolReleased { st with tlb := t, perCoreTlb := v, tlbShootdown := sd } id p =
+      { asidPoolReleased st id p with tlb := t, perCoreTlb := v, tlbShootdown := sd } := by
+  unfold asidPoolReleased
+  rw [show asidPoolHeld { st with tlb := t, perCoreTlb := v, tlbShootdown := sd } id p =
+    asidPoolHeld st id p from rfl]
+  split
+  · rw [asidPoolInvalidations_tlb_with]
+    generalize asidPoolInvalidations p.slot p.entries asidPoolSize st = X
+    rfl
+  · rfl
+
 /-- **Erase a carved object — a frame, an untyped, a VSpace root or a page table
 — from the object store**, with its index row, its index-set entry and its
 object-type metadata.  A no-op at a key holding anything else, so no other kind
@@ -362,7 +455,10 @@ VSpace root is erased from the object table out of line over the state it is
 handed (`withObjectErased`, whose bookkeeping writes are ghost), so the table is
 written in place and the state record reused; a
 VSpace root's ASID first leaves its pool object (`withAsidCleared`), and its
-invalidation is recorded after the erase (`withAsidReleased`).  WS-UC UC1: the root took the specification's body before,
+invalidation is recorded after the erase (`withAsidReleased`); an ASID pool's
+release takes its slot as a word and reads its entries from the state
+(`asidPoolReleasedAt`), so no pool read before it stays live while the state is
+written.  WS-UC UC1: the root took the specification's body before,
 whose every field read the one state, so each table it erased was shared and was
 copied whole (1810 heap cells per root deleted, at the exerciser's object count).
 `retireCarvedObject_eq_impl` is the equality. -/
@@ -379,7 +475,7 @@ def retireCarvedObjectImpl (st : SystemState) (id : SeLe4n.ObjId) : SystemState 
     | none => st
   | some .asidPool =>
     match st.asidPoolAt? id with
-    | some p => withObjectErased (asidPoolReleased st id p) id
+    | some p => withObjectErased (asidPoolReleasedAt st id (asidPoolSlotOf p)) id
     | none => st
   | _ => st
 
@@ -506,7 +602,8 @@ theorem retireCarvedObject_of_root {st : SystemState} {id : SeLe4n.ObjId}
     | asidPool q =>
       have hP : st.asidPoolAt? id = some q := by unfold SystemState.asidPoolAt?; rw [hO]
       simp only [hP]
-      exact retireCarvedObject_of_pool hP
+      rw [retireCarvedObject_of_pool hP, asidPoolReleased_eq_at hP]
+      rfl
     | _ =>
       rw [retireCarvedObject_of_noPool (by unfold SystemState.asidPoolAt?; rw [hO])]
       rw [if_neg (by rw [hG]; simp)]
@@ -1017,30 +1114,120 @@ theorem asidPoolDeleteRounds_eq_with (ec : SeLe4n.Kernel.Concurrency.CoreId) (he
   · exact asidPoolReleaseRounds_eq_with ec _ _ _ st
   · exact ⟨st.tlb, st.perCoreTlb, st.tlbShootdown, rfl⟩
 
-@[simp] theorem asidPoolDeleteRounds_objects (ec : SeLe4n.Kernel.Concurrency.CoreId)
-    (held : Bool) (p : AsidPool) (st : SystemState) :
-    (asidPoolDeleteRounds ec held p st).objects = st.objects := by
-  obtain ⟨_, _, _, h⟩ := asidPoolDeleteRounds_eq_with ec held p st; rw [h]
+/-- **The round reads no state but the TLB's**: run over a state whose scalar
+TLB, per-core views and shootdown state equal another's, it writes there what
+it writes over the other. -/
+theorem asidReleaseRound_congr (ec : SeLe4n.Kernel.Concurrency.CoreId) (a : SeLe4n.ASID)
+    {u s : SystemState} (h1 : u.tlb = s.tlb) (h2 : u.perCoreTlb = s.perCoreTlb)
+    (h3 : u.tlbShootdown = s.tlbShootdown) :
+    asidReleaseRound ec a u =
+      { u with tlb := (asidReleaseRound ec a s).tlb,
+               perCoreTlb := (asidReleaseRound ec a s).perCoreTlb,
+               tlbShootdown := (asidReleaseRound ec a s).tlbShootdown } := by
+  unfold asidReleaseRound
+  split
+  · rw [← h1, ← h2, ← h3]
+  · simp only [Architecture.tlbShootdownBroadcastCoalescing, Architecture.tlbInvalidateOnCore,
+      Architecture.setTlbOnCore, Architecture.tlbOnCore, h1, h2, h3]
 
-@[simp] theorem asidPoolDeleteRounds_scheduler (ec : SeLe4n.Kernel.Concurrency.CoreId)
-    (held : Bool) (p : AsidPool) (st : SystemState) :
-    (asidPoolDeleteRounds ec held p st).scheduler = st.scheduler := by
-  obtain ⟨_, _, _, h⟩ := asidPoolDeleteRounds_eq_with ec held p st; rw [h]
+theorem asidPoolReleaseRounds_congr (ec : SeLe4n.Kernel.Concurrency.CoreId) (slot : Nat)
+    (e : AsidPoolEntries) :
+    ∀ (n : Nat) {u s : SystemState}, u.tlb = s.tlb → u.perCoreTlb = s.perCoreTlb →
+      u.tlbShootdown = s.tlbShootdown →
+      asidPoolReleaseRounds ec slot e n u =
+        { u with tlb := (asidPoolReleaseRounds ec slot e n s).tlb,
+                 perCoreTlb := (asidPoolReleaseRounds ec slot e n s).perCoreTlb,
+                 tlbShootdown := (asidPoolReleaseRounds ec slot e n s).tlbShootdown }
+  | 0, u, s, h1, h2, h3 => by
+    simp only [asidPoolReleaseRounds]
+    rw [← h1, ← h2, ← h3]
+  | n + 1, u, s, h1, h2, h3 => by
+    unfold asidPoolReleaseRounds
+    by_cases hn : n < asidPoolSize
+    · simp only [dif_pos hn]
+      by_cases he : e[n] = 0
+      · simp only [if_pos he]
+        exact asidPoolReleaseRounds_congr ec slot e n h1 h2 h3
+      · simp only [if_neg he]
+        rw [asidReleaseRound_congr ec _ h1 h2 h3]
+        exact asidPoolReleaseRounds_congr ec slot e n rfl rfl rfl
+    · simp only [dif_neg hn]
+      exact asidPoolReleaseRounds_congr ec slot e n h1 h2 h3
 
-@[simp] theorem asidPoolDeleteRounds_machine (ec : SeLe4n.Kernel.Concurrency.CoreId)
-    (held : Bool) (p : AsidPool) (st : SystemState) :
-    (asidPoolDeleteRounds ec held p st).machine = st.machine := by
-  obtain ⟨_, _, _, h⟩ := asidPoolDeleteRounds_eq_with ec held p st; rw [h]
+theorem asidPoolDeleteRounds_congr (ec : SeLe4n.Kernel.Concurrency.CoreId) (held : Bool)
+    (p : AsidPool) {u s : SystemState} (h1 : u.tlb = s.tlb) (h2 : u.perCoreTlb = s.perCoreTlb)
+    (h3 : u.tlbShootdown = s.tlbShootdown) :
+    asidPoolDeleteRounds ec held p u =
+      { u with tlb := (asidPoolDeleteRounds ec held p s).tlb,
+               perCoreTlb := (asidPoolDeleteRounds ec held p s).perCoreTlb,
+               tlbShootdown := (asidPoolDeleteRounds ec held p s).tlbShootdown } := by
+  unfold asidPoolDeleteRounds
+  split
+  · exact asidPoolReleaseRounds_congr ec _ _ _ h1 h2 h3
+  · rw [← h1, ← h2, ← h3]
 
-@[simp] theorem asidPoolDeleteRounds_cdt (ec : SeLe4n.Kernel.Concurrency.CoreId)
-    (held : Bool) (p : AsidPool) (st : SystemState) :
-    (asidPoolDeleteRounds ec held p st).cdt = st.cdt := by
-  obtain ⟨_, _, _, h⟩ := asidPoolDeleteRounds_eq_with ec held p st; rw [h]
+/-- **A pool's rounds and its retire commute**: the rounds write the TLB state
+alone and read nothing else, and the retire writes no TLB state. -/
+theorem asidPoolDeleteRounds_retireCarvedObject (ec : SeLe4n.Kernel.Concurrency.CoreId)
+    (held : Bool) {st : SystemState} {x : SeLe4n.ObjId} {p : AsidPool}
+    (hP : st.asidPoolAt? x = some p) :
+    asidPoolDeleteRounds ec held p (retireCarvedObject st x) =
+      retireCarvedObject (asidPoolDeleteRounds ec held p st) x := by
+  obtain ⟨t, v, sd, hR⟩ := asidPoolDeleteRounds_eq_with ec held p st
+  obtain ⟨l, d, hRel⟩ := asidPoolReleased_eq st x p
+  have hF : (retireCarvedObject st x).tlb = st.tlb ∧
+      (retireCarvedObject st x).perCoreTlb = st.perCoreTlb ∧
+      (retireCarvedObject st x).tlbShootdown = st.tlbShootdown := by
+    rw [retireCarvedObject_of_pool hP, hRel]; exact ⟨rfl, rfl, rfl⟩
+  rw [asidPoolDeleteRounds_congr ec held p hF.1 hF.2.1 hF.2.2, hR,
+    retireCarvedObject_of_pool hP,
+    retireCarvedObject_of_pool (show ({ st with tlb := t, perCoreTlb := v, tlbShootdown := sd } :
+      SystemState).asidPoolAt? x = some p from hP),
+    asidPoolReleased_tlb_with st x p t v sd, hRel]
+  rfl
 
-@[simp] theorem asidPoolDeleteRounds_asidPools (ec : SeLe4n.Kernel.Concurrency.CoreId)
-    (held : Bool) (p : AsidPool) (st : SystemState) :
-    (asidPoolDeleteRounds ec held p st).asidPools = st.asidPools := by
-  obtain ⟨_, _, _, h⟩ := asidPoolDeleteRounds_eq_with ec held p st; rw [h]
+/-- **`asidPoolReleaseRounds` as it runs**: each entry read from the state the
+step is handed (`asidPoolEntryAt`; a round writes no object), so no pool read
+before the loop stays live while the rounds write the state in place.
+`asidPoolReleaseRoundsAt_eq` is the equality. -/
+def asidPoolReleaseRoundsAt (executingCore : SeLe4n.Kernel.Concurrency.CoreId) (slot : Nat)
+    (id : SeLe4n.ObjId) : Nat → SystemState → SystemState
+  | 0, st => st
+  | n + 1, st =>
+    asidPoolReleaseRoundsAt executingCore slot id n
+      (if asidPoolEntryAt st id n = 0 then st
+       else asidReleaseRound executingCore (asidPoolEntryAsid slot n) st)
+
+theorem asidPoolReleaseRoundsAt_eq (ec : SeLe4n.Kernel.Concurrency.CoreId) {slot : Nat}
+    {id : SeLe4n.ObjId} {p : AsidPool} :
+    ∀ (n : Nat) (st : SystemState), st.asidPoolAt? id = some p →
+      asidPoolReleaseRoundsAt ec slot id n st = asidPoolReleaseRounds ec slot p.entries n st
+  | 0, _, _ => rfl
+  | n + 1, st, hP => by
+    unfold asidPoolReleaseRoundsAt asidPoolReleaseRounds
+    by_cases hn : n < asidPoolSize
+    · simp only [asidPoolEntryAt, hP, dif_pos hn]
+      apply asidPoolReleaseRoundsAt_eq ec n
+      split
+      · exact hP
+      · unfold SystemState.asidPoolAt? at hP ⊢
+        rw [asidReleaseRound_objects]; exact hP
+    · simp only [asidPoolEntryAt, hP, dif_neg hn, if_true]
+      exact asidPoolReleaseRoundsAt_eq ec n st hP
+
+/-- **`asidPoolDeleteRounds` as it runs**: the pool's slot passed as a word, the
+held check read in place, and the entries read from the state. -/
+@[inline] def asidPoolDeleteRoundsAt (executingCore : SeLe4n.Kernel.Concurrency.CoreId)
+    (id : SeLe4n.ObjId) (slot : Nat) (st : SystemState) : SystemState :=
+  if st.asidPools.poolWord slot == asidEntryWord id then
+    asidPoolReleaseRoundsAt executingCore slot id asidPoolSize st
+  else st
+
+theorem asidPoolDeleteRounds_eq_at (ec : SeLe4n.Kernel.Concurrency.CoreId) {st : SystemState}
+    {id : SeLe4n.ObjId} {p : AsidPool} (hP : st.asidPoolAt? id = some p) :
+    asidPoolDeleteRounds ec (asidPoolHeld st id p) p st = asidPoolDeleteRoundsAt ec id p.slot st := by
+  unfold asidPoolDeleteRounds asidPoolDeleteRoundsAt asidPoolHeld
+  rw [asidPoolReleaseRoundsAt_eq ec asidPoolSize st hP]
 
 /-- **The retire after a recorded object leaves its recorder** (`x`, the state
 `st` the unrecord leaves): a root's erase with its ASID's acknowledged round, a
@@ -1055,6 +1242,32 @@ def retireRecordedTail (executingCore : SeLe4n.Kernel.Concurrency.CoreId) (x : S
     match st.asidPoolAt? x with
     | some p => asidPoolDeleteRounds executingCore (asidPoolHeld st x p) p (retireCarvedObject st x)
     | none => retireCarvedObject st x
+
+/-- **`retireRecordedTail` as it runs**: a pool's rounds posted before its
+retire, over the state with the pool still in it (`asidPoolDeleteRoundsAt`,
+its entries read in place), so no pool read before the retire stays live while
+the state is written in place; the two commute
+(`asidPoolDeleteRounds_retireCarvedObject`).  `retireRecordedTail_eq_impl` is
+the equality. -/
+def retireRecordedTailImpl (executingCore : SeLe4n.Kernel.Concurrency.CoreId)
+    (x : SeLe4n.ObjId) (st : SystemState) : SystemState :=
+  match st.getVSpaceRoot? x with
+  | some root => asidReleaseRound executingCore (releasedAsid st x root) (retireCarvedObject st x)
+  | none =>
+    match st.asidPoolAt? x with
+    | some p => retireCarvedObject (asidPoolDeleteRoundsAt executingCore x (asidPoolSlotOf p) st) x
+    | none => retireCarvedObject st x
+
+@[csimp] theorem retireRecordedTail_eq_impl : @retireRecordedTail = @retireRecordedTailImpl := by
+  funext ec x st
+  unfold retireRecordedTail retireRecordedTailImpl
+  split
+  · rfl
+  · split
+    · rename_i p hP
+      rw [show asidPoolSlotOf p = p.slot from rfl, ← asidPoolDeleteRounds_eq_at ec hP,
+        asidPoolDeleteRounds_retireCarvedObject ec _ hP]
+    · rfl
 
 /-- **The object kinds the erase of a carved object can touch**: an absent key,
 a frame, an untyped, an address-space root, a page table, or (WS-SX SX53.2

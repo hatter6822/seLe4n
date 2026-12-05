@@ -242,13 +242,6 @@ theorem asidBindingsSub.of_objects_eq {st st' : SystemState}
     asidBindingsSub st st' :=
   .of_pools_eq hA (SystemState.asidPoolView_of_objects_eq hA hO)
 
-/-- A step that keeps the pool table and binds within every pool binds what
-it bound. -/
-theorem asidBindingsSub.of_poolsBindWithin {st st' : SystemState}
-    (hA : st'.asidPools = st.asidPools) (h : SystemState.poolsBindWithin st st') :
-    asidBindingsSub st st' :=
-  fun _ _ hL => ⟨SystemState.asidLookup_of_poolsBindWithin hA h hL, by rw [hA]⟩
-
 /-- WS-SX SX53.2 part 10: a step whose table slots only lose their pools (a
 pool's delete) and which binds within every pool binds what it bound: a slot
 a binding reads after it named the same pool object before. -/

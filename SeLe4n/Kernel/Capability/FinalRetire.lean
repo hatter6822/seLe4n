@@ -1567,10 +1567,6 @@ theorem retireCarvedObject_scheduler_machine_cdt (st : SystemState) (id : SeLe4n
     rw [h]; exact ⟨rfl, rfl, rfl⟩
   | none => rw [retireCarvedObject_of_noPool hP]; split <;> exact ⟨rfl, rfl, rfl⟩
 
-theorem asidReleaseRound_cdt (ec : Concurrency.CoreId) (a : SeLe4n.ASID) (s : SystemState) :
-    (asidReleaseRound ec a s).cdt = s.cdt := by
-  obtain ⟨_, _, _, hR⟩ := asidReleaseRound_eq_with ec a s; rw [hR]
-
 /-- WS-SX SX43 (review): **the round keeps every core's cached translations
 admissible** (`tlbInvalidationConsistent_perCore`) when every cached entry of
 another ASID is consistent beforehand.  The released ASID's own entries leave
