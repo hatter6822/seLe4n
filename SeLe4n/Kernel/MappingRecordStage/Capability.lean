@@ -372,8 +372,7 @@ theorem pageTableUnmap_objects_invExt {tableId : SeLe4n.ObjId} {st st' : SystemS
             rw [hS1] at h
             have hI1 := storeObject_preserves_objects_invExt _ _ _ _ hI hS1
             exact storeObject_preserves_objects_invExt _ _ _ _
-              (by rw [Architecture.tlbInvalidateAsidBroadcast_objects,
-                Architecture.recordPhysicalWrites_objects]; exact hI1) h
+              (by rw [Architecture.performDetachWrites_objects]; exact hI1) h
         · exact storeObject_preserves_objects_invExt _ _ _ _ hI h
 
 theorem pageTableMap_mappingStage {tableId rootId : SeLe4n.ObjId} {vaddr : SeLe4n.VAddr}
@@ -459,19 +458,20 @@ theorem pageTableUnmap_mappingStage {tableId : SeLe4n.ObjId} {st st' : SystemSta
             have hR1 : st1.objects[inst.root]? = some (.vspaceRoot root) := by
               rw [storeObject_objects_ne _ _ _ _ _ hNe hObjInv hS1]; exact hRo
             have hKK := hW.2.2.2.2.2.2.2.2 inst.root root hRo
+            dsimp only at h
             refine (hTab hS1).trans ((MappingStage.of_objects_eq (st := st1)
-              (st' := Architecture.tlbInvalidateAsidBroadcast (Architecture.recordPhysicalWrites st1
-                (Architecture.detachWrites st1 root inst tableId)) root.asid)
-              (by rw [Architecture.tlbInvalidateAsidBroadcast_objects,
-                Architecture.recordPhysicalWrites_objects])
-              ((Architecture.tlbInvalidateAsidBroadcast_ghostsKept _ _).trans
-                (by ghosts_kept))).trans ?_)
+              (st' := Architecture.performDetachWrites st1 root inst tableId)
+              (by rw [Architecture.performDetachWrites_objects])
+              (by
+                unfold Architecture.performDetachWrites
+                split
+                · exact (Architecture.tlbInvalidateAsidBroadcast_ghostsKept _ _).trans
+                    (by ghosts_kept)
+                · ghosts_kept)).trans ?_)
             intro hI1
-            have hR1' : (Architecture.tlbInvalidateAsidBroadcast (Architecture.recordPhysicalWrites st1
-                (Architecture.detachWrites st1 root inst tableId)) root.asid).objects[inst.root]? =
+            have hR1' : (Architecture.performDetachWrites st1 root inst tableId).objects[inst.root]? =
                 some (.vspaceRoot root) := by
-              rw [Architecture.tlbInvalidateAsidBroadcast_objects,
-                Architecture.recordPhysicalWrites_objects]; exact hR1
+              rw [Architecture.performDetachWrites_objects]; exact hR1
             exact ⟨storeObject_preserves_objects_invExt _ _ _ _ hI1 h,
               fun hL => liveMappingsRecorded_of_rootShrinkStore hR1'
                 (storeObject_objects_eq _ _ _ _ hI1 h)

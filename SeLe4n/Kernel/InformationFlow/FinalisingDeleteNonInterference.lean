@@ -356,6 +356,8 @@ theorem cspaceDeleteSlotTeardown_preserves_projection {ec : CoreId} {addr : CSpa
     obtain ⟨o, ho, hpo⟩ := List.mem_flatMap.mp hp
     split at hpo
     · next root hRoot =>
+      split at hpo
+      case isFalse => cases hpo
       have hA := asid_of_mem_pageTableMappingsBeneath hpo
       have hR1 := resolveAsidRoot_of_root hW1
         ((SystemState.getVSpaceRoot?_eq_some_iff _ _ _).mp hRoot)

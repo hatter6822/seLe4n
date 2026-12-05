@@ -102,8 +102,10 @@ theorem performDetachWrites_preserves_projection (st : SystemState) (root : VSpa
     projectState ctx observer (Architecture.performDetachWrites st root inst table) =
       projectState ctx observer st := by
   unfold Architecture.performDetachWrites
-  rw [Architecture.tlbInvalidateAsidBroadcast_eq_with]
-  rfl
+  split
+  · rw [Architecture.tlbInvalidateAsidBroadcast_eq_with]
+    rfl
+  · rfl
 
 /-- **`.pageTableUnmap` is invisible** when the table is hidden and so is the
 address space its record says it is installed in: the unmap clears the
@@ -144,8 +146,7 @@ theorem pageTableUnmap_preserves_projection {st st' : SystemState} {tableId : Se
               hObjInv hS1
             have hInv1 := storeObject_preserves_objects_invExt' st _ _ _ hObjInv hS1
             have hInvD : (Architecture.performDetachWrites st1 root inst tableId).objects.invExt := by
-              unfold Architecture.performDetachWrites
-              rw [Architecture.tlbInvalidateAsidBroadcast_objects]
+              rw [Architecture.performDetachWrites_objects]
               exact hInv1
             rw [storeObject_preserves_projection ctx observer _ st' inst.root _
               (hRootHigh table inst hT hI) hInvD hStep,

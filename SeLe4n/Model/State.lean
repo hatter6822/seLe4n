@@ -2679,6 +2679,22 @@ theorem SystemState.asidLookup_of_asidHolds {st : SystemState} {a : SeLe4n.ASID}
   unfold SystemState.asidLookup
   rw [AsidPoolTable.lookup_eq_entryWord, eq_of_beq h, asidEntryRoot?_word]
 
+/-- **A bound ASID holds its root**: the lookup's answer read back as the
+entry's word. -/
+theorem SystemState.asidHolds_of_asidLookup {st : SystemState} {a : SeLe4n.ASID} {oid : SeLe4n.ObjId}
+    (h : st.asidLookup a = some oid) : st.asidHolds a oid = true := by
+  unfold SystemState.asidLookup at h
+  unfold SystemState.asidHolds
+  rw [AsidPoolTable.lookup_eq_entryWord] at h
+  unfold asidEntryRoot? at h
+  split at h
+  · cases h
+  · next hW =>
+    cases h
+    unfold asidEntryWord
+    simp only [SeLe4n.ObjId.toNat_ofNat, beq_iff_eq]
+    omega
+
 /-- **Two states with one pool table bind alike.** -/
 theorem SystemState.asidLookup_congr {st st' : SystemState} (h : st'.asidPools = st.asidPools) :
     st'.asidLookup = st.asidLookup := by

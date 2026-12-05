@@ -5396,10 +5396,14 @@ theorem retireFinalObject_preserves_projection (ctx : LabelingContext) (observer
     · subst ht; rw [retireFinalObject_zero]
     rcases retireFinalObject_asidPools_cases ec target recorder st hObjInv with e | ⟨root, hR, e⟩
     · exact projectAsidPools_eq_of_asidPools_eq ctx observer e
-    · by_cases hV : root.asid = SeLe4n.ASID.invalid
+    · rcases releasedAsid_cases st (SeLe4n.ObjId.ofNat (target - 1)) root with hRel | hRel <;>
+        rw [hRel] at e
+      · by_cases hV : root.asid = SeLe4n.ASID.invalid
+        · refine projectAsidPools_eq_of_asidPools_eq ctx observer ?_
+          rw [e, hV]; unfold AsidPoolTable.unbind AsidPoolTable.writeEntry; simp
+        · exact projectAsidPools_writeEntry_hidden ctx observer (hAsid ht root hR hV) e
       · refine projectAsidPools_eq_of_asidPools_eq ctx observer ?_
-        rw [e, hV]; unfold AsidPoolTable.unbind AsidPoolTable.writeEntry; simp
-      · exact projectAsidPools_writeEntry_hidden ctx observer (hAsid ht root hR hV) e
+        rw [e]; unfold AsidPoolTable.unbind AsidPoolTable.writeEntry; simp
   generalize retireFinalObject ec target recorder st = s at hS hM hIrq hIdx hO hF hA
   have hPO : projectObjects ctx observer s = projectObjects ctx observer st := by
     funext o

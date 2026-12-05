@@ -185,12 +185,9 @@ theorem performDetachWrites (st : SystemState) (root : VSpaceRoot)
     (inst : PageTableInstall) (table : SeLe4n.ObjId) :
     RecordsStage st (Architecture.performDetachWrites st root inst table) := fun h =>
   (RecordsFrame.of_objects_eq (KernelRecords.objects_invExt h)
-    (by rw [Architecture.performDetachWrites, Architecture.tlbInvalidateAsidBroadcast_objects,
-      Architecture.recordPhysicalWrites_objects])
-    (by rw [Architecture.performDetachWrites, Architecture.tlbInvalidateAsidBroadcast_asidPools,
-      Architecture.recordPhysicalWrites_asidPools])
-    (by rw [Architecture.performDetachWrites, Architecture.tlbInvalidateAsidBroadcast_machine,
-      Architecture.recordPhysicalWrites_machine])).preserves h
+    (by rw [Architecture.performDetachWrites_objects])
+    (by rw [Architecture.performDetachWrites_asidPools])
+    (by rw [Architecture.performDetachWrites_machine])).preserves h
 
 end RecordsStage
 
@@ -301,8 +298,7 @@ theorem pageTableUnmap {tableId : SeLe4n.ObjId} {st st' : SystemState}
             have hWF := hK.1.2.2.2.2.2.2.2.2 inst.root root hRo
             have hR2 : (Architecture.performDetachWrites st1 root inst tableId).objects[inst.root]? =
                 some (.vspaceRoot root) := by
-              rw [Architecture.performDetachWrites, Architecture.tlbInvalidateAsidBroadcast_objects,
-                Architecture.recordPhysicalWrites_objects]; exact hR1
+              rw [Architecture.performDetachWrites_objects]; exact hR1
             exact storeRoot (hS := h) (r := root) hR2 (by rfl)
               (fun _ _ h => Architecture.withoutSubtree_mappings_sub hWF.1 h)
               Architecture.withoutSubtree_invExtK

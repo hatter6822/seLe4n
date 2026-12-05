@@ -4932,15 +4932,17 @@ theorem pageTableUnmap_preserves_ipcInvariantFull (tableId : SeLe4n.ObjId)
               intro hEq; rw [hEq, hT'] at hR'; cases hR'
             have hR1 : st1.objects[inst.root]? = some (.vspaceRoot root) := by
               rw [storeObject_objects_ne _ _ _ _ _ hNe hObjInv hS1]; exact hR'
+            dsimp only at hStep
             exact storeObject_inertNonCNode_preserves_ipcInvariantFull
-              (Architecture.tlbInvalidateAsidBroadcast (Architecture.recordPhysicalWrites st1 _)
-                root.asid) st' inst.root _
-              (by rw [Architecture.tlbInvalidateAsidBroadcast_objects,
-                Architecture.recordPhysicalWrites_objects]; exact hObjInv1)
-              (ipcInvariantFull_tlbInvalidateAsidBroadcast
-                (ipcInvariantFull_recordPhysicalWrites hInv1))
-              (Or.inr (by simp only [Architecture.tlbInvalidateAsidBroadcast_objects,
-                Architecture.recordPhysicalWrites_objects, hR1]; trivial))
+              (Architecture.performDetachWrites st1 root inst tableId) st' inst.root _
+              (by rw [Architecture.performDetachWrites_objects]; exact hObjInv1)
+              (by
+                unfold Architecture.performDetachWrites
+                split
+                · exact ipcInvariantFull_tlbInvalidateAsidBroadcast
+                    (ipcInvariantFull_recordPhysicalWrites hInv1)
+                · exact ipcInvariantFull_recordPhysicalWrites hInv1)
+              (Or.inr (by simp only [Architecture.performDetachWrites_objects, hR1]; trivial))
               (by trivial) (fun _ h => KernelObject.noConfusion h) hStep
         · exact storeObject_inertNonCNode_preserves_ipcInvariantFull st st' tableId _
             hObjInv hInv (Or.inr (by rw [hT']; trivial)) (by trivial)

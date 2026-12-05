@@ -262,12 +262,19 @@ theorem mem_pageTablesOrphaned_live {named : List SeLe4n.ObjId} {st : SystemStat
       · exact hAcc o ho
 
 /-- **The pages that stop translating when the orphaned tables leave their
-walks** — every mapping whose walk passes through one, read off its root. -/
+walks** — every mapping whose walk passes through one, read off its root, while
+the root's ASID still names it (`rootAsidLive`, seL4's `findVSpaceForASID` in
+`unmapPageTable`).  The pages are unmapped through that ASID, so a root whose
+ASID pool was deleted gives none: the ASID is no longer its own, and may name
+another root by now. -/
 def orphanedTableMappings (st : SystemState) (orphans : List (SeLe4n.ObjId × PageTableInstall)) :
     List MappedPage :=
   orphans.flatMap fun o =>
     match st.getVSpaceRoot? o.2.root with
-    | some root => Architecture.pageTableMappingsBeneath root o.2
+    | some root =>
+      if Architecture.rootAsidLive st o.2.root root then
+        Architecture.pageTableMappingsBeneath root o.2
+      else []
     | none => []
 
 /-- **Take each orphaned table, and every table beneath it, out of its root** —
@@ -479,22 +486,26 @@ theorem pageTablesDetached_of_teardown (ec : Concurrency.CoreId) (st : SystemSta
           obtain ⟨R0, h0, hA0, hM0, -, -⟩ := (hS1.trans hSF) _ Rf hObjF
           have hGet0 : R0.mappings.get? v = some e := hM0 v e hGet
           have hK0 : R0.mappings.invExt := (hW.2.2.2.2.2.2.2.2 _ R0 h0).1.1
+          have hV0 : R0.asid ≠ SeLe4n.ASID.invalid := by
+            obtain ⟨R, hR, hc⟩ := hLiveO o ho
+            rw [(SystemState.getVSpaceRoot?_eq_some_iff st _ R0).mpr h0] at hR
+            cases hR
+            exact hW.2.2.2.1.assigned_of_table h0 (List.contains_iff_mem.mp hc)
+          have hRL0 : Architecture.rootAsidLive st o.2.root R0 = true :=
+            SystemState.asidHolds_of_asidLookup (hW.2.2.2.1.2.1 _ R0 h0 hV0)
           have hMem : ({ asid := R0.asid, vaddr := v, paddr := e.1 } : MappedPage) ∈
               pages ++ orphanedTableMappings st orphans := by
             refine List.mem_append_right _ ?_
             unfold orphanedTableMappings
             refine List.mem_flatMap.mpr ⟨o, ho, ?_⟩
             rw [(SystemState.getVSpaceRoot?_eq_some_iff st _ R0).mpr h0]
+            dsimp only
+            rw [if_pos hRL0]
             exact mem_pageTableMappingsBeneath R0 o.2 hK0 v e hGet0 hIdx
           have hDead := hCF _ hMem
           have hLive : mappedPageLive (unmapLivePagesState ec (pages ++ orphanedTableMappings st orphans)
               (detachPageTablesState orphans st))
               { asid := R0.asid, vaddr := v, paddr := e.1 } = true := by
-            have hV0 : R0.asid ≠ SeLe4n.ASID.invalid := by
-              obtain ⟨R, hR, hc⟩ := hLiveO o ho
-              rw [(SystemState.getVSpaceRoot?_eq_some_iff st _ R0).mpr h0] at hR
-              cases hR
-              exact hW.2.2.2.1.assigned_of_table h0 (List.contains_iff_mem.mp hc)
             unfold mappedPageLive
             rw [← hA0, resolveAsidRoot_of_root hWF hObjF (by rw [hA0]; exact hV0)]
             have hL : Rf.lookup v = some e := hGet
@@ -1624,7 +1635,9 @@ detached root over its writes (`detachTableAt_eq`). -/
     let fuel := root.tables.length
     let st1 := recordDetachSlotStore st root dl di table
     let st2 := recordRemovedZeroPages dl di table st1 root.tables
-    let st3 := st2.recordPhysicalWrite (.invalidateAsid root.asid)
+    let st3 := if Architecture.rootAsidLive st rootId root then
+        st2.recordPhysicalWrite (.invalidateAsid root.asid)
+      else st2
     handRootSpareCells (st3.storeVSpaceRootWith rootId (rootWithoutTablesBeneathCell dl di table))
       rootId fuel
   | none => st
@@ -1649,7 +1662,9 @@ theorem detachTableAt_eq (inst : PageTableInstall) (table : SeLe4n.ObjId) (st : 
   rw [recordDetachSlotStore_eq, recordRemovedZeroPages_eq, rootWithoutTablesBeneathCell_eq]
   unfold Architecture.detachWrites
   rw [Architecture.recordPhysicalWrites_append, Architecture.recordPhysicalWrites_append]
-  rfl
+  split
+  · rfl
+  · rw [Architecture.recordPhysicalWrites_nil]; rfl
 
 /-- A root none of whose mappings has its level-`inst.level` index at
 `inst.index` (`mappingsIndexedFrom`) has none beneath the install. -/
@@ -1729,7 +1744,7 @@ theorem finaliseInstalledTableCells_eq (ec : Concurrency.CoreId) (tableId : SeLe
             List.append_nil, detachPageTablesState]
           rw [show st.getVSpaceRoot? inst.root = some root from hR]
           dsimp only
-          rw [pageTableMappingsBeneath_nil root inst hMap]
+          rw [pageTableMappingsBeneath_nil root inst hMap, ite_self]
           exact detachTableAt_eq inst tableId st root hR
         · rfl
 
