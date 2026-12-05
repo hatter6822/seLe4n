@@ -458,10 +458,13 @@ theorem syscallDispatchFromAbi_queueLabelsStage {ctx : LabelingContext} {e : Cor
       · cases h
         exact FSt.trans (QueueLabelsStage.of_objects_eq
           ((Platform.FFI.recordSyscallRefusal_objects_eq _ _ _ _ _ _ _).trans
-            (Architecture.recordErrorOverflow_objects _ _ _)))
+            (Architecture.recordErrorOverflow_objects _ _ _))
+          ((Platform.FFI.recordSyscallRefusal_asidPools _ _ _ _ _ _ _).trans
+            (Architecture.recordErrorOverflow_asidPools _ _ _)))
       · cases h
         exact FSt.trans (QueueLabelsStage.of_objects_eq
-          (Platform.FFI.recordSyscallRefusal_objects_eq _ _ _ _ _ _ _))
+          (Platform.FFI.recordSyscallRefusal_objects_eq _ _ _ _ _ _ _)
+          (Platform.FFI.recordSyscallRefusal_asidPools _ _ _ _ _ _ _))
   · rename_i hE
     cases h
     exact F1.stage.trans (syscallEntryChecked_queueLabelsStage F1.invExt

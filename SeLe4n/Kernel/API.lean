@@ -6276,6 +6276,24 @@ theorem asidPoolAssign_preserves_asidBindingsLabelled {ctx : LabelingContext} {s
   · subst hb; rw [hSelf] at hB; cases hB; rw [hSlot, hEq]
   · rw [hNe b hb] at hB; exact hL b o hB
 
+/-- WS-SX SX53.2 part 5: **the checked assign arm keeps the bindings
+labelled**: a success through the label gate ran seL4's checks and read the
+root's label equal to the pool's (`asidPoolAssignLabelGate_admits`), and the
+assign it then ran binds that root
+(`asidPoolAssign_preserves_asidBindingsLabelled`). -/
+theorem asidPoolAssignLabelGate_preserves_asidBindingsLabelled {ctx : LabelingContext}
+    {xc : Nat} {tid : SeLe4n.ThreadId} {slot : Nat} {k : Kernel Unit} {st st' : SystemState}
+    (hK : k st = asidPoolAssignFromCap tid slot (callerExtraCapAddr? st tid xc 0) st)
+    (hL : asidBindingsLabelled ctx st)
+    (h : asidPoolAssignLabelGate ctx xc tid slot k st = .ok ((), st')) :
+    asidBindingsLabelled ctx st' := by
+  have hk := asidPoolAssignLabelGate_ok h
+  rw [hK] at hk
+  obtain ⟨rootCPtr, cap, rootId, hX, hR, hA⟩ := asidPoolAssignFromCap_ok hk
+  obtain ⟨root, a, hC, -⟩ := Architecture.asidPoolAssign_ok hA
+  exact asidPoolAssign_preserves_asidBindingsLabelled hL
+    (asidPoolAssignLabelAdmits_eq (asidPoolAssignLabelGate_admits h hX hR hC)) hA
+
 /-- **The flow gates of the two capability-only service arms.**  The service
 query reads the registration its endpoint records, and the revoke removes it,
 so each is a read or a write of the endpoint its extra capability 0 names
@@ -8678,6 +8696,14 @@ theorem checkedArmTaint_objectsAgreeOffTaint {ctx : LabelingContext}
   checkedArmTaint_induct (fun s => stPost.objectsAgreeOffTaint s)
     (fun _ _ _ h => h.trans (applySyscallTaint_objectsAgreeOffTaint _ _ _))
     (SystemState.objectsAgreeOffTaint.refl _)
+
+/-- The commit's taint step writes no ASID pool slot. -/
+theorem checkedArmTaint_asidPools {ctx : LabelingContext} {decoded : SyscallDecodeResult}
+    {tid : SeLe4n.ThreadId} {executingCore : Concurrency.CoreId} {gate : SyscallGate}
+    {st : SystemState} (stPost : SystemState) :
+    (checkedArmTaint ctx decoded tid executingCore gate st stPost).asidPools = stPost.asidPools :=
+  checkedArmTaint_induct (fun s => s.asidPools = stPost.asidPools)
+    (fun _ _ _ h => (applySyscallTaint_asidPools _ _ _).trans h) rfl
 
 theorem checkedArmTaint_ghostsKept {ctx : LabelingContext} {decoded : SyscallDecodeResult}
     {tid : SeLe4n.ThreadId} {executingCore : Concurrency.CoreId} {gate : SyscallGate}

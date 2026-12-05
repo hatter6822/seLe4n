@@ -260,8 +260,17 @@ theorem dispatchWithCapChecked_queueLabelsStage (ctx : LabelingContext)
       unfold dispatchCapabilityOnlyChecked at h
       simp only [hSy, hT] at h
       exact (QueueLabelsGatedFrame.tcbBindNotificationArmChecked hInv h).stage
+    by_cases hAs : decoded.syscallId = .asidPoolAssign ∧ ∃ slot, cap.target = .asidPool slot
+    · obtain ⟨hSy, slot, hT⟩ := hAs
+      unfold dispatchCapabilityOnlyChecked at h
+      simp only [hSy, hT] at h
+      refine (QueueLabelsGatedFrame.asidPoolAssignChecked hInv ?_ h).stage
+      unfold dispatchCapabilityOnly at hC
+      simp only [hSy, hT, Option.some.injEq] at hC
+      rw [← hC]
     · exact (dispatchCapabilityOnly_queueLabelsFrame decoded cap tid executingCore k st st' hC
-        (fun o hSy hT => hB ⟨hSy, o, hT⟩) hInv hReady (dispatchCapabilityOnlyChecked_ok hC h)).stage
+        (fun o hSy hT => hB ⟨hSy, o, hT⟩) (fun slot hSy hT => hAs ⟨hSy, slot, hT⟩) hInv hReady
+        (dispatchCapabilityOnlyChecked_ok hC h)).stage
   | none =>
   rw [hC] at h
   dsimp only at h
@@ -436,7 +445,8 @@ theorem dispatchSyscallChecked_queueLabelsStage (ctx : LabelingContext)
   obtain ⟨-, cap, -, -, -, hD⟩ := dispatchSyscallArmChecked_ok hD
   refine (dispatchWithCapChecked_queueLabelsStage ctx decoded tid executingCore _ cap _ stPost
     hInv hReady hD).trans (QueueLabelsStage.of_parts (EndpointWaitersShrink.of_views ?_).waiters
-      (NtfnLabelsKept.of_views ?_ ctx) (EndpointQueueLabelsKept.of_views ?_ ctx)) <;>
+      (NtfnLabelsKept.of_views ?_ ctx) (EndpointQueueLabelsKept.of_views ?_ ctx)
+      ((AsidBindingsSub.of_eq (checkedArmTaint_asidPools _)).labelled ctx)) <;>
     exact RecordsFrame.views_of_erasure RecordsFrame.erasure_taint
       (checkedArmTaint_objectsAgreeOffTaint _)
 

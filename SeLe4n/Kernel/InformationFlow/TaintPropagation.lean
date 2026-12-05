@@ -2399,6 +2399,11 @@ theorem applySyscallTaint_frame (plan : TaintPlan) (pre post : SystemState) :
     (applySyscallTaint plan pre post).machine = post.machine := by
   rw [applySyscallTaint_frame]
 
+/-- The taint pass writes no ASID pool slot. -/
+@[simp] theorem applySyscallTaint_asidPools (plan : TaintPlan) (pre post : SystemState) :
+    (applySyscallTaint plan pre post).asidPools = post.asidPools := by
+  rw [applySyscallTaint_frame]
+
 @[simp] theorem applySyscallTaint_declassificationAuditLog (plan : TaintPlan)
     (pre post : SystemState) :
     (applySyscallTaint plan pre post).declassificationAuditLog =

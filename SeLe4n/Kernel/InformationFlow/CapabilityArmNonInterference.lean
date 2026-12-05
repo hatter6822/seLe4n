@@ -335,22 +335,26 @@ theorem notificationSignalDeclassifiedCrossCoreDispatch_preserves_projection
     hInv h bootCoreId
 
 /-- **WS-SX SX53.2 part 3: `.asidPoolAssign` is invisible** when the address
-space it assigns is hidden: the assign stores the root with its new ASID, and
-the binding writes a pool entry, and no view shows a pool's entries (they
-join the projection with SX53.2 part 5), only which slots hold a pool. -/
+space it assigns and the pool it names are hidden: the assign stores the root
+with its new ASID, and the binding writes an entry of that pool, which the
+projection shows only to an observer the pool's label flows to (part 5).  The
+label gate makes the two hidden together
+(`asidPoolAssign_rootHidden_of_poolHidden`). -/
 theorem asidPoolAssign_preserves_projection {st st' : SystemState} {slot : Nat}
     {rootId : SeLe4n.ObjId}
     (hRootHigh : objectObservable ctx observer rootId = false)
+    (hPoolHigh : securityFlowsTo (ctx.asidPoolLabelOf slot) observer.clearance = false)
     (hObjInv : st.objects.invExt)
     (hStep : Architecture.asidPoolAssign slot rootId st = .ok ((), st')) :
     projectState ctx observer st' = projectState ctx observer st := by
-  obtain ⟨root, a, -, hS⟩ := Architecture.asidPoolAssign_ok hStep
+  obtain ⟨root, a, hC, hS⟩ := Architecture.asidPoolAssign_ok hStep
+  obtain ⟨-, -, -, hFree⟩ := Architecture.asidPoolAssignChecks_ok hC
+  obtain ⟨-, -, hSlot⟩ := Architecture.asidPoolFreeAsid?_spec hFree
   refine (storeObject_preserves_projection ctx observer (Architecture.withAsidBound st a rootId) st'
     rootId _ hRootHigh hObjInv hS).trans ?_
   have hA : projectAsidPools ctx observer (Architecture.withAsidBound st a rootId) =
       projectAsidPools ctx observer st :=
-    projectAsidPools_eq_of_slotState_eq ctx observer fun k => by
-      simp [Architecture.withAsidBound]
+    projectAsidPools_writeEntry_hidden ctx observer (a := a) (by rw [hSlot]; exact hPoolHigh) rfl
   unfold projectState
   rw [hA]
   rfl

@@ -2889,6 +2889,17 @@ theorem recordSyscallRefusal_objects_eq
   · rfl
   · split <;> rfl
 
+/-- A refusal write writes no ASID pool slot. -/
+@[simp] theorem recordSyscallRefusal_asidPools
+    (ctx : LabelingContext) (executingCore : SeLe4n.Kernel.Concurrency.CoreId)
+    (syscallId : UInt32) (tid : SeLe4n.ThreadId) (ke : KernelError) (x0 : UInt64)
+    (st : SystemState) :
+    (recordSyscallRefusal ctx executingCore syscallId tid ke x0 st).asidPools = st.asidPools := by
+  unfold recordSyscallRefusal
+  split
+  · rfl
+  · split <;> rfl
+
 /-- WS-SM SM9.B.9: the scheduler is untouched by a refusal write. -/
 theorem recordSyscallRefusal_scheduler_eq
     (ctx : LabelingContext) (executingCore : SeLe4n.Kernel.Concurrency.CoreId)

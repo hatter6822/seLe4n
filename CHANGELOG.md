@@ -1,3 +1,60 @@
+## v0.37.109 — ASID pools, part 5: the bindings' labels at every entry, the bindings in the projection (WS-SX SX53.2)
+
+The fifth of SX53.2's eight parts. It adds an invariant conjunct and a view
+component and turns on no transition.
+
+- **The labels-agree invariant at every kernel entry.** `asidBindingsLabelled`
+  (a binding's pool label is its root's) is `QueueLabelsStage`'s fourth
+  conjunct, beside the endpoint waiters', the notifications' and the endpoint
+  queues' labels. Each of the three step frames (`QueueLabelsFrame`,
+  `QueueLabelsGrowFrame`, `QueueLabelsNtfnGrowFrame`) carries
+  `AsidBindingsSub` (every binding after the step was one before it), which
+  keeps the invariant with no labelling context; the gated frame
+  (`QueueLabelsGatedFrame`) carries the invariant's preservation under its
+  labelling. The checked assign is the one step that binds: its stage runs
+  through its label gate (`QueueLabelsGatedFrame.asidPoolAssignChecked`,
+  `asidPoolAssignLabelGate_preserves_asidBindingsLabelled`), and the unchecked
+  capability table's frame theorem no longer covers it. The final retire
+  clears at most the erased root's entry (`retireFinalObject_asidLookup_sub`).
+  The steps that write no pool slot say so: the map and unmap paths, the
+  teardown, the taint pass, the clock, the refusal record
+  (`*_asidPools`, `vspaceUnmapPageWithShootdownAndIcacheBroadcast_ok_asidPools`,
+  `unmapLivePages_ok_asidPools`, `checkedArmTaint_asidPools`).
+- **Each visible pool's bindings in the projection.** `projectAsidPools` shows
+  an observer each pool-table slot its label flows to as the table holds it,
+  the pool and its binding array, where it showed only whether a pool took
+  the slot (`AsidPoolTable.slotState`, removed with its lemmas and
+  `retireFinalObject_slotState`). Every projection proof closes over the new
+  view. A write to a hidden pool's entry is invisible
+  (`projectAsidPools_writeEntry_hidden`), so the assign's proof
+  (`asidPoolAssign_preserves_projection`) takes the pool slot hidden, and the
+  final retire's proofs (`retireFinalObject_preserves_projection`,
+  `retireFinalisedObject_preserves_projection`,
+  `threadSlotSet_preserves_projection`) take the erased root's pool hidden
+  (`retiredRootPoolHidden`). The retire's one pool write is the erased root's
+  unbind (`retireFinalObject_asidPools_cases`). The caller derives that
+  premise from the root's being hidden, its binding
+  (`asidBindingsConsistent`) and the bindings' labels
+  (`retiredRootPoolHidden_of_bindings`). The finalising delete, the
+  IPC-buffer set and the space copy take `asidBindingsLabelled` for it, and
+  carry the root across the copy, the teardown and the retire
+  (`threadSlotCopied_vspaceRoot_back`, `finalRetireWrite.vspaceRoot_back`,
+  `threadSlotSet_keepsRootPoolHidden`).
+
+Deleted (D76): `QueueLabelsFrame.asidPoolAssign` (replaced by
+`QueueLabelsGatedFrame.asidPoolAssignChecked`: the assign binds, so its stage
+runs through the label gate); `AsidPoolTable.slotState` (the projection reads
+the slot itself) with `slotState_writeEntry`, `slotState_bind` and
+`slotState_unbind` (subsumed by `AsidPoolTable.writeEntry_getElem?_ne` and
+`AsidPoolTable.taken_writeEntry`); `retireFinalObject_slotState` (subsumed by
+`retireFinalObject_asidPools_cases`: the retire keeps the table or unbinds the
+erased root's ASID alone); `projectAsidPools_eq_of_slotState_eq` (subsumed by
+`projectAsidPools_eq_of_asidPools_eq` and
+`projectAsidPools_writeEntry_hidden`). Restated with a hidden-pool premise or
+the bindings' invariants that derive it: the seven retire and delete projection
+theorems, `asidPoolAssign_preserves_projection` and
+`dispatchCapabilityOnly_queueLabelsFrame` (the assign excluded).
+
 ## v0.37.108 — ASID pools, part 4: the carved root is unassigned (WS-SX SX53.2)
 
 The fourth of SX53.2's eight parts. The plan row now lists eight parts: the

@@ -1368,13 +1368,12 @@ theorem retireFinalObject_idPools_of_return (ec : Concurrency.CoreId) (target re
     · exact h0
   · exact h0
 
-/-- WS-SX SX53.2 part 4: **the final-delete retire takes or frees no ASID pool.**
-It erases its target, reparents the target's children and clears a root's
-entry in its pool (`AsidPoolTable.unbind`); none of these changes which pool
-slots hold a pool. -/
-theorem retireFinalObject_slotState (ec : Concurrency.CoreId) (target recorder : Nat)
-    (st : SystemState) (k : Nat) :
-    (retireFinalObject ec target recorder st).asidPools.slotState k = st.asidPools.slotState k := by
+/-- WS-SX SX53.2 part 5: **the retire binds no ASID**: it clears at most the
+erased root's entry (`retireCarvedObject`), so every binding after it was one
+before it. -/
+theorem retireFinalObject_asidLookup_sub (ec : Concurrency.CoreId) (target recorder : Nat)
+    (st : SystemState) (a : SeLe4n.ASID) (o : SeLe4n.ObjId) :
+    (retireFinalObject ec target recorder st).asidLookup a = some o → st.asidLookup a = some o := by
   have hW : ∀ (s : SystemState) (w : SeLe4n.ObjId) (f : UntypedObject → UntypedObject),
       (s.storeUntypedWith w f).asidPools = s.asidPools := by
     intro s w f
@@ -1402,26 +1401,36 @@ theorem retireFinalObject_slotState (ec : Concurrency.CoreId) (target recorder :
     · exact hR _ _
     · exact (hW _ _ _).trans (hR _ _)
   have hC : ∀ (s : SystemState) (y : SeLe4n.ObjId),
-      (retireCarvedObject s y).asidPools.slotState k = s.asidPools.slotState k := by
+      (retireCarvedObject s y).asidLookup a = some o → s.asidLookup a = some o := by
     intro s y; unfold retireCarvedObject; split
-    · dsimp only; split <;> simp
-    · rfl
+    · unfold SystemState.asidLookup; dsimp only; split
+      · rename_i root _
+        by_cases ha : a = root.asid
+        · subst ha; rw [AsidPoolTable.lookup_unbind_self]; intro h; cases h
+        · rw [AsidPoolTable.lookup_unbind_ne _ ha]; exact id
+      · exact id
+    · exact id
   have hE : ∀ (s : SystemState) (y : SeLe4n.ObjId),
       (eraseRetiredObject s y).asidPools = s.asidPools := by
     intro s y; rw [eraseRetiredObject_eq]; split <;> rfl
   unfold retireFinalObject
   split
-  · rfl
+  · exact id
   split
   · dsimp only
     split
     · unfold retireRecordedObject; dsimp only
       split
       · obtain ⟨_, _, _, hR⟩ := asidReleaseRound_eq_with ec _ (retireCarvedObject _ _)
-        rw [hR]; exact (hC _ _).trans (by rw [hU, hE])
-      · exact (hC _ _).trans (by rw [hU, hE])
-    · rfl
-  · rfl
+        intro h
+        rw [hR] at h
+        have := hC _ _ h
+        rwa [SystemState.asidLookup_congr (hU _ _), SystemState.asidLookup_congr (hE _ _)] at this
+      · intro h
+        have := hC _ _ h
+        rwa [SystemState.asidLookup_congr (hU _ _), SystemState.asidLookup_congr (hE _ _)] at this
+    · exact id
+  · exact id
 
 theorem storeUntypedWith_tables (st : SystemState) (w : SeLe4n.ObjId)
     (f : UntypedObject → UntypedObject) (p : SeLe4n.ObjId → Bool) :
@@ -1920,6 +1929,17 @@ theorem finalRetireWrite.objects_of_excluded {st st' : SystemState} {x : SeLe4n.
       rw [hU o this] at ho; cases ho
     · rw [← he, hK _ (mem_retiredChildren hc)] at ho; cases ho
 
+/-- WS-SX SX53.2 part 5: **a retire write keeps every VSpace root it leaves**:
+it erases `x` or rewrites untypeds, so a root after it was there before. -/
+theorem finalRetireWrite.vspaceRoot_back {st st' : SystemState} {x : SeLe4n.ObjId}
+    (F : finalRetireWrite st st' x) {o : SeLe4n.ObjId} {r : VSpaceRoot}
+    (h : st'.objects[o]? = some (KernelObject.vspaceRoot r)) :
+    st.objects[o]? = some (KernelObject.vspaceRoot r) := by
+  rcases F o with e | ⟨-, -, hn⟩ | ⟨U, U', -, -, hU1, -⟩
+  · rwa [← e]
+  · rw [hn] at h; cases h
+  · rw [hU1] at h; cases h
+
 /-- **A retire write records no child but those it adopts**: an untyped that
 records `o` after it recorded `o` before, or recorded `x`, which recorded `o`. -/
 theorem finalRetireWrite.recordsChild {st st' : SystemState} {x : SeLe4n.ObjId}
@@ -1952,6 +1972,60 @@ theorem finalRetireWrite.recordsChild {st st' : SystemState} {x : SeLe4n.ObjId}
           refine ⟨by unfold untypedRecordsChild; rw [hw]; exact hr, ?_⟩
           have := mem_retiredChildren hc0
           rw [he0, he] at this; exact this
+
+/-- WS-SX SX53.2 part 5: **the retire's one pool write**: it keeps the pool
+table, or clears the ASID entry of the VSpace root the target held before it
+(`retireCarvedObject`'s `unbind`), and nothing else. -/
+theorem retireFinalObject_asidPools_cases (ec : Concurrency.CoreId) (target recorder : Nat)
+    (st : SystemState) (hInv : st.objects.invExt) :
+    (retireFinalObject ec target recorder st).asidPools = st.asidPools ∨
+      ∃ root : VSpaceRoot,
+        st.objects[SeLe4n.ObjId.ofNat (target - 1)]? = some (KernelObject.vspaceRoot root) ∧
+        (retireFinalObject ec target recorder st).asidPools = st.asidPools.unbind root.asid := by
+  unfold retireFinalObject
+  split
+  · exact .inl rfl
+  split
+  · rename_i hSz
+    dsimp only
+    split
+    · generalize hx : SeLe4n.ObjId.ofNat (target - 1) = x
+      obtain ⟨hI0, hSz0, -, -, -, hA0, -, hX0⟩ := eraseRetiredObject_frame st x hInv hSz
+      obtain ⟨-, -, -, -, -, hK⟩ := retireUnrecord_frame recorder x _ hI0 hSz0
+      have hBack : ∀ r, (retireUnrecord recorder x (eraseRetiredObject st x)).objects[x]? =
+          some (KernelObject.vspaceRoot r) → st.objects[x]? = some (KernelObject.vspaceRoot r) := by
+        intro r h
+        rcases hK x with e | ⟨U, U', -, hU', -⟩
+        · rw [e] at h
+          rcases hX0 with e0 | ⟨-, hn⟩
+          · rwa [e0] at h
+          · rw [hn] at h; cases h
+        · rw [hU'] at h; cases h
+      have hA1 : (retireUnrecord recorder x (eraseRetiredObject st x)).asidPools = st.asidPools :=
+        (retireUnrecord_asidPools _ _ _).trans hA0
+      unfold retireRecordedObject
+      dsimp only
+      generalize retireUnrecord recorder x (eraseRetiredObject st x) = s1 at hBack hA1
+      have hC : (retireCarvedObject s1 x).asidPools =
+          match s1.getVSpaceRoot? x with
+          | some root => s1.asidPools.unbind root.asid
+          | none => s1.asidPools := by
+        unfold retireCarvedObject; split
+        · rfl
+        · rename_i hG
+          cases hR : s1.getVSpaceRoot? x with
+          | none => rfl
+          | some r => simp [hR] at hG
+      cases hR : s1.getVSpaceRoot? x with
+      | none =>
+        rw [hR] at hC
+        exact .inl (hC.trans hA1)
+      | some root =>
+        rw [hR] at hC
+        refine .inr ⟨root, hBack root ((SystemState.getVSpaceRoot?_eq_some_iff _ _ _).mp hR), ?_⟩
+        rw [asidReleaseRound_asidPools, hC, hA1]
+    · exact .inl rfl
+  · exact .inl rfl
 
 /-- **The passive erase as a write**: every key holds what it held, but `x`,
 a passive object now absent. -/

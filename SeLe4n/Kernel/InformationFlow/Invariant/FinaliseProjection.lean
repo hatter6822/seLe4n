@@ -2395,7 +2395,8 @@ private theorem finaliseThenRetire_preserves_projection (ctx : LabelingContext)
       objectObservable ctx observer w = false)
     (hK : target ≠ 0 → ∀ y, untypedRecordsChild st (SeLe4n.ObjId.ofNat (target - 1)) y = true →
       objectObservable ctx observer y = false)
-    (hLabelled : idPoolsLabelled ctx st) :
+    (hLabelled : idPoolsLabelled ctx st)
+    (hRP : target ≠ 0 → retiredRootPoolHidden ctx observer st (SeLe4n.ObjId.ofNat (target - 1))) :
     projectState ctx observer
         (retireFinalObject ec target recorder (finaliseFinalObject target st)) =
       projectState ctx observer st := by
@@ -2404,7 +2405,8 @@ private theorem finaliseThenRetire_preserves_projection (ctx : LabelingContext)
   rw [retireFinalObject_preserves_projection ctx observer ec target recorder hF.invExt hx
     (fun h0 w hw => hU h0 w (by unfold untypedRecordsChild at hw ⊢; rw [hUt] at hw; exact hw))
     (fun h0 y hy => hK h0 y (by unfold untypedRecordsChild at hy ⊢; rw [hUt] at hy; exact hy))
-    (idPoolsLabelled_of_idPools_eq hLabelled hF.ghosts.pools),
+    (idPoolsLabelled_of_idPools_eq hLabelled hF.ghosts.pools)
+    (fun h0 => (hRP h0).of_root_back (fun r hr => (hF.write.roots_iff _ r).1 hr)),
     finaliseFinalObject_preserves_projection ctx observer target h hLc hx hW hBd hTF hSF hRF hFlow
       hValid hIdx hSet hBlockingChainHigh]
 
@@ -2461,7 +2463,8 @@ theorem retireFinalisedObject_preserves_projection (ctx : LabelingContext)
       objectObservable ctx observer w = false)
     (hK : target ≠ 0 → ∀ y, untypedRecordsChild st (SeLe4n.ObjId.ofNat (target - 1)) y = true →
       objectObservable ctx observer y = false)
-    (hLabelled : idPoolsLabelled ctx st) :
+    (hLabelled : idPoolsLabelled ctx st)
+    (hRP : target ≠ 0 → retiredRootPoolHidden ctx observer st (SeLe4n.ObjId.ofNat (target - 1))) :
     projectState ctx observer (retireFinalisedObject ec target recorder st) =
       projectState ctx observer st := by
   rcases retireFinalisedObject_cases ec target recorder st with ⟨hN, hE⟩ | ⟨-, hE⟩
@@ -2471,7 +2474,7 @@ theorem retireFinalisedObject_preserves_projection (ctx : LabelingContext)
   rcases releaseFinalRegistration_cases target st with hE | ⟨ep, h0, hEp, hC, hRev⟩
   · rw [hE]
     exact finaliseThenRetire_preserves_projection ctx observer ec target recorder h hLc hx hW hBd
-      hTF hSF hRF hFlow hValid hIdx hSet hBlockingChainHigh hU hK hLabelled
+      hTF hSF hRF hFlow hValid hIdx hSet hBlockingChainHigh hU hK hLabelled hRP
   -- WS-ZA ZA5.5: the release revokes the registration the endpoint records,
   -- which names that endpoint, hidden from the observer; it rewrites that
   -- endpoint alone, so every hypothesis, which reads threads, notifications,
@@ -2519,7 +2522,9 @@ theorem retireFinalisedObject_preserves_projection (ctx : LabelingContext)
     (by rw [hSetEq]; exact hSet) hBlockingChainHigh
     (fun h0 w hw => hU h0 w (by unfold untypedRecordsChild at hw ⊢; rw [hUt] at hw; exact hw))
     (fun h0 y hy => hK h0 y (by unfold untypedRecordsChild at hy ⊢; rw [hUt] at hy; exact hy))
-    (idPoolsLabelled_of_idPools_eq hLabelled hFr.ghosts.pools)).trans hP0
+    (idPoolsLabelled_of_idPools_eq hLabelled hFr.ghosts.pools)
+    (fun h0 => (hRP h0).of_root_back
+      (fun r hr => hBk hr (fun _ e => by cases e)))).trans hP0
 
 -- ============================================================================
 -- §  The activation at entry exit
