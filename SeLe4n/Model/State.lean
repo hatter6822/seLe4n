@@ -2657,46 +2657,90 @@ theorem default_objectCount_le_maxObjects :
   show (RHTable.empty 16 (by omega) : RHTable SeLe4n.ObjId KernelObject).size ≤ 65536
   simp [RHTable.empty]
 
-/-- WS-SX SX53.2 part 4: **the root ASID `a` is bound to**, read through the
-pool table in two levels (seL4's `findMapForASID`): `a`'s high bits select the
-slot, its low bits the pool's entry.  `ASID.invalid` is bound to nothing. -/
-@[inline] def SystemState.asidLookup (st : SystemState) (a : SeLe4n.ASID) : Option SeLe4n.ObjId :=
-  st.asidPools.lookup a
+/-- WS-SX SX53.2 part 8: **the ASID pool object at `oid`**, `none` when `oid`
+holds no pool. -/
+def SystemState.asidPoolAt? (st : SystemState) (oid : SeLe4n.ObjId) : Option AsidPool :=
+  match st.objects[oid]? with
+  | some (.asidPool p) => some p
+  | _ => none
+
+/-- WS-SX SX53.2 part 8: **slot `k`'s pool**, its binding array: the pool
+object the table's slot names, when that object is a pool made for slot `k`
+(seL4's `armKSASIDTable[k]`, and the pool's `capASIDBase`).  The one reader of
+the pool storage: the lookup, the free-slot scan and the projection read it. -/
+def SystemState.asidPoolView (st : SystemState) (k : Nat) : Option AsidPoolEntries :=
+  match st.asidPools.poolAt? k with
+  | some oid =>
+    match st.asidPoolAt? oid with
+    | some p => if p.slot = k then some p.entries else none
+    | none => none
+  | none => none
+
+/-- WS-SX SX53.2 part 4: **the root ASID `a` is bound to**, read in two levels
+(seL4's `findMapForASID`): `a`'s high bits select the table's slot, whose pool
+object (part 8) holds the entry `a`'s low bits select.  `ASID.invalid` is bound
+to nothing. -/
+def SystemState.asidLookup (st : SystemState) (a : SeLe4n.ASID) : Option SeLe4n.ObjId :=
+  if a = SeLe4n.ASID.invalid then none else
+  match st.asidPoolView a.poolSlot with
+  | some e => e.root? a
+  | none => none
 
 @[simp] theorem SystemState.asidLookup_invalid (st : SystemState) :
-    st.asidLookup SeLe4n.ASID.invalid = none := AsidPoolTable.lookup_invalid _
+    st.asidLookup SeLe4n.ASID.invalid = none := by
+  simp [SystemState.asidLookup]
 
-/-- WS-SX SX53.2 part 7: **an unbind binds nothing anew**: what a state whose
-pool table is another's with one ASID unbound binds, the other bound, and the
-ASID is not it. -/
-theorem SystemState.asidLookup_of_pools_unbind {st st' : SystemState} {a0 : SeLe4n.ASID}
-    (hA : st'.asidPools = st.asidPools.unbind a0) {a : SeLe4n.ASID} {o : SeLe4n.ObjId}
-    (h : st'.asidLookup a = some o) : st.asidLookup a = some o ∧ a ≠ a0 := by
-  unfold SystemState.asidLookup at h ⊢; rw [hA] at h
-  by_cases ha : a = a0
-  · subst ha; rw [AsidPoolTable.lookup_unbind_self] at h; cases h
-  · rw [AsidPoolTable.lookup_unbind_ne _ ha] at h; exact ⟨h, ha⟩
+/-- WS-SX SX53.2 part 8: **ASID `a`'s entry word**, read in place: the table's
+word, the object it names and the entry, matched where they are read, so a
+compiled check builds no `Option` (`asidLookup_eq_entryWord`).  `0` for
+`ASID.invalid`, a free slot, an object that is no pool made for the slot, and
+an empty entry. -/
+@[inline] def SystemState.asidEntryWordAt (st : SystemState) (a : SeLe4n.ASID) : Nat :=
+  if a = SeLe4n.ASID.invalid then 0 else
+  match st.asidPools.poolAt? a.poolSlot with
+  | some oid =>
+    match st.objects[oid]? with
+    | some (.asidPool p) => if p.slot = a.poolSlot then p.entries[a.entryIndex]'a.entryIndex_lt else 0
+    | _ => 0
+  | none => 0
+
+/-- **The lookup is the root its entry's word names.** -/
+theorem SystemState.asidLookup_eq_entryWord (st : SystemState) (a : SeLe4n.ASID) :
+    st.asidLookup a = asidEntryRoot? (st.asidEntryWordAt a) := by
+  unfold SystemState.asidLookup SystemState.asidEntryWordAt SystemState.asidPoolView
+    SystemState.asidPoolAt?
+  by_cases hI : a = SeLe4n.ASID.invalid
+  · simp [hI, asidEntryRoot?]
+  rw [if_neg hI, if_neg hI]
+  cases st.asidPools.poolAt? a.poolSlot with
+  | none => rfl
+  | some oid =>
+    dsimp only
+    cases st.objects[oid]? with
+    | none => rfl
+    | some o =>
+      cases o <;> try rfl
+      rename_i p
+      by_cases hS : p.slot = a.poolSlot <;> simp [hS, AsidPoolEntries.root?, asidEntryRoot?]
 
 /-- WS-SX SX53.2 part 4: **ASID `a` is bound to the root at `oid`**, as a
 check a compiled path reads: the entry's word compared with `oid`'s, so the
 check builds no `Option` (`asidLookup_of_asidHolds`). -/
 @[inline] def SystemState.asidHolds (st : SystemState) (a : SeLe4n.ASID) (oid : SeLe4n.ObjId) :
     Bool :=
-  st.asidPools.entryWord a == asidEntryWord oid
+  st.asidEntryWordAt a == asidEntryWord oid
 
 theorem SystemState.asidLookup_of_asidHolds {st : SystemState} {a : SeLe4n.ASID}
     {oid : SeLe4n.ObjId} (h : st.asidHolds a oid = true) : st.asidLookup a = some oid := by
   unfold SystemState.asidHolds at h
-  unfold SystemState.asidLookup
-  rw [AsidPoolTable.lookup_eq_entryWord, eq_of_beq h, asidEntryRoot?_word]
+  rw [SystemState.asidLookup_eq_entryWord, eq_of_beq h, asidEntryRoot?_word]
 
 /-- **A bound ASID holds its root**: the lookup's answer read back as the
 entry's word. -/
 theorem SystemState.asidHolds_of_asidLookup {st : SystemState} {a : SeLe4n.ASID} {oid : SeLe4n.ObjId}
     (h : st.asidLookup a = some oid) : st.asidHolds a oid = true := by
-  unfold SystemState.asidLookup at h
   unfold SystemState.asidHolds
-  rw [AsidPoolTable.lookup_eq_entryWord] at h
+  rw [SystemState.asidLookup_eq_entryWord] at h
   unfold asidEntryRoot? at h
   split at h
   · cases h
@@ -2706,10 +2750,51 @@ theorem SystemState.asidHolds_of_asidLookup {st : SystemState} {a : SeLe4n.ASID}
     simp only [SeLe4n.ObjId.toNat_ofNat, beq_iff_eq]
     omega
 
-/-- **Two states with one pool table bind alike.** -/
-theorem SystemState.asidLookup_congr {st st' : SystemState} (h : st'.asidPools = st.asidPools) :
-    st'.asidLookup = st.asidLookup := by
+/-- **Two states with one pool view bind alike.** -/
+theorem SystemState.asidLookup_congr {st st' : SystemState}
+    (h : st'.asidPoolView = st.asidPoolView) : st'.asidLookup = st.asidLookup := by
   funext a; unfold SystemState.asidLookup; rw [h]
+
+/-- WS-SX SX53.2 part 8: **two states with one table and the same pool objects
+have one pool view.** -/
+theorem SystemState.asidPoolView_congr {st st' : SystemState}
+    (hT : st'.asidPools = st.asidPools) (hP : ∀ oid, st'.asidPoolAt? oid = st.asidPoolAt? oid) :
+    st'.asidPoolView = st.asidPoolView := by
+  funext k; unfold SystemState.asidPoolView; rw [hT]
+  cases st.asidPools.poolAt? k with
+  | none => rfl
+  | some oid => dsimp only; rw [hP oid]
+
+/-- Two states with one object table hold the same pool objects. -/
+theorem SystemState.asidPoolAt?_of_objects_eq {st st' : SystemState}
+    (hO : st'.objects = st.objects) (oid : SeLe4n.ObjId) :
+    st'.asidPoolAt? oid = st.asidPoolAt? oid := by
+  unfold SystemState.asidPoolAt?; rw [hO]
+
+/-- **Two states with one table and one object table have one pool view.** -/
+theorem SystemState.asidPoolView_of_objects_eq {st st' : SystemState}
+    (hT : st'.asidPools = st.asidPools) (hO : st'.objects = st.objects) :
+    st'.asidPoolView = st.asidPoolView :=
+  SystemState.asidPoolView_congr hT (SystemState.asidPoolAt?_of_objects_eq hO)
+
+/-- **Two states with one table and one object table bind alike.** -/
+theorem SystemState.asidLookup_of_objects_eq {st st' : SystemState}
+    (hT : st'.asidPools = st.asidPools) (hO : st'.objects = st.objects) :
+    st'.asidLookup = st.asidLookup :=
+  SystemState.asidLookup_congr (SystemState.asidPoolView_of_objects_eq hT hO)
+
+/-- **A bound ASID's slot holds a pool, and it is not `ASID.invalid`.** -/
+theorem SystemState.asidPoolView_of_lookup {st : SystemState} {a : SeLe4n.ASID}
+    {oid : SeLe4n.ObjId} (h : st.asidLookup a = some oid) :
+    (st.asidPoolView a.poolSlot).isSome = true ∧ a ≠ SeLe4n.ASID.invalid := by
+  unfold SystemState.asidLookup at h
+  split at h
+  · cases h
+  next hV =>
+  refine ⟨?_, hV⟩
+  split at h
+  · next e he => rw [he]; rfl
+  · cases h
 
 /-- WS-UC UC2: **the store keeps the kind at `id`**: the object table already
 holds an object of type `ty` there.  It reads the object table alone, so the
@@ -2932,12 +3017,6 @@ the object store and its index. -/
 theorem storeObject_asidPools {st st' : SystemState} {id : SeLe4n.ObjId} {obj : KernelObject}
     (hStore : storeObject id obj st = .ok ((), st')) : st'.asidPools = st.asidPools := by
   unfold storeObject at hStore; cases hStore; rfl
-
-/-- WS-SX SX53.2 part 4: **a store binds no ASID**: every ASID resolves after it
-as before. -/
-theorem storeObject_asidLookup {st st' : SystemState} {id : SeLe4n.ObjId} {obj : KernelObject}
-    (hStore : storeObject id obj st = .ok ((), st')) : st'.asidLookup = st.asidLookup :=
-  SystemState.asidLookup_congr (storeObject_asidPools hStore)
 
 /-- **A step's ASID pool table is its pre-state's**: definitionally, by a
 hypothesis, by a simp lemma, or through a step's own frame lemma, registered where
@@ -3314,6 +3393,46 @@ theorem storeObject_objects_ne
     st'.objects[oid]? = st.objects[oid]? :=
   storeObject_objects_ne' st id oid obj ((), st') hNe hObjInv hStore
 
+/-- WS-SX SX53.2 part 8: **a store over no pool, of no pool, keeps every pool
+object.** -/
+theorem storeObject_asidPoolAt? {st st' : SystemState} {id : SeLe4n.ObjId} {obj : KernelObject}
+    (hObjInv : st.objects.invExt) (hStore : storeObject id obj st = .ok ((), st'))
+    (hOld : st.asidPoolAt? id = none) (hNew : obj.objectType ≠ .asidPool) (oid : SeLe4n.ObjId) :
+    st'.asidPoolAt? oid = st.asidPoolAt? oid := by
+  by_cases h : oid = id
+  · subst h
+    unfold SystemState.asidPoolAt? at hOld ⊢
+    rw [storeObject_objects_eq st st' oid obj hObjInv hStore]
+    rw [hOld]
+    cases obj <;> first | rfl | exact absurd rfl hNew
+  · unfold SystemState.asidPoolAt?
+    rw [storeObject_objects_ne st st' id oid obj h hObjInv hStore]
+
+/-- WS-SX SX53.2 part 4: **a store over no pool, of no pool, binds no ASID**:
+it keeps the table (`storeObject_asidPools`) and, part 8, every pool object. -/
+theorem storeObject_asidPoolView {st st' : SystemState} {id : SeLe4n.ObjId} {obj : KernelObject}
+    (hObjInv : st.objects.invExt) (hStore : storeObject id obj st = .ok ((), st'))
+    (hOld : st.asidPoolAt? id = none) (hNew : obj.objectType ≠ .asidPool) :
+    st'.asidPoolView = st.asidPoolView :=
+  SystemState.asidPoolView_congr (storeObject_asidPools hStore)
+    (storeObject_asidPoolAt? hObjInv hStore hOld hNew)
+
+theorem storeObject_asidLookup {st st' : SystemState} {id : SeLe4n.ObjId} {obj : KernelObject}
+    (hObjInv : st.objects.invExt) (hStore : storeObject id obj st = .ok ((), st'))
+    (hOld : st.asidPoolAt? id = none) (hNew : obj.objectType ≠ .asidPool) :
+    st'.asidLookup = st.asidLookup :=
+  SystemState.asidLookup_congr (storeObject_asidPoolView hObjInv hStore hOld hNew)
+
+/-- An object of a kind other than a pool is no pool. -/
+theorem SystemState.asidPoolAt?_of_kind {st : SystemState} {id : SeLe4n.ObjId} {o : KernelObject}
+    (h : st.objects[id]? = some o) (hK : o.objectType ≠ .asidPool) : st.asidPoolAt? id = none := by
+  unfold SystemState.asidPoolAt?; rw [h]; cases o <;> first | rfl | exact absurd rfl hK
+
+/-- An absent object is no pool. -/
+theorem SystemState.asidPoolAt?_of_none {st : SystemState} {id : SeLe4n.ObjId}
+    (h : st.objects[id]? = none) : st.asidPoolAt? id = none := by
+  unfold SystemState.asidPoolAt?; rw [h]
+
 theorem storeObject_preserves_objects_invExt'
     (st : SystemState)
     (id : SeLe4n.ObjId)
@@ -3400,16 +3519,33 @@ structure SystemState.ghostsKept (st' st : SystemState) : Prop where
   /-- WS-SX SX53.2 part 7: and the ASID table reads as it did — only an ASID
   assign, a pool make, a pool delete and a retired root's release write it. -/
   asidPools : st'.asidPools = st.asidPools := by first | rfl | assumption
+  /-- WS-SX SX53.2 part 8: and every ASID pool object reads as it did — only an
+  ASID assign, a pool make and a retired root's release write one. -/
+  asidPoolObjects : ∀ oid, st'.asidPoolAt? oid = st.asidPoolAt? oid := by
+    first
+      | (intro; rfl)
+      | assumption
+      | exact SeLe4n.Model.SystemState.asidPoolAt?_of_objects_eq (by assumption)
 
 theorem SystemState.ghostsKept.refl (st : SystemState) : SystemState.ghostsKept st st :=
-  ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl⟩
+  ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl, fun _ => rfl⟩
 
 theorem SystemState.ghostsKept.trans {st st' st'' : SystemState}
     (h2 : SystemState.ghostsKept st'' st') (h1 : SystemState.ghostsKept st' st) :
     SystemState.ghostsKept st'' st :=
   ⟨h2.index.trans h1.index, h2.indexSet.trans h1.indexSet, h2.types.trans h1.types,
     Nat.le_trans h1.objectsCapacity h2.objectsCapacity, h2.pools.trans h1.pools,
-    h2.asidPools.trans h1.asidPools⟩
+    h2.asidPools.trans h1.asidPools, fun o => (h2.asidPoolObjects o).trans (h1.asidPoolObjects o)⟩
+
+/-- WS-SX SX53.2 part 8: **a step that keeps the ghosts keeps the pool view.** -/
+theorem SystemState.ghostsKept.asidPoolView {st st' : SystemState}
+    (h : SystemState.ghostsKept st' st) : st'.asidPoolView = st.asidPoolView :=
+  SystemState.asidPoolView_congr h.asidPools h.asidPoolObjects
+
+/-- WS-SX SX53.2 part 8: **a step that keeps the ghosts binds alike.** -/
+theorem SystemState.ghostsKept.asidLookup {st st' : SystemState}
+    (h : SystemState.ghostsKept st' st) : st'.asidLookup = st.asidLookup :=
+  SystemState.asidLookup_congr h.asidPoolView
 
 /-- Two states equal off the objects and the scheduler — or off any fields but
 the three ghosts — keep them. -/
@@ -3419,8 +3555,9 @@ theorem SystemState.ghostsKept.of_eq {st st' : SystemState} (h : st' = st) :
 /-- A step that rewrites the objects alone keeps the ghosts. -/
 theorem SystemState.ghostsKept.of_objectsOnly {st st' : SystemState}
     (h : st' = { st with objects := st'.objects })
-    (hC : st.objects.capacity ≤ st'.objects.capacity) : SystemState.ghostsKept st' st :=
-  ⟨by rw [h], by rw [h], by rw [h], hC, by rw [h], by rw [h]⟩
+    (hC : st.objects.capacity ≤ st'.objects.capacity)
+    (hP : ∀ oid, st'.asidPoolAt? oid = st.asidPoolAt? oid) : SystemState.ghostsKept st' st :=
+  ⟨by rw [h], by rw [h], by rw [h], hC, by rw [h], by rw [h], hP⟩
 
 /-- WS-UC UC3: closes a goal that a step does not shrink a table: the table is
 kept, or written by the `RHTable` writes, each of which never shrinks it
@@ -3429,6 +3566,16 @@ macro "capacity_kept" : tactic => `(tactic| first
   | exact Nat.le_refl _
   | (simp <;> done))
 
+/-- One field of a `ghostsKept` goal: definitionally kept, a `simp` fact, a
+table that does not shrink, or (WS-SX SX53.2 part 8) the pool objects of an
+object table kept by a hypothesis. -/
+macro "ghost_field_kept" : tactic => `(tactic| first
+  | rfl
+  | (intro; rfl)
+  | (simp <;> done)
+  | capacity_kept
+  | exact SeLe4n.Model.SystemState.asidPoolAt?_of_objects_eq (by assumption))
+
 /-- Closes a `ghostsKept` goal for a step written as a record update that keeps
 the ghost fields and writes its tables with the `RHTable` writes
 (`capacity_kept`), or from a hypothesis in context. -/
@@ -3436,15 +3583,27 @@ macro "ghosts_kept" : tactic => `(tactic| first
   | exact SeLe4n.Model.SystemState.ghostsKept.refl _
   | assumption
   | exact SeLe4n.Model.SystemState.ghostsKept.of_eq (by assumption)
-  | (refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;> first | rfl | (simp <;> done) | capacity_kept)
-  | (subst_vars; refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;> first | rfl | (simp <;> done) | capacity_kept))
+  | (refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> ghost_field_kept)
+  | (subst_vars; refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> ghost_field_kept))
+
+/-- WS-SX SX53.2 part 8: closes a goal that a stored object is no ASID pool:
+its kind is a constructor's, or read off a hypothesis. -/
+macro "not_asid_pool" : tactic => `(tactic| first
+  | (simp only [SeLe4n.Model.KernelObject.objectType]; done)
+  | decide
+  | assumption
+  | (simp_all [SeLe4n.Model.KernelObject.objectType]; done)
+  | (intro h; simp_all [SeLe4n.Model.KernelObject.objectType]; done))
 
 /-- **A store over an object of the same kind moves no ghost**: the key is
 already indexed, and its type does not change. -/
 theorem SystemState.ghostsKept.storeObject_sameKind {st st' : SystemState} {id : SeLe4n.ObjId}
     {obj old : KernelObject} (hStore : storeObject id obj st = .ok ((), st'))
-    (hOld : st.objects[id]? = some old) (hK : old.objectType = obj.objectType) :
+    (hOld : st.objects[id]? = some old) (hK : old.objectType = obj.objectType)
+    (hInv : st.objects.invExt) (hNP : obj.objectType ≠ .asidPool) :
     SystemState.ghostsKept st' st := by
+  have hP := storeObject_asidPoolAt? hInv hStore
+    (SystemState.asidPoolAt?_of_kind hOld (hK ▸ hNP)) hNP
   have hIdx := storeObject_objectIndex hStore
   have hSet := storeObject_objectIndexSet hStore
   have hTy := storeObject_objectTypes hStore
@@ -3453,7 +3612,7 @@ theorem SystemState.ghostsKept.storeObject_sameKind {st st' : SystemState} {id :
   rw [hOld] at hIdx hSet
   rw [hKeep] at hTy
   exact ⟨by simpa using hIdx, by simpa using hSet, by simpa using hTy,
-    storeObject_capacity_le hStore, storeObject_idPools hStore, storeObject_asidPools hStore⟩
+    storeObject_capacity_le hStore, storeObject_idPools hStore, storeObject_asidPools hStore, hP⟩
 
 /-- **`kindPreservingWrite` without its binding-code clause**: at every key the
 store is unchanged or holds an object of the same non-`cnode` kind with the same
@@ -3741,11 +3900,12 @@ theorem storeObject_kindPreservingWrite
     (hMapping : obj.mappingView = pre.mappingView := by
       first
         | rfl
-        | (dsimp only; split <;> rfl)) :
+        | (dsimp only; split <;> rfl))
+    (hNP : obj.objectType ≠ KernelObjectType.asidPool := by not_asid_pool) :
     kindPreservingWrite st st' := by
   refine ⟨fun k => ?_, ?_⟩
   rotate_left
-  · exact .storeObject_sameKind hStore hPre hKind.symm
+  · exact .storeObject_sameKind hStore hPre hKind.symm hObjInv hNP
   by_cases hEq : k = oid
   · subst hEq
     exact Or.inr ⟨pre, obj, hPre,
@@ -7147,8 +7307,15 @@ theorem SystemState.BookkeepingKept.storeObject_sameKind {st st' : SystemState} 
     {obj old : KernelObject} (hStore : storeObject id obj st = .ok ((), st'))
     (hOld : st.objects[id]? = some old) (hK : old.objectType = obj.objectType)
     (hObjInv : st.objects.invExt) : SystemState.BookkeepingKept st' st := by
-  have hG := SystemState.ghostsKept.storeObject_sameKind hStore hOld hK
-  refine ⟨hG.index, hG.indexSet, hG.types, fun x => ?_, hG.objectsCapacity, hG.pools⟩
+  have hIdx := storeObject_objectIndex hStore
+  have hSet := storeObject_objectIndexSet hStore
+  have hTy := storeObject_objectTypes hStore
+  have hKeep : storeKeepsKind st id obj.objectType = true := by
+    unfold storeKeepsKind; rw [hOld]; simp [hK]
+  rw [hOld] at hIdx hSet
+  rw [hKeep] at hTy
+  refine ⟨by simpa using hIdx, by simpa using hSet, by simpa using hTy, fun x => ?_,
+    storeObject_capacity_le hStore, storeObject_idPools hStore⟩
   unfold storeObject at hStore; cases hStore
   simp only [RHTable_getElem?_eq_get?]
   by_cases hx : (id == x) = true
@@ -7191,6 +7358,9 @@ def KernelObjectType.rewriteNeutral : KernelObjectType → Bool
   | .reply => true
   | .frame => true
   | .pageTable => true
+  -- WS-SX SX53.2 part 8: a pool's array is what the ASID lookup reads, and its
+  -- writes are the pool's own (`SystemState.withAsidEntry`).
+  | .asidPool => false
 
 /-- `storeObject` never refuses: it is `.ok` at the bookkeeping-carrying record
 by definition.  Stated so a pure spelling of the store can *eliminate* its error
@@ -7341,6 +7511,22 @@ theorem rewriteObject_objects_ne (st : SystemState) (id k : SeLe4n.ObjId) (new :
   simp only [RHTable_getElem?_eq_get?]
   exact RHTable.get_after_insert_ne st.objects id k new (fun hb => hNe (eq_of_beq hb)) hInv
 
+/-- WS-SX SX53.2 part 8: **a rewrite keeps every pool object**: a pool is no
+neutral kind, so the rewrite is of no pool. -/
+theorem rewriteObject_asidPoolAt? (st : SystemState) (id : SeLe4n.ObjId) (new : KernelObject)
+    (h : st.rewriteAdmissible id new) (hInv : st.objects.invExt) (oid : SeLe4n.ObjId) :
+    (st.rewriteObject id new h).asidPoolAt? oid = st.asidPoolAt? oid := by
+  have h' := h
+  obtain ⟨pre, hPre, hKind, hNeutral⟩ := h'
+  by_cases e : id = oid
+  · subst e
+    unfold SystemState.asidPoolAt?
+    rw [rewriteObject_objects_self st id new h hInv, hPre]
+    cases new <;> cases pre <;>
+      simp_all [KernelObject.objectType, KernelObjectType.rewriteNeutral]
+  · unfold SystemState.asidPoolAt?
+    rw [rewriteObject_objects_ne st id oid new h e hInv]
+
 /-- **WS-RR RR8.16** (`v0.35.199`): **every `rewriteObject` is a
 `kindPreservingWrite`, with no side condition at all.**
 
@@ -7364,7 +7550,8 @@ theorem rewriteObject_kindPreservingWrite (st : SystemState) (id : SeLe4n.ObjId)
     (hMapping : ∀ old, st.objects[id]? = some old →
       new.mappingView = old.mappingView := by intro old _; cases old <;> rfl) :
     kindPreservingWrite st (st.rewriteObject id new h) := by
-  refine ⟨fun k => ?_, by ghosts_kept⟩
+  refine ⟨fun k => ?_, ⟨rfl, rfl, rfl, by unfold rewriteObject; capacity_kept, rfl, rfl,
+    rewriteObject_asidPoolAt? st id new h hInv⟩⟩
   unfold SeLe4n.Model.kindPreservingWriteAt
   by_cases hEq : id = k
   · subst hEq
@@ -7878,6 +8065,215 @@ theorem storeVSpaceRootWith_objects {st : SystemState} {id : SeLe4n.ObjId} {r : 
   unfold storeObject at hS
   simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at hS
   rw [← hS]
+
+/-- WS-SX SX53.2 part 8: the object update an ASID pool update performs. -/
+@[inline] def mapAsidPoolObject (f : AsidPool → AsidPool) : KernelObject → KernelObject
+  | .asidPool p => .asidPool (f p)
+  | o => o
+
+/-- WS-SX SX53.2 part 8: **the store of `f` of the ASID pool at `id`, written in
+its slot** (`storeObject_asidPool_eq_storeAsidPoolWith`): a store over a stored
+pool leaves the index and type ghosts as they are, so the pool is rewritten in
+its table slot (`modifyObject`), and on an exclusively owned state neither the
+table, the pool nor its binding array is copied.  The identity when `id` holds
+no pool. -/
+@[specialize] def storeAsidPoolWith (st : SystemState) (id : SeLe4n.ObjId)
+    (f : AsidPool → AsidPool) : SystemState :=
+  match st.objects[id]? with
+  | some (.asidPool _) => st.modifyObject id (mapAsidPoolObject f)
+  | _ => st
+
+theorem storeObject_asidPool_eq_storeAsidPoolWith {st : SystemState} {id : SeLe4n.ObjId}
+    {p : AsidPool} (h : st.objects[id]? = some (.asidPool p)) (f : AsidPool → AsidPool) :
+    storeObject id (.asidPool (f p)) st = .ok ((), st.storeAsidPoolWith id f) := by
+  unfold storeAsidPoolWith
+  rw [h]
+  dsimp only
+  have hKK : storeKeepsKind st id (KernelObject.asidPool (f p)).objectType = true := by
+    simp [storeKeepsKind, h, KernelObject.objectType]
+  unfold storeObject modifyObject
+  rw [RHTable.modify_of_get? h]
+  simp only [h, Option.isSome_some, ↓reduceIte, hKK]
+  rfl
+
+/-- WS-SX SX53.2 part 8: **write the word `w` into ASID `a`'s entry**, in place
+in its pool object (seL4's `poolPtr->array[asid & mask] = w`): the table's word
+for `a`'s slot names the pool, whose own slot is checked to be that slot, and
+the pool's array is written at `a`'s low bits (`storeAsidPoolWith`,
+`AsidPoolEntries.write`).  `ASID.invalid`, a free slot and an object that is no
+pool made for the slot are left as they are.  An assign binds with it
+(`asidEntryWord` of the root), a root's release clears with it (`0`). -/
+def withAsidEntry (st : SystemState) (a : SeLe4n.ASID) (w : Nat) : SystemState :=
+  if a = SeLe4n.ASID.invalid then st else
+  match st.asidPools.poolAt? a.poolSlot with
+  | some oid =>
+    match st.asidPoolAt? oid with
+    | some p =>
+      if p.slot = a.poolSlot then
+        st.storeAsidPoolWith oid (fun q => { q with entries := q.entries.write a w })
+      else st
+    | none => st
+  | none => st
+
+/-- **What the entry write is**: the state as it was, or the store of one pool
+object over a pool object, with `a`'s entry written. -/
+theorem withAsidEntry_cases (st : SystemState) (a : SeLe4n.ASID) (w : Nat) :
+    withAsidEntry st a w = st ∨
+      ∃ oid p, a ≠ SeLe4n.ASID.invalid ∧ st.asidPools.poolAt? a.poolSlot = some oid ∧
+        st.objects[oid]? = some (.asidPool p) ∧ p.slot = a.poolSlot ∧
+        storeObject oid (.asidPool { p with entries := p.entries.write a w }) st =
+          .ok ((), withAsidEntry st a w) := by
+  unfold withAsidEntry
+  by_cases hI : a = SeLe4n.ASID.invalid
+  · left; rw [if_pos hI]
+  rw [if_neg hI]
+  cases hT : st.asidPools.poolAt? a.poolSlot with
+  | none => left; rfl
+  | some oid =>
+    dsimp only
+    cases hP : st.asidPoolAt? oid with
+    | none => left; rfl
+    | some p =>
+      dsimp only
+      by_cases hS : p.slot = a.poolSlot
+      · right
+        rw [if_pos hS]
+        have hO : st.objects[oid]? = some (.asidPool p) := by
+          unfold asidPoolAt? at hP; split at hP <;> simp_all
+        exact ⟨oid, p, hI, rfl, hO, hS, storeObject_asidPool_eq_storeAsidPoolWith hO
+          (fun q => { q with entries := q.entries.write a w })⟩
+      · left; rw [if_neg hS]
+
+/-- The entry write keeps the pool table. -/
+@[simp] theorem withAsidEntry_asidPools (st : SystemState) (a : SeLe4n.ASID) (w : Nat) :
+    (withAsidEntry st a w).asidPools = st.asidPools := by
+  rcases withAsidEntry_cases st a w with h | ⟨_, _, _, _, _, _, hS⟩
+  · rw [h]
+  · rw [storeObject_asidPools hS]
+
+/-- **The entry write keeps the object table well formed.** -/
+theorem withAsidEntry_objects_invExt {st : SystemState} (a : SeLe4n.ASID) (w : Nat)
+    (hInv : st.objects.invExt) : (withAsidEntry st a w).objects.invExt := by
+  rcases withAsidEntry_cases st a w with h | ⟨_, _, _, _, _, _, hS⟩
+  · rw [h]; exact hInv
+  · exact storeObject_preserves_objects_invExt _ _ _ _ hInv hS
+
+/-- **The entry write rewrites at most one object, a pool over a pool**: every
+other object reads as it did. -/
+theorem withAsidEntry_objects {st : SystemState} (a : SeLe4n.ASID) (w : Nat)
+    (hInv : st.objects.invExt) (k : SeLe4n.ObjId) :
+    (withAsidEntry st a w).objects[k]? = st.objects[k]? ∨
+      ((∃ p, st.objects[k]? = some (.asidPool p)) ∧
+        (∃ p', (withAsidEntry st a w).objects[k]? = some (.asidPool p'))) := by
+  rcases withAsidEntry_cases st a w with h | ⟨oid, p, _, _, hO, _, hS⟩
+  · left; rw [h]
+  · by_cases e : k = oid
+    · subst e
+      right
+      exact ⟨⟨p, hO⟩, ⟨_, storeObject_objects_eq _ _ _ _ hInv hS⟩⟩
+    · left; exact storeObject_objects_ne _ _ _ _ _ e hInv hS
+
+/-- **Slot `k`'s pool after the entry write**: `a`'s slot holds its array with
+`a`'s entry written, and every other slot is as it was. -/
+theorem withAsidEntry_asidPoolView {st : SystemState} (a : SeLe4n.ASID) (w : Nat)
+    (hInv : st.objects.invExt) (k : Nat) :
+    (withAsidEntry st a w).asidPoolView k =
+      if k = a.poolSlot ∧ a ≠ SeLe4n.ASID.invalid then
+        (st.asidPoolView k).map (·.write a w)
+      else st.asidPoolView k := by
+  rcases withAsidEntry_cases st a w with h | ⟨oid, p, hI, hT, hO, hS, hSt⟩
+  · rw [h]
+    split
+    · next hk =>
+      obtain ⟨rfl, hI⟩ := hk
+      -- the write left the state as it was, so the slot holds no pool made for it
+      unfold withAsidEntry at h
+      rw [if_neg hI] at h
+      unfold asidPoolView
+      revert h
+      cases hT : st.asidPools.poolAt? a.poolSlot with
+      | none => intro; rfl
+      | some oid =>
+        dsimp only
+        cases hP : st.asidPoolAt? oid with
+        | none => intro; rfl
+        | some p =>
+          dsimp only
+          intro h
+          by_cases hS : p.slot = a.poolSlot
+          · rw [if_pos hS] at h
+            have hO : st.objects[oid]? = some (.asidPool p) := by
+              unfold asidPoolAt? at hP; split at hP <;> simp_all
+            have hSt := storeObject_asidPool_eq_storeAsidPoolWith hO
+              (fun q => { q with entries := q.entries.write a w })
+            rw [h] at hSt
+            have := storeObject_objects_eq _ _ _ _ hInv hSt
+            rw [hO] at this
+            simp only [Option.some.injEq, KernelObject.asidPool.injEq] at this
+            have e := congrArg AsidPool.entries this
+            simp only [if_pos hS, Option.map_some, Option.some.injEq]
+            exact e
+          · rw [if_neg hS]; rfl
+    · rfl
+  · have hPools := storeObject_asidPools hSt
+    have hAt : ∀ o, (withAsidEntry st a w).asidPoolAt? o =
+        if o = oid then some { p with entries := p.entries.write a w } else st.asidPoolAt? o := by
+      intro o
+      unfold asidPoolAt?
+      by_cases e : o = oid
+      · subst e; rw [storeObject_objects_eq _ _ _ _ hInv hSt, if_pos rfl]
+      · rw [storeObject_objects_ne _ _ _ _ _ e hInv hSt, if_neg e]
+    have hP0 : st.asidPoolAt? oid = some p := by unfold asidPoolAt?; rw [hO]
+    unfold asidPoolView
+    rw [hPools]
+    by_cases hk : k = a.poolSlot
+    · subst hk
+      rw [if_pos ⟨rfl, hI⟩, hT]
+      dsimp only
+      rw [hAt oid, if_pos rfl, hP0]
+      simp [hS]
+    · rw [if_neg (fun h => hk h.1)]
+      cases hK : st.asidPools.poolAt? k with
+      | none => rfl
+      | some o =>
+        dsimp only
+        rw [hAt o]
+        by_cases e : o = oid
+        · subst e
+          rw [if_pos rfl, hP0]
+          simp only
+          rw [if_neg (by rw [hS]; exact fun h => hk h.symm), if_neg (by rw [hS]; exact fun h => hk h.symm)]
+        · rw [if_neg e]
+
+/-- **The entry written reads back**: in a slot that holds a pool, ASID `a`'s
+entry after the write of `w` names what `w` names. -/
+theorem withAsidEntry_asidLookup_self {st : SystemState} {a : SeLe4n.ASID} (w : Nat)
+    (hInv : st.objects.invExt) (hV : a ≠ SeLe4n.ASID.invalid)
+    (hT : (st.asidPoolView a.poolSlot).isSome = true) :
+    (withAsidEntry st a w).asidLookup a = asidEntryRoot? w := by
+  unfold asidLookup
+  rw [if_neg hV, withAsidEntry_asidPoolView a w hInv, if_pos ⟨rfl, hV⟩]
+  cases h : st.asidPoolView a.poolSlot with
+  | none => rw [h] at hT; cases hT
+  | some e => simp
+
+/-- **The entry write leaves every other ASID's entry as it was.** -/
+theorem withAsidEntry_asidLookup_ne {st : SystemState} {a b : SeLe4n.ASID} (w : Nat)
+    (hInv : st.objects.invExt) (hNe : b ≠ a) :
+    (withAsidEntry st a w).asidLookup b = st.asidLookup b := by
+  unfold asidLookup
+  by_cases hb : b = SeLe4n.ASID.invalid
+  · rw [if_pos hb, if_pos hb]
+  rw [if_neg hb, if_neg hb, withAsidEntry_asidPoolView a w hInv]
+  by_cases h : b.poolSlot = a.poolSlot ∧ a ≠ SeLe4n.ASID.invalid
+  · rw [if_pos h]
+    cases st.asidPoolView b.poolSlot with
+    | none => rfl
+    | some e =>
+      simp only [Option.map_some]
+      exact AsidPoolEntries.root?_write_ne e w
+        (fun hE => hNe (SeLe4n.ASID.eq_of_slot_entry h.1 hE.symm))
+  · rw [if_neg h]
 
 /-- WS-ZA ZA5.4: the object update a frame update performs. -/
 @[inline] def mapFrameObject (f : FrameObject → FrameObject) : KernelObject → KernelObject

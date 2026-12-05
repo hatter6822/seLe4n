@@ -10,6 +10,7 @@
 import SeLe4n.Model.Object.Types
 import SeLe4n.Model.Object.Reply
 import SeLe4n.Kernel.RobinHood.Bridge
+import SeLe4n.Model.AsidPoolTable
 
 namespace SeLe4n.Model
 
@@ -865,6 +866,19 @@ structure PageTableObject where
       table's cell is part of the table's own memory: a retype carves it with
       the object (`KernelObject.unshare` gives each its own). -/
   slotCell : TableSlotCell := Squash.mk [⟨0, 0, ⟨0⟩⟩]
+  deriving Repr, DecidableEq
+
+/-- **WS-SX SX53.2 part 8: an ASID pool**, seL4's `asid_pool_t`: a 4 KiB kernel
+object carved from an untyped by `ARM_ASIDControl_MakePool` (or created by the
+boot for its pools), holding the binding array of the ASIDs of one slot of the
+pool table, one word per low-ASID entry (`AsidPoolEntries`).  The table's slot
+names the object (`AsidPoolTable`), as seL4's `armKSASIDTable[i]` points at the
+pool.  `slot` is the table slot the pool was made for, seL4's `capASIDBase`
+shifted by `asidLowBits`.  The array is built only through
+`AsidPoolTable.freshPool`, so no two pools share one. -/
+structure AsidPool where
+  slot : Nat
+  entries : AsidPoolEntries
   deriving Repr, DecidableEq
 
 namespace PageTableObject
@@ -3781,6 +3795,8 @@ inductive KernelObject where
   /-- **WS-BP BP7.1 (`v0.36.12`)**: an intermediate translation table; see
       `PageTableObject`. -/
   | pageTable (p : PageTableObject)
+  /-- **WS-SX SX53.2 part 8**: an ASID pool; see `AsidPool`. -/
+  | asidPool (p : AsidPool)
   deriving Repr
 
 /-- WS-G5: Manual `BEq` for `KernelObject` dispatching to constituent `BEq`
@@ -3797,6 +3813,7 @@ instance : BEq KernelObject where
     | .reply a, .reply b => a == b
     | .frame a, .frame b => a == b
     | .pageTable a, .pageTable b => a == b
+    | .asidPool a, .asidPool b => decide (a = b)
     | _, _ => false
 
 inductive KernelObjectType where
@@ -3810,6 +3827,7 @@ inductive KernelObjectType where
   | reply
   | frame
   | pageTable
+  | asidPool
   deriving Repr, DecidableEq
 
 namespace KernelObjectType
@@ -3827,6 +3845,7 @@ def toNat : KernelObjectType → Nat
   | .reply => 7
   | .frame => 8
   | .pageTable => 9
+  | .asidPool => 10
 
 /-- R7-E/L-10: Decode a numeric type tag to `KernelObjectType`.
     Returns `none` for unrecognized tags, ensuring only valid types are accepted. -/
@@ -3841,7 +3860,8 @@ def ofNat? : Nat → Option KernelObjectType
   | 7 => some .reply
   | 8 => some .frame
   | 9 => some .pageTable
-  | _ + 10 => none
+  | 10 => some .asidPool
+  | _ + 11 => none
 
 /-- R7-E/L-10: `ofNat?` is a left inverse of `toNat`. -/
 theorem ofNat_toNat (t : KernelObjectType) : ofNat? t.toNat = some t := by
@@ -3877,6 +3897,8 @@ def deviceBackable : KernelObjectType → Bool
   | .frame => true
   -- WS-BP BP7.1 (`v0.36.12`): a table walk reading a device would read a register.
   | .pageTable => false
+  -- WS-SX SX53.2 part 8: a pool's array is memory the kernel reads and writes.
+  | .asidPool => false
 
 end KernelObjectType
 
@@ -3893,42 +3915,45 @@ def objectType : KernelObject → KernelObjectType
   | .reply _ => .reply
   | .frame _ => .frame
   | .pageTable _ => .pageTable
+  | .asidPool _ => .asidPool
 
 end KernelObject
 
 namespace KernelObjectType
 
-/-- WS-SM SM6.D, WS-BP BP7.1: the seLe4n `KernelObjectType` enumeration has
-**exactly 10 variants** — the first-class `reply` object (SM6.D), the
-`frame` (WS-BP BP7.1), which retires SM3.A.8's "Page is N/A" decision: while
+/-- WS-SM SM6.D, WS-BP BP7.1, WS-SX SX53.2 part 8: the seLe4n `KernelObjectType`
+enumeration has **exactly 11 variants** — the first-class `reply` object (SM6.D),
+the `frame` (WS-BP BP7.1), which retires SM3.A.8's "Page is N/A" decision: while
 `.vspaceMap` took a raw physical address, a page needed no object; once
 physical memory is authority it does, and the lock hierarchy's `page` kind
-(level 9) is that object's lock — and (`v0.36.12`) the `pageTable`, an
+(level 9) is that object's lock — (`v0.36.12`) the `pageTable`, an
 intermediate translation table, which is a page too and takes the same lock
-kind.
+kind — and (`v0.37.112`) the `asidPool`, seL4's ASID pool object.
 
 This witness was written to force exactly that revisit: a kind added without
 updating it fails here.  The `_count` form pins the cardinality; the
 `variants_total` form enumerates each variant explicitly so a renamed-variant
 refactor fails the surface check. -/
-theorem variants_count_exactly_ten :
+theorem variants_count_exactly_eleven :
     let variants : List KernelObjectType :=
       [.tcb, .endpoint, .notification, .cnode, .vspaceRoot, .untyped, .schedContext, .reply,
-        .frame, .pageTable]
-    variants.length = 10 ∧ variants.Nodup := by
+        .frame, .pageTable, .asidPool]
+    variants.length = 11 ∧ variants.Nodup := by
   refine ⟨rfl, ?_⟩
   decide
 
-/- **Tombstone (WS-BP BP7.1)**: `variants_count_exactly_eight` and
-`variants_count_exactly_nine` are `variants_count_exactly_ten` above — the
-`frame` kind is the ninth and (`v0.36.12`) the `pageTable` kind the tenth. -/
+/- **Tombstone (WS-BP BP7.1, WS-SX SX53.2 part 8)**: `variants_count_exactly_eight`,
+`variants_count_exactly_nine` and `variants_count_exactly_ten` are
+`variants_count_exactly_eleven` above — the `frame` kind is the ninth,
+(`v0.36.12`) the `pageTable` kind the tenth and (`v0.37.112`) the `asidPool`
+kind the eleventh. -/
 
-/-- WS-SM SM6.D, WS-BP BP7.1: every `KernelObjectType` value is one of the 10
+/-- WS-SM SM6.D, WS-BP BP7.1: every `KernelObjectType` value is one of the 11
 enumerated variants. -/
 theorem variants_total (k : KernelObjectType) :
     k = .tcb ∨ k = .endpoint ∨ k = .notification ∨ k = .cnode ∨
     k = .vspaceRoot ∨ k = .untyped ∨ k = .schedContext ∨ k = .reply ∨ k = .frame ∨
-    k = .pageTable := by
+    k = .pageTable ∨ k = .asidPool := by
   cases k <;> simp
 
 end KernelObjectType
@@ -3977,6 +4002,7 @@ def wellFormed (obj : KernelObject)
   | .reply r => r.caller = none ∧ r.prev = none ∧ r.next = none
   | .frame f => f.wellFormed
   | .pageTable p => p.wellFormed
+  | .asidPool _ => True
 
 /-- **`v0.35.187`: an object's own embedded identity IS the key it is stored at.**
 
@@ -4008,6 +4034,7 @@ def embeddedIdentityMatches (obj : KernelObject) (key : SeLe4n.ObjId) : Bool :=
   | .untyped _ => true
   | .frame _ => true
   | .pageTable _ => true
+  | .asidPool _ => true
 
 /-- T5-C: `wellFormed` is decidable for all object kinds, enabling runtime validation. -/
 instance (obj : KernelObject)
@@ -4021,7 +4048,7 @@ instance (obj : KernelObject)
   | .schedContext _ => exact inferInstance
   | .frame _ => exact inferInstance
   | .pageTable _ => exact inferInstance
-  | .endpoint _ | .notification _ | .vspaceRoot _ | .untyped _ =>
+  | .endpoint _ | .notification _ | .vspaceRoot _ | .untyped _ | .asidPool _ =>
     exact instDecidableTrue
 
 end KernelObject
