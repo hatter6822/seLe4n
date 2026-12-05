@@ -1335,8 +1335,6 @@ def nonExecutedTransitionsPlain : List Name :=
   -- capability transfers are proven equal to the specification's; no seam
   -- runs it.
   , `SeLe4n.Kernel.mapStepState
-  , `SeLe4n.Kernel.Architecture.tlbFlushByASID
-  , `SeLe4n.Kernel.Architecture.tlbFlushByASIDWithShootdown
   , `SeLe4n.Kernel.notificationSignal
   , `SeLe4n.Kernel.notificationSignalBound
   , `SeLe4n.Kernel.notificationSignalBoundCrossCoreDispatch

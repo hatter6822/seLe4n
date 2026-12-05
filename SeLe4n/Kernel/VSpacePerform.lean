@@ -1109,9 +1109,11 @@ Equal to the specification's store of the unmapped root over its writes
   match st.getVSpaceRoot? rootId with
   | some root =>
     let fuel := root.tables.length
+    -- the binding is read before the first write, so no write holds `st`
+    let live := Architecture.rootAsidLive st rootId root
     let st1 := recordDetachSlotStore st root level index table
     let st2 := recordRemovedZeroPages level index table st1 root.tables
-    let st4 := if Architecture.rootAsidLive st rootId root then
+    let st4 := if live then
         Architecture.tlbInvalidateAsidBroadcast
           (st2.recordPhysicalWrite (.invalidateAsid root.asid)) root.asid
       else st2

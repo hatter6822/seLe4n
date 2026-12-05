@@ -5,9 +5,9 @@
     "url": "https://github.com/hatter6822/seLe4n",
     "head": {
       "branch": "asid-pool-deletes",
-      "commit_sha": "8ac0cb46aa1167a2de7b78889d5128671d3f0beb",
-      "tree_sha": "7624e6e60f6cf6542863e82814a9d21f4d902b6c",
-      "committed_at_utc": "2026-12-05T06:52:37+00:00"
+      "commit_sha": "92167af31784cbde760660408fd1e64a0e1a3de8",
+      "tree_sha": "fb0523f526625a5e72f2696ce6268fb76a17381e",
+      "committed_at_utc": "2026-12-05T06:59:26+00:00"
     }
   },
   "source_sync": {
@@ -17,20 +17,20 @@
       "tests/**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "ca28225e900fd5c3759751436d52eed298e0ebd6898ea4deff238ef71c3ec98d"
+    "source_digest": "032cccc82beee8447c281bef4eadef68e42e5e021abd5a241a970198493bf685"
   },
   "summary": {
     "module_count": 821,
-    "declaration_count": 41371
+    "declaration_count": 41359
   },
   "readme_sync": {
     "version": "0.37.111",
     "lean_toolchain": "v4.28.0",
     "production_files": 747,
-    "production_loc": 732099,
+    "production_loc": 731984,
     "test_files": 74,
-    "test_loc": 96731,
-    "proved_theorem_lemma_decls": 27466,
+    "test_loc": 96729,
+    "proved_theorem_lemma_decls": 27456,
     "hardware_target": "Raspberry Pi 5 (BCM2712 / ARM Cortex-A76 / ARMv8-A)"
   },
   "modules": [
@@ -39550,7 +39550,7 @@
     {
       "module": "SeLe4n.Kernel.Architecture.TlbShootdownProtocol",
       "path": "SeLe4n/Kernel/Architecture/TlbShootdownProtocol.lean",
-      "declaration_count": 204,
+      "declaration_count": 201,
       "declarations": [
         {
           "kind": "def",
@@ -41388,23 +41388,9 @@
         },
         {
           "kind": "def",
-          "name": "tlbFlushByASIDWithShootdown",
-          "full_name": "SeLe4n.Kernel.Architecture.tlbFlushByASIDWithShootdown",
-          "line": 1976,
-          "called": [
-            "SeLe4n.ASID",
-            "SeLe4n.Kernel.Architecture.encodeAsidInvalidation",
-            "SeLe4n.Kernel.Architecture.tlbFlushByASID",
-            "SeLe4n.Kernel.Architecture.withShootdownRound",
-            "SeLe4n.Kernel.Concurrency.CoreId",
-            "SeLe4n.Model.Kernel"
-          ]
-        },
-        {
-          "kind": "def",
           "name": "tlbFlushByPageWithShootdown",
           "full_name": "SeLe4n.Kernel.Architecture.tlbFlushByPageWithShootdown",
-          "line": 1986,
+          "line": 1973,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.encodePageInvalidation",
@@ -41419,7 +41405,7 @@
           "kind": "theorem",
           "name": "vspaceUnmapPageWithShootdown_error_iff",
           "full_name": "SeLe4n.Kernel.Architecture.vspaceUnmapPageWithShootdown_error_iff",
-          "line": 1998,
+          "line": 1985,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.encodePageInvalidation",
@@ -41437,7 +41423,7 @@
           "kind": "theorem",
           "name": "vspaceUnmapPageWithShootdown_ok",
           "full_name": "SeLe4n.Kernel.Architecture.vspaceUnmapPageWithShootdown_ok",
-          "line": 2020,
+          "line": 2007,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.encodePageInvalidation",
@@ -41454,7 +41440,7 @@
           "kind": "theorem",
           "name": "vspaceUnmapPageWithShootdown_posts",
           "full_name": "SeLe4n.Kernel.Architecture.vspaceUnmapPageWithShootdown_posts",
-          "line": 2035,
+          "line": 2022,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.TlbInvalidation",
@@ -41476,7 +41462,7 @@
           "kind": "def",
           "name": "holdsWindowWork",
           "full_name": "SeLe4n.Kernel.Architecture.holdsWindowWork",
-          "line": 2062,
+          "line": 2049,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbShootdownDescriptor",
             "SeLe4n.Kernel.Architecture.inRoundWindow"
@@ -41486,7 +41472,7 @@
           "kind": "theorem",
           "name": "holdsWindowWork_eq_true",
           "full_name": "SeLe4n.Kernel.Architecture.holdsWindowWork_eq_true",
-          "line": 2066,
+          "line": 2053,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbShootdownDescriptor",
             "SeLe4n.Kernel.Architecture.holdsWindowWork",
@@ -41497,7 +41483,7 @@
           "kind": "def",
           "name": "shootdownPostedTargetsFrom",
           "full_name": "SeLe4n.Kernel.Architecture.shootdownPostedTargetsFrom",
-          "line": 2077,
+          "line": 2064,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbShootdownState",
             "SeLe4n.Kernel.Architecture.TlbShootdownState.pendingOnCore",
@@ -41511,7 +41497,7 @@
           "kind": "def",
           "name": "shootdownRoundWindowFrom",
           "full_name": "SeLe4n.Kernel.Architecture.shootdownRoundWindowFrom",
-          "line": 2084,
+          "line": 2071,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbShootdownState",
             "SeLe4n.Model.SystemState"
@@ -41521,7 +41507,7 @@
           "kind": "def",
           "name": "shootdownPostedTargets",
           "full_name": "SeLe4n.Kernel.Architecture.shootdownPostedTargets",
-          "line": 2095,
+          "line": 2082,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbShootdownState",
             "SeLe4n.Kernel.Architecture.shootdownPostedTargetsFrom",
@@ -41533,7 +41519,7 @@
           "kind": "theorem",
           "name": "mem_shootdownPostedTargets_iff",
           "full_name": "SeLe4n.Kernel.Architecture.mem_shootdownPostedTargets_iff",
-          "line": 2100,
+          "line": 2087,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbShootdownState",
             "SeLe4n.Kernel.Architecture.TlbShootdownState.pendingOnCore",
@@ -41550,7 +41536,7 @@
           "kind": "theorem",
           "name": "shootdownPostedTargets_nil_of_gen_eq",
           "full_name": "SeLe4n.Kernel.Architecture.shootdownPostedTargets_nil_of_gen_eq",
-          "line": 2112,
+          "line": 2099,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbShootdownState",
             "SeLe4n.Kernel.Architecture.inRoundWindow_empty",
@@ -41563,7 +41549,7 @@
           "kind": "theorem",
           "name": "shootdownPostedTargets_nil_of_eq",
           "full_name": "SeLe4n.Kernel.Architecture.shootdownPostedTargets_nil_of_eq",
-          "line": 2123,
+          "line": 2110,
           "called": [
             "SeLe4n.Kernel.Architecture.shootdownPostedTargets",
             "SeLe4n.Kernel.Architecture.shootdownPostedTargets_nil_of_gen_eq",
@@ -41574,7 +41560,7 @@
           "kind": "def",
           "name": "shootdownRoundWindow",
           "full_name": "SeLe4n.Kernel.Architecture.shootdownRoundWindow",
-          "line": 2139,
+          "line": 2126,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbShootdownState",
             "SeLe4n.Kernel.Architecture.shootdownRoundWindowFrom",
@@ -41585,7 +41571,7 @@
           "kind": "theorem",
           "name": "shootdownRoundWindow_fst",
           "full_name": "SeLe4n.Kernel.Architecture.shootdownRoundWindow_fst",
-          "line": 2144,
+          "line": 2131,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbShootdownState",
             "SeLe4n.Kernel.Architecture.shootdownRoundWindow",
@@ -41596,7 +41582,7 @@
           "kind": "theorem",
           "name": "shootdownRoundWindow_snd",
           "full_name": "SeLe4n.Kernel.Architecture.shootdownRoundWindow_snd",
-          "line": 2149,
+          "line": 2136,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbShootdownState",
             "SeLe4n.Kernel.Architecture.shootdownRoundWindow",
@@ -41607,7 +41593,7 @@
           "kind": "theorem",
           "name": "shootdownRoundWindow_empty_of_eq",
           "full_name": "SeLe4n.Kernel.Architecture.shootdownRoundWindow_empty_of_eq",
-          "line": 2156,
+          "line": 2143,
           "called": [
             "SeLe4n.Kernel.Architecture.inRoundWindow",
             "SeLe4n.Kernel.Architecture.inRoundWindow_empty",
@@ -41621,7 +41607,7 @@
           "kind": "def",
           "name": "windowWorkExactlyOthers",
           "full_name": "SeLe4n.Kernel.Architecture.windowWorkExactlyOthers",
-          "line": 2165,
+          "line": 2152,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbShootdownState",
             "SeLe4n.Kernel.Architecture.TlbShootdownState.pendingOnCore",
@@ -41634,7 +41620,7 @@
           "kind": "theorem",
           "name": "windowWorkExactlyOthers_eq_true",
           "full_name": "SeLe4n.Kernel.Architecture.windowWorkExactlyOthers_eq_true",
-          "line": 2172,
+          "line": 2159,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbShootdownState",
             "SeLe4n.Kernel.Architecture.TlbShootdownState.pendingOnCore",
@@ -41648,7 +41634,7 @@
           "kind": "def",
           "name": "shootdownPostedTargetsOne",
           "full_name": "SeLe4n.Kernel.Architecture.shootdownPostedTargetsOne",
-          "line": 2186,
+          "line": 2173,
           "called": [
             "SeLe4n.Kernel.Architecture.shootdownPostedTargetsFrom",
             "SeLe4n.Kernel.Architecture.shootdownTargets",
@@ -41662,7 +41648,7 @@
           "kind": "theorem",
           "name": "shootdownPostedTargetsOne_eq",
           "full_name": "SeLe4n.Kernel.Architecture.shootdownPostedTargetsOne_eq",
-          "line": 2191,
+          "line": 2178,
           "called": [
             "SeLe4n.Kernel.Architecture.shootdownPostedTargetsFrom",
             "SeLe4n.Kernel.Architecture.shootdownPostedTargetsOne",
@@ -41676,7 +41662,7 @@
           "kind": "def",
           "name": "windowOpsAllEq",
           "full_name": "SeLe4n.Kernel.Architecture.windowOpsAllEq",
-          "line": 2203,
+          "line": 2190,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbInvalidation",
             "SeLe4n.Kernel.Architecture.TlbShootdownDescriptor",
@@ -41687,7 +41673,7 @@
           "kind": "theorem",
           "name": "windowOpsAllEq_eq_true",
           "full_name": "SeLe4n.Kernel.Architecture.windowOpsAllEq_eq_true",
-          "line": 2207,
+          "line": 2194,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbInvalidation",
             "SeLe4n.Kernel.Architecture.TlbShootdownDescriptor",
@@ -41699,7 +41685,7 @@
           "kind": "def",
           "name": "coresWindowOpsAllEq",
           "full_name": "SeLe4n.Kernel.Architecture.coresWindowOpsAllEq",
-          "line": 2227,
+          "line": 2214,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbInvalidation",
             "SeLe4n.Kernel.Architecture.TlbShootdownState.pendingOnCore",
@@ -41712,7 +41698,7 @@
           "kind": "theorem",
           "name": "coresWindowOpsAllEq_eq_true",
           "full_name": "SeLe4n.Kernel.Architecture.coresWindowOpsAllEq_eq_true",
-          "line": 2233,
+          "line": 2220,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbInvalidation",
             "SeLe4n.Kernel.Architecture.TlbShootdownState.pendingOnCore",
@@ -41727,7 +41713,7 @@
           "kind": "def",
           "name": "shootdownPostedOpsOf",
           "full_name": "SeLe4n.Kernel.Architecture.shootdownPostedOpsOf",
-          "line": 2244,
+          "line": 2231,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbInvalidation",
             "SeLe4n.Kernel.Architecture.TlbShootdownState",
@@ -41741,7 +41727,7 @@
           "kind": "def",
           "name": "withoutShootdownOpsSpare",
           "full_name": "SeLe4n.Kernel.Architecture.withoutShootdownOpsSpare",
-          "line": 2254,
+          "line": 2241,
           "called": [
             "SeLe4n.Model.SystemState"
           ]
@@ -41750,7 +41736,7 @@
           "kind": "def",
           "name": "withoutShootdownAsidOpsSpare",
           "full_name": "SeLe4n.Kernel.Architecture.withoutShootdownAsidOpsSpare",
-          "line": 2259,
+          "line": 2246,
           "called": [
             "SeLe4n.Model.SystemState"
           ]
@@ -41759,7 +41745,7 @@
           "kind": "def",
           "name": "shootdownPostedOpsOfOne",
           "full_name": "SeLe4n.Kernel.Architecture.shootdownPostedOpsOfOne",
-          "line": 2266,
+          "line": 2253,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbInvalidation",
             "SeLe4n.Kernel.Architecture.TlbShootdownState",
@@ -41775,7 +41761,7 @@
           "kind": "theorem",
           "name": "shootdownPostedOpsOfOne_eq",
           "full_name": "SeLe4n.Kernel.Architecture.shootdownPostedOpsOfOne_eq",
-          "line": 2279,
+          "line": 2266,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbShootdownDescriptor",
             "SeLe4n.Kernel.Architecture.TlbShootdownState",
@@ -41791,7 +41777,7 @@
           "kind": "def",
           "name": "invalidationOver",
           "full_name": "SeLe4n.Kernel.Architecture.invalidationOver",
-          "line": 2317,
+          "line": 2304,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbInvalidation",
             "SeLe4n.Kernel.Architecture.asidInvalidationOver",
@@ -41802,7 +41788,7 @@
           "kind": "theorem",
           "name": "invalidationOver_eq",
           "full_name": "SeLe4n.Kernel.Architecture.invalidationOver_eq",
-          "line": 2323,
+          "line": 2310,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbInvalidation",
             "SeLe4n.Kernel.Architecture.asidInvalidationOver_eq",
@@ -41814,7 +41800,7 @@
           "kind": "def",
           "name": "opsCellOver",
           "full_name": "SeLe4n.Kernel.Architecture.opsCellOver",
-          "line": 2334,
+          "line": 2321,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbInvalidation",
             "SeLe4n.Kernel.Architecture.invalidationOver"
@@ -41824,7 +41810,7 @@
           "kind": "theorem",
           "name": "opsCellOver_eq",
           "full_name": "SeLe4n.Kernel.Architecture.opsCellOver_eq",
-          "line": 2340,
+          "line": 2327,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbInvalidation",
             "SeLe4n.Kernel.Architecture.invalidationOver_eq",
@@ -41835,7 +41821,7 @@
           "kind": "def",
           "name": "shootdownPostedOpsTaking",
           "full_name": "SeLe4n.Kernel.Architecture.shootdownPostedOpsTaking",
-          "line": 2357,
+          "line": 2344,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbInvalidation",
             "SeLe4n.Kernel.Architecture.TlbInvalidation.toOpTag",
@@ -41856,7 +41842,7 @@
           "kind": "theorem",
           "name": "shootdownPostedOpsTaking_eq",
           "full_name": "SeLe4n.Kernel.Architecture.shootdownPostedOpsTaking_eq",
-          "line": 2382,
+          "line": 2369,
           "called": [
             "SeLe4n.Kernel.Architecture.opsCellOver_eq",
             "SeLe4n.Kernel.Architecture.shootdownPostedOpsOfOne",
@@ -41873,7 +41859,7 @@
           "kind": "def",
           "name": "shootdownPostedOps",
           "full_name": "SeLe4n.Kernel.Architecture.shootdownPostedOps",
-          "line": 2415,
+          "line": 2402,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbInvalidation",
             "SeLe4n.Kernel.Architecture.TlbShootdownState",
@@ -41886,7 +41872,7 @@
           "kind": "theorem",
           "name": "eraseDupsBy_loop_mem_of",
           "full_name": "SeLe4n.Kernel.Architecture.eraseDupsBy_loop_mem_of",
-          "line": 2429,
+          "line": 2416,
           "called": [],
           "private": true
         },
@@ -41894,7 +41880,7 @@
           "kind": "theorem",
           "name": "eraseDupsBy_loop_mem",
           "full_name": "SeLe4n.Kernel.Architecture.eraseDupsBy_loop_mem",
-          "line": 2462,
+          "line": 2449,
           "called": [],
           "private": true
         },
@@ -41902,7 +41888,7 @@
           "kind": "theorem",
           "name": "mem_eraseDups_of_mem",
           "full_name": "SeLe4n.Kernel.Architecture.mem_eraseDups_of_mem",
-          "line": 2482,
+          "line": 2469,
           "called": [
             "SeLe4n.Kernel.Architecture.eraseDupsBy_loop_mem_of"
           ]
@@ -41911,14 +41897,14 @@
           "kind": "theorem",
           "name": "mem_of_mem_eraseDups",
           "full_name": "SeLe4n.Kernel.Architecture.mem_of_mem_eraseDups",
-          "line": 2487,
+          "line": 2474,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "mem_shootdownPostedOps_iff",
           "full_name": "SeLe4n.Kernel.Architecture.mem_shootdownPostedOps_iff",
-          "line": 2497,
+          "line": 2484,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbInvalidation",
             "SeLe4n.Kernel.Architecture.TlbShootdownState.pendingOnCore",
@@ -41935,7 +41921,7 @@
           "kind": "theorem",
           "name": "tlbShootdownLocal_preserves_pendingBounded",
           "full_name": "SeLe4n.Kernel.Architecture.tlbShootdownLocal_preserves_pendingBounded",
-          "line": 2529,
+          "line": 2516,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbInvalidation",
             "SeLe4n.Kernel.Architecture.pendingBounded",
@@ -41948,7 +41934,7 @@
           "kind": "theorem",
           "name": "handleTlbShootdownReqOnCore_preserves_pendingBounded",
           "full_name": "SeLe4n.Kernel.Architecture.handleTlbShootdownReqOnCore_preserves_pendingBounded",
-          "line": 2537,
+          "line": 2524,
           "called": [
             "SeLe4n.Kernel.Architecture.completeShootdownOnCore_preserves_pendingBounded",
             "SeLe4n.Kernel.Architecture.handleTlbShootdownReqOnCore",
@@ -41962,7 +41948,7 @@
           "kind": "theorem",
           "name": "handleTlbShootdownReqOnCore_preserves_ackBounded",
           "full_name": "SeLe4n.Kernel.Architecture.handleTlbShootdownReqOnCore_preserves_ackBounded",
-          "line": 2545,
+          "line": 2532,
           "called": [
             "SeLe4n.Kernel.Architecture.ackBounded",
             "SeLe4n.Kernel.Architecture.completeShootdownOnCore_preserves_ackBounded",
@@ -41976,7 +41962,7 @@
           "kind": "theorem",
           "name": "tlbShootdownLocal_preserves_ackBounded",
           "full_name": "SeLe4n.Kernel.Architecture.tlbShootdownLocal_preserves_ackBounded",
-          "line": 2553,
+          "line": 2540,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbInvalidation",
             "SeLe4n.Kernel.Architecture.ackBounded",
@@ -41989,7 +41975,7 @@
           "kind": "theorem",
           "name": "withShootdownRound_preserves_pendingBounded",
           "full_name": "SeLe4n.Kernel.Architecture.withShootdownRound_preserves_pendingBounded",
-          "line": 2560,
+          "line": 2547,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbInvalidation",
             "SeLe4n.Kernel.Architecture.pendingBounded",
@@ -42004,7 +41990,7 @@
           "kind": "theorem",
           "name": "vspaceUnmapPageWithShootdown_preserves_pendingBounded",
           "full_name": "SeLe4n.Kernel.Architecture.vspaceUnmapPageWithShootdown_preserves_pendingBounded",
-          "line": 2574,
+          "line": 2561,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.pendingBounded",
@@ -42021,7 +42007,7 @@
           "kind": "theorem",
           "name": "vspaceMapPageCheckedWithShootdownFromState_preserves_pendingBounded",
           "full_name": "SeLe4n.Kernel.Architecture.vspaceMapPageCheckedWithShootdownFromState_preserves_pendingBounded",
-          "line": 2593,
+          "line": 2580,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.encodePageInvalidation",
@@ -42043,25 +42029,9 @@
         },
         {
           "kind": "theorem",
-          "name": "tlbFlushByASIDWithShootdown_preserves_pendingBounded",
-          "full_name": "SeLe4n.Kernel.Architecture.tlbFlushByASIDWithShootdown_preserves_pendingBounded",
-          "line": 2633,
-          "called": [
-            "SeLe4n.ASID",
-            "SeLe4n.Kernel.Architecture.pendingBounded",
-            "SeLe4n.Kernel.Architecture.tlbFlushByASID",
-            "SeLe4n.Kernel.Architecture.tlbFlushByASIDWithShootdown",
-            "SeLe4n.Kernel.Architecture.tlbFlushByASID_tlbShootdown_eq",
-            "SeLe4n.Kernel.Architecture.withShootdownRound_preserves_pendingBounded",
-            "SeLe4n.Kernel.Concurrency.CoreId",
-            "SeLe4n.Model.SystemState"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "tlbFlushByPageWithShootdown_preserves_pendingBounded",
           "full_name": "SeLe4n.Kernel.Architecture.tlbFlushByPageWithShootdown_preserves_pendingBounded",
-          "line": 2650,
+          "line": 2620,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.pendingBounded",
@@ -42078,7 +42048,7 @@
           "kind": "theorem",
           "name": "withShootdownRound_preserves_ackBounded",
           "full_name": "SeLe4n.Kernel.Architecture.withShootdownRound_preserves_ackBounded",
-          "line": 2678,
+          "line": 2648,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbInvalidation",
             "SeLe4n.Kernel.Architecture.ackBounded",
@@ -42093,7 +42063,7 @@
           "kind": "theorem",
           "name": "vspaceUnmapPageWithShootdown_preserves_ackBounded",
           "full_name": "SeLe4n.Kernel.Architecture.vspaceUnmapPageWithShootdown_preserves_ackBounded",
-          "line": 2692,
+          "line": 2662,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.ackBounded",
@@ -42110,7 +42080,7 @@
           "kind": "theorem",
           "name": "vspaceMapPageCheckedWithShootdownFromState_preserves_ackBounded",
           "full_name": "SeLe4n.Kernel.Architecture.vspaceMapPageCheckedWithShootdownFromState_preserves_ackBounded",
-          "line": 2710,
+          "line": 2680,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.ackBounded",
@@ -42132,25 +42102,9 @@
         },
         {
           "kind": "theorem",
-          "name": "tlbFlushByASIDWithShootdown_preserves_ackBounded",
-          "full_name": "SeLe4n.Kernel.Architecture.tlbFlushByASIDWithShootdown_preserves_ackBounded",
-          "line": 2750,
-          "called": [
-            "SeLe4n.ASID",
-            "SeLe4n.Kernel.Architecture.ackBounded",
-            "SeLe4n.Kernel.Architecture.tlbFlushByASID",
-            "SeLe4n.Kernel.Architecture.tlbFlushByASIDWithShootdown",
-            "SeLe4n.Kernel.Architecture.tlbFlushByASID_tlbShootdown_eq",
-            "SeLe4n.Kernel.Architecture.withShootdownRound_preserves_ackBounded",
-            "SeLe4n.Kernel.Concurrency.CoreId",
-            "SeLe4n.Model.SystemState"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "tlbFlushByPageWithShootdown_preserves_ackBounded",
           "full_name": "SeLe4n.Kernel.Architecture.tlbFlushByPageWithShootdown_preserves_ackBounded",
-          "line": 2767,
+          "line": 2720,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.ackBounded",
@@ -42167,7 +42121,7 @@
           "kind": "theorem",
           "name": "applyTlbInvalidation_comm",
           "full_name": "SeLe4n.Kernel.Architecture.applyTlbInvalidation_comm",
-          "line": 2786,
+          "line": 2739,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbInvalidation",
             "SeLe4n.Kernel.Architecture.applyTlbInvalidation",
@@ -42178,7 +42132,7 @@
           "kind": "theorem",
           "name": "applyTlbInvalidations_apply_comm",
           "full_name": "SeLe4n.Kernel.Architecture.applyTlbInvalidations_apply_comm",
-          "line": 2796,
+          "line": 2749,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbInvalidation",
             "SeLe4n.Kernel.Architecture.applyTlbInvalidation",
@@ -42192,7 +42146,7 @@
           "kind": "theorem",
           "name": "applyTlbInvalidations_comm",
           "full_name": "SeLe4n.Kernel.Architecture.applyTlbInvalidations_comm",
-          "line": 2808,
+          "line": 2761,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbInvalidation",
             "SeLe4n.Kernel.Architecture.applyTlbInvalidations",
@@ -42205,7 +42159,7 @@
           "kind": "theorem",
           "name": "handleTlbShootdownReqOnCore_comm",
           "full_name": "SeLe4n.Kernel.Architecture.handleTlbShootdownReqOnCore_comm",
-          "line": 2827,
+          "line": 2780,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbShootdownState.pendingOnCore",
             "SeLe4n.Kernel.Architecture.applyTlbInvalidations",
@@ -42222,7 +42176,7 @@
           "kind": "theorem",
           "name": "foldl_handleTlbShootdownReqOnCore_swap",
           "full_name": "SeLe4n.Kernel.Architecture.foldl_handleTlbShootdownReqOnCore_swap",
-          "line": 2856,
+          "line": 2809,
           "called": [
             "SeLe4n.Kernel.Architecture.handleTlbShootdownReqOnCore",
             "SeLe4n.Kernel.Architecture.handleTlbShootdownReqOnCore_comm",
@@ -42234,7 +42188,7 @@
           "kind": "theorem",
           "name": "tlbEntryMatches_vmalle1",
           "full_name": "SeLe4n.Kernel.Architecture.tlbEntryMatches_vmalle1",
-          "line": 2869,
+          "line": 2822,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbInvalidation",
             "SeLe4n.Kernel.Architecture.tlbEntryMatches",
@@ -42245,7 +42199,7 @@
           "kind": "theorem",
           "name": "coveredQueueRetire_removes",
           "full_name": "SeLe4n.Kernel.Architecture.coveredQueueRetire_removes",
-          "line": 2878,
+          "line": 2831,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbInvalidation",
             "SeLe4n.Kernel.Architecture.TlbShootdownDescriptor",
@@ -42261,7 +42215,7 @@
           "kind": "theorem",
           "name": "vspaceUnmapPageWithShootdown_remote_retire_removes",
           "full_name": "SeLe4n.Kernel.Architecture.vspaceUnmapPageWithShootdown_remote_retire_removes",
-          "line": 2896,
+          "line": 2849,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.TlbShootdownState.pendingOnCore",
@@ -42284,7 +42238,7 @@
           "kind": "theorem",
           "name": "enqueueShootdownOrCoalesce_roundGeneration",
           "full_name": "SeLe4n.Kernel.Architecture.enqueueShootdownOrCoalesce_roundGeneration",
-          "line": 2917,
+          "line": 2870,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbShootdownDescriptor",
             "SeLe4n.Kernel.Architecture.TlbShootdownState",
@@ -42298,7 +42252,7 @@
           "kind": "theorem",
           "name": "foldl_enqueueShootdownOrCoalesce_roundGeneration",
           "full_name": "SeLe4n.Kernel.Architecture.foldl_enqueueShootdownOrCoalesce_roundGeneration",
-          "line": 2924,
+          "line": 2877,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbShootdownDescriptor",
             "SeLe4n.Kernel.Architecture.TlbShootdownState",
@@ -42311,7 +42265,7 @@
           "kind": "theorem",
           "name": "enqueueShootdownOrCoalesce_holds_generation",
           "full_name": "SeLe4n.Kernel.Architecture.enqueueShootdownOrCoalesce_holds_generation",
-          "line": 2937,
+          "line": 2890,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbShootdownDescriptor",
             "SeLe4n.Kernel.Architecture.TlbShootdownState",
@@ -42325,7 +42279,7 @@
           "kind": "theorem",
           "name": "foldl_enqueueShootdownOrCoalesce_holds_generation",
           "full_name": "SeLe4n.Kernel.Architecture.foldl_enqueueShootdownOrCoalesce_holds_generation",
-          "line": 2948,
+          "line": 2901,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbShootdownDescriptor",
             "SeLe4n.Kernel.Architecture.TlbShootdownState",
@@ -42340,7 +42294,7 @@
           "kind": "theorem",
           "name": "shootdownPostedTargets_coalescing_of_quiescent",
           "full_name": "SeLe4n.Kernel.Architecture.shootdownPostedTargets_coalescing_of_quiescent",
-          "line": 2971,
+          "line": 2924,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbInvalidation",
             "SeLe4n.Kernel.Architecture.TlbShootdownState",
@@ -42370,7 +42324,7 @@
           "kind": "theorem",
           "name": "coalescingRound_restores_quiescent",
           "full_name": "SeLe4n.Kernel.Architecture.coalescingRound_restores_quiescent",
-          "line": 3035,
+          "line": 2988,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbInvalidation",
             "SeLe4n.Kernel.Architecture.handleTlbShootdownReqOnCore",
@@ -42391,7 +42345,7 @@
           "kind": "theorem",
           "name": "coalescingRound_allAcked",
           "full_name": "SeLe4n.Kernel.Architecture.coalescingRound_allAcked",
-          "line": 3053,
+          "line": 3006,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbInvalidation",
             "SeLe4n.Kernel.Architecture.allAcked",
@@ -43603,7 +43557,7 @@
     {
       "module": "SeLe4n.Kernel.Architecture.VSpace",
       "path": "SeLe4n/Kernel/Architecture/VSpace.lean",
-      "declaration_count": 51,
+      "declaration_count": 48,
       "declarations": [
         {
           "kind": "def",
@@ -43894,20 +43848,9 @@
         },
         {
           "kind": "def",
-          "name": "tlbFlushByASID",
-          "full_name": "SeLe4n.Kernel.Architecture.tlbFlushByASID",
-          "line": 385,
-          "called": [
-            "SeLe4n.ASID",
-            "SeLe4n.Model.Kernel",
-            "SeLe4n.Model.adapterFlushTlbByAsid"
-          ]
-        },
-        {
-          "kind": "def",
           "name": "tlbFlushByPage",
           "full_name": "SeLe4n.Kernel.Architecture.tlbFlushByPage",
-          "line": 392,
+          "line": 385,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Model.Kernel",
@@ -43917,20 +43860,9 @@
         },
         {
           "kind": "theorem",
-          "name": "tlbFlushByASID_state_frame",
-          "full_name": "SeLe4n.Kernel.Architecture.tlbFlushByASID_state_frame",
-          "line": 396,
-          "called": [
-            "SeLe4n.ASID",
-            "SeLe4n.Kernel.Architecture.tlbFlushByASID",
-            "SeLe4n.Model.SystemState"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "tlbFlushByPage_state_frame",
           "full_name": "SeLe4n.Kernel.Architecture.tlbFlushByPage_state_frame",
-          "line": 404,
+          "line": 389,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.tlbFlushByPage",
@@ -43940,20 +43872,9 @@
         },
         {
           "kind": "theorem",
-          "name": "tlbFlushByASID_tlbShootdown_eq",
-          "full_name": "SeLe4n.Kernel.Architecture.tlbFlushByASID_tlbShootdown_eq",
-          "line": 424,
-          "called": [
-            "SeLe4n.ASID",
-            "SeLe4n.Kernel.Architecture.tlbFlushByASID",
-            "SeLe4n.Model.SystemState"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "tlbFlushByPage_tlbShootdown_eq",
           "full_name": "SeLe4n.Kernel.Architecture.tlbFlushByPage_tlbShootdown_eq",
-          "line": 432,
+          "line": 409,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.tlbFlushByPage",
@@ -43965,7 +43886,7 @@
           "kind": "theorem",
           "name": "vspaceUnmapPage_tlbShootdown_eq",
           "full_name": "SeLe4n.Kernel.Architecture.vspaceUnmapPage_tlbShootdown_eq",
-          "line": 441,
+          "line": 418,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.vspaceUnmapPage",
@@ -43978,7 +43899,7 @@
           "kind": "theorem",
           "name": "vspaceMapPage_tlbShootdown_eq",
           "full_name": "SeLe4n.Kernel.Architecture.vspaceMapPage_tlbShootdown_eq",
-          "line": 453,
+          "line": 430,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.vspaceMapPage",
@@ -43993,7 +43914,7 @@
           "kind": "theorem",
           "name": "vspaceUnmapPageWithFlush_tlbShootdown_eq",
           "full_name": "SeLe4n.Kernel.Architecture.vspaceUnmapPageWithFlush_tlbShootdown_eq",
-          "line": 471,
+          "line": 448,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.vspaceUnmapPage",
@@ -44007,7 +43928,7 @@
           "kind": "theorem",
           "name": "vspaceUnmapPage_perCoreTlb_eq",
           "full_name": "SeLe4n.Kernel.Architecture.vspaceUnmapPage_perCoreTlb_eq",
-          "line": 487,
+          "line": 464,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.vspaceUnmapPage",
@@ -44020,7 +43941,7 @@
           "kind": "theorem",
           "name": "vspaceUnmapPageWithFlush_perCoreTlb_eq",
           "full_name": "SeLe4n.Kernel.Architecture.vspaceUnmapPageWithFlush_perCoreTlb_eq",
-          "line": 503,
+          "line": 480,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.vspaceUnmapPage",
@@ -44034,7 +43955,7 @@
           "kind": "theorem",
           "name": "vspaceUnmapPage_perCoreICache_eq",
           "full_name": "SeLe4n.Kernel.Architecture.vspaceUnmapPage_perCoreICache_eq",
-          "line": 522,
+          "line": 499,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.vspaceUnmapPage",
@@ -44047,7 +43968,7 @@
           "kind": "theorem",
           "name": "vspaceUnmapPageWithFlush_perCoreICache_eq",
           "full_name": "SeLe4n.Kernel.Architecture.vspaceUnmapPageWithFlush_perCoreICache_eq",
-          "line": 535,
+          "line": 512,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.vspaceUnmapPage",
@@ -44061,7 +43982,7 @@
           "kind": "theorem",
           "name": "vspaceMapPageWithFlush_tlbShootdown_eq",
           "full_name": "SeLe4n.Kernel.Architecture.vspaceMapPageWithFlush_tlbShootdown_eq",
-          "line": 550,
+          "line": 527,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.vspaceMapPage",
@@ -44077,7 +43998,7 @@
           "kind": "theorem",
           "name": "vspaceMapPageCheckedWithFlushFromState_tlbShootdown_eq",
           "full_name": "SeLe4n.Kernel.Architecture.vspaceMapPageCheckedWithFlushFromState_tlbShootdown_eq",
-          "line": 567,
+          "line": 544,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.vspaceMapPageCheckedWithFlushFromState",
@@ -44092,7 +44013,7 @@
           "kind": "theorem",
           "name": "vspaceMapPage_perCoreTlb_eq",
           "full_name": "SeLe4n.Kernel.Architecture.vspaceMapPage_perCoreTlb_eq",
-          "line": 584,
+          "line": 561,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.vspaceMapPage",
@@ -44107,7 +44028,7 @@
           "kind": "theorem",
           "name": "vspaceMapPageWithFlush_perCoreTlb_eq",
           "full_name": "SeLe4n.Kernel.Architecture.vspaceMapPageWithFlush_perCoreTlb_eq",
-          "line": 602,
+          "line": 579,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.vspaceMapPage",
@@ -44123,7 +44044,7 @@
           "kind": "theorem",
           "name": "vspaceMapPage_perCoreICache_eq",
           "full_name": "SeLe4n.Kernel.Architecture.vspaceMapPage_perCoreICache_eq",
-          "line": 619,
+          "line": 596,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.vspaceMapPage",
@@ -44138,7 +44059,7 @@
           "kind": "theorem",
           "name": "vspaceMapPageWithFlush_perCoreICache_eq",
           "full_name": "SeLe4n.Kernel.Architecture.vspaceMapPageWithFlush_perCoreICache_eq",
-          "line": 636,
+          "line": 613,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.vspaceMapPage",
@@ -44154,7 +44075,7 @@
           "kind": "theorem",
           "name": "vspaceMapPageCheckedWithFlushFromState_perCoreICache_eq",
           "full_name": "SeLe4n.Kernel.Architecture.vspaceMapPageCheckedWithFlushFromState_perCoreICache_eq",
-          "line": 653,
+          "line": 630,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.vspaceMapPageCheckedWithFlushFromState",
@@ -44169,7 +44090,7 @@
           "kind": "theorem",
           "name": "vspaceMapPageCheckedWithFlushFromState_perCoreTlb_eq",
           "full_name": "SeLe4n.Kernel.Architecture.vspaceMapPageCheckedWithFlushFromState_perCoreTlb_eq",
-          "line": 673,
+          "line": 650,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.vspaceMapPageCheckedWithFlushFromState",
@@ -44184,7 +44105,7 @@
           "kind": "def",
           "name": "vspaceAsidRootsUnique",
           "full_name": "SeLe4n.Kernel.Architecture.vspaceAsidRootsUnique",
-          "line": 701,
+          "line": 678,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.SystemState",
@@ -44197,7 +44118,7 @@
           "kind": "theorem",
           "name": "vspaceAsidRootsUnique_holds",
           "full_name": "SeLe4n.Kernel.Architecture.vspaceAsidRootsUnique_holds",
-          "line": 711,
+          "line": 688,
           "called": [
             "SeLe4n.Kernel.Architecture.vspaceAsidRootsUnique",
             "SeLe4n.Model.SystemState"
@@ -44207,7 +44128,7 @@
           "kind": "theorem",
           "name": "resolveAsidRoot_some_implies_obj",
           "full_name": "SeLe4n.Kernel.Architecture.resolveAsidRoot_some_implies_obj",
-          "line": 717,
+          "line": 694,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.resolveAsidRoot",
@@ -44224,7 +44145,7 @@
           "kind": "theorem",
           "name": "resolveAsidRoot_of_asidLookup",
           "full_name": "SeLe4n.Kernel.Architecture.resolveAsidRoot_of_asidLookup",
-          "line": 758,
+          "line": 735,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.ASID.invalid",
@@ -44241,7 +44162,7 @@
           "kind": "theorem",
           "name": "vspaceMapPage_tlb_eq",
           "full_name": "SeLe4n.Kernel.Architecture.vspaceMapPage_tlb_eq",
-          "line": 772,
+          "line": 749,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.resolveAsidRoot",
@@ -44257,7 +44178,7 @@
           "kind": "theorem",
           "name": "vspaceUnmapPage_tlb_eq",
           "full_name": "SeLe4n.Kernel.Architecture.vspaceUnmapPage_tlb_eq",
-          "line": 795,
+          "line": 772,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.resolveAsidRoot",
@@ -44271,7 +44192,7 @@
           "kind": "theorem",
           "name": "vspaceMapPage_entry_consistent_frame",
           "full_name": "SeLe4n.Kernel.Architecture.vspaceMapPage_entry_consistent_frame",
-          "line": 826,
+          "line": 803,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.ASID.invalid",
@@ -44306,7 +44227,7 @@
           "kind": "theorem",
           "name": "vspaceUnmapPage_entry_consistent_frame",
           "full_name": "SeLe4n.Kernel.Architecture.vspaceUnmapPage_entry_consistent_frame",
-          "line": 932,
+          "line": 909,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.ASID.invalid",
@@ -44340,7 +44261,7 @@
           "kind": "theorem",
           "name": "vspaceUnmapPage_resolveAsidRoot_isSome",
           "full_name": "SeLe4n.Kernel.Architecture.vspaceUnmapPage_resolveAsidRoot_isSome",
-          "line": 1026,
+          "line": 1003,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.ASID.invalid",
@@ -44367,7 +44288,7 @@
           "kind": "theorem",
           "name": "vspaceMapPage_resolveAsidRoot_isSome",
           "full_name": "SeLe4n.Kernel.Architecture.vspaceMapPage_resolveAsidRoot_isSome",
-          "line": 1088,
+          "line": 1065,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.ASID.invalid",
@@ -44778,7 +44699,7 @@
     {
       "module": "SeLe4n.Kernel.Architecture.VSpaceInvariant",
       "path": "SeLe4n/Kernel/Architecture/VSpaceInvariant.lean",
-      "declaration_count": 42,
+      "declaration_count": 39,
       "declarations": [
         {
           "kind": "def",
@@ -44810,54 +44731,9 @@
         },
         {
           "kind": "theorem",
-          "name": "asidBindingsConsistent.assigned_of_epoch",
-          "full_name": "SeLe4n.Kernel.Architecture.asidBindingsConsistent.assigned_of_epoch",
-          "line": 96,
-          "called": [
-            "SeLe4n.ASID.invalid",
-            "SeLe4n.Kernel.Architecture.asidBindingsConsistent",
-            "SeLe4n.Model.KernelObject",
-            "SeLe4n.Model.SystemState",
-            "SeLe4n.Model.VSpaceRoot",
-            "SeLe4n.ObjId",
-            "SeLe4n.VAddr"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "asidBindingsConsistent.assigned_of_table",
-          "full_name": "SeLe4n.Kernel.Architecture.asidBindingsConsistent.assigned_of_table",
-          "line": 104,
-          "called": [
-            "SeLe4n.ASID.invalid",
-            "SeLe4n.Kernel.Architecture.asidBindingsConsistent",
-            "SeLe4n.Model.KernelObject",
-            "SeLe4n.Model.PageTableSlot",
-            "SeLe4n.Model.SystemState",
-            "SeLe4n.Model.VSpaceRoot",
-            "SeLe4n.ObjId"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "asidBindingsConsistent.asid_of_lookup",
-          "full_name": "SeLe4n.Kernel.Architecture.asidBindingsConsistent.asid_of_lookup",
-          "line": 113,
-          "called": [
-            "SeLe4n.ASID",
-            "SeLe4n.Kernel.Architecture.asidBindingsConsistent",
-            "SeLe4n.Model.KernelObject",
-            "SeLe4n.Model.SystemState",
-            "SeLe4n.Model.SystemState.asidLookup",
-            "SeLe4n.Model.VSpaceRoot",
-            "SeLe4n.ObjId"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "asidBindingsConsistent_with_globalVSpaceRoot",
           "full_name": "SeLe4n.Kernel.Architecture.asidBindingsConsistent_with_globalVSpaceRoot",
-          "line": 121,
+          "line": 96,
           "called": [
             "SeLe4n.Kernel.Architecture.asidBindingsConsistent",
             "SeLe4n.Model.SystemState",
@@ -44868,7 +44744,7 @@
           "kind": "theorem",
           "name": "asidBindingsConsistent.ne_invalid",
           "full_name": "SeLe4n.Kernel.Architecture.asidBindingsConsistent.ne_invalid",
-          "line": 125,
+          "line": 100,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.ASID.invalid",
@@ -44882,7 +44758,7 @@
           "kind": "theorem",
           "name": "rewriteObject_preserves_asidBindingsConsistent",
           "full_name": "SeLe4n.Kernel.Architecture.rewriteObject_preserves_asidBindingsConsistent",
-          "line": 135,
+          "line": 110,
           "called": [
             "SeLe4n.Kernel.Architecture.asidBindingsConsistent",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -44902,7 +44778,7 @@
           "kind": "def",
           "name": "boundedAddressTranslation",
           "full_name": "SeLe4n.Kernel.Architecture.boundedAddressTranslation",
-          "line": 175,
+          "line": 150,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.PagePermissions",
@@ -44917,7 +44793,7 @@
           "kind": "def",
           "name": "wxExclusiveInvariant",
           "full_name": "SeLe4n.Kernel.Architecture.wxExclusiveInvariant",
-          "line": 183,
+          "line": 158,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.PagePermissions",
@@ -44933,7 +44809,7 @@
           "kind": "def",
           "name": "canonicalAddressInvariant",
           "full_name": "SeLe4n.Kernel.Architecture.canonicalAddressInvariant",
-          "line": 194,
+          "line": 169,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.PagePermissions",
@@ -44949,7 +44825,7 @@
           "kind": "def",
           "name": "vspaceCrossAsidIsolation",
           "full_name": "SeLe4n.Kernel.Architecture.vspaceCrossAsidIsolation",
-          "line": 215,
+          "line": 190,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.asidLookup",
@@ -44961,7 +44837,7 @@
           "kind": "theorem",
           "name": "vspaceCrossAsidIsolation_holds",
           "full_name": "SeLe4n.Kernel.Architecture.vspaceCrossAsidIsolation_holds",
-          "line": 226,
+          "line": 201,
           "called": [
             "SeLe4n.Kernel.Architecture.vspaceCrossAsidIsolation",
             "SeLe4n.Model.SystemState"
@@ -44971,7 +44847,7 @@
           "kind": "def",
           "name": "vspaceMappingsWellFormed",
           "full_name": "SeLe4n.Kernel.Architecture.vspaceMappingsWellFormed",
-          "line": 238,
+          "line": 213,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExtK",
             "SeLe4n.Model.SystemState",
@@ -44983,7 +44859,7 @@
           "kind": "def",
           "name": "vspaceInvariantBundle",
           "full_name": "SeLe4n.Kernel.Architecture.vspaceInvariantBundle",
-          "line": 249,
+          "line": 224,
           "called": [
             "SeLe4n.Kernel.Architecture.asidBindingsConsistent",
             "SeLe4n.Kernel.Architecture.boundedAddressTranslation",
@@ -45000,7 +44876,7 @@
           "kind": "theorem",
           "name": "asidBindingsConsistent_of_storeObject_vspaceRoot",
           "full_name": "SeLe4n.Kernel.Architecture.asidBindingsConsistent_of_storeObject_vspaceRoot",
-          "line": 266,
+          "line": 241,
           "called": [
             "SeLe4n.ASID.invalid",
             "SeLe4n.Kernel.Architecture.asidBindingsConsistent",
@@ -45020,7 +44896,7 @@
           "kind": "theorem",
           "name": "vspaceMapPage_error_asidNotBound_preserves_vspaceInvariantBundle",
           "full_name": "SeLe4n.Kernel.Architecture.vspaceMapPage_error_asidNotBound_preserves_vspaceInvariantBundle",
-          "line": 306,
+          "line": 281,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.vspaceInvariantBundle",
@@ -45035,7 +44911,7 @@
           "kind": "theorem",
           "name": "vspaceUnmapPage_error_translationFault_preserves_vspaceInvariantBundle",
           "full_name": "SeLe4n.Kernel.Architecture.vspaceUnmapPage_error_translationFault_preserves_vspaceInvariantBundle",
-          "line": 317,
+          "line": 292,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.vspaceInvariantBundle",
@@ -45048,7 +44924,7 @@
           "kind": "theorem",
           "name": "VSpaceRoot.mapPage_mappings_insert",
           "full_name": "SeLe4n.Kernel.Architecture.VSpaceRoot.mapPage_mappings_insert",
-          "line": 333,
+          "line": 308,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.insert",
             "SeLe4n.Model.PagePermissions",
@@ -45063,7 +44939,7 @@
           "kind": "theorem",
           "name": "VSpaceRoot.unmapPage_mappings_erase",
           "full_name": "SeLe4n.Kernel.Architecture.VSpaceRoot.unmapPage_mappings_erase",
-          "line": 349,
+          "line": 324,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.erase",
             "SeLe4n.Model.VSpaceRoot",
@@ -45076,7 +44952,7 @@
           "kind": "theorem",
           "name": "VSpaceRoot.unmapPage_mappingEpochs_erase",
           "full_name": "SeLe4n.Kernel.Architecture.VSpaceRoot.unmapPage_mappingEpochs_erase",
-          "line": 359,
+          "line": 334,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.erase",
             "SeLe4n.Model.VSpaceRoot",
@@ -45088,7 +44964,7 @@
           "kind": "theorem",
           "name": "VSpaceRoot.mapPage_mappingEpochs_eq",
           "full_name": "SeLe4n.Kernel.Architecture.VSpaceRoot.mapPage_mappingEpochs_eq",
-          "line": 369,
+          "line": 344,
           "called": [
             "SeLe4n.Model.PagePermissions",
             "SeLe4n.Model.VSpaceRoot",
@@ -45101,7 +44977,7 @@
           "kind": "theorem",
           "name": "RHTable_lookup_of_erase_lookup",
           "full_name": "SeLe4n.Kernel.Architecture.RHTable_lookup_of_erase_lookup",
-          "line": 384,
+          "line": 359,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable",
             "SeLe4n.Kernel.RobinHood.RHTable.erase",
@@ -45119,7 +44995,7 @@
           "kind": "theorem",
           "name": "vspaceMapPage_success_preserves_vspaceInvariantBundle",
           "full_name": "SeLe4n.Kernel.Architecture.vspaceMapPage_success_preserves_vspaceInvariantBundle",
-          "line": 413,
+          "line": 388,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.VSpaceRoot.mapPage_mappingEpochs_eq",
@@ -45160,7 +45036,7 @@
           "kind": "theorem",
           "name": "vspaceUnmapPage_success_preserves_vspaceInvariantBundle",
           "full_name": "SeLe4n.Kernel.Architecture.vspaceUnmapPage_success_preserves_vspaceInvariantBundle",
-          "line": 544,
+          "line": 519,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.RHTable_lookup_of_erase_lookup",
@@ -45195,7 +45071,7 @@
           "kind": "theorem",
           "name": "VSpaceRoot.unmapPage_mappings_sub",
           "full_name": "SeLe4n.Kernel.Architecture.VSpaceRoot.unmapPage_mappings_sub",
-          "line": 639,
+          "line": 614,
           "called": [
             "SeLe4n.Kernel.Architecture.RHTable_lookup_of_erase_lookup",
             "SeLe4n.Kernel.Architecture.VSpaceRoot.unmapPage_mappings_erase",
@@ -45211,7 +45087,7 @@
           "kind": "theorem",
           "name": "VSpaceRoot.unmapPage_mappingEpochs_sub",
           "full_name": "SeLe4n.Kernel.Architecture.VSpaceRoot.unmapPage_mappingEpochs_sub",
-          "line": 649,
+          "line": 624,
           "called": [
             "SeLe4n.Kernel.Architecture.VSpaceRoot.unmapPage_mappingEpochs_erase",
             "SeLe4n.Kernel.RobinHood.RHTable.getElem?_erase_ne_K",
@@ -45227,7 +45103,7 @@
           "kind": "theorem",
           "name": "VSpaceRoot.unmapPage_tables_invExtK",
           "full_name": "SeLe4n.Kernel.Architecture.VSpaceRoot.unmapPage_tables_invExtK",
-          "line": 665,
+          "line": 640,
           "called": [
             "SeLe4n.Kernel.Architecture.VSpaceRoot.unmapPage_mappingEpochs_erase",
             "SeLe4n.Kernel.Architecture.VSpaceRoot.unmapPage_mappings_erase",
@@ -45242,7 +45118,7 @@
           "kind": "theorem",
           "name": "VSpaceRoot.unmapPage_mappings_invExtK",
           "full_name": "SeLe4n.Kernel.Architecture.VSpaceRoot.unmapPage_mappings_invExtK",
-          "line": 675,
+          "line": 650,
           "called": [
             "SeLe4n.Kernel.Architecture.VSpaceRoot.unmapPage_mappings_erase",
             "SeLe4n.Kernel.RobinHood.RHTable.erase_preserves_invExtK",
@@ -45256,7 +45132,7 @@
           "kind": "theorem",
           "name": "storeObject_shrunkRoot_preserves_vspaceInvariantBundle",
           "full_name": "SeLe4n.Kernel.Architecture.storeObject_shrunkRoot_preserves_vspaceInvariantBundle",
-          "line": 685,
+          "line": 660,
           "called": [
             "SeLe4n.ASID.invalid",
             "SeLe4n.Kernel.Architecture.asidBindingsConsistent_of_storeObject_vspaceRoot",
@@ -45282,7 +45158,7 @@
           "kind": "theorem",
           "name": "vspaceLookup_after_map",
           "full_name": "SeLe4n.Kernel.Architecture.vspaceLookup_after_map",
-          "line": 766,
+          "line": 741,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.ASID.invalid",
@@ -45318,7 +45194,7 @@
           "kind": "theorem",
           "name": "vspaceLookup_map_other",
           "full_name": "SeLe4n.Kernel.Architecture.vspaceLookup_map_other",
-          "line": 817,
+          "line": 792,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.ASID.invalid",
@@ -45354,7 +45230,7 @@
           "kind": "theorem",
           "name": "vspaceLookup_after_unmap",
           "full_name": "SeLe4n.Kernel.Architecture.vspaceLookup_after_unmap",
-          "line": 872,
+          "line": 847,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.ASID.invalid",
@@ -45387,7 +45263,7 @@
           "kind": "theorem",
           "name": "vspaceLookup_unmap_other",
           "full_name": "SeLe4n.Kernel.Architecture.vspaceLookup_unmap_other",
-          "line": 912,
+          "line": 887,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.ASID.invalid",
@@ -45420,7 +45296,7 @@
           "kind": "theorem",
           "name": "vspaceMapPageChecked_success_preserves_vspaceInvariantBundle",
           "full_name": "SeLe4n.Kernel.Architecture.vspaceMapPageChecked_success_preserves_vspaceInvariantBundle",
-          "line": 954,
+          "line": 929,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.physicalAddressBound",
@@ -45441,7 +45317,7 @@
           "kind": "theorem",
           "name": "vspaceMapPageChecked_error_preserves_vspaceInvariantBundle",
           "full_name": "SeLe4n.Kernel.Architecture.vspaceMapPageChecked_error_preserves_vspaceInvariantBundle",
-          "line": 987,
+          "line": 962,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.vspaceInvariantBundle",
@@ -45456,7 +45332,7 @@
           "kind": "theorem",
           "name": "vspaceLookupFull_after_map",
           "full_name": "SeLe4n.Kernel.Architecture.vspaceLookupFull_after_map",
-          "line": 1002,
+          "line": 977,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.ASID.invalid",
@@ -45492,7 +45368,7 @@
           "kind": "theorem",
           "name": "vspaceMapPage_resolveAsidRoot_agreement",
           "full_name": "SeLe4n.Kernel.Architecture.vspaceMapPage_resolveAsidRoot_agreement",
-          "line": 1058,
+          "line": 1033,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.mappingStore?",
@@ -45521,7 +45397,7 @@
           "kind": "theorem",
           "name": "vspaceUnmapPage_resolveAsidRoot_agreement",
           "full_name": "SeLe4n.Kernel.Architecture.vspaceUnmapPage_resolveAsidRoot_agreement",
-          "line": 1102,
+          "line": 1077,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.mappingStore?",
@@ -45546,7 +45422,7 @@
           "kind": "theorem",
           "name": "VSpaceRoot_mapPage_wxCompliant",
           "full_name": "SeLe4n.Kernel.Architecture.VSpaceRoot_mapPage_wxCompliant",
-          "line": 1138,
+          "line": 1113,
           "called": [
             "SeLe4n.Model.PagePermissions",
             "SeLe4n.Model.PagePermissions.wxCompliant",
@@ -45560,7 +45436,7 @@
           "kind": "theorem",
           "name": "vspaceMapPage_wxCompliant_of_ok",
           "full_name": "SeLe4n.Kernel.Architecture.vspaceMapPage_wxCompliant_of_ok",
-          "line": 1155,
+          "line": 1130,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.resolveAsidRoot",
@@ -45576,7 +45452,7 @@
           "kind": "theorem",
           "name": "wxInvariant_fourLayer_defense",
           "full_name": "SeLe4n.Kernel.Architecture.wxInvariant_fourLayer_defense",
-          "line": 1188,
+          "line": 1163,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.vspaceInvariantBundle",
@@ -51208,7 +51084,7 @@
           "kind": "theorem",
           "name": "detachTableAt_eq",
           "full_name": "SeLe4n.Kernel.detachTableAt_eq",
-          "line": 1689,
+          "line": 1691,
           "called": [
             "SeLe4n.Kernel.Architecture.detachWrites",
             "SeLe4n.Kernel.Architecture.recordPhysicalWrites",
@@ -51235,7 +51111,7 @@
           "kind": "theorem",
           "name": "pageTableMappingsBeneath_nil",
           "full_name": "SeLe4n.Kernel.pageTableMappingsBeneath_nil",
-          "line": 1715,
+          "line": 1717,
           "called": [
             "SeLe4n.Kernel.Architecture.mappingsIndexedFrom",
             "SeLe4n.Kernel.Architecture.mappingsIndexedFrom_eq",
@@ -51252,7 +51128,7 @@
           "kind": "def",
           "name": "finaliseInstalledTableCells",
           "full_name": "SeLe4n.Kernel.finaliseInstalledTableCells",
-          "line": 1740,
+          "line": 1742,
           "called": [
             "SeLe4n.Kernel.Architecture.mappingsIndexedFrom",
             "SeLe4n.Kernel.Architecture.rootAsidLive",
@@ -51272,7 +51148,7 @@
           "kind": "theorem",
           "name": "finaliseInstalledTableCells_eq",
           "full_name": "SeLe4n.Kernel.finaliseInstalledTableCells_eq",
-          "line": 1756,
+          "line": 1758,
           "called": [
             "SeLe4n.Kernel.Architecture.pageTableInstallLive",
             "SeLe4n.Kernel.Architecture.pageTableInstallLiveLoop",
@@ -51300,7 +51176,7 @@
           "kind": "def",
           "name": "cspaceDeleteTeardownAtTable",
           "full_name": "SeLe4n.Kernel.cspaceDeleteTeardownAtTable",
-          "line": 1809,
+          "line": 1811,
           "called": [
             "SeLe4n.Kernel.Architecture.pageTableInstallLive",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -51322,7 +51198,7 @@
           "kind": "theorem",
           "name": "cspaceDeleteTeardownAt_eq_table",
           "full_name": "SeLe4n.Kernel.cspaceDeleteTeardownAt_eq_table",
-          "line": 1830,
+          "line": 1832,
           "called": [
             "SeLe4n.Kernel.capabilityMappedPage",
             "SeLe4n.Kernel.capabilityPageTable",
@@ -51350,7 +51226,7 @@
           "kind": "def",
           "name": "cspaceDeleteFinalisingPerformAt",
           "full_name": "SeLe4n.Kernel.cspaceDeleteFinalisingPerformAt",
-          "line": 1903,
+          "line": 1905,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.cspaceDeleteAdmitted",
@@ -51365,7 +51241,7 @@
           "kind": "theorem",
           "name": "cspaceDeleteSlot_of_slotHolder",
           "full_name": "SeLe4n.Kernel.cspaceDeleteSlot_of_slotHolder",
-          "line": 1911,
+          "line": 1913,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.cspaceDeleteFinalisingAdmitted",
@@ -51380,7 +51256,7 @@
           "kind": "theorem",
           "name": "cspaceDeleteSlotFinalising_of_slotHolder",
           "full_name": "SeLe4n.Kernel.cspaceDeleteSlotFinalising_of_slotHolder",
-          "line": 1924,
+          "line": 1926,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.cspaceDeleteFinalisingAdmitted",
@@ -51401,7 +51277,7 @@
           "kind": "theorem",
           "name": "vspaceRootsShrink_of_roots",
           "full_name": "SeLe4n.Kernel.vspaceRootsShrink_of_roots",
-          "line": 1944,
+          "line": 1946,
           "called": [
             "SeLe4n.Kernel.vspaceRootsShrink",
             "SeLe4n.Model.KernelObject",
@@ -51415,7 +51291,7 @@
           "kind": "theorem",
           "name": "cspaceDeleteSlotCore_shrinks",
           "full_name": "SeLe4n.Kernel.cspaceDeleteSlotCore_shrinks",
-          "line": 1955,
+          "line": 1957,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -51436,7 +51312,7 @@
           "kind": "theorem",
           "name": "cspaceDeleteSlot_shrinks",
           "full_name": "SeLe4n.Kernel.cspaceDeleteSlot_shrinks",
-          "line": 1968,
+          "line": 1970,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.cspaceDeleteSlot",
@@ -51456,7 +51332,7 @@
           "kind": "theorem",
           "name": "finaliseDestroyedCapabilities_shrinks",
           "full_name": "SeLe4n.Kernel.finaliseDestroyedCapabilities_shrinks",
-          "line": 1980,
+          "line": 1982,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.detachPageTablesState_wellFormed",
@@ -51475,7 +51351,7 @@
           "kind": "theorem",
           "name": "cspaceDeleteSlotFinalising_shrinks",
           "full_name": "SeLe4n.Kernel.cspaceDeleteSlotFinalising_shrinks",
-          "line": 1992,
+          "line": 1994,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -51495,7 +51371,7 @@
           "kind": "inductive",
           "name": "FinalisingDeleteChain",
           "full_name": "SeLe4n.Kernel.FinalisingDeleteChain",
-          "line": 2006,
+          "line": 2008,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -51508,7 +51384,7 @@
           "kind": "theorem",
           "name": "FinalisingDeleteChain.closed",
           "full_name": "SeLe4n.Kernel.FinalisingDeleteChain.closed",
-          "line": 2017,
+          "line": 2019,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -51522,7 +51398,7 @@
           "kind": "theorem",
           "name": "FinalisingDeleteChain.trans",
           "full_name": "SeLe4n.Kernel.FinalisingDeleteChain.trans",
-          "line": 2028,
+          "line": 2030,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.FinalisingDeleteChain",
@@ -51533,7 +51409,7 @@
           "kind": "theorem",
           "name": "FinalisingDeleteChain.wellFormed",
           "full_name": "SeLe4n.Kernel.FinalisingDeleteChain.wellFormed",
-          "line": 2036,
+          "line": 2038,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.FinalisingDeleteChain",
@@ -51551,7 +51427,7 @@
           "kind": "theorem",
           "name": "FinalisingDeleteChain.unmapped",
           "full_name": "SeLe4n.Kernel.FinalisingDeleteChain.unmapped",
-          "line": 2053,
+          "line": 2055,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -51574,7 +51450,7 @@
           "kind": "def",
           "name": "zombieNextSlot",
           "full_name": "SeLe4n.Kernel.zombieNextSlot",
-          "line": 2077,
+          "line": 2079,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.SlotOccupancy.nextWord"
@@ -51584,7 +51460,7 @@
           "kind": "theorem",
           "name": "holdsSlots_of_zombieNextSlot",
           "full_name": "SeLe4n.Kernel.holdsSlots_of_zombieNextSlot",
-          "line": 2090,
+          "line": 2092,
           "called": [
             "SeLe4n.Kernel.zombieNextSlot",
             "SeLe4n.Model.KernelObject",
@@ -51595,7 +51471,7 @@
           "kind": "def",
           "name": "zombieThreadFinalised",
           "full_name": "SeLe4n.Kernel.zombieThreadFinalised",
-          "line": 2097,
+          "line": 2099,
           "called": [
             "SeLe4n.Kernel.threadHeldOnSomeCore",
             "SeLe4n.Kernel.threadLinksQuiescent",
@@ -51607,7 +51483,7 @@
           "kind": "def",
           "name": "zombieSkip",
           "full_name": "SeLe4n.Kernel.zombieSkip",
-          "line": 2102,
+          "line": 2104,
           "called": [
             "SeLe4n.ObjId",
             "SeLe4n.Slot"
@@ -51617,7 +51493,7 @@
           "kind": "def",
           "name": "zombieSlotClass",
           "full_name": "SeLe4n.Kernel.zombieSlotClass",
-          "line": 2111,
+          "line": 2113,
           "called": [
             "SeLe4n.Kernel.slotRetireTarget",
             "SeLe4n.Kernel.zombieNextSlot",
@@ -51634,7 +51510,7 @@
           "kind": "def",
           "name": "zombieDeleteSlot",
           "full_name": "SeLe4n.Kernel.zombieDeleteSlot",
-          "line": 2129,
+          "line": 2131,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.cspaceDeleteFinalisingAdmitted",
@@ -51648,7 +51524,7 @@
           "kind": "def",
           "name": "zombieObjectSlots",
           "full_name": "SeLe4n.Kernel.zombieObjectSlots",
-          "line": 2137,
+          "line": 2139,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getObject?",
@@ -51659,7 +51535,7 @@
           "kind": "def",
           "name": "zombieDescend",
           "full_name": "SeLe4n.Kernel.zombieDescend",
-          "line": 2158,
+          "line": 2160,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.finaliseFinalObject",
@@ -51678,7 +51554,7 @@
           "kind": "def",
           "name": "zombieDepth",
           "full_name": "SeLe4n.Kernel.zombieDepth",
-          "line": 2187,
+          "line": 2189,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable",
             "SeLe4n.Model.SystemState"
@@ -51688,7 +51564,7 @@
           "kind": "def",
           "name": "zombieFuel",
           "full_name": "SeLe4n.Kernel.zombieFuel",
-          "line": 2196,
+          "line": 2198,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable",
             "SeLe4n.Model.SystemState"
@@ -51698,7 +51574,7 @@
           "kind": "def",
           "name": "zombiePasses",
           "full_name": "SeLe4n.Kernel.zombiePasses",
-          "line": 2207,
+          "line": 2209,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.slotRetireTarget",
@@ -51716,7 +51592,7 @@
           "kind": "def",
           "name": "zombieDeleteAt",
           "full_name": "SeLe4n.Kernel.zombieDeleteAt",
-          "line": 2226,
+          "line": 2228,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.cspaceDeleteAdmitted",
@@ -51733,7 +51609,7 @@
           "kind": "def",
           "name": "cspaceDeleteSlotZombie",
           "full_name": "SeLe4n.Kernel.cspaceDeleteSlotZombie",
-          "line": 2236,
+          "line": 2238,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -51747,7 +51623,7 @@
           "kind": "theorem",
           "name": "zombieDeleteSlot_chain",
           "full_name": "SeLe4n.Kernel.zombieDeleteSlot_chain",
-          "line": 2244,
+          "line": 2246,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.FinalisingDeleteChain",
@@ -51762,7 +51638,7 @@
           "kind": "theorem",
           "name": "zombieDescend_chain",
           "full_name": "SeLe4n.Kernel.zombieDescend_chain",
-          "line": 2253,
+          "line": 2255,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.FinalisingDeleteChain",
@@ -51784,7 +51660,7 @@
           "kind": "inductive",
           "name": "ZombieRun",
           "full_name": "SeLe4n.Kernel.ZombieRun",
-          "line": 2300,
+          "line": 2302,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.FinalisingDeleteChain",
@@ -51795,7 +51671,7 @@
           "kind": "theorem",
           "name": "ZombieRun.append",
           "full_name": "SeLe4n.Kernel.ZombieRun.append",
-          "line": 2306,
+          "line": 2308,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.FinalisingDeleteChain",
@@ -51807,7 +51683,7 @@
           "kind": "theorem",
           "name": "ZombieRun.chain",
           "full_name": "SeLe4n.Kernel.ZombieRun.chain",
-          "line": 2313,
+          "line": 2315,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.FinalisingDeleteChain",
@@ -51820,7 +51696,7 @@
           "kind": "theorem",
           "name": "zombiePasses_run",
           "full_name": "SeLe4n.Kernel.zombiePasses_run",
-          "line": 2320,
+          "line": 2322,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.ZombieRun",
@@ -51841,7 +51717,7 @@
           "kind": "theorem",
           "name": "zombieDeleteAt_cases",
           "full_name": "SeLe4n.Kernel.zombieDeleteAt_cases",
-          "line": 2338,
+          "line": 2340,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.ZombieRun",
@@ -51861,7 +51737,7 @@
           "kind": "theorem",
           "name": "zombieDeleteAt_run",
           "full_name": "SeLe4n.Kernel.zombieDeleteAt_run",
-          "line": 2355,
+          "line": 2357,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.ZombieRun",
@@ -51879,7 +51755,7 @@
           "kind": "theorem",
           "name": "cspaceDeleteSlotZombie_run",
           "full_name": "SeLe4n.Kernel.cspaceDeleteSlotZombie_run",
-          "line": 2369,
+          "line": 2371,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -51894,7 +51770,7 @@
           "kind": "theorem",
           "name": "cspaceDeleteSlotZombie_chain",
           "full_name": "SeLe4n.Kernel.cspaceDeleteSlotZombie_chain",
-          "line": 2380,
+          "line": 2382,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -51908,7 +51784,7 @@
           "kind": "theorem",
           "name": "cspaceDeleteSlotZombie_closed",
           "full_name": "SeLe4n.Kernel.cspaceDeleteSlotZombie_closed",
-          "line": 2387,
+          "line": 2389,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -51923,7 +51799,7 @@
           "kind": "theorem",
           "name": "cspaceDeleteSlotZombie_of_admitted",
           "full_name": "SeLe4n.Kernel.cspaceDeleteSlotZombie_of_admitted",
-          "line": 2396,
+          "line": 2398,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -51937,7 +51813,7 @@
           "kind": "theorem",
           "name": "cspaceDeleteSlotZombie_of_class_zero",
           "full_name": "SeLe4n.Kernel.cspaceDeleteSlotZombie_of_class_zero",
-          "line": 2405,
+          "line": 2407,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -51958,7 +51834,7 @@
           "kind": "def",
           "name": "finalObjectWritesCores",
           "full_name": "SeLe4n.Kernel.finalObjectWritesCores",
-          "line": 2431,
+          "line": 2433,
           "called": [
             "SeLe4n.Model.KernelObjectType"
           ]
@@ -51967,7 +51843,7 @@
           "kind": "def",
           "name": "cspaceDeleteSlotFinalisingCores",
           "full_name": "SeLe4n.Kernel.cspaceDeleteSlotFinalisingCores",
-          "line": 2447,
+          "line": 2449,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -51984,7 +51860,7 @@
           "kind": "theorem",
           "name": "cspaceDeleteSlotFinalisingCores_cases",
           "full_name": "SeLe4n.Kernel.cspaceDeleteSlotFinalisingCores_cases",
-          "line": 2457,
+          "line": 2459,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.allCores",
@@ -51996,7 +51872,7 @@
           "kind": "theorem",
           "name": "cspaceDeleteSlotFinalisingCores_quiet",
           "full_name": "SeLe4n.Kernel.cspaceDeleteSlotFinalisingCores_quiet",
-          "line": 2470,
+          "line": 2472,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.bootCoreId",
@@ -52014,7 +51890,7 @@
           "kind": "theorem",
           "name": "zombieSlotClass_eq_zero_of_cores_nil",
           "full_name": "SeLe4n.Kernel.zombieSlotClass_eq_zero_of_cores_nil",
-          "line": 2487,
+          "line": 2489,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.cspaceDeleteSlotFinalisingCores",
@@ -52033,7 +51909,7 @@
           "kind": "def",
           "name": "copyThreadSpacesAfterZombie",
           "full_name": "SeLe4n.Kernel.copyThreadSpacesAfterZombie",
-          "line": 2517,
+          "line": 2519,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.copyThreadSpacesAdmitted",
@@ -52051,7 +51927,7 @@
           "kind": "def",
           "name": "copyThreadSpacesZombiePerform",
           "full_name": "SeLe4n.Kernel.copyThreadSpacesZombiePerform",
-          "line": 2532,
+          "line": 2534,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.copyThreadSpacesAfterZombie",
@@ -52068,7 +51944,7 @@
           "kind": "def",
           "name": "copyThreadSpacesZombie",
           "full_name": "SeLe4n.Kernel.copyThreadSpacesZombie",
-          "line": 2548,
+          "line": 2550,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -52084,7 +51960,7 @@
           "kind": "theorem",
           "name": "copyThreadSpacesZombie_of_admitted",
           "full_name": "SeLe4n.Kernel.copyThreadSpacesZombie_of_admitted",
-          "line": 2557,
+          "line": 2559,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -52099,7 +51975,7 @@
           "kind": "theorem",
           "name": "copyThreadSpacesZombie_cases",
           "full_name": "SeLe4n.Kernel.copyThreadSpacesZombie_cases",
-          "line": 2569,
+          "line": 2571,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -52120,7 +51996,7 @@
           "kind": "theorem",
           "name": "copyThreadSpacesZombie_closed",
           "full_name": "SeLe4n.Kernel.copyThreadSpacesZombie_closed",
-          "line": 2595,
+          "line": 2597,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -52136,7 +52012,7 @@
           "kind": "def",
           "name": "revokeFirstChildLoop",
           "full_name": "SeLe4n.Kernel.revokeFirstChildLoop",
-          "line": 2620,
+          "line": 2622,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.zombieDeleteAt",
@@ -52153,7 +52029,7 @@
           "kind": "theorem",
           "name": "revokeFirstChildLoop_chain",
           "full_name": "SeLe4n.Kernel.revokeFirstChildLoop_chain",
-          "line": 2632,
+          "line": 2634,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.FinalisingDeleteChain",
@@ -52168,7 +52044,7 @@
           "kind": "def",
           "name": "cspaceRevokeAdmitted",
           "full_name": "SeLe4n.Kernel.cspaceRevokeAdmitted",
-          "line": 2647,
+          "line": 2649,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Model.SystemState",
@@ -52179,7 +52055,7 @@
           "kind": "def",
           "name": "cspaceRevokePerformAt",
           "full_name": "SeLe4n.Kernel.cspaceRevokePerformAt",
-          "line": 2652,
+          "line": 2654,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.revokeFirstChildLoop",
@@ -52193,7 +52069,7 @@
           "kind": "def",
           "name": "cspaceRevokeCdtFinalising",
           "full_name": "SeLe4n.Kernel.cspaceRevokeCdtFinalising",
-          "line": 2663,
+          "line": 2665,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -52207,7 +52083,7 @@
           "kind": "theorem",
           "name": "cspaceRevokeCdtFinalising_of_admitted",
           "full_name": "SeLe4n.Kernel.cspaceRevokeCdtFinalising_of_admitted",
-          "line": 2674,
+          "line": 2676,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -52222,7 +52098,7 @@
           "kind": "theorem",
           "name": "cspaceRevokeCdtFinalising_ok_implies_slot_occupied",
           "full_name": "SeLe4n.Kernel.cspaceRevokeCdtFinalising_ok_implies_slot_occupied",
-          "line": 2687,
+          "line": 2689,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -52235,7 +52111,7 @@
           "kind": "theorem",
           "name": "cdtNodeIsRevocable_false_revoke_refuses",
           "full_name": "SeLe4n.Kernel.cdtNodeIsRevocable_false_revoke_refuses",
-          "line": 2700,
+          "line": 2702,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.cdtNodeIsRevocable",
@@ -52249,7 +52125,7 @@
           "kind": "theorem",
           "name": "cspaceRevokeCdtFinalising_chain",
           "full_name": "SeLe4n.Kernel.cspaceRevokeCdtFinalising_chain",
-          "line": 2711,
+          "line": 2713,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -52263,7 +52139,7 @@
           "kind": "theorem",
           "name": "cspaceRevokeCdtFinalising_closed",
           "full_name": "SeLe4n.Kernel.cspaceRevokeCdtFinalising_closed",
-          "line": 2723,
+          "line": 2725,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -52278,7 +52154,7 @@
           "kind": "theorem",
           "name": "cspaceRevokeCdtFinalising_ok_unmapped",
           "full_name": "SeLe4n.Kernel.cspaceRevokeCdtFinalising_ok_unmapped",
-          "line": 2736,
+          "line": 2738,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -57759,7 +57635,7 @@
     {
       "module": "SeLe4n.Kernel.Capability.Invariant.Preservation.MappingRecords",
       "path": "SeLe4n/Kernel/Capability/Invariant/Preservation/MappingRecords.lean",
-      "declaration_count": 37,
+      "declaration_count": 36,
       "declarations": [
         {
           "kind": "theorem",
@@ -57787,21 +57663,9 @@
         },
         {
           "kind": "theorem",
-          "name": "vspaceRootsShrink.bindingsShrink",
-          "full_name": "SeLe4n.Kernel.vspaceRootsShrink.bindingsShrink",
-          "line": 47,
-          "called": [
-            "SeLe4n.Kernel.Architecture.asidBindingsConsistent",
-            "SeLe4n.Kernel.vspaceRootsShrink",
-            "SeLe4n.Model.SystemState",
-            "SeLe4n.Model.SystemState.asidBindingsSub"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "storeObject_threadSlotsDrawnFrom",
           "full_name": "SeLe4n.Kernel.storeObject_threadSlotsDrawnFrom",
-          "line": 61,
+          "line": 50,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.KernelObject",
@@ -57818,7 +57682,7 @@
           "kind": "theorem",
           "name": "cspaceDeleteSlotCore_threadSlotsDrawnFrom",
           "full_name": "SeLe4n.Kernel.cspaceDeleteSlotCore_threadSlotsDrawnFrom",
-          "line": 71,
+          "line": 60,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -57836,7 +57700,7 @@
           "kind": "theorem",
           "name": "cspaceDeleteSlot_threadSlotsDrawnFrom",
           "full_name": "SeLe4n.Kernel.cspaceDeleteSlot_threadSlotsDrawnFrom",
-          "line": 86,
+          "line": 75,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -57856,7 +57720,7 @@
           "kind": "theorem",
           "name": "vspaceRootOnlyWrite.threadSlotsDrawnFrom",
           "full_name": "SeLe4n.Kernel.vspaceRootOnlyWrite.threadSlotsDrawnFrom",
-          "line": 97,
+          "line": 86,
           "called": [
             "SeLe4n.Kernel.vspaceRootOnlyWrite",
             "SeLe4n.Model.SystemState",
@@ -57867,7 +57731,7 @@
           "kind": "theorem",
           "name": "FinaliseFrameAny.threadSlotsDrawnFrom",
           "full_name": "SeLe4n.Kernel.FinaliseFrameAny.threadSlotsDrawnFrom",
-          "line": 106,
+          "line": 95,
           "called": [
             "SeLe4n.Kernel.FinaliseFrameAny",
             "SeLe4n.Kernel.FinaliseFrameAny.kind",
@@ -57880,7 +57744,7 @@
           "kind": "theorem",
           "name": "retireFinalObject_threadSlotsDrawnFrom",
           "full_name": "SeLe4n.Kernel.retireFinalObject_threadSlotsDrawnFrom",
-          "line": 112,
+          "line": 101,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -57893,7 +57757,7 @@
           "kind": "theorem",
           "name": "cspaceDeleteSlotFinalising_threadSlotsDrawnFrom",
           "full_name": "SeLe4n.Kernel.cspaceDeleteSlotFinalising_threadSlotsDrawnFrom",
-          "line": 123,
+          "line": 112,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -57919,7 +57783,7 @@
           "kind": "theorem",
           "name": "FinaliseFrameAny.liveMappingsRecorded",
           "full_name": "SeLe4n.Kernel.FinaliseFrameAny.liveMappingsRecorded",
-          "line": 146,
+          "line": 135,
           "called": [
             "SeLe4n.Kernel.FinaliseFrameAny",
             "SeLe4n.Kernel.FinaliseFrameAny.trans",
@@ -57934,7 +57798,7 @@
           "kind": "theorem",
           "name": "finaliseFinalObject_preserves_liveMappingsRecorded",
           "full_name": "SeLe4n.Kernel.finaliseFinalObject_preserves_liveMappingsRecorded",
-          "line": 156,
+          "line": 145,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Kernel.finaliseFinalObject",
@@ -57947,7 +57811,7 @@
           "kind": "theorem",
           "name": "cspaceDeleteSlot_keeps_frame",
           "full_name": "SeLe4n.Kernel.cspaceDeleteSlot_keeps_frame",
-          "line": 163,
+          "line": 152,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -57968,7 +57832,7 @@
           "kind": "theorem",
           "name": "vspaceRootOnlyWrite.keeps_frame",
           "full_name": "SeLe4n.Kernel.vspaceRootOnlyWrite.keeps_frame",
-          "line": 180,
+          "line": 169,
           "called": [
             "SeLe4n.Kernel.vspaceRootOnlyWrite",
             "SeLe4n.Model.FrameObject",
@@ -57980,7 +57844,7 @@
           "kind": "theorem",
           "name": "retireFinalObject_keeps_frame",
           "full_name": "SeLe4n.Kernel.retireFinalObject_keeps_frame",
-          "line": 188,
+          "line": 177,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -57997,7 +57861,7 @@
           "kind": "theorem",
           "name": "cspaceDeleteSlotFinalising_preserves_liveMappingsRecorded",
           "full_name": "SeLe4n.Kernel.cspaceDeleteSlotFinalising_preserves_liveMappingsRecorded",
-          "line": 210,
+          "line": 199,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -58040,7 +57904,7 @@
           "kind": "theorem",
           "name": "storeObject_slotWriteObjects",
           "full_name": "SeLe4n.Kernel.storeObject_slotWriteObjects",
-          "line": 271,
+          "line": 260,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.KernelObject",
@@ -58056,7 +57920,7 @@
           "kind": "theorem",
           "name": "cspaceInsertSlot_preserves_liveMappingsRecorded",
           "full_name": "SeLe4n.Kernel.cspaceInsertSlot_preserves_liveMappingsRecorded",
-          "line": 284,
+          "line": 273,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -58077,7 +57941,7 @@
           "kind": "theorem",
           "name": "vspaceRootOnlyWrite.slotCapAt",
           "full_name": "SeLe4n.Kernel.vspaceRootOnlyWrite.slotCapAt",
-          "line": 303,
+          "line": 292,
           "called": [
             "SeLe4n.Kernel.vspaceRootOnlyWrite",
             "SeLe4n.Model.SlotRef",
@@ -58090,7 +57954,7 @@
           "kind": "theorem",
           "name": "cspaceClearFrameMapping_preserves_liveMappingsRecorded",
           "full_name": "SeLe4n.Kernel.cspaceClearFrameMapping_preserves_liveMappingsRecorded",
-          "line": 313,
+          "line": 302,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -58113,7 +57977,7 @@
           "kind": "theorem",
           "name": "vspaceUnmapFrameCap_preserves_liveMappingsRecorded",
           "full_name": "SeLe4n.Kernel.vspaceUnmapFrameCap_preserves_liveMappingsRecorded",
-          "line": 345,
+          "line": 334,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -58148,7 +58012,7 @@
           "kind": "theorem",
           "name": "setCapFreeIndex_preserves_liveMappingsRecorded",
           "full_name": "SeLe4n.Kernel.setCapFreeIndex_preserves_liveMappingsRecorded",
-          "line": 378,
+          "line": 367,
           "called": [
             "SeLe4n.Kernel.CNode.setFreeIndex_of_lookup",
             "SeLe4n.Kernel.CSpaceAddr",
@@ -58181,7 +58045,7 @@
           "kind": "theorem",
           "name": "untypedSourceSetFull_preserves_liveMappingsRecorded",
           "full_name": "SeLe4n.Kernel.untypedSourceSetFull_preserves_liveMappingsRecorded",
-          "line": 418,
+          "line": 407,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -58197,7 +58061,7 @@
           "kind": "theorem",
           "name": "cdtAddChild_preserves_liveMappingsRecorded",
           "full_name": "SeLe4n.Kernel.cdtAddChild_preserves_liveMappingsRecorded",
-          "line": 425,
+          "line": 414,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.DerivationOp",
@@ -58213,7 +58077,7 @@
           "kind": "theorem",
           "name": "cdtMove_preserves_liveMappingsRecorded",
           "full_name": "SeLe4n.Kernel.cdtMove_preserves_liveMappingsRecorded",
-          "line": 431,
+          "line": 420,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.SlotRef",
@@ -58228,7 +58092,7 @@
           "kind": "theorem",
           "name": "cspaceDeleteSlotCore_preserves_liveMappingsRecorded",
           "full_name": "SeLe4n.Kernel.cspaceDeleteSlotCore_preserves_liveMappingsRecorded",
-          "line": 439,
+          "line": 428,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -58250,7 +58114,7 @@
           "kind": "theorem",
           "name": "cspaceInsertSlot_objects_invExt",
           "full_name": "SeLe4n.Kernel.cspaceInsertSlot_objects_invExt",
-          "line": 460,
+          "line": 449,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -58265,7 +58129,7 @@
           "kind": "theorem",
           "name": "cspaceCopy_preserves_liveMappingsRecorded",
           "full_name": "SeLe4n.Kernel.cspaceCopy_preserves_liveMappingsRecorded",
-          "line": 469,
+          "line": 458,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -58285,7 +58149,7 @@
           "kind": "theorem",
           "name": "cspaceMint_preserves_liveMappingsRecorded",
           "full_name": "SeLe4n.Kernel.cspaceMint_preserves_liveMappingsRecorded",
-          "line": 480,
+          "line": 469,
           "called": [
             "SeLe4n.Badge",
             "SeLe4n.Kernel.CSpaceAddr",
@@ -58302,7 +58166,7 @@
           "kind": "theorem",
           "name": "cspaceMintWithCdt_preserves_liveMappingsRecorded",
           "full_name": "SeLe4n.Kernel.cspaceMintWithCdt_preserves_liveMappingsRecorded",
-          "line": 489,
+          "line": 478,
           "called": [
             "SeLe4n.Badge",
             "SeLe4n.Kernel.CSpaceAddr",
@@ -58324,7 +58188,7 @@
           "kind": "theorem",
           "name": "cspaceMove_preserves_liveMappingsRecorded",
           "full_name": "SeLe4n.Kernel.cspaceMove_preserves_liveMappingsRecorded",
-          "line": 517,
+          "line": 506,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -58353,7 +58217,7 @@
           "kind": "theorem",
           "name": "mintReplyCapWithCdt_preserves_liveMappingsRecorded",
           "full_name": "SeLe4n.Kernel.mintReplyCapWithCdt_preserves_liveMappingsRecorded",
-          "line": 571,
+          "line": 560,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -58372,7 +58236,7 @@
           "kind": "def",
           "name": "mappingRecordsCarried",
           "full_name": "SeLe4n.Kernel.mappingRecordsCarried",
-          "line": 601,
+          "line": 590,
           "called": [
             "SeLe4n.Kernel.capabilityInvariantBundle",
             "SeLe4n.Kernel.teardownWellFormed",
@@ -58384,7 +58248,7 @@
           "kind": "theorem",
           "name": "cspaceDeleteSlotFinalising_preserves_mappingRecordsCarried",
           "full_name": "SeLe4n.Kernel.cspaceDeleteSlotFinalising_preserves_mappingRecordsCarried",
-          "line": 604,
+          "line": 593,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -58400,7 +58264,7 @@
           "kind": "theorem",
           "name": "finaliseFinalObject_preserves_mappingRecordsCarried",
           "full_name": "SeLe4n.Kernel.finaliseFinalObject_preserves_mappingRecordsCarried",
-          "line": 611,
+          "line": 600,
           "called": [
             "SeLe4n.Kernel.finaliseFinalObject",
             "SeLe4n.Kernel.finaliseFinalObject_preserves_capabilityInvariantBundle",
@@ -58414,7 +58278,7 @@
           "kind": "theorem",
           "name": "cspaceRevokeCdtFinalising_preserves_liveMappingsRecorded",
           "full_name": "SeLe4n.Kernel.cspaceRevokeCdtFinalising_preserves_liveMappingsRecorded",
-          "line": 619,
+          "line": 608,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -58433,7 +58297,7 @@
           "kind": "theorem",
           "name": "cspaceDeleteSlotZombie_preserves_liveMappingsRecorded",
           "full_name": "SeLe4n.Kernel.cspaceDeleteSlotZombie_preserves_liveMappingsRecorded",
-          "line": 630,
+          "line": 619,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -355977,7 +355841,7 @@
     {
       "module": "SeLe4n.Kernel.Lifecycle.Operations.CarvedObjectErase",
       "path": "SeLe4n/Kernel/Lifecycle/Operations/CarvedObjectErase.lean",
-      "declaration_count": 20,
+      "declaration_count": 19,
       "declarations": [
         {
           "kind": "def",
@@ -356019,23 +355883,9 @@
         },
         {
           "kind": "theorem",
-          "name": "releasedAsid_of_not_holds",
-          "full_name": "SeLe4n.Kernel.releasedAsid_of_not_holds",
-          "line": 60,
-          "called": [
-            "SeLe4n.ASID.invalid",
-            "SeLe4n.Kernel.releasedAsid",
-            "SeLe4n.Model.SystemState",
-            "SeLe4n.Model.SystemState.asidHolds",
-            "SeLe4n.Model.VSpaceRoot",
-            "SeLe4n.ObjId"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "releasedAsid_cases",
           "full_name": "SeLe4n.Kernel.releasedAsid_cases",
-          "line": 66,
+          "line": 61,
           "called": [
             "SeLe4n.ASID.invalid",
             "SeLe4n.Kernel.releasedAsid",
@@ -356048,7 +355898,7 @@
           "kind": "theorem",
           "name": "asidLookup_of_releasedAsid",
           "full_name": "SeLe4n.Kernel.asidLookup_of_releasedAsid",
-          "line": 71,
+          "line": 66,
           "called": [
             "SeLe4n.ASID.invalid",
             "SeLe4n.Kernel.releasedAsid",
@@ -356064,7 +355914,7 @@
           "kind": "theorem",
           "name": "releasedAsid_of_lookup",
           "full_name": "SeLe4n.Kernel.releasedAsid_of_lookup",
-          "line": 80,
+          "line": 75,
           "called": [
             "SeLe4n.Kernel.releasedAsid",
             "SeLe4n.Kernel.releasedAsid_of_holds",
@@ -356079,7 +355929,7 @@
           "kind": "theorem",
           "name": "releasedAsid_congr",
           "full_name": "SeLe4n.Kernel.releasedAsid_congr",
-          "line": 85,
+          "line": 80,
           "called": [
             "SeLe4n.Kernel.releasedAsid",
             "SeLe4n.Model.SystemState",
@@ -356092,7 +355942,7 @@
           "kind": "def",
           "name": "retireCarvedObject",
           "full_name": "SeLe4n.Kernel.retireCarvedObject",
-          "line": 100,
+          "line": 95,
           "called": [
             "SeLe4n.ASID.invalid",
             "SeLe4n.Kernel.Architecture.PhysicalWrite",
@@ -356113,7 +355963,7 @@
           "kind": "def",
           "name": "withObjectErased",
           "full_name": "SeLe4n.Kernel.withObjectErased",
-          "line": 137,
+          "line": 132,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.erase",
             "SeLe4n.Model.LifecycleMetadata",
@@ -356126,7 +355976,7 @@
           "kind": "theorem",
           "name": "withObjectErased_preserves_bookkeepingAgrees",
           "full_name": "SeLe4n.Kernel.withObjectErased_preserves_bookkeepingAgrees",
-          "line": 148,
+          "line": 143,
           "called": [
             "SeLe4n.Kernel.RobinHood.List.length_le_of_nodup_subset",
             "SeLe4n.Kernel.RobinHood.RHSet.contains_erase_ne_K",
@@ -356164,7 +356014,7 @@
           "kind": "def",
           "name": "withAsidUnbound",
           "full_name": "SeLe4n.Kernel.withAsidUnbound",
-          "line": 230,
+          "line": 225,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Model.SystemState"
@@ -356174,7 +356024,7 @@
           "kind": "def",
           "name": "withAsidReleased",
           "full_name": "SeLe4n.Kernel.withAsidReleased",
-          "line": 238,
+          "line": 233,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.ASID.invalid",
@@ -356188,7 +356038,7 @@
           "kind": "def",
           "name": "retireCarvedObjectImpl",
           "full_name": "SeLe4n.Kernel.retireCarvedObjectImpl",
-          "line": 252,
+          "line": 247,
           "called": [
             "SeLe4n.Kernel.releasedAsid",
             "SeLe4n.Kernel.withAsidReleased",
@@ -356203,7 +356053,7 @@
           "kind": "theorem",
           "name": "retireCarvedObject_of_nonRoot",
           "full_name": "SeLe4n.Kernel.retireCarvedObject_of_nonRoot",
-          "line": 263,
+          "line": 260,
           "called": [
             "SeLe4n.Kernel.retireCarvedObject",
             "SeLe4n.Kernel.withObjectErased",
@@ -356220,7 +356070,7 @@
           "kind": "theorem",
           "name": "retireCarvedObject_of_root",
           "full_name": "SeLe4n.Kernel.retireCarvedObject_of_root",
-          "line": 271,
+          "line": 268,
           "called": [
             "SeLe4n.ASID.invalid",
             "SeLe4n.Kernel.releasedAsid",
@@ -356240,7 +356090,7 @@
           "kind": "theorem",
           "name": "retireCarvedObject_eq_impl",
           "full_name": "SeLe4n.Kernel.retireCarvedObject_eq_impl",
-          "line": 284,
+          "line": 281,
           "called": [
             "SeLe4n.Kernel.retireCarvedObject",
             "SeLe4n.Kernel.retireCarvedObjectImpl",
@@ -356258,7 +356108,7 @@
           "kind": "theorem",
           "name": "retireCarvedObject_guard_iff",
           "full_name": "SeLe4n.Kernel.retireCarvedObject_guard_iff",
-          "line": 321,
+          "line": 318,
           "called": [
             "SeLe4n.Kernel.carvedAt",
             "SeLe4n.Model.SystemState",
@@ -356277,7 +356127,7 @@
           "kind": "theorem",
           "name": "retireCarvedObject_frame",
           "full_name": "SeLe4n.Kernel.retireCarvedObject_frame",
-          "line": 354,
+          "line": 351,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable",
             "SeLe4n.Kernel.RobinHood.RHTable.erase",
@@ -356301,7 +356151,7 @@
           "kind": "def",
           "name": "memoryKindOrAbsent",
           "full_name": "SeLe4n.Kernel.memoryKindOrAbsent",
-          "line": 387,
+          "line": 384,
           "called": [
             "SeLe4n.Model.KernelObject"
           ]
@@ -401385,7 +401235,7 @@
     {
       "module": "SeLe4n.Kernel.ReschedulePendingArms.Capability",
       "path": "SeLe4n/Kernel/ReschedulePendingArms/Capability.lean",
-      "declaration_count": 51,
+      "declaration_count": 50,
       "declarations": [
         {
           "kind": "theorem",
@@ -402111,25 +401961,9 @@
         },
         {
           "kind": "theorem",
-          "name": "tlbInvalidateAsidBroadcast_keyFrame",
-          "full_name": "SeLe4n.Kernel.tlbInvalidateAsidBroadcast_keyFrame",
-          "line": 535,
-          "called": [
-            "SeLe4n.ASID",
-            "SeLe4n.Kernel.Architecture.tlbInvalidateAsidBroadcast",
-            "SeLe4n.Kernel.Architecture.tlbInvalidateAsidBroadcast_objects",
-            "SeLe4n.Kernel.Architecture.tlbInvalidateAsidBroadcast_scheduler",
-            "SeLe4n.Kernel.RobinHood.RHTable.invExt",
-            "SeLe4n.Kernel.capabilityKeyFrame",
-            "SeLe4n.Kernel.capabilityKeyFrame_of_objects_scheduler_eq",
-            "SeLe4n.Model.SystemState"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "performDetachWrites_keyFrame",
           "full_name": "SeLe4n.Kernel.performDetachWrites_keyFrame",
-          "line": 543,
+          "line": 535,
           "called": [
             "SeLe4n.Kernel.Architecture.performDetachWrites",
             "SeLe4n.Kernel.Architecture.performDetachWrites_objects",
@@ -402147,7 +401981,7 @@
           "kind": "theorem",
           "name": "pageTableMap_keyFrame",
           "full_name": "SeLe4n.Kernel.pageTableMap_keyFrame",
-          "line": 550,
+          "line": 542,
           "called": [
             "SeLe4n.Kernel.Architecture.pageTableMap",
             "SeLe4n.Kernel.Architecture.pageTableMap_ok",
@@ -402168,7 +402002,7 @@
           "kind": "theorem",
           "name": "asidPoolAssign_keyFrame",
           "full_name": "SeLe4n.Kernel.asidPoolAssign_keyFrame",
-          "line": 569,
+          "line": 561,
           "called": [
             "SeLe4n.Kernel.Architecture.asidPoolAssign",
             "SeLe4n.Kernel.Architecture.asidPoolAssignChecks_ok",
@@ -402187,7 +402021,7 @@
           "kind": "theorem",
           "name": "pageTableUnmap_keyFrame",
           "full_name": "SeLe4n.Kernel.pageTableUnmap_keyFrame",
-          "line": 578,
+          "line": 570,
           "called": [
             "SeLe4n.Kernel.Architecture.pageTableUnmap",
             "SeLe4n.Kernel.Architecture.performDetachWrites_objects",
@@ -402210,7 +402044,7 @@
           "kind": "theorem",
           "name": "schedContextBindNotification_machine",
           "full_name": "SeLe4n.Kernel.schedContextBindNotification_machine",
-          "line": 623,
+          "line": 615,
           "called": [
             "SeLe4n.Kernel.bindNotificationSchedLink",
             "SeLe4n.Kernel.schedContextBindNotification",
@@ -402226,7 +402060,7 @@
           "kind": "theorem",
           "name": "capabilityKeyFrame_insert",
           "full_name": "SeLe4n.Kernel.capabilityKeyFrame_insert",
-          "line": 632,
+          "line": 624,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq",
             "SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_ne",
@@ -402245,7 +402079,7 @@
           "kind": "theorem",
           "name": "schedContextBindNotification_keyFrame",
           "full_name": "SeLe4n.Kernel.schedContextBindNotification_keyFrame",
-          "line": 644,
+          "line": 636,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Kernel.bindNotificationSchedLink_eq",
@@ -402267,7 +402101,7 @@
           "kind": "theorem",
           "name": "unbindSchedContextNotification_keyFrame",
           "full_name": "SeLe4n.Kernel.unbindSchedContextNotification_keyFrame",
-          "line": 661,
+          "line": 653,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Kernel.capabilityKeyFrame",
@@ -402285,7 +402119,7 @@
           "kind": "theorem",
           "name": "schedContextUnbindReply_keyFrame",
           "full_name": "SeLe4n.Kernel.schedContextUnbindReply_keyFrame",
-          "line": 676,
+          "line": 668,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Kernel.capabilityKeyFrame",
@@ -516622,7 +516456,7 @@
           "kind": "theorem",
           "name": "unmapTableAt_eq",
           "full_name": "SeLe4n.Kernel.unmapTableAt_eq",
-          "line": 1122,
+          "line": 1124,
           "called": [
             "SeLe4n.Kernel.Architecture.detachWrites",
             "SeLe4n.Kernel.Architecture.performDetachWrites",
@@ -516649,7 +516483,7 @@
           "kind": "def",
           "name": "pageTableUnmapPerformCells",
           "full_name": "SeLe4n.Kernel.pageTableUnmapPerformCells",
-          "line": 1153,
+          "line": 1155,
           "called": [
             "SeLe4n.Kernel.Architecture.pageTableInstallLive",
             "SeLe4n.Kernel.tableUninstalled",
@@ -516664,7 +516498,7 @@
           "kind": "theorem",
           "name": "pageTableUnmapPerformAt_eq_cells",
           "full_name": "SeLe4n.Kernel.pageTableUnmapPerformAt_eq_cells",
-          "line": 1168,
+          "line": 1170,
           "called": [
             "SeLe4n.Kernel.pageTableUnmapPerformAt",
             "SeLe4n.Kernel.pageTableUnmapPerformCells",
@@ -516679,7 +516513,7 @@
           "kind": "theorem",
           "name": "pageTableUnmap_ok_recordsDead",
           "full_name": "SeLe4n.Kernel.pageTableUnmap_ok_recordsDead",
-          "line": 1203,
+          "line": 1205,
           "called": [
             "SeLe4n.Kernel.Architecture.addressBeneath",
             "SeLe4n.Kernel.Architecture.pageTableUnmap",
@@ -598670,6 +598504,7 @@
             "SeLe4n.Kernel.Architecture.proofLayerInvariantBundle.objects_findsInPlace_iff",
             "SeLe4n.Kernel.Architecture.proofLayerInvariantBundle.objects_insert_eq_insertNoResize",
             "SeLe4n.Kernel.Architecture.proofLayerInvariantBundle.objects_noResizeDue",
+            "SeLe4n.Kernel.Architecture.proofLayerInvariantBundle.staleRootUnusable",
             "SeLe4n.Kernel.Architecture.proofLayerInvariantBundle_refill_window_bound",
             "SeLe4n.Kernel.Architecture.proofLayerInvariantBundle_setPerCoreTlb",
             "SeLe4n.Kernel.Architecture.readReturnFrame_stageTimeoutFrame",
@@ -598687,6 +598522,7 @@
             "SeLe4n.Kernel.Architecture.restoreCommitKindOnCore_eq",
             "SeLe4n.Kernel.Architecture.restoreContextOnCore_eq",
             "SeLe4n.Kernel.Architecture.restoreTableBaseOnCore_eq",
+            "SeLe4n.Kernel.Architecture.restoreTargetOnCore_staleRoot",
             "SeLe4n.Kernel.Architecture.returnFrame_message_window",
             "SeLe4n.Kernel.Architecture.returnMessageInfo_label_lt_errorLabelBase",
             "SeLe4n.Kernel.Architecture.returnMessageInfo_label_of_lt",
@@ -598722,8 +598558,6 @@
             "SeLe4n.Kernel.Architecture.tlbBarrierComplete_implies_dsbIsh_emitted",
             "SeLe4n.Kernel.Architecture.tlbBarrierComplete_implies_isb_emitted",
             "SeLe4n.Kernel.Architecture.tlbBarrierComplete_witnesses_bracket",
-            "SeLe4n.Kernel.Architecture.tlbFlushByASIDWithShootdown_preserves_ackBounded",
-            "SeLe4n.Kernel.Architecture.tlbFlushByASID_state_frame",
             "SeLe4n.Kernel.Architecture.tlbFlushByPageWithShootdown_preserves_ackBounded",
             "SeLe4n.Kernel.Architecture.tlbFlushByPage_state_frame",
             "SeLe4n.Kernel.Architecture.tlbInsertOnCore_asidPools",
@@ -600676,7 +600510,7 @@
           "kind": "def",
           "name": "nonExecutedTransitionsPrivate",
           "full_name": "SeLe4n.Testing.KernelTransitionReachabilityCensus.nonExecutedTransitionsPrivate",
-          "line": 1506,
+          "line": 1504,
           "called": [
             "SeLe4n.Testing.ReplyStackWriteCensus.privateIn"
           ]
@@ -600685,7 +600519,7 @@
           "kind": "def",
           "name": "nonExecutedTransitions",
           "full_name": "SeLe4n.Testing.KernelTransitionReachabilityCensus.nonExecutedTransitions",
-          "line": 1552,
+          "line": 1550,
           "called": [
             "SeLe4n.Testing.KernelTransitionReachabilityCensus.nonExecutedTransitionsPlain",
             "SeLe4n.Testing.KernelTransitionReachabilityCensus.nonExecutedTransitionsPrivate"
@@ -600695,21 +600529,21 @@
           "kind": "def",
           "name": "standsBesideLive",
           "full_name": "SeLe4n.Testing.KernelTransitionReachabilityCensus.standsBesideLive",
-          "line": 1578,
+          "line": 1576,
           "called": []
         },
         {
           "kind": "def",
           "name": "reconciliationViolations",
           "full_name": "SeLe4n.Testing.KernelTransitionReachabilityCensus.reconciliationViolations",
-          "line": 1597,
+          "line": 1595,
           "called": []
         },
         {
           "kind": "def",
           "name": "pinSides",
           "full_name": "SeLe4n.Testing.KernelTransitionReachabilityCensus.pinSides",
-          "line": 1630,
+          "line": 1628,
           "called": [
             "SeLe4n.Testing.ReplyStackWriteCensus.conclusionOf"
           ]
@@ -600718,7 +600552,7 @@
           "kind": "def",
           "name": "pinRelatesPrograms",
           "full_name": "SeLe4n.Testing.KernelTransitionReachabilityCensus.pinRelatesPrograms",
-          "line": 1662,
+          "line": 1660,
           "called": [
             "SeLe4n.Testing.KernelTransitionReachabilityCensus.pinSides"
           ]
@@ -600727,7 +600561,7 @@
           "kind": "def",
           "name": "pinViolations",
           "full_name": "SeLe4n.Testing.KernelTransitionReachabilityCensus.pinViolations",
-          "line": 1675,
+          "line": 1673,
           "called": [
             "SeLe4n.Testing.KernelTransitionReachabilityCensus.pinRelatesPrograms"
           ]
@@ -600736,7 +600570,7 @@
           "kind": "theorem",
           "name": "pinWitnessConjunctionOfReflexivity",
           "full_name": "SeLe4n.Testing.KernelTransitionReachabilityCensus.pinWitnessConjunctionOfReflexivity",
-          "line": 1715,
+          "line": 1713,
           "called": [
             "SeLe4n.Kernel.cancelIpcBlockingOnCore",
             "SeLe4n.Kernel.cancelIpcBlockingReclaimed"
@@ -600746,7 +600580,7 @@
           "kind": "theorem",
           "name": "pinWitnessReflexiveOverBoth",
           "full_name": "SeLe4n.Testing.KernelTransitionReachabilityCensus.pinWitnessReflexiveOverBoth",
-          "line": 1723,
+          "line": 1721,
           "called": [
             "SeLe4n.Kernel.cancelIpcBlockingOnCore",
             "SeLe4n.Kernel.cancelIpcBlockingReclaimed"
@@ -600756,7 +600590,7 @@
           "kind": "theorem",
           "name": "pinWitnessBothOnOneSide",
           "full_name": "SeLe4n.Testing.KernelTransitionReachabilityCensus.pinWitnessBothOnOneSide",
-          "line": 1730,
+          "line": 1728,
           "called": [
             "SeLe4n.Kernel.cancelIpcBlockingOnCore",
             "SeLe4n.Kernel.cancelIpcBlockingReclaimed"
@@ -600766,7 +600600,7 @@
           "kind": "def",
           "name": "pinCheckWitnesses",
           "full_name": "SeLe4n.Testing.KernelTransitionReachabilityCensus.pinCheckWitnesses",
-          "line": 1735,
+          "line": 1733,
           "called": [
             "SeLe4n.Testing.KernelTransitionReachabilityCensus.pinWitnessBothOnOneSide",
             "SeLe4n.Testing.KernelTransitionReachabilityCensus.pinWitnessConjunctionOfReflexivity",
@@ -600777,7 +600611,7 @@
           "kind": "def",
           "name": "pinCheckWitnessViolations",
           "full_name": "SeLe4n.Testing.KernelTransitionReachabilityCensus.pinCheckWitnessViolations",
-          "line": 1747,
+          "line": 1745,
           "called": [
             "SeLe4n.Testing.KernelTransitionReachabilityCensus.carrierFixpointRefusalViolations",
             "SeLe4n.Testing.KernelTransitionReachabilityCensus.committingExports",
@@ -662685,7 +662519,21 @@
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 649,
+          "line": 647,
+          "called": []
+        },
+        {
+          "kind": "example",
+          "name": "",
+          "full_name": null,
+          "line": 651,
+          "called": []
+        },
+        {
+          "kind": "example",
+          "name": "",
+          "full_name": null,
+          "line": 652,
           "called": []
         },
         {
@@ -662699,14 +662547,7 @@
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 654,
-          "called": []
-        },
-        {
-          "kind": "example",
-          "name": "",
-          "full_name": null,
-          "line": 655,
+          "line": 657,
           "called": []
         },
         {
@@ -662720,70 +662561,70 @@
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 661,
+          "line": 665,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 667,
+          "line": 673,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 675,
+          "line": 679,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 681,
+          "line": 686,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 688,
+          "line": 696,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 698,
+          "line": 707,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 709,
+          "line": 714,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 716,
+          "line": 724,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 726,
+          "line": 730,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 732,
+          "line": 740,
           "called": []
         },
         {
@@ -662797,119 +662638,112 @@
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 744,
+          "line": 748,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 750,
+          "line": 754,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 756,
+          "line": 764,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 766,
+          "line": 774,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 776,
+          "line": 783,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 785,
+          "line": 791,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 793,
+          "line": 800,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 802,
+          "line": 808,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 810,
+          "line": 814,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 816,
+          "line": 821,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 823,
+          "line": 827,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 829,
+          "line": 834,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 836,
+          "line": 845,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 847,
+          "line": 857,
           "called": []
         },
         {
           "kind": "example",
           "name": "",
           "full_name": null,
-          "line": 859,
-          "called": []
-        },
-        {
-          "kind": "example",
-          "name": "",
-          "full_name": null,
-          "line": 868,
+          "line": 866,
           "called": []
         },
         {
           "kind": "def",
           "name": "assertBool",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.assertBool",
-          "line": 878,
+          "line": 876,
           "called": [],
           "private": true
         },
@@ -662917,7 +662751,7 @@
           "kind": "def",
           "name": "core0",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.core0",
-          "line": 885,
+          "line": 883,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId"
           ],
@@ -662927,7 +662761,7 @@
           "kind": "def",
           "name": "core1",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.core1",
-          "line": 886,
+          "line": 884,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId"
           ],
@@ -662937,7 +662771,7 @@
           "kind": "def",
           "name": "core2",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.core2",
-          "line": 887,
+          "line": 885,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId"
           ],
@@ -662947,7 +662781,7 @@
           "kind": "def",
           "name": "core3",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.core3",
-          "line": 888,
+          "line": 886,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId"
           ],
@@ -662957,7 +662791,7 @@
           "kind": "def",
           "name": "descUnmapPage",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.descUnmapPage",
-          "line": 893,
+          "line": 891,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbShootdownDescriptor",
             "SeLe4n.Testing.SmpTlbShootdown.core0"
@@ -662968,7 +662802,7 @@
           "kind": "def",
           "name": "descLastLevel",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.descLastLevel",
-          "line": 895,
+          "line": 893,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbShootdownDescriptor",
             "SeLe4n.Testing.SmpTlbShootdown.core0"
@@ -662979,7 +662813,7 @@
           "kind": "def",
           "name": "descAsidRetire",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.descAsidRetire",
-          "line": 897,
+          "line": 895,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbShootdownDescriptor",
             "SeLe4n.Testing.SmpTlbShootdown.core2"
@@ -662990,7 +662824,7 @@
           "kind": "def",
           "name": "descFullFlush",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.descFullFlush",
-          "line": 899,
+          "line": 897,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbShootdownDescriptor",
             "SeLe4n.Testing.SmpTlbShootdown.core1"
@@ -663001,7 +662835,7 @@
           "kind": "def",
           "name": "enqueueMany",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.enqueueMany",
-          "line": 905,
+          "line": 903,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbShootdownDescriptor",
             "SeLe4n.Kernel.Architecture.TlbShootdownState",
@@ -663014,7 +662848,7 @@
           "kind": "def",
           "name": "queueHasOp",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.queueHasOp",
-          "line": 917,
+          "line": 915,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbInvalidation",
             "SeLe4n.Kernel.Architecture.TlbShootdownDescriptor",
@@ -663026,7 +662860,7 @@
           "kind": "def",
           "name": "queueIsExactly",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.queueIsExactly",
-          "line": 923,
+          "line": 921,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbInvalidation",
             "SeLe4n.Kernel.Architecture.TlbShootdownDescriptor",
@@ -663038,7 +662872,7 @@
           "kind": "def",
           "name": "runDescriptorChecks",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.runDescriptorChecks",
-          "line": 931,
+          "line": 929,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbInvalidation.toAsid",
             "SeLe4n.Kernel.Architecture.TlbInvalidation.toOpTag",
@@ -663058,7 +662892,7 @@
           "kind": "def",
           "name": "runInitialStateChecks",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.runInitialStateChecks",
-          "line": 954,
+          "line": 952,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbShootdownState.ackOnCore",
             "SeLe4n.Kernel.Architecture.TlbShootdownState.initial",
@@ -663075,7 +662909,7 @@
           "kind": "def",
           "name": "runEnqueueChecks",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.runEnqueueChecks",
-          "line": 972,
+          "line": 970,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbShootdownState.ackOnCore",
             "SeLe4n.Kernel.Architecture.TlbShootdownState.initial",
@@ -663098,7 +662932,7 @@
           "kind": "def",
           "name": "runCapacityChecks",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.runCapacityChecks",
-          "line": 1003,
+          "line": 1001,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbShootdownState.initial",
             "SeLe4n.Kernel.Architecture.TlbShootdownState.pendingOnCore",
@@ -663119,7 +662953,7 @@
           "kind": "def",
           "name": "runDrainChecks",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.runDrainChecks",
-          "line": 1030,
+          "line": 1028,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbShootdownState.ackOnCore",
             "SeLe4n.Kernel.Architecture.TlbShootdownState.initial",
@@ -663143,7 +662977,7 @@
           "kind": "def",
           "name": "runAckRoundChecks",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.runAckRoundChecks",
-          "line": 1057,
+          "line": 1055,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbShootdownState",
             "SeLe4n.Kernel.Architecture.TlbShootdownState.ackOnCore",
@@ -663165,7 +662999,7 @@
           "kind": "def",
           "name": "runFullRoundTripChecks",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.runFullRoundTripChecks",
-          "line": 1091,
+          "line": 1089,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbInvalidation.toAsid",
             "SeLe4n.Kernel.Architecture.TlbInvalidation.toVaddr",
@@ -663195,7 +663029,7 @@
           "kind": "def",
           "name": "runCoalescingChecks",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.runCoalescingChecks",
-          "line": 1133,
+          "line": 1131,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbInvalidation",
             "SeLe4n.Kernel.Architecture.TlbShootdownDescriptor",
@@ -663223,7 +663057,7 @@
           "kind": "def",
           "name": "runRoundCompositionChecks",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.runRoundCompositionChecks",
-          "line": 1167,
+          "line": 1165,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbShootdownState",
             "SeLe4n.Kernel.Architecture.TlbShootdownState.ackOnCore",
@@ -663250,7 +663084,7 @@
           "kind": "def",
           "name": "runLockOrderChecks",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.runLockOrderChecks",
-          "line": 1225,
+          "line": 1223,
           "called": [
             "SeLe4n.Kernel.Architecture.ShootdownQueueLockId",
             "SeLe4n.Kernel.Architecture.ShootdownRoundLockId",
@@ -663266,7 +663100,7 @@
           "kind": "def",
           "name": "runMountChecks",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.runMountChecks",
-          "line": 1251,
+          "line": 1249,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbShootdownState.initial",
             "SeLe4n.Kernel.Architecture.pendingBounded",
@@ -663281,7 +663115,7 @@
           "kind": "def",
           "name": "runMaskedRoundChecks",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.runMaskedRoundChecks",
-          "line": 1268,
+          "line": 1266,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbShootdownState",
             "SeLe4n.Kernel.Architecture.TlbShootdownState.ackOnCore",
@@ -663307,7 +663141,7 @@
           "kind": "def",
           "name": "asid5",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.asid5",
-          "line": 1310,
+          "line": 1308,
           "called": [
             "SeLe4n.ASID"
           ],
@@ -663317,7 +663151,7 @@
           "kind": "def",
           "name": "vaddrPage",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.vaddrPage",
-          "line": 1311,
+          "line": 1309,
           "called": [
             "SeLe4n.VAddr",
             "SeLe4n.VAddr.ofNat"
@@ -663328,7 +663162,7 @@
           "kind": "def",
           "name": "opUnmapTarget",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.opUnmapTarget",
-          "line": 1312,
+          "line": 1310,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbInvalidation",
             "SeLe4n.Kernel.Architecture.encodePageInvalidation",
@@ -663341,7 +663175,7 @@
           "kind": "def",
           "name": "entryTarget",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.entryTarget",
-          "line": 1315,
+          "line": 1313,
           "called": [
             "SeLe4n.Model.PagePermissions.readOnly",
             "SeLe4n.Model.TlbEntry",
@@ -663355,7 +663189,7 @@
           "kind": "def",
           "name": "entryOtherVaddr",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.entryOtherVaddr",
-          "line": 1319,
+          "line": 1317,
           "called": [
             "SeLe4n.Model.PagePermissions.readOnly",
             "SeLe4n.Model.TlbEntry",
@@ -663369,7 +663203,7 @@
           "kind": "def",
           "name": "entryOtherAsid",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.entryOtherAsid",
-          "line": 1323,
+          "line": 1321,
           "called": [
             "SeLe4n.Model.PagePermissions.readOnly",
             "SeLe4n.Model.TlbEntry",
@@ -663382,7 +663216,7 @@
           "kind": "def",
           "name": "seededTlb",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.seededTlb",
-          "line": 1328,
+          "line": 1326,
           "called": [
             "SeLe4n.Model.TlbState",
             "SeLe4n.Testing.SmpTlbShootdown.entryOtherAsid",
@@ -663395,7 +663229,7 @@
           "kind": "def",
           "name": "tlbHasEntry",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.tlbHasEntry",
-          "line": 1331,
+          "line": 1329,
           "called": [
             "SeLe4n.Model.TlbEntry",
             "SeLe4n.Model.TlbState"
@@ -663406,7 +663240,7 @@
           "kind": "def",
           "name": "runInvalidationSemanticsChecks",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.runInvalidationSemanticsChecks",
-          "line": 1340,
+          "line": 1338,
           "called": [
             "SeLe4n.Kernel.Architecture.applyTlbInvalidation",
             "SeLe4n.Kernel.Architecture.applyTlbInvalidations",
@@ -663427,7 +663261,7 @@
           "kind": "def",
           "name": "runBroadcastChecks",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.runBroadcastChecks",
-          "line": 1376,
+          "line": 1374,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbShootdownState.ackOnCore",
             "SeLe4n.Kernel.Architecture.TlbShootdownState.pendingOnCore",
@@ -663454,7 +663288,7 @@
           "kind": "def",
           "name": "runHandlerChecks",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.runHandlerChecks",
-          "line": 1405,
+          "line": 1403,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbShootdownState",
             "SeLe4n.Kernel.Architecture.TlbShootdownState.ackOnCore",
@@ -663482,7 +663316,7 @@
           "kind": "def",
           "name": "runProtocolRoundChecks",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.runProtocolRoundChecks",
-          "line": 1446,
+          "line": 1444,
           "called": [
             "SeLe4n.Kernel.Architecture.allAcked",
             "SeLe4n.Kernel.Architecture.shootdownQuiescent",
@@ -663510,7 +663344,7 @@
           "kind": "def",
           "name": "vspaceScenarioState",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.vspaceScenarioState",
-          "line": 1485,
+          "line": 1483,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Testing.BootstrapBuilder.build",
@@ -663524,7 +663358,7 @@
           "kind": "def",
           "name": "runCallerWrapperChecks",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.runCallerWrapperChecks",
-          "line": 1489,
+          "line": 1487,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbInvalidation",
             "SeLe4n.Kernel.Architecture.encodePageInvalidation",
@@ -663555,7 +663389,7 @@
           "kind": "def",
           "name": "runWaitLoopChecks",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.runWaitLoopChecks",
-          "line": 1533,
+          "line": 1531,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbShootdownState",
             "SeLe4n.Kernel.Architecture.TlbShootdownState.initial",
@@ -663573,7 +663407,7 @@
           "kind": "def",
           "name": "runProtocolLockSetChecks",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.runProtocolLockSetChecks",
-          "line": 1556,
+          "line": 1554,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbShootdownLockId",
             "SeLe4n.Kernel.Architecture.lockSet_tlbShootdown",
@@ -663591,7 +663425,7 @@
           "kind": "def",
           "name": "runDiffRecoveryChecks",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.runDiffRecoveryChecks",
-          "line": 1583,
+          "line": 1581,
           "called": [
             "SeLe4n.Kernel.Architecture.shootdownPostedOps",
             "SeLe4n.Kernel.Architecture.shootdownPostedTargets",
@@ -663613,7 +663447,7 @@
           "kind": "def",
           "name": "rtVsp",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.rtVsp",
-          "line": 1605,
+          "line": 1603,
           "called": [
             "SeLe4n.ObjId"
           ],
@@ -663623,7 +663457,7 @@
           "kind": "def",
           "name": "rtEp",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.rtEp",
-          "line": 1608,
+          "line": 1606,
           "called": [
             "SeLe4n.ObjId"
           ],
@@ -663633,7 +663467,7 @@
           "kind": "def",
           "name": "rtCn",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.rtCn",
-          "line": 1611,
+          "line": 1609,
           "called": [
             "SeLe4n.ObjId"
           ],
@@ -663643,7 +663477,7 @@
           "kind": "def",
           "name": "rtMultiState",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.rtMultiState",
-          "line": 1615,
+          "line": 1613,
           "called": [
             "SeLe4n.Model.AccessRightSet.ofList",
             "SeLe4n.Model.CNode.ofSlots",
@@ -663666,7 +663500,7 @@
           "kind": "def",
           "name": "runCompletionCutChecks",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.runCompletionCutChecks",
-          "line": 1631,
+          "line": 1629,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbShootdownState",
             "SeLe4n.Kernel.Architecture.TlbShootdownState.initial",
@@ -663719,7 +663553,7 @@
           "kind": "def",
           "name": "udVsp",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.udVsp",
-          "line": 1758,
+          "line": 1756,
           "called": [
             "SeLe4n.ObjId"
           ],
@@ -663729,7 +663563,7 @@
           "kind": "def",
           "name": "udCn",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.udCn",
-          "line": 1759,
+          "line": 1757,
           "called": [
             "SeLe4n.ObjId"
           ],
@@ -663739,7 +663573,7 @@
           "kind": "def",
           "name": "udCaller",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.udCaller",
-          "line": 1760,
+          "line": 1758,
           "called": [
             "SeLe4n.ThreadId"
           ],
@@ -663749,7 +663583,7 @@
           "kind": "def",
           "name": "udFrame",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.udFrame",
-          "line": 1761,
+          "line": 1759,
           "called": [
             "SeLe4n.ObjId"
           ],
@@ -663759,7 +663593,7 @@
           "kind": "def",
           "name": "udFrameCap",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.udFrameCap",
-          "line": 1762,
+          "line": 1760,
           "called": [
             "SeLe4n.Model.AccessRight",
             "SeLe4n.Model.AccessRightSet.ofList",
@@ -663772,7 +663606,7 @@
           "kind": "def",
           "name": "udRootCap",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.udRootCap",
-          "line": 1764,
+          "line": 1762,
           "called": [
             "SeLe4n.Model.AccessRightSet.ofList",
             "SeLe4n.Model.Capability",
@@ -663784,7 +663618,7 @@
           "kind": "def",
           "name": "udDecoded",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.udDecoded",
-          "line": 1770,
+          "line": 1768,
           "called": [
             "SeLe4n.CPtr.ofNat",
             "SeLe4n.Model.SyscallDecodeResult"
@@ -663795,7 +663629,7 @@
           "kind": "def",
           "name": "udState",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.udState",
-          "line": 1776,
+          "line": 1774,
           "called": [
             "SeLe4n.Model.CNode.ofList",
             "SeLe4n.Model.Capability",
@@ -663822,7 +663656,7 @@
           "kind": "def",
           "name": "udMapped",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.udMapped",
-          "line": 1793,
+          "line": 1791,
           "called": [
             "SeLe4n.Kernel.Architecture.vspaceMapPageWithFlush",
             "SeLe4n.Kernel.RobinHood.RHTable.insert",
@@ -663848,7 +663682,7 @@
           "kind": "def",
           "name": "udDispatch",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.udDispatch",
-          "line": 1817,
+          "line": 1815,
           "called": [
             "SeLe4n.Kernel.Concurrency.bootCoreId",
             "SeLe4n.Model.Capability",
@@ -663866,7 +663700,7 @@
           "kind": "def",
           "name": "udRecord",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.udRecord",
-          "line": 1824,
+          "line": 1822,
           "called": [
             "SeLe4n.Model.FrameMapping",
             "SeLe4n.Model.SystemState",
@@ -663880,7 +663714,7 @@
           "kind": "def",
           "name": "runLiveDispatchChecks",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.runLiveDispatchChecks",
-          "line": 1828,
+          "line": 1826,
           "called": [
             "SeLe4n.Kernel.Architecture.pendingBounded",
             "SeLe4n.Kernel.Architecture.vspaceLookup",
@@ -663913,7 +663747,7 @@
           "kind": "def",
           "name": "runDebtClosureChecks",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.runDebtClosureChecks",
-          "line": 1882,
+          "line": 1880,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbInvalidation",
             "SeLe4n.Kernel.Architecture.TlbInvalidation.toAsid",
@@ -663937,7 +663771,7 @@
           "kind": "def",
           "name": "perCoreSeeded",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.perCoreSeeded",
-          "line": 1922,
+          "line": 1920,
           "called": [
             "SeLe4n.Kernel.Concurrency.numCores",
             "SeLe4n.Model.SystemState",
@@ -663949,7 +663783,7 @@
           "kind": "def",
           "name": "runPerCoreTlbLocalChecks",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.runPerCoreTlbLocalChecks",
-          "line": 1926,
+          "line": 1924,
           "called": [
             "SeLe4n.Kernel.Architecture.setTlbOnCore",
             "SeLe4n.Kernel.Architecture.tlbInsertOnCore",
@@ -663976,7 +663810,7 @@
           "kind": "def",
           "name": "runPerCoreTlbBroadcastChecks",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.runPerCoreTlbBroadcastChecks",
-          "line": 1970,
+          "line": 1968,
           "called": [
             "SeLe4n.Kernel.Architecture.pendingBounded",
             "SeLe4n.Kernel.Architecture.shootdownTargets",
@@ -664004,7 +663838,7 @@
           "kind": "def",
           "name": "runPerCoreTlbOperationalChecks",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.runPerCoreTlbOperationalChecks",
-          "line": 2013,
+          "line": 2011,
           "called": [
             "SeLe4n.Kernel.Architecture.handleTlbShootdownReqOnCore",
             "SeLe4n.Kernel.Architecture.shootdownCatchUpPerCore",
@@ -664038,7 +663872,7 @@
           "kind": "def",
           "name": "runPerCoreTlbFillChecks",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.runPerCoreTlbFillChecks",
-          "line": 2101,
+          "line": 2099,
           "called": [
             "SeLe4n.Kernel.Architecture.tlbFillOnCore",
             "SeLe4n.Kernel.Architecture.tlbInvalidationConsistentCheck_perCore",
@@ -664061,7 +663895,7 @@
           "kind": "def",
           "name": "runPerCoreTlbPendingAwareChecks",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.runPerCoreTlbPendingAwareChecks",
-          "line": 2133,
+          "line": 2131,
           "called": [
             "SeLe4n.Kernel.Architecture.enqueueShootdown",
             "SeLe4n.Kernel.Architecture.tlbFillOnCore",
@@ -664082,7 +663916,7 @@
           "kind": "def",
           "name": "runPerCoreTlbInitiatorAtomicChecks",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.runPerCoreTlbInitiatorAtomicChecks",
-          "line": 2165,
+          "line": 2163,
           "called": [
             "SeLe4n.Kernel.Architecture.tlbFillOnCore",
             "SeLe4n.Kernel.Architecture.tlbInvalidationConsistentCheck_perCore",
@@ -664105,7 +663939,7 @@
           "kind": "def",
           "name": "runPerCoreTlbUseAfterRetypeChecks",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.runPerCoreTlbUseAfterRetypeChecks",
-          "line": 2211,
+          "line": 2209,
           "called": [
             "SeLe4n.Kernel.Architecture.enqueueShootdown",
             "SeLe4n.Kernel.Architecture.tlbFillOnCore",
@@ -664126,7 +663960,7 @@
           "kind": "def",
           "name": "runPerCoreTlbCoalescingOverflowChecks",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.runPerCoreTlbCoalescingOverflowChecks",
-          "line": 2245,
+          "line": 2243,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbShootdownState.initial",
             "SeLe4n.Kernel.Architecture.TlbShootdownState.pendingOnCore",
@@ -664155,7 +663989,7 @@
           "kind": "def",
           "name": "runPerCoreTlbLiveLifecycleChecks",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.runPerCoreTlbLiveLifecycleChecks",
-          "line": 2308,
+          "line": 2306,
           "called": [
             "SeLe4n.Kernel.Architecture.shootdownCatchUpPerCore",
             "SeLe4n.Kernel.Architecture.shootdownQuiescent",
@@ -664180,7 +664014,7 @@
           "kind": "def",
           "name": "runPerCoreTlbAccessFillChecks",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.runPerCoreTlbAccessFillChecks",
-          "line": 2376,
+          "line": 2374,
           "called": [
             "SeLe4n.Kernel.Architecture.shootdownCatchUpPerCore",
             "SeLe4n.Kernel.Architecture.shootdownQuiescent",
@@ -664207,7 +664041,7 @@
           "kind": "def",
           "name": "stressAssignments",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.stressAssignments",
-          "line": 2443,
+          "line": 2441,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.PAddr",
@@ -664225,7 +664059,7 @@
           "kind": "def",
           "name": "stressOpOf",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.stressOpOf",
-          "line": 2455,
+          "line": 2453,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbInvalidation",
             "SeLe4n.Kernel.Architecture.encodePageInvalidation",
@@ -664240,7 +664074,7 @@
           "kind": "def",
           "name": "stressMapped?",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.stressMapped?",
-          "line": 2462,
+          "line": 2460,
           "called": [
             "SeLe4n.Kernel.Architecture.vspaceMapPageWithFlush",
             "SeLe4n.Model.SystemState",
@@ -664254,7 +664088,7 @@
           "kind": "def",
           "name": "stressFilled?",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.stressFilled?",
-          "line": 2472,
+          "line": 2470,
           "called": [
             "SeLe4n.Kernel.Architecture.tlbFillOnCore",
             "SeLe4n.Kernel.Concurrency.allCores",
@@ -664269,7 +664103,7 @@
           "kind": "def",
           "name": "stressStormed?",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.stressStormed?",
-          "line": 2482,
+          "line": 2480,
           "called": [
             "SeLe4n.Kernel.Architecture.vspaceUnmapPageWithShootdownPerCore",
             "SeLe4n.Model.SystemState",
@@ -664283,7 +664117,7 @@
           "kind": "def",
           "name": "viewCaches",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.viewCaches",
-          "line": 2494,
+          "line": 2492,
           "called": [
             "SeLe4n.Kernel.Architecture.tlbOnCore",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -664297,7 +664131,7 @@
           "kind": "def",
           "name": "sameViews",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.sameViews",
-          "line": 2501,
+          "line": 2499,
           "called": [
             "SeLe4n.Kernel.Architecture.tlbOnCore",
             "SeLe4n.Kernel.Concurrency.allCores",
@@ -664309,7 +664143,7 @@
           "kind": "def",
           "name": "runShootdownBackpressureChecks",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.runShootdownBackpressureChecks",
-          "line": 2516,
+          "line": 2514,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbInvalidation",
             "SeLe4n.Kernel.Architecture.TlbShootdownState.pendingOnCore",
@@ -664340,7 +664174,7 @@
           "kind": "def",
           "name": "runConcurrentUnmapDrainChecks",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.runConcurrentUnmapDrainChecks",
-          "line": 2575,
+          "line": 2573,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbShootdownState.pendingOnCore",
             "SeLe4n.Kernel.Architecture.handleTlbShootdownReqOnCorePerCore",
@@ -664367,7 +664201,7 @@
           "kind": "def",
           "name": "runConcurrentUnmapStressChecks",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.runConcurrentUnmapStressChecks",
-          "line": 2625,
+          "line": 2623,
           "called": [
             "SeLe4n.Kernel.Architecture.encodePageInvalidation",
             "SeLe4n.Kernel.Architecture.pendingBounded",
@@ -664389,7 +664223,7 @@
           "kind": "def",
           "name": "windowOf",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.windowOf",
-          "line": 2691,
+          "line": 2689,
           "called": [
             "SeLe4n.Kernel.Architecture.shootdownRoundWindow",
             "SeLe4n.Model.SystemState"
@@ -664400,7 +664234,7 @@
           "kind": "def",
           "name": "runRoundWindowChecks",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.runRoundWindowChecks",
-          "line": 2695,
+          "line": 2693,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbShootdownState",
             "SeLe4n.Kernel.Architecture.TlbShootdownState.initial",
@@ -664439,7 +664273,7 @@
           "kind": "def",
           "name": "runRoundWindowBoundChecks",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.runRoundWindowBoundChecks",
-          "line": 2826,
+          "line": 2824,
           "called": [
             "SeLe4n.Kernel.Architecture.pendingBounded",
             "SeLe4n.Kernel.Architecture.shootdownCatchUpPerCore",
@@ -664458,7 +664292,7 @@
           "kind": "def",
           "name": "vaddrPage2",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.vaddrPage2",
-          "line": 2859,
+          "line": 2857,
           "called": [
             "SeLe4n.VAddr",
             "SeLe4n.VAddr.ofNat"
@@ -664469,7 +664303,7 @@
           "kind": "def",
           "name": "twoPageState",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.twoPageState",
-          "line": 2863,
+          "line": 2861,
           "called": [
             "SeLe4n.Kernel.Architecture.vspaceMapPageWithFlush",
             "SeLe4n.Model.SystemState",
@@ -664485,7 +664319,7 @@
           "kind": "def",
           "name": "runRoundWindowWidthChecks",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.runRoundWindowWidthChecks",
-          "line": 2874,
+          "line": 2872,
           "called": [
             "SeLe4n.Kernel.Architecture.encodePageInvalidation",
             "SeLe4n.Kernel.Architecture.pendingBounded",
@@ -664515,7 +664349,7 @@
           "kind": "def",
           "name": "runGenerationAwareAckChecks",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.runGenerationAwareAckChecks",
-          "line": 2942,
+          "line": 2940,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbShootdownDescriptor",
             "SeLe4n.Kernel.Architecture.TlbShootdownState.ackOnCore",
@@ -664542,7 +664376,7 @@
           "kind": "def",
           "name": "runReverseOrderAckChecks",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.runReverseOrderAckChecks",
-          "line": 3030,
+          "line": 3028,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbShootdownDescriptor",
             "SeLe4n.Kernel.Architecture.TlbShootdownState.ackedGenOnCore",
@@ -664567,7 +664401,7 @@
           "kind": "def",
           "name": "runRoundGenerationChecks",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.runRoundGenerationChecks",
-          "line": 3077,
+          "line": 3075,
           "called": [
             "SeLe4n.Testing.SmpTlbShootdown.runGenerationAwareAckChecks",
             "SeLe4n.Testing.SmpTlbShootdown.runReverseOrderAckChecks",
@@ -664581,7 +664415,7 @@
           "kind": "def",
           "name": "mockClusterA",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.mockClusterA",
-          "line": 3100,
+          "line": 3098,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Testing.SmpTlbShootdown.core0",
@@ -664593,7 +664427,7 @@
           "kind": "def",
           "name": "mockClusterB",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.mockClusterB",
-          "line": 3104,
+          "line": 3102,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Testing.SmpTlbShootdown.core2",
@@ -664605,7 +664439,7 @@
           "kind": "def",
           "name": "runCrossClusterHazardChecks",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.runCrossClusterHazardChecks",
-          "line": 3111,
+          "line": 3109,
           "called": [
             "SeLe4n.Kernel.Architecture.pendingBounded",
             "SeLe4n.Kernel.Architecture.shootdownQuiescent",
@@ -664635,7 +664469,7 @@
           "kind": "def",
           "name": "runCrossClusterMockChecks",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.runCrossClusterMockChecks",
-          "line": 3165,
+          "line": 3163,
           "called": [
             "SeLe4n.Kernel.Architecture.shootdownTargets",
             "SeLe4n.Kernel.Architecture.tlbShootdownBroadcastIn",
@@ -664660,7 +664494,7 @@
           "kind": "def",
           "name": "tracePipeline?",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.tracePipeline?",
-          "line": 3213,
+          "line": 3211,
           "called": [
             "SeLe4n.Kernel.Architecture.shootdownCatchUpPerCore",
             "SeLe4n.Kernel.Architecture.vspaceMapPageCheckedWithShootdownFromStatePerCore",
@@ -664680,7 +664514,7 @@
           "kind": "def",
           "name": "coreLine",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.coreLine",
-          "line": 3227,
+          "line": 3225,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbShootdownState.ackOnCore",
             "SeLe4n.Kernel.Architecture.TlbShootdownState.pendingOnCore",
@@ -664694,7 +664528,7 @@
           "kind": "def",
           "name": "checkerVerdict",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.checkerVerdict",
-          "line": 3234,
+          "line": 3232,
           "called": [
             "SeLe4n.Kernel.Architecture.tlbInvalidationConsistentCheck_perCore",
             "SeLe4n.Model.SystemState"
@@ -664705,7 +664539,7 @@
           "kind": "def",
           "name": "shootdownTraceLines",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.shootdownTraceLines",
-          "line": 3237,
+          "line": 3235,
           "called": [
             "SeLe4n.Kernel.Architecture.TlbInvalidation.toAsid",
             "SeLe4n.Kernel.Architecture.TlbInvalidation.toOpTag",
@@ -664738,7 +664572,7 @@
           "kind": "def",
           "name": "traceFixturePath",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.traceFixturePath",
-          "line": 3278,
+          "line": 3276,
           "called": [],
           "private": true
         },
@@ -664746,7 +664580,7 @@
           "kind": "def",
           "name": "runTraceFixtureCheck",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.runTraceFixtureCheck",
-          "line": 3286,
+          "line": 3284,
           "called": [
             "SeLe4n.Testing.SmpTlbShootdown.traceFixturePath"
           ],
@@ -664756,7 +664590,7 @@
           "kind": "def",
           "name": "runSmpTlbShootdownChecks",
           "full_name": "SeLe4n.Testing.SmpTlbShootdown.runSmpTlbShootdownChecks",
-          "line": 3312,
+          "line": 3310,
           "called": [
             "SeLe4n.Testing.SmpTlbShootdown.runAckRoundChecks",
             "SeLe4n.Testing.SmpTlbShootdown.runBroadcastChecks",
@@ -664801,7 +664635,7 @@
           "kind": "def",
           "name": "main",
           "full_name": "main",
-          "line": 3357,
+          "line": 3355,
           "called": [
             "SeLe4n.Testing.SmpTlbShootdown.runSmpTlbShootdownChecks"
           ]

@@ -19,7 +19,10 @@ The plan row is renumbered to match.
   allocator that no kernel path reached. It is removed, together with
   `asidAllocateWithShootdown` and its theorems, the `asid_pool_suite`
   executable, their census rows, their pins, and the SMP suite's checks of
-  them. The boot root checks now bound an ASID by
+  them. `tlbFlushByASID` and `tlbFlushByASIDWithShootdown` are reached by no
+  root once those suite checks are gone, so they are retired too, with their
+  theorems and census rows. The released ASID's round is still
+  `asidReleaseRound`. The boot root checks now bound an ASID by
   `asidPoolCount * asidPoolSize`. WS-AP is closed into SX53.2.
 - **A root's ASID is used only while the table binds it back.** seL4 makes
   this check in `findVSpaceForASID`. Every path that acts through a root's

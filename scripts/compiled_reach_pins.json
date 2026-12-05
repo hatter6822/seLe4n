@@ -381,7 +381,6 @@
   "SeLe4n.Kernel.Architecture.instDecidableTlbInvalidationConsistent_perCore",
   "SeLe4n.Kernel.Architecture.instInhabitedAccessPermission",
   "SeLe4n.Kernel.Architecture.instInhabitedAccessPermission.default",
-  "SeLe4n.Kernel.Architecture.instInhabitedAsidPool",
   "SeLe4n.Kernel.Architecture.instInhabitedBarrierKind",
   "SeLe4n.Kernel.Architecture.instInhabitedBarrierKind.default",
   "SeLe4n.Kernel.Architecture.instInhabitedDCacheMaintenance",
@@ -422,8 +421,6 @@
   "SeLe4n.Kernel.Architecture.instReprAdapterErrorKind.repr",
   "SeLe4n.Kernel.Architecture.instReprArchAssumption",
   "SeLe4n.Kernel.Architecture.instReprArchAssumption.repr",
-  "SeLe4n.Kernel.Architecture.instReprAsidPool",
-  "SeLe4n.Kernel.Architecture.instReprAsidPool.repr",
   "SeLe4n.Kernel.Architecture.instReprBarrierKind",
   "SeLe4n.Kernel.Architecture.instReprBarrierKind.repr",
   "SeLe4n.Kernel.Architecture.instReprCacheBarrierKind",
@@ -1389,6 +1386,7 @@
   "SeLe4n.Kernel.isFailedLookupError",
   "SeLe4n.Kernel.lifecycleCleanupPipeline",
   "SeLe4n.Kernel.lifecyclePreRetypeCleanupWithToken",
+  "SeLe4n.Kernel.liveMappingsRecorded_of_rootShrinkStore._auto_1",
   "SeLe4n.Kernel.longCallDecode",
   "SeLe4n.Kernel.longMessageDecode",
   "SeLe4n.Kernel.longSendDecode",
@@ -1473,6 +1471,7 @@
   "SeLe4n.Kernel.restoreIncomingContextChecked",
   "SeLe4n.Kernel.restoredAndConsumed",
   "SeLe4n.Kernel.restoredTcb",
+  "SeLe4n.Kernel.retiredRootPoolHidden.of_root_back._auto_1",
   "SeLe4n.Kernel.rewriteObject_modifiedFields",
   "SeLe4n.Kernel.rootViewOf",
   "SeLe4n.Kernel.schedBindingLinksOf",
@@ -2000,6 +1999,7 @@
   "SeLe4n.Model.SystemState.bookkeepingAgrees.of_frame._auto_5",
   "SeLe4n.Model.SystemState.bookkeepingAgreesUnbounded.of_frame._auto_1",
   "SeLe4n.Model.SystemState.bookkeepingAgreesUnbounded.of_frame._auto_3",
+  "SeLe4n.Model.SystemState.ghostsKept.asidPools._autoParam",
   "SeLe4n.Model.SystemState.ghostsKept.pools._autoParam",
   "SeLe4n.Model.SystemState.instCoeFunRunQueueLinkFrameForallInvExtObjIdKernelObjectObjectsForallRunQueueRefinedAnd",
   "SeLe4n.Model.SystemState.instCoeFunRunQueueLinkStageForallInvExtObjIdKernelObjectObjectsForallRunQueueRefinedAnd",
@@ -2531,6 +2531,7 @@
   "SeLe4n.setPC",
   "SeLe4n.withInterruptsDisabled",
   "SeLe4n.writeSystemRegister",
+  "_aux_SeLe4n_Model_MappingRecords___macroRules_tacticAsid_bindings_kept_1",
   "_private.SeLe4n.Kernel.Architecture.RoutedRegisterDecode.0.SeLe4n.Kernel.Architecture.RegisterDecode.routeMsgInfo?",
   "_private.SeLe4n.Kernel.Architecture.SyscallArgDecode.0.SeLe4n.Kernel.Architecture.SyscallArgDecode.stubDecoded",
   "_private.SeLe4n.Kernel.Architecture.TlbShootdownWait.0.SeLe4n.Kernel.Architecture.ackWitnessAcquire",
@@ -2576,7 +2577,8 @@
   "_private.SeLe4n.Platform.Boot.0.SeLe4n.Platform.Boot.natKeysNoDup.go.match_1.splitter",
   "_private.SeLe4n.Platform.RPi5.MmioAdapter.0.SeLe4n.Platform.RPi5.gicCpuRegion",
   "_private.SeLe4n.Platform.RPi5.MmioAdapter.0.SeLe4n.Platform.RPi5.gicDistRegion",
-  "_private.SeLe4n.Platform.RPi5.MmioAdapter.0.SeLe4n.Platform.RPi5.uartRegion"
+  "_private.SeLe4n.Platform.RPi5.MmioAdapter.0.SeLe4n.Platform.RPi5.uartRegion",
+  "tacticAsid_bindings_kept"
  ],
  "classTwoOnly": [
   {
@@ -3317,14 +3319,6 @@
   },
   {
    "constant": "SeLe4n.Kernel.Architecture.tlbEntryOkCheck",
-   "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
-  },
-  {
-   "constant": "SeLe4n.Kernel.Architecture.tlbFlushByASID",
-   "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
-  },
-  {
-   "constant": "SeLe4n.Kernel.Architecture.tlbFlushByASIDWithShootdown",
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
   {
@@ -7960,15 +7954,7 @@
    "reason": "a library function specialised into kernel code that only a suite, the harness or a probe calls; KERNEL_IMAGE_PLAN.md moves the caller out of the image"
   },
   {
-   "constant": "_private.Init.Data.Array.Basic.0.Array.foldrMUnsafe.fold",
-   "reason": "a library function specialised into kernel code that only a suite, the harness or a probe calls; KERNEL_IMAGE_PLAN.md moves the caller out of the image"
-  },
-  {
    "constant": "_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map",
-   "reason": "a library function specialised into kernel code that only a suite, the harness or a probe calls; KERNEL_IMAGE_PLAN.md moves the caller out of the image"
-  },
-  {
-   "constant": "_private.Init.Data.List.Impl.0.List.eraseTR.go",
    "reason": "a library function specialised into kernel code that only a suite, the harness or a probe calls; KERNEL_IMAGE_PLAN.md moves the caller out of the image"
   },
   {

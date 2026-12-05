@@ -1677,9 +1677,11 @@ detached root over its writes (`detachTableAt_eq`). -/
   match st.getVSpaceRoot? rootId with
   | some root =>
     let fuel := root.tables.length
+    -- the binding is read before the first write, so no write holds `st`
+    let live := Architecture.rootAsidLive st rootId root
     let st1 := recordDetachSlotStore st root dl di table
     let st2 := recordRemovedZeroPages dl di table st1 root.tables
-    let st3 := if Architecture.rootAsidLive st rootId root then
+    let st3 := if live then
         st2.recordPhysicalWrite (.invalidateAsid root.asid)
       else st2
     handRootSpareCells (st3.storeVSpaceRootWith rootId (rootWithoutTablesBeneathCell dl di table))

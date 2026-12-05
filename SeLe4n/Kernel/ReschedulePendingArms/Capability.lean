@@ -531,14 +531,6 @@ theorem recordPhysicalWrites_keyFrame {st : SystemState} (hObjInv : st.objects.i
     (Architecture.recordPhysicalWrites_objects _ _)
     (Architecture.recordPhysicalWrites_scheduler _ _)
 
-/-- An ASID invalidation writes the TLB views alone. -/
-theorem tlbInvalidateAsidBroadcast_keyFrame {st : SystemState} (hObjInv : st.objects.invExt)
-    (asid : SeLe4n.ASID) :
-    capabilityKeyFrame st (Architecture.tlbInvalidateAsidBroadcast st asid) :=
-  capabilityKeyFrame_of_objects_scheduler_eq hObjInv
-    (Architecture.tlbInvalidateAsidBroadcast_objects _ _)
-    (Architecture.tlbInvalidateAsidBroadcast_scheduler _ _)
-
 /-- The table detach's physical writes keep the key frame. -/
 theorem performDetachWrites_keyFrame {st : SystemState} (hObjInv : st.objects.invExt)
     (root : VSpaceRoot) (inst : PageTableInstall) (table : SeLe4n.ObjId) :

@@ -1968,19 +1968,6 @@ theorem vspaceMapPageCheckedWithShootdownFromState_remap_posts
   simp only [hPrior, h]
   rfl
 
-/-- **WS-SM SM7.B.10**: **production entry point** — per-ASID TLB flush
-with shootdown round: the ASID-retire path.  Reusing a retired ASID
-with any core still caching translations for it breaks address-space
-isolation; this operation is the kernel-level discharge — local
-`TLBI ASIDE1` model + `.aside1` round to every other core. -/
-def tlbFlushByASIDWithShootdown (executingCore : CoreId)
-    (asid : SeLe4n.ASID) : Kernel Unit :=
-  fun st =>
-    match tlbFlushByASID asid st with
-    | .error e => .error e
-    | .ok ((), st') =>
-        withShootdownRound executingCore (encodeAsidInvalidation asid) st'
-
 /-- **WS-SM SM7.B.9**: **production entry point** — per-page TLB flush
 with shootdown round. -/
 def tlbFlushByPageWithShootdown (executingCore : CoreId)
@@ -2628,23 +2615,6 @@ theorem vspaceMapPageCheckedWithShootdownFromState_preserves_pendingBounded
             (shootdownTargets executingCore)
             (encodePageInvalidation asid vaddr)
 
-/-- **WS-SM SM7.B.10**: the ASID-retire flush entry point preserves the
-capacity invariant. -/
-theorem tlbFlushByASIDWithShootdown_preserves_pendingBounded
-    {executingCore : CoreId} {asid : SeLe4n.ASID} {st st' : SystemState}
-    (hB : pendingBounded st.tlbShootdown)
-    (hOk : tlbFlushByASIDWithShootdown executingCore asid st = .ok ((), st')) :
-    pendingBounded st'.tlbShootdown := by
-  unfold tlbFlushByASIDWithShootdown at hOk
-  revert hOk
-  cases hBase : tlbFlushByASID asid st with
-  | error e => intro hOk; cases hOk
-  | ok pair =>
-      intro hOk
-      have hFrame : pair.2.tlbShootdown = st.tlbShootdown :=
-        tlbFlushByASID_tlbShootdown_eq asid st pair.2 hBase
-      exact withShootdownRound_preserves_pendingBounded (hFrame ▸ hB) hOk
-
 /-- **WS-SM SM7.B.9**: the per-page flush entry point preserves the
 capacity invariant. -/
 theorem tlbFlushByPageWithShootdown_preserves_pendingBounded
@@ -2744,23 +2714,6 @@ theorem vspaceMapPageCheckedWithShootdownFromState_preserves_ackBounded
               paddr perms st stFlush hWase) ▸ hW) executingCore
             (shootdownTargets executingCore)
             (encodePageInvalidation asid vaddr)
-
-/-- **WS-SM SM7.F.3 (PR #854 review)**: the ASID-retire flush entry point preserves the
-capacity invariant. -/
-theorem tlbFlushByASIDWithShootdown_preserves_ackBounded
-    {executingCore : CoreId} {asid : SeLe4n.ASID} {st st' : SystemState}
-    (hW : ackBounded st.tlbShootdown)
-    (hOk : tlbFlushByASIDWithShootdown executingCore asid st = .ok ((), st')) :
-    ackBounded st'.tlbShootdown := by
-  unfold tlbFlushByASIDWithShootdown at hOk
-  revert hOk
-  cases hWase : tlbFlushByASID asid st with
-  | error e => intro hOk; cases hOk
-  | ok pair =>
-      intro hOk
-      have hFrame : pair.2.tlbShootdown = st.tlbShootdown :=
-        tlbFlushByASID_tlbShootdown_eq asid st pair.2 hWase
-      exact withShootdownRound_preserves_ackBounded (hFrame ▸ hW) hOk
 
 /-- **WS-SM SM7.F.3 (PR #854 review)**: the per-page flush entry point preserves the
 capacity invariant. -/

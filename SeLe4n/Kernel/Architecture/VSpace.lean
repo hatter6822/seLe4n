@@ -378,27 +378,12 @@ theorem checkedMapWrappers_reject_unaligned
 -- T6-L/M-ARCH-4: Targeted TLB flush operations
 -- ============================================================================
 
-/-- T6-L/M-ARCH-4: Per-ASID TLB flush — invalidates all TLB entries for a
-    specific ASID. On ARM64 this corresponds to `TLBI ASIDE1, <asid>`.
-    More efficient than full flush when only one address space is modified.
-    Delegates to `Model.adapterFlushTlbByAsid`. -/
-def tlbFlushByASID (asid : SeLe4n.ASID) : Kernel Unit :=
-  fun st => .ok ((), { st with tlb := adapterFlushTlbByAsid st.tlb asid })
-
 /-- T6-L/M-ARCH-4: Per-page TLB flush — invalidates all TLB entries for a
     specific (ASID, VAddr) pair. On ARM64 this corresponds to
     `TLBI VAE1, <asid, vaddr>`. Most efficient targeted flush.
     Delegates to `Model.adapterFlushTlbByVAddr`. -/
 def tlbFlushByPage (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr) : Kernel Unit :=
   fun st => .ok ((), { st with tlb := adapterFlushTlbByVAddr st.tlb asid vaddr })
-
-/-- T6-L: Per-ASID flush does not affect the non-TLB state. -/
-theorem tlbFlushByASID_state_frame (asid : SeLe4n.ASID) (st st' : SystemState)
-    (hStep : tlbFlushByASID asid st = .ok ((), st')) :
-    st'.objects = st.objects ∧ st'.scheduler = st.scheduler ∧
-    st'.machine = st.machine := by
-  unfold tlbFlushByASID at hStep
-  cases hStep; exact ⟨rfl, rfl, rfl⟩
 
 /-- T6-L: Per-page flush does not affect the non-TLB state. -/
 theorem tlbFlushByPage_state_frame (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
@@ -419,14 +404,6 @@ theorem tlbFlushByPage_state_frame (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
 -- `TlbShootdownProtocol.lean`) carry the shootdown capacity invariant
 -- (the 12th `proofLayerInvariantBundle` conjunct) through the live
 -- dispatch paths.
-
-/-- WS-SM SM7.B: `tlbFlushByASID` frames the TLB-shootdown state. -/
-theorem tlbFlushByASID_tlbShootdown_eq (asid : SeLe4n.ASID)
-    (st st' : SystemState)
-    (hStep : tlbFlushByASID asid st = .ok ((), st')) :
-    st'.tlbShootdown = st.tlbShootdown := by
-  unfold tlbFlushByASID at hStep
-  cases hStep; rfl
 
 /-- WS-SM SM7.B: `tlbFlushByPage` frames the TLB-shootdown state. -/
 theorem tlbFlushByPage_tlbShootdown_eq (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)

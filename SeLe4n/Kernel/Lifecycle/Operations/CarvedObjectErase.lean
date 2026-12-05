@@ -57,11 +57,6 @@ theorem releasedAsid_of_holds {st : SystemState} {id : SeLe4n.ObjId} {root : VSp
     (h : st.asidHolds root.asid id = true) : releasedAsid st id root = root.asid := by
   simp [releasedAsid, h]
 
-theorem releasedAsid_of_not_holds {st : SystemState} {id : SeLe4n.ObjId} {root : VSpaceRoot}
-    (h : st.asidHolds root.asid id = false) :
-    releasedAsid st id root = SeLe4n.ASID.invalid := by
-  simp [releasedAsid, h]
-
 /-- The released ASID is the root's own or `ASID.invalid`. -/
 theorem releasedAsid_cases (st : SystemState) (id : SeLe4n.ObjId) (root : VSpaceRoot) :
     releasedAsid st id root = root.asid ∨ releasedAsid st id root = SeLe4n.ASID.invalid := by
@@ -256,7 +251,9 @@ def retireCarvedObjectImpl (st : SystemState) (id : SeLe4n.ObjId) : SystemState 
   | some .vspaceRoot =>
     match st.getVSpaceRoot? id with
     | some root =>
-      withAsidReleased (withObjectErased st id) (releasedAsid st id root)
+      -- the released ASID is read before the erase, so the erase holds no `st`
+      let a := releasedAsid st id root
+      withAsidReleased (withObjectErased st id) a
     | none => st
   | _ => st
 

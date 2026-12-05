@@ -41,17 +41,6 @@ theorem vspaceRootsShrink.mappingRoots {st st' : SystemState} (h : vspaceRootsSh
   obtain ⟨r, hr, ha, hm, he, -⟩ := h rid r' hR
   exact ⟨r, hr, ha, hm, he⟩
 
-/-- **The roots' binding half of `vspaceRootsShrink`**: on a post-state whose
-table names roots that hold the ASIDs it binds, every binding after the step
-was one before it. -/
-theorem vspaceRootsShrink.bindingsShrink {st st' : SystemState} (h : vspaceRootsShrink st st')
-    (hC : Architecture.asidBindingsConsistent st') : SystemState.asidBindingsSub st st' :=
-  fun a rid hL => by
-    obtain ⟨r', hr', ha'⟩ := hC.1 a rid hL
-    obtain ⟨r, -, hA, -, -, -, hb⟩ := h rid r' hr'
-    have := hb (by rw [ha']; exact hL)
-    rwa [← hA, ha'] at this
-
 -- ============================================================================
 -- Steps that put no record in a thread's space slot
 -- ============================================================================

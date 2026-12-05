@@ -92,31 +92,6 @@ def asidBindingsConsistent (st : SystemState) : Prop :=
     root.asid = SeLe4n.ASID.invalid →
       (∀ v : SeLe4n.VAddr, root.mappingEpochs[v]? = none) ∧ root.tables = [])
 
-/-- A root that records a mapping epoch is named by its ASID. -/
-theorem asidBindingsConsistent.assigned_of_epoch {st : SystemState} (h : asidBindingsConsistent st)
-    {oid : SeLe4n.ObjId} {root : VSpaceRoot}
-    (hObj : st.objects[oid]? = some (KernelObject.vspaceRoot root))
-    {v : SeLe4n.VAddr} {n : Nat} (hE : root.mappingEpochs[v]? = some n) :
-    root.asid ≠ SeLe4n.ASID.invalid := by
-  intro hV; rw [(h.2.2 oid root hObj hV).1 v] at hE; cases hE
-
-/-- A root that installs a table is named by its ASID. -/
-theorem asidBindingsConsistent.assigned_of_table {st : SystemState} (h : asidBindingsConsistent st)
-    {oid : SeLe4n.ObjId} {root : VSpaceRoot}
-    (hObj : st.objects[oid]? = some (KernelObject.vspaceRoot root))
-    {s : PageTableSlot} (hT : s ∈ root.tables) :
-    root.asid ≠ SeLe4n.ASID.invalid := by
-  intro hV; rw [(h.2.2 oid root hObj hV).2] at hT; cases hT
-
-/-- **A bound ASID's root holds it**: the root a consistent table binds an ASID
-to carries that ASID. -/
-theorem asidBindingsConsistent.asid_of_lookup {st : SystemState} (h : asidBindingsConsistent st)
-    {a : SeLe4n.ASID} {oid : SeLe4n.ObjId} {root : VSpaceRoot}
-    (hL : st.asidLookup a = some oid)
-    (hObj : st.objects[oid]? = some (KernelObject.vspaceRoot root)) : root.asid = a := by
-  obtain ⟨r, hr, ha⟩ := h.1 a oid hL
-  rw [hObj] at hr; cases hr; exact ha
-
 /-- The kernel's global address space is no part of the relation. -/
 theorem asidBindingsConsistent_with_globalVSpaceRoot (st : SystemState) (g : Option SeLe4n.ObjId) :
     asidBindingsConsistent { st with globalVSpaceRoot := g } ↔ asidBindingsConsistent st := Iff.rfl

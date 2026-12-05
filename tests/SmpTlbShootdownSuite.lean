@@ -297,7 +297,6 @@ open SeLe4n.Kernel.Concurrency
 #check @vspaceUnmapPageWithShootdown_ok
 #check @vspaceUnmapPageWithShootdown_posts
 #check @vspaceMapPageCheckedWithShootdownFromState
-#check @tlbFlushByASIDWithShootdown
 #check @tlbFlushByPageWithShootdown
 
 -- SM7.B.4 — release-acquire synchronization (vs the SM2.A model):
@@ -372,7 +371,6 @@ open SeLe4n.Kernel.Concurrency
 #check @withShootdownRound_preserves_pendingBounded
 #check @vspaceUnmapPageWithShootdown_preserves_pendingBounded
 #check @vspaceMapPageCheckedWithShootdownFromState_preserves_pendingBounded
-#check @tlbFlushByASIDWithShootdown_preserves_pendingBounded
 #check @tlbFlushByPageWithShootdown_preserves_pendingBounded
 #check @SeLe4n.Model.storeObject_tlbShootdown_eq
 #check @SeLe4n.Model.default_tlbShootdown_pendingBounded
