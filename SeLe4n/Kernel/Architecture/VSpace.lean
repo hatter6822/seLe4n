@@ -725,7 +725,7 @@ theorem resolveAsidRoot_some_implies_obj
           | notification _ => simp [hObj] at hResolve
           | untyped _ => simp [hObj] at hResolve
           | schedContext _ => simp [hObj] at hResolve
-          | reply _ | frame _ | pageTable _ => simp [hObj] at hResolve
+          | reply _ | frame _ | pageTable _ | asidPool _ => simp [hObj] at hResolve
 
 /-- WS-G3/F-P06: Characterization lemma — given the ASID table entry and object-store
     evidence, `resolveAsidRoot` returns exactly the expected root.
@@ -852,7 +852,7 @@ theorem vspaceMapPage_entry_consistent_frame
           have hResolvePost : resolveAsidRoot stMid entry.asid = some (rootId₀, root') := by
             apply resolveAsidRoot_of_asidLookup
             · exact resolveAsidRoot_some_ne_invalid hRes
-            · rw [storeObject_asidLookup hStep]; exact hAsidTbl
+            · rw [storeObject_asidLookup hStep hObjK.1 (SystemState.asidPoolAt?_of_kind hObjRoot) (by simp [KernelObject.objectType])]; exact hAsidTbl
             · exact hStoreObjSelf
             · exact hRoot'Asid
           rw [hResolvePost] at hResolveMid
@@ -877,7 +877,7 @@ theorem vspaceMapPage_entry_consistent_frame
           have hNeAsid : entry.asid ≠ root'.asid := fun h => hAsidEq (h.trans hRoot'Asid)
           -- Show ASID table lookup is preserved
           have hAsidPreserved : stMid.asidLookup entry.asid = st.asidLookup entry.asid := by
-            rw [storeObject_asidLookup hStep]; rfl
+            rw [storeObject_asidLookup hStep hObjK.1 (SystemState.asidPoolAt?_of_kind hObjRoot) (by simp [KernelObject.objectType])]; rfl
           -- Show resolveAsidRoot is preserved for different ASIDs
           have hResolveEq : resolveAsidRoot stMid entry.asid = resolveAsidRoot st entry.asid := by
             simp only [resolveAsidRoot, SystemState.getVSpaceRoot?]; rw [hAsidPreserved]
@@ -949,7 +949,7 @@ theorem vspaceUnmapPage_entry_consistent_frame
         have hResolvePost : resolveAsidRoot stMid entry.asid = some (rootId₀, root') := by
           apply resolveAsidRoot_of_asidLookup
           · exact resolveAsidRoot_some_ne_invalid hRes
-          · rw [storeObject_asidLookup hStep]; exact hAsidTbl
+          · rw [storeObject_asidLookup hStep hObjK.1 (SystemState.asidPoolAt?_of_kind hObjRoot) (by simp [KernelObject.objectType])]; exact hAsidTbl
           · exact hStoreObjSelf
           · exact hRoot'Asid
         rw [hResolvePost] at hResolveMid
@@ -971,7 +971,7 @@ theorem vspaceUnmapPage_entry_consistent_frame
         have hNeAsid : entry.asid ≠ root'.asid := fun h => hAsidEq (h.trans hRoot'Asid)
         -- Show ASID table lookup is preserved
         have hAsidPreserved : stMid.asidLookup entry.asid = st.asidLookup entry.asid := by
-          rw [storeObject_asidLookup hStep]; rfl
+          rw [storeObject_asidLookup hStep hObjK.1 (SystemState.asidPoolAt?_of_kind hObjRoot) (by simp [KernelObject.objectType])]; rfl
         -- Show resolveAsidRoot is preserved for different ASIDs
         have hResolveEq : resolveAsidRoot stMid entry.asid = resolveAsidRoot st entry.asid := by
           simp only [resolveAsidRoot, SystemState.getVSpaceRoot?]; rw [hAsidPreserved]
@@ -1028,13 +1028,13 @@ theorem vspaceUnmapPage_resolveAsidRoot_isSome
         have hResolvePost : resolveAsidRoot stMid a = some (rootId₀, root') := by
           apply resolveAsidRoot_of_asidLookup
           · exact resolveAsidRoot_some_ne_invalid hRes
-          · rw [storeObject_asidLookup hStep]; exact hAsidTbl
+          · rw [storeObject_asidLookup hStep hObjK.1 (SystemState.asidPoolAt?_of_kind hObjRoot) (by simp [KernelObject.objectType])]; exact hAsidTbl
           · exact hStoreObjSelf
           · exact hRoot'Asid
         rw [hResolvePost]; rfl
       · have hNeAsid : a ≠ root'.asid := fun hh => hAsidEq (hh.trans hRoot'Asid)
         have hAsidPreserved : stMid.asidLookup a = st.asidLookup a := by
-          rw [storeObject_asidLookup hStep]; rfl
+          rw [storeObject_asidLookup hStep hObjK.1 (SystemState.asidPoolAt?_of_kind hObjRoot) (by simp [KernelObject.objectType])]; rfl
         have hResolveEq : resolveAsidRoot stMid a = resolveAsidRoot st a := by
           simp only [resolveAsidRoot, SystemState.getVSpaceRoot?]; rw [hAsidPreserved]
           by_cases hVe : a = SeLe4n.ASID.invalid
@@ -1100,13 +1100,13 @@ theorem vspaceMapPage_resolveAsidRoot_isSome
           have hResolvePost : resolveAsidRoot stMid a = some (rootId₀, root') := by
             apply resolveAsidRoot_of_asidLookup
             · exact resolveAsidRoot_some_ne_invalid hRes
-            · rw [storeObject_asidLookup hStep]; exact hAsidTbl
+            · rw [storeObject_asidLookup hStep hObjK.1 (SystemState.asidPoolAt?_of_kind hObjRoot) (by simp [KernelObject.objectType])]; exact hAsidTbl
             · exact hStoreObjSelf
             · exact hRoot'Asid
           rw [hResolvePost]; rfl
         · have hNeAsid : a ≠ root'.asid := fun hh => hAsidEq (hh.trans hRoot'Asid)
           have hAsidPreserved : stMid.asidLookup a = st.asidLookup a := by
-            rw [storeObject_asidLookup hStep]; rfl
+            rw [storeObject_asidLookup hStep hObjK.1 (SystemState.asidPoolAt?_of_kind hObjRoot) (by simp [KernelObject.objectType])]; rfl
           have hResolveEq : resolveAsidRoot stMid a = resolveAsidRoot st a := by
             simp only [resolveAsidRoot, SystemState.getVSpaceRoot?]; rw [hAsidPreserved]
             by_cases hVe : a = SeLe4n.ASID.invalid

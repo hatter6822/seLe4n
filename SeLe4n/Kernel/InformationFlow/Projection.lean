@@ -457,6 +457,9 @@ def projectKernelObject (ctx : LabelingContext) (observer : IfObserver) (obj : K
   | .untyped u => .untyped u
   | .frame f => .frame f
   | .pageTable p => .pageTable p
+  -- WS-SX SX53.2 part 8: a pool shows its binding array, which names roots of
+  -- its own label (`asidBindingsLabelled`).
+  | .asidPool p => .asidPool p
 
 /-- WS-ZA ZA5.11 (**the projection strips the taint words, on every kind**):
 an object projects as its erasure does, so a write of nothing but taint words
@@ -926,49 +929,63 @@ def projectFreeIds (ctx : LabelingContext) (observer : IfObserver) (st : SystemS
     else none
 
 /-- WS-SX SX53.2 part 2, part 5: **the slots of the ASID pool table the
-observer can see**: the slot as the table holds it (no pool, or its pool's
-binding array), where the slot's label flows to the observer's clearance,
-nothing where it does not, and nothing past the table.  A pool's bindings are
-its label's state: every binding names a root labelled as its pool
-(`asidBindingsLabelled`), so the roots a visible pool names are visible. -/
+observer can see**: the slot's pool (no pool, or its binding array, read
+through the pool object since part 8, `SystemState.asidPoolView`), where the
+slot's label flows to the observer's clearance, and nothing where it does not.
+A pool's bindings are its label's state: every binding names a root labelled
+as its pool (`asidBindingsLabelled`), so the roots a visible pool names are
+visible.  Part 8 makes the pool an object, which `projectObjects` shows by its
+object's label, so a pool's array is hidden only when both its slot's label
+and its object's are; part 9 retires the slot's label. -/
 def projectAsidPools (ctx : LabelingContext) (observer : IfObserver) (st : SystemState) :
     Nat → Option (Option AsidPoolEntries) :=
   fun k => if securityFlowsTo (ctx.asidPoolLabelOf k) observer.clearance then
-    st.asidPools[k]? else none
+    some (st.asidPoolView k) else none
 
-/-- **A step that keeps the pool table keeps the slots the observer sees.** -/
+/-- **A step that keeps the pool view keeps the slots the observer sees.** -/
 theorem projectAsidPools_eq_of_asidPools_eq (ctx : LabelingContext) (observer : IfObserver)
-    {st st' : SystemState} (h : st'.asidPools = st.asidPools) :
+    {st st' : SystemState} (h : st'.asidPoolView = st.asidPoolView) :
     projectAsidPools ctx observer st' = projectAsidPools ctx observer st := by
   unfold projectAsidPools; rw [h]
 
 /-- WS-SX SX53.2 part 5: **a write to a hidden pool's entry is invisible**: the
-write touches only its ASID's pool (`AsidPoolTable.writeEntry_getElem?_ne`), and
-an observer the pool's label does not flow to sees nothing of it. -/
+write touches only its ASID's pool (`withAsidEntry_asidPoolView`), and an
+observer the pool's slot label does not flow to sees nothing of it. -/
 theorem projectAsidPools_writeEntry_hidden (ctx : LabelingContext) (observer : IfObserver)
-    {st st' : SystemState} {a : SeLe4n.ASID} {w : Nat}
-    (hHid : securityFlowsTo (ctx.asidPoolLabelOf a.poolSlot) observer.clearance = false)
-    (h : st'.asidPools = st.asidPools.writeEntry a w) :
-    projectAsidPools ctx observer st' = projectAsidPools ctx observer st := by
+    {st : SystemState} {a : SeLe4n.ASID} {w : Nat}
+    (hHid : securityFlowsTo (ctx.asidPoolLabelOf a.poolSlot) observer.clearance = false) :
+    projectAsidPools ctx observer (st.withAsidEntry a w) = projectAsidPools ctx observer st := by
   funext k
   unfold projectAsidPools
-  by_cases hk : a.poolSlot = k
+  by_cases hk : k = a.poolSlot
   · subst hk; simp [hHid]
-  · rw [h, AsidPoolTable.writeEntry_getElem?_ne _ _ hk]
+  · split
+    · rw [SystemState.withAsidEntry_asidPoolView st a w, if_neg (fun h => hk h.1)]
+    · rfl
 
 /-- WS-SX SX53.2 part 6: **a pool made in a hidden slot is invisible**: the
-MakePool writes only slot `k` of the table (`AsidPoolTable.makePool_getElem?_ne`),
-and an observer slot `k`'s label does not flow to sees nothing of it. -/
+MakePool's table write names a pool in slot `k` alone
+(`AsidPoolTable.poolAt?_makePool_ne`), so every other slot's pool reads as it
+did over objects that keep their pools, and an observer slot `k`'s label does
+not flow to sees nothing of slot `k`. -/
 theorem projectAsidPools_makePool_hidden (ctx : LabelingContext) (observer : IfObserver)
-    {st st' : SystemState} {k : Nat}
+    {st st' : SystemState} {k : Nat} {oid : SeLe4n.ObjId}
     (hHid : securityFlowsTo (ctx.asidPoolLabelOf k) observer.clearance = false)
-    (h : st'.asidPools = st.asidPools.makePool k) :
+    (h : st'.asidPools = st.asidPools.makePool k oid)
+    (hP : ∀ o, st'.asidPoolAt? o = st.asidPoolAt? o) :
     projectAsidPools ctx observer st' = projectAsidPools ctx observer st := by
   funext j
   unfold projectAsidPools
   by_cases hk : k = j
   · subst hk; simp [hHid]
-  · rw [h, AsidPoolTable.makePool_getElem?_ne _ hk]
+  · split
+    · congr 1
+      unfold SystemState.asidPoolView
+      rw [h, AsidPoolTable.poolAt?_makePool_ne _ _ hk]
+      cases st.asidPools.poolAt? j with
+      | none => rfl
+      | some o => dsimp only; rw [hP o]
+    · rfl
 
 /-- **A step that keeps the pools keeps the free ids the observer sees.** -/
 theorem projectFreeIds_eq_of_idPools_eq (ctx : LabelingContext) (observer : IfObserver)
@@ -1318,7 +1335,11 @@ theorem projectState_of_objectsAgreeOffTaint (ctx : LabelingContext) (observer :
     · have hk := congrArg (Option.map (projectKernelObject ctx observer)) (h oid)
       simpa only [Option.map_map, Function.comp_def, projectKernelObject_eraseTaint] using hk
     · rfl
+  have hA : projectAsidPools ctx observer st' = projectAsidPools ctx observer st :=
+    projectAsidPools_eq_of_asidPools_eq ctx observer
+      (SystemState.asidPoolView_congr (by rw [hF]) (h.asidPoolAt?))
   rw [hF]
+  rw [hF] at hA
   simp only [projectState]
   congr 1
 
@@ -1473,7 +1494,7 @@ theorem projectFreeIds_low {ctx : LabelingContext} {observer : IfObserver}
 pool table see equal slots after them.** -/
 theorem projectAsidPools_low {ctx : LabelingContext} {observer : IfObserver}
     {s₁ s₂ s₁' s₂' : SystemState} (hLow : lowEquivalent ctx observer s₁ s₂)
-    (h₁ : s₁'.asidPools = s₁.asidPools) (h₂ : s₂'.asidPools = s₂.asidPools) :
+    (h₁ : s₁'.asidPoolView = s₁.asidPoolView) (h₂ : s₂'.asidPoolView = s₂.asidPoolView) :
     projectAsidPools ctx observer s₁' = projectAsidPools ctx observer s₂' := by
   rw [projectAsidPools_eq_of_asidPools_eq ctx observer h₁,
     projectAsidPools_eq_of_asidPools_eq ctx observer h₂]

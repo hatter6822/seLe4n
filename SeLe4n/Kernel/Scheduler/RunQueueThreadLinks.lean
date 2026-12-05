@@ -222,6 +222,19 @@ theorem objects_mapTcbInPlace (st : SystemState) (t : SeLe4n.ThreadId) (g : TCB 
   simp only [mapTcbInPlace, RHTable_getElem?_eq_get?]
   exact RHTable.get?_mapValueAt _ _ _ _
 
+/-- WS-SX SX53.2 part 8: a TCB rewrite in place leaves every ASID pool object
+as it was — the rewrite maps a TCB only. -/
+theorem mapTcbInPlace_asidPoolAt? (st : SystemState) (t : SeLe4n.ThreadId) (g : TCB → TCB)
+    (x : SeLe4n.ObjId) : (st.mapTcbInPlace t g).asidPoolAt? x = st.asidPoolAt? x := by
+  unfold SystemState.asidPoolAt?
+  rw [objects_mapTcbInPlace]
+  by_cases hx : (t.toObjId == x) = true
+  · rw [if_pos hx]
+    cases st.objects[x]? with
+    | none => rfl
+    | some o => cases o <;> rfl
+  · rw [if_neg hx]
+
 theorem mapTcbInPlace_getTcb?_self (st : SystemState) (t : SeLe4n.ThreadId) (g : TCB → TCB) :
     (st.mapTcbInPlace t g).getTcb? t = (st.getTcb? t).map g := by
   unfold getTcb?

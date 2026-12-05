@@ -3018,7 +3018,7 @@ private theorem bootSafeObjectCheck_sound_core (obj : KernelObject)
             ⟨hRepLen, ?_⟩, ?_, hTot, hFit⟩
     · intro r hr; exact decide_eq_true_eq.mp (List.all_eq_true.mp hRepPos r hr)
     · intro r hr; exact decide_eq_true_eq.mp (List.all_eq_true.mp hRepBound r hr)
-  | frame _ | pageTable _ =>
+  | frame _ | pageTable _ | asidPool _ =>
     -- WS-BP BP7.1: the check refuses every configured frame.
     simp [bootSafeObjectCheck] at h
 

@@ -1639,7 +1639,7 @@ theorem proofLayerInvariantBundle_drainBootPhysicalWrites (ist : IntermediateSta
          crossSubsystemInvariant_clearPhysicalWrites bCross,
          bTlb, bSchedExt, (notificationWaiterConsistent_of_objects_eq (st := ist.state) rfl bNtfn),
          bPending, bPerCoreTlb, bIcache, bAck, bAudit, bRun, bMap, bRel, bRefill, bYield,
-         bBook.of_objects_ghosts rfl ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl⟩, bNtfnLinks⟩
+         bBook.of_objects_ghosts rfl ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl, fun h => ⟨h, fun _ => rfl⟩⟩, bNtfnLinks⟩
 
 /-- An object the stage neither adds nor rewrites — no thread, CNode or
     address space — is where it was. -/

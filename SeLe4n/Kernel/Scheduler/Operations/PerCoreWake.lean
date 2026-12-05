@@ -609,8 +609,7 @@ rewrites) and the scheduler, but no index/lifecycle update. -/
 theorem enqueueRunnableOnCore_objectIndexSet_eq (st : SystemState) (c : CoreId)
     (tid : SeLe4n.ThreadId) :
     (enqueueRunnableOnCore st c tid).objectIndexSet = st.objectIndexSet := by
-  have h := enqueueRunnableOnCore_onlyObjectsSchedulerDiffer st c tid
-  unfold SystemState.onlyObjectsSchedulerDiffer at h
+  have h := (enqueueRunnableOnCore_onlyObjectsSchedulerDiffer st c tid).eq
   rw [h]
 
 /-- WS-SM SM6.D (#7.3b): `wakeThread` leaves `objectIndexSet` untouched. -/

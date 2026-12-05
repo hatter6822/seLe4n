@@ -401,6 +401,8 @@ page table keep the `page` lock their own operations take. -/
   | .reply => replyLock (ReplyId.ofObjId oid)
   | .schedContext => schedContextLock (SchedContextId.ofObjId oid)
   | .frame | .pageTable => pageLock oid
+  -- WS-SX SX53.2 part 8: an ASID pool is written under the ASID level's lock.
+  | .asidPool => vspaceRootLock oid
 
 /-- The write locks a carve of `count` objects takes on its children: child `i`
 is `childIds i` — the `i`-th id the kernel draws from the untyped's id range

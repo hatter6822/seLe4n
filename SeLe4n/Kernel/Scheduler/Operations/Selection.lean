@@ -1863,7 +1863,7 @@ theorem enqueueRunnableOnCore_onlyObjectsSchedulerDiffer (st : SystemState) (c :
   · split
     · exact .refl _
     · exact ((SystemState.runEnqueueAdmitted_onlyObjectsSchedulerDiffer _ c tid _).withScheduler
-        _).trans rfl
+        _).trans (.rewriteObject _ _ _ _)
   · exact .refl _
 
 /-- WS-UC UC3: the enqueue never shrinks the object store. -/
@@ -2042,8 +2042,7 @@ theorem enqueueRunnableOnCore_kindPreservingWrite (st : SystemState) (c : CoreId
     · exact kindPreservingWrite.refl _
     · exact ((SystemState.rewriteObject_tcb_kindPreservingWrite hw _ hInv
         (by exact ⟨rfl, rfl, rfl⟩)).trans
-        ((SystemState.runEnqueueAdmitted_objectsAgreeOffRunLinks _ c tid _).kindPreserving
-          (SystemState.runEnqueueAdmitted_onlyObjectsSchedulerDiffer _ c tid _).ghostsKept)).trans
+        (SystemState.runEnqueueAdmitted_kindPreservingWrite _ c tid _)).trans
         (.of_objects_eq rfl)
 
 /-- The enqueue keeps the lifecycle metadata's consistency with the object
@@ -2055,8 +2054,7 @@ theorem enqueueRunnableOnCore_preserves_objectTypeMetadataConsistent (st : Syste
   intro oid
   have hL : SystemState.lookupObjectTypeMeta (enqueueRunnableOnCore st c tid) oid =
       SystemState.lookupObjectTypeMeta st oid := by
-    have hD := enqueueRunnableOnCore_onlyObjectsSchedulerDiffer st c tid
-    unfold SystemState.onlyObjectsSchedulerDiffer at hD
+    have hD := (enqueueRunnableOnCore_onlyObjectsSchedulerDiffer st c tid).eq
     rw [hD]; rfl
   rw [hL, h oid]
   rcases enqueueRunnableOnCore_kindPreservingWrite st c tid hInv oid with e | ⟨pre, post, h1, h2, h3, _⟩
@@ -2068,8 +2066,7 @@ enqueue's two writes are one object and one run-queue slot. -/
 theorem enqueueRunnableOnCore_cdt (st : SystemState) (c : CoreId)
     (tid : SeLe4n.ThreadId) :
     (enqueueRunnableOnCore st c tid).cdt = st.cdt := by
-  have h := enqueueRunnableOnCore_onlyObjectsSchedulerDiffer st c tid
-  unfold SystemState.onlyObjectsSchedulerDiffer at h
+  have h := (enqueueRunnableOnCore_onlyObjectsSchedulerDiffer st c tid).eq
   rw [h]
 
 /-- WS-SM SM5.I: `enqueueRunnableOnCore` leaves every core's replenish-queue slot
@@ -2435,19 +2432,19 @@ theorem removeRunnableOnCore_onlyObjectsSchedulerDiffer (st : SystemState)
 
 @[simp] theorem removeRunnableOnCore_lifecycle (st : SystemState) (tid : SeLe4n.ThreadId) (c : CoreId) :
     (removeRunnableOnCore st tid c).lifecycle = st.lifecycle :=
-  (congrArg SystemState.lifecycle (removeRunnableOnCore_onlyObjectsSchedulerDiffer st tid c) :)
+  (congrArg SystemState.lifecycle (removeRunnableOnCore_onlyObjectsSchedulerDiffer st tid c).eq :)
 @[simp] theorem removeRunnableOnCore_objectIndex (st : SystemState) (tid : SeLe4n.ThreadId) (c : CoreId) :
     (removeRunnableOnCore st tid c).objectIndex = st.objectIndex :=
-  (congrArg SystemState.objectIndex (removeRunnableOnCore_onlyObjectsSchedulerDiffer st tid c) :)
+  (congrArg SystemState.objectIndex (removeRunnableOnCore_onlyObjectsSchedulerDiffer st tid c).eq :)
 @[simp] theorem removeRunnableOnCore_objectIndexSet (st : SystemState) (tid : SeLe4n.ThreadId) (c : CoreId) :
     (removeRunnableOnCore st tid c).objectIndexSet = st.objectIndexSet :=
-  (congrArg SystemState.objectIndexSet (removeRunnableOnCore_onlyObjectsSchedulerDiffer st tid c) :)
+  (congrArg SystemState.objectIndexSet (removeRunnableOnCore_onlyObjectsSchedulerDiffer st tid c).eq :)
 @[simp] theorem removeRunnableOnCore_idPools (st : SystemState) (tid : SeLe4n.ThreadId) (c : CoreId) :
     (removeRunnableOnCore st tid c).idPools = st.idPools :=
-  (congrArg SystemState.idPools (removeRunnableOnCore_onlyObjectsSchedulerDiffer st tid c) :)
+  (congrArg SystemState.idPools (removeRunnableOnCore_onlyObjectsSchedulerDiffer st tid c).eq :)
 @[simp] theorem removeRunnableOnCore_asidPools (st : SystemState) (tid : SeLe4n.ThreadId) (c : CoreId) :
     (removeRunnableOnCore st tid c).asidPools = st.asidPools :=
-  (congrArg SystemState.asidPools (removeRunnableOnCore_onlyObjectsSchedulerDiffer st tid c) :)
+  (congrArg SystemState.asidPools (removeRunnableOnCore_onlyObjectsSchedulerDiffer st tid c).eq :)
 
 /-- WS-ZA ZA4.5: the dequeue changes no object off the run-queue links (was
 `removeRunnableOnCore_preserves_objects` while the links lived in the
@@ -2456,6 +2453,12 @@ theorem removeRunnableOnCore_objectsAgreeOffRunLinks (st : SystemState)
     (tid : SeLe4n.ThreadId) (c : CoreId) :
     (removeRunnableOnCore st tid c).objectsAgreeOffRunLinks st :=
   SystemState.runDescheduleOnCore_objectsAgreeOffRunLinks st c tid
+
+/-- WS-SX SX53.2 part 8: the dequeue is a kind-preserving write. -/
+theorem removeRunnableOnCore_kindPreservingWrite (st : SystemState)
+    (tid : SeLe4n.ThreadId) (c : CoreId) : kindPreservingWrite st (removeRunnableOnCore st tid c) :=
+  (removeRunnableOnCore_objectsAgreeOffRunLinks st tid c).kindPreserving
+    (removeRunnableOnCore_onlyObjectsSchedulerDiffer st tid c).ghostsKept
 
 /-- WS-ZA ZA4.5: what the dequeue does to the scheduler — core `c`'s ghost
 queue loses `tid`, its concrete ends are the unlinked ends, and its `current`
@@ -2560,7 +2563,7 @@ this removal. -/
     (tid : SeLe4n.ThreadId) (c : CoreId) :
     (removeRunnableOnCore st tid c).cdt = st.cdt := by
   have h := removeRunnableOnCore_onlyObjectsSchedulerDiffer st tid c
-  unfold SystemState.onlyObjectsSchedulerDiffer at h
+  replace h := h.eq
   rw [h]
 
 /-- The step writes no object off the run-queue links, at either branch
@@ -2579,7 +2582,7 @@ theorem descheduleAtPlacement_onlyObjectsSchedulerDiffer (st : SystemState)
   unfold descheduleAtPlacement descheduleAt
   split
   · exact removeRunnableOnCore_onlyObjectsSchedulerDiffer _ _ _
-  · rfl
+  · exact .refl _
 
 /-- WS-UC UC3: the deschedule keeps the store's capacity. -/
 @[simp] theorem descheduleAtPlacement_objects_capacity (st : SystemState) (tid : SeLe4n.ThreadId) :
@@ -2589,21 +2592,27 @@ theorem descheduleAtPlacement_onlyObjectsSchedulerDiffer (st : SystemState)
   · exact removeRunnableOnCore_objects_capacity _ _ _
   · rfl
 
+/-- WS-SX SX53.2 part 8: the deschedule is a kind-preserving write. -/
+theorem descheduleAtPlacement_kindPreservingWrite (st : SystemState) (tid : SeLe4n.ThreadId) :
+    kindPreservingWrite st (descheduleAtPlacement st tid) :=
+  (descheduleAtPlacement_objectsAgreeOffRunLinks st tid).kindPreserving
+    (descheduleAtPlacement_onlyObjectsSchedulerDiffer st tid).ghostsKept
+
 @[simp] theorem descheduleAtPlacement_lifecycle (st : SystemState) (tid : SeLe4n.ThreadId) :
     (descheduleAtPlacement st tid).lifecycle = st.lifecycle :=
-  (congrArg SystemState.lifecycle (descheduleAtPlacement_onlyObjectsSchedulerDiffer st tid) :)
+  (congrArg SystemState.lifecycle (descheduleAtPlacement_onlyObjectsSchedulerDiffer st tid).eq :)
 @[simp] theorem descheduleAtPlacement_objectIndex (st : SystemState) (tid : SeLe4n.ThreadId) :
     (descheduleAtPlacement st tid).objectIndex = st.objectIndex :=
-  (congrArg SystemState.objectIndex (descheduleAtPlacement_onlyObjectsSchedulerDiffer st tid) :)
+  (congrArg SystemState.objectIndex (descheduleAtPlacement_onlyObjectsSchedulerDiffer st tid).eq :)
 @[simp] theorem descheduleAtPlacement_objectIndexSet (st : SystemState) (tid : SeLe4n.ThreadId) :
     (descheduleAtPlacement st tid).objectIndexSet = st.objectIndexSet :=
-  (congrArg SystemState.objectIndexSet (descheduleAtPlacement_onlyObjectsSchedulerDiffer st tid) :)
+  (congrArg SystemState.objectIndexSet (descheduleAtPlacement_onlyObjectsSchedulerDiffer st tid).eq :)
 @[simp] theorem descheduleAtPlacement_idPools (st : SystemState) (tid : SeLe4n.ThreadId) :
     (descheduleAtPlacement st tid).idPools = st.idPools :=
-  (congrArg SystemState.idPools (descheduleAtPlacement_onlyObjectsSchedulerDiffer st tid) :)
+  (congrArg SystemState.idPools (descheduleAtPlacement_onlyObjectsSchedulerDiffer st tid).eq :)
 @[simp] theorem descheduleAtPlacement_asidPools (st : SystemState) (tid : SeLe4n.ThreadId) :
     (descheduleAtPlacement st tid).asidPools = st.asidPools :=
-  (congrArg SystemState.asidPools (descheduleAtPlacement_onlyObjectsSchedulerDiffer st tid) :)
+  (congrArg SystemState.asidPools (descheduleAtPlacement_onlyObjectsSchedulerDiffer st tid).eq :)
 /-- **WS-RR RR8.12 Cut C6e**: and so it keeps object-store integrity — the form
 every consumer that hands a descheduled state to a step reading `invExt` wants.
 Stated here rather than re-derived: it was spelled inline at three sites in
@@ -2621,7 +2630,7 @@ theorem descheduleAtPlacement_preserves_objects_invExt (st : SystemState)
     (tid : SeLe4n.ThreadId) :
     (descheduleAtPlacement st tid).cdt = st.cdt := by
   have h := descheduleAtPlacement_onlyObjectsSchedulerDiffer st tid
-  unfold SystemState.onlyObjectsSchedulerDiffer at h
+  replace h := h.eq
   rw [h]
 
 /-- WS-RR RR8.11: ...and hence moves no thread's home core.  Stated beside the
@@ -2718,7 +2727,7 @@ back to the return through it. -/
 @[simp] theorem descheduleAtPlacement_machine_eq (st : SystemState)
     (tid : SeLe4n.ThreadId) : (descheduleAtPlacement st tid).machine = st.machine := by
   have h := descheduleAtPlacement_onlyObjectsSchedulerDiffer st tid
-  unfold SystemState.onlyObjectsSchedulerDiffer at h
+  replace h := h.eq
   rw [h]
 
 /-- ...and no replenish queue, at either branch.  All three facts are proved HERE
@@ -2836,15 +2845,14 @@ theorem enqueueRunnableOnCore_domainScheduleIndexOnCore (st : SystemState) (c : 
 /-- `enqueueRunnableOnCore` leaves the machine registers untouched. -/
 @[simp] theorem enqueueRunnableOnCore_machineEq (st : SystemState) (c : CoreId)
     (tid : SeLe4n.ThreadId) : (enqueueRunnableOnCore st c tid).machine = st.machine := by
-  have h := enqueueRunnableOnCore_onlyObjectsSchedulerDiffer st c tid
-  unfold SystemState.onlyObjectsSchedulerDiffer at h
+  have h := (enqueueRunnableOnCore_onlyObjectsSchedulerDiffer st c tid).eq
   rw [h]
 
 /-- `removeRunnableOnCore` leaves every core's machine registers untouched. -/
 theorem removeRunnableOnCore_machine_eq (st : SystemState) (tid : SeLe4n.ThreadId)
     (c : CoreId) : (removeRunnableOnCore st tid c).machine = st.machine := by
   have h := removeRunnableOnCore_onlyObjectsSchedulerDiffer st tid c
-  unfold SystemState.onlyObjectsSchedulerDiffer at h
+  replace h := h.eq
   rw [h]
 
 /-- `removeRunnableOnCore` leaves every core's active-domain slot untouched. -/

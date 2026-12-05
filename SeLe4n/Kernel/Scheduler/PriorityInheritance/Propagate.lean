@@ -263,7 +263,7 @@ theorem updatePipBoostOnCore_onlyObjectsSchedulerDiffer (st : SystemState) (c : 
     · exact .refl _
     · have hW : ∀ (o : KernelObject) (h : st.rewriteAdmissible tid.toObjId o),
           SystemState.onlyObjectsSchedulerDiffer (st.rewriteObject tid.toObjId o h) st :=
-        fun _ _ => rfl
+        fun _ _ => .rewriteObject _ _ _ _
       split
       · split
         · exact (markKeyChangeFor_onlyObjectsSchedulerDiffer _ _ _).trans
@@ -1513,7 +1513,7 @@ theorem propagatePipChainCrossCore_runQueueUniqueOnCore :
 /-- WS-RR RR8.16 (`v0.35.197`): ...and no derivation tree. -/
 theorem updatePipBoostOnCore_cdt (st : SystemState) (c : CoreId) (tid : ThreadId) :
     (updatePipBoostOnCore st c tid).cdt = st.cdt :=
-  congrArg (·.cdt) (updatePipBoostOnCore_onlyObjectsSchedulerDiffer st c tid)
+  congrArg (·.cdt) (updatePipBoostOnCore_onlyObjectsSchedulerDiffer st c tid).eq
 
 /-- WS-RR RR8.16 (`v0.35.197`): ...and so does the boost-with-wake step. -/
 theorem pipBoostWithWake_cdt (st : SystemState) (tid : ThreadId) (ec : CoreId) :

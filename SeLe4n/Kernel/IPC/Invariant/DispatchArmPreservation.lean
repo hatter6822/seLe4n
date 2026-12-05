@@ -4388,7 +4388,7 @@ private theorem removeFromAllEndpointQueues_id_of_unqueued
             ((SystemState.getEndpoint?_eq_some_iff st oid ep).mpr hEp), hG]
           rfl
       | tcb _ | notification _ | cnode _ | vspaceRoot _ | untyped _
-      | schedContext _ | reply _ | frame _ | pageTable _ => rfl)
+      | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ => rfl)
 
 /-- The victim waits on no notification, so the wait-list removal is the
 literal identity: it reads the queue the victim's own state names, and there
@@ -4545,7 +4545,7 @@ theorem lifecyclePreRetypeCleanup_detached_frame
       -- WS-BP BP7.1 slice 4: an untyped target is refused, as a frame is;
       -- `v0.36.35`: and so is a VSpace root.
       cases hStep
-  | frame _ | pageTable _ =>
+  | frame _ | pageTable _ | asidPool _ =>
       -- WS-BP BP7.1: a frame target is refused, so there is no `.ok` step.
       cases hStep
   | schedContext sc =>

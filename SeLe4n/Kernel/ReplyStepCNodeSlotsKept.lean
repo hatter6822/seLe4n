@@ -366,7 +366,7 @@ capability transfer and the staged message, or the fault reply's outcome. -/
 
 theorem descheduleAtPlacement_cnodeSlotsKept (st : SystemState) (tid : SeLe4n.ThreadId) :
     CNodeSlotsKept st (descheduleAtPlacement st tid) :=
-  .of_kindPreservingWrite (descheduleAtPlacement_objectsAgreeOffRunLinks st tid).kindPreserving
+  .of_kindPreservingWrite (descheduleAtPlacement_kindPreservingWrite st tid)
 
 theorem propagatePipChainCrossCore_cnodeSlotsKept (st : SystemState) (tid : SeLe4n.ThreadId)
     (ec : Concurrency.CoreId) (fuel : Nat) (hInv : st.objects.invExt) :

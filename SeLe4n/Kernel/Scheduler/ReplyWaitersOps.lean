@@ -489,6 +489,20 @@ theorem unlinkReplyWaiter_objectsAgreeOffRunLinks (st : SystemState) (w s : Thre
       (.trans (updateTcbAtCode_objectsAgreeOffRunLinks _ _ (fun _ => rfl))
         (updateTcbAtCode_objectsAgreeOffRunLinks _ _ (fun _ => rfl))))
 
+/-- WS-SX SX53.2 part 8: joining a reply-waiter queue writes threads in place
+and nothing but the objects. -/
+theorem linkReplyWaiter_onlyObjectsSchedulerDiffer (st : SystemState) (w s : ThreadId) :
+    onlyObjectsSchedulerDiffer (st.linkReplyWaiter w s) st := by
+  unfold linkReplyWaiter; dsimp only
+  exact .trans (.mapTcbInPlace _ _ _) (.trans (.updateTcbAtCode _ _ _) (.mapTcbInPlace _ _ _))
+
+/-- WS-SX SX53.2 part 8: leaving one, likewise. -/
+theorem unlinkReplyWaiter_onlyObjectsSchedulerDiffer (st : SystemState) (w s : ThreadId) :
+    onlyObjectsSchedulerDiffer (st.unlinkReplyWaiter w s) st := by
+  unfold unlinkReplyWaiter; dsimp only
+  exact .trans (.mapTcbInPlace _ _ _) (.trans (.mapTcbInPlace _ _ _)
+    (.trans (.updateTcbAtCode _ _ _) (.updateTcbAtCode _ _ _)))
+
 /-- `w`'s predecessor code, read through its TCB lookup. -/
 theorem replyPrevCode_eq_getTcb? (st : SystemState) (w : ThreadId) :
     st.replyPrevCode w = ((st.getTcb? w).map TCB.replyWaiterPrevCode).getD 0 := by
@@ -621,12 +635,14 @@ end Fields
 theorem linkReplyWaiter_kindPreservingWrite (st : SystemState) (w s : ThreadId) :
     kindPreservingWrite st (st.linkReplyWaiter w s) :=
   (linkReplyWaiter_objectsAgreeOffRunLinks st w s).kindPreserving
-    (.of_objectsOnly (linkReplyWaiter_eq_objects st w s) (Nat.le_of_eq (linkReplyWaiter_objects_capacity st w s).symm))
+    (.of_objectsOnly (linkReplyWaiter_eq_objects st w s) (Nat.le_of_eq (linkReplyWaiter_objects_capacity st w s).symm)
+      (linkReplyWaiter_onlyObjectsSchedulerDiffer st w s).asidPoolObjects)
 
 theorem unlinkReplyWaiter_kindPreservingWrite (st : SystemState) (w s : ThreadId) :
     kindPreservingWrite st (st.unlinkReplyWaiter w s) :=
   (unlinkReplyWaiter_objectsAgreeOffRunLinks st w s).kindPreserving
-    (.of_objectsOnly (unlinkReplyWaiter_eq_objects st w s) (Nat.le_of_eq (unlinkReplyWaiter_objects_capacity st w s).symm))
+    (.of_objectsOnly (unlinkReplyWaiter_eq_objects st w s) (Nat.le_of_eq (unlinkReplyWaiter_objects_capacity st w s).symm)
+      (unlinkReplyWaiter_onlyObjectsSchedulerDiffer st w s).asidPoolObjects)
 
 theorem mapTcbInPlace_runQueueRefined_of_runLinks (st : SystemState) (t : ThreadId)
     {g : TCB → TCB} (hg : ∀ x c, (g x).runLinkOn c = x.runLinkOn c)
@@ -709,7 +725,10 @@ theorem unlinkReplyWaiterOpt_objects_invExt (h : st.objects.invExt) :
 theorem unlinkReplyWaiterOpt_kindPreservingWrite :
     kindPreservingWrite st (st.unlinkReplyWaiterOpt w s?) :=
   (unlinkReplyWaiterOpt_objectsAgreeOffRunLinks st w s?).kindPreserving
-    (.of_objectsOnly (unlinkReplyWaiterOpt_eq_objects st w s?) (by capacity_kept))
+    (.of_objectsOnly (unlinkReplyWaiterOpt_eq_objects st w s?) (by capacity_kept)
+      (by cases s? with
+        | none => exact .refl st
+        | some s => exact (unlinkReplyWaiter_onlyObjectsSchedulerDiffer st w s).asidPoolObjects))
 
 theorem unlinkReplyWaiterOpt_runQueueRefined (h : st.runQueueRefined) :
     (st.unlinkReplyWaiterOpt w s?).runQueueRefined := by

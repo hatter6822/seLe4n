@@ -1670,7 +1670,7 @@ theorem storeDonationHeadPop_preservesFieldsOutside_ipc
 theorem ensureRunnable_preservesFieldsOutside (st : SystemState) (tid : SeLe4n.ThreadId) :
     preservesFieldsOutside ipcEndpointOp_modifiedFields st (ensureRunnable st tid) := by
   have h := ensureRunnable_onlyObjectsSchedulerDiffer st tid
-  unfold SystemState.onlyObjectsSchedulerDiffer at h
+  replace h := h.eq
   intro f hf
   rw [h]
   cases f <;> first
@@ -1680,7 +1680,7 @@ theorem ensureRunnable_preservesFieldsOutside (st : SystemState) (tid : SeLe4n.T
 theorem removeRunnable_preservesFieldsOutside (st : SystemState) (tid : SeLe4n.ThreadId) :
     preservesFieldsOutside ipcEndpointOp_modifiedFields st (removeRunnable st tid) := by
   have h := removeRunnable_onlyObjectsSchedulerDiffer st tid
-  unfold SystemState.onlyObjectsSchedulerDiffer at h
+  replace h := h.eq
   intro f hf
   rw [h]
   cases f <;> first

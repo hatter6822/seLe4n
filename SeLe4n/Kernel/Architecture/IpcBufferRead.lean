@@ -450,7 +450,7 @@ theorem ipcBufferReadMr_reads_only_caller_tcb
       | vspaceRoot _ => rfl
       | untyped _ => rfl
       | schedContext _ => rfl
-      | reply _ | frame _ | pageTable _ => rfl
+      | reply _ | frame _ | pageTable _ | asidPool _ => rfl
 
 -- ============================================================================
 -- WS-BP BP7.8: the slot resolver both directions share, and the RAM sync

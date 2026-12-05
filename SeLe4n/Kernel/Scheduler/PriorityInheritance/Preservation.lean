@@ -29,7 +29,7 @@ private theorem extract_runRequeueOnCore_of_objects {F : Type} (extract : System
     extract (({ st with objects := objs } : SystemState).runRequeueOnCore c t p) = extract st := by
   have hD := SystemState.runRequeueOnCore_onlyObjectsSchedulerDiffer
     ({ st with objects := objs } : SystemState) c t p
-  unfold SystemState.onlyObjectsSchedulerDiffer at hD
+  replace hD := hD.eq
   rw [hD, SystemState.runRequeueOnCore_scheduler]
   exact h_insert_sched _ _ _ _
 

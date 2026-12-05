@@ -78,9 +78,9 @@ theorem endpointSendDualOnCore_kindPreservingWrite
           simp only
           have w2 := storeTcbIpcStateAndMessage_kindPreservingWrite h1 hStore
           exact ((w1.trans w2).trans
-            ((removeRunnableOnCore_objectsAgreeOffRunLinks _ _ _).kindPreserving
+            ((removeRunnableOnCore_kindPreservingWrite _ _ _)
               (removeRunnableOnCore_onlyObjectsSchedulerDiffer _ _ _).ghostsKept)).trans
-            (recordSendCap_objectsAgreeOffRunLinks _ _ _ _ _).kindPreserving
+            (recordSendCap_kindPreservingWrite _ _ _ _ _)
 
 section SendProjection
 

@@ -314,7 +314,7 @@ theorem tlbConsistent_of_objects_eq
   intro entry hMem rootId root hResolve
   have hResolve' : resolveAsidRoot st entry.asid = some (rootId, root) := by
     unfold resolveAsidRoot SystemState.getVSpaceRoot? at hResolve ⊢
-    rw [SystemState.asidLookup_congr hAsidTable, hObjects] at hResolve
+    rw [SystemState.asidLookup_of_objects_eq hAsidTable hObjects, hObjects] at hResolve
     exact hResolve
   exact hConsist entry hMem rootId root hResolve'
 

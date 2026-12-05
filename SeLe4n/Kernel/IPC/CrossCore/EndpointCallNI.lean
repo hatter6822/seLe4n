@@ -65,7 +65,7 @@ theorem removeRunnableOnCore_preserves_projection
       (removeRunnableOnCore_objectsAgreeOffRunLinks st tid c)
     have hS := removeRunnableOnCore_scheduler st tid c
     have hD := removeRunnableOnCore_onlyObjectsSchedulerDiffer st tid c
-    unfold SystemState.onlyObjectsSchedulerDiffer at hD
+    replace hD := hD.eq
     simp only [projectState]
     congr 1 <;>
       first
@@ -109,8 +109,7 @@ theorem enqueueRunnableOnCore_preserves_projection
         { st with objects := (enqueueRunnableOnCore st c tid).objects, scheduler := S }
         = projectObjects ctx observer st := fun _ => hObj
     obtain ⟨E, hE⟩ := enqueueRunnableOnCore_scheduler_of_fresh st c tid tcb hTcb hF
-    have hD := enqueueRunnableOnCore_onlyObjectsSchedulerDiffer st c tid
-    unfold SystemState.onlyObjectsSchedulerDiffer at hD
+    have hD := (enqueueRunnableOnCore_onlyObjectsSchedulerDiffer st c tid).eq
     rw [hD, hE]
     -- The scheduler: the insert lands on a high thread (invisible to
     -- `projectRunnable`) and frames every other projected scheduler field.

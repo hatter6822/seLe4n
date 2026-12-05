@@ -46,7 +46,7 @@ theorem updatePrioritySource_lifecycle_eq
 theorem migrateRunQueueBucket_lifecycle_eq
     (st : SystemState) (tid : SeLe4n.ThreadId) (newPrio : SeLe4n.Priority) :
     (migrateRunQueueBucket st tid newPrio).lifecycle = st.lifecycle := 
-  congrArg (·.lifecycle) (migrateRunQueueBucketOnCore_onlyObjectsSchedulerDiffer st tid newPrio Concurrency.bootCoreId)
+  congrArg (·.lifecycle) (migrateRunQueueBucketOnCore_onlyObjectsSchedulerDiffer st tid newPrio Concurrency.bootCoreId).eq
 
 -- ============================================================================
 -- Transport lemmas — updatePrioritySource (additional fields)
@@ -80,12 +80,12 @@ theorem updatePrioritySource_objectIndex_eq
 theorem migrateRunQueueBucket_irqSignalLines_eq
     (st : SystemState) (tid : SeLe4n.ThreadId) (newPrio : SeLe4n.Priority) :
     (migrateRunQueueBucket st tid newPrio).irqSignalLines = st.irqSignalLines := 
-  congrArg (·.irqSignalLines) (migrateRunQueueBucketOnCore_onlyObjectsSchedulerDiffer st tid newPrio Concurrency.bootCoreId)
+  congrArg (·.irqSignalLines) (migrateRunQueueBucketOnCore_onlyObjectsSchedulerDiffer st tid newPrio Concurrency.bootCoreId).eq
 
 theorem migrateRunQueueBucket_machine_eq
     (st : SystemState) (tid : SeLe4n.ThreadId) (newPrio : SeLe4n.Priority) :
     (migrateRunQueueBucket st tid newPrio).machine = st.machine := 
-  congrArg (·.machine) (migrateRunQueueBucketOnCore_onlyObjectsSchedulerDiffer st tid newPrio Concurrency.bootCoreId)
+  congrArg (·.machine) (migrateRunQueueBucketOnCore_onlyObjectsSchedulerDiffer st tid newPrio Concurrency.bootCoreId).eq
 
 -- ============================================================================
 -- D2-J: Authority non-escalation theorems

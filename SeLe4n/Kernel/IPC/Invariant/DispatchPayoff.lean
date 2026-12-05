@@ -1616,7 +1616,7 @@ theorem dispatchSyscallChecked_preserves_ipcInvariantFull
               exact ipcInvariantFull_of_objectsAgreeOffTaint
                 (checkedArmTaint_objectsAgreeOffTaint _) hInvPost
       | cnode _ | endpoint _ | notification _ | vspaceRoot _ | untyped _
-      | schedContext _ | reply _ | frame _ | pageTable _ => simp only [hT] at hStep; cases hStep
+      | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ => simp only [hT] at hStep; cases hStep
 
 /-! ## §6  The packs are inhabited (non-vacuity witnesses)
 

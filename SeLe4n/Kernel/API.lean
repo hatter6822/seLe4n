@@ -3824,6 +3824,11 @@ def carveRequestOf? (st : SystemState) (executingCore : Concurrency.CoreId)
       if minSchedContextSizeBits ≤ sizeBits ∧ sizeBits ≤ maxUntypedSizeBits then
         .ok (.schedContext sizeBits)
       else .error (.invalidArgument 0)
+  -- WS-SX SX53.2 part 8: an ASID pool is no type `seL4_Untyped_Retype` makes:
+  -- only `ARM_ASIDControl_MakePool` carves one.  Refused as the decode refuses a
+  -- tag it does not know, and at the same point: nothing lies between the
+  -- message's decode and this check.
+  | .asidPool => .error .invalidTypeTag
 
 /-- **WS-BP BP7.1**: the requests the decode accepts — each kind at the size
 bounds the decode states, a VSpace root unassigned and (WS-ZA ZA5.4 part 14) a thread in the creating core's domain with that core as
@@ -3898,6 +3903,7 @@ domain `0` and the executing core, which nothing reads. -/
       if minSchedContextSizeBits ≤ sizeBits ∧ sizeBits ≤ maxUntypedSizeBits then
         kOk 9 sizeBits (.ofNat 0) executingCore
       else kErr (.invalidArgument 0)
+  | .asidPool => kErr .invalidTypeTag
 
 theorem carveRequestWordsK_eq {α : Type} (st : SystemState) (executingCore : Concurrency.CoreId)
     (newType : KernelObjectType) (sizeBits : Nat) (kErr : KernelError → α)

@@ -1665,7 +1665,7 @@ theorem taintSourceObjectAt_taintWords (s : SystemState) (k : SeLe4n.ObjId) :
   | .tcb t => t.taintTag0
   | .notification n => n.taintTag0
   | .endpoint _ | .reply _ | .cnode _ | .vspaceRoot _ | .untyped _ | .schedContext _
-  | .frame _ | .pageTable _ => 0
+  | .frame _ | .pageTable _ | .asidPool _ => 0
 
 theorem taintWordTag0_eq (o : KernelObject) : taintWordTag0 o = o.taintWords.tag0 := by
   cases o <;> rfl
@@ -1676,7 +1676,7 @@ theorem taintWordTag0_eq (o : KernelObject) : taintWordTag0 o = o.taintWords.tag
   | .tcb t => t.taintTag1
   | .notification n => n.taintTag1
   | .endpoint _ | .reply _ | .cnode _ | .vspaceRoot _ | .untyped _ | .schedContext _
-  | .frame _ | .pageTable _ => 0
+  | .frame _ | .pageTable _ | .asidPool _ => 0
 
 theorem taintWordTag1_eq (o : KernelObject) : taintWordTag1 o = o.taintWords.tag1 := by
   cases o <;> rfl
@@ -1687,7 +1687,7 @@ theorem taintWordTag1_eq (o : KernelObject) : taintWordTag1 o = o.taintWords.tag
   | .tcb t => t.taintTag2
   | .notification n => n.taintTag2
   | .endpoint _ | .reply _ | .cnode _ | .vspaceRoot _ | .untyped _ | .schedContext _
-  | .frame _ | .pageTable _ => 0
+  | .frame _ | .pageTable _ | .asidPool _ => 0
 
 theorem taintWordTag2_eq (o : KernelObject) : taintWordTag2 o = o.taintWords.tag2 := by
   cases o <;> rfl
@@ -1698,7 +1698,7 @@ theorem taintWordTag2_eq (o : KernelObject) : taintWordTag2 o = o.taintWords.tag
   | .tcb t => t.taintTag3
   | .notification n => n.taintTag3
   | .endpoint _ | .reply _ | .cnode _ | .vspaceRoot _ | .untyped _ | .schedContext _
-  | .frame _ | .pageTable _ => 0
+  | .frame _ | .pageTable _ | .asidPool _ => 0
 
 theorem taintWordTag3_eq (o : KernelObject) : taintWordTag3 o = o.taintWords.tag3 := by
   cases o <;> rfl
@@ -1709,7 +1709,7 @@ theorem taintWordTag3_eq (o : KernelObject) : taintWordTag3 o = o.taintWords.tag
   | .tcb t => t.taintTag4
   | .notification n => n.taintTag4
   | .endpoint _ | .reply _ | .cnode _ | .vspaceRoot _ | .untyped _ | .schedContext _
-  | .frame _ | .pageTable _ => 0
+  | .frame _ | .pageTable _ | .asidPool _ => 0
 
 theorem taintWordTag4_eq (o : KernelObject) : taintWordTag4 o = o.taintWords.tag4 := by
   cases o <;> rfl
@@ -1720,7 +1720,7 @@ theorem taintWordTag4_eq (o : KernelObject) : taintWordTag4 o = o.taintWords.tag
   | .tcb t => t.taintTag5
   | .notification n => n.taintTag5
   | .endpoint _ | .reply _ | .cnode _ | .vspaceRoot _ | .untyped _ | .schedContext _
-  | .frame _ | .pageTable _ => 0
+  | .frame _ | .pageTable _ | .asidPool _ => 0
 
 theorem taintWordTag5_eq (o : KernelObject) : taintWordTag5 o = o.taintWords.tag5 := by
   cases o <;> rfl
@@ -1731,7 +1731,7 @@ theorem taintWordTag5_eq (o : KernelObject) : taintWordTag5 o = o.taintWords.tag
   | .tcb t => t.taintTag6
   | .notification n => n.taintTag6
   | .endpoint _ | .reply _ | .cnode _ | .vspaceRoot _ | .untyped _ | .schedContext _
-  | .frame _ | .pageTable _ => 0
+  | .frame _ | .pageTable _ | .asidPool _ => 0
 
 theorem taintWordTag6_eq (o : KernelObject) : taintWordTag6 o = o.taintWords.tag6 := by
   cases o <;> rfl
@@ -1742,7 +1742,7 @@ theorem taintWordTag6_eq (o : KernelObject) : taintWordTag6 o = o.taintWords.tag
   | .tcb t => t.taintTag7
   | .notification n => n.taintTag7
   | .endpoint _ | .reply _ | .cnode _ | .vspaceRoot _ | .untyped _ | .schedContext _
-  | .frame _ | .pageTable _ => 0
+  | .frame _ | .pageTable _ | .asidPool _ => 0
 
 theorem taintWordTag7_eq (o : KernelObject) : taintWordTag7 o = o.taintWords.tag7 := by
   cases o <;> rfl
@@ -1753,7 +1753,7 @@ theorem taintWordTag7_eq (o : KernelObject) : taintWordTag7 o = o.taintWords.tag
   | .tcb t => t.taintCount
   | .notification n => n.taintCount
   | .endpoint _ | .reply _ | .cnode _ | .vspaceRoot _ | .untyped _ | .schedContext _
-  | .frame _ | .pageTable _ => 0
+  | .frame _ | .pageTable _ | .asidPool _ => 0
 
 theorem taintWordCount_eq (o : KernelObject) : taintWordCount o = o.taintWords.count := by
   cases o <;> rfl
@@ -1764,7 +1764,7 @@ theorem taintWordCount_eq (o : KernelObject) : taintWordCount o = o.taintWords.c
   | .tcb t => t.taintSaturated
   | .notification n => n.taintSaturated
   | .endpoint _ | .reply _ | .cnode _ | .vspaceRoot _ | .untyped _ | .schedContext _
-  | .frame _ | .pageTable _ => false
+  | .frame _ | .pageTable _ | .asidPool _ => false
 
 theorem taintWordSaturated_eq (o : KernelObject) : taintWordSaturated o = o.taintWords.saturated := by
   cases o <;> rfl
@@ -2162,12 +2162,12 @@ theorem applyTaintStep_ghostsKept (plan : TaintPlan) (origins : List (SeLe4n.Obj
       rw [joinTaintAt_eq]
       split
       · exact .refl s
-      · exact ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl⟩
+      · exact ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl, fun h => ⟨h, fun _ => rfl⟩⟩
   have hC : ∀ (s : SystemState) k, SystemState.ghostsKept (clearTaintAt s k) s := fun s k => by
     unfold clearTaintAt
     split
     · exact .refl s
-    · exact ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl⟩
+    · exact ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl, fun h => ⟨h, fun _ => rfl⟩⟩
   unfold applyTaintStep; dsimp only
   exact (R _ (fun s p => hJ s _ _) _ _).trans
     ((R _ (fun s k => hC s k) _ _).trans (R _ (fun s e => hJ s _ _) _ _))

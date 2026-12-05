@@ -442,6 +442,67 @@ theorem vspaceRootOnlyWrite.eq_of_not_root' {st st' : SystemState}
   · exact e
   · exact absurd hr (hNot r)
 
+/-- WS-SX SX53.2 part 8: **a write that touches address-space objects only**:
+at every key the object is unchanged, a VSpace root on both sides, or an ASID
+pool on both sides.  What an ASID assign does — its pool's entry and its root —
+and, weaker than `vspaceRootOnlyWrite`, what every teardown does too. -/
+def addressSpaceOnlyWrite (st st' : SystemState) : Prop :=
+  ∀ oid : SeLe4n.ObjId, st'.objects[oid]? = st.objects[oid]? ∨
+    ((∃ r, st.objects[oid]? = some (.vspaceRoot r)) ∧
+     (∃ r', st'.objects[oid]? = some (.vspaceRoot r'))) ∨
+    ((∃ p, st.objects[oid]? = some (.asidPool p)) ∧
+     (∃ p', st'.objects[oid]? = some (.asidPool p')))
+
+theorem vspaceRootOnlyWrite.addressSpace {st st' : SystemState}
+    (h : vspaceRootOnlyWrite st st') : addressSpaceOnlyWrite st st' := fun oid => by
+  rcases h oid with e | hr
+  · exact Or.inl e
+  · exact Or.inr (Or.inl hr)
+
+theorem addressSpaceOnlyWrite.refl (st : SystemState) : addressSpaceOnlyWrite st st :=
+  fun _ => Or.inl rfl
+
+theorem addressSpaceOnlyWrite.trans {s1 s2 s3 : SystemState}
+    (hFirst : addressSpaceOnlyWrite s1 s2) (hSecond : addressSpaceOnlyWrite s2 s3) :
+    addressSpaceOnlyWrite s1 s3 := by
+  intro oid
+  rcases hFirst oid with e12 | ⟨⟨r1, h1⟩, ⟨r2, h2⟩⟩ | ⟨⟨p1, h1⟩, ⟨p2, h2⟩⟩ <;>
+    rcases hSecond oid with e23 | ⟨⟨r2', h2'⟩, ⟨r3, h3⟩⟩ | ⟨⟨p2', h2'⟩, ⟨p3, h3⟩⟩
+  · exact Or.inl (e23.trans e12)
+  · exact Or.inr (Or.inl ⟨⟨r2', by rw [← e12]; exact h2'⟩, ⟨r3, h3⟩⟩)
+  · exact Or.inr (Or.inr ⟨⟨p2', by rw [← e12]; exact h2'⟩, ⟨p3, h3⟩⟩)
+  · exact Or.inr (Or.inl ⟨⟨r1, h1⟩, ⟨r2, by rw [e23]; exact h2⟩⟩)
+  · exact Or.inr (Or.inl ⟨⟨r1, h1⟩, ⟨r3, h3⟩⟩)
+  · rw [h2] at h2'; cases h2'
+  · exact Or.inr (Or.inr ⟨⟨p1, h1⟩, ⟨p2, by rw [e23]; exact h2⟩⟩)
+  · rw [h2] at h2'; cases h2'
+  · exact Or.inr (Or.inr ⟨⟨p1, h1⟩, ⟨p3, h3⟩⟩)
+
+/-- **A key that holds neither a VSpace root nor a pool keeps its object.** -/
+theorem addressSpaceOnlyWrite.eq_of_kind {st st' : SystemState}
+    (h : addressSpaceOnlyWrite st st') {oid : SeLe4n.ObjId} {o : KernelObject}
+    (ho : st.objects[oid]? = some o)
+    (hR : o.objectType ≠ .vspaceRoot := by simp [KernelObject.objectType])
+    (hP : o.objectType ≠ .asidPool := by simp [KernelObject.objectType]) :
+    st'.objects[oid]? = some o := by
+  rcases h oid with e | ⟨⟨r, hr⟩, _⟩ | ⟨⟨p, hp⟩, _⟩
+  · rw [e, ho]
+  · rw [ho] at hr; cases hr; exact absurd rfl hR
+  · rw [ho] at hp; cases hp; exact absurd rfl hP
+
+/-- **An object that is neither a VSpace root nor a pool after the write was
+there before it.** -/
+theorem addressSpaceOnlyWrite.eq_of_kind' {st st' : SystemState}
+    (h : addressSpaceOnlyWrite st st') {oid : SeLe4n.ObjId} {o : KernelObject}
+    (ho : st'.objects[oid]? = some o)
+    (hR : o.objectType ≠ .vspaceRoot := by simp [KernelObject.objectType])
+    (hP : o.objectType ≠ .asidPool := by simp [KernelObject.objectType]) :
+    st.objects[oid]? = some o := by
+  rcases h oid with e | ⟨_, ⟨r, hr⟩⟩ | ⟨_, ⟨p, hp⟩⟩
+  · rw [← e, ho]
+  · rw [ho] at hr; cases hr; exact absurd rfl hR
+  · rw [ho] at hp; cases hp; exact absurd rfl hP
+
 /-- **One page-table unmap** stores a VSpace root at the key the ASID resolved
 to, which held a VSpace root; nothing else moves in the object store. -/
 theorem vspaceUnmapPage_ok_frame (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)

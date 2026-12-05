@@ -1453,7 +1453,7 @@ theorem endpointQueuePopHead_determineTargetCore_eq (endpointId : SeLe4n.ObjId)
   | none => simp [hObj] at hStep
   | some obj => cases obj with
     | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _
-    | reply _ | frame _ | pageTable _ => simp [hObj] at hStep
+    | reply _ | frame _ | pageTable _ | asidPool _ => simp [hObj] at hStep
     | endpoint ep =>
       simp only [hObj] at hStep; revert hStep
       cases hHead : (if isReceiveQ then ep.receiveQ else ep.sendQ).head with
@@ -1555,7 +1555,7 @@ theorem endpointQueueEnqueue_determineTargetCore_eq (endpointId : SeLe4n.ObjId)
   | none => simp [hObj] at hStep
   | some obj => cases obj with
     | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _
-    | reply _ | frame _ | pageTable _ => simp [hObj] at hStep
+    | reply _ | frame _ | pageTable _ | asidPool _ => simp [hObj] at hStep
     | endpoint ep =>
       simp only [hObj] at hStep; revert hStep
       cases hLk : lookupTcb st tid with
@@ -1846,7 +1846,7 @@ theorem endpointQueuePopHead_getSchedContext?_eq (endpointId : SeLe4n.ObjId)
   | none => simp [hObj] at hStep
   | some obj => cases obj with
     | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _
-    | reply _ | frame _ | pageTable _ => simp [hObj] at hStep
+    | reply _ | frame _ | pageTable _ | asidPool _ => simp [hObj] at hStep
     | endpoint ep =>
       simp only [hObj] at hStep; revert hStep
       cases hHead : (if isReceiveQ then ep.receiveQ else ep.sendQ).head with
@@ -1917,7 +1917,7 @@ theorem endpointQueueEnqueue_getSchedContext?_eq (endpointId : SeLe4n.ObjId)
   | none => simp [hObj] at hStep
   | some obj => cases obj with
     | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _
-    | reply _ | frame _ | pageTable _ => simp [hObj] at hStep
+    | reply _ | frame _ | pageTable _ | asidPool _ => simp [hObj] at hStep
     | endpoint ep =>
       simp only [hObj] at hStep; revert hStep
       cases hLk : lookupTcb st tid with
@@ -2263,9 +2263,9 @@ theorem endpointCallOnCore_kindPreservingWrite
           simp only
           have w2 := storeTcbIpcStateAndMessage_kindPreservingWrite h1 hMsg
           exact ((w1.trans w2).trans
-            ((removeRunnableOnCore_objectsAgreeOffRunLinks _ _ _).kindPreserving
+            ((removeRunnableOnCore_kindPreservingWrite _ _ _)
               (removeRunnableOnCore_onlyObjectsSchedulerDiffer _ _ _).ghostsKept)).trans
-            (recordSendCap_objectsAgreeOffRunLinks _ _ _ _ _).kindPreserving
+            (recordSendCap_kindPreservingWrite _ _ _ _ _)
     | some rHd =>
       simp only
       by_cases hLk : callRendezvousLinks st rHd payload = true
@@ -2291,7 +2291,7 @@ theorem endpointCallOnCore_kindPreservingWrite
             have h2 := storeTcbReceiveComplete_preserves_objects_invExt _ st2 pair.1 _ h1 hMsg
             have w3 := wakeThread_kindPreservingWrite st2 pair.1 executingCore h2
             exact (((w1.trans w2).trans w3).trans
-              ((removeRunnableOnCore_objectsAgreeOffRunLinks _ _ _).kindPreserving
+              ((removeRunnableOnCore_kindPreservingWrite _ _ _)
                 (removeRunnableOnCore_onlyObjectsSchedulerDiffer _ _ _).ghostsKept)).trans
               (SystemState.updateTcb_kindPreservingWrite _ caller _
                 (removeRunnableOnCore_objects_invExt _ _ _
@@ -2331,7 +2331,7 @@ theorem endpointCallOnCore_kindPreservingWrite
               have w5 := SystemState.linkServerStashedReply_kindPreservingWrite st4 st5 caller
                 pair.1 h4 hLink
               exact (((((w1.trans w2).trans w3).trans w4).trans w5).trans
-                ((removeRunnableOnCore_objectsAgreeOffRunLinks _ _ _).kindPreserving
+                ((removeRunnableOnCore_kindPreservingWrite _ _ _)
               (removeRunnableOnCore_onlyObjectsSchedulerDiffer _ _ _).ghostsKept)).trans
                 (SystemState.linkReplyWaiter_kindPreservingWrite _ _ _)
 
@@ -3010,7 +3010,7 @@ theorem endpointCallOnCore_preserves_schedulerInvariantBase_smp
           exact schedulerInvariantBase_smp_of_kindPreserving
             (removeRunnableOnCore_preserves_schedulerInvariantBase_smp caller executingCore h2)
             (recordSendCap_scheduler _ _ _ _ _)
-            (recordSendCap_objectsAgreeOffRunLinks _ _ _ _ _).kindPreserving
+            (recordSendCap_kindPreservingWrite _ _ _ _ _)
     | some headTid =>
       -- The rendezvous branch: the queued receiver is popped, delivered and woken.
       simp only

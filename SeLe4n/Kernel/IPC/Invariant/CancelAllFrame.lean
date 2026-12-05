@@ -1464,7 +1464,7 @@ theorem trans {a b c : SystemState} (h₂ : onlyObjectsSchedulerCoreHoldsDiffer 
 theorem of_onlyObjectsSchedulerDiffer {st st' : SystemState}
     (h : SystemState.onlyObjectsSchedulerDiffer st' st) : onlyObjectsSchedulerCoreHoldsDiffer st' st := by
   unfold onlyObjectsSchedulerCoreHoldsDiffer
-  unfold SystemState.onlyObjectsSchedulerDiffer at h
+  replace h := h.eq
   rw [h]
 
 theorem cdt {st st' : SystemState} (h : onlyObjectsSchedulerCoreHoldsDiffer st' st) :
@@ -2736,7 +2736,7 @@ theorem returnDonatedSchedContext {st st' : SystemState} {serverTid : SeLe4n.Thr
   have eA : st'.asidPools = s4.asidPools := by rw [hEq]
   exact ⟨eC.trans f4.cdt, eA.trans f4.asidPools, eO ▸ f4.invExt,
     fun k => by rw [eO]; exact f4.write k,
-    SystemState.ghostsKept.trans (by rw [hEq]; exact ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl⟩) f4.ghosts⟩
+    SystemState.ghostsKept.trans (by rw [hEq]; exact ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl, fun h => ⟨h, fun _ => rfl⟩⟩) f4.ghosts⟩
 
 /-- **The pop of a context no thread holds**: the context's store, the pop's
 two reply stores, then the recipient's binding rewrite. -/
@@ -3226,7 +3226,7 @@ theorem finaliseFinalObject_cdt (target : Nat) (st : SystemState) :
       · exact hU _ _ _
       · rfl
   have hC : ∀ {a b : SystemState}, SystemState.onlyObjectsSchedulerDiffer a b → a.cdt = b.cdt := by
-    intro a b e; unfold SystemState.onlyObjectsSchedulerDiffer at e; rw [e]
+    intro a b e; replace e := e.eq; rw [e]
   have hSt : ∀ {a b : SystemState} {k : SeLe4n.ObjId} {o : KernelObject},
       SeLe4n.Model.storeObject k o a = .ok ((), b) → b.cdt = a.cdt :=
     fun e => storeObject_cdt_eq _ _ _ _ e

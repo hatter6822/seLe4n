@@ -203,7 +203,7 @@ theorem startInitialThreadOnCore_onlyObjectsSchedulerDiffer (st : SystemState)
   refine (enqueueRunnableOnCore_onlyObjectsSchedulerDiffer _ _ tid).trans ?_
   cases hT : st.getTcb? tid with
   | none => rw [SystemState.updateTcb_eq_self_of_none hT]; exact .refl _
-  | some tcb => rw [SystemState.updateTcb_eq_of_some hT]; rfl
+  | some tcb => exact .updateTcb _ _ _
 
 /-- WS-UC UC3: the start never shrinks the object store. -/
 @[simp] theorem le_startInitialThreadOnCore_objects_capacity {n : Nat} (st : SystemState)
@@ -476,12 +476,12 @@ theorem startInitialThreadOnCore_frame (st : SystemState) (tid : SeLe4n.ThreadId
     startInitialThreadOnCore st tid =
       { st with objects := (startInitialThreadOnCore st tid).objects,
                 scheduler := (startInitialThreadOnCore st tid).scheduler } :=
-  startInitialThreadOnCore_onlyObjectsSchedulerDiffer st tid
+  (startInitialThreadOnCore_onlyObjectsSchedulerDiffer st tid).eq
 
 /-- WS-UC UC3: the start leaves the ASID table alone. -/
 @[simp] theorem startInitialThreadOnCore_asidPools (st : SystemState) (tid : SeLe4n.ThreadId) :
     (startInitialThreadOnCore st tid).asidPools = st.asidPools :=
-  (congrArg SystemState.asidPools (startInitialThreadOnCore_onlyObjectsSchedulerDiffer st tid) :)
+  (congrArg SystemState.asidPools (startInitialThreadOnCore_onlyObjectsSchedulerDiffer st tid).eq :)
 
 /-- **WS-BP BP7.11**: the start preserves the object store's `invExt`. -/
 theorem startInitialThreadOnCore_preserves_objects_invExt (st : SystemState)

@@ -359,7 +359,7 @@ theorem endpointQueuePopHead_replyViews_eq {eid : ObjId} {isRecv : Bool} {st st'
   cases hObj : st.objects[eid]? with
   | none => simp [hObj] at hStep
   | some obj => cases obj with
-    | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ => simp [hObj] at hStep
+    | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ => simp [hObj] at hStep
     | endpoint ep =>
       simp only [hObj] at hStep
       cases hHead : (if isRecv then ep.receiveQ else ep.sendQ).head with
@@ -413,7 +413,7 @@ theorem endpointQueueEnqueue_replyViews_eq {eid : ObjId} {isRecv : Bool} {tid : 
   cases hObj : st.objects[eid]? with
   | none => simp [hObj] at h
   | some obj => cases obj with
-    | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ => simp [hObj] at h
+    | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ => simp [hObj] at h
     | endpoint ep =>
       simp only [hObj] at h
       have hE := replyViews_of_endpoint hObj

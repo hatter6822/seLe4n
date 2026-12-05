@@ -264,7 +264,7 @@ theorem OffSchedulerAgrees.of_runLinkStep {st st' : SystemState}
     (hD : st'.onlyObjectsSchedulerDiffer st) (hA : st'.objectsAgreeOffRunLinks st) :
     OffSchedulerAgrees st st' := by
   have hD' := hD
-  unfold SystemState.onlyObjectsSchedulerDiffer at hD'
+  replace hD' := hD'.eq
   refine ⟨.of_runLinks hA, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
     (rw [hD']; try rfl)
 
@@ -297,17 +297,13 @@ theorem removeRunnable_offSchedulerAgrees (st : SystemState) (tid : SeLe4n.Threa
 off the run-queue (and reply-waiter) links. -/
 theorem linkReplyWaiter_offSchedulerAgrees (st : SystemState) (w s : SeLe4n.ThreadId) :
     OffSchedulerAgrees st (st.linkReplyWaiter w s) :=
-  .of_runLinkStep (by
-      unfold SystemState.onlyObjectsSchedulerDiffer
-      rw [SystemState.linkReplyWaiter_eq_objects st w s])
+  .of_runLinkStep (SystemState.linkReplyWaiter_onlyObjectsSchedulerDiffer st w s)
     (SystemState.linkReplyWaiter_objectsAgreeOffRunLinks st w s)
 
 /-- WS-ZA ZA4.6: leaving a reply-waiter queue, likewise. -/
 theorem unlinkReplyWaiter_offSchedulerAgrees (st : SystemState) (w s : SeLe4n.ThreadId) :
     OffSchedulerAgrees st (st.unlinkReplyWaiter w s) :=
-  .of_runLinkStep (by
-      unfold SystemState.onlyObjectsSchedulerDiffer
-      rw [SystemState.unlinkReplyWaiter_eq_objects st w s])
+  .of_runLinkStep (SystemState.unlinkReplyWaiter_onlyObjectsSchedulerDiffer st w s)
     (SystemState.unlinkReplyWaiter_objectsAgreeOffRunLinks st w s)
 
 /-- WS-ZA ZA6.34: leaving the queue of the server a reply wait names, if it
@@ -324,7 +320,7 @@ fields off the IPC read view. -/
 theorem recordSendCap_offSchedulerAgrees (st : SystemState) (tid : SeLe4n.ThreadId)
     (badge : Option SeLe4n.Badge) (grant grantReply : Bool) :
     OffSchedulerAgrees st (recordSendCap st tid badge grant grantReply) :=
-  .of_runLinkStep (by unfold SystemState.onlyObjectsSchedulerDiffer; rfl)
+  .of_runLinkStep (.mapTcbInPlace _ _ _)
     (recordSendCap_objectsAgreeOffRunLinks st tid badge grant grantReply)
 
 /-- SM6.D: `removeRunnableOnCore` (the per-core dequeue) agrees with its
@@ -572,7 +568,7 @@ theorem endpointQueueEnqueue_offSchedulerAgrees {s1 s2 r2 : SystemState}
   | some obj =>
     cases obj with
     | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _
-    | reply _ | frame _ | pageTable _ => simp
+    | reply _ | frame _ | pageTable _ | asidPool _ => simp
     | endpoint ep =>
       rw [hRel.objects.get_endpoint_iff.mp hObj]
       simp only []

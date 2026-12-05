@@ -639,7 +639,7 @@ private theorem restoreIncomingContext_preserves_projection
       | cnode _ => simp_all
       | vspaceRoot _ => simp_all
       | untyped _ => simp_all
-      | schedContext _ | reply _ | frame _ | pageTable _ => simp_all
+      | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ => simp_all
 
 /-- WS-H12c: projectObjects depends only on the objects field. -/
 theorem projectObjects_ext_objects
@@ -1399,7 +1399,7 @@ theorem endpointQueuePopHead_preserves_projection
   cases hObj : st.objects[endpointId]? with
   | none => simp [hObj] at hStep
   | some obj => cases obj with
-    | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ => simp [hObj] at hStep
+    | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ => simp [hObj] at hStep
     | endpoint ep =>
       simp only [hObj] at hStep; revert hStep
       cases hHead : (if isReceiveQ then ep.receiveQ else ep.sendQ).head with
@@ -1474,7 +1474,7 @@ theorem endpointQueueEnqueue_preserves_projection
   cases hObj : st.objects[endpointId]? with
   | none => simp [hObj] at hStep
   | some obj => cases obj with
-    | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ => simp [hObj] at hStep
+    | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ => simp [hObj] at hStep
     | endpoint ep =>
       simp only [hObj] at hStep
       cases hLookup : lookupTcb st tid with
@@ -1567,7 +1567,7 @@ theorem endpointSendDual_preserves_projection
   cases hObj : st.objects[endpointId]? with
   | none => simp [hObj] at hStep
   | some obj => cases obj with
-    | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ => simp [hObj] at hStep
+    | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ => simp [hObj] at hStep
     | endpoint ep =>
       simp only [hObj] at hStep
       cases hRecvHead : ep.receiveQ.head with
@@ -1921,7 +1921,7 @@ theorem endpointQueuePopHead_preserves_objectIndexSetComplete_and_invExt
   cases hObj : st.objects[endpointId]? with
   | none => simp [hObj] at hStep
   | some obj => cases obj with
-    | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ =>
+    | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ =>
         simp [hObj] at hStep
     | endpoint ep =>
       simp only [hObj] at hStep
@@ -2078,7 +2078,7 @@ theorem endpointReceiveDual_preserves_projection
   cases hObj : st.objects[endpointId]? with
   | none => simp [hObj] at hStep
   | some obj => cases obj with
-    | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ => simp [hObj] at hStep
+    | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ => simp [hObj] at hStep
     | endpoint ep =>
       simp only [hObj] at hStep
       cases hSendHead : ep.sendQ.head with
@@ -2517,7 +2517,7 @@ theorem endpointCall_preserves_projection
   cases hObj : st.objects[endpointId]? with
   | none => simp [hObj] at hStep
   | some obj => cases obj with
-    | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ => simp [hObj] at hStep
+    | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ => simp [hObj] at hStep
     | endpoint ep =>
       simp only [hObj] at hStep
       cases hRecvHead : ep.receiveQ.head with
@@ -3671,7 +3671,7 @@ theorem queueNeighbourPatch_preserves_projection_high
           exact objects_insert_preserves_projection_high ctx observer
             { st with objects := objs } nid.toObjId (.tcb (upd t)) (hHigh nid hN) hInv
       | cnode _ | endpoint _ | notification _ | vspaceRoot _ | untyped _
-      | schedContext _ | reply _ | frame _ | pageTable _ => rfl
+      | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ => rfl
 
 /-- **WS-RR RR8.8 (`v0.35.193`)**: `endpointSpliceHigh` names the predecessor
 through `queuePPrev`; the single removal reads `queuePrev`.  Under RR8.3's
@@ -4233,7 +4233,7 @@ theorem runRequeueOnCore_preserves_projection
   have hObj := projectObjects_of_objectsAgreeOffRunLinks ctx observer
     (SystemState.runRequeueOnCore_objectsAgreeOffRunLinks st c tid p)
   have hD := SystemState.runRequeueOnCore_onlyObjectsSchedulerDiffer st c tid p
-  unfold SystemState.onlyObjectsSchedulerDiffer at hD
+  replace hD := hD.eq
   rw [hD] at hObj ⊢
   simp only [projectState, projectCurrent, projectActiveDomain,
     projectDomainTimeRemaining, projectDomainScheduleIndex, projectMachineRegs,
@@ -4526,7 +4526,7 @@ theorem migrateRunQueueOnAffinityChange_preserves_projection
         have hObj := projectObjects_of_objectsAgreeOffRunLinks ctx observer hA
         have hD := ((SystemState.runEnqueueAdmitted_onlyObjectsSchedulerDiffer _ toCore tid
           tcb.boostedPriority).trans (SystemState.runRemoveOnCore_onlyObjectsSchedulerDiffer st fromCore tid))
-        unfold SystemState.onlyObjectsSchedulerDiffer at hD
+        replace hD := hD.eq
         dsimp only
         rw [hD] at hObj ⊢
         simp only [projectState, projectCurrent, projectActiveDomain,
@@ -4625,7 +4625,7 @@ theorem requeueVacatedOnNewHome_preserves_projection
       have hObj := projectObjects_of_objectsAgreeOffRunLinks ctx observer hA
       have hD := SystemState.runEnqueueAdmitted_onlyObjectsSchedulerDiffer st newCore tid
         tcb.boostedPriority
-      unfold SystemState.onlyObjectsSchedulerDiffer at hD
+      replace hD := hD.eq
       dsimp only
       rw [hD] at hObj ⊢
       simp only [projectState, projectCurrent, projectActiveDomain,

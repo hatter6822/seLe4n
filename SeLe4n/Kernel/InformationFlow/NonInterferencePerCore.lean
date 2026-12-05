@@ -644,7 +644,7 @@ nothing else. -/
 theorem ensureRunnable_confinedToBootCore (st : SystemState) (tid : SeLe4n.ThreadId) :
     observableSlotsConfinedToCore st (ensureRunnable st tid) bootCoreId := by
   have hD := ensureRunnable_onlyObjectsSchedulerDiffer st tid
-  unfold SystemState.onlyObjectsSchedulerDiffer at hD
+  replace hD := hD.eq
   have hM : (ensureRunnable st tid).machine = st.machine := by rw [hD]
   refine ⟨?_, ?_, ?_, ?_, ?_, fun c _ => by rw [hM]⟩ <;> intro c hc <;>
     unfold ensureRunnable <;>
@@ -869,7 +869,7 @@ theorem notificationSignal_confinedToBootCore (st st' : SystemState)
                 (detachNtfnHead_scheduler st2 waiter (ntfnSuccessor? st waiter))
                 (detachNtfnHead_machine st2 waiter (ntfnSuccessor? st waiter))) ?_
             exact ensureRunnable_confinedToBootCore _ waiter
-    | tcb _ | cnode _ | endpoint _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ =>
+    | tcb _ | cnode _ | endpoint _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ =>
       simp [hObj] at hStep
 
 /-- SM8.B.3: the park writes only the boot core. -/
@@ -923,7 +923,7 @@ theorem notificationWaitPark_confinedToBootCore (st st' : SystemState)
                   (storeTcbIpcStateAndMessage_fromTcb_confinedToCore st1 st2 waiter tcb _ _
                     bootCoreId hStore2) ?_
                 exact removeRunnable_confinedToBootCore st2 waiter
-    | tcb _ | cnode _ | endpoint _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ =>
+    | tcb _ | cnode _ | endpoint _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ =>
       simp [hObj] at hStep
 
 /-- WS-ZA ZA4.4: the link-in writes TCB links only, so it writes no core. -/
@@ -1002,7 +1002,7 @@ theorem endpointSendDual_confinedToBootCore (st st' : SystemState)
               (storeTcbIpcStateAndMessage_confinedToCore st1 st2 sender _ _ bootCoreId hStore) ?_
             exact observableSlotsConfinedToCore_trans (removeRunnable_confinedToBootCore st2 sender)
               (observableSlotsConfinedToCore_of_scheduler_machine_eq _ (recordSendCap_scheduler _ _ _ _ _) rfl)
-    | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ =>
+    | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ =>
       simp [hObj] at hStep
 
 
@@ -1221,7 +1221,7 @@ theorem endpointReceiveDual_confinedToBootCore (st st' : SystemState)
                         hStash) ?_
                     exact removeRunnable_confinedToBootCore pairS.2 receiver
                 · simp at hStep
-    | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ =>
+    | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ =>
       simp [hObj] at hStep
 
 /-- SM8.B.3: `endpointCall` writes only the boot core. -/
@@ -1313,7 +1313,7 @@ theorem endpointCall_confinedToBootCore (st st' : SystemState)
               (storeTcbIpcStateAndMessage_confinedToCore st1 st2 caller _ _ bootCoreId hStore) ?_
             exact observableSlotsConfinedToCore_trans (removeRunnable_confinedToBootCore st2 caller)
               (observableSlotsConfinedToCore_of_scheduler_machine_eq _ (recordSendCap_scheduler _ _ _ _ _) rfl)
-    | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ =>
+    | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ =>
       simp [hObj] at hStep
 
 /-- SM8.B.3: `endpointReply` writes only the boot core. -/
@@ -1554,7 +1554,7 @@ theorem cspaceMutate_confinedToCore (st st' : SystemState) (addr : CSpaceAddr)
             simp only [hObj] at hStep
             exact storeObject_confinedToCore st st' addr.cnode _ c₀ hStep
           | tcb _ | endpoint _ | notification _ | vspaceRoot _ | untyped _
-          | schedContext _ | reply _ | frame _ | pageTable _ => simp [hObj] at hStep
+          | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ => simp [hObj] at hStep
       · simp at hStep
 
 /-- SM8.B.3: `vspaceMapPage` writes only the VSpace root object. -/

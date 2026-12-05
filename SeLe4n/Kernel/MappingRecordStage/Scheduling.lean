@@ -124,9 +124,9 @@ theorem idleFallbackOnCore_ghostsKept (st : SystemState) (c : CoreId) :
   split
   · exact SystemState.ghostsKept.trans
       (st' := restoreIncomingContextOnCore (st.runRemoveOnCore c (idleThreadId c)) c (idleThreadId c))
-      ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl⟩ ((restoreIncomingContextOnCore_ghostsKept _ _ _).trans
+      ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl, fun h => ⟨h, fun _ => rfl⟩⟩ ((restoreIncomingContextOnCore_ghostsKept _ _ _).trans
         (SystemState.runRemoveOnCore_onlyObjectsSchedulerDiffer _ _ _).ghostsKept)
-  · exact ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl⟩
+  · exact ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl, fun h => ⟨h, fun _ => rfl⟩⟩
 
 /-- **A finalisation-shaped write keeps the mappings recorded**
 (`FinaliseFrameAny.liveMappingsRecorded`): it keeps every root, every frame and
@@ -726,7 +726,7 @@ theorem setThreadCpuAffinityWithMigration_mappingStage {st st' : SystemState}
     MappingStage.of_objectsAgreeOffRunLinks
       (fun hI => by rw [vacateForAffinityChange_objects]; exact hI)
       (vacateForAffinityChange_objectsAgreeOffRunLinks _ _ _ _)
-      (by unfold vacateForAffinityChange; split <;> exact ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl⟩)
+      (by unfold vacateForAffinityChange; split <;> exact ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl, fun h => ⟨h, fun _ => rfl⟩⟩)
   have hS1 : MappingStage (vacateForAffinityChange st tid
       (determineTargetCore st tid) (affinity.getD Concurrency.bootCoreId)) stSet := by
     unfold setThreadCpuAffinity at hSet
@@ -829,7 +829,7 @@ theorem endpointQueueRemove_objects_eq {endpointId : SeLe4n.ObjId} {isReceiveQ :
   | none => simp [hObj] at h
   | some obj => cases obj with
     | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _
-    | pageTable _ => simp [hObj] at h
+    | pageTable _ | asidPool _ => simp [hObj] at h
     | endpoint ep =>
       simp only [hObj] at h
       cases hTcb : lookupTcb st tid with
@@ -1021,7 +1021,7 @@ theorem scheduleEffectiveOnCore_mappingStage {st st' : SystemState} {c : CoreId}
           (MappingStage.of_objects_eq (restoreIncomingContextOnCore_objects _ _ _)
             (SystemState.ghostsKept.trans
               (st' := restoreIncomingContextOnCore ((saveOutgoingContextOnCore st c).runRemoveOnCore c tid)
-                c tid) ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl⟩ (restoreIncomingContextOnCore_ghostsKept _ _ _)))
+                c tid) ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl, fun h => ⟨h, fun _ => rfl⟩⟩ (restoreIncomingContextOnCore_ghostsKept _ _ _)))
       · cases h
     · cases h
 

@@ -159,8 +159,7 @@ object store and the scheduler, and neither is the trail. -/
     (c : CoreId) (tid : SeLe4n.ThreadId) :
     (enqueueRunnableOnCore st c tid).declassificationAuditLog =
       st.declassificationAuditLog := by
-  have h := enqueueRunnableOnCore_onlyObjectsSchedulerDiffer st c tid
-  unfold SystemState.onlyObjectsSchedulerDiffer at h
+  have h := (enqueueRunnableOnCore_onlyObjectsSchedulerDiffer st c tid).eq
   rw [h]
 
 /-- WS-SM SM9.C.1: the cross-core wake leaves the trail alone. -/

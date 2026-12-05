@@ -1066,9 +1066,9 @@ theorem of_bindings_sub {ctx : LabelingContext} {st st' : SystemState}
       st.asidLookup a = some oid) : asidBindingsLabelled ctx st' :=
   fun a oid hB => h a oid (hSub a oid hB)
 
-/-- **A step that keeps the ASID table keeps the bindings labelled.** -/
+/-- **A step that keeps the ASID pool view keeps the bindings labelled.** -/
 theorem of_eq {ctx : LabelingContext} {st st' : SystemState} (h : asidBindingsLabelled ctx st)
-    (hT : st'.asidPools = st.asidPools) : asidBindingsLabelled ctx st' :=
+    (hT : st'.asidPoolView = st.asidPoolView) : asidBindingsLabelled ctx st' :=
   h.of_bindings_sub fun a o hB => by rw [← SystemState.asidLookup_congr hT]; exact hB
 
 end asidBindingsLabelled

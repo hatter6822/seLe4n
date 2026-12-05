@@ -169,7 +169,7 @@ theorem endpointQueuePopHead {eid : SeLe4n.ObjId} {isRecv : Bool} {st st' : Syst
   | none => simp [hObj] at hStep
   | some obj => cases obj with
     | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _
-    | frame _ | pageTable _ => simp [hObj] at hStep
+    | frame _ | pageTable _ | asidPool _ => simp [hObj] at hStep
     | endpoint ep =>
       simp only [hObj] at hStep
       have hQ := endsOf H hObj isRecv
@@ -244,7 +244,7 @@ theorem _root_.SeLe4n.Kernel.EndpointQueueLabelsGrowAt.endpointQueueEnqueue {eid
   | none => simp [hObj] at h
   | some obj => cases obj with
     | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _
-    | frame _ | pageTable _ => simp [hObj] at h
+    | frame _ | pageTable _ | asidPool _ => simp [hObj] at h
     | endpoint ep =>
       simp only [hObj] at h
       have hQ := endsOf H hObj isRecv
@@ -313,7 +313,7 @@ theorem endpointQueueRemoveDual {st st' : SystemState} {endpointId : SeLe4n.ObjI
   cases hObj : st.objects[endpointId]? with
   | none => simp
   | some obj => cases obj with
-    | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ => simp
+    | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ => simp
     | endpoint ep =>
       simp only []
       have hQ := endsOf H hObj isReceiveQ
