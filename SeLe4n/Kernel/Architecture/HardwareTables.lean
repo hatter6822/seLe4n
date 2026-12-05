@@ -285,9 +285,11 @@ abbrev globalVSpaceOperands : UInt64 × UInt64 := (0, 0)
 top-level table page and ASID, or `(0, 0)` for the kernel's own translation.
 
 A thread runs in its own address space exactly when its `vspaceRoot` resolves
-to an address space that owns a table page and carries a non-kernel ASID; every
-other thread — an idle thread, one whose root is the kernel's boot root, one
-whose root has no page yet or no ASID (a carved root not yet assigned) — runs
+to an address space that owns a table page and carries a non-kernel ASID that
+still names it (`SystemState.asidHolds`, seL4's `findVSpaceForASID` check in
+`setVMRoot`); every other thread — an idle thread, one whose root is the kernel's boot root, one
+whose root has no page yet or no ASID (a carved root not yet assigned), one
+whose root's ASID pool was deleted — runs
 in the global address space (`globalVSpaceOperands`, seL4's `setVMRoot`
 fallback), which maps nothing at EL0.  `(0, 0)` is unambiguous because the HAL refuses a table page
 at address `0` (it is the kernel image's). -/
@@ -299,7 +301,9 @@ def threadTranslationOperands (st : SystemState) (tid : SeLe4n.ThreadId) : UInt6
       match root.tableBase with
       | some base =>
         if root.asid.toNat = 0 then globalVSpaceOperands
-        else (base.toNat.toUInt64, root.asid.toNat.toUInt64)
+        else if st.asidHolds root.asid tcb.vspaceRoot then
+          (base.toNat.toUInt64, root.asid.toNat.toUInt64)
+        else globalVSpaceOperands
       | none => globalVSpaceOperands
     | none => globalVSpaceOperands
   | none => globalVSpaceOperands
@@ -320,6 +324,39 @@ theorem threadTranslationOperands_unassigned {st : SystemState} {tid : SeLe4n.Th
     have h0 : root.asid.toNat = 0 := by rw [hU]; rfl
     simp only [h0, ↓reduceIte]
 
+/-- WS-SX SX53.2 part 7: **a thread whose root its ASID no longer names runs in
+the global address space** — seL4's `setVMRoot`, whose `findVSpaceForASID`
+fails or finds another root once the root's ASID pool is deleted, and which
+then installs `armKSGlobalUserVSpace`. -/
+theorem threadTranslationOperands_stale {st : SystemState} {tid : SeLe4n.ThreadId}
+    {tcb : TCB} {root : VSpaceRoot} (hT : st.getTcb? tid = some tcb)
+    (hR : st.getVSpaceRoot? tcb.vspaceRoot = some root)
+    (hS : st.asidHolds root.asid tcb.vspaceRoot = false) :
+    threadTranslationOperands st tid = globalVSpaceOperands := by
+  unfold threadTranslationOperands
+  rw [hT]; dsimp only; rw [hR]; dsimp only
+  cases root.tableBase with
+  | none => rfl
+  | some _ => by_cases h0 : root.asid.toNat = 0 <;> simp [h0, hS]
+
+/-- WS-SX SX53.2 part 7: **a stale root is installed for no thread** — a root
+whose ASID does not name it (its pool deleted, seL4's `deleteASIDPool`, and the
+ASID perhaps since assigned to another root) is never what `TTBR0_EL1` takes:
+every thread whose `vspaceRoot` is that root runs in the global address space.
+It holds of every state, since the install reads the binding back
+(`SystemState.asidHolds`, seL4's `findVSpaceForASID` check in `setVMRoot`), so
+a core's restore (`restoreTargetOnCore`) never names the stale root either. -/
+theorem threadTranslationOperands_staleRoot {st : SystemState} {rid : SeLe4n.ObjId}
+    {root : VSpaceRoot} (hR : st.getVSpaceRoot? rid = some root)
+    (hStale : st.asidLookup root.asid ≠ some rid) {tid : SeLe4n.ThreadId} {tcb : TCB}
+    (hT : st.getTcb? tid = some tcb) (hV : tcb.vspaceRoot = rid) :
+    threadTranslationOperands st tid = globalVSpaceOperands := by
+  subst hV
+  refine threadTranslationOperands_stale hT hR ?_
+  cases hH : st.asidHolds root.asid tcb.vspaceRoot with
+  | false => rfl
+  | true => exact absurd (SystemState.asidLookup_of_asidHolds hH) hStale
+
 /-- **WS-BP BP7.2**: a thread installs its own address space only through a
 root that owns a table page and a non-kernel ASID — the operands are that
 page and that ASID, or the kernel's `(0, 0)`. -/
@@ -328,6 +365,7 @@ theorem threadTranslationOperands_cases (st : SystemState) (tid : SeLe4n.ThreadI
     ∃ tcb root base, st.getTcb? tid = some tcb ∧
       st.getVSpaceRoot? tcb.vspaceRoot = some root ∧
       root.tableBase = some base ∧ root.asid.toNat ≠ 0 ∧
+      st.asidHolds root.asid tcb.vspaceRoot = true ∧
       threadTranslationOperands st tid = (base.toNat.toUInt64, root.asid.toNat.toUInt64) := by
   unfold threadTranslationOperands
   split
@@ -338,7 +376,9 @@ theorem threadTranslationOperands_cases (st : SystemState) (tid : SeLe4n.ThreadI
       · rename_i base hBase
         by_cases hA : root.asid.toNat = 0
         · left; simp [hA]
-        · right; exact ⟨tcb, root, base, hTcb, hRoot, hBase, hA, by simp [hA]⟩
+        · by_cases hH : st.asidHolds root.asid tcb.vspaceRoot = true
+          · right; exact ⟨tcb, root, base, hTcb, hRoot, hBase, hA, hH, by simp [hA, hH]⟩
+          · left; simp [hA, hH]
       · left; rfl
     · left; rfl
   · left; rfl
@@ -355,7 +395,9 @@ so a caller builds neither the pair nor its boxed words
       match root.tableBase with
       | some base =>
         if root.asid.toNat = 0 then k 0 0
-        else k base.toNat.toUInt64 root.asid.toNat.toUInt64
+        else if st.asidHolds root.asid tcb.vspaceRoot then
+          k base.toNat.toUInt64 root.asid.toNat.toUInt64
+        else k 0 0
       | none => k 0 0
     | none => k 0 0
   | none => k 0 0
@@ -375,6 +417,9 @@ theorem threadTranslationOperandsK_eq {α : Type} (st : SystemState) (tid : SeLe
       simp only []
       cases root.tableBase with
       | none => rfl
-      | some base => by_cases hA : root.asid.toNat = 0 <;> simp [hA]
+      | some base =>
+        by_cases hA : root.asid.toNat = 0
+        · simp [hA]
+        · by_cases hH : st.asidHolds root.asid tcb.vspaceRoot = true <;> simp [hA, hH]
 
 end SeLe4n.Kernel.Architecture

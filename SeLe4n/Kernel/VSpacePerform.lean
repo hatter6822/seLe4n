@@ -793,7 +793,7 @@ def pageTableMapAdmittedAt (st : SystemState) (tableId rootId : SeLe4n.ObjId)
    | none => false) &&
   (match st.getVSpaceRoot? rootId with
    | some root => decide (root.asid ≠ SeLe4n.ASID.invalid) && root.tableBase.isSome &&
-       (root.missingLevel? vaddr).isSome
+       Architecture.rootAsidLive st rootId root && (root.missingLevel? vaddr).isSome
    | none => false) &&
   !Architecture.pageTableInstallLive st tableId &&
   Architecture.pageTableAddressable vaddr &&
@@ -882,7 +882,10 @@ theorem pageTableMap_of_admitted (tableId rootId : SeLe4n.ObjId) (vaddr : SeLe4n
     (SystemState.getVSpaceRoot?_eq_some_iff st rootId root).1 hGR
   simp only [hGT, hGR, Bool.true_and, Bool.and_eq_true, Bool.not_eq_true',
     Option.isSome_iff_exists, decide_eq_true_eq] at hA
-  obtain ⟨⟨⟨⟨⟨⟨hV, hTB⟩, level, hM⟩, hLive⟩, hAddr⟩, hInT⟩, hInR⟩ := hA
+  obtain ⟨⟨⟨⟨⟨⟨⟨hV, hTB⟩, hRL⟩, level, hM⟩, hLive⟩, hAddr⟩, hInT⟩, hInR⟩ := hA
+  have hRes : (Architecture.resolveAsidRoot st root.asid).isNone = false := by
+    rw [Architecture.resolveAsidRoot_of_asidLookup st root.asid rootId root hV
+      (Architecture.asidLookup_of_rootAsidLive hRL) hR rfl]; rfl
   have hNe : tableId ≠ rootId := by intro h; rw [h, hR] at hT; cases hT
   have hLv : pageTableMapLevelAt st rootId vaddr = level := by
     unfold pageTableMapLevelAt; rw [hGR]; dsimp only; rw [hM]
@@ -907,7 +910,7 @@ theorem pageTableMap_of_admitted (tableId rootId : SeLe4n.ObjId) (vaddr : SeLe4n
   unfold Architecture.pageTableMap
   rw [hGT, hGR]
   dsimp only
-  simp only [hLive, hV, hTB', Architecture.pageTableAddressable_isCanonical hAddr, hAddr,
+  simp only [hLive, hV, hTB', Architecture.pageTableAddressable_isCanonical hAddr, hAddr, hRes, hRL,
     Bool.not_true, Bool.false_eq_true, ↓reduceIte, hM]
   rw [hS1]
   dsimp only
@@ -937,9 +940,7 @@ noncomputable def pageTableUnmapPerformAt (tableId : SeLe4n.ObjId) (st : SystemS
         match st1.getVSpaceRoot? inst.root with
         | some root =>
           storeObjectState inst.root (.vspaceRoot (root.withoutSubtree inst tableId))
-            (Architecture.tlbInvalidateAsidBroadcast
-              (Architecture.recordPhysicalWrites st1 (Architecture.detachWrites st1 root inst tableId))
-              root.asid)
+            (Architecture.performDetachWrites st1 root inst tableId)
         | none => st1
       else st1
     | none => st
@@ -1108,10 +1109,14 @@ Equal to the specification's store of the unmapped root over its writes
   match st.getVSpaceRoot? rootId with
   | some root =>
     let fuel := root.tables.length
+    -- the binding is read before the first write, so no write holds `st`
+    let live := Architecture.rootAsidLive st rootId root
     let st1 := recordDetachSlotStore st root level index table
     let st2 := recordRemovedZeroPages level index table st1 root.tables
-    let st3 := st2.recordPhysicalWrite (.invalidateAsid root.asid)
-    let st4 := Architecture.tlbInvalidateAsidBroadcast st3 root.asid
+    let st4 := if live then
+        Architecture.tlbInvalidateAsidBroadcast
+          (st2.recordPhysicalWrite (.invalidateAsid root.asid)) root.asid
+      else st2
     handRootSpareCells (st4.storeVSpaceRootWith rootId (rootWithoutSubtreeCell level index table))
       rootId fuel
   | none => st
@@ -1120,15 +1125,12 @@ theorem unmapTableAt_eq (inst : PageTableInstall) (table : SeLe4n.ObjId) (st : S
     (root : VSpaceRoot) (hR : st.getVSpaceRoot? inst.root = some root) :
     unmapTableAt inst.root inst.level inst.index table st =
       storeObjectState inst.root (.vspaceRoot (root.withoutSubtree inst table))
-        (Architecture.tlbInvalidateAsidBroadcast
-          (Architecture.recordPhysicalWrites st (Architecture.detachWrites st root inst table))
-          root.asid) := by
+        (Architecture.performDetachWrites st root inst table) := by
   have hO : st.objects[inst.root]? = some (.vspaceRoot root) :=
     (SystemState.getVSpaceRoot?_eq_some_iff st inst.root root).1 hR
-  have hO2 : (Architecture.tlbInvalidateAsidBroadcast (Architecture.recordPhysicalWrites st
-      (Architecture.detachWrites st root inst table)) root.asid).objects[inst.root]? =
+  have hO2 : (Architecture.performDetachWrites st root inst table).objects[inst.root]? =
       some (.vspaceRoot root) := by
-    rw [Architecture.tlbInvalidateAsidBroadcast_objects, Architecture.recordPhysicalWrites_objects]
+    rw [Architecture.performDetachWrites_objects]
     exact hO
   unfold storeObjectState
   rw [SystemState.storeObject_vspaceRoot_eq_storeVSpaceRootWith hO2
@@ -1138,9 +1140,11 @@ theorem unmapTableAt_eq (inst : PageTableInstall) (table : SeLe4n.ObjId) (st : S
   rw [hR]
   dsimp only
   rw [recordDetachSlotStore_eq, recordRemovedZeroPages_eq, rootWithoutSubtreeCell_eq inst.root]
-  unfold Architecture.detachWrites
+  unfold Architecture.performDetachWrites Architecture.detachWrites
   rw [Architecture.recordPhysicalWrites_append, Architecture.recordPhysicalWrites_append]
-  rfl
+  split
+  · rfl
+  · rw [Architecture.recordPhysicalWrites_nil]; rfl
 
 /-- WS-ZA ZA5.4, WS-SX SX42.1: `pageTableUnmapPerformAt` as compiled: the
 install read as words under its flag, the unmap written in place
@@ -1188,18 +1192,23 @@ seL4's `performPageTableInvocationUnmap` leaves every frame capability whose
 mapping passed through the table with its record (`capFMappedASID`), and so
 does the unmap here.  Such a record names the address space's ASID and an
 address beneath the table; after the unmap the address space maps nothing
-there, and on a well-formed state no other root answers its ASID
-(`vspaceCrossAsidIsolation`), so the record reads as not live
+there, and when its ASID binds it the ASID resolves to it alone (the unmap
+writes no pool slot), so the record reads as not live
 (`capabilityMappingLive`): no teardown removes anything for it and no map
 refuses over it.  It stays dead, since a frame never hands out an epoch twice
 (`FrameObject.mapEpoch`): a later mapping of the frame at the same address
-carries a new epoch, which the stale record does not name. -/
+carries a new epoch, which the stale record does not name.  A root its ASID
+no longer binds (a pool delete unbound it, as seL4's `deleteASIDPool` does)
+is out of scope: its records resolve through the ASID's next owner, as seL4's
+`capFMappedASID` does, and seL4's own unmap there checks the frame's address
+(`checkMappingPPtr`) where seLe4n checks its epoch. -/
 theorem pageTableUnmap_ok_recordsDead {tableId : SeLe4n.ObjId} {st st' : SystemState}
     (hW : teardownWellFormed st) {table : PageTableObject} {inst : PageTableInstall}
     {root : VSpaceRoot} (hT : st.getPageTable? tableId = some table)
     (hI : table.installedIn = some inst) (hR : st.getVSpaceRoot? inst.root = some root)
     (hLive : root.tables.contains (inst.slotFor tableId) = true)
     (h : Architecture.pageTableUnmap tableId st = .ok ((), st'))
+    (hBound : st.asidLookup root.asid = some inst.root)
     (cap : Capability) (m : FrameMapping) (hm : cap.mapping = some m) (hA : m.asid = root.asid)
     (hB : Architecture.addressBeneath inst.level inst.index m.vaddr = true) :
     capabilityMappingLive st' cap = false := by
@@ -1221,18 +1230,15 @@ theorem pageTableUnmap_ok_recordsDead {tableId : SeLe4n.ObjId} {st st' : SystemS
       | none => rfl
       | some pr =>
         obtain ⟨rid, r⟩ := pr
-        obtain ⟨-, hObj, hAs⟩ := Architecture.resolveAsidRoot_some_implies_obj st' m.asid rid r hRes
+        obtain ⟨hL', hObj, -⟩ := Architecture.resolveAsidRoot_some_implies_obj st' m.asid rid r hRes
         dsimp only
-        by_cases hrid : rid = inst.root
-        · subst hrid
-          rw [hRoot'] at hObj; cases hObj
-          simp [VSpaceRoot.lookup, Architecture.withoutSubtree_mappings_beneath hKK.1 hB]
-        · exfalso
-          have hrt : rid ≠ tableId := by intro e; rw [e, hTab'] at hObj; cases hObj
-          rw [hOther rid hrid hrt] at hObj
-          exact hW.2.2.2.2.2.2.1 rid inst.root r root hObj hRo
-            (by rw [hAs]; exact Architecture.resolveAsidRoot_some_ne_invalid hRes) hrid
-            (by rw [hAs, hA])
+        have hrid : rid = inst.root := by
+          rw [SystemState.asidLookup_congr (Architecture.pageTableUnmap_ok_asidPools hT hI hR hLive h),
+            hA, hBound] at hL'
+          exact (Option.some.inj hL').symm
+        subst hrid
+        rw [hRoot'] at hObj; cases hObj
+        simp [VSpaceRoot.lookup, Architecture.withoutSubtree_mappings_beneath hKK.1 hB]
   | _ => rfl
 
 end SeLe4n.Kernel

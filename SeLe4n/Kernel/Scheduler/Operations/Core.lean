@@ -1530,6 +1530,10 @@ theorem markRefillKeyChange_extract_frame {F : Type} (extract : SystemState → 
     (markRefillKeyChange pre st scId).idPools = st.idPools :=
   markRefillKeyChange_extract_frame (fun s => s.idPools) pre st scId
     (fun _ _ => by first | rfl | simp [SystemState.markReschedulePendingOnCore])
+@[simp] theorem markRefillKeyChange_asidPools (pre st : SystemState) (scId : SeLe4n.SchedContextId) :
+    (markRefillKeyChange pre st scId).asidPools = st.asidPools :=
+  markRefillKeyChange_extract_frame (fun s => s.asidPools) pre st scId
+    (fun _ _ => by first | rfl | simp [SystemState.markReschedulePendingOnCore])
 
 @[simp] theorem markRefillKeyChange_lifecycle (pre st : SystemState) (scId : SeLe4n.SchedContextId) :
     (markRefillKeyChange pre st scId).lifecycle = st.lifecycle :=

@@ -832,9 +832,7 @@ theorem pageTableUnmap {tableId : SeLe4n.ObjId} {st st' : SystemState} (hInv : s
             have F2 : ∀ (r : VSpaceRoot) (i : PageTableInstall),
                 LendersFrame st1 (Architecture.performDetachWrites st1 r i tableId) := fun r i =>
               have hO : (Architecture.performDetachWrites st1 r i tableId).objects = st1.objects := by
-                rw [Architecture.performDetachWrites,
-                  Architecture.tlbInvalidateAsidBroadcast_objects,
-                  Architecture.recordPhysicalWrites_objects]
+                rw [Architecture.performDetachWrites_objects]
               ⟨(chainObjectsKept.of_objects_eq (st := st1)
                 (st' := Architecture.performDetachWrites st1 r i tableId) hO).linksShrink,
                 by rw [hO]; exact F1.invExt⟩

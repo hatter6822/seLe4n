@@ -378,27 +378,12 @@ theorem checkedMapWrappers_reject_unaligned
 -- T6-L/M-ARCH-4: Targeted TLB flush operations
 -- ============================================================================
 
-/-- T6-L/M-ARCH-4: Per-ASID TLB flush — invalidates all TLB entries for a
-    specific ASID. On ARM64 this corresponds to `TLBI ASIDE1, <asid>`.
-    More efficient than full flush when only one address space is modified.
-    Delegates to `Model.adapterFlushTlbByAsid`. -/
-def tlbFlushByASID (asid : SeLe4n.ASID) : Kernel Unit :=
-  fun st => .ok ((), { st with tlb := adapterFlushTlbByAsid st.tlb asid })
-
 /-- T6-L/M-ARCH-4: Per-page TLB flush — invalidates all TLB entries for a
     specific (ASID, VAddr) pair. On ARM64 this corresponds to
     `TLBI VAE1, <asid, vaddr>`. Most efficient targeted flush.
     Delegates to `Model.adapterFlushTlbByVAddr`. -/
 def tlbFlushByPage (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr) : Kernel Unit :=
   fun st => .ok ((), { st with tlb := adapterFlushTlbByVAddr st.tlb asid vaddr })
-
-/-- T6-L: Per-ASID flush does not affect the non-TLB state. -/
-theorem tlbFlushByASID_state_frame (asid : SeLe4n.ASID) (st st' : SystemState)
-    (hStep : tlbFlushByASID asid st = .ok ((), st')) :
-    st'.objects = st.objects ∧ st'.scheduler = st.scheduler ∧
-    st'.machine = st.machine := by
-  unfold tlbFlushByASID at hStep
-  cases hStep; exact ⟨rfl, rfl, rfl⟩
 
 /-- T6-L: Per-page flush does not affect the non-TLB state. -/
 theorem tlbFlushByPage_state_frame (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
@@ -419,14 +404,6 @@ theorem tlbFlushByPage_state_frame (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
 -- `TlbShootdownProtocol.lean`) carry the shootdown capacity invariant
 -- (the 12th `proofLayerInvariantBundle` conjunct) through the live
 -- dispatch paths.
-
-/-- WS-SM SM7.B: `tlbFlushByASID` frames the TLB-shootdown state. -/
-theorem tlbFlushByASID_tlbShootdown_eq (asid : SeLe4n.ASID)
-    (st st' : SystemState)
-    (hStep : tlbFlushByASID asid st = .ok ((), st')) :
-    st'.tlbShootdown = st.tlbShootdown := by
-  unfold tlbFlushByASID at hStep
-  cases hStep; rfl
 
 /-- WS-SM SM7.B: `tlbFlushByPage` frames the TLB-shootdown state. -/
 theorem tlbFlushByPage_tlbShootdown_eq (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
@@ -689,16 +666,28 @@ theorem vspaceMapPageCheckedWithFlushFromState_perCoreTlb_eq
 -- resolveAsidRoot extraction and characterization lemmas (F-08 / TPI-001)
 -- ============================================================================
 
-/-- No two address spaces hold the same assigned ASID.  A root that holds no
-ASID (`ASID.invalid`, as every carved root does until an `ASIDPool_Assign`
-names it) is exempt: any number of unassigned roots coexist, as in seL4. -/
+/-- **A bound ASID names exactly one address space**: two roots that their
+ASIDs bind (`SystemState.asidLookup`) and that hold one ASID are one root.
+
+WS-SX SX53.2 part 7 (D76): restated from "no two roots hold one assigned
+ASID".  seL4's `deleteASIDPool` writes nothing to the roots its pool bound, so
+each keeps its ASID (its capability stays mapped); once the pool's slot is made
+again and the ASID assigned to another root, two roots hold it, and only the
+one it binds is an address space the hardware can reach.  A root that holds no
+ASID (`ASID.invalid`) is bound by none. -/
 def vspaceAsidRootsUnique (st : SystemState) : Prop :=
   ∀ (oid₁ oid₂ : SeLe4n.ObjId) (root₁ root₂ : VSpaceRoot),
     st.objects[oid₁]? = some (KernelObject.vspaceRoot root₁) →
     st.objects[oid₂]? = some (KernelObject.vspaceRoot root₂) →
-    root₁.asid ≠ SeLe4n.ASID.invalid →
+    st.asidLookup root₁.asid = some oid₁ →
+    st.asidLookup root₂.asid = some oid₂ →
     root₁.asid = root₂.asid →
     oid₁ = oid₂
+
+/-- Every state's bound ASIDs name one root each: the lookup is a function. -/
+theorem vspaceAsidRootsUnique_holds (st : SystemState) : vspaceAsidRootsUnique st := by
+  intro o1 o2 r1 r2 _ _ h1 h2 he
+  rw [he, h2] at h1; exact (Option.some.inj h1).symm
 
 /-- WS-G3: Extract concrete object-store and ASID table facts from a successful
     `resolveAsidRoot` result. Pure definitional — no invariant hypothesis needed. -/

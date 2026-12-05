@@ -403,11 +403,12 @@ structure. All 7 typeclass obligations are discharged. The `simulationRelation`
 connects the shadow state to the abstract HashMap-based VSpace, with
 `hwLookupPage_refines` and `vspaceProperty_transfer` proving refinement.
 
-### AG6-H: ASID Manager (`AsidManager.lean`)
+### AG6-H: ASID pools
 
-Models the ARM64 ASID pool allocator with generation tracking, free list reuse,
-and exhaustion guard. `wellFormed` predicate with 3 preservation theorems.
-`asidPoolUnique` invariant ensures no two active address spaces share an ASID.
+seL4's two-level ASID storage: the high table of `asidPoolCount` pool slots,
+each pool one binding word per low ASID (`AsidPoolTable`, `SystemState.asidLookup`).
+`asidBindingsConsistent` (`VSpaceInvariant.lean`) holds that a bound ASID names
+one root.
 
 ### AG6-F/G: TLB Model (`TlbModel.lean`)
 

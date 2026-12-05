@@ -186,16 +186,13 @@ theorem teardownWellFormed_of_rootViews_lookup {st st' : SystemState}
     Architecture.wxExclusiveInvariant Architecture.boundedAddressTranslation
     Architecture.vspaceCrossAsidIsolation Architecture.canonicalAddressInvariant
     Architecture.vspaceMappingsWellFormed at h3 ⊢
-  obtain ⟨c1, c2, ⟨c3a, c3b, c3c, c3d⟩, c4, c5, c6, c7, c8⟩ := h3
+  obtain ⟨-, c2, ⟨c3a, -, c3d⟩, c4, c5, -, c7, c8⟩ := h3
   have B : ∀ {k : SeLe4n.ObjId} {r : VSpaceRoot}, st'.objects[k]? = some (KernelObject.vspaceRoot r) → ∃ q : VSpaceRoot,
       st.objects[k]? = some (KernelObject.vspaceRoot q) ∧ q.asid = r.asid ∧ q.mappings = r.mappings ∧
         q.mappingEpochs = r.mappingEpochs :=
     fun h => root_of_rootViews (fun k => (hV k).symm) h
-  refine ⟨?_, ?_, ⟨?_, ?_, SystemState.asidLookup_invalid _, ?_⟩, ?_, ?_, ?_, ?_, ?_⟩
-  · intro o1 o2 r1 r2 h1 h2 hv he
-    obtain ⟨q1, hq1, ha1, -, -⟩ := B h1
-    obtain ⟨q2, hq2, ha2, -, -⟩ := B h2
-    exact c1 o1 o2 q1 q2 hq1 hq2 (by rw [ha1]; exact hv) (by rw [ha1, ha2]; exact he)
+  refine ⟨Architecture.vspaceAsidRootsUnique_holds _, ?_, ⟨?_, SystemState.asidLookup_invalid _, ?_⟩, ?_, ?_,
+    Architecture.vspaceCrossAsidIsolation_holds _, ?_, ?_⟩
   · intro o r h
     obtain ⟨q, hq, -, hm, -⟩ := B h
     have := c2 o q hq
@@ -206,9 +203,6 @@ theorem teardownWellFormed_of_rootViews_lookup {st st' : SystemState}
     obtain ⟨r, hr, ha⟩ := c3a a o hT
     obtain ⟨q, hq, hqa, -, -⟩ := root_of_rootViews hV hr
     exact ⟨q, hq, hqa.trans ha⟩
-  · intro o r h hv
-    obtain ⟨q, hq, ha, -, -⟩ := B h
-    rw [hA, ← ha]; exact c3b o q hq (ha ▸ hv)
   · intro o r h hv
     obtain ⟨q, hq, ha, -, he⟩ := B h
     obtain ⟨q', hq', -, ht⟩ := root_tables_of_rootViews (fun k => (hV k).symm) h
@@ -221,10 +215,6 @@ theorem teardownWellFormed_of_rootViews_lookup {st st' : SystemState}
   · intro o r v p q h hm
     obtain ⟨x, hx, -, hmx, -⟩ := B h
     exact c5 o x v p q hx (hmx ▸ hm)
-  · intro o1 o2 r1 r2 h1 h2 hv hne he
-    obtain ⟨q1, hq1, ha1, -, -⟩ := B h1
-    obtain ⟨q2, hq2, ha2, -, -⟩ := B h2
-    exact c6 o1 o2 q1 q2 hq1 hq2 (by rw [ha1]; exact hv) hne (by rw [ha1, ha2]; exact he)
   · intro o r v p q h hm
     obtain ⟨x, hx, -, hmx, -⟩ := B h
     exact c7 o x v p q hx (hmx ▸ hm)

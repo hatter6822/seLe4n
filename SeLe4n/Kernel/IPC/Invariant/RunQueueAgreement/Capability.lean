@@ -1273,17 +1273,21 @@ theorem pageTableUnmap_runQueueStage {tableId : SeLe4n.ObjId} {st st' : SystemSt
             rw [hS1] at h
             have hNe : inst.root ≠ tableId := by
               intro hEq; rw [hEq, hT'] at hR'; cases hR'
-            have hR1 : ∀ ws, (Architecture.tlbInvalidateAsidBroadcast
-                (Architecture.recordPhysicalWrites st1 ws) root.asid).objects[inst.root]? =
-                some (.vspaceRoot root) := fun _ => by
-              rw [Architecture.tlbInvalidateAsidBroadcast_objects,
-                Architecture.recordPhysicalWrites_objects,
+            dsimp only at h
+            have hR1 : (Architecture.performDetachWrites st1 root inst tableId).objects[inst.root]? =
+                some (.vspaceRoot root) := by
+              rw [Architecture.performDetachWrites_objects,
                 storeObject_objects_ne _ _ _ _ _ hNe hInv hS1]
               exact hR'
-            exact (((storeObject_inert_runQueueStage hS1 hT' (fun _ h => KernelObject.noConfusion h) (fun _ h => KernelObject.noConfusion h)).trans
-              (recordPhysicalWrites_runQueueStage _ _)).trans
-              (tlbInvalidateAsidBroadcast_runQueueStage _ _)).trans
-              (storeObject_inert_runQueueStage h (hR1 _) (fun _ h => KernelObject.noConfusion h) (fun _ h => KernelObject.noConfusion h))
+            have hP : RunQueueStage st1 (Architecture.performDetachWrites st1 root inst tableId) := by
+              unfold Architecture.performDetachWrites
+              split
+              · exact (recordPhysicalWrites_runQueueStage _ _).trans
+                  (tlbInvalidateAsidBroadcast_runQueueStage _ _)
+              · exact recordPhysicalWrites_runQueueStage _ _
+            exact ((storeObject_inert_runQueueStage hS1 hT' (fun _ h => KernelObject.noConfusion h) (fun _ h => KernelObject.noConfusion h)).trans
+              hP).trans
+              (storeObject_inert_runQueueStage h hR1 (fun _ h => KernelObject.noConfusion h) (fun _ h => KernelObject.noConfusion h))
         · exact storeObject_inert_runQueueStage h hT' (fun _ h => KernelObject.noConfusion h) (fun _ h => KernelObject.noConfusion h)
 
 theorem untypedRetypeObject_runQueueStage {src dst : CSpaceAddr} {childId : SeLe4n.ObjId}

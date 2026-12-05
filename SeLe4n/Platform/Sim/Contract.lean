@@ -19,7 +19,6 @@ import SeLe4n.Platform.Sim.ProofHooks
 -- canonical root.
 import SeLe4n.Platform.RPi5.VSpaceBoot
 import SeLe4n.Kernel.Architecture.VSpace
-import SeLe4n.Kernel.Architecture.AsidManager
 import SeLe4n.Model.Object.Structures
 
 /-!
@@ -111,9 +110,8 @@ theorem simBootVSpaceRoot_bootSafe :
     SeLe4n.Platform.RPi5.VSpaceBoot.VSpaceRootNoTables
     simBootVSpaceRoot simBootPerms
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · -- asid = 0 ≤ maxAsidValue
-    show (0 : Nat) ≤ maxAsidValue
-    unfold maxAsidValue; omega
+  · -- asid = 0 ≤ asidPoolCount * asidPoolSize
+    exact Nat.zero_le _
   · -- W^X compliance over the single mapping
     decide
   · -- non-empty mappings

@@ -94,7 +94,8 @@ Odo's plan, the tree is right and the difference is named.
   across cores by `tlbShootdownBroadcast` and its ASID form
   (`TlbShootdownProtocol.lean:514`, `:1537`); every TLB operation the HAL
   issues is an `…E1` form (`rust/sele4n-hal/src/tlb.rs:202-374`). ASIDs come
-  from `AsidPool` (`SeLe4n/Kernel/Architecture/AsidManager.lean:107`).
+  from seL4's two-level pools (`SeLe4n/Model/AsidPoolTable.lean`; the
+  `AsidManager` bump allocator was retired at v0.37.111).
 - **F6. Interrupts and time.** The timer's interrupt number is written twice,
   30 in Lean (`timerInterruptId`, `InterruptDispatch.lean:60`) and 30 in the
   HAL (`TIMER_PPI_ID`, `rust/sele4n-hal/src/gic.rs:102`). The GIC driver

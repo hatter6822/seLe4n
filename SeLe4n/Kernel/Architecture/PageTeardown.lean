@@ -680,6 +680,16 @@ theorem vspaceMapPage_asidPools (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr) (pad
     | exact absurd h (by simp)
     | exact (storeObject_asidPools h).trans rfl
 
+/-- The unmap writes no ASID pool slot. -/
+theorem vspaceUnmapPage_asidPools (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
+    {st st' : SystemState} (h : Architecture.vspaceUnmapPage asid vaddr st = .ok ((), st')) :
+    st'.asidPools = st.asidPools := by
+  unfold Architecture.vspaceUnmapPage at h
+  repeat' split at h
+  all_goals first
+    | exact absurd h (by simp)
+    | exact (storeObject_asidPools h).trans rfl
+
 /-- **The checked per-core map writes no ASID pool slot**: the map, the flush,
 the round, the drain and the fill. -/
 theorem vspaceMapPageCheckedWithShootdownFromStatePerCore_asidPools

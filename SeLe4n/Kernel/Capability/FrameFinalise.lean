@@ -212,63 +212,83 @@ def pageTablesOrphaned (named : List SeLe4n.ObjId) (st : SystemState) :
         | none => acc
       | none => acc
 
-/-- **An orphan is a live install**: its root holds its slot (WS-SX SX53.2
-part 3 reads the root's ASID off it — a root that installs a table is named,
-`asidBindingsConsistent.assigned_of_table`). -/
-theorem mem_pageTablesOrphaned_live {named : List SeLe4n.ObjId} {st : SystemState}
-    {o : SeLe4n.ObjId × PageTableInstall} (h : o ∈ pageTablesOrphaned named st) :
-    ∃ R, st.getVSpaceRoot? o.2.root = some R ∧ R.tables.contains (o.2.slotFor o.1) = true := by
-  unfold pageTablesOrphaned at h
-  suffices H : ∀ (l : List SeLe4n.ObjId) (acc : List (SeLe4n.ObjId × PageTableInstall)),
-      (∀ o ∈ acc, ∃ R, st.getVSpaceRoot? o.2.root = some R ∧
-        R.tables.contains (o.2.slotFor o.1) = true) →
-      ∀ o ∈ l.foldl (init := acc) (fun acc id =>
-        if acc.any (·.1 == id) then acc
-        else
-          match st.getPageTable? id with
-          | some p =>
-            match p.installedIn with
-            | some inst =>
-              if Architecture.pageTableInstallLive st id then (id, inst) :: acc else acc
-            | none => acc
-          | none => acc),
-        ∃ R, st.getVSpaceRoot? o.2.root = some R ∧
-          R.tables.contains (o.2.slotFor o.1) = true from
-    H named [] (fun _ h => absurd h List.not_mem_nil) o h
-  intro l
-  induction l with
-  | nil => intro acc hAcc o ho; exact hAcc o ho
-  | cons id rest ih =>
-    intro acc hAcc
-    apply ih
-    intro o ho
-    dsimp only at ho
-    split at ho
-    · exact hAcc o ho
-    · split at ho
-      · rename_i p hp
-        split at ho
-        · rename_i inst hinst
-          split at ho
-          · rename_i hLive
-            rcases List.mem_cons.mp ho with rfl | ho
-            · unfold Architecture.pageTableInstallLive at hLive
-              rw [hp] at hLive
-              simp only [hinst, Option.any_eq_true] at hLive
-              exact hLive
-            · exact hAcc o ho
-          · exact hAcc o ho
-        · exact hAcc o ho
-      · exact hAcc o ho
-
 /-- **The pages that stop translating when the orphaned tables leave their
-walks** — every mapping whose walk passes through one, read off its root. -/
+walks** — every mapping whose walk passes through one, read off its root, while
+the root's ASID still names it (`rootAsidLive`, seL4's `findVSpaceForASID` in
+`unmapPageTable`).  The pages are unmapped through that ASID, so a root whose
+ASID pool was deleted gives none: the ASID is no longer its own, and may name
+another root by now. -/
 def orphanedTableMappings (st : SystemState) (orphans : List (SeLe4n.ObjId × PageTableInstall)) :
     List MappedPage :=
   orphans.flatMap fun o =>
     match st.getVSpaceRoot? o.2.root with
-    | some root => Architecture.pageTableMappingsBeneath root o.2
+    | some root =>
+      if Architecture.rootAsidLive st o.2.root root then
+        Architecture.pageTableMappingsBeneath root o.2
+      else []
     | none => []
+
+/-- **The root once an orphaned table, and every table beneath it, has left
+it.**  While the root's ASID binds it (`rootAsidLive`), the tables alone: the
+pages beneath are unmapped through the ASID afterwards (`orphanedTableMappings`,
+`unmapLivePagesState`).  A root its ASID no longer binds (its pool was deleted,
+seL4's `deleteASIDPool`) is reached through no ASID, so its translations and
+epochs beneath the table are erased in it by object, with no TLB write: its
+ASID's entries were retired when the pool was deleted, and no core installs
+the root again (`threadTranslationOperands`).  seL4 leaves those entries in the
+root's memory, where nothing reads them; erasing them keeps every per-address
+fact from outliving its table (`finaliseDestroyedCapabilities_ok_tables`). -/
+def detachedRoot (st : SystemState) (rootId : SeLe4n.ObjId) (root : VSpaceRoot)
+    (inst : PageTableInstall) (table : SeLe4n.ObjId) : VSpaceRoot :=
+  if Architecture.rootAsidLive st rootId root then root.withoutTablesBeneath inst table
+  else root.withoutSubtree inst table
+
+theorem detachedRoot_asid (st : SystemState) (rootId : SeLe4n.ObjId) (root : VSpaceRoot)
+    (inst : PageTableInstall) (table : SeLe4n.ObjId) :
+    (detachedRoot st rootId root inst table).asid = root.asid := by
+  unfold detachedRoot; split <;> rfl
+
+theorem detachedRoot_tables (st : SystemState) (rootId : SeLe4n.ObjId) (root : VSpaceRoot)
+    (inst : PageTableInstall) (table : SeLe4n.ObjId) :
+    (detachedRoot st rootId root inst table).tables = (root.withoutTablesBeneath inst table).tables := by
+  unfold detachedRoot; split <;> rfl
+
+theorem detachedRoot_mappings_sub {st : SystemState} {rootId : SeLe4n.ObjId} {root : VSpaceRoot}
+    {inst : PageTableInstall} {table : SeLe4n.ObjId} (hK : root.mappings.invExtK)
+    {v : SeLe4n.VAddr} {e : SeLe4n.PAddr × PagePermissions}
+    (h : (detachedRoot st rootId root inst table).mappings[v]? = some e) :
+    root.mappings[v]? = some e := by
+  unfold detachedRoot at h; split at h
+  · exact h
+  · exact Architecture.withoutSubtree_mappings_sub hK h
+
+theorem detachedRoot_mappingEpochs_sub {st : SystemState} {rootId : SeLe4n.ObjId}
+    {root : VSpaceRoot} {inst : PageTableInstall} {table : SeLe4n.ObjId}
+    (hK : root.mappingEpochs.invExtK) {v : SeLe4n.VAddr} {n : Nat}
+    (h : (detachedRoot st rootId root inst table).mappingEpochs[v]? = some n) :
+    root.mappingEpochs[v]? = some n := by
+  unfold detachedRoot at h; split at h
+  · exact h
+  · exact Architecture.withoutSubtree_mappingEpochs_sub hK h
+
+theorem detachedRoot_invExtK {st : SystemState} {rootId : SeLe4n.ObjId} {root : VSpaceRoot}
+    {inst : PageTableInstall} {table : SeLe4n.ObjId}
+    (hK : root.mappings.invExtK ∧ root.mappingEpochs.invExtK) :
+    (detachedRoot st rootId root inst table).mappings.invExtK ∧
+      (detachedRoot st rootId root inst table).mappingEpochs.invExtK := by
+  unfold detachedRoot; split
+  · exact hK
+  · exact Architecture.withoutSubtree_invExtK hK
+
+/-- **A root its ASID no longer binds keeps no translation beneath the table
+that left it.** -/
+theorem detachedRoot_mappings_beneath {st : SystemState} {rootId : SeLe4n.ObjId}
+    {root : VSpaceRoot} {inst : PageTableInstall} {table : SeLe4n.ObjId}
+    (hK : root.mappings.invExtK) (hS : Architecture.rootAsidLive st rootId root = false)
+    {v : SeLe4n.VAddr} (hv : Architecture.addressBeneath inst.level inst.index v = true) :
+    (detachedRoot st rootId root inst table).mappings[v]? = none := by
+  unfold detachedRoot; rw [if_neg (by simp [hS])]
+  exact Architecture.withoutSubtree_mappings_beneath hK hv
 
 /-- **Take each orphaned table, and every table beneath it, out of its root** —
 seL4's `unmapPageTable`.  One store per orphan, to the root alone: the tables'
@@ -280,7 +300,7 @@ noncomputable def detachPageTables : List (SeLe4n.ObjId × PageTableInstall) →
     match st.getVSpaceRoot? o.2.root with
     | none => detachPageTables rest st
     | some root =>
-      match storeObject o.2.root (.vspaceRoot (root.withoutTablesBeneath o.2 o.1))
+      match storeObject o.2.root (.vspaceRoot (detachedRoot st o.2.root root o.2 o.1))
           (Architecture.recordPhysicalWrites st (Architecture.detachWrites st root o.2 o.1)) with
       | .error e => .error e
       | .ok ((), st1) => detachPageTables rest st1
@@ -295,7 +315,7 @@ def detachPageTablesState : List (SeLe4n.ObjId × PageTableInstall) → SystemSt
     | none => detachPageTablesState rest st
     | some root =>
       detachPageTablesState rest
-        (storeObjectState o.2.root (.vspaceRoot (root.withoutTablesBeneath o.2 o.1))
+        (storeObjectState o.2.root (.vspaceRoot (detachedRoot st o.2.root root o.2 o.1))
           (Architecture.recordPhysicalWrites st (Architecture.detachWrites st root o.2 o.1)))
 
 theorem detachPageTables_eq_ok_state :
@@ -333,16 +353,31 @@ noncomputable def pageTablesDetached (st : SystemState) (orphans : List (SeLe4n.
 -- §2a  The detach and the unmap pass take the orphaned tables out
 -- ============================================================================
 
+/-- The table detach writes no ASID pool slot. -/
+theorem detachPageTablesState_asidPools :
+    ∀ (os : List (SeLe4n.ObjId × PageTableInstall)) (st : SystemState),
+      (detachPageTablesState os st).asidPools = st.asidPools
+  | [], _ => rfl
+  | o :: rest, st => by
+    unfold detachPageTablesState
+    split
+    · exact detachPageTablesState_asidPools rest st
+    · exact (detachPageTablesState_asidPools rest _).trans rfl
+
 /-- **The detach keeps the state well formed and only shrinks roots, and every
 table slot an orphan's root keeps afterwards is outside what that orphan
-covered** — its own slot and every deeper one beneath it. -/
+covered** — its own slot and every deeper one beneath it — **and a root its
+ASID does not bind keeps no translation beneath an orphan of it**
+(`detachedRoot`). -/
 theorem detachPageTablesState_wellFormed :
     ∀ (os : List (SeLe4n.ObjId × PageTableInstall)) (st : SystemState), teardownWellFormed st →
       teardownWellFormed (detachPageTablesState os st) ∧
         vspaceRootsShrink st (detachPageTablesState os st) ∧
         ∀ o ∈ os, ∀ R : VSpaceRoot,
           (detachPageTablesState os st).objects[o.2.root]? = some (.vspaceRoot R) →
-          ∀ s ∈ R.tables, s ≠ o.2.slotFor o.1 ∧ o.2.coversSlot s = false
+          (∀ s ∈ R.tables, s ≠ o.2.slotFor o.1 ∧ o.2.coversSlot s = false) ∧
+          (Architecture.rootAsidLive st o.2.root R = false → ∀ v,
+            Architecture.addressBeneath o.2.level o.2.index v = true → R.mappings[v]? = none)
   | [], st, hW => ⟨hW, vspaceRootsShrink.refl st, fun _ h => by cases h⟩
   | o :: rest, st, hW => by
     unfold detachPageTablesState
@@ -357,7 +392,7 @@ theorem detachPageTablesState_wellFormed :
       · exact hD2 o' ho' R hR
     | some root =>
       have hObj := (SystemState.getVSpaceRoot?_eq_some_iff st _ root).mp hG
-      let root' := root.withoutTablesBeneath o.2 o.1
+      let root' := detachedRoot st o.2.root root o.2 o.1
       let sR := Architecture.recordPhysicalWrites st (Architecture.detachWrites st root o.2 o.1)
       let sS := storeObjectState o.2.root (.vspaceRoot root') sR
       have hWR : teardownWellFormed sR := teardownWellFormed_of_tables_eq rfl rfl hW
@@ -368,28 +403,45 @@ theorem detachPageTablesState_wellFormed :
       have hTab : ∀ s ∈ root'.tables, s ∈ root.tables ∧
           s ≠ o.2.slotFor o.1 ∧ o.2.coversSlot s = false := by
         intro s hs
-        simp only [root', VSpaceRoot.withoutTablesBeneath, List.mem_filter, Bool.and_eq_true,
-          Bool.not_eq_true', beq_eq_false_iff_ne] at hs
+        simp only [root', detachedRoot_tables, VSpaceRoot.withoutTablesBeneath, List.mem_filter,
+          Bool.and_eq_true, Bool.not_eq_true', beq_eq_false_iff_ne] at hs
         exact ⟨hs.1, hs.2.1, hs.2.2⟩
+      have hSub : ∀ (v : SeLe4n.VAddr) (e : SeLe4n.PAddr × PagePermissions),
+          root'.mappings[v]? = some e → root.mappings[v]? = some e :=
+        fun _ _ h => detachedRoot_mappings_sub hK.1 h
+      have hEp : ∀ (v : SeLe4n.VAddr) (n : Nat),
+          root'.mappingEpochs[v]? = some n → root.mappingEpochs[v]? = some n :=
+        fun _ _ h => detachedRoot_mappingEpochs_sub hK.2 h
       have hB := Architecture.storeObject_shrunkRoot_preserves_vspaceInvariantBundle
-        sR sS o.2.root root root' hWR.2 hWR.1 hObjR rfl (fun _ _ hm => hm) hK
-        (fun _ => ⟨fun _ _ he => he, fun s hs => (hTab s hs).1⟩) hStore
+        sR sS o.2.root root root' hWR.2 hWR.1 hObjR (detachedRoot_asid _ _ _ _ _) hSub
+        (detachedRoot_invExtK hK) (fun _ => ⟨hEp, fun s hs => (hTab s hs).1⟩) hStore
       have hWStored : teardownWellFormed sS :=
         ⟨storeObject_preserves_objects_invExt sR sS _ _ hWR.1 hStore, hB⟩
       have hS1 : vspaceRootsShrink st sS :=
-        (vspaceRootsShrink_of_tables_eq (st := st) (st' := sR) rfl).trans
-          (vspaceRootsShrink_of_store hWR.1 hObjR hStore rfl (fun _ _ hm => hm)
-            (fun _ _ he => he) (fun s hs => (hTab s hs).1))
+        (vspaceRootsShrink_of_pools_eq (st := st) (st' := sR) rfl rfl).trans
+          (vspaceRootsShrink_of_store hWR.1 hObjR hStore (detachedRoot_asid _ _ _ _ _) hSub
+            hEp (fun s hs => (hTab s hs).1))
       have hObjS : sS.objects[o.2.root]? = some (.vspaceRoot root') :=
         storeObject_objects_eq sR sS _ _ hWR.1 hStore
+      have hPoolsS : sS.asidPools = st.asidPools := by rw [storeObject_asidPools hStore]; rfl
       obtain ⟨hW2, hS2, hD2⟩ := detachPageTablesState_wellFormed rest sS hWStored
       refine ⟨hW2, hS1.trans hS2, fun o' ho' R hR => ?_⟩
       rcases List.mem_cons.mp ho' with rfl | ho'
-      · obtain ⟨R1, h1, -, -, -, hT1⟩ := hS2 _ R hR
+      · obtain ⟨R1, h1, hA1, hM1, -, hT1, -⟩ := hS2 _ R hR
         rw [hObjS] at h1
         cases h1
-        exact fun s hs => (hTab s (hT1 s hs)).2
-      · exact hD2 o' ho' R hR
+        refine ⟨fun s hs => (hTab s (hT1 s hs)).2, fun hS v hv => ?_⟩
+        have hS0 : Architecture.rootAsidLive st o'.2.root root = false := by
+          unfold Architecture.rootAsidLive at hS ⊢
+          rw [hA1, detachedRoot_asid] at hS; exact hS
+        cases hm : R.mappings[v]? with
+        | none => rfl
+        | some e =>
+          have := hM1 v e hm
+          rw [detachedRoot_mappings_beneath hK.1 hS0 hv] at this
+          cases this
+      · obtain ⟨hTd, hMd⟩ := hD2 o' ho' R hR
+        exact ⟨hTd, fun hS => hMd (by rw [Architecture.rootAsidLive_congr hPoolsS]; exact hS)⟩
 
 /-- **Every mapping beneath an install is listed** by `pageTableMappingsBeneath`:
 the pages the teardown unmaps when it takes the table out. -/
@@ -441,9 +493,7 @@ orphan, no orphan's slot is in its root and nothing translates through it — th
 result the finalisation decided afterwards, and refused on, before `v0.36.110`. -/
 theorem pageTablesDetached_of_teardown (ec : Concurrency.CoreId) (st : SystemState)
     (hW : teardownWellFormed st) (orphans : List (SeLe4n.ObjId × PageTableInstall))
-    (pages : List MappedPage)
-    (hLiveO : ∀ o ∈ orphans, ∃ R, st.getVSpaceRoot? o.2.root = some R ∧
-      R.tables.contains (o.2.slotFor o.1) = true) :
+    (pages : List MappedPage) :
     pageTablesDetached
       (unmapLivePagesState ec (pages ++ orphanedTableMappings st orphans)
         (detachPageTablesState orphans st)) orphans = true := by
@@ -459,8 +509,9 @@ theorem pageTablesDetached_of_teardown (ec : Concurrency.CoreId) (st : SystemSta
   | some Rf =>
     simp only
     have hObjF := (SystemState.getVSpaceRoot?_eq_some_iff _ _ Rf).mp hG
-    obtain ⟨R1, h1, -, -, -, hT1⟩ := hSF _ Rf hObjF
-    have hKeep := hD1 o ho R1 h1
+    obtain ⟨R1, h1, hAF, hMF, -, hT1, -⟩ := hSF _ Rf hObjF
+    have hKeep := (hD1 o ho R1 h1).1
+    have hDead1 := (hD1 o ho R1 h1).2
     have hExtF : Rf.mappings.invExt := (hWF.2.2.2.2.2.2.2.2 _ Rf hObjF).1.1
     simp only [Bool.and_eq_true, Bool.not_eq_true']
     refine ⟨?_, ?_⟩
@@ -476,27 +527,43 @@ theorem pageTablesDetached_of_teardown (ec : Concurrency.CoreId) (st : SystemSta
         · rfl
         · exfalso
           obtain ⟨v, e, hGet, hIdx⟩ := pageTableInUse_mapping Rf o.2 hExtF hf
-          obtain ⟨R0, h0, hA0, hM0, -, -⟩ := (hS1.trans hSF) _ Rf hObjF
+          obtain ⟨R0, h0, hA0, hM0, -, -, -⟩ := (hS1.trans hSF) _ Rf hObjF
           have hGet0 : R0.mappings.get? v = some e := hM0 v e hGet
           have hK0 : R0.mappings.invExt := (hW.2.2.2.2.2.2.2.2 _ R0 h0).1.1
+          -- the pools are the pre-state's through the detach and the unmap
+          have hPoolsF : (unmapLivePagesState ec (pages ++ orphanedTableMappings st orphans)
+              (detachPageTablesState orphans st)).asidPools = st.asidPools :=
+            (unmapLivePagesState_asidPools ec _ _).trans (detachPageTablesState_asidPools _ _)
+          cases hRL0 : Architecture.rootAsidLive st o.2.root R0 with
+          | false =>
+            -- a root its ASID does not bind lost every translation beneath
+            have hS1' : Architecture.rootAsidLive st o.2.root R1 = false := by
+              unfold Architecture.rootAsidLive at hRL0 ⊢
+              obtain ⟨R0', h0', hA0', -, -, -, -⟩ := hS1 _ R1 h1
+              rw [h0] at h0'; cases h0'
+              rw [hA0']; exact hRL0
+            have hGet1 := hMF v e hGet
+            rw [hDead1 hS1' v hIdx] at hGet1
+            cases hGet1
+          | true =>
+          have hB0 : st.asidLookup R0.asid = some o.2.root :=
+            Architecture.asidLookup_of_rootAsidLive hRL0
           have hMem : ({ asid := R0.asid, vaddr := v, paddr := e.1 } : MappedPage) ∈
               pages ++ orphanedTableMappings st orphans := by
             refine List.mem_append_right _ ?_
             unfold orphanedTableMappings
             refine List.mem_flatMap.mpr ⟨o, ho, ?_⟩
             rw [(SystemState.getVSpaceRoot?_eq_some_iff st _ R0).mpr h0]
+            dsimp only
+            rw [if_pos hRL0]
             exact mem_pageTableMappingsBeneath R0 o.2 hK0 v e hGet0 hIdx
           have hDead := hCF _ hMem
           have hLive : mappedPageLive (unmapLivePagesState ec (pages ++ orphanedTableMappings st orphans)
               (detachPageTablesState orphans st))
               { asid := R0.asid, vaddr := v, paddr := e.1 } = true := by
-            have hV0 : R0.asid ≠ SeLe4n.ASID.invalid := by
-              obtain ⟨R, hR, hc⟩ := hLiveO o ho
-              rw [(SystemState.getVSpaceRoot?_eq_some_iff st _ R0).mpr h0] at hR
-              cases hR
-              exact hW.2.2.2.1.assigned_of_table h0 (List.contains_iff_mem.mp hc)
             unfold mappedPageLive
-            rw [← hA0, resolveAsidRoot_of_root hWF hObjF (by rw [hA0]; exact hV0)]
+            rw [← hA0, resolveAsidRoot_of_root hWF hObjF
+              (by rw [SystemState.asidLookup_congr hPoolsF, hA0]; exact hB0)]
             have hL : Rf.lookup v = some e := hGet
             simp [hL]
           rw [hDead] at hLive; cases hLive
@@ -522,7 +589,7 @@ theorem detachPageTables_ok_frame :
       | some root =>
         rw [hR] at h
         simp only at h
-        cases hS : storeObject o.2.root (.vspaceRoot (root.withoutTablesBeneath o.2 o.1))
+        cases hS : storeObject o.2.root (.vspaceRoot (detachedRoot st o.2.root root o.2 o.1))
             (Architecture.recordPhysicalWrites st (Architecture.detachWrites st root o.2 o.1)) with
         | error e => rw [hS] at h; cases h
         | ok pr =>
@@ -555,7 +622,7 @@ theorem detachPageTables_ok_scheduler_machine :
       | some root =>
         rw [hR] at h
         simp only at h
-        cases hS : storeObject o.2.root (.vspaceRoot (root.withoutTablesBeneath o.2 o.1))
+        cases hS : storeObject o.2.root (.vspaceRoot (detachedRoot st o.2.root root o.2 o.1))
             (Architecture.recordPhysicalWrites st (Architecture.detachWrites st root o.2 o.1)) with
         | error e => rw [hS] at h; cases h
         | ok pr =>
@@ -622,17 +689,6 @@ theorem finaliseDestroyedCapabilities_ok_frame (ec : Concurrency.CoreId) (named 
   obtain ⟨hI2, hW2, hS2⟩ := unmapLivePages_ok_frame ec _ st1 st' hI1 hF
   exact ⟨hI2, hW1.trans hW2, hS2.trans hS1⟩
 
-/-- The table detach writes no ASID pool slot. -/
-theorem detachPageTablesState_asidPools :
-    ∀ (os : List (SeLe4n.ObjId × PageTableInstall)) (st : SystemState),
-      (detachPageTablesState os st).asidPools = st.asidPools
-  | [], _ => rfl
-  | o :: rest, st => by
-    unfold detachPageTablesState
-    split
-    · exact detachPageTablesState_asidPools rest st
-    · exact (detachPageTablesState_asidPools rest _).trans rfl
-
 /-- **The page teardown writes no ASID pool slot.** -/
 theorem finaliseDestroyedCapabilities_asidPools (ec : Concurrency.CoreId) (named : List SeLe4n.ObjId)
     (pages : List MappedPage) {st st' : SystemState}
@@ -671,7 +727,6 @@ theorem finaliseDestroyedCapabilities_ok_tables (ec : Concurrency.CoreId) (named
   simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at h
   subst h
   have hC := pageTablesDetached_of_teardown ec st hW (pageTablesOrphaned named st) pages
-    (fun _ ho => mem_pageTablesOrphaned_live ho)
   intro o ho root hR
   have := List.all_eq_true.mp hC o ho
   unfold finaliseDestroyedCapabilitiesState at hR
@@ -1622,9 +1677,13 @@ detached root over its writes (`detachTableAt_eq`). -/
   match st.getVSpaceRoot? rootId with
   | some root =>
     let fuel := root.tables.length
+    -- the binding is read before the first write, so no write holds `st`
+    let live := Architecture.rootAsidLive st rootId root
     let st1 := recordDetachSlotStore st root dl di table
     let st2 := recordRemovedZeroPages dl di table st1 root.tables
-    let st3 := st2.recordPhysicalWrite (.invalidateAsid root.asid)
+    let st3 := if live then
+        st2.recordPhysicalWrite (.invalidateAsid root.asid)
+      else st2
     handRootSpareCells (st3.storeVSpaceRootWith rootId (rootWithoutTablesBeneathCell dl di table))
       rootId fuel
   | none => st
@@ -1649,7 +1708,9 @@ theorem detachTableAt_eq (inst : PageTableInstall) (table : SeLe4n.ObjId) (st : 
   rw [recordDetachSlotStore_eq, recordRemovedZeroPages_eq, rootWithoutTablesBeneathCell_eq]
   unfold Architecture.detachWrites
   rw [Architecture.recordPhysicalWrites_append, Architecture.recordPhysicalWrites_append]
-  rfl
+  split
+  · rfl
+  · rw [Architecture.recordPhysicalWrites_nil]; rfl
 
 /-- A root none of whose mappings has its level-`inst.level` index at
 `inst.index` (`mappingsIndexedFrom`) has none beneath the install. -/
@@ -1674,9 +1735,9 @@ theorem pageTableMappingsBeneath_nil (root : VSpaceRoot) (inst : PageTableInstal
       exact ih h.2 acc
 
 /-- **The finalisation of a deleted page-table capability, as compiled**: when
-the table is installed, its root still holds the slot, and no mapping lies
-beneath it, the table and every table beneath it leave the root in place
-(`detachTableAt`); there is then nothing to unmap.  Any other case takes the
+the table is installed, its root still holds the slot, no mapping lies beneath
+it and the root's ASID binds it, the table and every table beneath it leave
+the root in place (`detachTableAt`); there is then nothing to unmap.  Any other case takes the
 specification.  Equal to it (`finaliseInstalledTableCells_eq`). -/
 def finaliseInstalledTableCells (executingCore : Concurrency.CoreId) (tableId : SeLe4n.ObjId)
     (st : SystemState) : SystemState :=
@@ -1686,7 +1747,8 @@ def finaliseInstalledTableCells (executingCore : Concurrency.CoreId) (tableId : 
       match st.getVSpaceRoot? p.installRoot with
       | some root =>
         if VSpaceRoot.slotHeldIn p.installLevel p.installIndex tableId root.tables &&
-            !Architecture.mappingsIndexedFrom root.mappings.slots p.installLevel p.installIndex 0 then
+            !Architecture.mappingsIndexedFrom root.mappings.slots p.installLevel p.installIndex 0 &&
+            Architecture.rootAsidLive st p.installRoot root then
           detachTableAt p.installRoot p.installLevel p.installIndex tableId st
         else finaliseDestroyedCapabilitiesState executingCore [tableId] [] st
       | none => finaliseDestroyedCapabilitiesState executingCore [tableId] [] st
@@ -1712,7 +1774,7 @@ theorem finaliseInstalledTableCells_eq (ec : Concurrency.CoreId) (tableId : SeLe
         split
         · next hC =>
           simp only [Bool.and_eq_true, Bool.not_eq_true'] at hC
-          obtain ⟨hHeld, hMap⟩ := hC
+          obtain ⟨⟨hHeld, hMap⟩, hRL⟩ := hC
           let inst : PageTableInstall := ⟨p.installRoot, p.installLevel, p.installIndex⟩
           have hIn : p.installedIn = some inst := by
             simp [PageTableObject.installedIn, hI, inst]
@@ -1729,7 +1791,9 @@ theorem finaliseInstalledTableCells_eq (ec : Concurrency.CoreId) (tableId : SeLe
             List.append_nil, detachPageTablesState]
           rw [show st.getVSpaceRoot? inst.root = some root from hR]
           dsimp only
-          rw [pageTableMappingsBeneath_nil root inst hMap]
+          rw [pageTableMappingsBeneath_nil root inst hMap, ite_self]
+          unfold detachedRoot
+          rw [if_pos (show Architecture.rootAsidLive st inst.root root = true from hRL)]
           exact detachTableAt_eq inst tableId st root hR
         · rfl
 
@@ -1877,13 +1941,16 @@ theorem cspaceDeleteSlotFinalising_of_slotHolder {ec : Concurrency.CoreId} {cnod
 -- §4  The finalising revocation
 -- ============================================================================
 
-/-- A step that keeps every address-space root it leaves shrinks the roots. -/
+/-- A step that keeps every address-space root it leaves, and the pool table,
+shrinks the roots. -/
 theorem vspaceRootsShrink_of_roots {st st' : SystemState}
     (h : ∀ (oid : SeLe4n.ObjId) (r : VSpaceRoot),
       st'.objects[oid]? = some (KernelObject.vspaceRoot r) →
-        st.objects[oid]? = some (KernelObject.vspaceRoot r)) :
+        st.objects[oid]? = some (KernelObject.vspaceRoot r))
+    (hA : st'.asidPools = st.asidPools) :
     vspaceRootsShrink st st' :=
-  fun oid r' h' => ⟨r', h oid r' h', rfl, fun _ _ hm => hm, fun _ _ he => he, fun _ hs => hs⟩
+  fun oid r' h' => ⟨r', h oid r' h', rfl, fun _ _ hm => hm, fun _ _ he => he, fun _ hs => hs,
+    fun hb => by rwa [SystemState.asidLookup_congr hA] at hb⟩
 
 /-- **The core delete keeps every address-space root**: it writes a CNode where
 a CNode stands. -/
@@ -1891,7 +1958,7 @@ theorem cspaceDeleteSlotCore_shrinks {addr : CSpaceAddr} {st st' : SystemState}
     (hObjInv : st.objects.invExt) (hC : cspaceDeleteSlotCore addr st = .ok ((), st')) :
     vspaceRootsShrink st st' := by
   obtain ⟨o, hO, hH, hS⟩ := cspaceDeleteSlotCore_ok hC
-  refine vspaceRootsShrink_of_roots (fun oid r hR => ?_)
+  refine vspaceRootsShrink_of_roots (fun oid r hR => ?_) (storeObject_asidPools hS)
   by_cases hK : oid = addr.cnode
   · subst hK
     rw [storeObject_objects_eq st _ _ _ hObjInv hS] at hR
@@ -1907,7 +1974,8 @@ theorem cspaceDeleteSlot_shrinks {addr : CSpaceAddr} {st st' : SystemState}
   have hWC := cspaceDeleteSlotCore_preserves_teardownWellFormed hW hC
   have hR := (spliceDeletedCdtNode_reach stC addr).agree hWC.1
   exact (cspaceDeleteSlotCore_shrinks hW.1 hC).trans
-    (vspaceRootsShrink_of_roots (fun oid r h => (vspaceRoot_iff_of_agree hR oid r).1 h))
+    (vspaceRootsShrink_of_roots (fun oid r h => (vspaceRoot_iff_of_agree hR oid r).1 h)
+      (SystemState.cdtSplice_asidPools _ _))
 
 /-- **The finalisation only shrinks roots**: the table detach, then the unmap
 pass. -/

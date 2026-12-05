@@ -2406,7 +2406,8 @@ private theorem finaliseThenRetire_preserves_projection (ctx : LabelingContext)
     (fun h0 w hw => hU h0 w (by unfold untypedRecordsChild at hw ⊢; rw [hUt] at hw; exact hw))
     (fun h0 y hy => hK h0 y (by unfold untypedRecordsChild at hy ⊢; rw [hUt] at hy; exact hy))
     (idPoolsLabelled_of_idPools_eq hLabelled hF.ghosts.pools)
-    (fun h0 => (hRP h0).of_root_back (fun r hr => (hF.write.roots_iff _ r).1 hr)),
+    (fun h0 => (hRP h0).of_root_back (fun r hr => (hF.write.roots_iff _ r).1 hr)
+      (.of_pools_eq hF.ghosts.asidPools)),
     finaliseFinalObject_preserves_projection ctx observer target h hLc hx hW hBd hTF hSF hRF hFlow
       hValid hIdx hSet hBlockingChainHigh]
 
@@ -2524,7 +2525,7 @@ theorem retireFinalisedObject_preserves_projection (ctx : LabelingContext)
     (fun h0 y hy => hK h0 y (by unfold untypedRecordsChild at hy ⊢; rw [hUt] at hy; exact hy))
     (idPoolsLabelled_of_idPools_eq hLabelled hFr.ghosts.pools)
     (fun h0 => (hRP h0).of_root_back
-      (fun r hr => hBk hr (fun _ e => by cases e)))).trans hP0
+      (fun r hr => hBk hr (fun _ e => by cases e)) (.of_pools_eq hFr.ghosts.asidPools))).trans hP0
 
 -- ============================================================================
 -- §  The activation at entry exit

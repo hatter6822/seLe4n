@@ -211,9 +211,8 @@ theorem pageTableUnmap_machine_eq {tableId : SeLe4n.ObjId} {st st' : SystemState
           | ok p =>
             obtain ⟨⟨⟩, st1⟩ := p
             rw [hS1] at hStep
-            rw [storeObject_machine_eq _ _ _ _ hStep, Architecture.performDetachWrites,
-              Architecture.tlbInvalidateAsidBroadcast_machine,
-              Architecture.recordPhysicalWrites_machine, storeObject_machine_eq _ _ _ _ hS1]
+            rw [storeObject_machine_eq _ _ _ _ hStep, Architecture.performDetachWrites_machine,
+              storeObject_machine_eq _ _ _ _ hS1]
         · exact storeObject_machine_eq _ _ _ _ hStep
 
 theorem revokeServiceByRecordedRegistration_machine_eq {epId : SeLe4n.ObjId} {st st' : SystemState}

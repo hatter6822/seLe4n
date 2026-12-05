@@ -705,7 +705,7 @@ UC3), closed by `capacity_kept` from the writes' capacity lemmas. -/
 theorem ghostsKept {a b : SystemState} (h : onlyObjectsSchedulerDiffer b a)
     (hC : a.objects.capacity ≤ b.objects.capacity := by capacity_kept) :
     SystemState.ghostsKept b a :=
-  ⟨by rw [h], by rw [h], by rw [h], hC, by rw [h]⟩
+  ⟨by rw [h], by rw [h], by rw [h], hC, by rw [h], by rw [h]⟩
 
 /-- Every table but the object store is `st`'s, so the kernel-level table
 invariant needs only the object store's. -/

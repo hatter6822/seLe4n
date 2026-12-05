@@ -42,6 +42,45 @@ def carvedAt (st : SystemState) (oid : SeLe4n.ObjId) : Prop :=
     (∃ r, st.objects[oid]? = some (KernelObject.vspaceRoot r)) ∨
     (∃ p, st.objects[oid]? = some (KernelObject.pageTable p))
 
+/-- WS-SX SX53.2 part 7: **the ASID a root's delete releases**, seL4's
+`deleteASID` check: the root's ASID when its entry still names the root
+(`asidHolds`), and `ASID.invalid`, which names no entry and owes no
+invalidation, otherwise.  A root whose pool was deleted keeps its ASID while
+the entry is gone or names another root (the pool's slot made again and the
+ASID assigned again), so its delete leaves that binding as it is and posts no
+invalidation for it. -/
+@[inline] def releasedAsid (st : SystemState) (id : SeLe4n.ObjId) (root : VSpaceRoot) :
+    SeLe4n.ASID :=
+  if st.asidHolds root.asid id then root.asid else SeLe4n.ASID.invalid
+
+theorem releasedAsid_of_holds {st : SystemState} {id : SeLe4n.ObjId} {root : VSpaceRoot}
+    (h : st.asidHolds root.asid id = true) : releasedAsid st id root = root.asid := by
+  simp [releasedAsid, h]
+
+/-- The released ASID is the root's own or `ASID.invalid`. -/
+theorem releasedAsid_cases (st : SystemState) (id : SeLe4n.ObjId) (root : VSpaceRoot) :
+    releasedAsid st id root = root.asid ∨ releasedAsid st id root = SeLe4n.ASID.invalid := by
+  unfold releasedAsid; split <;> simp
+
+/-- A released ASID other than `ASID.invalid` is bound to the root. -/
+theorem asidLookup_of_releasedAsid {st : SystemState} {id : SeLe4n.ObjId} {root : VSpaceRoot}
+    (h : releasedAsid st id root ≠ SeLe4n.ASID.invalid) :
+    st.asidLookup (releasedAsid st id root) = some id := by
+  unfold releasedAsid at h ⊢
+  by_cases hH : st.asidHolds root.asid id = true
+  · rw [if_pos hH]; exact SystemState.asidLookup_of_asidHolds hH
+  · rw [if_neg hH] at h; exact absurd rfl h
+
+/-- **A root bound by its own ASID releases it.** -/
+theorem releasedAsid_of_lookup {st : SystemState} {id : SeLe4n.ObjId} {root : VSpaceRoot}
+    (h : st.asidLookup root.asid = some id) : releasedAsid st id root = root.asid :=
+  releasedAsid_of_holds (SystemState.asidHolds_of_asidLookup h)
+
+/-- Two states with one pool table release alike. -/
+theorem releasedAsid_congr {st st' : SystemState} (h : st'.asidPools = st.asidPools)
+    (id : SeLe4n.ObjId) (root : VSpaceRoot) : releasedAsid st' id root = releasedAsid st id root := by
+  unfold releasedAsid SystemState.asidHolds; rw [h]
+
 /-- **Erase a carved object — a frame, an untyped, a VSpace root or a page table
 — from the object store**, with its index row, its index-set entry and its
 object-type metadata.  A no-op at a key holding anything else, so no other kind
@@ -64,7 +103,7 @@ noncomputable def retireCarvedObject (st : SystemState) (id : SeLe4n.ObjId) : Sy
         idPools := returnObjId st.idPools id
         asidPools :=
           match st.getVSpaceRoot? id with
-          | some root => st.asidPools.unbind root.asid
+          | some root => st.asidPools.unbind (releasedAsid st id root)
           | none => st.asidPools
         -- WS-BP BP7.2: a released ASID's translations are invalidated before
         -- the next carve can hand it to a new address space.  A root that
@@ -75,14 +114,14 @@ noncomputable def retireCarvedObject (st : SystemState) (id : SeLe4n.ObjId) : Sy
         physicalWrites :=
           match st.getVSpaceRoot? id with
           | some root =>
-            if root.asid = SeLe4n.ASID.invalid then st.physicalWrites
+            if releasedAsid st id root = SeLe4n.ASID.invalid then st.physicalWrites
             else st.physicalWrites.pushAfter st.physicalWritesDrained
-              (SeLe4n.Kernel.Architecture.PhysicalWrite.invalidateAsid root.asid)
+              (SeLe4n.Kernel.Architecture.PhysicalWrite.invalidateAsid (releasedAsid st id root))
           | none => st.physicalWrites
         physicalWritesDrained :=
           match st.getVSpaceRoot? id with
           | some root =>
-            if root.asid = SeLe4n.ASID.invalid then st.physicalWritesDrained else false
+            if releasedAsid st id root = SeLe4n.ASID.invalid then st.physicalWritesDrained else false
           | none => st.physicalWritesDrained }
   else st
 
@@ -212,7 +251,9 @@ def retireCarvedObjectImpl (st : SystemState) (id : SeLe4n.ObjId) : SystemState 
   | some .vspaceRoot =>
     match st.getVSpaceRoot? id with
     | some root =>
-      withAsidReleased (withObjectErased st id) root.asid
+      -- the released ASID is read before the erase, so the erase holds no `st`
+      let a := releasedAsid st id root
+      withAsidReleased (withObjectErased st id) a
     | none => st
   | _ => st
 
@@ -226,11 +267,12 @@ private theorem retireCarvedObject_of_nonRoot {st : SystemState} {id : SeLe4n.Ob
 
 private theorem retireCarvedObject_of_root {st : SystemState} {id : SeLe4n.ObjId}
     {r : VSpaceRoot} (hR : st.getVSpaceRoot? id = some r) :
-    retireCarvedObject st id = withAsidReleased (withObjectErased st id) r.asid := by
+    retireCarvedObject st id = withAsidReleased (withObjectErased st id) (releasedAsid st id r) := by
   unfold retireCarvedObject
   simp only [hR, Option.isSome_some, Bool.or_true, Bool.true_or, if_true]
+  generalize releasedAsid st id r = a
   cases st
-  by_cases hA : r.asid = SeLe4n.ASID.invalid
+  by_cases hA : a = SeLe4n.ASID.invalid
   · simp only [withAsidReleased, withAsidUnbound, SystemState.recordPhysicalWrite,
       withObjectErased, hA, if_true]
   · simp only [withAsidReleased, withAsidUnbound, SystemState.recordPhysicalWrite,

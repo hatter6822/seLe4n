@@ -2232,7 +2232,7 @@ theorem trans {a b d : SystemState} (h₂ : releaseOnlyWrite d b) (h₁ : releas
 
 /-- WS-UC UC2: a release-only write moves no bookkeeping ghost. -/
 theorem ghostsKept {st' st : SystemState} (h : releaseOnlyWrite st' st) : ghostsKept st' st :=
-  ⟨by rw [h.1], by rw [h.1], by rw [h.1], h.objectsCapacity, by rw [h.1]⟩
+  ⟨by rw [h.1], by rw [h.1], by rw [h.1], h.objectsCapacity, by rw [h.1], by rw [h.1]⟩
 
 /-- WS-ZA ZA6.4: a release-only write leaves every core's run queue, current
 thread and domain state. -/

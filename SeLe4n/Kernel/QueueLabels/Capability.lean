@@ -237,7 +237,7 @@ theorem QueueLabelsNtfnGrowFrame.bindNotification {st st' : SystemState} {nid : 
   ⟨.of_coreFrame (RecordsCoreFrame.bindNotification hInv h),
     fun _ hG H => notificationLabelsAgree.bindNotification hInv hG h H,
     EndpointQueueLabelsKept.bindNotification hInv h,
-    (RecordsCoreFrame.bindNotification hInv h).invExt, .of_eq (RecordsCoreFrame.bindNotification hInv h).asid⟩
+    (RecordsCoreFrame.bindNotification hInv h).invExt, .of_pools_eq (RecordsCoreFrame.bindNotification hInv h).asid⟩
 
 /-- A bind arm that succeeds runs its bind on the state it was handed. -/
 theorem tcbBindNotificationArm_ok_bind {bind : SeLe4n.ObjId → SeLe4n.ThreadId → Kernel Unit}
@@ -294,18 +294,18 @@ theorem of_tcb_back {st st' : SystemState}
     (h : ∀ (k : SeLe4n.ObjId) (t : TCB), st'.objects[k]? = some (.tcb t) →
       st.objects[k]? = some (.tcb t)) (hN : NtfnLabelsKept st st')
     (hQ : EndpointQueueLabelsKept st st') (hI : st'.objects.invExt)
-    (hA : AsidBindingsSub st st' := by asid_bindings_kept) : QueueLabelsFrame st st' :=
+    (hA : SystemState.asidBindingsSub st st' := by asid_bindings_kept) : QueueLabelsFrame st st' :=
   ⟨.of_tcb_back h, hN, hQ, hI, hA⟩
 
 theorem of_vspaceRootOnlyWrite {st st' : SystemState} (h : vspaceRootOnlyWrite st st')
     (hI : st'.objects.invExt) (hA : st'.asidPools = st.asidPools := by asid_pools_kept) :
     QueueLabelsFrame st st' :=
-  ⟨.of_vspaceRootOnlyWrite h, .of_vspaceRootOnlyWrite h, .of_vspaceRootOnlyWrite h, hI, .of_eq hA⟩
+  ⟨.of_vspaceRootOnlyWrite h, .of_vspaceRootOnlyWrite h, .of_vspaceRootOnlyWrite h, hI, .of_pools_eq hA⟩
 
 theorem of_objects_eq {st st' : SystemState} (hInv : st.objects.invExt)
     (h : st'.objects = st.objects) (hA : st'.asidPools = st.asidPools := by asid_pools_kept) :
     QueueLabelsFrame st st' :=
-  ⟨.of_objects_eq h, .of_objects_eq h, .of_objects_eq h, h ▸ hInv, .of_eq hA⟩
+  ⟨.of_objects_eq h, .of_objects_eq h, .of_objects_eq h, h ▸ hInv, .of_pools_eq hA⟩
 
 /-- WS-SX SX53.2 part 6: **the MakePool**: the pool capability's insert, its
 derivation edge and the untyped capability's free-index write, a records frame,
@@ -455,12 +455,8 @@ theorem pageTableUnmap {tableId : SeLe4n.ObjId} {st st' : SystemState} (hInv : s
             have F2 : ∀ (r : VSpaceRoot) (i : PageTableInstall),
                 QueueLabelsFrame st1 (Architecture.performDetachWrites st1 r i tableId) :=
               fun _ _ => of_objects_eq F1.invExt (by
-                rw [Architecture.performDetachWrites,
-                  Architecture.tlbInvalidateAsidBroadcast_objects,
-                  Architecture.recordPhysicalWrites_objects]) (by
-                rw [Architecture.performDetachWrites,
-                  Architecture.tlbInvalidateAsidBroadcast_asidPools,
-                  Architecture.recordPhysicalWrites_asidPools])
+                rw [Architecture.performDetachWrites_objects]) (by
+                rw [Architecture.performDetachWrites_asidPools])
             exact (F1.andThen fun _ => F2 _ _).andThen fun hI =>
               storeObject_other hI h (fun _ e => by cases e)
         · exact Ft h

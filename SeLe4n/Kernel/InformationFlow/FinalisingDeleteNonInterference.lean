@@ -53,10 +53,9 @@ theorem resolveAsidRoot_back_of_shrink {st s : SystemState} (hW : teardownWellFo
     (hS : vspaceRootsShrink st s) {asid : SeLe4n.ASID} {rid : SeLe4n.ObjId} {r' : VSpaceRoot}
     (h : Architecture.resolveAsidRoot s asid = some (rid, r')) :
     ∃ r, Architecture.resolveAsidRoot st asid = some (rid, r) := by
-  obtain ⟨-, hObj', hAsid'⟩ := Architecture.resolveAsidRoot_some_implies_obj s asid rid r' h
-  obtain ⟨r, hObj, hAsid, -⟩ := hS rid r' hObj'
-  have hR0 := resolveAsidRoot_of_root hW hObj
-    (by rw [← hAsid, hAsid']; exact Architecture.resolveAsidRoot_some_ne_invalid h)
+  obtain ⟨hL', hObj', hAsid'⟩ := Architecture.resolveAsidRoot_some_implies_obj s asid rid r' h
+  obtain ⟨r, hObj, hAsid, -, -, -, hBk⟩ := hS rid r' hObj'
+  have hR0 := resolveAsidRoot_of_root hW hObj (hBk (by rw [hAsid']; exact hL'))
   rw [← hAsid, hAsid'] at hR0
   exact ⟨r, hR0⟩
 
@@ -100,12 +99,12 @@ theorem detachPageTablesState_preserves_projection :
     · next root _ =>
       have hS := storeObject_preserves_projection ctx observer
         (Architecture.recordPhysicalWrites st (Architecture.detachWrites st root o.2 o.1)) _
-        o.2.root (.vspaceRoot (root.withoutTablesBeneath o.2 o.1)) (hO o List.mem_cons_self)
+        o.2.root (.vspaceRoot (detachedRoot st o.2.root root o.2 o.1)) (hO o List.mem_cons_self)
         (by rw [Architecture.recordPhysicalWrites_objects]; exact hInv)
         (storeObject_eq_storeObjectState _ _ _)
       have hInv1 := storeObject_preserves_objects_invExt _ _ _ _
         (by rw [Architecture.recordPhysicalWrites_objects]; exact hInv)
-        (storeObject_eq_storeObjectState o.2.root (.vspaceRoot (root.withoutTablesBeneath o.2 o.1))
+        (storeObject_eq_storeObjectState o.2.root (.vspaceRoot (detachedRoot st o.2.root root o.2 o.1))
           (Architecture.recordPhysicalWrites st (Architecture.detachWrites st root o.2 o.1)))
       exact (detachPageTablesState_preserves_projection rest _ hInv1
         (fun q hq => hO q (List.mem_cons_of_mem _ hq))).trans (hS.trans rfl)
@@ -356,10 +355,13 @@ theorem cspaceDeleteSlotTeardown_preserves_projection {ec : CoreId} {addr : CSpa
     obtain ⟨o, ho, hpo⟩ := List.mem_flatMap.mp hp
     split at hpo
     · next root hRoot =>
+      split at hpo
+      case isFalse => cases hpo
+      next hLive =>
       have hA := asid_of_mem_pageTableMappingsBeneath hpo
       have hR1 := resolveAsidRoot_of_root hW1
         ((SystemState.getVSpaceRoot?_eq_some_iff _ _ _).mp hRoot)
-        (fun h => Architecture.resolveAsidRoot_some_ne_invalid hR (hA.trans h))
+        (Architecture.asidLookup_of_rootAsidLive hLive)
       obtain ⟨r1, hR1'⟩ := resolveAsidRoot_back_of_shrink hW hS1 hR1
       rw [← hA, hR0] at hR1'
       cases hR1'
@@ -546,7 +548,7 @@ theorem cspaceDeleteSlotFinalising_preserves_projection {ec : CoreId} {addr : CS
       hBlockingChainHigh (fun h0 => (hR2 h0).2.2.2.2.2.2.1) (fun h0 => (hR2 h0).2.2.2.2.2.2.2)
       (idPoolsLabelled_of_idPools_eq hLabelled
         ((finaliseDestroyedCapabilities_idPools _ _ _ hF).trans (cspaceDeleteSlot_idPools hD)))
-      (fun h0 => retiredRootPoolHidden_of_bindings hBL2 hW2.2.2.2.1 (hR2 h0).1),
+      (fun h0 => retiredRootPoolHidden_of_bindings hBL2 (hR2 h0).1),
     cspaceDeleteSlotTeardown_preserves_projection hW hTables hPages hD hF]
   exact cspaceDeleteSlot_preserves_projection ctx observer addr st st1 hCNodeHigh hW.1 hD
 

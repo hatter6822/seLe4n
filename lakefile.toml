@@ -5,7 +5,7 @@
 # under certain conditions. See: https://github.com/hatter6822/seLe4n/blob/main/LICENSE
 
 name = "seLe4n"
-version = "0.37.110"
+version = "0.37.111"
 defaultTargets = ["sele4n"]
 
 # Every Lean warning is an error, in every library, test and executable target:
@@ -129,12 +129,6 @@ root = "tests.DecodingSuite"
 [[lean_exe]]
 name = "badge_overflow_suite"
 root = "tests.BadgeOverflowSuite"
-
-# ASID-pool allocator regression suite (rollover, free-list reuse,
-# generation bump, flush discipline).
-[[lean_exe]]
-name = "asid_pool_suite"
-root = "tests.AsidPoolSuite"
 
 # Interrupt-dispatch regression suite (GIC-400 acknowledge → handle → EOI).
 [[lean_exe]]

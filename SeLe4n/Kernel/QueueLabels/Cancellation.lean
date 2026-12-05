@@ -321,7 +321,7 @@ theorem of_ipcKept {st st' : SystemState} (hI : st'.objects.invExt)
     (hK : tcbProjKept TCB.ipcState st' st) (hN : NtfnLabelsKept st st')
     (hQ : EndpointQueueLabelsKept st st') (hA : st'.asidPools = st.asidPools := by asid_pools_kept) :
     QueueLabelsFrame st st' :=
-  ⟨.of_ipcKept hK, hN, hQ, hI, .of_eq hA⟩
+  ⟨.of_ipcKept hK, hN, hQ, hI, .of_pools_eq hA⟩
 
 /-- **The restore** makes the thread `.ready`. -/
 theorem restoreToReadyStaging (st : SystemState) (t : SeLe4n.ThreadId)

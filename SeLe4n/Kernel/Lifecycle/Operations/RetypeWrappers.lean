@@ -33,8 +33,8 @@ open SeLe4n.Model
 -- A released ASID's shootdown round
 -- ============================================================================
 
-/-- **WS-SM SM7.F.4(b)(iii)** (one released ASID's round): one
-`tlbFlushByASIDWithShootdown` — the local `TLBI ASIDE1`, which retires the
+/-- **WS-SM SM7.F.4(b)(iii)** (one released ASID's round): the local
+`TLBI ASIDE1`, which retires the
 ASID's entries on the scalar view and on the executing core's own view
 (`Architecture.tlbInvalidateOnCore`, WS-SX SX43 review), then the coalescing
 `.aside1` round to the remote targets.  The final-delete retire posts it for an

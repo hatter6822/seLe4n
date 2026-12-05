@@ -113,7 +113,6 @@ SeLe4n.ThreadId.sentinel_not_valid	a closed statement over concrete definitions:
 SeLe4n.Kernel.Architecture.adapterFlushTlbHw_barrier_complete_default	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Architecture.adapterFlushTlbHw_safe_default	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Architecture.allAcked_not_serviced_prefix	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.Architecture.asidPoolUnique_empty	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Architecture.assumptionInventoryComplete_holds	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Architecture.barrierKind_pt_update_aligns_with_cache_sequence	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Architecture.empty_cacheCoherent	a closed statement over concrete definitions: elaborating it is a build-time check
@@ -222,7 +221,6 @@ SeLe4n.Platform.Sim.simBootVSpaceRoot_asid	a closed statement over concrete defi
 SeLe4n.Platform.Sim.simBootVSpaceRoot_bootSafe	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.Sim.simBootVSpaceRoot_bootSafeCheck	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Platform.Sim.simSubstantiveMemoryMap_eq_machineConfig	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.Architecture.AsidPool.initial_wellFormed	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Architecture.BarrierKind.mmioWriteCrossCluster_observes_dsbOshst	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Architecture.BarrierKind.mmioWrite_observes_dsbIshst_before_sideEffect	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.Architecture.BarrierKind.pageTableUpdate_observes_armv8_ordering	a closed statement over concrete definitions: elaborating it is a build-time check

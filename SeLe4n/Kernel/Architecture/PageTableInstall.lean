@@ -202,17 +202,39 @@ def _root_.SeLe4n.Model.VSpaceRoot.withoutTablesBeneath (root : VSpaceRoot)
   let keep := fun (s : PageTableSlot) => !(s == inst.slotFor table) && !inst.coversSlot s
   { root with tables := root.tables.filter keep }
 
+/-- WS-SX SX53.2 part 7: **whether the root at `rootId` is the address space its
+ASID names**, seL4's `findVSpaceForASID` check, which every path that acts
+through a root's ASID makes first (`unmapPageTable`, `deleteASID`, `setVMRoot`).
+An unassigned root (`ASID.invalid`) is not, and neither is a root whose pool
+was deleted: its entry is gone, or names another root once the slot is made
+again and the ASID assigned again.  Nothing is invalidated through such a
+root's ASID, which is no longer its own. -/
+@[inline] def rootAsidLive (st : SystemState) (rootId : SeLe4n.ObjId) (root : VSpaceRoot) : Bool :=
+  st.asidHolds root.asid rootId
+
+/-- A live root's ASID binds it. -/
+theorem asidLookup_of_rootAsidLive {st : SystemState} {rootId : SeLe4n.ObjId} {root : VSpaceRoot}
+    (h : rootAsidLive st rootId root = true) : st.asidLookup root.asid = some rootId :=
+  SystemState.asidLookup_of_asidHolds h
+
+/-- Two states with one pool table agree on which roots are live. -/
+theorem rootAsidLive_congr {st st' : SystemState} (h : st'.asidPools = st.asidPools)
+    (rootId : SeLe4n.ObjId) (root : VSpaceRoot) :
+    rootAsidLive st' rootId root = rootAsidLive st rootId root := by
+  unfold rootAsidLive SystemState.asidHolds; rw [h]
+
 /-- **WS-BP BP7.2: the physical writes taking `table` and everything beneath it
 out of `root` owes** — the parent entry cleared, every detached table's page
 zeroed (a detached table may be installed again later, and its page must then
 hold nothing it translated before), and the address space's ASID invalidated,
-since the walk caches intermediate levels. -/
+since the walk caches intermediate levels, while the ASID is still the root's
+own (`rootAsidLive`). -/
 def detachWrites (st : SystemState) (root : VSpaceRoot) (inst : PageTableInstall)
     (table : SeLe4n.ObjId) : List PhysicalWrite :=
   let removed := root.tables.filter fun s => s == inst.slotFor table || inst.coversSlot s
   (slotStore? st (root.withoutTablesBeneath inst table) inst.level inst.index).toList ++
     removed.filterMap (fun s => (st.getPageTable? s.table).map fun t => .zeroPage t.base) ++
-    [.invalidateAsid root.asid]
+    (if rootAsidLive st inst.root root then [.invalidateAsid root.asid] else [])
 
 /-- **WS-SX SX42.1: the root once the table `table` at `inst` has been
 unmapped** — the table and every table beneath it out of the walk
@@ -315,6 +337,12 @@ def pageTableMap (tableId rootId : SeLe4n.ObjId) (vaddr : SeLe4n.VAddr) : Kernel
       -- seL4's `decodeARMPageTableInvocation`: an address past the user top
       -- (`vaddr > USER_TOP`) is `seL4_InvalidArgument` naming argument 0.
       else if !vaddr.isCanonical then .error (.invalidArgument 0)
+      -- WS-SX SX53.2 part 7: seL4's `findVSpaceForASID` check: an ASID whose
+      -- pool or entry is gone is `seL4_FailedLookup` (`.asidNotBound`, as the
+      -- frame map answers it), and one naming another root, its pool made
+      -- again and the ASID assigned again, is `InvalidCapability 1`.
+      else if (resolveAsidRoot st root.asid).isNone then .error .asidNotBound
+      else if !rootAsidLive st rootId root then .error (.invalidCapability pageTableMapRootCapNumber)
       else if !pageTableAddressable vaddr then .error .addressOutOfBounds
       else
         match root.missingLevel? vaddr with
@@ -337,7 +365,42 @@ retires them on the hardware.  Out of line, so the root the unmap stores next
 is not live while the state is written. -/
 @[noinline, reducible] def performDetachWrites (st : SystemState) (root : VSpaceRoot)
     (inst : PageTableInstall) (table : SeLe4n.ObjId) : SystemState :=
-  tlbInvalidateAsidBroadcast (recordPhysicalWrites st (detachWrites st root inst table)) root.asid
+  if rootAsidLive st inst.root root then
+    tlbInvalidateAsidBroadcast (recordPhysicalWrites st (detachWrites st root inst table)) root.asid
+  else recordPhysicalWrites st (detachWrites st root inst table)
+
+theorem performDetachWrites_of_live {st : SystemState} {root : VSpaceRoot} {inst : PageTableInstall}
+    {table : SeLe4n.ObjId} (h : rootAsidLive st inst.root root = true) :
+    performDetachWrites st root inst table =
+      tlbInvalidateAsidBroadcast (recordPhysicalWrites st (detachWrites st root inst table))
+        root.asid := by
+  unfold performDetachWrites; rw [if_pos h]
+
+theorem performDetachWrites_of_not_live {st : SystemState} {root : VSpaceRoot}
+    {inst : PageTableInstall} {table : SeLe4n.ObjId} (h : rootAsidLive st inst.root root = false) :
+    performDetachWrites st root inst table =
+      recordPhysicalWrites st (detachWrites st root inst table) := by
+  unfold performDetachWrites; rw [if_neg (by simp [h])]
+
+@[simp] theorem performDetachWrites_objects (st : SystemState) (root : VSpaceRoot)
+    (inst : PageTableInstall) (table : SeLe4n.ObjId) :
+    (performDetachWrites st root inst table).objects = st.objects := by
+  unfold performDetachWrites; split <;> simp
+
+@[simp] theorem performDetachWrites_asidPools (st : SystemState) (root : VSpaceRoot)
+    (inst : PageTableInstall) (table : SeLe4n.ObjId) :
+    (performDetachWrites st root inst table).asidPools = st.asidPools := by
+  unfold performDetachWrites; split <;> simp
+
+@[simp] theorem performDetachWrites_machine (st : SystemState) (root : VSpaceRoot)
+    (inst : PageTableInstall) (table : SeLe4n.ObjId) :
+    (performDetachWrites st root inst table).machine = st.machine := by
+  unfold performDetachWrites; split <;> simp
+
+@[simp] theorem performDetachWrites_scheduler (st : SystemState) (root : VSpaceRoot)
+    (inst : PageTableInstall) (table : SeLe4n.ObjId) :
+    (performDetachWrites st root inst table).scheduler = st.scheduler := by
+  unfold performDetachWrites; split <;> simp [tlbInvalidateAsidBroadcast_scheduler]
 
 /-- **`seL4_ARM_PageTable_Unmap`** (seL4's `performPageTableInvocationUnmap`):
 take the table `tableId` out of the address space it is installed in, with
@@ -415,6 +478,14 @@ theorem pageTableMap_ok (tableId rootId : SeLe4n.ObjId) (vaddr : SeLe4n.VAddr)
           | false => rw [hC] at h; simp at h
           | true =>
           rw [hC] at h
+          cases hRs : (resolveAsidRoot st root.asid).isNone with
+          | true => rw [hRs] at h; simp at h
+          | false =>
+          rw [hRs] at h
+          cases hRL : rootAsidLive st rootId root with
+          | false => rw [hRL] at h; simp at h
+          | true =>
+          rw [hRL] at h
           cases hA : pageTableAddressable vaddr with
           | false => rw [hA] at h; simp at h
           | true =>
@@ -495,20 +566,18 @@ theorem pageTableUnmap_ok_live {tableId : SeLe4n.ObjId} {st st' : SystemState}
     obtain ⟨⟨⟩, st1⟩ := p
     rw [hS1] at h
     have hInv1 := storeObject_preserves_objects_invExt _ _ _ _ hObjInv hS1
-    have hInv1' : (tlbInvalidateAsidBroadcast
-        (recordPhysicalWrites st1 (detachWrites st1 root inst tableId)) root.asid).objects.invExt := by
-      rw [tlbInvalidateAsidBroadcast_objects, recordPhysicalWrites_objects]; exact hInv1
+    have hInv1' : (performDetachWrites st1 root inst tableId).objects.invExt := by
+      rw [performDetachWrites_objects]; exact hInv1
     have hNe : tableId ≠ inst.root := by
       intro hEq
       rw [SystemState.getPageTable?_eq_some_iff] at hT
       rw [SystemState.getVSpaceRoot?_eq_some_iff] at hR
       rw [hEq, hR] at hT; cases hT
+    dsimp only at h
     refine ⟨storeObject_objects_eq _ _ _ _ hInv1' h, ?_, fun k hk1 hk2 => ?_⟩
-    · rw [storeObject_objects_ne _ _ _ _ _ hNe hInv1' h, tlbInvalidateAsidBroadcast_objects,
-        recordPhysicalWrites_objects]
+    · rw [storeObject_objects_ne _ _ _ _ _ hNe hInv1' h, performDetachWrites_objects]
       exact storeObject_objects_eq _ _ _ _ hObjInv hS1
-    · rw [storeObject_objects_ne _ _ _ _ _ hk1 hInv1' h, tlbInvalidateAsidBroadcast_objects,
-        recordPhysicalWrites_objects]
+    · rw [storeObject_objects_ne _ _ _ _ _ hk1 hInv1' h, performDetachWrites_objects]
       exact storeObject_objects_ne _ _ _ _ _ hk2 hObjInv hS1
 
 /-- A store over a page table, of a page table, leaves every ASID's resolution,
@@ -533,6 +602,22 @@ theorem storeObject_pageTable_tlbFrame {st st1 : SystemState} {tableId : SeLe4n.
     · subst hk; rw [storeObject_objects_eq _ _ _ _ hObjInv hS, hTo]
     · rw [storeObject_objects_ne _ _ _ _ _ hk hObjInv hS]
 
+/-- **The unmap writes no ASID pool slot.** -/
+theorem pageTableUnmap_ok_asidPools {tableId : SeLe4n.ObjId} {st st' : SystemState}
+    {table : PageTableObject} {inst : PageTableInstall} {root : VSpaceRoot}
+    (hT : st.getPageTable? tableId = some table)
+    (hI : table.installedIn = some inst) (hR : st.getVSpaceRoot? inst.root = some root)
+    (hLive : root.tables.contains (inst.slotFor tableId) = true)
+    (h : pageTableUnmap tableId st = .ok ((), st')) : st'.asidPools = st.asidPools := by
+  simp only [pageTableUnmap, hT, hI, hR, hLive, ↓reduceIte] at h
+  cases hS1 : storeObject tableId (.pageTable table.uninstalled) st with
+  | error e => rw [hS1] at h; cases h
+  | ok p =>
+    obtain ⟨⟨⟩, st1⟩ := p
+    rw [hS1] at h
+    dsimp only at h
+    rw [storeObject_asidPools h, performDetachWrites_asidPools, storeObject_asidPools hS1]
+
 /-- **WS-SX SX42.1: an unmap leaves every other ASID's resolution as it was.**
 The root the table was installed in keeps its ASID and its slot in the ASID
 table, the table stays a table, and nothing else is written. -/
@@ -541,36 +626,18 @@ theorem pageTableUnmap_ok_resolveAsidRoot_ne {tableId : SeLe4n.ObjId} {st st' : 
     {inst : PageTableInstall} {root : VSpaceRoot} (hT : st.getPageTable? tableId = some table)
     (hI : table.installedIn = some inst) (hR : st.getVSpaceRoot? inst.root = some root)
     (hLive : root.tables.contains (inst.slotFor tableId) = true)
-    (h : pageTableUnmap tableId st = .ok ((), st')) {a : SeLe4n.ASID} (ha : a ≠ root.asid) :
+    (h : pageTableUnmap tableId st = .ok ((), st')) {a : SeLe4n.ASID}
+    (ha : rootAsidLive st inst.root root = true → a ≠ root.asid) :
     resolveAsidRoot st' a = resolveAsidRoot st a := by
   obtain ⟨hRoot', hTab', hOther⟩ := pageTableUnmap_ok_live hObjInv hT hI hR hLive h
   have hTo := (SystemState.getPageTable?_eq_some_iff _ _ _).1 hT
   have hRo := (SystemState.getVSpaceRoot?_eq_some_iff _ _ _).1 hR
   have hNe : tableId ≠ inst.root := by intro hEq; rw [hEq, hRo] at hTo; cases hTo
   have hA : st'.asidLookup a = st.asidLookup a := by
-    simp only [pageTableUnmap, hT, hI, hR, hLive, ↓reduceIte] at h
-    cases hS1 : storeObject tableId (.pageTable table.uninstalled) st with
-    | error e => rw [hS1] at h; cases h
-    | ok p =>
-      obtain ⟨⟨⟩, st1⟩ := p
-      rw [hS1] at h
-      have hA1 : st1.asidPools = st.asidPools := by
-        exact storeObject_asidPools hS1
-      have hR1 : st1.objects[inst.root]? = some (.vspaceRoot root) := by
-        rw [storeObject_objects_ne _ _ _ _ _ (Ne.symm hNe) hObjInv hS1]; exact hRo
-      have hO2 : (tlbInvalidateAsidBroadcast (recordPhysicalWrites st1
-          (detachWrites st1 root inst tableId)) root.asid).objects[inst.root]? =
-          some (.vspaceRoot root) := by
-        rw [tlbInvalidateAsidBroadcast_objects, recordPhysicalWrites_objects]; exact hR1
-      have hA2 : (tlbInvalidateAsidBroadcast (recordPhysicalWrites st1
-          (detachWrites st1 root inst tableId)) root.asid).asidPools = st.asidPools := by
-        rw [tlbInvalidateAsidBroadcast_asidPools, recordPhysicalWrites_asidPools, hA1]
-      rw [storeObject_asidLookup h]
-      unfold SystemState.asidLookup
-      rw [hA2]
+    rw [SystemState.asidLookup_congr (pageTableUnmap_ok_asidPools hT hI hR hLive h)]
   unfold resolveAsidRoot SystemState.getVSpaceRoot?
   rw [hA]
-  cases st.asidLookup a with
+  cases hL : st.asidLookup a with
   | none => rfl
   | some oid =>
     dsimp only
@@ -578,7 +645,9 @@ theorem pageTableUnmap_ok_resolveAsidRoot_ne {tableId : SeLe4n.ObjId} {st st' : 
     · subst h1
       rw [hRoot', hRo]
       dsimp only
-      rw [withoutSubtree_asid, if_neg (Ne.symm ha), if_neg (Ne.symm ha)]
+      have hne : root.asid ≠ a := fun hEq =>
+        ha (SystemState.asidHolds_of_asidLookup (hEq ▸ hL)) hEq.symm
+      rw [withoutSubtree_asid, if_neg hne, if_neg hne]
     · by_cases h2 : oid = tableId
       · subst h2; rw [hTab', hTo]
       · rw [hOther oid h1 h2]
@@ -616,7 +685,8 @@ theorem pageTableUnmap_preserves_tlbInvalidationConsistent_perCore {tableId : Se
   | none => simp only [pageTableUnmap, hT, hI, hR] at h; exact hTableOnly hT h
   | some root =>
   by_cases hLive : root.tables.contains (inst.slotFor tableId) = true
-  · have hRes := fun {a : SeLe4n.ASID} (ha : a ≠ root.asid) =>
+  · have hRes := fun {a : SeLe4n.ASID}
+        (ha : rootAsidLive st inst.root root = true → a ≠ root.asid) =>
       pageTableUnmap_ok_resolveAsidRoot_ne hObjInv hT hI hR hLive h ha
     simp only [pageTableUnmap, hT, hI, hR, hLive, ↓reduceIte] at h
     cases hS1 : storeObject tableId (.pageTable table.uninstalled) st with
@@ -624,22 +694,39 @@ theorem pageTableUnmap_preserves_tlbInvalidationConsistent_perCore {tableId : Se
     | ok p =>
       obtain ⟨⟨⟩, st1⟩ := p
       rw [hS1] at h
-      have hV := storeObject_perCoreTlb_eq _ _ _ _ h
-      have hSh := storeObject_tlbShootdown_eq _ _ _ _ h
+      dsimp only at h
+      have hRL : rootAsidLive st1 inst.root root = rootAsidLive st inst.root root :=
+        rootAsidLive_congr (storeObject_asidPools hS1) _ _
       have hV1 := storeObject_perCoreTlb_eq _ _ _ _ hS1
       have hSh1 := storeObject_tlbShootdown_eq _ _ _ _ hS1
       intro c e he
-      have he1 : e ∈ (tlbOnCore (tlbInvalidateAsidBroadcast (recordPhysicalWrites st1
-          (detachWrites st1 root inst tableId)) root.asid) c).entries := by
-        unfold tlbOnCore at he ⊢; rw [← hV]; exact he
-      obtain ⟨he2, hne⟩ := mem_tlbInvalidateAsidBroadcast he1
-      have he3 : e ∈ (tlbOnCore st c).entries := by
-        unfold tlbOnCore at he2 ⊢; rw [recordPhysicalWrites_perCoreTlb, hV1] at he2; exact he2
-      rcases hC c e he3 with ⟨rid, r, hr, hl⟩ | ⟨d, hd, hm⟩
-      · exact Or.inl ⟨rid, r, (hRes hne).trans hr, hl⟩
-      · refine Or.inr ⟨d, ?_, hm⟩
-        rw [hSh, tlbInvalidateAsidBroadcast_tlbShootdown, recordPhysicalWrites_tlbShootdown, hSh1]
-        exact hd
+      cases hLv : rootAsidLive st inst.root root with
+      | true =>
+        rw [performDetachWrites_of_live (hRL.trans hLv)] at h
+        have hV := storeObject_perCoreTlb_eq _ _ _ _ h
+        have hSh := storeObject_tlbShootdown_eq _ _ _ _ h
+        have he1 : e ∈ (tlbOnCore (tlbInvalidateAsidBroadcast (recordPhysicalWrites st1
+            (detachWrites st1 root inst tableId)) root.asid) c).entries := by
+          unfold tlbOnCore at he ⊢; rw [← hV]; exact he
+        obtain ⟨he2, hne⟩ := mem_tlbInvalidateAsidBroadcast he1
+        have he3 : e ∈ (tlbOnCore st c).entries := by
+          unfold tlbOnCore at he2 ⊢; rw [recordPhysicalWrites_perCoreTlb, hV1] at he2; exact he2
+        rcases hC c e he3 with ⟨rid, r, hr, hl⟩ | ⟨d, hd, hm⟩
+        · exact Or.inl ⟨rid, r, (hRes (fun _ => hne)).trans hr, hl⟩
+        · refine Or.inr ⟨d, ?_, hm⟩
+          rw [hSh, tlbInvalidateAsidBroadcast_tlbShootdown, recordPhysicalWrites_tlbShootdown, hSh1]
+          exact hd
+      | false =>
+        rw [performDetachWrites_of_not_live (hRL.trans hLv)] at h
+        have hV := storeObject_perCoreTlb_eq _ _ _ _ h
+        have hSh := storeObject_tlbShootdown_eq _ _ _ _ h
+        have he3 : e ∈ (tlbOnCore st c).entries := by
+          unfold tlbOnCore at he ⊢; rw [hV, recordPhysicalWrites_perCoreTlb, hV1] at he; exact he
+        rcases hC c e he3 with ⟨rid, r, hr, hl⟩ | ⟨d, hd, hm⟩
+        · exact Or.inl ⟨rid, r, (hRes (fun hT' => by rw [hLv] at hT'; cases hT')).trans hr, hl⟩
+        · refine Or.inr ⟨d, ?_, hm⟩
+          rw [hSh, recordPhysicalWrites_tlbShootdown, hSh1]
+          exact hd
   · simp only [pageTableUnmap, hT, hI, hR, hLive, Bool.false_eq_true, ↓reduceIte] at h
     exact hTableOnly hT h
 
@@ -669,7 +756,8 @@ theorem pageTableUnmap_preserves_tlbConsistent {tableId : SeLe4n.ObjId} {st st' 
   | none => simp only [pageTableUnmap, hT, hI, hR] at h; exact hTableOnly hT h
   | some root =>
   by_cases hLive : root.tables.contains (inst.slotFor tableId) = true
-  · have hRes := fun {a : SeLe4n.ASID} (ha : a ≠ root.asid) =>
+  · have hRes := fun {a : SeLe4n.ASID}
+        (ha : rootAsidLive st inst.root root = true → a ≠ root.asid) =>
       pageTableUnmap_ok_resolveAsidRoot_ne hObjInv hT hI hR hLive h ha
     simp only [pageTableUnmap, hT, hI, hR, hLive, ↓reduceIte] at h
     cases hS1 : storeObject tableId (.pageTable table.uninstalled) st with
@@ -677,16 +765,30 @@ theorem pageTableUnmap_preserves_tlbConsistent {tableId : SeLe4n.ObjId} {st st' 
     | ok p =>
       obtain ⟨⟨⟩, st1⟩ := p
       rw [hS1] at h
-      have hTl : st'.tlb = adapterFlushTlbByAsid st.tlb root.asid := by
-        have h1 : st1.tlb = st.tlb := by unfold storeObject at hS1; cases hS1; rfl
-        unfold storeObject at h; cases h
-        rw [tlbInvalidateAsidBroadcast_tlb, recordPhysicalWrites_tlb, h1]
-      intro e he rid r hr
-      rw [hTl] at he
-      have hne := adapterFlushTlbByAsid_removes_matching _ _ _ he
-      have he' : e ∈ st.tlb.entries := by
-        unfold adapterFlushTlbByAsid at he; exact (List.mem_filter.1 he).1
-      exact hC e he' rid r ((hRes hne).symm.trans hr)
+      dsimp only at h
+      have hRL : rootAsidLive st1 inst.root root = rootAsidLive st inst.root root :=
+        rootAsidLive_congr (storeObject_asidPools hS1) _ _
+      have h1 : st1.tlb = st.tlb := by unfold storeObject at hS1; cases hS1; rfl
+      cases hLv : rootAsidLive st inst.root root with
+      | true =>
+        rw [performDetachWrites_of_live (hRL.trans hLv)] at h
+        have hTl : st'.tlb = adapterFlushTlbByAsid st.tlb root.asid := by
+          unfold storeObject at h; cases h
+          rw [tlbInvalidateAsidBroadcast_tlb, recordPhysicalWrites_tlb, h1]
+        intro e he rid r hr
+        rw [hTl] at he
+        have hne := adapterFlushTlbByAsid_removes_matching _ _ _ he
+        have he' : e ∈ st.tlb.entries := by
+          unfold adapterFlushTlbByAsid at he; exact (List.mem_filter.1 he).1
+        exact hC e he' rid r ((hRes (fun _ => hne)).symm.trans hr)
+      | false =>
+        rw [performDetachWrites_of_not_live (hRL.trans hLv)] at h
+        have hTl : st'.tlb = st.tlb := by
+          unfold storeObject at h; cases h
+          rw [recordPhysicalWrites_tlb, h1]
+        intro e he rid r hr
+        rw [hTl] at he
+        exact hC e he rid r ((hRes (fun hT' => by rw [hLv] at hT'; cases hT')).symm.trans hr)
   · simp only [pageTableUnmap, hT, hI, hR, hLive, Bool.false_eq_true, ↓reduceIte] at h
     exact hTableOnly hT h
 

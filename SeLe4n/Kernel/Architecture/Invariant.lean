@@ -51,7 +51,7 @@ the composed invariant bundle over genuinely changed state.
 **AI6-C (M-18) — Cross-module composition gap**: Per-subsystem invariant
 preservation is proven independently: TLB consistency (`tlbConsistent`),
 cache coherency (`CacheModel.lean`), page table well-formedness
-(`VSpaceInvariant.lean`), and ASID uniqueness (`AsidManager.lean`). The
+(`VSpaceInvariant.lean`), and ASID uniqueness (`asidBindingsConsistent`, `VSpaceInvariant.lean`). The
 relational composition theorem — proving that TLB + cache + page table
 maintain *simultaneous* coherency through compound operations (e.g., a page
 table update followed by TLB flush followed by I-cache invalidation) — is
@@ -595,6 +595,34 @@ theorem proofLayerInvariantBundle.notificationLinksAgree {st : SystemState}
     (h : proofLayerInvariantBundle st) : SeLe4n.Kernel.notificationLinksAgree st :=
   h.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
 
+/-- WS-SX SX53.2 part 7: **a stale root is unusable** — in every state the
+bundle holds of, a root whose ASID does not name it (its pool deleted, seL4's
+`deleteASIDPool`, and the ASID perhaps since assigned to another root):
+
+* is installed for no thread, so no core's restore names it
+  (`threadTranslationOperands_staleRoot`); and
+* has no TLB entry on any core that reads its mappings: every entry tagged with
+  its ASID agrees with the root the ASID names now, another root, or is covered
+  by a shootdown pending on that core
+  (`tlbInvalidationConsistent_perCore.staleRoot`, from the thirteenth
+  component).
+
+The pool delete establishes this, posting a round for every bound ASID before
+the table slot is cleared, and every transition keeps it, since the install and
+every map and unmap read the binding back before they use a root's ASID. -/
+theorem proofLayerInvariantBundle.staleRootUnusable {st : SystemState}
+    (h : proofLayerInvariantBundle st) {rid : SeLe4n.ObjId} {root : VSpaceRoot}
+    (hR : st.getVSpaceRoot? rid = some root) (hStale : st.asidLookup root.asid ≠ some rid) :
+    (∀ (tid : SeLe4n.ThreadId) (tcb : TCB), st.getTcb? tid = some tcb → tcb.vspaceRoot = rid →
+        threadTranslationOperands st tid = globalVSpaceOperands) ∧
+      ∀ (c : Concurrency.CoreId) (e : TlbEntry), e ∈ (tlbOnCore st c).entries → e.asid = root.asid →
+        (∃ rid' r', rid' ≠ rid ∧ st.asidLookup e.asid = some rid' ∧
+            st.getVSpaceRoot? rid' = some r' ∧
+            VSpaceRoot.lookup r' e.vaddr = some (e.paddr, e.perms)) ∨
+          ∃ desc ∈ st.tlbShootdown.pendingOnCore c, tlbEntryMatches desc.op e = true :=
+  ⟨fun _ _ hT hV => threadTranslationOperands_staleRoot hR hStale hT hV,
+    fun c _ he hA => h.2.2.2.2.2.2.2.2.2.2.2.2.1.staleRoot hStale c he hA⟩
+
 /-- WS-UC UC3: in every state the bundle holds of, the object store and the
 ASID table are at least the boot capacity (`bootTableCapacity`): the bookkeeping
 agreement carries it, and no kernel write shrinks a table. -/
@@ -1016,7 +1044,7 @@ theorem proofLayerInvariantBundle_setDeclassificationAuditLog (st : SystemState)
          bLifecycle, bService, bVSpace,
          crossSubsystemInvariant_setDeclassificationAuditLog bCross,
          bTlb, bSchedExt, (notificationWaiterConsistent_of_objects_eq (st := st) rfl bNtfn), bPending, bPerCoreTlb,
-         bIcache, bAck, SeLe4n.Kernel.AuditRing.bounded trail, bRun, bMap, bRel, bRefill, bYield, bBook.of_objects_ghosts rfl ⟨rfl, rfl, rfl, Nat.le_refl _, rfl⟩, bNtfnLinks⟩
+         bIcache, bAck, SeLe4n.Kernel.AuditRing.bounded trail, bRun, bMap, bRel, bRefill, bYield, bBook.of_objects_ghosts rfl ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl⟩, bNtfnLinks⟩
 
 /-! ### WS-SM SM9.B.3 — `proofLayerInvariantBundle` carriage across a refusal-ledger write
 
@@ -1081,7 +1109,7 @@ theorem proofLayerInvariantBundle_setDeclassificationRefusals (st : SystemState)
          bLifecycle, bService, bVSpace,
          crossSubsystemInvariant_setDeclassificationRefusals bCross,
          bTlb, bSchedExt, (notificationWaiterConsistent_of_objects_eq (st := st) rfl bNtfn), bPending, bPerCoreTlb,
-         bIcache, bAck, bAudit, bRun, bMap, bRel, bRefill, bYield, bBook.of_objects_ghosts rfl ⟨rfl, rfl, rfl, Nat.le_refl _, rfl⟩, bNtfnLinks⟩
+         bIcache, bAck, bAudit, bRun, bMap, bRel, bRefill, bYield, bBook.of_objects_ghosts rfl ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl⟩, bNtfnLinks⟩
 
 /-- **WS-SM SM7.F.5**: `proofLayerInvariantBundle` carriage across a write to
 `perCoreTlb`.
@@ -1103,7 +1131,7 @@ theorem proofLayerInvariantBundle_setPerCoreTlb (st : SystemState)
          ipcSchedulerCouplingInvariantBundle_setPerCoreTlb bCoupling,
          bLifecycle, bService, bVSpace, crossSubsystemInvariant_setPerCoreTlb bCross,
          bTlb, bSchedExt, (notificationWaiterConsistent_of_objects_eq (st := st) rfl bNtfn), bPending, hPerCoreTlbConsistent,
-         bIcache, bAck, bAudit, bRun, bMap, bRel, bRefill, bYield, bBook.of_objects_ghosts rfl ⟨rfl, rfl, rfl, Nat.le_refl _, rfl⟩, bNtfnLinks⟩
+         bIcache, bAck, bAudit, bRun, bMap, bRel, bRefill, bYield, bBook.of_objects_ghosts rfl ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl⟩, bNtfnLinks⟩
 
 theorem advanceTimerState_preserves_proofLayerInvariantBundle
     (ticks : Nat) (st : SystemState)
@@ -1115,7 +1143,7 @@ theorem advanceTimerState_preserves_proofLayerInvariantBundle
          ?_, ?_, by exact hLife, ?_, ?_, ?_, by exact hTlb, by exact hExt, notificationWaiterConsistent_of_objects_eq (st := st) rfl hNWC,
          by exact hPB, by exact hPCT,
          by exact hIc, by exact hAck, by exact hAud, by exact hRun, by exact hMap, by exact hRel,
-         by exact hRef, by exact hYld, hBook.of_objects_ghosts rfl ⟨rfl, rfl, rfl, Nat.le_refl _, rfl⟩, by exact hNtfnLinks⟩
+         by exact hRef, by exact hYld, hBook.of_objects_ghosts rfl ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl⟩, by exact hNtfnLinks⟩
   -- coreIpcInvariantBundle
   · obtain ⟨hS, hC, hI⟩ := hIpc
     exact ⟨by exact hS,
@@ -1241,7 +1269,7 @@ theorem writeRegisterState_preserves_proofLayerInvariantBundle
          writeRegisterState_preserves_vspaceInvariantBundle reg value st hVsp,
          ?_, by exact hTlb, ?_, notificationWaiterConsistent_of_objects_eq (st := st) rfl hNWC, by exact hPB, by exact hPCT,
          by exact hIc, by exact hAck, by exact hAud, by exact hRun, by exact hMap, by exact hRel,
-         by exact hRef, by exact hYld, hBook.of_objects_ghosts rfl ⟨rfl, rfl, rfl, Nat.le_refl _, rfl⟩, by exact hNtfnLinks⟩
+         by exact hRef, by exact hYld, hBook.of_objects_ghosts rfl ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl⟩, by exact hNtfnLinks⟩
   -- schedulerInvariantBundleFull: swap contextMatchesCurrent
   · obtain ⟨hBase, hTs, hCts, hEdf, _, hRunn, hPri, hDom, hDomE⟩ := hSched
     exact ⟨hBase, hTs, hCts, hEdf, hCtx, hRunn, hPri, hDom, hDomE⟩
@@ -1449,7 +1477,7 @@ theorem contextSwitchState_preserves_proofLayerInvariantBundle
          contextSwitchState_preserves_vspaceInvariantBundle newTid newRegs st hVsp,
          ?_, by exact hTlb, ?_, ?_, by exact hPB, by exact hPCT,
          by exact hIc, by exact hAck, by exact hAud, by exact hRun, by exact hMap, by exact hRel,
-         by exact hRef, by exact hYld, hBook.of_objects_ghosts rfl ⟨rfl, rfl, rfl, Nat.le_refl _, rfl⟩, by exact hNtfnLinks⟩
+         by exact hRef, by exact hYld, hBook.of_objects_ghosts rfl ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl⟩, by exact hNtfnLinks⟩
   -- 1. schedulerInvariantBundleFull
   · obtain ⟨⟨_, hUniq, _⟩, hTs, _, _, _, hRunn, hPri, hDom, hDomE⟩ := hSched
     have hQCC : queueCurrentConsistent

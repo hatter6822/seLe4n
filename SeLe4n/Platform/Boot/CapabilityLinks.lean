@@ -675,7 +675,7 @@ theorem linkBootCapabilities_bootLinkedShape (config : PlatformConfig) (ist : In
       SystemState.untypedCapAt ist.state.slotCapAt ist.state.getUntyped? r u)
     (hKinds : capTargetKindBacked ist.state) (hGeom : cnodeCapGeometry ist.state) :
     bootLinkedShape (linkBootCapabilities config ist) := by
-  obtain ⟨hShape, ⟨hCdt, hF⟩, ⟨⟨hA1, hA2, hA3, hA4⟩, hAU⟩, hUnt, ⟨rq, re, rp, hSch⟩, hRun, ⟨hNodup, hQ⟩,
+  obtain ⟨hShape, ⟨hCdt, hF⟩, ⟨hA1, hA3, hA4⟩, hUnt, ⟨rq, re, rp, hSch⟩, hRun, ⟨hNodup, hQ⟩,
     hBindings, hMaps⟩ := h
   have hInv₀ := ist.hAllTables.objects.1
   have hE : ist.state.cdt = CapDerivationTree.empty := hCdt
@@ -703,9 +703,8 @@ theorem linkBootCapabilities_bootLinkedShape (config : PlatformConfig) (ist : In
   have hVs : ∀ oid vs, (linkBootCapabilities config ist).state.objects[oid]? =
       some (KernelObject.vspaceRoot vs) ↔ ist.state.objects[oid]? = some (KernelObject.vspaceRoot vs) :=
     fun _ _ => hA.obj_iff (fun _ e => by cases e)
-  refine ⟨fun oid obj hO => ?_, ?_, ⟨⟨fun asid oid hT => ?_, fun oid root hR => ?_,
+  refine ⟨fun oid obj hO => ?_, ?_, ⟨fun asid oid hT => ?_,
       by rw [hFl]; exact hA3, fun oid root hR => hA4 oid root ((hVs oid root).mp hR)⟩,
-      vspaceAsidRootsUnique_of_root_subset hAU fun oid root hR => (hVs oid root).mp hR⟩,
     untypedRegionsDisjoint_of_untyped_subset hUnt
       (fun _ _ hO => (hA.obj_iff (fun _ e => by cases e)).mp hO),
     ⟨rq, re, rp, hSch'.trans hSch⟩,
@@ -736,7 +735,6 @@ theorem linkBootCapabilities_bootLinkedShape (config : PlatformConfig) (ist : In
   · rw [hFl] at hT
     obtain ⟨root, hRoot, hAs⟩ := hA1 asid oid hT
     exact ⟨root, (hVs oid root).mpr hRoot, hAs⟩
-  · rw [hFl]; exact hA2 oid root ((hVs oid root).mp hR)
   · rw [hSch'] at hMem ⊢
     obtain ⟨t, hT, hPos, hB, hPrio⟩ := hQ tid hMem
     obtain ⟨t', hT', hw⟩ := (hA tid.toObjId).tcb_fwd hT

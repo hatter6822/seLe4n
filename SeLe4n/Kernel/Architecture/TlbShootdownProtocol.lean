@@ -9,7 +9,6 @@
 
 import SeLe4n.Kernel.Architecture.VSpace
 import SeLe4n.Kernel.Architecture.TlbShootdown
-import SeLe4n.Kernel.Architecture.AsidManager
 import SeLe4n.Kernel.Concurrency.Sgi
 
 /-!
@@ -1969,20 +1968,6 @@ theorem vspaceMapPageCheckedWithShootdownFromState_remap_posts
   simp only [hPrior, h]
   rfl
 
-/-- **WS-SM SM7.B.10**: **production entry point** — per-ASID TLB flush
-with shootdown round: the ASID-retire path.  Reusing a retired ASID
-with any core still caching translations for it breaks address-space
-isolation (the AsidManager `requiresFlush` contract); this operation
-is that contract's kernel-level discharge — local `TLBI ASIDE1`
-model + `.aside1` round to every other core. -/
-def tlbFlushByASIDWithShootdown (executingCore : CoreId)
-    (asid : SeLe4n.ASID) : Kernel Unit :=
-  fun st =>
-    match tlbFlushByASID asid st with
-    | .error e => .error e
-    | .ok ((), st') =>
-        withShootdownRound executingCore (encodeAsidInvalidation asid) st'
-
 /-- **WS-SM SM7.B.9**: **production entry point** — per-page TLB flush
 with shootdown round. -/
 def tlbFlushByPageWithShootdown (executingCore : CoreId)
@@ -1993,30 +1978,6 @@ def tlbFlushByPageWithShootdown (executingCore : CoreId)
     | .ok ((), st') =>
         withShootdownRound executingCore
           (encodePageInvalidation asid vaddr) st'
-
-/-- **WS-SM SM7.B.10**: allocate an ASID from a pool, discharging the
-`requiresFlush` obligation through the shootdown round.
-
-`AsidPool.allocate` marks reuse and rollover allocations
-`requiresFlush := true` (stale TLB entries from the ASID's prior owner
-may exist — on *any* core, under SMP); this transition is the missing
-consumer the AsidManager TLB contract deferred to "HAL discipline":
-when the pool demands a flush, the full `.aside1` round runs before
-the allocation result is returned, so the reused ASID is clean
-system-wide.  Pool exhaustion fails closed with
-`.resourceExhausted`. -/
-def asidAllocateWithShootdown (executingCore : CoreId) (pool : AsidPool) :
-    Kernel AsidAllocResult :=
-  fun st =>
-    match pool.allocate with
-    | none => .error .resourceExhausted
-    | some result =>
-        if result.requiresFlush then
-          match tlbFlushByASIDWithShootdown executingCore result.asid st with
-          | .error e => .error e
-          | .ok ((), st') => .ok (result, st')
-        else
-          .ok (result, st)
 
 /-- **WS-SM SM7.B.9**: the unmap wrapper fails exactly when the
 verified flush op fails, with the same error — the shootdown posting
@@ -2078,34 +2039,6 @@ theorem vspaceUnmapPageWithShootdown_posts (executingCore : CoreId)
     executingCore (shootdownTargets_nodup executingCore)
     (encodePageInvalidation asid vaddr) c
     ((mem_shootdownTargets_iff executingCore c).mpr hc)
-
-/-- **WS-SM SM7.B.10**: a `requiresFlush` allocation flushes the reused
-ASID locally and posts the `.aside1` round before returning — the
-retired ASID cannot come back with stale translations anywhere. -/
-theorem asidAllocateWithShootdown_requiresFlush (executingCore : CoreId)
-    {pool : AsidPool} {result : AsidAllocResult}
-    (hAlloc : pool.allocate = some result)
-    (hFlush : result.requiresFlush = true) (st : SystemState) :
-    asidAllocateWithShootdown executingCore pool st =
-      .ok (result, tlbShootdownBroadcastCoalescing
-        { st with tlb := adapterFlushTlbByAsid st.tlb result.asid }
-        executingCore (shootdownTargets executingCore)
-        (encodeAsidInvalidation result.asid)) := by
-  unfold asidAllocateWithShootdown
-  simp only [hAlloc, hFlush]
-  rfl
-
-/-- **WS-SM SM7.B.10**: a fresh (bump-allocator) allocation posts
-nothing and leaves the state untouched — no flush obligation, no
-round. -/
-theorem asidAllocateWithShootdown_fresh_inert (executingCore : CoreId)
-    {pool : AsidPool} {result : AsidAllocResult}
-    (hAlloc : pool.allocate = some result)
-    (hFlush : result.requiresFlush = false) (st : SystemState) :
-    asidAllocateWithShootdown executingCore pool st = .ok (result, st) := by
-  unfold asidAllocateWithShootdown
-  simp only [hAlloc, hFlush]
-  rfl
 
 -- ============================================================================
 -- SM7.B — Runtime-seam diff recovery (which cores must a commit poke?)
@@ -2682,23 +2615,6 @@ theorem vspaceMapPageCheckedWithShootdownFromState_preserves_pendingBounded
             (shootdownTargets executingCore)
             (encodePageInvalidation asid vaddr)
 
-/-- **WS-SM SM7.B.10**: the ASID-retire flush entry point preserves the
-capacity invariant. -/
-theorem tlbFlushByASIDWithShootdown_preserves_pendingBounded
-    {executingCore : CoreId} {asid : SeLe4n.ASID} {st st' : SystemState}
-    (hB : pendingBounded st.tlbShootdown)
-    (hOk : tlbFlushByASIDWithShootdown executingCore asid st = .ok ((), st')) :
-    pendingBounded st'.tlbShootdown := by
-  unfold tlbFlushByASIDWithShootdown at hOk
-  revert hOk
-  cases hBase : tlbFlushByASID asid st with
-  | error e => intro hOk; cases hOk
-  | ok pair =>
-      intro hOk
-      have hFrame : pair.2.tlbShootdown = st.tlbShootdown :=
-        tlbFlushByASID_tlbShootdown_eq asid st pair.2 hBase
-      exact withShootdownRound_preserves_pendingBounded (hFrame ▸ hB) hOk
-
 /-- **WS-SM SM7.B.9**: the per-page flush entry point preserves the
 capacity invariant. -/
 theorem tlbFlushByPageWithShootdown_preserves_pendingBounded
@@ -2717,39 +2633,6 @@ theorem tlbFlushByPageWithShootdown_preserves_pendingBounded
       have hFrame : pair.2.tlbShootdown = st.tlbShootdown :=
         tlbFlushByPage_tlbShootdown_eq asid vaddr st pair.2 hBase
       exact withShootdownRound_preserves_pendingBounded (hFrame ▸ hB) hOk
-
-/-- **WS-SM SM7.B.10**: the ASID-allocation entry point preserves the
-capacity invariant — the flush arm delegates to
-`tlbFlushByASIDWithShootdown`; the fresh arm commits the pre-state. -/
-theorem asidAllocateWithShootdown_preserves_pendingBounded
-    {executingCore : CoreId} {pool : AsidPool}
-    {st st' : SystemState} {result : AsidAllocResult}
-    (hB : pendingBounded st.tlbShootdown)
-    (hOk : asidAllocateWithShootdown executingCore pool st
-      = .ok (result, st')) :
-    pendingBounded st'.tlbShootdown := by
-  cases hAlloc : pool.allocate with
-  | none =>
-      rw [show asidAllocateWithShootdown executingCore pool st
-          = .error .resourceExhausted from by
-        unfold asidAllocateWithShootdown; simp only [hAlloc]] at hOk
-      cases hOk
-  | some r =>
-      cases hFlushCase : r.requiresFlush with
-      | true =>
-          rw [asidAllocateWithShootdown_requiresFlush executingCore hAlloc
-            hFlushCase st] at hOk
-          simp only [Except.ok.injEq, Prod.mk.injEq] at hOk
-          rw [← hOk.2]
-          exact tlbShootdownBroadcastCoalescing_preserves_pendingBounded hB
-            executingCore (shootdownTargets executingCore)
-            (encodeAsidInvalidation r.asid)
-      | false =>
-          rw [asidAllocateWithShootdown_fresh_inert executingCore hAlloc
-            hFlushCase st] at hOk
-          simp only [Except.ok.injEq, Prod.mk.injEq] at hOk
-          rw [← hOk.2]
-          exact hB
 
 -- ============================================================================
 -- SM7.B — Handler commutativity (catch-up fold order-independence)
@@ -2832,23 +2715,6 @@ theorem vspaceMapPageCheckedWithShootdownFromState_preserves_ackBounded
             (shootdownTargets executingCore)
             (encodePageInvalidation asid vaddr)
 
-/-- **WS-SM SM7.F.3 (PR #854 review)**: the ASID-retire flush entry point preserves the
-capacity invariant. -/
-theorem tlbFlushByASIDWithShootdown_preserves_ackBounded
-    {executingCore : CoreId} {asid : SeLe4n.ASID} {st st' : SystemState}
-    (hW : ackBounded st.tlbShootdown)
-    (hOk : tlbFlushByASIDWithShootdown executingCore asid st = .ok ((), st')) :
-    ackBounded st'.tlbShootdown := by
-  unfold tlbFlushByASIDWithShootdown at hOk
-  revert hOk
-  cases hWase : tlbFlushByASID asid st with
-  | error e => intro hOk; cases hOk
-  | ok pair =>
-      intro hOk
-      have hFrame : pair.2.tlbShootdown = st.tlbShootdown :=
-        tlbFlushByASID_tlbShootdown_eq asid st pair.2 hWase
-      exact withShootdownRound_preserves_ackBounded (hFrame ▸ hW) hOk
-
 /-- **WS-SM SM7.F.3 (PR #854 review)**: the per-page flush entry point preserves the
 capacity invariant. -/
 theorem tlbFlushByPageWithShootdown_preserves_ackBounded
@@ -2867,39 +2733,6 @@ theorem tlbFlushByPageWithShootdown_preserves_ackBounded
       have hFrame : pair.2.tlbShootdown = st.tlbShootdown :=
         tlbFlushByPage_tlbShootdown_eq asid vaddr st pair.2 hWase
       exact withShootdownRound_preserves_ackBounded (hFrame ▸ hW) hOk
-
-/-- **WS-SM SM7.F.3 (PR #854 review)**: the ASID-allocation entry point preserves the
-capacity invariant — the flush arm delegates to
-`tlbFlushByASIDWithShootdown`; the fresh arm commits the pre-state. -/
-theorem asidAllocateWithShootdown_preserves_ackBounded
-    {executingCore : CoreId} {pool : AsidPool}
-    {st st' : SystemState} {result : AsidAllocResult}
-    (hW : ackBounded st.tlbShootdown)
-    (hOk : asidAllocateWithShootdown executingCore pool st
-      = .ok (result, st')) :
-    ackBounded st'.tlbShootdown := by
-  cases hAlloc : pool.allocate with
-  | none =>
-      rw [show asidAllocateWithShootdown executingCore pool st
-          = .error .resourceExhausted from by
-        unfold asidAllocateWithShootdown; simp only [hAlloc]] at hOk
-      cases hOk
-  | some r =>
-      cases hFlushCase : r.requiresFlush with
-      | true =>
-          rw [asidAllocateWithShootdown_requiresFlush executingCore hAlloc
-            hFlushCase st] at hOk
-          simp only [Except.ok.injEq, Prod.mk.injEq] at hOk
-          rw [← hOk.2]
-          exact tlbShootdownBroadcastCoalescing_preserves_ackBounded hW
-            executingCore (shootdownTargets executingCore)
-            (encodeAsidInvalidation r.asid)
-      | false =>
-          rw [asidAllocateWithShootdown_fresh_inert executingCore hAlloc
-            hFlushCase st] at hOk
-          simp only [Except.ok.injEq, Prod.mk.injEq] at hOk
-          rw [← hOk.2]
-          exact hW
 
 /-- **WS-SM SM7.B**: single invalidation applications commute — each is
 an entry filter, and filters intersect commutatively. -/

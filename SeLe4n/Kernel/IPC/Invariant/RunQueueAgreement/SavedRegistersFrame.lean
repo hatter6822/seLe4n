@@ -417,8 +417,7 @@ theorem pageTableUnmap_savedRegsKept {tableId : SeLe4n.ObjId} {st st' : SystemSt
             have hInv1 := storeObject_preserves_objects_invExt _ _ _ _ hInv hS1
             have hO2 : (Architecture.performDetachWrites st1 root inst tableId).objects =
                 st1.objects := by
-              rw [Architecture.performDetachWrites, Architecture.tlbInvalidateAsidBroadcast_objects,
-                Architecture.recordPhysicalWrites_objects]
+              rw [Architecture.performDetachWrites_objects]
             exact ((savedRegsKept.storeObject hInv hS1 hNT).trans
               (savedRegsKept.of_objects_eq hO2)).trans
               (savedRegsKept.storeObject (by rw [hO2]; exact hInv1) hStep

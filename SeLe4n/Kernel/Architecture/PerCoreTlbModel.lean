@@ -544,6 +544,38 @@ state.  The 13th `proofLayerInvariantBundle` conjunct (`Invariant.lean`). -/
 def tlbInvalidationConsistent_perCore (st : SystemState) : Prop :=
   ∀ c : CoreId, ∀ e ∈ (tlbOnCore st c).entries, tlbEntryOk st c e
 
+/-- WS-SX SX53.2 part 7: **no core caches a stale root's translations** — a
+root whose ASID does not name it (its pool deleted, seL4's `deleteASIDPool`)
+has no TLB entry on any core that reads its mappings.  Every cached entry
+tagged with its ASID either agrees with the root the ASID names now, which is
+another root, or is covered by a shootdown pending on that core.  Derived from
+the per-core consistency invariant, which reads entries through the binding
+(`resolveAsidRoot`): the pool delete posts a round for every bound ASID, and no
+gate maps into a root its ASID does not name. -/
+theorem tlbInvalidationConsistent_perCore.staleRoot {st : SystemState}
+    (h : tlbInvalidationConsistent_perCore st) {rid : SeLe4n.ObjId} {root : VSpaceRoot}
+    (hStale : st.asidLookup root.asid ≠ some rid) (c : CoreId) {e : TlbEntry}
+    (he : e ∈ (tlbOnCore st c).entries) (hA : e.asid = root.asid) :
+    (∃ rid' r', rid' ≠ rid ∧ st.asidLookup e.asid = some rid' ∧
+        st.getVSpaceRoot? rid' = some r' ∧ VSpaceRoot.lookup r' e.vaddr = some (e.paddr, e.perms)) ∨
+      ∃ desc ∈ st.tlbShootdown.pendingOnCore c, tlbEntryMatches desc.op e = true := by
+  rcases h c e he with ⟨rid', r', hRes, hL⟩ | hP
+  · left
+    unfold resolveAsidRoot at hRes
+    split at hRes
+    · cases hRes
+    · split at hRes
+      · rename_i _ hLk
+        split at hRes
+        · rename_i _ hR
+          split at hRes
+          · cases hRes
+            exact ⟨_, _, fun hEq => hStale (hEq ▸ hA ▸ hLk), hLk, hR, hL⟩
+          · cases hRes
+        · cases hRes
+      · cases hRes
+  · exact Or.inr hP
+
 /-- **WS-SM SM7.C.5** (the transport lever): `tlbEntryOk` carries across a
 frame that preserves the page tables (`objects` + `asidPools` ⇒ the same
 `resolveAsidRoot`) and does not *drop* any pending descriptor for `c`
@@ -3374,7 +3406,7 @@ theorem tlbInvalidateAsidBroadcast_eq_with (st : SystemState) (asid : SeLe4n.ASI
 /-- The broadcast moves none of the bookkeeping ghosts. -/
 theorem tlbInvalidateAsidBroadcast_ghostsKept (st : SystemState) (asid : SeLe4n.ASID) :
     SystemState.ghostsKept (tlbInvalidateAsidBroadcast st asid) st := by
-  refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;> rw [tlbInvalidateAsidBroadcast_eq_with] <;>
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;> rw [tlbInvalidateAsidBroadcast_eq_with] <;>
     first | rfl | exact Nat.le_refl _
 
 /-- An entry left on any core's view after the broadcast was there before, of

@@ -9,7 +9,6 @@
 
 import SeLe4n.Platform.RPi5.Board
 import SeLe4n.Kernel.Architecture.VSpace
-import SeLe4n.Kernel.Architecture.AsidManager
 import SeLe4n.Model.Object.Structures
 
 /-!
@@ -272,7 +271,7 @@ def VSpaceRootNoTables (root : VSpaceRoot) : Prop :=
 /-- **AN7-D.2.2 / WS-RC R3**: structural well-formedness predicate for a
     VSpaceRoot used at kernel boot.  Five conjuncts:
 
-    - `asidBounded`: `asid.val ≤ maxAsidValue` (ARM64 reserves ASID=0 for
+    - `asidBounded`: `asid.val ≤ asidPoolCount * asidPoolSize` (ARM64 reserves ASID=0 for
       the kernel address space, so ASID 0 is explicitly allowed).
     - `wxCompliant`: every mapping satisfies W^X.
     - `nonEmptyMappings`: at least one mapping is populated (an empty
@@ -284,7 +283,7 @@ def VSpaceRootNoTables (root : VSpaceRoot) : Prop :=
       virtual address fits within the ARMv8-A 48-bit canonical-form
       range (`vaddr.val < 2^48`). -/
 def VSpaceRootWellFormed (root : VSpaceRoot) : Prop :=
-  root.asid.val ≤ maxAsidValue ∧
+  root.asid.val ≤ asidPoolCount * asidPoolSize ∧
   VSpaceRootWxCompliant root ∧
   root.mappings.size > 0 ∧
   VSpaceRootPaddrBounded root ∧
@@ -337,10 +336,9 @@ theorem rpi5BootVSpaceRoot_wellFormed :
   refine ⟨?_, rpi5BootVSpaceRoot_wxCompliant, ?_,
           rpi5BootVSpaceRoot_paddrBounded,
           rpi5BootVSpaceRoot_vaddrCanonical, ?_, ?_⟩
-  · -- asid = 0 ≤ maxAsidValue
+  · -- asid = 0 ≤ asidPoolCount * asidPoolSize
     rw [rpi5BootVSpaceRoot_asid]
-    show (0 : Nat) ≤ maxAsidValue
-    unfold maxAsidValue; omega
+    exact Nat.zero_le _
   · -- mappings.size > 0 — six inserts were performed
     show rpi5BootVSpaceRoot.mappings.size > 0
     decide
@@ -399,7 +397,7 @@ theorem rpi5BootVSpaceRoot_admits_bootSafe :
 
     Returns `true` iff the five `VSpaceRootWellFormed` conjuncts hold:
 
-    1. `asid.val ≤ maxAsidValue` — ASID within hardware bounds
+    1. `asid.val ≤ asidPoolCount * asidPoolSize` — ASID within hardware bounds
        (ASID 0 is the kernel ASID and explicitly allowed).
     2. Every mapping satisfies `PagePermissions.wxCompliant` — no W+X
        page may be installed in a boot root.
@@ -422,7 +420,7 @@ theorem rpi5BootVSpaceRoot_admits_bootSafe :
     this Bool form coincides with the Prop-level `bootSafeVSpaceRoot`
     predicate, so callers in proof contexts can use either form. -/
 def bootSafeVSpaceRootCheck (root : VSpaceRoot) : Bool :=
-  decide (root.asid.val ≤ maxAsidValue) &&
+  decide (root.asid.val ≤ asidPoolCount * asidPoolSize) &&
   (root.mappings.fold true (fun acc _ entry => acc && entry.2.wxCompliant)) &&
   decide (root.mappings.size > 0) &&
   (root.mappings.fold true (fun acc _ entry => acc && decide (entry.1.toNat < bootRootPaddrBound))) &&
@@ -465,7 +463,7 @@ theorem rpi5BootVSpaceRoot_bootSafeCheck :
 
     Two conditions, and why each differs from the kernel root's:
 
-    * **Its ASID is a user ASID**, `1 ≤ asid ≤ maxAsidValue`.  ASID 0 is the
+    * **Its ASID is a user ASID**, `1 ≤ asid ≤ asidPoolCount * asidPoolSize`.  ASID 0 is the
       kernel's (`rpi5BootVSpaceRoot_asid`), and the boot refuses two roots on
       one ASID (`Boot.bootVSpaceAsidsDistinct`), so a user root on ASID 0 would
       be refused anyway; saying so here names the fault.
@@ -480,7 +478,7 @@ theorem rpi5BootVSpaceRoot_bootSafeCheck :
       exists, and a later cut that maps one widens this predicate with the
       placement check its frames need. -/
 def bootSafeUserVSpaceRoot (root : VSpaceRoot) : Prop :=
-  0 < root.asid.val ∧ root.asid.val ≤ maxAsidValue ∧ root.mappings.size = 0 ∧
+  0 < root.asid.val ∧ root.asid.val ≤ asidPoolCount * asidPoolSize ∧ root.mappings.size = 0 ∧
     root.tables = [] ∧ 4 ≤ root.mappings.capacity ∧ root.mappingEpochs.vacant = true
 
 /-- **WS-BP BP3.2**: the Bool form the boot's object sweep evaluates.
@@ -492,7 +490,7 @@ def bootSafeUserVSpaceRoot (root : VSpaceRoot) : Prop :=
     (`Platform.Boot.bootRootTablesPlaced`), since whether two roots share a page
     is a question about the configuration, not about one root. -/
 def bootSafeUserVSpaceRootCheck (root : VSpaceRoot) : Bool :=
-  decide (0 < root.asid.val) && decide (root.asid.val ≤ maxAsidValue) &&
+  decide (0 < root.asid.val) && decide (root.asid.val ≤ asidPoolCount * asidPoolSize) &&
     decide (root.mappings.size = 0) && root.tables.isEmpty &&
     decide (4 ≤ root.mappings.capacity) && root.mappingEpochs.vacant
 

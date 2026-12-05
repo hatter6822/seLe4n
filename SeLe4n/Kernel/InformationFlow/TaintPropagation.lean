@@ -2162,12 +2162,12 @@ theorem applyTaintStep_ghostsKept (plan : TaintPlan) (origins : List (SeLe4n.Obj
       rw [joinTaintAt_eq]
       split
       · exact .refl s
-      · exact ⟨rfl, rfl, rfl, Nat.le_refl _, rfl⟩
+      · exact ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl⟩
   have hC : ∀ (s : SystemState) k, SystemState.ghostsKept (clearTaintAt s k) s := fun s k => by
     unfold clearTaintAt
     split
     · exact .refl s
-    · exact ⟨rfl, rfl, rfl, Nat.le_refl _, rfl⟩
+    · exact ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl⟩
   unfold applyTaintStep; dsimp only
   exact (R _ (fun s p => hJ s _ _) _ _).trans
     ((R _ (fun s k => hC s k) _ _).trans (R _ (fun s e => hJ s _ _) _ _))

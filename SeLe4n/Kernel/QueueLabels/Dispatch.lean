@@ -446,7 +446,7 @@ theorem dispatchSyscallChecked_queueLabelsStage (ctx : LabelingContext)
   refine (dispatchWithCapChecked_queueLabelsStage ctx decoded tid executingCore _ cap _ stPost
     hInv hReady hD).trans (QueueLabelsStage.of_parts (EndpointWaitersShrink.of_views ?_).waiters
       (NtfnLabelsKept.of_views ?_ ctx) (EndpointQueueLabelsKept.of_views ?_ ctx)
-      ((AsidBindingsSub.of_eq (checkedArmTaint_asidPools _)).labelled ctx)) <;>
+      ((SystemState.asidBindingsSub.of_pools_eq (checkedArmTaint_asidPools _)).labelled ctx)) <;>
     exact RecordsFrame.views_of_erasure RecordsFrame.erasure_taint
       (checkedArmTaint_objectsAgreeOffTaint _)
 

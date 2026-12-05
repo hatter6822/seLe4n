@@ -364,7 +364,8 @@ theorem startInitialThread_preserves_bootStartShape (ist : IntermediateState)
   refine ⟨?_, ?_, ?_, ?_, ?_, startInitialThreadOnCore_runQueueRefined ist.state tid hInv hRun, ?_,
     .of_codes (startInitialThreadOnCore_sameNotificationBindings ist.state tid hInv) hBindings,
     SystemState.liveMappingsRecorded.of_mappingFactsKept
-      (startInitialThreadOnCore_mappingFactsKept ist.state tid hInv) hMaps⟩
+      (startInitialThreadOnCore_mappingFactsKept ist.state tid hInv)
+      (.of_pools_eq (startInitialThreadOnCore_asidPools ist.state tid)) hMaps⟩
   · intro oid obj hObj
     rcases startInitialThreadOnCore_objects_cases ist.state tid hInv oid obj hObj with
       hB | ⟨t, t', hT, rfl, he⟩
@@ -410,8 +411,7 @@ theorem startInitialThread_preserves_bootStartShape (ist : IntermediateState)
           (TCB.proj_eq_of_withoutRunLinks_eq TCB.pendingFault he).trans t15.2.2.2⟩
   · show bootQuiescentFields (startInitialThreadOnCore ist.state tid)
     rw [hFrame]; exact hFields
-  · show Architecture.asidBindingsConsistent (startInitialThreadOnCore ist.state tid) ∧
-      Architecture.vspaceAsidRootsUnique (startInitialThreadOnCore ist.state tid)
+  · show Architecture.asidBindingsConsistent (startInitialThreadOnCore ist.state tid)
     refine asidShape_of_rootsKept (by rw [hFrame])
       (fun oid root hRoot => startInitialThreadOnCore_objects_of_nonTcb _ _ hInv _ _
         (fun t hc => by cases hc) hRoot) (fun oid root hRoot => ?_) hAsid
