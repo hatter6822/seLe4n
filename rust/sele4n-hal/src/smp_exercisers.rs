@@ -1677,6 +1677,7 @@ const fn op_encoding(op: u64) -> Option<(crate::svc_dispatch::Syscall, u64)> {
         47 => 29,
         48 => 36,
         49 => 54,
+        50 => 53,
         _ => return None,
     };
     Some((Syscall::Call, label))
@@ -1720,7 +1721,7 @@ const fn frame_words(trip: &RoundTrip) -> (u64, u64) {
 /// `invalidSyscallNumber`).  Held to `sele4n_types::SyscallId::ENCODING_BOUND`
 /// by `no_operation_is_the_encoding_bound`.
 #[cfg(any(feature = "hw_target", test))]
-const NO_OPERATION: u64 = 50;
+const NO_OPERATION: u64 = 51;
 
 /// `trip`, trapping as `syscall` ([`RoundTrip::issued`]).
 #[cfg(feature = "hw_target")]
