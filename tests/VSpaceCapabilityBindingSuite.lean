@@ -2305,6 +2305,105 @@ private def runUnassignedRootChecks : IO Unit := do
     assertBool "CONTROL: TCB_SetSpace admits the assigned root as the VSpace source"
       (vspaceRootSourceAdmitted st' src)
 
+-- ============================================================================
+-- §5s  WS-SX SX53.2 part 6 — `seL4_ARM_ASIDControl_MakePool`
+-- ============================================================================
+
+private def makeCn     : SeLe4n.ObjId    := ⟨1510⟩
+private def makeUt     : SeLe4n.ObjId    := ⟨1511⟩
+private def makeBigUt  : SeLe4n.ObjId    := ⟨1512⟩
+private def makeVs     : SeLe4n.ObjId    := ⟨1513⟩
+private def makeCaller : SeLe4n.ThreadId := ⟨1514⟩
+
+/-- The caller's CSpace: slot 0 the ASID-control capability, slot 1 a 4 KiB
+untyped's, slot 2 the CNode's own (the destination root), slot 3 an 8 KiB
+untyped's; slot 5 is empty.  Pool-table slots 0 and 1 are taken, so a
+make-pool takes slot 2, the table's first free slot. -/
+private def makeScenario : SystemState :=
+  let capTo (t : CapTarget) (rs : List AccessRight) : Capability :=
+    { target := t, rights := AccessRightSet.ofList rs }
+  let base :=
+    (BootstrapBuilder.empty
+      |>.withObject makeUt (.untyped
+          { regionBase := SeLe4n.PAddr.ofNat 0x200000, regionSize := asidPoolBytes })
+      |>.withObject makeBigUt (.untyped
+          { regionBase := SeLe4n.PAddr.ofNat 0x210000, regionSize := 2 * asidPoolBytes })
+      |>.withObject makeVs (.vspaceRoot (fixtureMappableRoot (SeLe4n.ASID.ofNat 7)))
+      |>.withObject makeCn (.cnode
+          (CNode.ofList 4
+            [(SeLe4n.Slot.ofNat 0, Capability.asidControl),
+             (SeLe4n.Slot.ofNat 1, capTo (.object makeUt) [.read, .write]),
+             (SeLe4n.Slot.ofNat 2, capTo (.object makeCn) [.read, .write]),
+             (SeLe4n.Slot.ofNat 3, capTo (.object makeBigUt) [.read, .write])]))
+      |>.withObject makeCaller.toObjId (.tcb
+          { tid := makeCaller, priority := ⟨40⟩, domain := ⟨0⟩,
+            spaceCells := SeLe4n.Model.TCB.spaceCellsOf makeCn makeVs,
+            ipcBuffer := SeLe4n.VAddr.ofNat 4096 })
+      |>.withRunnable [makeCaller]
+      |>.build)
+  let st := SeLe4n.Testing.withNextObjId base 0x1_0000
+  { st with asidPools := SeLe4n.Testing.BootstrapBuilder.withAsidPoolSlots st.asidPools [0, 1] }
+
+/-- `.asidControlMakePool` on the control capability, the destination slot
+`dst` at depth 4 (the CNode's radix), `extraCaps` capabilities staged. -/
+private def decodeMakePool (dst : Nat) (extraCaps : Nat := 2) : SyscallDecodeResult :=
+  { capAddr   := SeLe4n.CPtr.ofNat 0
+  , msgInfo   := { length := 2, extraCaps := extraCaps, label := 0 }
+  , syscallId := .asidControlMakePool
+  , msgRegs   := #[SeLe4n.RegValue.ofNat dst, SeLe4n.RegValue.ofNat 4] }
+
+/-- The make-pool with the untyped at `utSlot` and the root at slot 2. -/
+private def makePoolAs (d : SyscallDecodeResult) (utSlot : Nat) (st : SystemState) :
+    Except KernelError (Unit × SystemState) :=
+  dispatchSyscallCheckedAsCurrent SeLe4n.Kernel.harnessLabelingContext d makeCaller
+    Concurrency.bootCoreId
+    (SeLe4n.Testing.withSenderCapAddrs st makeCaller
+      #[SeLe4n.CPtr.ofNat utSlot, SeLe4n.CPtr.ofNat 2])
+
+private def runAsidControlMakePoolChecks : IO Unit := do
+  IO.println "-- §5s `seL4_ARM_ASIDControl_MakePool` makes a pool in the table's first free slot (WS-SX SX53.2 part 6)"
+  let st := makeScenario
+  let isErr (e : KernelError) (r : Except KernelError (Unit × SystemState)) : Bool :=
+    match r with | .error e' => e' == e | .ok _ => false
+  let capAt (s : SystemState) (slot : Nat) :=
+    SystemState.lookupSlotCap s { cnode := makeCn, slot := SeLe4n.Slot.ofNat slot }
+  assertBool "CONTROL: slots 0 and 1 are taken and slot 2 is free before the make-pool"
+    (st.asidPools.taken 0 && st.asidPools.taken 1 && !st.asidPools.taken 2)
+  match makePoolAs (decodeMakePool 5) 1 st with
+  | .error e => throw (IO.userError s!"  FAIL: the make-pool was refused: {repr e}")
+  | .ok ((), st') =>
+    assertBool "the pool takes the table's first free slot"
+      (st'.asidPools.taken 2 && !st'.asidPools.taken 3)
+    assertBool "the destination holds the pool's capability"
+      (capAt st' 5 == some (Capability.asidPoolOf 2))
+    assertBool "the untyped is used up (its free index its region's size)"
+      ((capAt st' 1).map (·.freeIndex) == some asidPoolBytes)
+    assertBool "NEGATIVE: the untyped, now with a derivation child, is refused (revocationRequired)"
+      (isErr .revocationRequired (makePoolAs (decodeMakePool 6) 1 st'))
+  assertBool "NEGATIVE: an 8 KiB untyped is refused (invalidCapability 1)"
+    (isErr (.invalidCapability 1) (makePoolAs (decodeMakePool 5) 3 st))
+  assertBool "NEGATIVE: a capability that names no untyped is refused (invalidCapability 1)"
+    (isErr (.invalidCapability 1) (makePoolAs (decodeMakePool 5) 2 st))
+  assertBool "NEGATIVE: an occupied destination is refused (targetSlotOccupied)"
+    (isErr .targetSlotOccupied (makePoolAs (decodeMakePool 3) 1 st))
+  assertBool "NEGATIVE: a message naming one capability is refused (truncatedMessage)"
+    (isErr .truncatedMessage (makePoolAs (decodeMakePool 5 1) 1 st))
+  -- The pick is seL4's global scan: with every slot but 100 taken, the pool
+  -- takes slot 100, wherever the untyped's id lies.
+  let allBut := SeLe4n.Testing.BootstrapBuilder.withAsidPoolSlots st.asidPools
+    ((List.range asidPoolCount).filter (· != 100))
+  match makePoolAs (decodeMakePool 5) 1 { st with asidPools := allBut } with
+  | .error e => throw (IO.userError s!"  FAIL: the make-pool into slot 100 was refused: {repr e}")
+  | .ok ((), st'') =>
+    assertBool "the pool takes the one free slot, slot 100"
+      (st''.asidPools.taken 100 && capAt st'' 5 == some (Capability.asidPoolOf 100))
+  -- seL4's first check: a full table refuses before the untyped is read.
+  let allSlots := SeLe4n.Testing.BootstrapBuilder.withAsidPoolSlots st.asidPools
+    (List.range asidPoolCount)
+  let tableFull : SystemState := { st with asidPools := allSlots }
+  assertBool "NEGATIVE: a full table is refused first (targetSlotOccupied, not invalidCapability)"
+    (isErr .targetSlotOccupied (makePoolAs (decodeMakePool 5) 3 tableFull))
+
 private def runPhysicalWriteChecks : IO Unit := do
   IO.println "-- §5l the physical writes a transition records (WS-BP BP7.2)"
   let st := tableScenario
@@ -3638,6 +3737,7 @@ def runVSpaceCapabilityBindingChecks : IO Unit := do
   runPageTableChecks
   runAsidPoolAssignChecks
   runUnassignedRootChecks
+  runAsidControlMakePoolChecks
   runPhysicalWriteChecks
   runFrameFinaliseChecks
   runFinalDeleteRetireChecks

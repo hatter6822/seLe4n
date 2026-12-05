@@ -3093,7 +3093,7 @@ private def probeLabeling : LabelingContext :=
       else if tid = highQueued then highLabel
       else lowLabel
     endpointLabelOf := fun oid => if oid = highEndpoint then highLabel else lowLabel
-    -- WS-SX SX53.2 (D88): ASID pool slot 64 carries the high label.
+    -- WS-SX SX53.2: ASID pool slot 64 carries the high label.
     asidPoolLabelOf := fun k => if k = 64 then highLabel else lowLabel }
 
 /-- `probeLabeling` **with a memory-ownership model configured**.
@@ -3775,7 +3775,7 @@ private def runCNodeRedactionChecks : IO Unit := do
     (decide (capTargetObservable probeLabeling lowObserver (.asidPool 0) = true ∧
       capTargetObservable probeLabeling lowObserver (.asidPool 64) = false ∧
       capTargetObservable probeLabeling highObserver (.asidPool 64) = true))
-  -- WS-SX SX53.2 (D88): the ASID pool table's slots, taken at 0 and 64.  Each
+  -- WS-SX SX53.2: the ASID pool table's slots, taken at 0 and 64.  Each
   -- view is read as its slots' entry lists (part 5: a visible pool's bindings).
   let poolState : SystemState :=
     { probeState with asidPools := SeLe4n.Model.AsidPoolTable.withPools [0, 64] }
@@ -5422,8 +5422,8 @@ private def runPerCoreCoverageChecks : IO Unit := do
 private def runEnforcementBoundaryChecks : IO Unit := do
   IO.println "--- §4.7 the per-core enforcement boundary ---"
   assertBool "68 entries: 54 canonical (the 2PL bracket, the two audit readers, the declassifying signal, WS-BP BP7.1's untyped carve and reset and the two finalising destroyers, the space change, the two page-table operations, the yield, the Consumed invocation, the yieldTo invocation and the interrupt acknowledge) + 14 cross-core wrappers"
-    (decide (enforcementBoundaryPerCore.length = 69) &&
-     decide (enforcementBoundaryExtended.length = 55) &&
+    (decide (enforcementBoundaryPerCore.length = 70) &&
+     decide (enforcementBoundaryExtended.length = 56) &&
      decide (crossCoreEnforcementEntries.length = 14))
   assertBool "every SyscallId is still covered by the extended boundary (single-core half)"
     (enforcementBoundaryPerCoreComplete)
@@ -9583,7 +9583,7 @@ private def runAuditLiveArmChecks : IO Unit := do
   assertBool "both audit syscalls are in the ABI, with different required rights"
     (decide (SyscallId.auditRead.toNat = 31) &&
      decide (SyscallId.auditDrain.toNat = 32) &&
-     decide (SyscallId.count = 47) &&
+     decide (SyscallId.count = 48) &&
      decide (syscallRequiredRight .auditRead = AccessRight.read) &&
      decide (syscallRequiredRight .auditDrain = AccessRight.write))
   assertBool "both return a WORD, so the boundary reads the staged frame rather than constructing"
@@ -10189,9 +10189,9 @@ private def runDeclassifiedSignalDefaultChecks : IO Unit := do
 /-- §11.6  SM9.C.8 / SM9.C.9 — the ABI, the live arm and the registries. -/
 private def runDeclassifiedSignalAbiChecks : IO Unit := do
   IO.println "--- §11.6 SM9.C.8 the syscall, end to end ---"
-  assertBool "the syscall is in the ABI at 33, count 47, requiring the notification's write right"
+  assertBool "the syscall is in the ABI at 33, count 48, requiring the notification's write right"
     (decide (SyscallId.declassifySignal.toNat = 33) &&
-     decide (SyscallId.count = 47) &&
+     decide (SyscallId.count = 48) &&
      decide (SyscallId.ofNat? 33 = some SyscallId.declassifySignal) &&
      decide (syscallRequiredRight .declassifySignal = AccessRight.write))
   -- The same right the ordinary signal needs: the declassification gates sit

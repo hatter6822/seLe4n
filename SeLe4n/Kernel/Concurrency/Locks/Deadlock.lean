@@ -1622,6 +1622,13 @@ theorem lockSet_asidPoolAssign_size_le (a : ThreadId) (b c : ObjId) :
   unfold lockSet_asidPoolAssign maxLockSetSize
   exact Nat.le_trans (lockSetOfList_size_le _) (by size_bound)
 
+/-- WS-SX SX53.2 part 6: `seL4_ARM_ASIDControl_MakePool`'s footprint is six
+fixed locks. -/
+theorem lockSet_asidControlMakePool_size_le (a : ThreadId) (b c d e : ObjId) :
+    (lockSet_asidControlMakePool a b c d e).size ≤ maxLockSetSize := by
+  unfold lockSet_asidControlMakePool maxLockSetSize
+  exact Nat.le_trans (lockSetOfList_size_le _) (by size_bound)
+
 /-- WS-ZA ZA6.32: `seL4_IRQHandler_SetNotification`'s footprint is five fixed
 locks and the unmapped root. -/
 theorem lockSet_irqHandlerSetNotification_size_le (a : ThreadId) (b c d : ObjId)
@@ -1787,6 +1794,7 @@ theorem lockSetTransitions_within_bound :
     (∀ a b c d y, (lockSet_schedContextYieldTo a b c d y).size ≤ maxLockSetSize) ∧
     (∀ a b, (lockSet_irqHandlerAck a b).size ≤ maxLockSetSize) ∧
     (∀ a b c, (lockSet_asidPoolAssign a b c).size ≤ maxLockSetSize) ∧
+    (∀ a b c d e, (lockSet_asidControlMakePool a b c d e).size ≤ maxLockSetSize) ∧
     (∀ a b c q, (lockSet_tcbResume a b c q).size ≤ maxLockSetSize) ∧
     (∀ a a' b c d q, (lockSet_tcbSetPriority a a' b c d q).size ≤ maxLockSetSize) ∧
     (∀ a a' b c d q, (lockSet_tcbSetMCPriority a a' b c d q).size ≤ maxLockSetSize) ∧
@@ -1821,6 +1829,7 @@ theorem lockSetTransitions_within_bound :
    lockSet_schedContextYieldTo_size_le,
    lockSet_irqHandlerAck_size_le,
    lockSet_asidPoolAssign_size_le,
+   lockSet_asidControlMakePool_size_le,
    lockSet_tcbResume_size_le,
    lockSet_tcbSetPriority_size_le, lockSet_tcbSetMCPriority_size_le,
    lockSet_tcbSetIPCBuffer_size_le,

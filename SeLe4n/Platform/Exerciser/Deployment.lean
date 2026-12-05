@@ -260,7 +260,7 @@ def serviceRegistrySlot : Nat := 36
 def asidPoolSlot : Nat := 53
 
 /-- **The ASID pool the exerciser's boot takes and binds nothing in**: a pool
-    slot of the trusted label (`confinedAsidSlotRanges`) beside pool 0, so the
+    slot of the trusted label (the lower half of the table) beside pool 0, so the
     exerciser can assign into a pool whose entries are all still the boot's
     zeros.  Its first assign is the one write a pool array shared at boot
     would copy (`AsidPoolTable.freshPool`), and the heap gate reads it. -/
@@ -272,11 +272,30 @@ def emptyBootAsidPool : Nat := 1
 def bootAsidPools : List Nat :=
   [0, emptyBootAsidPool, SeLe4n.Platform.confinedUpperAsidPool]
 
+/-- **WS-SX SX53.2 part 6: the label each boot pool carries**: pools 0 and
+    `emptyBootAsidPool` the trusted label's (its first id), the upper pool the
+    untrusted label's, which the boot checks against its address spaces
+    (`bootRootsAsidLabelled`). -/
+def bootAsidPoolLabels : List (Nat × Nat) :=
+  [(0, lowerWitnessIndex), (emptyBootAsidPool, lowerWitnessIndex),
+   (SeLe4n.Platform.confinedUpperAsidPool, upperDomainBase)]
+
 /-- The root CNode slot of the root task's capability to `emptyBootAsidPool`,
     a retype window's slot no earlier scenario names, deleted with
     `asidPoolSlot`'s before the windows run.
     `rust/sele4n-hal/src/smp_exercisers.rs` names it `EMPTY_ASID_POOL_SLOT`. -/
 def emptyAsidPoolSlot : Nat := 56
+
+/-- **WS-SX SX53.2 part 6**: the root CNode slot of the root task's
+    ASID-control capability (seL4's `seL4_CapASIDControl`), a retype window's
+    slot no other scenario names.  The exerciser runs as the initialiser
+    (D86): it holds the capability while the table carries both labels'
+    pools, which `asidControlConfined` (`pas_refined`'s ASID-control clause)
+    does not admit, so it makes a pool through it and deletes it with the pool
+    capabilities before the windows run, which rely on the partitioned
+    invariants.
+    `rust/sele4n-hal/src/smp_exercisers.rs` names it `ASID_CONTROL_SLOT`. -/
+def asidControlSlot : Nat := 57
 
 /-- The root CNode slot holding the boot audit capability: the exerciser's copy
     slot, which no scenario fills before the audit scenarios end, and whose
@@ -319,7 +338,8 @@ def rootIpcBufferVAddr : Nat := 2 <<< 39
     per further extension's untyped (`extraUntypeds`, `count` of them), and
     (WS-SX SX53.1) the untrusted domain's untyped (`upperUntypedSlot`), and
     (WS-SX SX53.2 part 3) pool 0's capability (`asidPoolSlot`), and the
-    capability to the pool the boot leaves empty (`emptyAsidPoolSlot`).  The
+    capability to the pool the boot leaves empty (`emptyAsidPoolSlot`), and
+    (part 6) the ASID-control capability (`asidControlSlot`).  The
     boot adds the root server's four (`rootServerFrameSlot`). -/
 def rootTaskCNodeSlots (count : Nat) : List (SeLe4n.Slot × Capability) :=
   [ (SeLe4n.Slot.ofNat 1, rpi5InitialCap rootTaskTcbId [.read, .write, .grant, .grantReply])
@@ -336,6 +356,7 @@ def rootTaskCNodeSlots (count : Nat) : List (SeLe4n.Slot × Capability) :=
   , (SeLe4n.Slot.ofNat serviceRegistrySlot, Capability.serviceRegistry)
   , (SeLe4n.Slot.ofNat asidPoolSlot, Capability.asidPoolOf 0)
   , (SeLe4n.Slot.ofNat emptyAsidPoolSlot, Capability.asidPoolOf emptyBootAsidPool)
+  , (SeLe4n.Slot.ofNat asidControlSlot, Capability.asidControl)
   , (SeLe4n.Slot.ofNat upperUntypedSlot,
       rpi5InitialCap upperUntypedId [.read, .write, .retype]) ] ++
   schedControlBootSlots schedControlSlotBase ++

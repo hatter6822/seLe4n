@@ -182,7 +182,7 @@ structure PhaseTheoremEntry where
   /-- **Theorems** among those entries: the entries whose declaration type is a
       `Prop`.  This is the number `smpInventoriedTheoremCount` sums, and it is
       *not* `entryCount`: the inventories register a phase's whole surface, so
-      182 of the 940 entries are `def`s — lock-set footprints, per-core
+      183 of the 942 entries are `def`s — lock-set footprints, per-core
       invariant predicates, WCRT cost functions — rather than proofs.  Checked
       against the environment by the census at the end of this module, which
       fails elaboration on drift; zero for every non-theorem kind. -/
@@ -218,8 +218,8 @@ def smpPhaseTheoremManifest : List PhaseTheoremEntry :=
       kind := .theoremInventory,
       inventories := ["lockSetTheorems", "deadlockTheorems",
                       "serializabilityTheorems"],
-      entryCount := 273,
-      theoremCount := 161 },
+      entryCount := 275,
+      theoremCount := 162 },
     { phase := .perCoreState,
       label := "SM4 — per-core state",
       kind := .assumptionLedger,
@@ -343,7 +343,7 @@ theorem smpPhase_verifiedLockPrimitives_entryCount_eq_inventories :
 
 /-- SM3's registered **entry** count is the sum of its three surviving
     inventories' lengths (SM3.B lock sets, SM3.D deadlock freedom and SM3.E
-    serializability).  Of those 273 entries, 161 are propositions.  The SM3.A
+    serializability).  Of those 275 entries, 162 are propositions.  The SM3.A
     per-object-lock and SM3.C bracket inventories went with the lock words at
     WS-LS LS3.1: the surviving SM3.C theorems are stated over the ghost lock
     table and are pinned by the Tier 3 surface anchors. -/
@@ -411,20 +411,20 @@ here is written twice. -/
     summands are each pinned to a real inventory length above.  Changing any
     inventory changes this number, and the Tier-0 gate fails until the
     manifest and `docs/smp_theorem_manifest.json` agree with the tree. -/
-theorem smp_inventoried_theorem_count : smpInventoriedTheoremCount = 758 := by
+theorem smp_inventoried_theorem_count : smpInventoriedTheoremCount = 759 := by
   decide
 
-/-- Entries in the same inventories: 940, of which 182 are `def`s rather than
+/-- Entries in the same inventories: 942, of which 183 are `def`s rather than
     proofs.  Kept beside the theorem count so the gap is a number a reader can
     see, not a caveat they have to be told. -/
-theorem smp_inventoried_entry_count : smpInventoriedEntryCount = 940 := by
+theorem smp_inventoried_entry_count : smpInventoriedEntryCount = 942 := by
   decide
 
 /-- The two differ, and by how much.  Stated so that collapsing them — quoting
     1111 as a theorem count, which this module did until `v0.34.27` — is a
     visible edit rather than a silent one. -/
 theorem smp_inventoried_theorem_count_lt_entry_count :
-    smpInventoriedTheoremCount + 182 = smpInventoriedEntryCount := by
+    smpInventoriedTheoremCount + 183 = smpInventoriedEntryCount := by
   decide
 
 /-- The total is the sum of the two phases that carry inventories today.

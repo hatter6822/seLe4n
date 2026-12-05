@@ -482,6 +482,34 @@ theorem asidPoolAssignFromCap_stepCovers {e : CoreId} {st st' : SystemState}
   exact (asidPoolAssign_keyFrame _ _ _ _ hObjInv hA).stepCoversInv
     (hRes := by rw [hM]) (hBank := banksKeptOffCore_of_eq (by rw [hM]))
 
+/-- **WS-SX SX53.2 part 6: the MakePool** inserts a pool capability with its
+derivation edge, rewrites the untyped capability's free index and writes the
+ASID table, which keeps every scheduling key. -/
+theorem asidControlMakePool_keyFrame {parent : CSpaceAddr} {rootCap? : Option Capability}
+    {index : SeLe4n.CPtr} {depth : Nat} {st st' : SystemState} (hObjInv : st.objects.invExt)
+    (h : Architecture.asidControlMakePool parent rootCap? index depth st = .ok ((), st')) :
+    capabilityKeyFrame st st' ∧ st'.machine = st.machine := by
+  obtain ⟨-, -, -, dst, k, st1, -, -, -, -, -, -, -, -, -, -, -, hI, rfl⟩ :=
+    Architecture.asidControlMakePool_ok_decompose h
+  have k1 := cspaceInsertSlot_keyFrame _ st1 dst _ hObjInv hI
+  have k2 := k1.trans (cdtRecord_keyFrame st1 parent dst .retype k1.2.2)
+  have k3 := k2.trans (setCapFreeIndex_keyFrame _ parent asidPoolBytes k2.2.2)
+  refine ⟨k3.trans (capabilityKeyFrame_of_objects_scheduler_eq k3.2.2 rfl rfl), ?_⟩
+  show (setCapFreeIndex (st1.cdtAddChild parent dst .retype) parent asidPoolBytes).machine = _
+  rw [setCapFreeIndex_machine, SystemState.cdtAddChild_machine,
+    cspaceInsertSlot_preserves_machine _ _ _ _ hI]
+
+/-- **WS-SX SX53.2 part 6: the MakePool covers** (`asidControlMakePool_keyFrame`). -/
+theorem asidControlMakePoolFromCap_stepCovers {e : CoreId} {st st' : SystemState}
+    {tid : SeLe4n.ThreadId} {untyped? root? : Option SeLe4n.CPtr}
+    {args? : Except KernelError AsidControlMakePoolArgs}
+    (hObjInv : st.objects.invExt)
+    (h : asidControlMakePoolFromCap tid untyped? root? args? st = .ok ((), st')) :
+    stepCovers e st st' ∧ st'.objects.invExt := by
+  obtain ⟨_, _, _, _, _, -, -, -, -, hA⟩ := asidControlMakePoolFromCap_ok h
+  obtain ⟨hK, hM⟩ := asidControlMakePool_keyFrame hObjInv hA
+  exact hK.stepCoversInv (hRes := by rw [hM]) (hBank := banksKeptOffCore_of_eq (by rw [hM]))
+
 /-- The `Call`-gated reply write keeps the capability key frame: it is a
 return-frame write or the identity (`Architecture.writeCallReturnWord_of_frame`). -/
 theorem writeCallReturnWord_keyFrame (st : SystemState) (tid : SeLe4n.ThreadId) (w : UInt64)
@@ -1581,6 +1609,7 @@ theorem dispatchCapabilityOnly_stepCovers {decoded : SyscallDecodeResult} {cap :
     | exact (vspaceMapOrRemapFromFrameCap_keyFrame _ _ _ _ _ hInv h).stepCoversInv
     | exact (vspaceUnmapFrameCap_keyFrame _ _ _ _ hInv h).stepCoversInv
     | exact asidPoolAssignFromCap_stepCovers hInv h
+    | exact asidControlMakePoolFromCap_stepCovers hInv h
     | exact (capabilityKeyFrame_of_objects_scheduler_eq hInv
         (Architecture.vspaceUnifyInstructionPage_frame h).1
         (Architecture.vspaceUnifyInstructionPage_frame h).2.2.1).stepCoversInv

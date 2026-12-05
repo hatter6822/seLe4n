@@ -2963,7 +2963,6 @@ def platformGuarantees : List Name := [
   ``SeLe4n.Platform.Boot.bootFromPlatformCheckedStartedFor_allCores_currentDequeuedUnique,
   ``SeLe4n.Platform.Boot.bootFromPlatformCheckedStartedFor_allCores_threadInactiveFlagConsistent,
   ``SeLe4n.Platform.Boot.bootFromPlatformCheckedStartedFor_allCores_threadStateConsistent,
-  ``SeLe4n.Platform.Boot.bootFromPlatformCheckedStartedFor_asidsLabelled,
   ``SeLe4n.Platform.Boot.bootFromPlatformCheckedStartedFor_asidsPooled,
   ``SeLe4n.Platform.Boot.bootFromPlatformCheckedStartedFor_bindingLabelsEqual,
   ``SeLe4n.Platform.Boot.bootFromPlatformCheckedStartedFor_currentOnCore,

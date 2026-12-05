@@ -165,7 +165,7 @@ def rpi5UpperUntypedSlot : Nat := 16
 /-- The root task's ASID — the first user ASID; the kernel's is 0. -/
 def rpi5RootTaskAsid : SeLe4n.ASID := SeLe4n.ASID.ofNat 1
 /-- The untrusted initial thread's ASID: the first of the untrusted label's
-first pool (WS-SX SX53.2, D88), so it carries the thread's label. -/
+first pool (WS-SX SX53.2), so it carries the thread's label. -/
 def rpi5UntrustedAsid : SeLe4n.ASID := SeLe4n.Platform.confinedUpperBootAsid
 
 /-- An initial thread's priority — seL4's `seL4_MaxPrio`, which is what its
@@ -477,7 +477,7 @@ def rpi5BoundPlatformConfigAt (v : BCM2712Config) : PlatformConfig :=
     objIdRanges := PlatformBinding.objIdRanges (platform := RPi5Platform)
     memoryPartitions := confinedMemoryPartitions (untypedExtentsOf (rpi5BootRamExtensions v))
     bootAsidPools := PlatformBinding.bootAsidPools (platform := RPi5Platform)
-    asidSlotRanges := PlatformBinding.asidSlotRanges (platform := RPi5Platform)
+    bootAsidPoolLabels := PlatformBinding.bootAsidPoolLabels (platform := RPi5Platform)
     rootServer := rpi5RootServerAt v }
 
 /-- **WS-BP BP4.4**: binding a board account is choosing a variant — the bound

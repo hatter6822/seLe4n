@@ -59,9 +59,9 @@ instance rpi5ExerciserPlatformBinding : PlatformBinding RPi5ExerciserPlatform :=
     rootServerFor := fun board => Exerciser.rootServer (rpi5BootRamExtensions (rpi5VariantFor board))
     labelingConstant := confinedObjIdRanges_labelingConstant
       (b := Exerciser.upperDomainBase) (fun _ => rfl) (fun _ => rfl) (by decide) (by decide)
-    asidLabelsAgree := confinedAsidSlotRanges_labelsAgree
-      (b := Exerciser.upperDomainBase) (fun _ => rfl) (fun _ => rfl) (by decide) (by decide)
     bootAsidPools := Exerciser.bootAsidPools
+    bootAsidPoolLabels := Exerciser.bootAsidPoolLabels
+    bootAsidPoolLabelsAgree := by decide
     witnessesOffBootVSpaceRoot := by decide }
 
 /-- The exerciser's labeling partitions at the shipped boundary with the
@@ -85,7 +85,7 @@ def rpi5ExerciserBoundPlatformConfigAt (v : BCM2712Config) : PlatformConfig :=
     objIdRanges := PlatformBinding.objIdRanges (platform := RPi5ExerciserPlatform)
     memoryPartitions := confinedMemoryPartitions (untypedExtentsOf (rpi5BootRamExtensions v))
     bootAsidPools := PlatformBinding.bootAsidPools (platform := RPi5ExerciserPlatform)
-    asidSlotRanges := PlatformBinding.asidSlotRanges (platform := RPi5ExerciserPlatform)
+    bootAsidPoolLabels := PlatformBinding.bootAsidPoolLabels (platform := RPi5ExerciserPlatform)
     rootServer := Exerciser.rootServer (rpi5BootRamExtensions v) }
 
 /-- **The configuration the exerciser measures on**: rpi5_machine's `raspi5b`

@@ -1034,7 +1034,7 @@ theorem capTargetObservable_monotone (ctx : LabelingContext) {L₁ L₂ : Securi
   -- `true`; a handler capability names its line's interrupt node.
   | irqControl _ => exact h
   -- WS-SX SX53.2: the ASID-control capability is constant `true`; a pool
-  -- capability is its slot's label's flow test (D88).
+  -- capability is its slot's label's flow test.
   | asidControl _ => exact h
   | asidPool k => exact securityFlowsTo_trans _ _ _ h hFlow
   | serviceRegistry _ => exact h

@@ -97,64 +97,16 @@ theorem indexPartitionedLabel_constantOn {b : Nat} {lo hi : SeLe4n.Kernel.Securi
   · rw [if_pos (by omega), if_pos (by omega)]
   · rw [if_neg (by omega), if_neg (by omega)]
 
-/-- **WS-SX SX53.2 (D88): the ASID pool table's slots of a confined two-label
-deployment**: the lower label's slots `0` to `63` and the upper label's `64` to
-`127`, index-aligned with its id ranges (`confinedObjIdRanges`), split where the
-index-partitioned family splits them (`Kernel.asidUpperSlotBase`). -/
-def confinedAsidSlotRanges : List (Nat × Nat) :=
-  [(0, SeLe4n.Kernel.asidUpperSlotBase),
-   (SeLe4n.Kernel.asidUpperSlotBase, asidPoolCount - SeLe4n.Kernel.asidUpperSlotBase)]
-
-/-- **WS-SX SX53.2 (D88): the pool slot a confined deployment's upper label's
-boot address space takes**, its first slot. -/
+/-- **WS-SX SX53.2: the pool slot a confined deployment's upper label's boot
+address space takes**, the first slot the index-partitioned family labels
+upper (`Kernel.asidUpperSlotBase`). -/
 def confinedUpperAsidPool : Nat := SeLe4n.Kernel.asidUpperSlotBase
 
-/-- **WS-SX SX53.2 (D88): the ASID of a confined deployment's upper label's
+/-- **WS-SX SX53.2: the ASID of a confined deployment's upper label's
 boot address space**, the first ASID of the upper label's first pool
 (`32768`), so its ASID carries its label. -/
 def confinedUpperBootAsid : SeLe4n.ASID :=
   SeLe4n.ASID.ofNat (confinedUpperAsidPool * asidPoolSize)
-
-/-- **WS-SX SX53.2 (D88): each slot range carries its id range's label** — the
-`i`th slot range of `slotRanges` is labelled, slot by slot
-(`asidPoolLabelOf`), as the first id of the `i`th id range of `idRanges`, so
-an ASID of a pool in a label's slots carries that label (l4v's `pasASIDAbs`
-agreeing with `pasObjectAbs`). -/
-def asidSlotLabelsAgree (d : SeLe4n.Kernel.DeploymentLabeling)
-    (idRanges slotRanges : List (Nat × Nat)) : Prop :=
-  ∀ p ∈ idRanges.zip slotRanges, ∀ k : Nat, p.2.1 ≤ k → k < p.2.1 + p.2.2 →
-    d.asidPoolLabelOf k = d.entityLabelOf p.1.1
-
-/-- No slot range, nothing to agree with. -/
-theorem asidSlotLabelsAgree_nil (d : SeLe4n.Kernel.DeploymentLabeling)
-    (idRanges : List (Nat × Nat)) : asidSlotLabelsAgree d idRanges [] := by
-  intro p hp; simp at hp
-
-/-- **A confined deployment's slot ranges carry its id ranges' labels** when its
-labeling partitions the ids at a boundary its lower range starts below and its
-upper range starts at or above, and partitions the slots as the family does. -/
-theorem confinedAsidSlotRanges_labelsAgree {d : SeLe4n.Kernel.DeploymentLabeling}
-    {b lowerBase upperBase : Nat} {lo hi : SeLe4n.Kernel.SecurityLabel}
-    (hE : ∀ i, d.entityLabelOf i = SeLe4n.Kernel.indexPartitionedLabel b lo hi i)
-    (hA : ∀ k, d.asidPoolLabelOf k =
-      SeLe4n.Kernel.indexPartitionedLabel SeLe4n.Kernel.asidUpperSlotBase lo hi k)
-    (hLow : lowerBase < SeLe4n.Kernel.separationBoundary b)
-    (hUp : SeLe4n.Kernel.separationBoundary b ≤ upperBase) :
-    asidSlotLabelsAgree d (confinedObjIdRanges lowerBase upperBase) confinedAsidSlotRanges := by
-  intro p hp k h1 h2
-  simp only [confinedObjIdRanges, confinedAsidSlotRanges, List.zip_cons_cons, List.zip_nil_right,
-    List.mem_cons, List.not_mem_nil, or_false] at hp
-  rw [hE, hA]
-  unfold SeLe4n.Kernel.indexPartitionedLabel
-  have hB : SeLe4n.Kernel.separationBoundary SeLe4n.Kernel.asidUpperSlotBase = 64 := by decide
-  rw [hB]
-  rcases hp with rfl | rfl
-  · simp only at h1 h2 ⊢
-    have : SeLe4n.Kernel.asidUpperSlotBase = 64 := by decide
-    rw [if_pos (by omega), if_pos hLow]
-  · simp only at h1 h2 ⊢
-    have : SeLe4n.Kernel.asidUpperSlotBase = 64 := by decide
-    rw [if_neg (by omega), if_neg (Nat.not_lt.mpr hUp)]
 
 /-- **A confined deployment's labeling is constant on each of its two ranges**
 when its labeling partitions the ids at a boundary the lower range ends at or
@@ -267,12 +219,12 @@ class PlatformBinding (platform : Type) where
       this), a pool each.  Empty by default: a binding without pools takes no
       slot. -/
   bootAsidPools : List Nat := []
-  /-- **WS-SX SX53.2 (D88)**: the ASID pool table's slots of each label, by the
-      index of its id range (`PlatformConfig.asidSlotRanges`, which
-      `bindPlatformConfig` sets from this): the pools its boot address spaces
-      take and, from `ARM_ASIDControl_MakePool`, the pools it makes.  Empty by
-      default: a binding without slot ranges labels no pool by range. -/
-  asidSlotRanges : List (Nat × Nat) := []
+  /-- **WS-SX SX53.2 part 6**: the label each boot pool carries, as `(k, x)`:
+      boot pool `k` carries object id `x`'s label
+      (`PlatformConfig.bootAsidPoolLabels`, which `bindPlatformConfig` sets
+      from this, and the boot checks against the boot's address spaces,
+      `bootRootsAsidLabelled`).  Empty by default. -/
+  bootAsidPoolLabels : List (Nat × Nat) := []
   /-- **WS-SM SM0.G**: number of cores the platform exposes.
 
       Multi-core (SMP) coordination in WS-SM SM1..SM10
@@ -391,13 +343,15 @@ class PlatformBinding (platform : Type) where
       obligation; it is vacuous for a binding without ranges. -/
   labelingConstant : labelingConstantOnRanges deploymentLabeling objIdRanges := by
     exact labelingConstantOnRanges_nil _
-  /-- **WS-SX SX53.2 (D88): each slot range carries its id range's label**
-      (`asidSlotLabelsAgree`), so a pool in a label's slots, and every ASID in
-      it, carries that label.  The two lists and the labeling are choices of
-      one binding, so their agreement is that binding's obligation; it is
-      vacuous for a binding without slot ranges. -/
-  asidLabelsAgree : asidSlotLabelsAgree deploymentLabeling objIdRanges asidSlotRanges := by
-    exact asidSlotLabelsAgree_nil _ _
+  /-- **WS-SX SX53.2 part 6: each boot pool carries its paired id's label**
+      (`bootAsidPoolLabels`), so with the labelling constant on the id ranges
+      (`labelingConstant`) and the boot's check (`bootRootsAsidLabelled`),
+      every boot binding carries its root's label.  The pairs and the
+      labelling are choices of one binding, so their agreement is that
+      binding's obligation; it is vacuous for a binding without pairs. -/
+  bootAsidPoolLabelsAgree : ∀ p ∈ bootAsidPoolLabels,
+      deploymentLabeling.asidPoolLabelOf p.1 = deploymentLabeling.entityLabelOf p.2 := by
+    intro p hp; simp at hp
   /-- PR #889 review round 5: the labeling's declared separation witnesses are
       **not the boot VSpace root's object id**.
 

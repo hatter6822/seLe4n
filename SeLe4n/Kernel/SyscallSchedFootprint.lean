@@ -246,6 +246,9 @@ def schedLockSetForSyscall (sid : SyscallId) (ops : SyscallLockOperands)
   -- WS-SX SX53.2 part 3: the assign writes one address space's ASID and its
   -- table binding; no scheduler slot.
   | .asidPoolAssign
+  -- WS-SX SX53.2 part 6: the MakePool writes two slots, the derivation tree and
+  -- the ASID table; no scheduler slot.
+  | .asidControlMakePool
   | .auditRead | .auditDrain => none
 
 /-- **Cut C4**: the arms `schedLockSetForSyscall` declares a footprint for.
@@ -294,6 +297,7 @@ def declaredSchedFootprintSyscall : SyscallId → Bool
   | .tcbBindNotification | .tcbUnbindNotification
   | .declassify | .declassifySignal
   | .schedContextConsumed | .irqHandlerAck | .irqControlGet | .asidPoolAssign
+  | .asidControlMakePool
   | .auditRead | .auditDrain => false
 
 /-- **Cut C4**: every arm this module has not declared is undeclared, whatever

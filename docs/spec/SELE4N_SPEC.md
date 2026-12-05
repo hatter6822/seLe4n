@@ -49,11 +49,11 @@ enforcement, and scheduling.
 
 | Attribute | Value |
 |-----------|-------|
-| **Package version** | `0.37.109` (`lakefile.toml`) |
+| **Package version** | `0.37.110` (`lakefile.toml`) |
 | **Lean toolchain** | `v4.28.0` (`lean-toolchain`) |
-| **Production LoC** | 731,404 across 747 Lean files |
-| **Test LoC** | 96,860 across 75 Lean test suites |
-| **Proved declarations** | 27,408 theorem/lemma declarations (zero sorry/axiom) |
+| **Production LoC** | 732,528 across 748 Lean files |
+| **Test LoC** | 96,975 across 75 Lean test suites |
+| **Proved declarations** | 27,437 theorem/lemma declarations (zero sorry/axiom) |
 | **Target hardware** | Raspberry Pi 5 (BCM2712 / ARM Cortex-A76 / ARMv8-A) |
 | **Latest audit** | pre-SM10 completeness audit at `v0.34.3` — [`UNFINISHED_SMP_WORK.md`](../planning/UNFINISHED_SMP_WORK.md), 171 confirmed findings. Prior baselines in [`docs/audits/`](../audits) |
 | **Active workstream** | **WS-BP (the bare-metal boot path)** — SM10.1's content, unblocked at v0.35.203; **BP0 (cross-implementation agreement) landed at v0.36.2** (§6.2.2), and **BP1 (aarch64 Lean object code) at v0.36.2** (§6.2.3), **BP2.1 (the Lean heap)** at v0.36.2 (§6.2.4), **BP2.2 (the kernel's Lean runtime, in Rust)** at v0.36.2 (§6.2.5), **BP2.3/BP2.4 (the library initializer, failing closed)** at v0.36.2 (§6.2.6), **BP2.6 (the boot map built from constants)** at v0.36.2 (§6.2.7), and **BP3 (the RPi5 deployment, which boots, and the proof-layer bundle of the state it installs)** at v0.36.2 (§6.2.8, §8.14.2), and **BP4.1/BP4.2 (the `lean_kernel_main` entry, and the install ordered before the secondaries by a type)** at v0.36.2 (§6.2.9), and **BP4.3/BP4.4 (the firmware's device tree reaching Lean, and the entry booting the deployment on the variant it describes)** at v0.36.2 (§6.2.10), and **BP4.5 (the image's loaded bytes cleaned to the Point of Unification before any thread can fetch)** at v0.36.2 (§6.2.11), and **BP4.6 (the verified board's RAM outside the kernel's extent mapped, and the boot map sealed before any secondary is released)** and **BP4.7 (that RAM handed to the root task as untypeds)** at v0.36.2 (§6.2.12), and **BP5.1 (the kernel image, a bare-metal binary entered at `_start` under `link.ld`)** and **BP5.2 (the Lean kernel linked into it, under `--gc-sections` from the archive lane's roots)** and **BP5.3 (the firmware's boot files, `kernel8.img` and `config.txt`, cut from that image and checked against it)** and **BP5.4 (its size and section map published with every CI run)** at v0.36.2 (§6.2.13), and **BP5.5 (the firmware's EL2 entry dropped to EL1, with the PSCI conduit following the entry level)** at v0.36.2 (§6.2.15), and **BP6 (every PE marks itself ready after its own per-PE runtime handshake and before it unmasks IRQs, and the boot halts unless every declared PE serves the kernel)** at v0.36.2 (§6.2.16), and **BP7.10 (the first gigabyte's RAM read off the firmware's account, and the constant boot map shrunk to the kernel's reserved extent)** at v0.36.3 (§6.2.17), and **BP7.1 slices 1–3 (frame capabilities, the untyped carve that mints them, and the untyped reset that returns their memory)** at v0.36.4, v0.36.5 and v0.36.6, slice 4a (child untypeds and subtree resets) at v0.36.8, the in-place VSpace-root refusal at v0.36.9, and slice 4b's VSpace-root carve at v0.36.10, `.tcbSetSpace` (a thread runs in a carved address space) at v0.36.11, intermediate page tables at v0.36.12, and every configured address space owning a table page at v0.36.13, which completes BP7.1 (§8.10.2a); BP7.2's user window and 16-bit hardware ASIDs at v0.36.14 and its physical-write ledger and translation install at v0.36.15; BP7.3–BP7.9 at v0.36.16–v0.36.22 (the whole trap frame saved, per-core restore staging, unblock-frame delivery, the live context restore, the delivered declassified badge, overflow message registers, lazily switched FP/SIMD state); and BP7.11 (the boot starts both initial threads, one per domain) at v0.36.23, which completes BP7; BP8.1's first slice (the image built for QEMU's `virt` — its device map from `src/board.rs`, its link script derived from `link.ld`, an arm64 Image header on `_start` — booted there at EL1 and at EL2 by `scripts/test_qemu.sh`) at v0.36.24, and its second (the Lean `virt` binding `SeLe4n/Platform/QemuVirt/` — its board check the RPi5 bridge's own coverage predicates, the RPi5 deployment's layout on it with every boot gate decided, and its own boot entry `lean_kernel_main_qemu_virt`, held by the boot-entry contract's table to its own approved call) at v0.36.25, and its third (the Lean-linked image booted by `scripts/test_qemu.sh --lean-kernel` on four PEs at EL1 and EL2 to every core's first idle dispatch, on every PR — §6.2.18) at v0.36.26, completing BP8.1, and BP8.2 (the four-PE bring-up gate, executed on every PR — §6.2.18) at v0.36.27. **WS-RR (SMP release readiness)** is complete (v0.34.26 → v0.35.203, RR0–RR8). SM10 (release closure → v1.0.0) follows WS-BP. See [`REGISTERED_DEBT.md`](../REGISTERED_DEBT.md) |
@@ -493,32 +493,33 @@ since v0.37.108 a configuration with boot roots and no pool is refused), and the
 table (`bootFromPlatformCheckedStartedFor_asidsPooled`).  The root CNode holds
 the ASID-control capability at slot `17` and pool 0's at slot `18` (`virt`:
 `23` and `24`).  A pool capability selects `seL4_ARM_ASIDPool_Assign` (since
-v0.37.107, below); the control capability selects nothing yet, and the plan's
-SX53.2 row orders the bindings' projection, the make-pool and the deletes.
+v0.37.107, below) and the control capability `seL4_ARM_ASIDControl_MakePool`
+(since v0.37.110, below); the plan's SX53.2 row orders the deletes.
 
 **The pool shape (since v0.37.108).**  Every bound ASID lies in the pool of a
 taken high slot, and ASID 0 is bound to nothing.  Both hold by the storage's
 shape, of every state (`AsidPoolTable.taken_of_lookup`,
 `AsidPoolTable.lookup_invalid`), so no invariant states them.  Every binding
 carries its root's label (`asidBindingsLabelled`, l4v's `pasASIDAbs` agreeing
-with `pasObjectAbs`): the boot establishes it under its slot ranges
+with `pasObjectAbs`): the boot establishes it through its twentieth
+`wellFormed` conjunct, `bootRootsAsidLabelled`, which pairs each boot address
+space's pool with an id of its own id range (the configuration's
+`bootAsidPoolLabels`, whose labels the binding proves,
+`bootAsidPoolLabelsAgree`)
 (`bootFromPlatformCheckedStartedFor_asidBindingsLabelled`), a step that binds
 nothing new keeps it (`asidBindingsLabelled.of_bindings_sub`, `.of_eq`), and
 the assign keeps it through its label gate
 (`asidPoolAssign_preserves_asidBindingsLabelled`).
 
-**The pools' labels (D88, since v0.37.106).**  Each high slot carries a label
+**The pools' labels (since v0.37.106).**  Each high slot carries a label
 (`LabelingContext.asidPoolLabelOf`), so every ASID carries its pool's label as
 l4v's `pasASIDAbs` labels it; the index-partitioned family splits the table at
-slot `asidUpperSlotBase` = 64.  A binding's slot ranges (`asidSlotRanges`,
-`confinedAsidSlotRanges` = slots 0–63 and 64–127 on both boards) are
-index-aligned with its id ranges, and the binding proves each range carries its
-id range's label (`asidLabelsAgree`).  The twentieth `wellFormed` conjunct,
-`bootAsidSlotsLabelled` (`bootAsidSlotsLabelled_sound`), requires the ranges
-disjoint, inside the table, one per id range, every boot pool in one, and every
-boot root's ASID in its own id range's slots, so a boot root's ASID has its
-object's label (`bootRootAsidLabel_eq`).  The untrusted boot roots therefore
-take ASID 32768, the first of pool 64.  Since v0.37.108 a binding is made
+slot `asidUpperSlotBase` = 64, and the untrusted boot roots take ASID 32768,
+the first of pool 64.  The per-label slot ranges that v0.37.106 checked at boot
+(`asidSlotRanges`, `bootAsidSlotsLabelled`) are retired at v0.37.110: the
+ASID-control capability is confined as seL4 confines it (below), so no slot
+quota per label is needed; the boot's own bindings are checked by
+`bootRootsAsidLabelled` instead.  Since v0.37.108 a binding is made
 only by the assign, under its label gate, so a binding lies in its root's
 label's pool (`asidBindingsLabelled`); since v0.37.109 every kernel entry
 carries that invariant as the queue-labels stage's fourth conjunct.  The
@@ -550,6 +551,38 @@ checks: the root's label must be the pool's (`asidPoolAssignLabelGate`,
 pool's label does not flow to sees neither
 (`asidPoolAssign_rootHidden_of_poolHidden`,
 `asidPoolAssign_preserves_projection`).
+
+**The make-pool (`seL4_ARM_ASIDControl_MakePool`, since v0.37.110).**
+`SyscallId` 50, label 53, invoked on the ASID-control capability with the write
+right, a 4 KiB untyped as extra capability 0 and a CNode root as extra
+capability 1, the destination's index and depth in MR0 and MR1
+(`asidControlMakePoolFromCap`, `Architecture.asidControlMakePool`).  Another
+label on the control capability is `illegalOperation`; fewer than two words or
+a missing extra capability is `truncatedMessage`.  Then seL4's checks, in its
+order (`asidControlMakePoolChecks`): a table with no free slot is
+`targetSlotOccupied` (seL4's `DeleteFirst`); a capability that is not a
+non-device untyped of exactly 4 KiB is `invalidCapability 1`; an untyped slot
+with a derivation child is `revocationRequired` (seL4's `RevokeFirst`,
+`ensureNoChildren`); the destination's lookup refuses as `lookupTargetSlot`
+does (`failedLookup`), and an occupied destination is `targetSlotOccupied`.
+The pool takes the table's first free slot (`asidControlPoolSlot`), as seL4's
+scan of `armKSASIDTable` does: the pick is global.  The writes are seL4's
+`performASIDControlInvocation` (`asidControlMakePoolPerform`): the pool
+capability inserted as the untyped slot's derivation child, the untyped's free
+index set to its region's size, and a fresh pool put in the slot
+(`AsidPoolTable.makePool`, a pool array built on its own by `freshPool`); no
+object record is made.  The pool's cells, its capability's slot and its
+derivation node are the make-pool's own carve, the heap gate's `asid-pool/0`
+pin.  Each invariant family survives it.  The ASID-control capability
+authorises every ASID (l4v's `acap_asid' ASIDControlCap = UNIV`), and Control
+runs only from a label to itself, so under `pas_refined` a holder's label is
+every pool slot's label (`asidControlConfined`, the ASID-control clause of
+`pasRefined`, whose preservation is SX53.5's).  The projection survives a
+make-pool under that clause, a hidden holder, and the untyped's slot and the
+destination hidden (`asidControlMakePool_preserves_projection`).  The clause is
+a state predicate, not a policy property, so nothing claims it at boot: the
+root task, the initialiser, holds the capability there (RPi5 root slot 17,
+`virt` slot 23) and drops or confines it before hand-over (D86).
 
 An unassigned root holds `ASID.invalid`.  No pool entry ever names it
 (`AsidPoolTable.lookup_invalid`): the fourth conjunct of

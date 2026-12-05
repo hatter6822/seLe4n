@@ -145,6 +145,47 @@ pub fn asid_pool_assign(
     })
 }
 
+/// Make an ASID pool from a 4 KiB untyped — seL4's
+/// `seL4_ARM_ASIDControl_MakePool`.
+///
+/// `control_cap` names the ASID-control capability (held with `Write`);
+/// `untyped` is the address, **in the caller's CSpace**, of a capability to a
+/// non-device untyped of exactly 4 KiB with no derivation child, sent as the
+/// message's extra capability 0; `root` is the address of a CNode capability,
+/// extra capability 1, and the pool capability is installed at the slot it
+/// names by `index` and `depth` (seL4's `lookupTargetSlot`), as a derivation
+/// child of the untyped's capability.  A message with fewer than two words or
+/// two extra capabilities is `TruncatedMessage`; a full ASID table is
+/// `TargetSlotOccupied` (seL4's `seL4_DeleteFirst`); a capability that is no
+/// such untyped's is `InvalidCapability`; an untyped with a child is
+/// `RevocationRequired` (`seL4_RevokeFirst`); an occupied destination is
+/// `TargetSlotOccupied`.  seLe4n puts the pool in a table slot of the
+/// untyped's security label, and refuses with `TargetSlotOccupied` when the
+/// label has none free.
+///
+/// Lean: `asidControlMakePool` (Architecture/AsidControlMakePool.lean),
+/// dispatched as `SyscallId.asidControlMakePool` in `API.lean` (WS-SX SX53.2
+/// part 6).
+#[inline]
+pub fn asid_control_make_pool(
+    control_cap: CPtr,
+    untyped: CPtr,
+    root: CPtr,
+    index: CPtr,
+    depth: u64,
+    buf: &mut IpcBuffer,
+) -> KernelResult<SyscallResponse> {
+    buf.caps_or_badges[0] = untyped.raw();
+    buf.caps_or_badges[1] = root.raw();
+    invoke_syscall(SyscallRequest {
+        cap_addr: control_cap,
+        msg_info: MessageInfo::new_const(2, 2, 0),
+        msg_regs: [index.raw(), depth, 0, 0],
+        syscall_id: SyscallId::AsidControlMakePool,
+        reply_cap: CPtr::NULL,
+    })
+}
+
 /// Unmap the page a frame capability mapped — seL4's `seL4_ARM_Page_Unmap`.
 ///
 /// Invoked on the frame capability with no message word: the kernel removes

@@ -1240,6 +1240,16 @@ def asidPoolSize : Nat := 2 ^ asidLowBits
 /-- The slots of the kernel's ASID pool table, `2 ^ asidHighBits`. -/
 def asidPoolCount : Nat := 2 ^ asidHighBits
 
+/-- **WS-SX SX53.2 part 6: an ASID pool's size in bits**, seL4's AArch64
+`seL4_ASIDPoolBits`: `ARM_ASIDControl_MakePool` takes an untyped of exactly
+`2 ^ asidPoolBits` bytes, one word per entry of the pool's `asidPoolSize`
+(`seL4_ASIDPoolIndexBits` = `asidLowBits` = 9, words of 8 bytes). -/
+def asidPoolBits : Nat := 12
+
+/-- The bytes of one ASID pool, `2 ^ asidPoolBits` (4 KiB): the region size of
+the untyped `ARM_ASIDControl_MakePool` carves it from. -/
+def asidPoolBytes : Nat := 2 ^ asidPoolBits
+
 /-- The pool table's slots times a pool's ASIDs are the 16-bit ASID space
 (`maxASID` on every configuration). -/
 theorem asidPoolCount_mul_asidPoolSize : asidPoolCount * asidPoolSize = 65536 := by decide

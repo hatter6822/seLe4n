@@ -597,12 +597,11 @@ structure LabelingContext where
       `LabelingContextValid` conjuncts and discharged structurally by
       `deploymentLabelingContext`. -/
   separatedThreads : Option (SeLe4n.ThreadId × SeLe4n.ThreadId) := none
-  /-- WS-SX SX53.2 (D88): **the label of each slot of the ASID pool table**,
+  /-- WS-SX SX53.2: **the label of each slot of the ASID pool table**,
       l4v's `pasASIDAbs` read at the pool: every ASID of the pool in slot `k`
       carries `asidPoolLabelOf k`, and an observer sees slot `k` of the table
       where that label flows to its clearance.  A deployment labels the slots
-      through its `DeploymentLabeling`, split by label at boot
-      (`PlatformBinding.asidSlotRanges`).  Defaulted to `kernelTrusted`, so a
+      through its `DeploymentLabeling`.  Defaulted to `kernelTrusted`, so a
       context that labels no slot shows the table to no observer below the
       kernel's clearance. -/
   asidPoolLabelOf : Nat → SecurityLabel := fun _ => SecurityLabel.kernelTrusted
@@ -983,9 +982,12 @@ structure DeploymentLabeling where
       index. -/
   hEndpointObjectCoherence : ∀ oid : SeLe4n.ObjId,
     securityFlowsTo (endpointLabelOf oid) (entityLabelOf oid.toNat) = true
-  /-- WS-SX SX53.2 (D88): the label of each slot of the ASID pool table
+  /-- WS-SX SX53.2: the label of each slot of the ASID pool table
       (`LabelingContext.asidPoolLabelOf`).  A binding relates it to its object
-      labels through its slot ranges (`asidSlotLabelsAgree`). -/
+      labels through the pools its boot address spaces take
+      (`bootFromPlatformCheckedStartedFor_asidBindingsLabelled`), and the
+      ASID-control capability's holder owns every slot's label
+      (`asidControlConfined`). -/
   asidPoolLabelOf : Nat → SecurityLabel
 
 /-- WS-RR RR5.1: build the deployment's `LabelingContext` from its
@@ -1042,10 +1044,10 @@ theorem deploymentLabelingContext_thread_object_label_eq
     (deploymentLabelingContext d).objectLabelOf tid.toObjId =
       (deploymentLabelingContext d).threadLabelOf tid := rfl
 
-/-- WS-SX SX53.2 part 4 (D88): **every ASID binding carries its root's label**
+/-- WS-SX SX53.2 part 4: **every ASID binding carries its root's label**
 — l4v's `pasASIDAbs` agreeing with `pasObjectAbs` over the ASID table: the
 label of the pool slot an ASID lies in is the label of the root the table
-binds it to.  The boot establishes it under its slot ranges
+binds it to.  The boot establishes it from its binding's boot pool labels
 (`bootFromPlatformCheckedStartedFor_asidBindingsLabelled`); a step that binds
 nothing new keeps it (`asidBindingsLabelled.of_bindings_sub`, a frame's
 `of_eq`), and the one step that binds, `ARM_ASIDPool_Assign`, keeps it through
@@ -1070,6 +1072,23 @@ theorem of_eq {ctx : LabelingContext} {st st' : SystemState} (h : asidBindingsLa
   h.of_bindings_sub fun a o hB => by rw [← SystemState.asidLookup_congr hT]; exact hB
 
 end asidBindingsLabelled
+
+/-- **WS-SX SX53.2 part 6: the ASID-control capability's holder owns every
+ASID** — the ASID-control clause of l4v's `pas_refined`.  The capability
+authorises every ASID (l4v's `acap_asid' ASIDControlCap = UNIV`), and a
+well-formed policy gives Control only from a label to itself, so the label of
+every CNode holding one is the label of every pool slot of the table.  A state
+predicate over capabilities, not a property of the policy: no boot check or
+policy well-formedness conjunct states it, since at boot the root task, the
+trusted initialiser, holds the capability beside capabilities of every label
+(D86).  It is part of `pasRefined`'s obligation (WS-SX SX53.5), which folds it in
+and proves it preserved by every transition that creates or moves a
+capability; a MakePool's projection theorem takes it as a premise
+(`asidControlMakePool_preserves_projection`). -/
+def asidControlConfined (ctx : LabelingContext) (st : SystemState) : Prop :=
+  ∀ (ref : SlotRef) (cap : Capability) (code : Nat), st.lookupSlotCap ref = some cap →
+    cap.target = .asidControl code →
+    ∀ k, k < asidPoolCount → ctx.asidPoolLabelOf k = ctx.objectLabelOf ref.cnode
 
 /-- WS-RR RR5.5 (the opening half): **every** constructed deployment context is
     admitted by the guard, with no side conditions — the structure's own three
@@ -1130,7 +1149,7 @@ def indexPartitionedLabel (upperDomainBase : Nat) (lowerLabel upperLabel : Secur
     (index : Nat) : SecurityLabel :=
   if index < separationBoundary upperDomainBase then lowerLabel else upperLabel
 
-/-- WS-SX SX53.2 (D88): **the first slot of the ASID pool table the upper
+/-- WS-SX SX53.2: **the first slot of the ASID pool table the upper
 label owns** in the index-partitioned family: the table's upper half, slots
 `64` to `127`, so the lower label's pools are slots `0` to `63`. -/
 def asidUpperSlotBase : Nat := asidPoolCount / 2
@@ -1185,7 +1204,7 @@ def indexPartitionedDeploymentLabeling
     -- WS-RR RR8.8: the family's endpoint label and entity label are the *same*
     -- partition read at the same index, so the coherence flow is reflexive.
     hEndpointObjectCoherence := fun _ => securityFlowsTo_refl _
-    -- WS-SX SX53.2 (D88): the pool table split at its middle, the lower half
+    -- WS-SX SX53.2: the pool table split at its middle, the lower half
     -- the lower label's, as the ids are split at the boundary.
     asidPoolLabelOf := indexPartitionedLabel asidUpperSlotBase lowerLabel upperLabel }
 

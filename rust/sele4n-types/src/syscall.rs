@@ -188,15 +188,21 @@ pub enum SyscallId {
     /// capability (`Write` right) with the root's capability as extra
     /// capability 0 and no message registers.  Returns no value.
     AsidPoolAssign = 49,
+    /// WS-SX SX53.2 part 6: make an ASID pool from a 4 KiB untyped — seL4's
+    /// `seL4_ARM_ASIDControl_MakePool`.  Invoked on the ASID-control
+    /// capability (`Write` right) with the untyped's capability as extra
+    /// capability 0, a CNode root as extra capability 1, and the destination
+    /// slot's index and depth in message registers 0 and 1.  Returns no value.
+    AsidControlMakePool = 50,
 }
 
 impl SyscallId {
     /// Total number of modeled syscalls (variants).
-    pub const COUNT: usize = 47;
+    pub const COUNT: usize = 48;
 
     /// One past the largest syscall number: every number below it is a
     /// variant's or a retired one.
-    pub const ENCODING_BOUND: u64 = 50;
+    pub const ENCODING_BOUND: u64 = 51;
 
     /// Retired syscall numbers, reserved and never reassigned.  `8` was the
     /// in-place `lifecycleRetype`; since WS-ZA ZA5.4 part 14 every object is
@@ -258,6 +264,7 @@ impl SyscallId {
             47 => Some(Self::IrqHandlerClear),
             48 => Some(Self::SchedContextUnbindObject),
             49 => Some(Self::AsidPoolAssign),
+            50 => Some(Self::AsidControlMakePool),
             _ => None,
         }
     }
@@ -304,6 +311,7 @@ impl SyscallId {
             Self::PageTableUnmap => Some(45),
             Self::VSpaceMap => Some(46),
             Self::VSpaceUnmap => Some(47),
+            Self::AsidControlMakePool => Some(53),
             Self::AsidPoolAssign => Some(54),
             Self::ServiceRegister => Some(57),
             Self::ServiceRevoke => Some(58),
@@ -421,6 +429,9 @@ impl SyscallId {
             // WS-SX SX53.2 part 3: the assign writes the pool's bindings, the
             // write right every pool capability carries.
             Self::AsidPoolAssign => AccessRight::Write,
+            // WS-SX SX53.2 part 6: the MakePool writes the ASID table, the
+            // write right the ASID-control capability carries.
+            Self::AsidControlMakePool => AccessRight::Write,
         }
     }
 }
@@ -767,9 +778,19 @@ mod tests {
             AccessRight::Write
         );
         assert_eq!(SyscallId::AsidPoolAssign.label(), Some(54));
-        assert_eq!(SyscallId::from_u64(50), None);
-        assert_eq!(SyscallId::COUNT, 47);
-        assert_eq!(SyscallId::ENCODING_BOUND, 50);
+        // WS-SX SX53.2 part 6: the MakePool, appended the same way.
+        assert_eq!(
+            SyscallId::from_u64(50),
+            Some(SyscallId::AsidControlMakePool)
+        );
+        assert_eq!(
+            SyscallId::AsidControlMakePool.required_right(),
+            AccessRight::Write
+        );
+        assert_eq!(SyscallId::AsidControlMakePool.label(), Some(53));
+        assert_eq!(SyscallId::from_u64(51), None);
+        assert_eq!(SyscallId::COUNT, 48);
+        assert_eq!(SyscallId::ENCODING_BOUND, 51);
     }
 
     #[test]

@@ -93,7 +93,7 @@ structure ObservableState where
       ids of a range are free is the range's label's state
       (`projectFreeIds`). -/
   freeIds : Nat → Option (Nat × Nat × List SeLe4n.ObjId)
-  /-- WS-SX SX53.2 part 2 (D88), part 5: **each slot of the ASID pool table the
+  /-- WS-SX SX53.2 part 2, part 5: **each slot of the ASID pool table the
       observer can see**, its pool and the pool's bindings, where the slot's
       label (`LabelingContext.asidPoolLabelOf`) flows to the observer's
       clearance: a label's pools are made in its own slots and bind only its
@@ -145,7 +145,7 @@ def capTargetObservable (ctx : LabelingContext) (observer : IfObserver) (target 
   | .irqControl _ => true
   -- WS-SX SX53.2: the ASID-control capability names no object, as the
   -- interrupt-control one.  A pool capability names a high slot of the ASID
-  -- table, and is observable where the slot is (D88): the slot's label is the
+  -- table, and is observable where the slot is: the slot's label is the
   -- pool's, as for the table's own slot (`projectAsidPools`).
   | .asidControl _ => true
   | .asidPool k => securityFlowsTo (ctx.asidPoolLabelOf k) observer.clearance
@@ -925,7 +925,7 @@ def projectFreeIds (ctx : LabelingContext) (observer : IfObserver) (st : SystemS
       some (p.base, p.size, p.free.toList)
     else none
 
-/-- WS-SX SX53.2 part 2 (D88), part 5: **the slots of the ASID pool table the
+/-- WS-SX SX53.2 part 2, part 5: **the slots of the ASID pool table the
 observer can see**: the slot as the table holds it (no pool, or its pool's
 binding array), where the slot's label flows to the observer's clearance,
 nothing where it does not, and nothing past the table.  A pool's bindings are
@@ -955,6 +955,20 @@ theorem projectAsidPools_writeEntry_hidden (ctx : LabelingContext) (observer : I
   by_cases hk : a.poolSlot = k
   · subst hk; simp [hHid]
   · rw [h, AsidPoolTable.writeEntry_getElem?_ne _ _ hk]
+
+/-- WS-SX SX53.2 part 6: **a pool made in a hidden slot is invisible**: the
+MakePool writes only slot `k` of the table (`AsidPoolTable.makePool_getElem?_ne`),
+and an observer slot `k`'s label does not flow to sees nothing of it. -/
+theorem projectAsidPools_makePool_hidden (ctx : LabelingContext) (observer : IfObserver)
+    {st st' : SystemState} {k : Nat}
+    (hHid : securityFlowsTo (ctx.asidPoolLabelOf k) observer.clearance = false)
+    (h : st'.asidPools = st.asidPools.makePool k) :
+    projectAsidPools ctx observer st' = projectAsidPools ctx observer st := by
+  funext j
+  unfold projectAsidPools
+  by_cases hk : k = j
+  · subst hk; simp [hHid]
+  · rw [h, AsidPoolTable.makePool_getElem?_ne _ hk]
 
 /-- **A step that keeps the pools keeps the free ids the observer sees.** -/
 theorem projectFreeIds_eq_of_idPools_eq (ctx : LabelingContext) (observer : IfObserver)

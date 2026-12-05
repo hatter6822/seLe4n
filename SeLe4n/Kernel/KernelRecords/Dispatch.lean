@@ -789,6 +789,12 @@ theorem dispatchCapabilityOnly_recordsStage
       obtain ⟨_, _, _, _, _, hA⟩ := asidPoolAssignFromCap_ok hStep
       exact RecordsStage.asidPoolAssign hA
     all_goals try cases hStep
+  case asidControlMakePool =>
+    cases hTgt : cap.target <;> simp only [hTgt] at hStep
+    case asidControl =>
+      obtain ⟨_, _, _, _, _, -, -, -, -, hA⟩ := asidControlMakePoolFromCap_ok hStep
+      exact RecordsStage.asidControlMakePool hA
+    all_goals try cases hStep
 
 /-! ### The wrapping steps of the capability dispatch -/
 

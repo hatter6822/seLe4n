@@ -44,6 +44,7 @@ minimum 0, as seL4 checks no length for an IPC or a signal. -/
   (.serviceRegister, decodeServiceRegisterArgs),
   (.schedContextConfigure, decodeSchedContextConfigureArgs),
   (.irqControlGet, decodeIrqControlGetArgs),
+  (.asidControlMakePool, decodeAsidControlMakePoolArgs),
   (.tcbSetPriority, decodeSetPriorityArgs), (.tcbSetMCPriority, decodeSetMCPriorityArgs),
   (.tcbSetIPCBuffer, decodeSetIPCBufferArgs), (.tcbSetAffinity, decodeSetAffinityArgs),
   (.tcbSetSpace, decodeSetSpaceArgs),

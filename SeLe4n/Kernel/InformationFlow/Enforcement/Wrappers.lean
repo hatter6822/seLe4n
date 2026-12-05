@@ -310,6 +310,9 @@ def enforcementBoundary : List EnforcementClass :=
   , .capabilityOnly "irqControlGetFromCap"
   -- WS-SX SX53.2 part 3: the ASID pool's assign, a pool capability's.
   , .capabilityOnly "asidPoolAssignFromCap"
+  -- WS-SX SX53.2 part 6: the ASID control's MakePool, the ASID-control
+  -- capability's, as the retype is the untyped capability's.
+  , .capabilityOnly "asidControlMakePoolFromCap"
   , .capabilityOnly "irqHandlerSetNotificationFromCap"
   , .capabilityOnly "irqHandlerClear"
   -- WS-SM SM6.B: the notification unbind (seL4 UnbindNotification) — removes the
@@ -447,6 +450,7 @@ def syscallIdToEnforcementName : SyscallId → String
   | .irqHandlerAck => "irqHandlerAck"
   | .irqControlGet => "irqControlGetFromCap"
   | .asidPoolAssign => "asidPoolAssignFromCap"
+  | .asidControlMakePool => "asidControlMakePoolFromCap"
   | .irqHandlerSetNotification => "irqHandlerSetNotificationFromCap"
   | .irqHandlerClear => "irqHandlerClear"
   | .tcbBindNotification => "bindNotificationChecked"

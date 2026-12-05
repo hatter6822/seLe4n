@@ -484,6 +484,13 @@ def dispatchInvocationBy (ctx : LabelingContext) (sid : SyscallId) (capAddr : Se
       asidPoolAssignLabelGate ctx xc tid slot
         (fun st => asidPoolAssignFromCap tid slot (callerExtraCapAddr? st tid xc 0) st) st
     | _ => .error (.invalidCapability 0)
+  | .asidControlMakePool =>
+    match cap.target with
+    | .asidControl _ =>
+        asidControlMakePoolFromCap tid (callerExtraCapAddr? st tid xc 0)
+          (callerExtraCapAddr? st tid xc 1)
+          (decodeAsidControlMakePoolArgsBy (msgRegOfFile layout regs)) st
+    | _ => .error (.invalidCapability 0)
   | _ => .error .illegalState
 
 /-- What routing an invocation rests on: it is inert, records no
@@ -534,6 +541,7 @@ theorem dispatchWithCapChecked_eq_invocationBy (ctx : LabelingContext)
   have hSpace := decodeSetSpaceArgs_eq_by layout regs decoded hRegs
   have hPt := decodePageTableMapArgs_eq_by layout regs decoded hRegs
   have hIrqGet := decodeIrqControlGetArgs_eq_by layout regs decoded hRegs
+  have hMakePool := decodeAsidControlMakePoolArgs_eq_by layout regs decoded hRegs
   rcases decoded with ⟨capAddr, msgInfo, sid, msgRegs, inlineCount, overflowCount⟩
   rcases cap with ⟨target, rights, badge, mapping⟩
   simp only [truncationMinimum] at *
@@ -543,7 +551,7 @@ theorem dispatchWithCapChecked_eq_invocationBy (ctx : LabelingContext)
     simp only [dispatchWithCapChecked, dispatchCapabilityOnly, dispatchInvocationBy, hLen,
       hMove, hReply, hDelete, hMap, hUnify,
       hPrio, hMcp, hIpcBuf, hAff,
-      hSpace, hPt, hIrqGet,
+      hSpace, hPt, hIrqGet, hMakePool,
       dispatchCapabilityOnlyChecked, tcbBindNotificationArm]
   all_goals first | rfl | (split <;> rfl)
 
@@ -1208,6 +1216,34 @@ refusal is read where it is, never rebuilt. -/
                 storeObject rootId (.vspaceRoot { p.1 with asid := p.2 })
                   (Architecture.withAsidBound st p.2 rootId)
               else .error .flowDenied) st)
+    | _ => .error (.invalidCapability 0, st)
+  -- WS-SX SX53.2 part 6: `ARM_ASIDControl_MakePool`, the decode, then the
+  -- untyped and the root read as extra capabilities 0 and 1 and the two slots
+  -- resolved in continuation form (`resolveIssuingSlotsAtK`, the untyped's slot
+  -- and the destination as words), so neither an `Option` nor a slot pair is
+  -- built.  An admitted MakePool (`asidControlMakePoolAdmittedAt`, read before
+  -- any write) is its in-place writes (`asidControlMakePoolPerformAt`); a
+  -- refused one answers the checks' refusal read in place
+  -- (`asidControlMakePoolRefusalAt`), so it allocates nothing; a walk's
+  -- refusal runs the arm for its error in seL4's order.
+  | .asidControlMakePool =>
+    match cap.target with
+    | .asidControl _ =>
+      match decodeAsidControlMakePoolArgsBy (msgRegOfFile layout regs) with
+      | .error e => .error (e, st)
+      | .ok args =>
+        callerExtraCapAddrK st tid xc 0 (fun _ => .error (.truncatedMessage, st)) fun utAddr =>
+        callerExtraCapAddrK st tid xc 1 (fun _ => .error (.truncatedMessage, st)) fun rootAddr =>
+        resolveIssuingSlotsAtK tid utAddr rootAddr args.dstIndex args.dstDepth st
+          (fun _ =>
+            match dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap st with
+            | .error e => .error (e, st)
+            | .ok r => .ok r)
+          (fun pCnode pSlot dCnode dSlot =>
+            if Architecture.asidControlMakePoolAdmittedAt pCnode pSlot dCnode dSlot st then
+              .ok ((), Architecture.asidControlMakePoolPerformAt pCnode pSlot dCnode dSlot st)
+            else
+              .error (Architecture.asidControlMakePoolRefusalAt pCnode pSlot dCnode dSlot st, st))
     | _ => .error (.invalidCapability 0, st)
   | _ =>
     match dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap st with
@@ -2098,6 +2134,50 @@ theorem dispatchInvocationByR_eq (ctx : LabelingContext) (sid : SyscallId)
               asidPoolAssignFromCap, Architecture.asidPoolAssign, hX, hRs, hC, hL, ↓reduceIte]
             cases storeObject rootId (.vspaceRoot { root with asid := a })
               (Architecture.withAsidBound st a rootId) <;> rfl
+    all_goals rfl
+  case asidControlMakePool =>
+    cases target
+    case asidControl =>
+      dsimp only
+      cases hD : decodeAsidControlMakePoolArgsBy (msgRegOfFile layout regs) with
+      | error e =>
+        simp [RefusalCarrying.ofKernel, dispatchInvocationBy, asidControlMakePoolFromCap, hD]
+      | ok args =>
+        dsimp only
+        rw [callerExtraCapAddrK_eq]
+        cases hX : callerExtraCapAddr? st tid xc 0 with
+        | none =>
+          simp [RefusalCarrying.ofKernel, dispatchInvocationBy, asidControlMakePoolFromCap, hD, hX]
+        | some utAddr =>
+        dsimp only
+        rw [callerExtraCapAddrK_eq]
+        cases hY : callerExtraCapAddr? st tid xc 1 with
+        | none =>
+          simp [RefusalCarrying.ofKernel, dispatchInvocationBy, asidControlMakePoolFromCap, hD,
+            hX, hY]
+        | some rootAddr =>
+        dsimp only
+        rw [resolveIssuingSlotsAtK_eq]
+        cases hR : resolveIssuingSlotsAt tid utAddr rootAddr args.dstIndex args.dstDepth st with
+        | error e =>
+          dsimp only [RefusalCarrying.ofKernel]
+          split <;> next h => rw [h]
+        | ok pr =>
+          obtain ⟨parent, dst⟩ := pr
+          dsimp only
+          cases hA : Architecture.asidControlMakePoolAdmitted parent dst st with
+          | true =>
+            have hA' : Architecture.asidControlMakePoolAdmittedAt parent.cnode parent.slot
+                dst.cnode dst.slot st = true := hA
+            simp only [hA', ↓reduceIte, RefusalCarrying.ofKernel, dispatchInvocationBy, hD, hX, hY,
+              asidControlMakePoolFromCap_of_admitted hR hA]
+            rfl
+          | false =>
+            have hA' : Architecture.asidControlMakePoolAdmittedAt parent.cnode parent.slot
+                dst.cnode dst.slot st = false := hA
+            simp only [hA', Bool.false_eq_true, ↓reduceIte, RefusalCarrying.ofKernel,
+              dispatchInvocationBy, hD, hX, hY, asidControlMakePoolFromCap_of_refused hR hA]
+            rfl
     all_goals rfl
   all_goals
     dsimp only [RefusalCarrying.ofKernel]

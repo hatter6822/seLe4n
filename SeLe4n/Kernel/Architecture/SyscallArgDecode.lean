@@ -106,6 +106,10 @@ counterparts, and their checks:
   `length < 5`);
 * `irqControlGet` 3 (`Arch_decodeIRQControlInvocation`, IssueIRQHandler
   `length < 3`);
+* `asidControlMakePool` 2 (`decodeARMMMUInvocation`, `length < 2`: the index
+  and the depth of the slot the pool capability is issued into; the untyped
+  and the destination root are extra capabilities 0 and 1, a missing one
+  refused `.truncatedMessage` in the same check);
 * `schedContextBind` `tcbBindNotification` `irqHandlerSetNotification`
   read no word: seL4's `decodeSchedContext_Bind`, `decodeBindNotification` and
   `decodeIRQHandlerInvocation` check only for an extra capability, and its
@@ -126,7 +130,7 @@ def truncationMinimum : SyscallId → Nat
   | .cspaceMove => 4
   | .vspaceMap | .irqControlGet | .auditRead => 3
   | .mintReplyCap | .vspaceUnifyInstruction
-  | .pageTableMap | .tcbSetSpace => 2
+  | .pageTableMap | .tcbSetSpace | .asidControlMakePool => 2
   | .cspaceDelete | .cspaceRevoke
   | .tcbSetPriority | .tcbSetMCPriority | .tcbSetIPCBuffer | .tcbSetAffinity
   | .auditDrain => 1
@@ -1405,6 +1409,26 @@ def decodeIrqControlGetArgs (decoded : SyscallDecodeResult)
   let r2 ← requireMsgReg decoded.msgRegs 2
   pure { line := windowWordOf r0.word, dstIndex := CPtr.ofWord r1.word, dstDepth := cnodeDepthOfWord r2.word }
 
+/-- WS-SX SX53.2 part 6: arguments for `asidControlMakePool` (seL4's
+    `seL4_ARM_ASIDControl_MakePool`): `msgRegs[0]` the index and `msgRegs[1]`
+    the depth of the slot the pool capability is issued into, both read from
+    the CNode capability the caller names as extra capability 1 (seL4's
+    `lookupTargetSlot`).  A depth word above 64 is held at 65
+    (`cnodeDepthOfWord`), which the slot lookup refuses as seL4's `rangeCheck`
+    does. -/
+structure AsidControlMakePoolArgs where
+  dstIndex : CPtr
+  dstDepth : Nat
+  deriving Repr, DecidableEq
+
+/-- WS-SX SX53.2 part 6: decode `asidControlMakePool` arguments (2 registers). -/
+def decodeAsidControlMakePoolArgs (decoded : SyscallDecodeResult)
+    : Except KernelError AsidControlMakePoolArgs := do
+  requireMessageLength decoded (truncationMinimum .asidControlMakePool)
+  let r0 ← requireMsgReg decoded.msgRegs 0
+  let r1 ← requireMsgReg decoded.msgRegs 1
+  pure { dstIndex := CPtr.ofWord r0.word, dstDepth := cnodeDepthOfWord r1.word }
+
 /-- WS-ZA ZA6.32: arguments for `irqHandlerSetNotification` (seL4's
     `seL4_IRQHandler_SetNotification`): the capability address of the
     notification the line is to signal.  **WS-SX SX6.4**: it is the message's
@@ -2408,6 +2432,27 @@ theorem decodeIrqControlGetArgs_eq_by (layout : SyscallRegisterLayout) (regs : R
   cases g 0 <;> cases g 1 <;> cases g 2 <;> cases g 3 <;>
     simp [Except.map, bind, Except.bind, pure, Except.pure, 
       SeLe4n.CPtr.ofWord_eq_ofNat]
+
+@[inline] def decodeAsidControlMakePoolArgsBy (get : MsgRegReader)
+    : Except KernelError AsidControlMakePoolArgs := do
+  let r0 ← get 0
+  let r1 ← get 1
+  pure { dstIndex := CPtr.ofWord r0, dstDepth := cnodeDepthOfWord r1 }
+
+theorem decodeAsidControlMakePoolArgs_eq_by (layout : SyscallRegisterLayout)
+    (regs : RegisterFile) (decoded : SyscallDecodeResult)
+    (h : MsgRegsAgreeBelow decoded.msgRegs (layout.msgRegs.map (readReg regs)) 4)
+    (hLen : truncationMinimum .asidControlMakePool ≤ decoded.msgInfo.length) :
+    decodeAsidControlMakePoolArgs decoded =
+      decodeAsidControlMakePoolArgsBy (msgRegOfFile layout regs) := by
+  unfold decodeAsidControlMakePoolArgs decodeAsidControlMakePoolArgsBy
+  rw [requireMessageLength_of_le hLen]
+  unfold MsgRegsAgreeBelow at h
+  simp (disch := decide) only [h]
+  simp only [requireMsgReg_map_readReg]
+  generalize msgRegOfFile layout regs = g
+  cases g 0 <;> cases g 1 <;>
+    simp [Except.map, bind, Except.bind, pure, Except.pure, SeLe4n.CPtr.ofWord_eq_ofNat]
 
 @[inline] def decodeSetPriorityArgsBy (get : MsgRegReader)
     : Except KernelError SetPriorityArgs := do

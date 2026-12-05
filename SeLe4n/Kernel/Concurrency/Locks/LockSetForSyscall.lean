@@ -427,7 +427,7 @@ def lockSetForSyscall (sid : SyscallId) (ops : SyscallLockOperands)
   | .schedContextYieldTo | .irqHandlerAck | .irqControlGet | .irqHandlerSetNotification | .irqHandlerClear
   | .tcbResume | .tcbSetPriority | .tcbSetMCPriority
   | .tcbSetIPCBuffer | .tcbSetAffinity | .tcbSetSpace | .pageTableMap | .pageTableUnmap | .yield
-  | .asidPoolAssign
+  | .asidPoolAssign | .asidControlMakePool
   | .tcbBindNotification | .tcbUnbindNotification
   | .declassify
   -- WS-SM SM9.C.8: `.declassifySignal` is undeclared here for the same reason,
@@ -1532,7 +1532,7 @@ def declaredFootprintSyscall : SyscallId → Bool
   | .schedContextYieldTo | .irqHandlerAck | .irqControlGet | .irqHandlerSetNotification | .irqHandlerClear
   | .tcbResume | .tcbSetPriority | .tcbSetMCPriority
   | .tcbSetIPCBuffer | .tcbSetAffinity | .tcbSetSpace | .pageTableMap | .pageTableUnmap | .yield
-  | .asidPoolAssign
+  | .asidPoolAssign | .asidControlMakePool
   | .tcbBindNotification | .tcbUnbindNotification
   | .declassify | .declassifySignal
   | .auditRead | .auditDrain => false

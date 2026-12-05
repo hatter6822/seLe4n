@@ -895,6 +895,7 @@ def refusalSeamClass : SeLe4n.Model.SyscallId → RefusalSeamClass
   | .mintReplyCap => .exempt
   | .auditRead | .auditDrain => .exempt
   | .asidPoolAssign => .exempt
+  | .asidControlMakePool => .exempt
 
 /-- WS-SM SM9.B.9: the totality anchor.  The *mechanism* is the definition
 itself — an exhaustive match with no wildcard; this theorem is the named

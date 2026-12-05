@@ -284,6 +284,8 @@ def noninterferenceTheorems : List Name := [
   ``SeLe4n.Kernel.irqControlGetFromCap_preserves_projection,
   ``SeLe4n.Kernel.asidPoolAssign_preserves_projection,
   ``SeLe4n.Kernel.asidPoolAssign_rootHidden_of_poolHidden,
+  ``SeLe4n.Kernel.asidControlMakePool_preserves_projection,
+  ``SeLe4n.Kernel.projectAsidPools_makePool_hidden,
   ``SeLe4n.Kernel.notificationSignalDeclassifiedCrossCoreDispatch_lowEquivalent,
   ``SeLe4n.Kernel.notificationSignalDeclassifiedCrossCoreDispatch_preserves_projection,
   ``SeLe4n.Kernel.unbindNotification_preserves_projection,

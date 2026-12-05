@@ -326,6 +326,20 @@ theorem irqControlGet_runQueueStage {control dst : CSpaceAddr} {line : Nat}
   exact ((setIrqLineSignal_runQueueStage st line true).trans
     (cspaceInsertSlot_runQueueStage hI)).trans (cdtRecord_runQueueStage stI control dst .mint)
 
+/-- WS-SX SX53.2 part 6: **the MakePool keeps the run queues**: the pool
+capability's insert and its edge, the untyped capability's free-index write,
+and the table write, which touches neither an object nor the scheduler. -/
+theorem asidControlMakePool_runQueueStage {parent : CSpaceAddr}
+    {rootCap? : Option Capability} {index : SeLe4n.CPtr} {depth : Nat} {st st' : SystemState}
+    (h : Architecture.asidControlMakePool parent rootCap? index depth st = .ok ((), st')) :
+    RunQueueStage st st' := by
+  obtain ⟨-, -, -, dst, k, st1, -, -, -, -, -, -, -, -, -, -, -, hI, rfl⟩ :=
+    Architecture.asidControlMakePool_ok_decompose h
+  exact (((cspaceInsertSlot_runQueueStage hI).trans
+    (cdtRecord_runQueueStage st1 parent dst .retype)).trans
+    (setCapFreeIndex_runQueueStage _ parent asidPoolBytes)).trans
+    (RunQueueStage.of_frame rfl rfl rfl rfl)
+
 /-- WS-ZA ZA6.32: `seL4_IRQHandler_SetNotification` keeps the run queues: the
 node slot's finalising delete, then the copy. -/
 theorem irqHandlerSetNotification_runQueueEntryStage {ec : Concurrency.CoreId} {line : Nat}
@@ -360,6 +374,12 @@ theorem dispatchCapabilityOnly_runQueueEntryStage
     case asidPool slot =>
       obtain ⟨_, _, _, _, _, hA⟩ := asidPoolAssignFromCap_ok hStep
       exact RunQueueStage.entry (asidPoolAssign_runQueueStage hA)
+    all_goals try cases hStep
+  case asidControlMakePool =>
+    cases hTgt : cap.target <;> simp only [hTgt] at hStep
+    case asidControl =>
+      obtain ⟨_, _, _, _, _, -, -, -, -, hA⟩ := asidControlMakePoolFromCap_ok hStep
+      exact RunQueueStage.entry (asidControlMakePool_runQueueStage hA)
     all_goals try cases hStep
   case irqControlGet =>
     cases hTgt : cap.target <;> simp only [hTgt] at hStep

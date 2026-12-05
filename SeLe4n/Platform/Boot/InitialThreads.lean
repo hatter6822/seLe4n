@@ -803,29 +803,6 @@ theorem bootFromPlatformCheckedStartedFor_asidsPooled
   rw [hT]
   simp [hP.1 _ hM, hM]
 
-/-- **WS-SX SX53.2 (D88): the started boot's address spaces carry their pools'
-labels** — l4v's `pasASIDAbs` agreeing with `pasObjectAbs` at the initial
-state.  Under a labeling constant on the configuration's id ranges whose slot
-ranges carry their id ranges' labels (a binding's `asidLabelsAgree`), every
-address space the boot installs for a thread has an ASID whose pool slot is
-labelled as the address space itself, through the twentieth well-formedness
-conjunct (`bootAsidSlotsLabelled`). -/
-theorem bootFromPlatformCheckedStartedFor_asidsLabelled
-    (cores : List SeLe4n.Kernel.Concurrency.CoreId) (config : PlatformConfig)
-    (ist : IntermediateState) (h : bootFromPlatformCheckedStartedFor cores config = .ok ist)
-    {d : SeLe4n.Kernel.DeploymentLabeling}
-    (hL : labelingConstantOnRanges d config.objIdRanges)
-    (hA : asidSlotLabelsAgree d config.objIdRanges config.asidSlotRanges)
-    (hNe : config.asidSlotRanges ≠ []) :
-    ∀ e ∈ config.initialObjects, ∀ r : VSpaceRoot, e.obj = .vspaceRoot r →
-      ∀ p ∈ config.objIdRanges.zip config.asidSlotRanges, objIdInRange p.1 e.id.val = true →
-        d.asidPoolLabelOf r.asid.poolSlot = d.entityLabelOf e.id.val := by
-  obtain ⟨base, _, hBase, _, _⟩ := bootFromPlatformCheckedStartedFor_ok cores config ist h
-  intro e he r hr p hp hIn
-  exact bootRootAsidLabel_eq (config.wellFormed_bootAsidSlotsLabelled
-    (bootFromPlatformCheckedWithIdleThreadsFor_wellFormed cores config base hBase))
-    hL hA hNe he hr hp hIn
-
 /-! ### The started boot's objects and free ids fit the table -/
 
 /-- An or-filter keeps no more than its two filters together. -/
