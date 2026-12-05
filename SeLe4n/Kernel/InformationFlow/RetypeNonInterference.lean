@@ -76,7 +76,7 @@ theorem windowObjId_hidden {st : SystemState} {U : SeLe4n.ObjId} {m : Nat}
       have hxq : p.holds x = true := by
         unfold ObjIdPool.holds; simp [hx.1, hx.2]
       unfold objectObservable at hU ⊢
-      rw [(hL k p hp).1 x hxq, ← (hL k p hp).1 U hUq]; exact hU
+      rw [hL k p hp x hxq, ← hL k p hp U hUq]; exact hU
 
 /-- **Zeroing a hidden memory range is invisible**: only the bytes in the range
 change, and no view reads them. -/

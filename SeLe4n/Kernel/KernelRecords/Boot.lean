@@ -112,63 +112,27 @@ theorem bootFromPlatformCheckedStartedFor_asidLookup_configured
   exact bootFromPlatformCheckedWithIdleThreadsFor_asidLookup_configured cores config base hBase
     a oid hL
 
-/-- **A configured object lies in an id range paired with a slot range**: with
-slot ranges configured there are as many as id ranges (`bootAsidSlotsLabelled`),
-and every configured object's id lies in an id range (`objIdRangesPlaced`), so
-the pair at that range's index holds it. -/
-theorem bootObjectRange_of_slotRanges {config : PlatformConfig}
-    (hWf : config.wellFormed = true) (hNe : config.asidSlotRanges ≠ [])
-    {e : ObjectEntry} (he : e ∈ config.initialObjects) :
-    ∃ p ∈ config.objIdRanges.zip config.asidSlotRanges, objIdInRange p.1 e.id.val = true := by
-  have hS := config.wellFormed_bootAsidSlotsLabelled hWf
-  have hP := config.wellFormed_objIdRangesPlaced hWf
-  unfold bootAsidSlotsLabelled at hS
-  unfold objIdRangesPlaced at hP
-  simp only [Bool.and_eq_true, Bool.or_eq_true, List.isEmpty_iff, decide_eq_true_eq] at hS hP
-  have hLen : config.asidSlotRanges.length = config.objIdRanges.length := by
-    rcases hS.2 with h0 | h1
-    · exact absurd h0 hNe
-    · exact h1.1.1
-  have hObjNe : config.objIdRanges ≠ [] := by
-    intro h0; rw [h0] at hLen; exact hNe (List.length_eq_zero_iff.mp hLen)
-  have hCover : ∃ r ∈ config.objIdRanges, objIdInRange r e.id.toNat = true := by
-    rcases hP.2 with h0 | h1
-    · exact absurd h0 hObjNe
-    · have := (List.all_eq_true.mp h1) e.id.toNat
-        (List.mem_append_left _ (List.mem_map_of_mem he))
-      exact List.any_eq_true.mp this
-  obtain ⟨r, hr, hIn⟩ := hCover
-  obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hr
-  have hi' : i < config.asidSlotRanges.length := hLen ▸ hi
-  refine ⟨(config.objIdRanges[i], config.asidSlotRanges[i]), ?_, hIn⟩
-  exact List.mem_iff_getElem.mpr ⟨i, by rw [List.length_zip]; exact Nat.lt_min.mpr ⟨hi, hi'⟩,
-    by simp [List.getElem_zip]⟩
-
-/-- WS-SX SX53.2 part 4 (D88): **the started boot's bindings carry their roots'
-labels** (`asidBindingsLabelled`) under a deployment labelling constant on the
-configuration's id ranges whose slot ranges carry their id ranges' labels.
-Every binding is a configured address space's
-(`bootFromPlatformCheckedStartedFor_asidLookup_configured`), whose id lies in
-one of the id ranges (the seventeenth well-formedness conjunct,
-`objIdRangesPlaced`), and that range's slot range holds its ASID's pool slot
-(`bootRootAsidLabel_eq`). -/
+/-- WS-SX SX53.2 part 4: **the started boot's bindings carry their roots'
+labels** (`asidBindingsLabelled`) when every address space the configuration
+installs has its ASID in a pool slot labelled as the address space itself, as
+l4v's `pasASIDAbs` agrees with `pasObjectAbs` at the initial state.  Every
+binding is a configured address space's
+(`bootFromPlatformCheckedStartedFor_asidLookup_configured`), so the premise
+covers it.  Which pool each boot address space takes is the binding's choice
+(`PlatformBinding.bootAsidPools`, and its labelling's `asidPoolLabelOf`), so
+the agreement is the binding's obligation, as the labelling's own is. -/
 theorem bootFromPlatformCheckedStartedFor_asidBindingsLabelled
     (cores : List SeLe4n.Kernel.Concurrency.CoreId) (config : PlatformConfig)
     (ist : IntermediateState) (h : bootFromPlatformCheckedStartedFor cores config = .ok ist)
     {d : DeploymentLabeling}
-    (hL : labelingConstantOnRanges d config.objIdRanges)
-    (hA : asidSlotLabelsAgree d config.objIdRanges config.asidSlotRanges)
-    (hNe : config.asidSlotRanges ≠ []) :
+    (hR : ∀ e ∈ config.initialObjects, ∀ r : VSpaceRoot, e.obj = .vspaceRoot r →
+      d.asidPoolLabelOf r.asid.poolSlot = d.entityLabelOf e.id.val) :
     asidBindingsLabelled (deploymentLabelingContext d) ist.state := by
   intro a oid hB
   obtain ⟨e, he, hId, r, hr, hRA⟩ :=
     bootFromPlatformCheckedStartedFor_asidLookup_configured cores config ist h a oid hB
   subst hId hRA
-  obtain ⟨base, _, hBase, _, _⟩ := bootFromPlatformCheckedStartedFor_ok cores config ist h
-  have hWf := bootFromPlatformCheckedWithIdleThreadsFor_wellFormed cores config base hBase
-  obtain ⟨p, hp, hIn⟩ := bootObjectRange_of_slotRanges hWf hNe he
-  exact bootFromPlatformCheckedStartedFor_asidsLabelled cores config ist h hL hA hNe e he r hr
-    p hp hIn
+  exact hR e he r hr
 
 /-- **The started boot installs every record the kernel entries carry**
 (`kernelRecordsSound`): the object and ASID tables well formed and the VSpace

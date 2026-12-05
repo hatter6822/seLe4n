@@ -2317,8 +2317,8 @@ private def makeCaller : SeLe4n.ThreadId := ⟨1514⟩
 
 /-- The caller's CSpace: slot 0 the ASID-control capability, slot 1 a 4 KiB
 untyped's, slot 2 the CNode's own (the destination root), slot 3 an 8 KiB
-untyped's; slot 5 is empty.  The id range's label owns pool-table slots 2 to 4,
-so a make-pool takes slot 2. -/
+untyped's; slot 5 is empty.  Pool-table slots 0 and 1 are taken, so a
+make-pool takes slot 2, the table's first free slot. -/
 private def makeScenario : SystemState :=
   let capTo (t : CapTarget) (rs : List AccessRight) : Capability :=
     { target := t, rights := AccessRightSet.ofList rs }
@@ -2341,7 +2341,8 @@ private def makeScenario : SystemState :=
             ipcBuffer := SeLe4n.VAddr.ofNat 4096 })
       |>.withRunnable [makeCaller]
       |>.build)
-  SeLe4n.Testing.withNextObjId base 0x1_0000 (asidSlots := (2, 3))
+  let st := SeLe4n.Testing.withNextObjId base 0x1_0000
+  { st with asidPools := SeLe4n.Testing.BootstrapBuilder.withAsidPoolSlots st.asidPools [0, 1] }
 
 /-- `.asidControlMakePool` on the control capability, the destination slot
 `dst` at depth 4 (the CNode's radix), `extraCaps` capabilities staged. -/
@@ -2360,18 +2361,18 @@ private def makePoolAs (d : SyscallDecodeResult) (utSlot : Nat) (st : SystemStat
       #[SeLe4n.CPtr.ofNat utSlot, SeLe4n.CPtr.ofNat 2])
 
 private def runAsidControlMakePoolChecks : IO Unit := do
-  IO.println "-- §5s `seL4_ARM_ASIDControl_MakePool` makes a pool in the untyped's label's slots (WS-SX SX53.2 part 6)"
+  IO.println "-- §5s `seL4_ARM_ASIDControl_MakePool` makes a pool in the table's first free slot (WS-SX SX53.2 part 6)"
   let st := makeScenario
   let isErr (e : KernelError) (r : Except KernelError (Unit × SystemState)) : Bool :=
     match r with | .error e' => e' == e | .ok _ => false
   let capAt (s : SystemState) (slot : Nat) :=
     SystemState.lookupSlotCap s { cnode := makeCn, slot := SeLe4n.Slot.ofNat slot }
-  assertBool "CONTROL: the label's first slot is free before the make-pool"
-    (!st.asidPools.taken 2)
+  assertBool "CONTROL: slots 0 and 1 are taken and slot 2 is free before the make-pool"
+    (st.asidPools.taken 0 && st.asidPools.taken 1 && !st.asidPools.taken 2)
   match makePoolAs (decodeMakePool 5) 1 st with
   | .error e => throw (IO.userError s!"  FAIL: the make-pool was refused: {repr e}")
   | .ok ((), st') =>
-    assertBool "the pool takes the label's least free slot"
+    assertBool "the pool takes the table's first free slot"
       (st'.asidPools.taken 2 && !st'.asidPools.taken 3)
     assertBool "the destination holds the pool's capability"
       (capAt st' 5 == some (Capability.asidPoolOf 2))
@@ -2387,13 +2388,15 @@ private def runAsidControlMakePoolChecks : IO Unit := do
     (isErr .targetSlotOccupied (makePoolAs (decodeMakePool 3) 1 st))
   assertBool "NEGATIVE: a message naming one capability is refused (truncatedMessage)"
     (isErr .truncatedMessage (makePoolAs (decodeMakePool 5 1) 1 st))
-  -- The label rule after seL4's checks: the label's slots all taken.
-  let labelSlots := SeLe4n.Testing.BootstrapBuilder.withAsidPoolSlots st.asidPools [2, 3, 4]
-  let labelFull : SystemState := { st with asidPools := labelSlots }
-  assertBool "NEGATIVE: a label whose slots are all taken is refused (targetSlotOccupied)"
-    (isErr .targetSlotOccupied (makePoolAs (decodeMakePool 5) 1 labelFull))
-  assertBool "NEGATIVE: seL4's own refusals answer before the label rule"
-    (isErr (.invalidCapability 1) (makePoolAs (decodeMakePool 5) 3 labelFull))
+  -- The pick is seL4's global scan: with every slot but 100 taken, the pool
+  -- takes slot 100, wherever the untyped's id lies.
+  let allBut := SeLe4n.Testing.BootstrapBuilder.withAsidPoolSlots st.asidPools
+    ((List.range asidPoolCount).filter (· != 100))
+  match makePoolAs (decodeMakePool 5) 1 { st with asidPools := allBut } with
+  | .error e => throw (IO.userError s!"  FAIL: the make-pool into slot 100 was refused: {repr e}")
+  | .ok ((), st'') =>
+    assertBool "the pool takes the one free slot, slot 100"
+      (st''.asidPools.taken 100 && capAt st'' 5 == some (Capability.asidPoolOf 100))
   -- seL4's first check: a full table refuses before the untyped is read.
   let allSlots := SeLe4n.Testing.BootstrapBuilder.withAsidPoolSlots st.asidPools
     (List.range asidPoolCount)

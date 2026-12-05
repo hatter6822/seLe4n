@@ -93,7 +93,7 @@ structure ObservableState where
       ids of a range are free is the range's label's state
       (`projectFreeIds`). -/
   freeIds : Nat → Option (Nat × Nat × List SeLe4n.ObjId)
-  /-- WS-SX SX53.2 part 2 (D88), part 5: **each slot of the ASID pool table the
+  /-- WS-SX SX53.2 part 2, part 5: **each slot of the ASID pool table the
       observer can see**, its pool and the pool's bindings, where the slot's
       label (`LabelingContext.asidPoolLabelOf`) flows to the observer's
       clearance: a label's pools are made in its own slots and bind only its
@@ -145,7 +145,7 @@ def capTargetObservable (ctx : LabelingContext) (observer : IfObserver) (target 
   | .irqControl _ => true
   -- WS-SX SX53.2: the ASID-control capability names no object, as the
   -- interrupt-control one.  A pool capability names a high slot of the ASID
-  -- table, and is observable where the slot is (D88): the slot's label is the
+  -- table, and is observable where the slot is: the slot's label is the
   -- pool's, as for the table's own slot (`projectAsidPools`).
   | .asidControl _ => true
   | .asidPool k => securityFlowsTo (ctx.asidPoolLabelOf k) observer.clearance
@@ -925,7 +925,7 @@ def projectFreeIds (ctx : LabelingContext) (observer : IfObserver) (st : SystemS
       some (p.base, p.size, p.free.toList)
     else none
 
-/-- WS-SX SX53.2 part 2 (D88), part 5: **the slots of the ASID pool table the
+/-- WS-SX SX53.2 part 2, part 5: **the slots of the ASID pool table the
 observer can see**: the slot as the table holds it (no pool, or its pool's
 binding array), where the slot's label flows to the observer's clearance,
 nothing where it does not, and nothing past the table.  A pool's bindings are
@@ -981,19 +981,10 @@ pool's range holds is labelled as the range's first id.  A pool is one label's
 range of object ids (`ObjIdPool`), so a labelling that splits a range is not
 the configuration the pools describe.  Ranges never move (`drawObjIds_extent`,
 `returnObjId_extent`), so a draw or a return keeps the property
-(`idPoolsLabelled_of_extent`).
-
-WS-SX SX53.2 part 6 (D88): and every slot of the ASID pool table the range's
-label owns (`ObjIdPool.asidSlotBase`, `asidSlotCount`) carries that label, so
-the pool `ARM_ASIDControl_MakePool` makes there from an untyped of the range,
-and every ASID of it, carries the untyped's label (`idPoolsLabelled.asidSlot`).
-The boot proves it from the binding's `asidSlotLabelsAgree`. -/
+(`idPoolsLabelled_of_extent`). -/
 def idPoolsLabelled (ctx : LabelingContext) (st : SystemState) : Prop :=
-  ∀ (k : Nat) (p : ObjIdPool), st.idPools[k]? = some p →
-    (∀ x : SeLe4n.ObjId, p.holds x = true →
-      ctx.objectLabelOf x = ctx.objectLabelOf (SeLe4n.ObjId.ofNat p.base)) ∧
-    (∀ j : Nat, p.asidSlotBase ≤ j → j < p.asidSlotBase + p.asidSlotCount →
-      ctx.asidPoolLabelOf j = ctx.objectLabelOf (SeLe4n.ObjId.ofNat p.base))
+  ∀ (k : Nat) (p : ObjIdPool), st.idPools[k]? = some p → ∀ x : SeLe4n.ObjId, p.holds x = true →
+    ctx.objectLabelOf x = ctx.objectLabelOf (SeLe4n.ObjId.ofNat p.base)
 
 /-- **The pool `poolIndexOf?` names holds the id.** -/
 theorem poolIndexOf?_holds {pools : Array ObjIdPool} {id : SeLe4n.ObjId} {k : Nat}
@@ -1007,16 +998,7 @@ theorem idPoolsLabelled.hidden {ctx : LabelingContext} {observer : IfObserver}
     (hL : idPoolsLabelled ctx st) (hp : st.idPools[k]? = some p) (hx : p.holds x = true)
     (hHid : objectObservable ctx observer x = false) :
     objectObservable ctx observer (SeLe4n.ObjId.ofNat p.base) = false := by
-  unfold objectObservable at hHid ⊢; rw [← (hL k p hp).1 x hx]; exact hHid
-
-/-- **A slot of a range's ASID slots carries the label of every id the range
-holds** (WS-SX SX53.2 part 6, D88). -/
-theorem idPoolsLabelled.asidSlot {ctx : LabelingContext} {st : SystemState} {k : Nat}
-    {p : ObjIdPool} {x : SeLe4n.ObjId} {j : Nat}
-    (hL : idPoolsLabelled ctx st) (hp : st.idPools[k]? = some p) (hx : p.holds x = true)
-    (h1 : p.asidSlotBase ≤ j) (h2 : j < p.asidSlotBase + p.asidSlotCount) :
-    ctx.asidPoolLabelOf j = ctx.objectLabelOf x := by
-  rw [(hL k p hp).2 j h1 h2, (hL k p hp).1 x hx]
+  unfold objectObservable at hHid ⊢; rw [← hL k p hp x hx]; exact hHid
 
 /-- **A step that keeps the pools keeps them labelled.** -/
 theorem idPoolsLabelled_of_idPools_eq {ctx : LabelingContext} {st st' : SystemState}
@@ -1028,7 +1010,7 @@ theorem idPoolsLabelled_of_extent {ctx : LabelingContext} {st st' : SystemState}
     (hL : idPoolsLabelled ctx st)
     (hE : ∀ k : Nat, (st'.idPools[k]?).map ObjIdPool.extent = (st.idPools[k]?).map ObjIdPool.extent) :
     idPoolsLabelled ctx st' := by
-  intro k p' hp'
+  intro k p' hp' x hx
   have h := hE k
   rw [hp'] at h
   cases hp : st.idPools[k]? with
@@ -1036,40 +1018,24 @@ theorem idPoolsLabelled_of_extent {ctx : LabelingContext} {st st' : SystemState}
   | some p =>
     rw [hp] at h
     simp only [Option.map_some, Option.some.injEq, ObjIdPool.extent, Prod.mk.injEq] at h
-    obtain ⟨hb, hs, hab, hac⟩ := h
-    refine ⟨fun x hx => ?_, fun j h1 h2 => ?_⟩
-    · have hx' : p.holds x = true := by
-        unfold ObjIdPool.holds at hx ⊢; rw [← hb, ← hs]; exact hx
-      rw [hb]; exact (hL k p hp).1 x hx'
-    · rw [hb]; exact (hL k p hp).2 j (by omega) (by omega)
+    have hx' : p.holds x = true := by
+      unfold ObjIdPool.holds at hx ⊢; rw [← h.1, ← h.2]; exact hx
+    rw [h.1]; exact hL k p hp x hx'
 
 /-- **A deployment labelling constant on its ranges labels pools of those
 ranges**: the premise is a binding's `labelingConstantOnRanges` (its entity
-half), and the pools are the binding's ranges, which a draw and a return keep;
-and (WS-SX SX53.2 part 6) each pool's ASID slots are none, or a slot range
-aligned with its id range, every slot of which carries that range's first
-id's label (a binding's `asidSlotLabelsAgree`). -/
-theorem idPoolsLabelled_deployment {d : DeploymentLabeling}
-    {ranges slotRanges : List (Nat × Nat)} {st : SystemState}
+half), and the pools are the binding's ranges, which a draw and a return keep. -/
+theorem idPoolsLabelled_deployment {d : DeploymentLabeling} {ranges : List (Nat × Nat)}
+    {st : SystemState}
     (hC : ∀ r ∈ ranges, ∀ x : Nat, r.1 ≤ x → x < r.1 + r.2 → d.entityLabelOf x = d.entityLabelOf r.1)
-    (hA : ∀ p ∈ ranges.zip slotRanges, ∀ j : Nat, p.2.1 ≤ j → j < p.2.1 + p.2.2 →
-      d.asidPoolLabelOf j = d.entityLabelOf p.1.1)
-    (hE : ∀ (k : Nat) (p : ObjIdPool), st.idPools[k]? = some p → (p.base, p.size) ∈ ranges ∧
-      (p.asidSlotCount = 0 ∨
-        ((p.base, p.size), (p.asidSlotBase, p.asidSlotCount)) ∈ ranges.zip slotRanges)) :
+    (hE : ∀ (k : Nat) (p : ObjIdPool), st.idPools[k]? = some p → (p.base, p.size) ∈ ranges) :
     idPoolsLabelled (deploymentLabelingContext d) st := by
-  intro k p hp
-  refine ⟨fun x hx => ?_, fun j h1 h2 => ?_⟩
-  · unfold ObjIdPool.holds at hx
-    simp only [Bool.and_eq_true, decide_eq_true_eq] at hx
-    have h := hC _ (hE k p hp).1 x.toNat hx.1 hx.2
-    simp only [deploymentLabelingContext]
-    rw [h]; simp [SeLe4n.ObjId.toNat_ofNat]
-  · rcases (hE k p hp).2 with h0 | hm
-    · omega
-    · have h := hA _ hm j h1 h2
-      simp only [deploymentLabelingContext] at h ⊢
-      rw [h]; simp [SeLe4n.ObjId.toNat_ofNat]
+  intro k p hp x hx
+  unfold ObjIdPool.holds at hx
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at hx
+  have h := hC _ (hE k p hp) x.toNat hx.1 hx.2
+  simp only [deploymentLabelingContext]
+  rw [h]; simp [SeLe4n.ObjId.toNat_ofNat]
 
 /-- **Returning a hidden id keeps the free ids the observer sees**: the pool it
 goes back to holds it, so is hidden when the ranges are labelled. -/

@@ -163,13 +163,6 @@ structure PlatformConfig where
       (`bootAsidsPooled`).  Empty by default: a configuration with no pool
       takes no slot, and so installs no address space for a thread. -/
   bootAsidPools : List Nat := []
-  /-- **WS-SX SX53.2 (D88)**: the ASID pool table's slots of each label, by the
-      index of its id range in `objIdRanges` (`PlatformBinding.asidSlotRanges`):
-      the `i`th range's slots carry the `i`th id range's label.  The boot
-      refuses a configuration whose ranges meet or leave the table, whose pools
-      lie in no range, or whose address spaces' ASIDs lie in another label's
-      slots (`bootAsidSlotsLabelled`).  Empty by default: no range, no check. -/
-  asidSlotRanges : List (Nat × Nat) := []
 
 -- V7-I: O(n) duplicate detection via HashSet accumulation.
 -- Replaces the O(n²) per-element `List.any` scan with a single-pass fold.
@@ -2018,37 +2011,6 @@ def bootAsidPoolBootError : String :=
     "is invalid or in no pool the boot takes, or the kernel's boot address space " ++
     "holds an ASID (WS-SX SX53.2)"
 
-/-- Whether the boot object `o` at id `id`, if it is an address space, has its
-    ASID's pool slot in the slot range of every id range its id lies in: the
-    `i`th slot range for the `i`th id range.  Every other object answers
-    `true`. -/
-def bootRootAsidSlotLabelled (idRanges slotRanges : List (Nat × Nat)) (id : Nat)
-    (o : KernelObject) : Bool :=
-  match o with
-  | .vspaceRoot r =>
-      (idRanges.zip slotRanges).all fun p => !objIdInRange p.1 id || objIdInRange p.2 r.asid.poolSlot
-  | _ => true
-
-/-- **WS-SX SX53.2 (D88): the ASID pool table is split by label at boot.**
-    Where slot ranges are configured: they are pairwise disjoint and inside the
-    table, there is one for each id range, every pool the boot takes lies in
-    one, and every address space the boot installs has its ASID's pool in the
-    slots of its own id range, so its ASID carries its object's label (the
-    binding's `asidSlotLabelsAgree` and `labelingConstantOnRanges`). -/
-def bootAsidSlotsLabelled (config : PlatformConfig) : Bool :=
-  extentsPairwiseDisjoint config.asidSlotRanges &&
-    config.asidSlotRanges.all (fun r => decide (r.1 + r.2 ≤ asidPoolCount)) &&
-    (config.asidSlotRanges.isEmpty ||
-      (decide (config.asidSlotRanges.length = config.objIdRanges.length) &&
-        config.bootAsidPools.all (fun k => config.asidSlotRanges.any fun r => objIdInRange r k) &&
-        config.initialObjects.all fun e =>
-          bootRootAsidSlotLabelled config.objIdRanges config.asidSlotRanges e.id.val e.obj))
-
-/-- The twentieth conjunct's diagnostic. -/
-def bootAsidSlotLabelBootError : String :=
-  "boot: two labels' ASID pool slots meet or leave the table, a boot pool lies in no " ++
-    "label's slots, or a boot address space's ASID lies in another label's (WS-SX SX53.2)"
-
 /-- U6-E/F: A well-formed PlatformConfig has unique IRQs, unique object IDs,
     (WS-RR RR5.13, PR #889 review) keeps the per-core idle slots free,
     (PR #889 review rounds 7 and 8) stores every TCB, SchedContext and Reply
@@ -2065,8 +2027,7 @@ def bootAsidSlotLabelBootError : String :=
     places its root server's reservation (`rootServerPlaced`), and (WS-SX
     SX53.1) places its id ranges and labels its boot untypeds, and (WS-SX
     SX53.2) takes its address spaces' ASIDs from its pools
-    (`bootAsidsPooled`) and splits the pool table's slots by label
-    (`bootAsidSlotsLabelled`). -/
+    (`bootAsidsPooled`). -/
 def PlatformConfig.wellFormed (config : PlatformConfig) : Bool :=
   objectIdsUnique config.initialObjects &&
     idleSlotsReserved config && embeddedIdentitiesMatchSlots config &&
@@ -2077,7 +2038,7 @@ def PlatformConfig.wellFormed (config : PlatformConfig) : Bool :=
     bootNotificationBindingsReciprocal config && bootInterfacesWellFormed config &&
     irqNodeIdsReserved config && bootCapabilitiesHaveCNodeGeometry config &&
     rootServerPlaced config && objIdRangesPlaced config && bootUntypedsLabelled config &&
-    bootAsidsPooled config && bootAsidSlotsLabelled config
+    bootAsidsPooled config
 
 /-- **WS-ZA ZA5.5**: a well-formed config installs service interfaces with
     distinct, non-sentinel ids. -/
@@ -2183,52 +2144,6 @@ theorem PlatformConfig.wellFormed_bootAsidsPooled (config : PlatformConfig)
     (h : config.wellFormed = true) : bootAsidsPooled config = true := by
   simp_all only [PlatformConfig.wellFormed, Bool.and_eq_true]
 
-/-- **WS-SX SX53.2 (D88)**: a well-formed config splits the pool table's slots
-    by label. -/
-theorem PlatformConfig.wellFormed_bootAsidSlotsLabelled (config : PlatformConfig)
-    (h : config.wellFormed = true) : bootAsidSlotsLabelled config = true := by
-  simp_all only [PlatformConfig.wellFormed, Bool.and_eq_true]
-
-/-- **WS-SX SX53.2 (D88): what the split says**: every slot range lies in the
-    table, and, where ranges are configured, every boot address space's ASID
-    lies in the slot range paired with each id range its object id lies in. -/
-theorem bootAsidSlotsLabelled_sound {config : PlatformConfig}
-    (h : bootAsidSlotsLabelled config = true) :
-    (∀ r ∈ config.asidSlotRanges, r.1 + r.2 ≤ asidPoolCount) ∧
-    (config.asidSlotRanges ≠ [] → ∀ e ∈ config.initialObjects, ∀ r : VSpaceRoot,
-      e.obj = .vspaceRoot r → ∀ p ∈ config.objIdRanges.zip config.asidSlotRanges,
-        objIdInRange p.1 e.id.val = true → objIdInRange p.2 r.asid.poolSlot = true) := by
-  simp only [bootAsidSlotsLabelled, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq,
-    Bool.or_eq_true, List.isEmpty_iff] at h
-  refine ⟨h.1.2, fun hNe e he r hr p hp hIn => ?_⟩
-  rcases h.2 with hE | hAll
-  · exact absurd hE hNe
-  · have := hAll.2 e he
-    rw [hr] at this
-    simp only [bootRootAsidSlotLabelled, List.all_eq_true, Bool.or_eq_true,
-      Bool.not_eq_true'] at this
-    rcases this p hp with h0 | h1
-    · rw [hIn] at h0; cases h0
-    · exact h1
-
-/-- **WS-SX SX53.2 (D88): a boot address space's ASID carries its object's
-    label** (l4v's `pasASIDAbs` agreeing with `pasObjectAbs` at the initial
-    state): under a labeling constant on the id ranges whose slot ranges carry
-    their id ranges' labels, the pool slot of a boot address space's ASID is
-    labelled as the address space itself, wherever its id lies in a range. -/
-theorem bootRootAsidLabel_eq {d : SeLe4n.Kernel.DeploymentLabeling} {config : PlatformConfig}
-    (h : bootAsidSlotsLabelled config = true)
-    (hL : labelingConstantOnRanges d config.objIdRanges)
-    (hA : asidSlotLabelsAgree d config.objIdRanges config.asidSlotRanges)
-    (hNe : config.asidSlotRanges ≠ []) {e : ObjectEntry} (he : e ∈ config.initialObjects)
-    {r : VSpaceRoot} (hr : e.obj = .vspaceRoot r) {p : (Nat × Nat) × (Nat × Nat)}
-    (hp : p ∈ config.objIdRanges.zip config.asidSlotRanges)
-    (hIn : objIdInRange p.1 e.id.val = true) :
-    d.asidPoolLabelOf r.asid.poolSlot = d.entityLabelOf e.id.val := by
-  have hS := (bootAsidSlotsLabelled_sound h).2 hNe e he r hr p hp hIn
-  simp only [objIdInRange, Bool.and_eq_true, decide_eq_true_eq] at hS hIn
-  rw [hA p hp _ hS.1 hS.2, (hL p.1 (List.of_mem_zip hp).1 _ hIn.1 hIn.2).1]
-
 /-- **WS-SX SX53.2 (D84): what the check gives**: every address space the
     configuration installs for a thread has a valid ASID in the pool of a slot
     the boot takes, every such slot is the table's, and the kernel's boot
@@ -2284,8 +2199,7 @@ def wellFormedConjuncts (config : PlatformConfig) : List (Bool × String) :=
    (rootServerPlaced config, rootServerPlacementBootError),
    (objIdRangesPlaced config, objIdRangePlacementBootError),
    (bootUntypedsLabelled config, bootUntypedLabelBootError),
-   (bootAsidsPooled config, bootAsidPoolBootError),
-   (bootAsidSlotsLabelled config, bootAsidSlotLabelBootError)]
+   (bootAsidsPooled config, bootAsidPoolBootError)]
 
 /-- The first conjunct `config` fails, reported in its own words. -/
 def wellFormedDiagnostic (config : PlatformConfig) : String :=
@@ -4960,19 +4874,6 @@ theorem bootAsidsPooled_withoutExtents (c : PlatformConfig) :
   unfold bootAsidsPooled PlatformConfig.withoutExtents
   simp only [List.all_map, Function.comp_def, ObjectEntry.withoutUntypedExtent_obj, hRoot]
 
-/-- WS-SX SX53.2: the pool table's split reads no extent: an address space's
-    id and ASID are all `bootAsidSlotsLabelled` reads of an object, and dropping
-    the extents changes neither. -/
-theorem bootAsidSlotsLabelled_withoutExtents (c : PlatformConfig) :
-    bootAsidSlotsLabelled c.withoutExtents = bootAsidSlotsLabelled c := by
-  have hRoot : ∀ (id : Nat) (o : KernelObject),
-      bootRootAsidSlotLabelled c.objIdRanges c.asidSlotRanges id (objectWithoutUntypedExtent o) =
-        bootRootAsidSlotLabelled c.objIdRanges c.asidSlotRanges id o := fun _ o => by
-    cases o <;> rfl
-  unfold bootAsidSlotsLabelled PlatformConfig.withoutExtents
-  simp only [List.all_map, Function.comp_def, ObjectEntry.withoutUntypedExtent_obj,
-    ObjectEntry.withoutUntypedExtent_id, hRoot]
-
 theorem PlatformConfig.wellFormed_of_withoutExtents (c c' : PlatformConfig)
     (hEq : c.withoutExtents = c'.withoutExtents) (hWf : c'.wellFormed = true)
     (hPlace : untypedPlacementRespected c = true)
@@ -4983,7 +4884,7 @@ theorem PlatformConfig.wellFormed_of_withoutExtents (c c' : PlatformConfig)
     rootServerPlaced_of_withoutExtents c c' hEq (by
       unfold PlatformConfig.wellFormed at hWf
       simp only [Bool.and_eq_true] at hWf
-      exact hWf.1.1.1.1.2) hRootMem
+      exact hWf.1.1.1.2) hRootMem
   have hRanges := objIdRangesPlaced_withoutExtents c
   rw [hEq, objIdRangesPlaced_withoutExtents] at hRanges
   have h7 := bootRootTablesPlaced_withoutExtents c
@@ -5019,14 +4920,11 @@ theorem PlatformConfig.wellFormed_of_withoutExtents (c c' : PlatformConfig)
   rw [hEq, bootCapabilitiesHaveCNodeGeometry_withoutExtents] at hGeo
   have hAsids := bootAsidsPooled_withoutExtents c
   rw [hEq, bootAsidsPooled_withoutExtents] at hAsids
-  have hSlots := bootAsidSlotsLabelled_withoutExtents c
-  rw [hEq, bootAsidSlotsLabelled_withoutExtents] at hSlots
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨w2, w3⟩, w4⟩, w5⟩, w6⟩, _⟩, w7⟩, w8⟩, wLines⟩, w9⟩, wKinds⟩, wRecip⟩,
-    wIf⟩, wNodes⟩, wGeo⟩, _⟩, wRanges⟩, _⟩, wAsids⟩, wSlots⟩ := hWf
-  exact ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h2 ▸ w2, h3 ▸ w3⟩, h4 ▸ w4⟩, h5 ▸ w5⟩, h6 ▸ w6⟩, hPlace⟩, h7 ▸ w7⟩,
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨w2, w3⟩, w4⟩, w5⟩, w6⟩, _⟩, w7⟩, w8⟩, wLines⟩, w9⟩, wKinds⟩, wRecip⟩,
+    wIf⟩, wNodes⟩, wGeo⟩, _⟩, wRanges⟩, _⟩, wAsids⟩ := hWf
+  exact ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h2 ▸ w2, h3 ▸ w3⟩, h4 ▸ w4⟩, h5 ▸ w5⟩, h6 ▸ w6⟩, hPlace⟩, h7 ▸ w7⟩,
     h8 ▸ w8⟩, hLines ▸ wLines⟩, h9 ▸ w9⟩, hKinds ▸ wKinds⟩, hRecip ▸ wRecip⟩, hIfaces ▸ wIf⟩,
-    hNodes ▸ wNodes⟩, hGeo ▸ wGeo⟩, hRoot⟩, hRanges ▸ wRanges⟩, hLabels⟩, hAsids ▸ wAsids⟩,
-    hSlots ▸ wSlots⟩
+    hNodes ▸ wNodes⟩, hGeo ▸ wGeo⟩, hRoot⟩, hRanges ▸ wRanges⟩, hLabels⟩, hAsids ▸ wAsids⟩
 
 /-- PR #889 review round 3: the idle store over a **declared** core list — the
     cores a platform binding says exist (`PlatformBinding.declaredCores`), rather than

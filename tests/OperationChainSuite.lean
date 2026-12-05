@@ -2856,7 +2856,7 @@ private def chain29SyscallCarve : IO Unit := do
     [(1, rootCap)]
     (overflowWords := [2, 1])
     (extraCapWords := [1])
-  let st0 := { st0 with idPools := SeLe4n.Platform.Boot.bootIdPools [(800, 16)] [] st0 }
+  let st0 := { st0 with idPools := SeLe4n.Platform.Boot.bootIdPools [(800, 16)] st0 }
   match syscallEntryOnBoot st0 with
   | .ok (_, stAfter) =>
     match stAfter.objects[child]? with

@@ -3093,7 +3093,7 @@ private def probeLabeling : LabelingContext :=
       else if tid = highQueued then highLabel
       else lowLabel
     endpointLabelOf := fun oid => if oid = highEndpoint then highLabel else lowLabel
-    -- WS-SX SX53.2 (D88): ASID pool slot 64 carries the high label.
+    -- WS-SX SX53.2: ASID pool slot 64 carries the high label.
     asidPoolLabelOf := fun k => if k = 64 then highLabel else lowLabel }
 
 /-- `probeLabeling` **with a memory-ownership model configured**.
@@ -3775,7 +3775,7 @@ private def runCNodeRedactionChecks : IO Unit := do
     (decide (capTargetObservable probeLabeling lowObserver (.asidPool 0) = true ∧
       capTargetObservable probeLabeling lowObserver (.asidPool 64) = false ∧
       capTargetObservable probeLabeling highObserver (.asidPool 64) = true))
-  -- WS-SX SX53.2 (D88): the ASID pool table's slots, taken at 0 and 64.  Each
+  -- WS-SX SX53.2: the ASID pool table's slots, taken at 0 and 64.  Each
   -- view is read as its slots' entry lists (part 5: a visible pool's bindings).
   let poolState : SystemState :=
     { probeState with asidPools := SeLe4n.Model.AsidPoolTable.withPools [0, 64] }

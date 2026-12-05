@@ -1,7 +1,8 @@
 ## v0.37.110 — ASID pools, part 6: seL4_ARM_ASIDControl_MakePool (WS-SX SX53.2)
 
 The sixth of SX53.2's eight parts: seL4's `ARM_ASIDControl_MakePool`, the one
-way a pool enters the table after boot.
+way a pool enters the table after boot, with the ASID-control capability
+confined as seL4 confines it (the owner's ruling, 2026-12-05, superseding D88).
 
 - **The ABI.** `SyscallId.asidControlMakePool` (50, seL4's label 53), invoked
   on the ASID-control capability with the write right: a 4 KiB untyped as
@@ -10,25 +11,33 @@ way a pool enters the table after boot.
   `AsidControlMakePoolArgs`). Rust: `SyscallId::AsidControlMakePool`
   (`COUNT` 48, `ENCODING_BOUND` 51) and `sele4n_sys::asid_control_make_pool`.
   The conformance table's row 53 is implemented, with its refusals in seL4's
-  order and seLe4n's label rule as a hardening row.
+  order.
 - **seL4's checks, in its order** (`Architecture.asidControlMakePoolChecks`):
   a table with no free slot is `targetSlotOccupied` (seL4's `DeleteFirst`); a
   capability that is not a non-device 4 KiB untyped is `invalidCapability 1`;
   an untyped slot with a derivation child is `revocationRequired` (seL4's
   `RevokeFirst`, `ensureNoChildren`); the destination's lookup refuses as
   `lookupTargetSlot` does, and an occupied destination is
-  `targetSlotOccupied`. Then the label rule (D88): the pool takes the least
-  free slot of the untyped's label's range (`asidLabelFreeSlot`, compiled as a
-  word walk with no `Option`, `asidLabelFreeSlot_eq_code`), or the call is
-  `targetSlotOccupied` when that range is full.
-- **The label's slots live with its id range.** `ObjIdPool` carries the slot
-  range its label owns (`asidSlotBase`, `asidSlotCount`); the boot fills them
-  from the configuration's slot ranges index-aligned with its id ranges
-  (`bootAsidSlotsOf`, `bootIdPools`), and every pool operation keeps them
-  (`pop_asidSlotBase`, `push_asidSlotBase` and their counts).
-  `idPoolsLabelled` now also says every slot of a range's slot range carries
-  the range's label (`idPoolsLabelled.asidSlot`), and the started boot proves
-  it (`bootFromPlatformCheckedStartedFor_idPoolsLabelled`).
+  `targetSlotOccupied`. The pool takes the table's first free slot
+  (`asidControlPoolSlot`), seL4's global scan of `armKSASIDTable`.
+- **The ASID-control capability is confined, as in l4v.** It authorises every
+  ASID (`acap_asid' ASIDControlCap = UNIV`) and Control runs only from a
+  label to itself, so a holder's label is every pool slot's label
+  (`asidControlConfined`, the ASID-control clause of `pasRefined`, a state
+  predicate over capabilities). Nothing claims it at boot: the root task, the
+  initialiser, holds the capability there (RPi5 root slot 17, `virt` slot 23,
+  seL4's `seL4_CapASIDControl`) and drops or confines it before hand-over
+  (D86). Its preservation is owed by SX53.5 (`pasRefined`), which the plan
+  row now names.
+- **Part 2's per-label slot ranges are retired** (D88 superseded): the
+  configuration's and the binding's `asidSlotRanges`, the binding's
+  `asidLabelsAgree`, `asidSlotLabelsAgree`, `confinedAsidSlotRanges` and the
+  twentieth well-formedness conjunct `bootAsidSlotsLabelled`, with their
+  anchors, pins and suite checks. The pools keep their per-slot labels
+  (`asidPoolLabelOf`) and the assign its label gate (D89). The boot's
+  labels-agree theorem takes, in place of the slot ranges, the binding's
+  agreement that each boot address space's pool slot carries its label, which
+  `tests/Ak9PlatformSuite.lean` checks on every deployment.
 - **The writes** (`asidControlMakePoolPerform`, seL4's
   `performASIDControlInvocation`): the pool capability inserted as the
   untyped slot's derivation child, the untyped's free index set to its
@@ -43,25 +52,40 @@ way a pool enters the table after boot.
   `teardownWellFormed_of_rootViews_lookup`, since a new pool binds nothing),
   the queue labels, the lenders, the mappings, the run queue, the saved
   registers, the reschedule key frame and the lock footprint
-  (`lockSet_asidControlMakePool`). The projection survives it under the
-  untyped, its slot and the destination hidden
-  (`asidControlMakePool_preserves_projection`,
+  (`lockSet_asidControlMakePool`). The projection survives it under
+  `asidControlConfined`, a hidden holder, and the untyped's slot and the
+  destination hidden (`asidControlMakePool_preserves_projection`,
   `projectAsidPools_makePool_hidden`).
-- **The exerciser** holds the ASID-control capability in root slot 57
-  (`Exerciser.asidControlSlot`) and makes a pool from the childless one-page
-  untyped, is refused `RevokeFirst` by the same call, deletes the pool's
-  capability, and is refused `InvalidCapability 1` by a two-page untyped. The
-  make-pool's own carve is the heap gate's `asid-pool/0` pin. The id seam
-  reads a pool capability's slot (`retypedObjectIdWord`).
+- **The exerciser**, running as the initialiser, holds the ASID-control
+  capability in root slot 57 (`Exerciser.asidControlSlot`), makes a pool from
+  the childless one-page untyped, is refused `RevokeFirst` by the same call,
+  deletes the pool's capability, is refused `InvalidCapability 1` by a
+  two-page untyped, and deletes the control capability before the windows,
+  which rely on the partitioned invariants. The make-pool's own carve is the
+  heap gate's `asid-pool/0` pin. The id seam reads a pool capability's slot
+  (`retypedObjectIdWord`).
 
-The table-full check runs before the label rule, as seL4 orders it, so whether
-the whole table is full is one bit visible across labels; the plan row records
-it.
+The table-full refusal is one bit every MakePool reads, as in seL4; with the
+holder confined to a label that owns every slot, no other label reaches it.
 
-Deleted (D76): none. Restated: `idPoolsLabelled` (and
-`idPoolsLabelled_deployment`, which takes the binding's slot-range agreement);
-`ObjIdPool.extent`, `ofRange`, `ofRangeWith`, `bootIdPool`, `bootIdPoolsInto`,
-`bootIdPools` and their lemmas (the slot range beside the id range);
+Deleted (D76), each with the check or binding obligation it stated, retired by
+the owner's ruling:
+
+| Theorem | Kind | Why it goes |
+|---|---|---|
+| `bootAsidSlotsLabelled_sound` | claim of a retired check | the slot-range check it states is retired (D88 superseded) |
+| `bootRootAsidLabel_eq` | claim of a retired check | its conclusion is now the premise of `bootFromPlatformCheckedStartedFor_asidBindingsLabelled`, the binding's obligation |
+| `bootFromPlatformCheckedStartedFor_asidsLabelled` | claim of a retired check (was in `KernelGuaranteeCensus`) | as `bootRootAsidLabel_eq`; the kept `bootFromPlatformCheckedStartedFor_asidBindingsLabelled` states the labels-agree guarantee |
+| `PlatformConfig.wellFormed_bootAsidSlotsLabelled` | helper | extracts the retired conjunct |
+| `bootAsidSlotsLabelled_withoutExtents` | helper | the retired conjunct under extent removal |
+| `bootObjectRange_of_slotRanges` | helper | pairs an id range with a retired slot range |
+| `asidSlotLabelsAgree_nil` | helper | the retired binding field's default |
+| `confinedAsidSlotRanges_labelsAgree` | helper | the retired binding field's proof for the confined deployments |
+
+Restated: `bootFromPlatformCheckedStartedFor_asidBindingsLabelled` (its slot
+range premises replaced by the boot address spaces' pool labels);
+`PlatformConfig.wellFormed` (nineteen conjuncts) and
+`PlatformConfig.wellFormed_of_withoutExtents`;
 `teardownWellFormed_of_rootViews`, now a corollary of
 `teardownWellFormed_of_rootViews_lookup`; the enforcement-boundary counts
 (70 per-core, 56 canonical) and the SMP inventory counts.

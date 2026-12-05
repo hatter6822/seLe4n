@@ -501,24 +501,21 @@ taken high slot, and ASID 0 is bound to nothing.  Both hold by the storage's
 shape, of every state (`AsidPoolTable.taken_of_lookup`,
 `AsidPoolTable.lookup_invalid`), so no invariant states them.  Every binding
 carries its root's label (`asidBindingsLabelled`, l4v's `pasASIDAbs` agreeing
-with `pasObjectAbs`): the boot establishes it under its slot ranges
+with `pasObjectAbs`): the boot establishes it under the binding's agreement
+that each boot address space's pool slot carries the address space's label
 (`bootFromPlatformCheckedStartedFor_asidBindingsLabelled`), a step that binds
 nothing new keeps it (`asidBindingsLabelled.of_bindings_sub`, `.of_eq`), and
 the assign keeps it through its label gate
 (`asidPoolAssign_preserves_asidBindingsLabelled`).
 
-**The pools' labels (D88, since v0.37.106).**  Each high slot carries a label
+**The pools' labels (since v0.37.106).**  Each high slot carries a label
 (`LabelingContext.asidPoolLabelOf`), so every ASID carries its pool's label as
 l4v's `pasASIDAbs` labels it; the index-partitioned family splits the table at
-slot `asidUpperSlotBase` = 64.  A binding's slot ranges (`asidSlotRanges`,
-`confinedAsidSlotRanges` = slots 0–63 and 64–127 on both boards) are
-index-aligned with its id ranges, and the binding proves each range carries its
-id range's label (`asidLabelsAgree`).  The twentieth `wellFormed` conjunct,
-`bootAsidSlotsLabelled` (`bootAsidSlotsLabelled_sound`), requires the ranges
-disjoint, inside the table, one per id range, every boot pool in one, and every
-boot root's ASID in its own id range's slots, so a boot root's ASID has its
-object's label (`bootRootAsidLabel_eq`).  The untrusted boot roots therefore
-take ASID 32768, the first of pool 64.  Since v0.37.108 a binding is made
+slot `asidUpperSlotBase` = 64, and the untrusted boot roots take ASID 32768,
+the first of pool 64.  The per-label slot ranges that v0.37.106 checked at boot
+(`asidSlotRanges`, `bootAsidSlotsLabelled`) are retired at v0.37.110: the
+ASID-control capability is confined as seL4 confines it (below), so no slot
+quota per label is needed.  Since v0.37.108 a binding is made
 only by the assign, under its label gate, so a binding lies in its root's
 label's pool (`asidBindingsLabelled`); since v0.37.109 every kernel entry
 carries that invariant as the queue-labels stage's fourth conjunct.  The
@@ -564,22 +561,24 @@ non-device untyped of exactly 4 KiB is `invalidCapability 1`; an untyped slot
 with a derivation child is `revocationRequired` (seL4's `RevokeFirst`,
 `ensureNoChildren`); the destination's lookup refuses as `lookupTargetSlot`
 does (`failedLookup`), and an occupied destination is `targetSlotOccupied`.
-The pool takes the least free slot of the untyped's label's slot range
-(`asidLabelFreeSlot`; the range is the untyped's id pool's, `ObjIdPool`'s
-`asidSlotBase` and `asidSlotCount`, D88), or the make-pool is
-`targetSlotOccupied` when that range is full.  The writes are seL4's
+The pool takes the table's first free slot (`asidControlPoolSlot`), as seL4's
+scan of `armKSASIDTable` does: the pick is global.  The writes are seL4's
 `performASIDControlInvocation` (`asidControlMakePoolPerform`): the pool
 capability inserted as the untyped slot's derivation child, the untyped's free
 index set to its region's size, and a fresh pool put in the slot
 (`AsidPoolTable.makePool`, a pool array built on its own by `freshPool`); no
 object record is made.  The pool's cells, its capability's slot and its
 derivation node are the make-pool's own carve, the heap gate's `asid-pool/0`
-pin.  Each invariant family survives it, and the projection does under the
-untyped, its slot and the destination hidden (`idPoolsLabelled` puts the new
-slot in the untyped's label, `asidControlMakePool_preserves_projection`).  The
-table-full check precedes the label rule, as seL4 orders it, so whether the
-whole table is full is visible across labels: a one-bit channel the plan
-records.
+pin.  Each invariant family survives it.  The ASID-control capability
+authorises every ASID (l4v's `acap_asid' ASIDControlCap = UNIV`), and Control
+runs only from a label to itself, so under `pas_refined` a holder's label is
+every pool slot's label (`asidControlConfined`, the ASID-control clause of
+`pasRefined`, whose preservation is SX53.5's).  The projection survives a
+make-pool under that clause, a hidden holder, and the untyped's slot and the
+destination hidden (`asidControlMakePool_preserves_projection`).  The clause is
+a state predicate, not a policy property, so nothing claims it at boot: the
+root task, the initialiser, holds the capability there (RPi5 root slot 17,
+`virt` slot 23) and drops or confines it before hand-over (D86).
 
 An unassigned root holds `ASID.invalid`.  No pool entry ever names it
 (`AsidPoolTable.lookup_invalid`): the fourth conjunct of

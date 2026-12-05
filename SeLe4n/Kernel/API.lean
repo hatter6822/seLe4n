@@ -4125,7 +4125,7 @@ theorem asidControlMakePoolFromCap_of_admitted {tid : SeLe4n.ThreadId}
     (hA : Architecture.asidControlMakePoolAdmitted parent dst st = true) :
     asidControlMakePoolFromCap tid (some utAddr) (some rootAddr) (.ok args) st =
       .ok ((), Architecture.asidControlMakePoolPerform parent dst
-        (Architecture.asidControlMakePoolSlot parent st) st) := by
+        (Architecture.asidControlPoolSlot st) st) := by
   unfold resolveIssuingSlotsAt at hR
   unfold asidControlMakePoolFromCap resolveMakePoolSlots
   cases hT : st.getTcb? tid with
@@ -6358,8 +6358,7 @@ theorem schedContextBindLabelGate_admits {ctx : LabelingContext} {xc : Nat}
 
 /-- **WS-SX SX53.2 part 3 (D89): the assign's label rule.**  A VSpace root is
 given an ASID of a pool only where the root's label equals the pool's
-(`LabelingContext.asidPoolLabelOf`, the label every ASID of the pool carries,
-D88), so an ASID never names an address space of another label.  It reads two
+(`LabelingContext.asidPoolLabelOf`, the label every ASID of the pool carries), so an ASID never names an address space of another label.  It reads two
 static labels and nothing else. -/
 def asidPoolAssignLabelAdmits (ctx : LabelingContext) (slot : Nat) (rootId : SeLe4n.ObjId) :
     Bool :=

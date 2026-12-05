@@ -803,29 +803,6 @@ theorem bootFromPlatformCheckedStartedFor_asidsPooled
   rw [hT]
   simp [hP.1 _ hM, hM]
 
-/-- **WS-SX SX53.2 (D88): the started boot's address spaces carry their pools'
-labels** — l4v's `pasASIDAbs` agreeing with `pasObjectAbs` at the initial
-state.  Under a labeling constant on the configuration's id ranges whose slot
-ranges carry their id ranges' labels (a binding's `asidLabelsAgree`), every
-address space the boot installs for a thread has an ASID whose pool slot is
-labelled as the address space itself, through the twentieth well-formedness
-conjunct (`bootAsidSlotsLabelled`). -/
-theorem bootFromPlatformCheckedStartedFor_asidsLabelled
-    (cores : List SeLe4n.Kernel.Concurrency.CoreId) (config : PlatformConfig)
-    (ist : IntermediateState) (h : bootFromPlatformCheckedStartedFor cores config = .ok ist)
-    {d : SeLe4n.Kernel.DeploymentLabeling}
-    (hL : labelingConstantOnRanges d config.objIdRanges)
-    (hA : asidSlotLabelsAgree d config.objIdRanges config.asidSlotRanges)
-    (hNe : config.asidSlotRanges ≠ []) :
-    ∀ e ∈ config.initialObjects, ∀ r : VSpaceRoot, e.obj = .vspaceRoot r →
-      ∀ p ∈ config.objIdRanges.zip config.asidSlotRanges, objIdInRange p.1 e.id.val = true →
-        d.asidPoolLabelOf r.asid.poolSlot = d.entityLabelOf e.id.val := by
-  obtain ⟨base, _, hBase, _, _⟩ := bootFromPlatformCheckedStartedFor_ok cores config ist h
-  intro e he r hr p hp hIn
-  exact bootRootAsidLabel_eq (config.wellFormed_bootAsidSlotsLabelled
-    (bootFromPlatformCheckedWithIdleThreadsFor_wellFormed cores config base hBase))
-    hL hA hNe he hr hp hIn
-
 /-! ### The started boot's objects and free ids fit the table -/
 
 /-- An or-filter keeps no more than its two filters together. -/
@@ -888,14 +865,12 @@ theorem length_filter_add_not {α : Type} (f : α → Bool) :
     cases f a <;> simp <;> omega
 
 /-- A boot pool holds the ids of its range. -/
-theorem bootIdPool_holds (slots : Nat × Nat) (st : SystemState) (r : Nat × Nat)
-    (x : SeLe4n.ObjId) :
-    (bootIdPool slots st r).holds x = objIdInRange r x.toNat := rfl
+theorem bootIdPool_holds (st : SystemState) (r : Nat × Nat) (x : SeLe4n.ObjId) :
+    (bootIdPool st r).holds x = objIdInRange r x.toNat := rfl
 
 /-- The boot's pools are the pools of its ranges, in order. -/
-theorem bootIdPools_toList (ranges asidRanges : List (Nat × Nat)) (st : SystemState) :
-    (bootIdPools ranges asidRanges st).toList =
-      ranges.map (bootIdPoolOf ranges asidRanges st) := by
+theorem bootIdPools_toList (ranges : List (Nat × Nat)) (st : SystemState) :
+    (bootIdPools ranges st).toList = ranges.map (bootIdPool st) := by
   rw [bootIdPools, bootIdPoolsInto_eq]; simp
 
 /-- **Every object the checked boot holds is a configured object or the boot
@@ -1033,7 +1008,7 @@ theorem bootFromPlatformCheckedStartedFor_idPoolsCounted
     (bootFromPlatformCheckedWithIdleThreadsFor_wellFormed cores config base hBase)
   have hPools : (linkBootCapabilities config (installRootServer config
       (installIrqNodes (irqNodeLineCount config) started))).state.idPools =
-      bootIdPools config.objIdRanges config.asidSlotRanges (installRootServer config
+      bootIdPools config.objIdRanges (installRootServer config
         (installIrqNodes (irqNodeLineCount config) started)).state := by
     rw [linkBootCapabilities_state]
   have hIdx : (linkBootCapabilities config (installRootServer config
@@ -1048,13 +1023,13 @@ theorem bootFromPlatformCheckedStartedFor_idPoolsCounted
   generalize hSt : installRootServer config (installIrqNodes (irqNodeLineCount config) started) = S
     at hIdx ⊢
   have hL : S.state.objectIndex.Nodup := S.hLifecycleConsistent.nodup
-  have hF : ∀ p ∈ config.objIdRanges.map (bootIdPoolOf config.objIdRanges config.asidSlotRanges S.state), ∀ x ∈ p.free.toList,
+  have hF : ∀ p ∈ config.objIdRanges.map (bootIdPool S.state), ∀ x ∈ p.free.toList,
       x ∉ S.state.objectIndex := by
     intro p hp x hx hxL
     obtain ⟨r, -, rfl⟩ := List.mem_map.mp hp
     exact (S.hLifecycleConsistent.index x).mp hxL (mem_bootIdPool_free hx)
   have hMain := idPools_free_add_held_le _ hL hF
-  have hSizes : ((config.objIdRanges.map (bootIdPoolOf config.objIdRanges config.asidSlotRanges S.state)).map (·.size)).sum =
+  have hSizes : ((config.objIdRanges.map (bootIdPool S.state)).map (·.size)).sum =
       extentsTotalSize config.objIdRanges := by
     rw [extentsTotalSize_eq_sum, List.map_map]; rfl
   unfold objIdRangesPlaced at hPl
@@ -1067,7 +1042,7 @@ theorem bootFromPlatformCheckedStartedFor_idPoolsCounted
     · exact absurd h0 hE
     · exact h0
   have hOut : ∀ x ∈ S.state.objectIndex.filter
-      (fun x => !(config.objIdRanges.map (bootIdPoolOf config.objIdRanges config.asidSlotRanges S.state)).any (·.holds x)),
+      (fun x => !(config.objIdRanges.map (bootIdPool S.state)).any (·.holds x)),
       x ∈ SeLe4n.Kernel.Concurrency.allCores.map (fun c => (idleThreadId c).toObjId) ++
         (List.range InterruptLineSet.capacity).map irqNodeId ++
         (config.bootVSpaceRoot.map (·.id)).toList := by
@@ -1079,7 +1054,7 @@ theorem bootFromPlatformCheckedStartedFor_idPoolsCounted
       with hl | ⟨c, rfl⟩ | hq | ⟨v, hv, rfl⟩
     · exfalso
       have hA := hLab' _ hl
-      simp only [List.any_map, Function.comp_def, bootIdPoolOf, bootIdPool_holds, hA, Bool.not_true,
+      simp only [List.any_map, Function.comp_def, bootIdPool_holds, hA, Bool.not_true,
         Bool.false_eq_true] at hn
     · exact List.mem_append_left _ (List.mem_append_left _
         (List.mem_map.mpr ⟨c, SeLe4n.Kernel.Concurrency.mem_allCores c, rfl⟩))
@@ -1096,7 +1071,7 @@ theorem bootFromPlatformCheckedStartedFor_idPoolsCounted
       SeLe4n.Kernel.Concurrency.allCores_length]
     cases config.bootVSpaceRoot <;> simp
   have hSplit := length_filter_add_not
-    (fun x => (config.objIdRanges.map (bootIdPoolOf config.objIdRanges config.asidSlotRanges S.state)).any (·.holds x)) S.state.objectIndex
+    (fun x => (config.objIdRanges.map (bootIdPool S.state)).any (·.holds x)) S.state.objectIndex
   omega
 
 /-- **WS-SX SX53.1 (D87): every boot untyped draws from a pool** — where ranges
@@ -1121,53 +1096,12 @@ theorem bootFromPlatformCheckedStartedFor_untypedsPooled
   simp only [hu, untypedLabelled, List.any_eq_true, Bool.and_eq_true] at hE
   obtain ⟨rp, hrp, hIn, -⟩ := hE
   obtain ⟨k, hk⟩ := List.mem_iff_getElem?.mp (List.of_mem_zip hrp).1
-  refine ⟨k, bootIdPoolOf config.objIdRanges config.asidSlotRanges
-    (installRootServer config (installIrqNodes (irqNodeLineCount config) started)).state rp.1,
-    ?_, ?_⟩
+  refine ⟨k, bootIdPool (installRootServer config
+    (installIrqNodes (irqNodeLineCount config) started)).state rp.1, ?_, ?_⟩
   · rw [linkBootCapabilities_state]
-    show (bootIdPools config.objIdRanges config.asidSlotRanges _)[k]? = _
+    show (bootIdPools config.objIdRanges _)[k]? = _
     rw [bootIdPools_getElem?, hk]; rfl
-  · simpa [ObjIdPool.holds, bootIdPoolOf, bootIdPool, ObjIdPool.ofRangeWith, objIdInRange] using hIn
-
-/-- **WS-SX SX53.2 part 6 (D88): a boot pool's range is a configured range, and
-its ASID slots are none or the slot range aligned with it.** -/
-theorem bootIdPools_extents (ranges slotRanges : List (Nat × Nat)) (st : SystemState)
-    (k : Nat) (p : ObjIdPool) (hp : (bootIdPools ranges slotRanges st)[k]? = some p) :
-    (p.base, p.size) ∈ ranges ∧
-      (p.asidSlotCount = 0 ∨
-        ((p.base, p.size), (p.asidSlotBase, p.asidSlotCount)) ∈ ranges.zip slotRanges) := by
-  rw [bootIdPools_getElem?] at hp
-  cases hr : ranges[k]? with
-  | none => rw [hr] at hp; cases hp
-  | some r =>
-    rw [hr] at hp
-    simp only [Option.map_some, Option.some.injEq] at hp
-    subst hp
-    simp only [bootIdPoolOf, bootIdPool, ObjIdPool.ofRangeWith]
-    refine ⟨List.mem_of_getElem? hr, ?_⟩
-    rcases bootAsidSlotsOf_cases ranges slotRanges r with h0 | hm
-    · left; rw [h0]
-    · right; exact hm
-
-/-- **WS-SX SX53.2 part 6 (D88): the started boot's pools are labelled** under
-a labeling constant on the configuration's id ranges whose slot ranges carry
-their id ranges' labels (a binding's `labelingConstant` and `asidLabelsAgree`):
-every id a range holds carries its first id's label, and so does every slot of
-the ASID pool table the range's label owns, so a pool MakePool makes there
-carries its untyped's label. -/
-theorem bootFromPlatformCheckedStartedFor_idPoolsLabelled
-    (cores : List SeLe4n.Kernel.Concurrency.CoreId) (config : PlatformConfig)
-    (ist : IntermediateState) (h : bootFromPlatformCheckedStartedFor cores config = .ok ist)
-    {d : SeLe4n.Kernel.DeploymentLabeling}
-    (hL : labelingConstantOnRanges d config.objIdRanges)
-    (hA : asidSlotLabelsAgree d config.objIdRanges config.asidSlotRanges) :
-    SeLe4n.Kernel.idPoolsLabelled (SeLe4n.Kernel.deploymentLabelingContext d) ist.state := by
-  obtain ⟨base, started, hBase, hStart, rfl⟩ := bootFromPlatformCheckedStartedFor_ok cores config ist h
-  refine SeLe4n.Kernel.idPoolsLabelled_deployment (ranges := config.objIdRanges)
-    (slotRanges := config.asidSlotRanges) (fun r hr x h1 h2 => (hL r hr x h1 h2).1)
-    (fun p hp j h1 h2 => hA p hp j h1 h2) (fun k p hp => ?_)
-  rw [linkBootCapabilities_state] at hp
-  exact bootIdPools_extents _ _ _ k p hp
+  · simpa [ObjIdPool.holds, bootIdPool, ObjIdPool.ofRangeWith, objIdInRange] using hIn
 
 /-- **WS-BP BP7.11**: **the state the started boot installs satisfies the
 proof-layer invariant bundle** — the idle boot's argument, applied to the state

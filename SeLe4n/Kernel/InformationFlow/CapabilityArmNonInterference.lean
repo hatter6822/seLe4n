@@ -34,8 +34,9 @@ step:
   (D89);
 * `.asidControlMakePool` (`Architecture.asidControlMakePool`, WS-SX SX53.2
   part 6) writes the untyped capability's CNode, the destination CNode, the
-  derivation tree and a slot of the ASID table that the untyped's label owns
-  (D88), so a hidden untyped hides the pool (`idPoolsLabelled.asidSlot`);
+  derivation tree and the ASID table's first free slot, whose label is the
+  ASID-control holder's (`asidControlConfined`), so a hidden holder hides the
+  pool;
 * `.declassifySignal` (`notificationSignalDeclassifiedCrossCoreDispatch`) is
   the ordinary bound-aware signal, the audit record and the donation; it is
   stated on every core's view, as `sendSignalOnCore_lowEquivalent` is.
@@ -365,29 +366,30 @@ theorem asidPoolAssign_preserves_projection {st st' : SystemState} {slot : Nat}
   rfl
 
 /-- **WS-SX SX53.2 part 6: `.asidControlMakePool` is invisible** when the
-untyped's capability's CNode, the destination's CNode and the untyped are
-hidden: the pool capability lands in the destination CNode, the derivation
-edge writes only the tree and links, the free index is written in the untyped
-capability's CNode, and the pool goes into a slot of the table the untyped's
-label owns (D88, `asidLabelFreeSlot`), which the pools' labelling
-(`idPoolsLabelled`) labels as the untyped, so the observer sees none of it. -/
+untyped's capability's CNode, the destination's CNode and a CNode holding an
+ASID-control capability are hidden: the pool capability lands in the
+destination CNode, the derivation edge writes only the tree and links, the free
+index is written in the untyped capability's CNode, and the pool goes into the
+table's first free slot, whose label is the ASID-control holder's under
+`asidControlConfined` (`pas_refined`'s ASID-control clause), so the observer
+sees none of it. -/
 theorem asidControlMakePool_preserves_projection {st st' : SystemState}
     {parent : CSpaceAddr} {rootCap? : Option Capability} {index : SeLe4n.CPtr} {depth : Nat}
+    {ctl : SlotRef} {ctlCap : Capability} {code : Nat}
     (hParentHigh : objectObservable ctx observer parent.cnode = false)
     (hDstHigh : ∀ dst, Architecture.asidControlDstSlot rootCap? index depth st = .ok dst →
       objectObservable ctx observer dst.cnode = false)
-    (hUntypedHigh : ∀ cap u, SystemState.lookupSlotCap st parent = some cap →
-      cap.target = .object u → objectObservable ctx observer u = false)
-    (hPools : idPoolsLabelled ctx st)
+    (hConfined : asidControlConfined ctx st)
+    (hCtl : st.lookupSlotCap ctl = some ctlCap) (hCtlT : ctlCap.target = .asidControl code)
+    (hCtlHigh : objectObservable ctx observer ctl.cnode = false)
     (hObjInv : st.objects.invExt)
     (hStep : Architecture.asidControlMakePool parent rootCap? index depth st = .ok ((), st')) :
     projectState ctx observer st' = projectState ctx observer st := by
-  obtain ⟨cap, u, -, dst, k, st1, hL, hT, -, -, -, -, hD, -, hK, hLt, -, hI, rfl⟩ :=
+  obtain ⟨-, -, -, dst, k, st1, -, -, -, -, -, -, hD, -, -, hLt, -, hI, rfl⟩ :=
     Architecture.asidControlMakePool_ok_decompose hStep
-  obtain ⟨i, p, hp, hHold, h1, h2, -⟩ := Architecture.asidLabelFreeSlot_spec (hK ▸ hLt)
   have hPoolHigh : securityFlowsTo (ctx.asidPoolLabelOf k) observer.clearance = false := by
-    rw [hK, hPools.asidSlot hp hHold h1 h2]
-    exact hUntypedHigh cap u hL hT
+    rw [hConfined ctl ctlCap code hCtl hCtlT k hLt]
+    exact hCtlHigh
   have hInv1 := cspaceInsertSlot_preserves_objects_invExt st st1 dst _ hObjInv hI
   obtain ⟨_cn, -, -, -, hS⟩ := cspaceInsertSlot_ok_decompose st st1 dst _ hI
   have hA : projectAsidPools ctx observer (Architecture.withAsidPoolMade

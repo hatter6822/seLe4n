@@ -31,12 +31,12 @@ free slot of the pool table.  seL4's checks, in its order:
    refusals);
 5. that slot is empty (seL4's `ensureEmptySlot`, `seL4_DeleteFirst`).
 
-Then seLe4n's label rule (D88): the pool takes the first free slot of the slots
-the untyped's label owns (`ObjIdPool.asidSlotBase`, `asidSlotCount`, of the id
-range the untyped lies in), and a label whose slots are all taken is refused
-`seL4_DeleteFirst` while other labels' slots are free.  seL4's ABI names no
-slot, so no input seL4 accepts is answered differently except where the
-untyped's label has no free slot.
+The pool takes the table's first free slot, as seL4's does
+(`asidControlPoolSlot`).  The pick is global, and no label rule scopes it: the
+ASID-control capability authorises every ASID, so under l4v's `pas_refined` its
+holder's label is every pool slot's label (`asidControlConfined`), and a
+confined deployment's root task, the initialiser, drops or confines the
+capability before it hands the system over.
 
 The writes are seL4's: the untyped capability's free index set to its region's
 size (no carve may follow from it, `MAX_FREE_INDEX`), the pool capability
@@ -93,63 +93,29 @@ theorem asidFreeSlotLoop_lt {st : SystemState} {n i : Nat}
   · rw [e] at h; exact absurd h (Nat.lt_irrefl _)
   · exact h'
 
+/-- **The pool-table slot a MakePool takes**, or `asidPoolCount` when the
+table is full: seL4's scan of `armKSASIDTable` for its first empty slot
+(`for i < nASIDPools && armKSASIDTable[i]`), global, as seL4's is.  The one
+place the slot rule lives, so the checks, the compiled arm and every proof read
+it through this name.  The pick is global because the ASID-control capability
+authorises every ASID: its holder's label is every pool slot's label
+(`asidControlConfined`, l4v's `pas_refined` with `acap_asid'`), so no label
+rule is needed to keep a pool in its maker's label. -/
+def asidControlPoolSlot (st : SystemState) : Nat :=
+  asidFreeSlotLoop st 0 asidPoolCount
+
 /-- **Whether the pool table has a free slot**, seL4's scan of `armKSASIDTable`
 (`for i < nASIDPools && armKSASIDTable[i]`). -/
 @[inline] def asidTableHasFreeSlot (st : SystemState) : Bool :=
-  decide (asidFreeSlotLoop st 0 asidPoolCount < asidPoolCount)
+  decide (asidControlPoolSlot st < asidPoolCount)
 
-/-- **WS-SX SX53.2 part 6 (D88): the first free slot of the untyped's label**:
-the first free slot of the ASID slots the pool whose id range holds the
-untyped `untypedId` owns (`ObjIdPool.asidSlotBase`, `asidSlotCount`), or
-`asidPoolCount` when no range holds the untyped or none of its label's slots is
-free. -/
-def asidLabelFreeSlot (st : SystemState) (untypedId : SeLe4n.ObjId) : Nat :=
-  match poolIndexOf? st.idPools untypedId with
-  | some k =>
-    match st.idPools[k]? with
-    | some p => asidFreeSlotLoop st p.asidSlotBase p.asidSlotCount
-    | none => asidPoolCount
-  | none => asidPoolCount
-
-/-- **`asidLabelFreeSlot` as compiled**: the word walk's pool read in place, so
-neither an index `Option` nor a pool `Option` is built. -/
-@[inline] def asidLabelFreeSlotCode (st : SystemState) (untypedId : SeLe4n.ObjId) : Nat :=
-  let k := poolIndexWord st.idPools untypedId st.idPools.size 0
-  if hk : k < st.idPools.size then
-    asidFreeSlotLoop st st.idPools[k].asidSlotBase st.idPools[k].asidSlotCount
-  else asidPoolCount
-
-@[csimp] theorem asidLabelFreeSlot_eq_code : @asidLabelFreeSlot = @asidLabelFreeSlotCode := by
-  funext st u
-  unfold asidLabelFreeSlot asidLabelFreeSlotCode
-  rw [poolIndexOf?_eq_word]
-  by_cases hk : poolIndexWord st.idPools u st.idPools.size 0 < st.idPools.size
-  · simp only [if_pos hk, dif_pos hk, Array.getElem?_eq_getElem hk]
-  · simp only [if_neg hk, dif_neg hk]
-
-/-- **What the label's slot is**: a free slot of the table, among the ASID
-slots of a pool whose id range holds the untyped. -/
-theorem asidLabelFreeSlot_spec {st : SystemState} {untypedId : SeLe4n.ObjId}
-    (h : asidLabelFreeSlot st untypedId < asidPoolCount) :
-    ∃ (k : Nat) (p : ObjIdPool), st.idPools[k]? = some p ∧ p.holds untypedId = true ∧
-      p.asidSlotBase ≤ asidLabelFreeSlot st untypedId ∧
-      asidLabelFreeSlot st untypedId < p.asidSlotBase + p.asidSlotCount ∧
-      asidPoolSlotFree st (asidLabelFreeSlot st untypedId) = true := by
-  unfold asidLabelFreeSlot at h ⊢
-  split at h
-  · next k hk =>
-    split at h
-    · next p hp =>
-      have hHold : p.holds untypedId = true := by
-        unfold poolIndexOf? at hk
-        rw [Array.findIdx?_eq_some_iff_getElem] at hk
-        obtain ⟨hlt, hh, -⟩ := hk
-        rw [Array.getElem?_eq_getElem hlt] at hp
-        cases hp; exact hh
-      obtain ⟨hF, h1, h2⟩ := asidFreeSlotLoop_lt h
-      exact ⟨k, p, hp, hHold, h1, h2, hF⟩
-    · exact absurd h (Nat.lt_irrefl _)
-  · exact absurd h (Nat.lt_irrefl _)
+/-- **The slot the scan picks is free.** -/
+theorem asidControlPoolSlot_free {st : SystemState} (h : asidControlPoolSlot st < asidPoolCount) :
+    st.asidPools.taken (asidControlPoolSlot st) = false := by
+  obtain ⟨hS, -, -⟩ := asidFreeSlotLoop_lt h
+  unfold asidPoolSlotFree asidPoolTaken at hS
+  simp only [Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_eq_eq_not, Bool.not_true] at hS
+  exact hS.2
 
 /-- **Whether the capability names an untyped MakePool can take**: a
 non-device untyped of exactly `asidPoolBytes` (seL4's `cap_untyped_cap`,
@@ -172,15 +138,15 @@ capability that is no CNode's. -/
   | none => .error (.failedLookup false .invalidRoot)
   | some rootCap => lookupSlotForCNodeOp false rootCap index depth st
 
-/-- **seL4's checks of a MakePool, in its order, then the label rule** (D88),
-answering the destination slot and the pool-table slot: the table has a free
-slot (`targetSlotOccupied`, seL4's `DeleteFirst`, otherwise), the untyped
-capability in `parent` names a 4 KiB non-device untyped (`invalidCapability 1`
-otherwise), its slot has no derivation child (`revocationRequired`, seL4's
-`RevokeFirst`, otherwise), the root names a slot (`asidControlDstSlot`, its
-refusals), the slot is empty (`cspaceDstRefusal`, `targetSlotOccupied`), and the
-untyped's label has a free slot (`asidLabelFreeSlot`, `targetSlotOccupied`
-otherwise).  It reads the state and writes nothing. -/
+/-- **seL4's checks of a MakePool, in its order** (`decodeARMMMUInvocation`'s
+`ARMASIDControlMakePool` case), answering the destination slot and the
+pool-table slot: the table has a free slot (`targetSlotOccupied`, seL4's
+`DeleteFirst`, otherwise), the untyped capability in `parent` names a 4 KiB
+non-device untyped (`invalidCapability 1` otherwise), its slot has no derivation
+child (`revocationRequired`, seL4's `RevokeFirst`, otherwise), the root names a
+slot (`asidControlDstSlot`, its refusals), and the slot is empty
+(`cspaceDstRefusal`, `targetSlotOccupied`); the pool takes the table's first
+free slot (`asidControlPoolSlot`).  It reads the state and writes nothing. -/
 def asidControlMakePoolChecks (parent : CSpaceAddr) (rootCap? : Option Capability)
     (index : SeLe4n.CPtr) (depth : Nat) (st : SystemState) :
     Except KernelError (CSpaceAddr × Nat) :=
@@ -197,11 +163,7 @@ def asidControlMakePoolChecks (parent : CSpaceAddr) (rootCap? : Option Capabilit
         match cspaceDstRefusal dst st with
         | .error e => .error e
         | .ok () =>
-          match cap.target with
-          | .object u =>
-            if asidLabelFreeSlot st u < asidPoolCount then .ok (dst, asidLabelFreeSlot st u)
-            else .error .targetSlotOccupied
-          | _ => .error (.invalidCapability asidControlUntypedCapNumber)
+          .ok (dst, asidControlPoolSlot st)
 
 /-- **The pool table with a pool made in slot `k`**, out of line, so the state
 is handed over and the table written in place (`AsidPoolTable.makePool`,
@@ -223,7 +185,7 @@ def asidControlMakePoolPerform (parent dst : CSpaceAddr) (k : Nat) (st : SystemS
     (setCapFreeIndex (cspaceInstallPerform parent dst (Capability.asidPoolOf k) .retype st)
       parent asidPoolBytes) k
 
-/-- **`ARM_ASIDControl_MakePool`**: seL4's checks and the label rule
+/-- **`ARM_ASIDControl_MakePool`**: seL4's checks
 (`asidControlMakePoolChecks`), then the writes (`asidControlMakePoolPerform`). -/
 def asidControlMakePool (parent : CSpaceAddr) (rootCap? : Option Capability)
     (index : SeLe4n.CPtr) (depth : Nat) : Kernel Unit := fun st =>
@@ -249,8 +211,8 @@ theorem asidControlMakePool_ok {parent : CSpaceAddr} {rootCap? : Option Capabili
 
 /-- **What the checks answer**: the untyped capability in `parent` names a
 4 KiB non-device untyped `u` whose slot has no derivation child; `dst` is the
-slot the root names, an admitted destination; and `k` is a free slot of the
-table among the ASID slots of a pool whose id range holds `u`. -/
+slot the root names, an admitted destination; and `k` is the table's first free
+slot. -/
 theorem asidControlMakePoolChecks_ok {parent : CSpaceAddr} {rootCap? : Option Capability}
     {index : SeLe4n.CPtr} {depth : Nat} {st : SystemState} {dst : CSpaceAddr} {k : Nat}
     (h : asidControlMakePoolChecks parent rootCap? index depth st = .ok (dst, k)) :
@@ -260,7 +222,7 @@ theorem asidControlMakePoolChecks_ok {parent : CSpaceAddr} {rootCap? : Option Ca
       hasCdtChildren st parent = false ∧
       asidControlDstSlot rootCap? index depth st = .ok dst ∧
       cspaceDstAdmitted dst st = true ∧
-      k = asidLabelFreeSlot st u ∧ k < asidPoolCount := by
+      k = asidControlPoolSlot st ∧ k < asidPoolCount := by
   unfold asidControlMakePoolChecks at h
   by_cases hF : asidTableHasFreeSlot st = true
   · simp only [hF, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at h
@@ -287,7 +249,7 @@ theorem asidControlMakePoolChecks_ok {parent : CSpaceAddr} {rootCap? : Option Ca
               unfold asidPoolUntypedAdmitted at hU
               cases hT : cap.target with
               | object u =>
-                rw [hT] at h hU
+                rw [hT] at hU
                 simp only at hU
                 cases hG : st.getUntyped? u with
                 | none => rw [hG] at hU; cases hU
@@ -295,13 +257,12 @@ theorem asidControlMakePoolChecks_ok {parent : CSpaceAddr} {rootCap? : Option Ca
                   rw [hG] at hU
                   simp only [Bool.and_eq_true, beq_iff_eq, Bool.not_eq_eq_eq_not,
                     Bool.not_true] at hU
-                  by_cases hK : asidLabelFreeSlot st u < asidPoolCount
-                  · simp only [hK, ↓reduceIte, Except.ok.injEq, Prod.mk.injEq] at h
-                    obtain ⟨rfl, rfl⟩ := h
-                    exact ⟨cap, u, ut, rfl, hT, hG, hU.1, hU.2, by simpa using hC, rfl,
-                      (cspaceDstRefusal_eq_ok_iff _ _).1 hR, rfl, hK⟩
-                  · simp only [hK, ↓reduceIte] at h; cases h
-              | _ => all_goals (rw [hT] at h; cases h)
+                  simp only [Except.ok.injEq, Prod.mk.injEq] at h
+                  obtain ⟨rfl, rfl⟩ := h
+                  exact ⟨cap, u, ut, rfl, hT, hG, hU.1, hU.2, by simpa using hC, rfl,
+                    (cspaceDstRefusal_eq_ok_iff _ _).1 hR, rfl,
+                    by simpa [asidTableHasFreeSlot] using hF⟩
+              | _ => all_goals (rw [hT] at hU; cases hU)
       · simp only [hU, Bool.not_false, ↓reduceIte] at h; cases h
   · simp only [hF, Bool.not_false, ↓reduceIte] at h; cases h
 
@@ -332,17 +293,14 @@ theorem asidControlMakePool_ok_decompose {parent : CSpaceAddr}
       hasCdtChildren st parent = false ∧
       asidControlDstSlot rootCap? index depth st = .ok dst ∧
       cspaceDstAdmitted dst st = true ∧
-      k = asidLabelFreeSlot st u ∧ k < asidPoolCount ∧ st.asidPools.taken k = false ∧
+      k = asidControlPoolSlot st ∧ k < asidPoolCount ∧ st.asidPools.taken k = false ∧
       cspaceInsertSlot dst (Capability.asidPoolOf k) st = .ok ((), st2) ∧
       st' = withAsidPoolMade
         (setCapFreeIndex (st2.cdtAddChild parent dst .retype) parent asidPoolBytes) k := by
   obtain ⟨dst, k, hC, rfl⟩ := asidControlMakePool_ok h
   obtain ⟨cap, u, ut, hL, hT, hG, hR, hDev, hCh, hD, hA, hK, hLt⟩ :=
     asidControlMakePoolChecks_ok hC
-  have hFree : st.asidPools.taken k = false := by
-    obtain ⟨-, -, -, -, -, -, hS⟩ := asidLabelFreeSlot_spec (hK ▸ hLt)
-    unfold asidPoolSlotFree asidPoolTaken at hS
-    rw [hK]; simp only [Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_eq_eq_not, Bool.not_true] at hS; exact hS.2
+  have hFree : st.asidPools.taken k = false := hK ▸ asidControlPoolSlot_free (hK ▸ hLt)
   exact ⟨cap, u, ut, dst, k, _, hL, hT, hG, hR, hDev, hCh, hD, hA, hK, hLt, hFree,
     cspaceInsertSlot_of_admitted hA _, rfl⟩
 
@@ -350,29 +308,15 @@ theorem asidControlMakePool_ok_decompose {parent : CSpaceAddr}
 -- The compiled MakePool: the checks as one word, the writes in place
 -- ============================================================================
 
-/-- **The pool-table slot a MakePool through `parent` takes**: the first free
-slot of the label of the untyped `parent`'s capability names
-(`asidLabelFreeSlot`), or `asidPoolCount` when `parent` holds no capability
-to an object. -/
-@[inline] def asidControlMakePoolSlot (parent : CSpaceAddr) (st : SystemState) : Nat :=
-  match SystemState.lookupSlotCap st parent with
-  | some cap =>
-    match cap.target with
-    | .object u => asidLabelFreeSlot st u
-    | _ => asidPoolCount
-  | none => asidPoolCount
-
 /-- **The checks of a MakePool whose slots are resolved, as one word**, read
 before any write: the table has a free slot, `parent` holds a capability to a
-4 KiB non-device untyped with no derivation child whose label has a free slot,
-and `dst` is an admitted destination.  An admitted MakePool is its writes
+4 KiB non-device untyped with no derivation child, and `dst` is an admitted
+destination.  An admitted MakePool is its writes
 (`asidControlMakePoolChecks_of_admitted`). -/
 @[inline] def asidControlMakePoolAdmitted (parent dst : CSpaceAddr) (st : SystemState) : Bool :=
   asidTableHasFreeSlot st &&
   (match SystemState.lookupSlotCap st parent with
-   | some cap =>
-     asidPoolUntypedAdmitted st cap && !hasCdtChildren st parent &&
-       decide (asidControlMakePoolSlot parent st < asidPoolCount)
+   | some cap => asidPoolUntypedAdmitted st cap && !hasCdtChildren st parent
    | none => false) &&
   cspaceDstAdmitted dst st
 
@@ -382,7 +326,7 @@ theorem asidControlMakePoolChecks_of_admitted {parent dst : CSpaceAddr}
     (hD : asidControlDstSlot rootCap? index depth st = .ok dst)
     (hA : asidControlMakePoolAdmitted parent dst st = true) :
     asidControlMakePoolChecks parent rootCap? index depth st =
-      .ok (dst, asidControlMakePoolSlot parent st) := by
+      .ok (dst, asidControlPoolSlot st) := by
   unfold asidControlMakePoolAdmitted at hA
   simp only [Bool.and_eq_true] at hA
   obtain ⟨⟨hF, hP⟩, hDst⟩ := hA
@@ -392,24 +336,17 @@ theorem asidControlMakePoolChecks_of_admitted {parent dst : CSpaceAddr}
   | none => rw [hL] at hP; cases hP
   | some cap =>
     rw [hL] at hP
-    simp only [Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true, decide_eq_true_eq] at hP
-    obtain ⟨⟨hU, hC⟩, hK⟩ := hP
+    simp only [Bool.and_eq_true, Bool.not_eq_eq_eq_not, Bool.not_true] at hP
+    obtain ⟨hU, hC⟩ := hP
     simp only [hU, hC, Bool.not_true, Bool.false_eq_true, ↓reduceIte, hD,
       (cspaceDstRefusal_eq_ok_iff dst st).2 hDst]
-    unfold asidControlMakePoolSlot at hK ⊢
-    simp only [hL] at hK ⊢
-    cases hT : cap.target with
-    | object u =>
-      simp only [hT] at hK
-      simp only [hK, ↓reduceIte]
-    | _ => simp only [hT] at hK; exact absurd hK (Nat.lt_irrefl _)
 
 /-- **A MakePool's writes on its slots' words**, the pool-table slot read
-first, before any write (`asidControlMakePoolSlot`), so the live arm builds no
+first, before any write (`asidControlPoolSlot`), so the live arm builds no
 address record ahead of the writes. -/
 def asidControlMakePoolPerformAt (parentCnode : SeLe4n.ObjId) (parentSlot : SeLe4n.Slot)
     (dstCnode : SeLe4n.ObjId) (dstSlot : SeLe4n.Slot) (st : SystemState) : SystemState :=
-  let k := asidControlMakePoolSlot ⟨parentCnode, parentSlot⟩ st
+  let k := asidControlPoolSlot st
   asidControlMakePoolPerform ⟨parentCnode, parentSlot⟩ ⟨dstCnode, dstSlot⟩ k st
 
 /-- `asidControlMakePoolAdmitted` on the slots' words. -/

@@ -46,8 +46,6 @@ instance qemuVirtExerciserPlatformBinding : PlatformBinding QemuVirtExerciserPla
     rootServerFor := fun _ => Exerciser.rootServer qemuVirtBootRamExtensions
     labelingConstant := confinedObjIdRanges_labelingConstant
       (b := Exerciser.upperDomainBase) (fun _ => rfl) (fun _ => rfl) (by decide) (by decide)
-    asidLabelsAgree := confinedAsidSlotRanges_labelsAgree
-      (b := Exerciser.upperDomainBase) (fun _ => rfl) (fun _ => rfl) (by decide) (by decide)
     bootAsidPools := Exerciser.bootAsidPools
     witnessesOffBootVSpaceRoot := by decide }
 
@@ -73,7 +71,6 @@ def qemuVirtExerciserBoundPlatformConfig : PlatformConfig :=
     memoryPartitions := PlatformBinding.memoryPartitionsFor (platform := QemuVirtExerciserPlatform)
       qemuVirtMachineConfig
     bootAsidPools := PlatformBinding.bootAsidPools (platform := QemuVirtExerciserPlatform)
-    asidSlotRanges := PlatformBinding.asidSlotRanges (platform := QemuVirtExerciserPlatform)
     rootServer := Exerciser.rootServer qemuVirtBootRamExtensions }
 
 -- ============================================================================

@@ -450,13 +450,9 @@ only free id is `id`, when no object holds it.  A retype draws its ids from the
 range its untyped's id lies in, so a fixture that asserts on a child's id names
 it here.  An id an object holds is never free (the store's bookkeeping,
 `SystemState.idPoolsFresh`, which the window's admission takes in place of
-checking its ids), so seeding one leaves the range with no free id.  The
-range's label owns the ASID pool-table slots `asidSlots` (base and count,
-none by default; WS-SX SX53.2 part 6, D88), where a MakePool from one of its
-untypeds makes its pool. -/
-def withNextObjId (st : SystemState) (id : Nat) (bound : Nat := 0x1_0000)
-    (asidSlots : Nat × Nat := (0, 0)) : SystemState :=
-  { st with idPools := #[SeLe4n.Model.ObjIdPool.ofRange 0 bound asidSlots fun x =>
+checking its ids), so seeding one leaves the range with no free id. -/
+def withNextObjId (st : SystemState) (id : Nat) (bound : Nat := 0x1_0000) : SystemState :=
+  { st with idPools := #[SeLe4n.Model.ObjIdPool.ofRange 0 bound fun x =>
       x.toNat != id || (st.getObject? x).isSome] }
 
 /-- Queue `entries` on core `c`, in order, through the kernel's own enqueue

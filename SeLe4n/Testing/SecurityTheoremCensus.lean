@@ -420,7 +420,6 @@ def policyTheorems : List Name := [
   ``SeLe4n.Kernel.asidPoolAssign_preserves_asidBindingsLabelled,
   ``SeLe4n.Kernel.asidBindingsLabelled.of_eq,
   ``SeLe4n.Platform.Boot.bootFromPlatformCheckedStartedFor_asidBindingsLabelled,
-  ``SeLe4n.Platform.Boot.bootFromPlatformCheckedStartedFor_idPoolsLabelled,
   ``SeLe4n.Kernel.securityFlowsTo_antisymm,
   ``SeLe4n.Kernel.securityFlowsTo_lattice_verified,
   ``SeLe4n.Kernel.securityFlowsTo_trans,

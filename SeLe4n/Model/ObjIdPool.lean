@@ -19,15 +19,6 @@ fixes (`ObjIdPool.free`), so drawing one is a pop — constant time, no
 allocation — and the window of `count` objects a retype makes draws the top
 `count` entries (`ObjIdPool.peek`).
 
-WS-SX SX53.2 part 6 (D88): a pool also carries its label's slots of the ASID
-pool table, `[asidSlotBase, asidSlotBase + asidSlotCount)`, which the boot fills
-from the configured slot ranges (`PlatformConfig.asidSlotRanges`, index-aligned
-with the id ranges).  `ARM_ASIDControl_MakePool` makes its pool in the first
-free slot of the range of the pool whose id range holds the untyped, so one
-owner says which label a range of slots belongs to, the same owner that says
-which label a range of ids belongs to.  A pool of a label with no slot range
-has a count of `0`, and that label makes no pool.
-
 Two facts are carried in the type, so no state invariant is needed for them:
 every free id lies inside the range (`inRange`), and the free ids are distinct
 (`nodup`).  The second is what lets a window's carves name distinct objects
@@ -51,11 +42,6 @@ structure ObjIdPool where
   memberSize : member.data.size = size
   memberAgrees : ∀ x : SeLe4n.ObjId, base ≤ x.toNat → x.toNat < base + size →
     (member.data[x.toNat - base]? = some 1 ↔ x ∈ free.toList)
-  /-- The first slot of the ASID pool table this range's label owns (D88). -/
-  asidSlotBase : Nat
-  /-- How many slots of the ASID pool table this range's label owns, from
-  `asidSlotBase`: `0` for a label with no slot range. -/
-  asidSlotCount : Nat
 
 namespace ObjIdPool
 
@@ -111,8 +97,6 @@ held pool is popped in place. -/
 @[inline] def pop (p : ObjIdPool) : ObjIdPool where
   base := p.base
   size := p.size
-  asidSlotBase := p.asidSlotBase
-  asidSlotCount := p.asidSlotCount
   free := p.free.pop
   member := p.member.set! (p.free.back!.toNat - p.base) 0
   inRange x hx := p.inRange x (by
@@ -150,8 +134,6 @@ held pool is popped in place. -/
 @[simp] theorem pop_base (p : ObjIdPool) : p.pop.base = p.base := rfl
 @[simp] theorem pop_size (p : ObjIdPool) : p.pop.size = p.size := rfl
 @[simp] theorem pop_free (p : ObjIdPool) : p.pop.free = p.free.pop := rfl
-@[simp] theorem pop_asidSlotBase (p : ObjIdPool) : p.pop.asidSlotBase = p.asidSlotBase := rfl
-@[simp] theorem pop_asidSlotCount (p : ObjIdPool) : p.pop.asidSlotCount = p.asidSlotCount := rfl
 
 /-- **`pop` as compiled**: the top read before the stack is popped, so the pop
 is the stack's last reader and `Array.pop` shrinks it in place (read after,
@@ -160,8 +142,6 @@ the top would keep the stack shared across the pop, which then copies it). -/
   let top := p.free.back!
   { base := p.base
     size := p.size
-    asidSlotBase := p.asidSlotBase
-    asidSlotCount := p.asidSlotCount
     free := p.free.pop
     member := p.member.set! (top.toNat - p.base) 0
     inRange := p.pop.inRange
@@ -188,8 +168,6 @@ is its own parameter, taken out of the pools array (`Array.modify`), as
     have h := of_decide_eq_true hp
     { base := p.base
       size := p.size
-      asidSlotBase := p.asidSlotBase
-      asidSlotCount := p.asidSlotCount
       free := p.free.push x
       member := p.member.set! (x.toNat - p.base) 1
       inRange y hy := by
@@ -287,14 +265,12 @@ theorem rangeMember_agrees {base size : Nat} {present : SeLe4n.ObjId → Bool}
 /-- **The pool of the range `[base, base + size)`**, its stack and its bytes
 handed in, each equal to the range's ids that `present` does not hold
 (`rangeFreeIds`, `rangeMember`): what lets a builder compute them in loops. -/
-def ofRangeWith (base size : Nat) (asidSlots : Nat × Nat) (present : SeLe4n.ObjId → Bool)
+def ofRangeWith (base size : Nat) (present : SeLe4n.ObjId → Bool)
     (free : Array SeLe4n.ObjId) (member : ByteArray)
     (hF : free = (rangeFreeIds base size present).toArray)
     (hM : member = rangeMember base size present) : ObjIdPool where
   base := base
   size := size
-  asidSlotBase := asidSlots.1
-  asidSlotCount := asidSlots.2
   free := free
   member := member
   inRange x hx := rangeFreeIds_inRange (by subst hF; simpa using hx)
@@ -304,11 +280,9 @@ def ofRangeWith (base size : Nat) (asidSlots : Nat × Nat) (present : SeLe4n.Obj
     subst hF hM; rw [rangeMember_agrees h1 h2, List.toList_toArray]
 
 /-- **The boot's pool of the range `[base, base + size)`**: every id of it the
-boot's objects (`present`) do not hold, free, the lowest on top; its label's
-ASID pool-table slots `asidSlots` (base and count). -/
-def ofRange (base size : Nat) (asidSlots : Nat × Nat) (present : SeLe4n.ObjId → Bool) :
-    ObjIdPool :=
-  ofRangeWith base size asidSlots present _ _ rfl rfl
+boot's objects (`present`) do not hold, free, the lowest on top. -/
+def ofRange (base size : Nat) (present : SeLe4n.ObjId → Bool) : ObjIdPool :=
+  ofRangeWith base size present _ _ rfl rfl
 
 private theorem peek_injective_aux {p : ObjIdPool} {i j : Nat} {x : SeLe4n.ObjId}
     (hI : i < p.free.size) (hJ : j < p.free.size)
@@ -356,16 +330,6 @@ theorem peek_injective {p : ObjIdPool} {i j : Nat} {x : SeLe4n.ObjId}
   | 0 => rfl
   | n + 1 => popN_size p.pop n
 
-@[simp] theorem popN_asidSlotBase (p : ObjIdPool) :
-    ∀ n, (p.popN n).asidSlotBase = p.asidSlotBase
-  | 0 => rfl
-  | n + 1 => popN_asidSlotBase p.pop n
-
-@[simp] theorem popN_asidSlotCount (p : ObjIdPool) :
-    ∀ n, (p.popN n).asidSlotCount = p.asidSlotCount
-  | 0 => rfl
-  | n + 1 => popN_asidSlotCount p.pop n
-
 /-- **`n` draws keep the stack's bottom**: the free ids below its top `n`. -/
 theorem popN_free_toList (p : ObjIdPool) :
     ∀ n, (p.popN n).free.toList = p.free.toList.take (p.free.size - n)
@@ -404,14 +368,6 @@ theorem peek_not_mem_popN {p : ObjIdPool} {n i : Nat} {x : SeLe4n.ObjId} (hi : i
   unfold push; split <;> rfl
 
 @[simp] theorem push_size (p : ObjIdPool) (x : SeLe4n.ObjId) : (p.push x).size = p.size := by
-  unfold push; split <;> rfl
-
-@[simp] theorem push_asidSlotBase (p : ObjIdPool) (x : SeLe4n.ObjId) :
-    (p.push x).asidSlotBase = p.asidSlotBase := by
-  unfold push; split <;> rfl
-
-@[simp] theorem push_asidSlotCount (p : ObjIdPool) (x : SeLe4n.ObjId) :
-    (p.push x).asidSlotCount = p.asidSlotCount := by
   unfold push; split <;> rfl
 
 /-- An id free after a return was free before it, or is the returned id. -/
@@ -671,10 +627,8 @@ theorem returnObjId_getElem? (pools : Array ObjIdPool) (x : SeLe4n.ObjId) (k : N
     · subst e; simp
     · simp [e]
 
-/-- **A pool's range**, `(base, size)`, and its label's ASID pool-table slots,
-`(asidSlotBase, asidSlotCount)`: what a draw and a return never move. -/
-@[inline] def ObjIdPool.extent (p : ObjIdPool) : Nat × Nat × Nat × Nat :=
-  (p.base, p.size, p.asidSlotBase, p.asidSlotCount)
+/-- **A pool's range**, `(base, size)`. -/
+@[inline] def ObjIdPool.extent (p : ObjIdPool) : Nat × Nat := (p.base, p.size)
 
 /-- **A draw keeps every pool's range.** -/
 theorem drawObjIds_extent (pools : Array ObjIdPool) (untypedId : SeLe4n.ObjId) (n k : Nat) :

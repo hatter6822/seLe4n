@@ -2494,7 +2494,7 @@ private def sd061_every_kind_is_carved : IO Unit := do
   -- The destination root, the CSpace root at slot 1, is extra capability 0.
   let st0 : SystemState := withSenderCapAddrs builder.buildChecked caller #[SeLe4n.CPtr.ofNat 1]
   -- The id range the untyped's id lies in, its free ids drawn lowest first.
-  let st : SystemState := { st0 with idPools := SeLe4n.Platform.Boot.bootIdPools [(90, 64)] [] st0 }
+  let st : SystemState := { st0 with idPools := SeLe4n.Platform.Boot.bootIdPools [(90, 64)] st0 }
   let child := 91
   -- seL4's six words (type, size, node index, node depth 0 — the root itself —
   -- the window's offset and one object); the kernel draws the object's id.
@@ -2571,8 +2571,8 @@ private def carveAnswerIgnoresUntypedRights : IO Unit := do
   let st0 : SystemState := withSenderCapAddrs builder.buildChecked caller #[SeLe4n.CPtr.ofNat 1]
   -- The untyped's id range: with free ids, and with none (only the untyped's own).
   let states : List (String × SystemState) :=
-    [("fresh", { st0 with idPools := SeLe4n.Platform.Boot.bootIdPools [(90, 64)] [] st0 }),
-     ("exhausted", { st0 with idPools := SeLe4n.Platform.Boot.bootIdPools [(90, 1)] [] st0 })]
+    [("fresh", { st0 with idPools := SeLe4n.Platform.Boot.bootIdPools [(90, 64)] st0 }),
+     ("exhausted", { st0 with idPools := SeLe4n.Platform.Boot.bootIdPools [(90, 1)] st0 })]
   let carve (utSlot : Nat) : SyscallDecodeResult :=
     { capAddr := SeLe4n.CPtr.ofNat utSlot,
       msgInfo := { length := 6, extraCaps := 1, label := 0 },
