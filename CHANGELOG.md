@@ -45,7 +45,10 @@ confined as seL4 confines it (the owner's ruling, 2026-12-05, superseding D88).
   the array built on its own by `freshPool`). No object record or child
   record is made. The compiled arm runs the admission once and the writes
   after it (`asidControlMakePoolAdmittedAt`, `asidControlMakePoolPerformAt`),
-  proved equal to the specification inside `dispatchInvocationByR_eq`.
+  and a refused one answers the checks' refusal read in place
+  (`asidControlMakePoolRefusalAt`, `asidControlMakePoolChecks_of_refused`),
+  so a refused MakePool allocates nothing; both are proved equal to the
+  specification inside `dispatchInvocationByR_eq`.
 - **Every family survives it**: the IPC invariant
   (`asidControlMakePool_preserves_ipcInvariantFull`), the records
   (`RecordsStage.asidControlMakePool`, through
@@ -60,9 +63,11 @@ confined as seL4 confines it (the owner's ruling, 2026-12-05, superseding D88).
   capability in root slot 57 (`Exerciser.asidControlSlot`), makes a pool from
   the childless one-page untyped, is refused `RevokeFirst` by the same call,
   deletes the pool's capability, is refused `InvalidCapability 1` by a
-  two-page untyped, and deletes the control capability before the windows,
-  which rely on the partitioned invariants. The make-pool's own carve is the
-  heap gate's `asid-pool/0` pin. The id seam reads a pool capability's slot
+  two-page untyped and `TruncatedMessage` by a one-word call, and deletes the
+  control capability before the windows,
+  which rely on the partitioned invariants. The make-pool's own carve, the
+  pool's array and its capability's slot and derivation node, is the heap
+  gate's `asid-pool/0` pin (6 cells, 8352 bytes). The id seam reads a pool capability's slot
   (`retypedObjectIdWord`).
 
 The table-full refusal is one bit every MakePool reads, as in seL4; with the

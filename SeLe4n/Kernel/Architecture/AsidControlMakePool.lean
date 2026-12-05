@@ -341,6 +341,65 @@ theorem asidControlMakePoolChecks_of_admitted {parent dst : CSpaceAddr}
     simp only [hU, hC, Bool.not_true, Bool.false_eq_true, ↓reduceIte, hD,
       (cspaceDstRefusal_eq_ok_iff dst st).2 hDst]
 
+/-- **The refusal of a MakePool whose slots are resolved**, read in place: the
+first of seL4's checks that fails, in its order (`asidControlMakePoolChecks`),
+on the untyped's slot `parent` and the destination `dst` the walks resolved.
+It builds no `Except`, no slot pair and no capability `Option`, so a refused
+MakePool allocates nothing; it is the checks' refusal whenever the admission
+fails (`asidControlMakePoolChecks_of_refused`). -/
+@[inline] def asidControlMakePoolRefusal (parent dst : CSpaceAddr) (st : SystemState) :
+    KernelError :=
+  if !asidTableHasFreeSlot st then .targetSlotOccupied else
+  match SystemState.lookupSlotCap st parent with
+  | none => .invalidCapability asidControlUntypedCapNumber
+  | some cap =>
+    if !asidPoolUntypedAdmitted st cap then .invalidCapability asidControlUntypedCapNumber
+    else if hasCdtChildren st parent then .revocationRequired
+    else
+      -- `cspaceDstRefusal`'s refusals, read in place: the destination is not
+      -- admitted, so an addressable slot of a CNode is occupied.
+      match st.getCNode? dst.cnode with
+      | some cn => if !cn.slotAddressable dst.slot then .invalidArgument 0 else .targetSlotOccupied
+      | none => .objectNotFound
+
+/-- **A refused MakePool's checks answer its refusal**: with the destination
+resolved, a MakePool the admission refuses is refused by the checks with
+`asidControlMakePoolRefusal`. -/
+theorem asidControlMakePoolChecks_of_refused {parent dst : CSpaceAddr}
+    {rootCap? : Option Capability} {index : SeLe4n.CPtr} {depth : Nat} {st : SystemState}
+    (hD : asidControlDstSlot rootCap? index depth st = .ok dst)
+    (hA : asidControlMakePoolAdmitted parent dst st = false) :
+    asidControlMakePoolChecks parent rootCap? index depth st =
+      .error (asidControlMakePoolRefusal parent dst st) := by
+  unfold asidControlMakePoolAdmitted at hA
+  unfold asidControlMakePoolChecks asidControlMakePoolRefusal
+  cases hF : asidTableHasFreeSlot st with
+  | false => rfl
+  | true =>
+    simp only [hF, Bool.true_and, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hA ⊢
+    cases hL : SystemState.lookupSlotCap st parent with
+    | none => rfl
+    | some cap =>
+      rw [hL] at hA
+      simp only at hA ⊢
+      cases hU : asidPoolUntypedAdmitted st cap with
+      | false => rfl
+      | true =>
+        simp only [hU, Bool.true_and, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hA ⊢
+        cases hC : hasCdtChildren st parent with
+        | true => rfl
+        | false =>
+          simp only [hC, Bool.not_false, Bool.true_and, Bool.false_eq_true, ↓reduceIte, hD]
+            at hA ⊢
+          unfold cspaceDstAdmitted at hA
+          unfold cspaceDstRefusal
+          cases hN : st.getCNode? dst.cnode with
+          | none => rfl
+          | some cn =>
+            simp only [hN] at hA ⊢
+            cases hS : cn.slotAddressable dst.slot <;> cases hK : cn.lookup dst.slot <;>
+              simp_all
+
 /-- **A MakePool's writes on its slots' words**, the pool-table slot read
 first, before any write (`asidControlPoolSlot`), so the live arm builds no
 address record ahead of the writes. -/
@@ -348,6 +407,11 @@ def asidControlMakePoolPerformAt (parentCnode : SeLe4n.ObjId) (parentSlot : SeLe
     (dstCnode : SeLe4n.ObjId) (dstSlot : SeLe4n.Slot) (st : SystemState) : SystemState :=
   let k := asidControlPoolSlot st
   asidControlMakePoolPerform ⟨parentCnode, parentSlot⟩ ⟨dstCnode, dstSlot⟩ k st
+
+/-- `asidControlMakePoolRefusal` on the slots' words. -/
+def asidControlMakePoolRefusalAt (parentCnode : SeLe4n.ObjId) (parentSlot : SeLe4n.Slot)
+    (dstCnode : SeLe4n.ObjId) (dstSlot : SeLe4n.Slot) (st : SystemState) : KernelError :=
+  asidControlMakePoolRefusal ⟨parentCnode, parentSlot⟩ ⟨dstCnode, dstSlot⟩ st
 
 /-- `asidControlMakePoolAdmitted` on the slots' words. -/
 def asidControlMakePoolAdmittedAt (parentCnode : SeLe4n.ObjId) (parentSlot : SeLe4n.Slot)

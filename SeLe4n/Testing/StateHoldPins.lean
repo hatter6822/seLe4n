@@ -32,7 +32,7 @@ built over it).
 namespace SeLe4n.Testing.StateHoldPins
 open SeLe4n.Testing.StateHoldAnalysis
 
-/-- 4038 holds in 1111 entries. -/
+/-- 4036 holds in 1103 entries. -/
 def pinnedHolds : Array PinnedHold := #[
   { kind := "alias", caller := "Array.append._redArg",
       callee := "_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.Array.append.spec_0._redArg", count := 2 }
@@ -483,7 +483,7 @@ def pinnedHolds : Array PinnedHold := #[
   , { kind := "alias", caller := "SeLe4n.Kernel.invocationRoutedArm",
       callee := "SeLe4n.Kernel.cspaceRevokePerformAt", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.invocationRoutedArm",
-      callee := "SeLe4n.Kernel.dispatchInvocationBy", count := 23 }
+      callee := "SeLe4n.Kernel.dispatchInvocationBy", count := 22 }
   , { kind := "alias", caller := "SeLe4n.Kernel.invocationRoutedArm",
       callee := "SeLe4n.Kernel.irqHandlerSetNotificationBindAt", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.invocationRoutedArm",
@@ -1739,7 +1739,7 @@ def pinnedHolds : Array PinnedHold := #[
   , { kind := "state", caller := "SeLe4n.Kernel.invocationRoutedArm",
       callee := "SeLe4n.Kernel.SchedContextOps.schedContextYieldToOnCore", count := 1 }
   , { kind := "state", caller := "SeLe4n.Kernel.invocationRoutedArm",
-      callee := "SeLe4n.Kernel.dispatchInvocationBy", count := 23 }
+      callee := "SeLe4n.Kernel.dispatchInvocationBy", count := 22 }
   , { kind := "state", caller := "SeLe4n.Kernel.invocationRoutedArm",
       callee := "SeLe4n.Kernel.extraCapsFailFrom", count := 1 }
   , { kind := "state", caller := "SeLe4n.Kernel.invocationRoutedArm",

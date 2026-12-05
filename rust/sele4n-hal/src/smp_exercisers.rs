@@ -2132,8 +2132,8 @@ const fn asid_pool_assign(name: &'static str, root: u64) -> RoundTrip {
 /// ASID-control capability ([`ASID_CONTROL_CAP`]): the untyped `untyped`
 /// named as extra capability 0 and the root CNode as extra capability 1, and
 /// the destination's index (root slot `slot`'s address) and depth
-/// ([`ROOT_DEPTH`]) in MR0 and MR1, seL4's layout.  The pool takes its
-/// caller's label's least free pool-table slot.
+/// ([`ROOT_DEPTH`]) in MR0 and MR1, seL4's layout.  The pool takes the
+/// table's first free slot, as seL4's scan does.
 #[cfg(feature = "hw_target")]
 const fn asid_control_make_pool(name: &'static str, untyped: u64, slot: u64) -> RoundTrip {
     RoundTrip {
@@ -17662,8 +17662,8 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
             [FRAME_SLOT, 0, 0, 0],
         ),
         // WS-SX SX53.2 part 6: seL4's `ASIDControl_MakePool` of the childless
-        // one-page untyped into the emptied move slot, the pool its label's
-        // least free pool-table slot (a carve of the pool's own cells); the
+        // one-page untyped into the emptied move slot, the pool in the table's
+        // first free slot (a carve of the pool's own cells); the
         // same call again is refused `RevokeFirst`, the pool's capability now
         // the untyped's derivation child (`ensureNoChildren`), before the
         // occupied destination is read.  The pool's capability is deleted, so
@@ -17710,6 +17710,14 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
             CSPACE_DELETE,
             CNODE_CAP,
             [FRAME_SLOT, 0, 0, 0],
+        ),
+        // One word, short of the destination's index and depth: refused
+        // `TruncatedMessage` by the decode before any capability is read.
+        truncated(
+            "asid-control-make-pool-short",
+            ASID_CONTROL_MAKE_POOL,
+            ASID_CONTROL_CAP,
+            1,
         ),
     ],
     &LIFECYCLE_SCENARIO,

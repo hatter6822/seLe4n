@@ -1223,8 +1223,9 @@ refusal is read where it is, never rebuilt. -/
   -- and the destination as words), so neither an `Option` nor a slot pair is
   -- built.  An admitted MakePool (`asidControlMakePoolAdmittedAt`, read before
   -- any write) is its in-place writes (`asidControlMakePoolPerformAt`); a
-  -- refusal, of the checks or of a walk, runs the arm for its error in seL4's
-  -- order.
+  -- refused one answers the checks' refusal read in place
+  -- (`asidControlMakePoolRefusalAt`), so it allocates nothing; a walk's
+  -- refusal runs the arm for its error in seL4's order.
   | .asidControlMakePool =>
     match cap.target with
     | .asidControl _ =>
@@ -1239,10 +1240,10 @@ refusal is read where it is, never rebuilt. -/
             | .error e => .error (e, st)
             | .ok r => .ok r)
           (fun pCnode pSlot dCnode dSlot =>
-            RefusalCarrying.ofChecked
-              (Architecture.asidControlMakePoolAdmittedAt pCnode pSlot dCnode dSlot st)
-              (fun st => Architecture.asidControlMakePoolPerformAt pCnode pSlot dCnode dSlot st)
-              (dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap) st)
+            if Architecture.asidControlMakePoolAdmittedAt pCnode pSlot dCnode dSlot st then
+              .ok ((), Architecture.asidControlMakePoolPerformAt pCnode pSlot dCnode dSlot st)
+            else
+              .error (Architecture.asidControlMakePoolRefusalAt pCnode pSlot dCnode dSlot st, st))
     | _ => .error (.invalidCapability 0, st)
   | _ =>
     match dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap st with
@@ -2164,10 +2165,19 @@ theorem dispatchInvocationByR_eq (ctx : LabelingContext) (sid : SyscallId)
         | ok pr =>
           obtain ⟨parent, dst⟩ := pr
           dsimp only
-          apply RefusalCarrying.ofChecked_eq
-          intro hA
-          simp only [dispatchInvocationBy, hD, hX, hY]
-          exact asidControlMakePoolFromCap_of_admitted hR hA
+          cases hA : Architecture.asidControlMakePoolAdmitted parent dst st with
+          | true =>
+            have hA' : Architecture.asidControlMakePoolAdmittedAt parent.cnode parent.slot
+                dst.cnode dst.slot st = true := hA
+            simp only [hA', ↓reduceIte, RefusalCarrying.ofKernel, dispatchInvocationBy, hD, hX, hY,
+              asidControlMakePoolFromCap_of_admitted hR hA]
+            rfl
+          | false =>
+            have hA' : Architecture.asidControlMakePoolAdmittedAt parent.cnode parent.slot
+                dst.cnode dst.slot st = false := hA
+            simp only [hA', Bool.false_eq_true, ↓reduceIte, RefusalCarrying.ofKernel,
+              dispatchInvocationBy, hD, hX, hY, asidControlMakePoolFromCap_of_refused hR hA]
+            rfl
     all_goals rfl
   all_goals
     dsimp only [RefusalCarrying.ofKernel]

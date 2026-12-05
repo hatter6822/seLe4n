@@ -4062,8 +4062,8 @@ seL4's `seL4_ARM_ASIDControl_MakePool`.  The decode (seL4's `length < 2`), then
 the untyped and the destination root, the caller's extra capabilities 0 and 1
 (`untyped?`, `root?`; a missing one is `seL4_TruncatedMessage`, the decode's
 check), then the two slots (`resolveMakePoolSlots`), then the MakePool
-(`Architecture.asidControlMakePool`: seL4's checks in its order, the label
-rule, and the writes). -/
+(`Architecture.asidControlMakePool`: seL4's checks in its order, the table's
+first free slot, and the writes). -/
 def asidControlMakePoolFromCap (tid : SeLe4n.ThreadId) (untyped? root? : Option SeLe4n.CPtr)
     (args? : Except KernelError AsidControlMakePoolArgs) : Kernel Unit :=
   fun st =>
@@ -4172,6 +4172,64 @@ theorem asidControlMakePoolFromCap_of_admitted {tid : SeLe4n.ThreadId}
         subst hPp
         unfold Architecture.asidControlMakePool
         rw [Architecture.asidControlMakePoolChecks_of_admitted hD hA]
+
+/-- **WS-SX SX53.2 part 6: a refused MakePool is its refusal word**: when the
+issuing slots resolve and the checks refuse on them, the arm refuses with
+`Architecture.asidControlMakePoolRefusal`, read in place. -/
+theorem asidControlMakePoolFromCap_of_refused {tid : SeLe4n.ThreadId}
+    {utAddr rootAddr : SeLe4n.CPtr} {args : AsidControlMakePoolArgs} {st : SystemState}
+    {parent dst : CSpaceAddr}
+    (hR : resolveIssuingSlotsAt tid utAddr rootAddr args.dstIndex args.dstDepth st =
+      .ok (parent, dst))
+    (hA : Architecture.asidControlMakePoolAdmitted parent dst st = false) :
+    asidControlMakePoolFromCap tid (some utAddr) (some rootAddr) (.ok args) st =
+      .error (Architecture.asidControlMakePoolRefusal parent dst st) := by
+  unfold resolveIssuingSlotsAt at hR
+  unfold asidControlMakePoolFromCap resolveMakePoolSlots
+  cases hT : st.getTcb? tid with
+  | none => rw [hT] at hR; cases hR
+  | some callerTcb =>
+    rw [hT] at hR
+    simp only at hR ⊢
+    cases hP : lookupSlot callerTcb utAddr st with
+    | error f => rw [hP] at hR; cases hR
+    | ok p =>
+      rw [hP] at hR
+      simp only at hR ⊢
+      cases hQ : lookupSlot callerTcb rootAddr st with
+      | error f => rw [hQ] at hR; cases hR
+      | ok rootRef =>
+        rw [hQ] at hR
+        simp only at hR ⊢
+        have hD : Architecture.asidControlDstSlot (SystemState.lookupSlotCap st rootRef)
+            args.dstIndex args.dstDepth st = .ok dst := by
+          unfold Architecture.asidControlDstSlot
+          cases hC : SystemState.lookupSlotCap st rootRef with
+          | none => rw [hC] at hR; cases hR
+          | some rootCap =>
+            rw [hC] at hR
+            simp only at hR ⊢
+            cases hO : lookupSlotForCNodeOp false rootCap args.dstIndex args.dstDepth st with
+            | error e => rw [hO] at hR; cases hR
+            | ok d =>
+              rw [hO] at hR
+              simp only [Except.ok.injEq, Prod.mk.injEq] at hR
+              rw [hR.2]
+        have hPp : p = parent := by
+          cases hC : SystemState.lookupSlotCap st rootRef with
+          | none => rw [hC] at hR; cases hR
+          | some rootCap =>
+            rw [hC] at hR
+            simp only at hR
+            cases hO : lookupSlotForCNodeOp false rootCap args.dstIndex args.dstDepth st with
+            | error e => rw [hO] at hR; cases hR
+            | ok d =>
+              rw [hO] at hR
+              simp only [Except.ok.injEq, Prod.mk.injEq] at hR
+              exact hR.1
+        subst hPp
+        unfold Architecture.asidControlMakePool
+        rw [Architecture.asidControlMakePoolChecks_of_refused hD hA]
 
 /-- **WS-ZA ZA6.32**: what a successful `.irqControlGet` consists of — the
 decode, the line checks, the resolved slots, and the issue. -/
