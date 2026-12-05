@@ -39,6 +39,10 @@ in seL4, and the base is read from the object (`AsidPool.slot`).
   part 8, and `asidBindingsLabelled` still carries the bindings' labels that the
   label gate establishes, so neither is restated. Every heap-gate reading stays
   0, apart from the carves, which count their objects' own cells.
+- **The image survivors.** The assign's base reader (`asidPoolBaseOf`) and its
+  pool-capability number (`asidPoolAssignPoolCapNumber`) survive in both linked
+  images, beside the assign's other checks, and are pinned in
+  `scripts/kernel_image_survivors.json`.
 
 **D76: theorems and definitions restated or removed by this part.** For every
 row, seL4's reason is the same: an `ASIDPoolCap` names its pool object
