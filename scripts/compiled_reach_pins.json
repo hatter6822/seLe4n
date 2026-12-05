@@ -2328,6 +2328,7 @@
   "SeLe4n.Platform.FFI.readReturnValue",
   "SeLe4n.Platform.FFI.syscallCapFaultOf",
   "SeLe4n.Platform.FFI.syscallReturnOutcomeFrame",
+  "SeLe4n.Platform.PlatformBinding.bootAsidPoolLabelsAgree._autoParam",
   "SeLe4n.Platform.PlatformBinding.bootCoreModelId",
   "SeLe4n.Platform.PlatformBinding.labelingConstant._autoParam",
   "SeLe4n.Platform.QemuVirt.QemuVirtPlatform.toCtorIdx",
