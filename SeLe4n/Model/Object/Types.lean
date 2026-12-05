@@ -407,14 +407,16 @@ inductive CapTarget where
       seL4's does: one is created at boot and held by the root task, and its one
       word is the reserved code (`CapTarget.authorityCode`). -/
   | asidControl (code : Nat)
-  /-- WS-SX SX53.2 (D84): seL4's `ASIDPool` capability, naming the pool in slot
-      `slot` of the kernel's ASID pool table (`SystemState.asidPools`), the pool
-      of ASIDs `slot * asidPoolSize` to `(slot + 1) * asidPoolSize - 1`: the
-      authority to bind one of them to an address space
-      (`seL4_ARM_ASIDPool_Assign`).  A pool names no object of the store: its
-      bindings are the ASID table's entries in its range, as seL4's pool array
-      holds them, and its label is its slot's (seL4's `pasASIDAbs`). -/
-  | asidPool (slot : Nat)
+  /-- WS-SX SX53.2 (D84): seL4's `ASIDPool` capability, naming the ASID pool
+      object `pool` (seL4's `capASIDPool`): the authority to bind one of the
+      pool's ASIDs to an address space (`seL4_ARM_ASIDPool_Assign`).  WS-SX
+      SX53.2 part 9: the capability names the object, as seL4's names the
+      pool's frame, so finality, the derivation tree's runs and the projection
+      read it as any other object capability (`Capability.namedObject`).  The
+      pool's base, seL4's `capASIDBase`, is the table slot the object records
+      (`AsidPool.slot`), read from the object: the pool of ASIDs
+      `slot * asidPoolSize` to `(slot + 1) * asidPoolSize - 1`. -/
+  | asidPool (pool : SeLe4n.ObjId)
   deriving Repr
 
 /-- WS-RC R4.A: `Inhabited CapTarget` for the `Capability` Inhabited
@@ -455,7 +457,7 @@ def CapTarget.word : CapTarget → Nat
   | .irqHandler line => line
   | .serviceRegistry code => code
   | .asidControl code => code
-  | .asidPool slot => slot
+  | .asidPool pool => pool.val
 
 /-- WS-UC UC4: **the target of constructor `k` carrying word `w`**, the inverse
 of `tag` and `word` (`ofTagWord_tag_word`); a `k` past the last constructor
@@ -470,7 +472,7 @@ names an IRQ handler. -/
   | 5 => .irqControl w
   | 7 => .serviceRegistry w
   | 8 => .asidControl w
-  | 9 => .asidPool w
+  | 9 => .asidPool ⟨w⟩
   | _ => .irqHandler w
 
 @[simp] theorem CapTarget.ofTagWord_tag_word (t : CapTarget) :
@@ -1077,11 +1079,11 @@ else. -/
 def asidControl : Capability :=
   { target := .asidControl CapTarget.authorityCode, rights := AccessRightSet.ofList [.write] }
 
-/-- WS-SX SX53.2 (D84): **the capability to the ASID pool in table slot `slot`**,
-as the boot hands the root task its own ASID's pool: the `.write` right and
+/-- WS-SX SX53.2 (D84): **the capability to the ASID pool object `pool`**, as
+the boot hands the root task its own ASID's pool: the `.write` right and
 nothing else. -/
-def asidPoolOf (slot : Nat) : Capability :=
-  { target := .asidPool slot, rights := AccessRightSet.ofList [.write] }
+def asidPoolOf (pool : SeLe4n.ObjId) : Capability :=
+  { target := .asidPool pool, rights := AccessRightSet.ofList [.write] }
 
 /-- WS-ZA ZA6.32: **interrupt line `irq`'s handler capability**, as
 `seL4_IRQControl_Get` issues it: the `.write` right the handler invocations
@@ -1583,9 +1585,9 @@ of line. -/
 line. -/
 @[noinline] def CapTarget.ofAsidControl (code : Nat) : CapTarget := .asidControl code
 
-/-- WS-SX SX53.2: the target of ASID pool table slot `slot`, built fresh, out
+/-- WS-SX SX53.2: the target naming ASID pool object `pool`, built fresh, out
 of line. -/
-@[noinline] def CapTarget.ofAsidPool (slot : Nat) : CapTarget := .asidPool slot
+@[noinline] def CapTarget.ofAsidPool (pool : SeLe4n.ObjId) : CapTarget := .asidPool pool
 
 /-- WS-UC UC4: the target naming slot `word`'s pair, built fresh, out of line. -/
 @[noinline] def CapTarget.ofCnodeSlotWord (word : Nat) : CapTarget := .cnodeSlotWord word
@@ -1693,13 +1695,13 @@ theorem CapTarget.irqHandlerOver_eq (t : CapTarget) (line : Nat) :
     t.irqHandlerOver line = .irqHandler line := by
   simp [CapTarget.irqHandlerOver, CapTarget.over_eq, CapTarget.ofTagWord]
 
-/-- WS-SX SX53.2 part 8: the target naming pool-table slot `slot`'s pool, written
-over `t` in `t`'s cell (`CapTarget.over`). -/
-@[inline] def CapTarget.asidPoolOver (t : CapTarget) (slot : Nat) : CapTarget :=
-  t.over 9 slot
+/-- WS-SX SX53.2 part 8, part 9: the target naming ASID pool object `pool`,
+written over `t` in `t`'s cell (`CapTarget.over`). -/
+@[inline] def CapTarget.asidPoolOver (t : CapTarget) (pool : SeLe4n.ObjId) : CapTarget :=
+  t.over 9 pool.val
 
-theorem CapTarget.asidPoolOver_eq (t : CapTarget) (slot : Nat) :
-    t.asidPoolOver slot = .asidPool slot := by
+theorem CapTarget.asidPoolOver_eq (t : CapTarget) (pool : SeLe4n.ObjId) :
+    t.asidPoolOver pool = .asidPool pool := by
   simp [CapTarget.asidPoolOver, CapTarget.over_eq, CapTarget.ofTagWord]
 
 /-- WS-ZA ZA6.35, WS-UC UC4: **the target `src`, written into the record's own
@@ -1794,26 +1796,27 @@ theorem Capability.overwriteIrqHandler_eq (r : Capability) (line : Nat)
   dsimp only
   rw [CapTarget.irqHandlerOver_eq, AccessRightSet.keepOr_eq]
 
-/-- WS-SX SX53.2 part 8: the capability to pool-table slot `slot`'s pool with
+/-- WS-SX SX53.2 part 8, part 9: the capability to ASID pool object `pool` with
 `rights` and nothing else, written over the record `r` (a slot's spare) and its
 target (`CapTarget.asidPoolOver`), as `overwriteIrqHandler` writes a handler's,
 so a MakePool's carve builds neither (`overwriteAsidPool_eq`). -/
-@[noinline] def Capability.overwriteAsidPool (r : Capability) (slot : Nat)
+@[noinline] def Capability.overwriteAsidPool (r : Capability) (pool : SeLe4n.ObjId)
     (rights : AccessRightSet) : Capability :=
   match r with
   | ⟨t, rr, _, _, _, _, _, _, _, _, _⟩ =>
-    ⟨t.asidPoolOver slot, rr.keepOr rights, SeLe4n.Badge.zero, false, default, default, 0,
+    ⟨t.asidPoolOver pool, rr.keepOr rights, SeLe4n.Badge.zero, false, default, default, 0,
       false, 0, 0, 0⟩
 
-/-- WS-SX SX53.2 part 8: the capability to pool-table slot `slot`'s pool with
+/-- WS-SX SX53.2 part 8, part 9: the capability to ASID pool object `pool` with
 `rights`, built fresh out of line. -/
-@[noinline] def Capability.ofAsidPoolCap (slot : Nat) (rights : AccessRightSet) : Capability :=
-  ⟨.asidPool slot, rights, SeLe4n.Badge.zero, false, default, default, 0, false, 0, 0, 0⟩
+@[noinline] def Capability.ofAsidPoolCap (pool : SeLe4n.ObjId) (rights : AccessRightSet) :
+    Capability :=
+  ⟨.asidPool pool, rights, SeLe4n.Badge.zero, false, default, default, 0, false, 0, 0, 0⟩
 
-theorem Capability.overwriteAsidPool_eq (r : Capability) (slot : Nat)
+theorem Capability.overwriteAsidPool_eq (r : Capability) (pool : SeLe4n.ObjId)
     (rights : AccessRightSet) :
-    r.overwriteAsidPool slot rights =
-      ⟨.asidPool slot, rights, SeLe4n.Badge.zero, false, default, default, 0, false, 0, 0, 0⟩ := by
+    r.overwriteAsidPool pool rights =
+      ⟨.asidPool pool, rights, SeLe4n.Badge.zero, false, default, default, 0, false, 0, 0, 0⟩ := by
   obtain ⟨t, rr, _, _, _, _, _, _, _, _, _⟩ := r
   unfold overwriteAsidPool
   dsimp only
@@ -1835,7 +1838,7 @@ object's own target).  Equal to `t` (`fresh_eq`). -/
   | .irqControl code => CapTarget.ofIrqControl code
   | .serviceRegistry code => CapTarget.ofServiceRegistry code
   | .asidControl code => CapTarget.ofAsidControl code
-  | .asidPool slot => CapTarget.ofAsidPool slot
+  | .asidPool pool => CapTarget.ofAsidPool pool
   | .cnodeSlotWord word => CapTarget.ofCnodeSlotWord word
 
 theorem CapTarget.fresh_eq (t : CapTarget) : t.fresh = t := by

@@ -1,3 +1,71 @@
+## v0.37.113 — ASID pools, part 9: the pool capability names the pool object (WS-SX SX53.2)
+
+The ninth part of SX53.2. In seL4 an `ASIDPoolCap` names its pool object
+(`capASIDPool`) and carries the pool's base (`capASIDBase`). Until this part
+seLe4n's pool capability named a table slot. It now names the pool object, as
+in seL4, and the base is read from the object (`AsidPool.slot`).
+
+- **The capability names the object.** `CapTarget.asidPool` carries the pool's
+  object id. `Capability.asidPoolOf`, `CapTarget.ofAsidPool`, `asidPoolOver`,
+  `overwriteAsidPool`, `ofAsidPoolCap` and `CNode.insertAsidPoolCap` take the
+  object id. MakePool's carve installs a capability naming the carved pool
+  (`CarveRequest.target`, `CarveRequest.capability`), and the deployments name
+  their boot pools by object id (`qemuVirtBootAsidPoolId`,
+  `rpi5BootAsidPoolId`, the exerciser's `bootAsidPoolId` and
+  `emptyBootAsidPoolId`).
+- **One finality key.** `Capability.namedObject` returns the pool object, so
+  finality (`capIsFinal`, as seL4's `sameObjectAs` compares `capASIDPool`),
+  the derivation-tree chunking, `live`, the retire target and the boot
+  capability checks treat a pool capability like any other object capability.
+  No second, slot-keyed finality key is left. `slotRetireTarget` and
+  `capabilityRetiresNothing` read a pool capability through `retirableKind`,
+  which excludes a pool, so the pool capability stays non-retiring: deleting
+  the last pool capability still runs no `deleteASIDPool` (part 10).
+- **The assign reads the base from the object.** `asidPoolBaseOf` is the slot
+  the pool object records (`asidPoolCount`, so no slot, when the object is
+  absent). `asidPoolAssignChecks` keeps seL4's order: an invalid root
+  (`invalidCapability 1`), an empty table slot at the base (`failedLookup`),
+  a table slot that names another pool (`invalidCapability 0`,
+  `asidPoolNamedAt`, seL4's `pool != capASIDPool`), and a full pool
+  (`DeleteFirst`). `asidPoolAssignAdmitted_of_checks` joins the checks to the
+  compiled admission, so the refusal path of the routed arm is
+  `flowDenied` only, and the state-hold pin of its dead re-admission
+  (`invocationRoutedArm` aliasing `withAsidBound`) is removed.
+- **The label gate reads the object label.** `asidPoolAssignLabelAdmits` is the
+  two-way gate over the root's and the pool object's labels and no longer reads
+  the state. The projection shows a pool capability exactly when its object is
+  observable (`capTargetObservable`).
+- **Unchanged.** `asidControlConfined` has been stated over object labels since
+  part 8, and `asidBindingsLabelled` still carries the bindings' labels that the
+  label gate establishes, so neither is restated. Every heap-gate reading stays
+  0, apart from the carves, which count their objects' own cells.
+
+**D76: theorems and definitions restated or removed by this part.** For every
+row, seL4's reason is the same: an `ASIDPoolCap` names its pool object
+(`capASIDPool`), its base is the pool's (`capASIDBase`), and `sameObjectAs`
+compares the pool object.
+
+| Theorem or definition | Old statement | New statement |
+|---|---|---|
+| `CapTarget.asidPool`, `CapTarget.ofTagWord`, `CapTarget.word`, `CapTarget.fresh` | A table slot | The pool object id |
+| `Capability.asidPoolOf`, `CapTarget.ofAsidPool`, `asidPoolOver`, `asidPoolOver_eq`, `overwriteAsidPool`, `overwriteAsidPool_eq`, `ofAsidPoolCap`, `CNode.insertAsidPoolCap`, `insertAsidPoolCap_eq_insert` | Take a slot | Take the pool object id |
+| `Capability.namedObject`, `namesObjectWord`, `capIsFinal`, `capIsFinal_eq_true_iff_links` | A pool capability names no object; finality keyed by slot | Names its pool object; finality over the object |
+| `slotRetireTarget`, `capabilityRetiresNothing`, `slotRetireTarget_eq_zero_iff`, `slotRetireTarget_names`, `slotRetireTarget_of_final` | A pool capability retires nothing | Read through `retirableKind` and finality, as an object capability; `retirableKind` excludes a pool, so it still retires nothing |
+| `capTargetObservable`, `capTargetObservable_monotone` | The pool slot is observable | The pool object is observable |
+| `capTargetsReservedKernelObject` | A pool capability names no reserved object | Its pool object is reserved |
+| `CarveRequest.target`, `CarveRequest.capability`, `CarveRequest.target_cases` | The pool capability names the made slot | Names the carved pool object |
+| `CarveRequest.insertCapW`, `storeCapW`, `insertCapW_eq`, `storeCapW_eq` | Take the made slot `n` | No slot parameter |
+| `asidPoolAssignChecks`, `asidPoolAssignAdmitted`, `asidPoolAssignPerform`, `asidPoolAssign`, `asidPoolAssignImpl`, `asidPoolAssign_eq_impl`, and the `asidPoolAssign*` theorems | Take the slot | Take the pool object; the base is `asidPoolBaseOf` |
+| `asidPoolAssignChecks_ok` | Four conjuncts | Five: plus the base slot names the pool (`asidPoolNamedAt`) |
+| `asidPoolAssignChecks_of_admitted` | Over the slot | Over the base, with the named check |
+| `asidPoolAssignFromCap`, `asidPoolAssignFromCap_ok` | Take the slot | Take the pool object |
+| `asidPoolAssignLabelAdmits` | Takes the state; reads the label of the pool the slot names | State-free: the two-way gate over the root's and the pool object's labels |
+| `asidPoolAssignLabelAdmits_eq` | Over the slot | Premise: the base slot names the pool; the label at the base |
+| `asidPoolAssign_preserves_asidBindingsLabelled`, `asidPoolAssignLabelGate_preserves_asidBindingsLabelled` | Over the slot | Over the pool object and its base |
+| `asidPoolAssign_preserves_projection`, `asidPoolAssign_rootHidden_of_poolHidden` | Premise `asidPoolObservable … slot = false` | Premise `objectObservable ctx observer pool = false` |
+| `invocationRoutedArm` (pool assign) | The refusal continuation re-admits | The refusal continuation is `flowDenied` (`asidPoolAssignAdmitted_of_checks`) |
+| `asidPoolBaseOf`, `asidPoolNamedAt`, `asidPoolNamedAt_iff`, `asidPoolAssignPoolCapNumber`, `asidPoolAssignAdmitted_of_checks`, `CarveRequest.object_untyped?_of_asidPool` | — | Added |
+
 ## v0.37.112 — ASID pools, part 8: pools are objects (WS-SX SX53.2)
 
 The eighth part of SX53.2. In seL4 an ASID pool is an object of its own: a

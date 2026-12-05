@@ -1373,8 +1373,8 @@ const RETYPED_OBJECT_ID_REFUSED: u64 = u64::MAX;
 /// into slot `offset` of the destination its caller on this core names
 /// (`untyped` the invoked capability's address, `root` the destination root's),
 /// read through the Lean seam — `retypedObjectIdExport` on the booted machine —
-/// or [`RETYPED_OBJECT_ID_REFUSED`]; for an ASID pool's capability there (a
-/// make-pool's, WS-SX SX53.2 part 6), the pool-table slot it names.  The
+/// or [`RETYPED_OBJECT_ID_REFUSED`]; an ASID pool's capability there (a
+/// make-pool's, WS-SX SX53.2 part 6) names its pool object (part 9).  The
 /// kernel draws the id itself, so the caller cannot name it; the heap exerciser logs it so the host-side gate
 /// relates each carve to the id its retire returns.  The Lean side answers a
 /// plain word and allocates nothing.  Behind the readiness gate
@@ -27090,8 +27090,8 @@ fn heap_allocations_round_trip_at(
             }
             // WS-SX SX53.2 part 6: a make-pool that succeeded carved one ASID
             // pool, its own cells the gate's `asid-pool/0` pin, and names the
-            // pool-table slot the kernel chose for it (read back through the
-            // pool capability now in the destination: the untyped extra
+            // pool object the kernel carved (read back through the pool
+            // capability now in the destination: the untyped extra
             // capability 0, the root extra capability 1, the destination
             // root slot the index word addresses).
             if let (ASID_CONTROL_MAKE_POOL, Some((_, [untyped, root, _], _))) =
@@ -27102,7 +27102,7 @@ fn heap_allocations_round_trip_at(
                     let pool = lean_retyped_object_id_word(untyped, root, offset);
                     if pool == RETYPED_OBJECT_ID_REFUSED {
                         crate::kprintln!(
-                            "[smp-test] FAIL: heap-allocations-per-syscall: {name}: the made pool's slot could not be read"
+                            "[smp-test] FAIL: heap-allocations-per-syscall: {name}: the made pool's id could not be read"
                         );
                         return Some(false);
                     }

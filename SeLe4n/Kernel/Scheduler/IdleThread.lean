@@ -177,7 +177,7 @@ def capTargetsReservedKernelObject (cap : SeLe4n.Model.Capability) : Bool :=
   | .serviceRegistry _ => false
   | .irqHandler _ => false
   | .asidControl _ => false
-  | .asidPool _ => false
+  | .asidPool p => isReservedKernelObjId p
 
 /-- PR #889 review round 2: on an object capability the predicate is the idle
     test of its target. -/

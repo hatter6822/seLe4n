@@ -819,9 +819,9 @@ namespace LendersFrame
 
 /-- The assign stores one VSpace root over a root and (WS-SX SX53.2 part 8)
 one pool over a pool. -/
-theorem asidPoolAssign {slot : Nat} {rootId : SeLe4n.ObjId} {st st' : SystemState}
+theorem asidPoolAssign {pool : SeLe4n.ObjId} {rootId : SeLe4n.ObjId} {st st' : SystemState}
     (hInv : st.objects.invExt)
-    (h : Architecture.asidPoolAssign slot rootId st = .ok ((), st')) : LendersFrame st st' := by
+    (h : Architecture.asidPoolAssign pool rootId st = .ok ((), st')) : LendersFrame st st' := by
   obtain ⟨hW, hI⟩ := Architecture.asidPoolAssign_addressSpaceOnlyWrite hInv h
   exact of_addressSpaceOnlyWrite hW hI
 

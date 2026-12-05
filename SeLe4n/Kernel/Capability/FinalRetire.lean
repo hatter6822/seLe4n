@@ -456,7 +456,8 @@ which the retire takes out only once the finalisation has left it detached
 /-- **The object the capability in slot `slot` of `cnode` takes with it**, as a
 word (`x + 1`, or `0` for none), read before the slot is emptied: the
 capability names `x` (`Capability.namedObject`: by `.object`, a reply
-capability's reply, a CNode-slot capability's CNode), `x` is retirable, and
+capability's reply, a CNode-slot capability's CNode, an ASID pool capability's
+pool object), `x` is retirable, and
 the capability is final (`SystemState.capIsFinal`). -/
 @[inline] def slotRetireTarget (st : SystemState) (cnode : SeLe4n.ObjId) (slot : SeLe4n.Slot) :
     Nat :=
@@ -471,7 +472,7 @@ the capability is final (`SystemState.capIsFinal`). -/
     | .schedControl _ => 0
     | .irqControl _ => 0
     | .asidControl _ => 0
-    | .asidPool _ => 0
+    | .asidPool p => if retirableKind st p && st.capIsFinal cnode slot then p.val + 1 else 0
     | .serviceRegistry _ => 0
     | .irqHandler l =>
       if retirableKind st (irqNodeId l) && st.capIsFinal cnode slot then (irqNodeId l).val + 1
@@ -503,7 +504,7 @@ nothing**: the check a delete's fast path asks of the capability it read
   | .schedControl _ => true
   | .irqControl _ => true
   | .asidControl _ => true
-  | .asidPool _ => true
+  | .asidPool p => !(retirableKind st p && st.capIsFinal cnode slot)
   | .serviceRegistry _ => true
   | .irqHandler l => !(retirableKind st (irqNodeId l) && st.capIsFinal cnode slot)
 
@@ -521,7 +522,7 @@ theorem slotRetireTarget_eq_zero_iff {st : SystemState} {cnode : SeLe4n.ObjId}
   | schedControl _ => simp
   | irqControl _ => simp
   | asidControl _ => simp
-  | asidPool _ => simp
+  | asidPool p => cases retirableKind st p <;> cases st.capIsFinal cnode slot <;> simp
   | serviceRegistry _ => simp
   | irqHandler l =>
     cases retirableKind st (irqNodeId l) <;> cases st.capIsFinal cnode slot <;> simp

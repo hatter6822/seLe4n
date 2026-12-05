@@ -303,10 +303,10 @@ labelling its gate checks**: it stores one VSpace root over a root, and binds
 that root's new ASID in the pool its gate read labelled as the root
 (`asidPoolAssignLabelGate_preserves_asidBindingsLabelled`). -/
 theorem QueueLabelsGatedFrame.asidPoolAssignChecked {ctx : LabelingContext} {xc : Nat}
-    {tid : SeLe4n.ThreadId} {slot : Nat} {k : Kernel Unit} {st st' : SystemState}
+    {tid : SeLe4n.ThreadId} {pool : SeLe4n.ObjId} {k : Kernel Unit} {st st' : SystemState}
     (hInv : st.objects.invExt)
-    (hK : k st = asidPoolAssignFromCap tid slot (callerExtraCapAddr? st tid xc 0) st)
-    (h : asidPoolAssignLabelGate ctx xc tid slot k st = .ok ((), st')) :
+    (hK : k st = asidPoolAssignFromCap tid pool (callerExtraCapAddr? st tid xc 0) st)
+    (h : asidPoolAssignLabelGate ctx xc tid pool k st = .ok ((), st')) :
     QueueLabelsGatedFrame ctx st st' := by
   have hk := asidPoolAssignLabelGate_ok h
   rw [hK] at hk
@@ -733,7 +733,7 @@ theorem dispatchCapabilityOnly_queueLabelsFrame
     (executingCore : CoreId) (k : Kernel Unit) (st st' : SystemState)
     (hArm : dispatchCapabilityOnly decoded cap tid executingCore = some k)
     (hNB : ∀ o, decoded.syscallId = .tcbBindNotification → cap.target ≠ .object o)
-    (hNA : ∀ slot, decoded.syscallId = .asidPoolAssign → cap.target ≠ .asidPool slot)
+    (hNA : ∀ pool, decoded.syscallId = .asidPoolAssign → cap.target ≠ .asidPool pool)
     (hInv : st.objects.invExt) (hReady : st.retypeReady) (hStep : k st = .ok ((), st')) :
     QueueLabelsFrame st st' := by
   unfold dispatchCapabilityOnly at hArm
@@ -1212,7 +1212,7 @@ theorem dispatchCapabilityOnly_queueLabelsFrame
     all_goals try cases hStep
   case asidPoolAssign =>
     cases hTgt : cap.target <;> simp only [hTgt] at hStep
-    case asidPool slot => exact absurd hTgt (hNA slot hSy)
+    case asidPool pool => exact absurd hTgt (hNA pool hSy)
     all_goals try cases hStep
 
 end SeLe4n.Kernel

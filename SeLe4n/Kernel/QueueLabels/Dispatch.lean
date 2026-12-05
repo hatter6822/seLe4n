@@ -260,8 +260,8 @@ theorem dispatchWithCapChecked_queueLabelsStage (ctx : LabelingContext)
       unfold dispatchCapabilityOnlyChecked at h
       simp only [hSy, hT] at h
       exact (QueueLabelsGatedFrame.tcbBindNotificationArmChecked hInv h).stage
-    by_cases hAs : decoded.syscallId = .asidPoolAssign ∧ ∃ slot, cap.target = .asidPool slot
-    · obtain ⟨hSy, slot, hT⟩ := hAs
+    by_cases hAs : decoded.syscallId = .asidPoolAssign ∧ ∃ pool, cap.target = .asidPool pool
+    · obtain ⟨hSy, pool, hT⟩ := hAs
       unfold dispatchCapabilityOnlyChecked at h
       simp only [hSy, hT] at h
       refine (QueueLabelsGatedFrame.asidPoolAssignChecked hInv ?_ h).stage

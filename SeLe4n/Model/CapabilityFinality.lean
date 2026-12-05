@@ -53,7 +53,7 @@ line's interrupt node. -/
   | .schedControl _ => false
   | .irqControl _ => false
   | .asidControl _ => false
-  | .asidPool _ => false
+  | .asidPool p => p.val == o
   | .serviceRegistry _ => false
   | .irqHandler l => (irqNodeId l).val == o
 
@@ -73,7 +73,7 @@ theorem Capability.namesObjectWord_iff (c : Capability) (o : SeLe4n.ObjId) :
   | schedControl _ => simp
   | irqControl _ => simp
   | asidControl _ => simp
-  | asidPool _ => simp
+  | asidPool p => cases p; cases o; simp
   | serviceRegistry _ => simp
   | irqHandler l => cases o; simp [irqNodeId, SeLe4n.ObjId.ofNat]
 
@@ -113,7 +113,7 @@ def capIsFinal (st : SystemState) (cnode : SeLe4n.ObjId) (slot : SeLe4n.Slot) : 
     | .schedControl _ => true
     | .irqControl _ => true
     | .asidControl _ => true
-    | .asidPool _ => true
+    | .asidPool p => st.linksMissObject ⟨cnode, slot⟩ p.val
     | .serviceRegistry _ => true
     | .irqHandler l => st.linksMissObject ⟨cnode, slot⟩ (irqNodeId l).val
 
@@ -173,7 +173,7 @@ theorem capIsFinal_eq_true_iff_links (st : SystemState) (r : SlotRef) :
     | schedControl _ => simp
     | irqControl _ => simp
     | asidControl _ => simp
-    | asidPool _ => simp
+    | asidPool p => simpa using linksMissObject_iff st r p
     | serviceRegistry _ => simp
     | irqHandler l => simpa using linksMissObject_iff st r (irqNodeId l)
 

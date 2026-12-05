@@ -558,9 +558,9 @@ theorem pageTableMap_keyFrame (tableId rootId : SeLe4n.ObjId) (vaddr : SeLe4n.VA
 
 /-- WS-SX SX53.2 part 3: **the ASID assign keeps the capability key frame**: it
 stores an address space over the address space it was. -/
-theorem asidPoolAssign_keyFrame (slot : Nat) (rootId : SeLe4n.ObjId) (st st' : SystemState)
+theorem asidPoolAssign_keyFrame (pool : SeLe4n.ObjId) (rootId : SeLe4n.ObjId) (st st' : SystemState)
     (hObjInv : st.objects.invExt)
-    (hStep : Architecture.asidPoolAssign slot rootId st = .ok ((), st')) :
+    (hStep : Architecture.asidPoolAssign pool rootId st = .ok ((), st')) :
     capabilityKeyFrame st st' := by
   obtain ⟨root, a, hC, hS⟩ := Architecture.asidPoolAssign_ok hStep
   have hB : capabilityKeyFrame st (Architecture.withAsidBound st a rootId) := by

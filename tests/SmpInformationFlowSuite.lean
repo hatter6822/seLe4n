@@ -3772,9 +3772,10 @@ private def runCNodeRedactionChecks : IO Unit := do
     (decide (capTargetObservable probeLabeling lowObserver
         (.replyCap ⟨lowEndpoint.toNat⟩) = true ∧
       capTargetObservable probeLabeling lowObserver (.replyCap ⟨highEndpoint.toNat⟩) = false))
-  assertBool "capTargetObservable shows a pool capability's slot to every observer (part 8)"
-    (decide (capTargetObservable probeLabeling lowObserver (.asidPool 0) = true ∧
-      capTargetObservable probeLabeling lowObserver (.asidPool 64) = true))
+  assertBool "capTargetObservable gates .asidPool by the pool object's label (part 9)"
+    (decide (capTargetObservable probeLabeling lowObserver (.asidPool lowEndpoint) = true ∧
+      capTargetObservable probeLabeling lowObserver (.asidPool highEndpoint) = false ∧
+      capTargetObservable probeLabeling highObserver (.asidPool highEndpoint) = true))
   -- WS-SX SX53.2: the ASID pool table's slots, taken at 0 and 64 by pool
   -- objects (part 8), each slot labelled by its pool object.
   let poolState : SystemState := SeLe4n.Testing.BootstrapBuilder.withAsidPoolSlots probeState [0, 64]

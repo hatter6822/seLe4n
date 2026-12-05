@@ -1266,8 +1266,8 @@ theorem withAsidEntry_runQueueStage (st : SystemState) (a : SeLe4n.ASID) (w : Na
 /-- WS-SX SX53.2 part 3: **the ASID assign keeps the run queues in agreement**:
 (part 8) it writes its pool's entry (`withAsidEntry_runQueueStage`), then
 stores an address space over an address space. -/
-theorem asidPoolAssign_runQueueStage {slot : Nat} {rootId : SeLe4n.ObjId}
-    {st st' : SystemState} (h : Architecture.asidPoolAssign slot rootId st = .ok ((), st')) :
+theorem asidPoolAssign_runQueueStage {pool : SeLe4n.ObjId} {rootId : SeLe4n.ObjId}
+    {st st' : SystemState} (h : Architecture.asidPoolAssign pool rootId st = .ok ((), st')) :
     RunQueueStage st st' := by
   obtain ⟨root, a, hC, hS⟩ := Architecture.asidPoolAssign_ok h
   exact (withAsidEntry_runQueueStage st a _).trans

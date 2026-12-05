@@ -271,6 +271,17 @@ def asidPoolSlot : Nat := 53
     would copy (`AsidPoolTable.freshPool`), and the heap gate reads it. -/
 def emptyBootAsidPool : Nat := 1
 
+/-- **WS-SX SX53.2 part 9**: the object id of pool 0, the root task's own
+    ASID's pool, near the top of the trusted label's id range
+    (`SeLe4n.Platform.confinedBootAsidPoolId`); the capability in
+    `asidPoolSlot` names it. -/
+def bootAsidPoolId : SeLe4n.ObjId := SeLe4n.Platform.confinedBootAsidPoolId lowerWitnessIndex 2
+
+/-- **WS-SX SX53.2 part 9**: the object id of `emptyBootAsidPool`'s pool, beside
+    pool 0's; the capability in `emptyAsidPoolSlot` names it. -/
+def emptyBootAsidPoolId : SeLe4n.ObjId :=
+  SeLe4n.Platform.confinedBootAsidPoolId lowerWitnessIndex 3
+
 /-- **WS-SX SX53.2 part 8: the exerciser's boot ASID pool objects**,
     `(slot, id)`: each label's first pool, which binds that label's boot
     address space's ASID, and `emptyBootAsidPool`, which binds none; pools 0 and
@@ -280,8 +291,8 @@ def emptyBootAsidPool : Nat := 1
     (`SeLe4n.Platform.confinedBootAsidPoolId`), so each carries the label of the
     address spaces it binds (`bootRootsAsidLabelled`). -/
 def bootAsidPools : List (Nat × SeLe4n.ObjId) :=
-  [(0, SeLe4n.Platform.confinedBootAsidPoolId lowerWitnessIndex 2),
-   (emptyBootAsidPool, SeLe4n.Platform.confinedBootAsidPoolId lowerWitnessIndex 3),
+  [(0, bootAsidPoolId),
+   (emptyBootAsidPool, emptyBootAsidPoolId),
    (SeLe4n.Platform.confinedUpperAsidPool,
     SeLe4n.Platform.confinedBootAsidPoolId upperDomainBase 0)]
 
@@ -372,8 +383,8 @@ def rootTaskCNodeSlots (count : Nat) : List (SeLe4n.Slot × Capability) :=
   , (SeLe4n.Slot.ofNat 0, rpi5InitialCap schedContextId [.read, .write])
   , (SeLe4n.Slot.ofNat irqControlSlot, Capability.irqControl)
   , (SeLe4n.Slot.ofNat serviceRegistrySlot, Capability.serviceRegistry)
-  , (SeLe4n.Slot.ofNat asidPoolSlot, Capability.asidPoolOf 0)
-  , (SeLe4n.Slot.ofNat emptyAsidPoolSlot, Capability.asidPoolOf emptyBootAsidPool)
+  , (SeLe4n.Slot.ofNat asidPoolSlot, Capability.asidPoolOf bootAsidPoolId)
+  , (SeLe4n.Slot.ofNat emptyAsidPoolSlot, Capability.asidPoolOf emptyBootAsidPoolId)
   , (SeLe4n.Slot.ofNat asidControlSlot, Capability.asidControl)
   , (SeLe4n.Slot.ofNat poolUntypedSlot,
       rpi5InitialCap poolUntypedId [.read, .write, .retype])

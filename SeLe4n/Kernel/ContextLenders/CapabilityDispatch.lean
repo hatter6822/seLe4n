@@ -534,7 +534,7 @@ theorem dispatchCapabilityOnly_lendersStep (ctx : LabelingContext)
     all_goals try cases hStep
   case asidPoolAssign =>
     cases hTgt : cap.target <;> simp only [hTgt] at hStep
-    case asidPool slot =>
+    case asidPool pool =>
       obtain ⟨_, _, _, _, _, hA⟩ := asidPoolAssignFromCap_ok hStep
       exact LendersStep.of_frame <| LendersFrame.asidPoolAssign hInv hA
     all_goals try cases hStep

@@ -1591,11 +1591,11 @@ theorem insertIrqHandlerCap_eq_insert (node : CNode) (slot : SeLe4n.Slot) (line 
     | h a => exact insertCellWith_eq _ _ _ _ _ _ _ h a
   · next h => unfold insert unchanged; simp only [h, dite_false]
 
-/-- WS-SX SX53.2 part 8: `insert` of the capability to pool-table slot `pool`'s
-pool with `rights` alone (the capability a MakePool's carve hands back), written
+/-- WS-SX SX53.2 part 8, part 9: `insert` of the capability to ASID pool object
+`pool` with `rights` alone (the capability a MakePool's carve hands back), written
 over the slot's own record and its target (`Capability.overwriteAsidPool`), so
 neither is allocated when the slot kept one. -/
-@[inline] def insertAsidPoolCap (node : CNode) (slot : SeLe4n.Slot) (pool : Nat)
+@[inline] def insertAsidPoolCap (node : CNode) (slot : SeLe4n.Slot) (pool : SeLe4n.ObjId)
     (rights : AccessRightSet) : CNode :=
   if h : slot.toNat < node.cells.size then
     Quot.lift (fun a => node.insertCellWith slot
@@ -1606,7 +1606,7 @@ neither is allocated when the slot kept one. -/
       (fun a b _ => by dsimp only; rw [insertCellWith_eq, insertCellWith_eq]) node.spare
   else node.unchanged
 
-theorem insertAsidPoolCap_eq_insert (node : CNode) (slot : SeLe4n.Slot) (pool : Nat)
+theorem insertAsidPoolCap_eq_insert (node : CNode) (slot : SeLe4n.Slot) (pool : SeLe4n.ObjId)
     (rights : AccessRightSet) :
     node.insertAsidPoolCap slot pool rights =
       node.insert slot

@@ -785,7 +785,7 @@ theorem dispatchCapabilityOnly_recordsStage
     all_goals try cases hStep
   case asidPoolAssign =>
     cases hTgt : cap.target <;> simp only [hTgt] at hStep
-    case asidPool slot =>
+    case asidPool pool =>
       obtain ⟨_, _, _, _, _, hA⟩ := asidPoolAssignFromCap_ok hStep
       exact RecordsStage.asidPoolAssign hA
     all_goals try cases hStep

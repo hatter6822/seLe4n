@@ -1651,9 +1651,9 @@ theorem irqHandlerSetNotification_savedRegsKeptOffCore {e ec : CoreId} {line : N
 
 /-- WS-SX SX53.2 part 3: **`seL4_ARM_ASIDPool_Assign` keeps every saved
 context**: it rewrites one VSpace root, never a thread. -/
-theorem asidPoolAssignFromCap_savedRegsKept {tid : SeLe4n.ThreadId} {slot : Nat}
+theorem asidPoolAssignFromCap_savedRegsKept {tid : SeLe4n.ThreadId} {pool : SeLe4n.ObjId}
     {root? : Option SeLe4n.CPtr} {st st' : SystemState} (hInv : st.objects.invExt)
-    (h : asidPoolAssignFromCap tid slot root? st = .ok ((), st')) : savedRegsKept st st' := by
+    (h : asidPoolAssignFromCap tid pool root? st = .ok ((), st')) : savedRegsKept st st' := by
   obtain ⟨_, _, _, _, _, hA⟩ := asidPoolAssignFromCap_ok h
   exact savedRegsKept.of_addressSpaceOnlyWrite
     (Architecture.asidPoolAssign_addressSpaceOnlyWrite hInv hA).1
