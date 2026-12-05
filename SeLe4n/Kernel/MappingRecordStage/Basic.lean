@@ -40,17 +40,6 @@ macro "ghosts_kept_given_pools" : tactic => `(tactic| (intro hP; first
   | (refine ⟨?_, ?_, ?_, ?_, ?_, ?_, hP⟩ <;> ghost_field_kept)
   | (subst_vars; refine ⟨?_, ?_, ?_, ?_, ?_, ?_, hP⟩ <;> ghost_field_kept)))
 
-/-- WS-SX SX53.2 part 8: **the scheduler-link agreement keeps every ASID pool
-object** — the steps it relates rewrite threads and contexts alone. -/
-theorem objectsAgreeOffSchedulerLinks.asidPoolAt? {st st' : SystemState}
-    (h : objectsAgreeOffSchedulerLinks st' st) (x : SeLe4n.ObjId) :
-    st'.asidPoolAt? x = st.asidPoolAt? x := by
-  unfold SystemState.asidPoolAt?
-  rcases h.pointwise x with e | ⟨_, _, h1, h2, -⟩ | ⟨_, _, h1, h2, -⟩
-  · rw [e]
-  · rw [h1, h2]
-  · rw [h1, h2]
-
 /-- **A step that keeps the live mappings recorded**: from a state whose object
 store keeps its table invariant, it reaches one that keeps it too, the mappings
 stay recorded, and the bookkeeping stays in agreement with the objects. -/

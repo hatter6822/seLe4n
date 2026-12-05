@@ -118,9 +118,6 @@ theorem poolAt?_withPools (pools : List (Nat × SeLe4n.ObjId)) (k : Nat) :
     cases pools.lookup k <;> simp
   · rw [dif_neg h, if_neg h]; rfl
 
-@[simp] theorem poolAt?_empty (k : Nat) : empty.poolAt? k = none := by
-  unfold empty; rw [poolAt?_withPools]; split <;> rfl
-
 /-- **Put the pool object `oid` in slot `k`**, in place (seL4's
 `armKSASIDTable[i] = pool`): the slot's word written (`Array.setIfInBounds`,
 which writes a uniquely held table in place).  A slot past the table is left as

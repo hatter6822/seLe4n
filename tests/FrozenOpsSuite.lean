@@ -482,7 +482,8 @@ private def fo009_vspaceLookup : IO Unit := do
   let vsr : FrozenVSpaceRoot := { asid := ⟨1⟩, mappings := freezeMap mappingsRt }
   -- WS-SX SX53.2 part 8: ASID 1's binding lives in the pool object slot 0 names.
   let pool : AsidPool :=
-    { slot := 0, entries := (AsidPoolTable.freshPool asidPoolSize).write ⟨1⟩ (asidEntryWord ⟨20⟩) }
+    { slot := 0,
+      entries := AsidPoolEntries.write (AsidPoolTable.freshPool asidPoolSize) ⟨1⟩ (asidEntryWord ⟨20⟩) }
   let fst := { mkFrozenState [(⟨20⟩, .vspaceRoot vsr), (⟨21⟩, .asidPool pool)] with
     asidPools := AsidPoolTable.withPools [(0, ⟨21⟩)] }
   match frozenVspaceLookup ⟨1⟩ (SeLe4n.VAddr.ofNat 0x1000) fst with

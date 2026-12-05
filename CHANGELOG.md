@@ -66,7 +66,7 @@ from the pool object.
 | Theorem | Old statement | New statement |
 |---|---|---|
 | `SystemState.onlyObjectsSchedulerDiffer` | An equation of states | A structure: the equation (`eq`) and the pool objects kept (`asidPoolObjects`) |
-| `enqueueRunnableOnCore_onlyObjectsSchedulerDiffer`, `onlyObjectsSchedulerDiffer.of_runLinks` | No premise | Premise `objects.invExt` |
+| `enqueueRunnableOnCore_onlyObjectsSchedulerDiffer` | No premise | Premise `objects.invExt` |
 | `storeObject_asidLookup` | No premise | Premises `objects.invExt`, no pool at the key, and no pool stored |
 | `teardownWellFormed_of_roots_eq`, `rootAsidLive_congr`, `asidShape_of_rootsKept` | Premise: the table kept | Premise: the lookup kept |
 | `asidLookup_congr` | Premise: the table kept | Premise: the pool view kept |
@@ -86,7 +86,6 @@ from the pool object.
 | `liveMappingsRecorded_of_epochlessRootStore` | Every other key kept | Every other key kept, or a pool rewritten as a pool |
 | `teardownWellFormed_of_rootViews` | Premises: roots and lookup | Plus every pool object kept |
 | `RecordView`, `recordViewOf`, `recordCoreViewOf` | No pool summand | A pool's record view is the pool |
-| `releasedAsid_congr` | Premise: the table kept | Premise: the lookup kept |
 | `retireCarvedObject` (specification) | Unbinds the released ASID in the table | Clears the released entry in its pool object before the erase; `withAsidUnbound` removed, `withAsidReleased` records the invalidation only |
 | `retireCarvedObject_frame`, `retireCarvedObject_objects_ne`, `finalRetireWrite` | Per key: kept, erased, or an untyped step | Plus `releasedPoolWrite`: the released root's pool, rewritten to one that binds within it |
 | `finalRetireWrite.objects_of_excluded`, `retireFinalObject_objects_of_excluded` | No pool premise | Premise: the predicate excludes the released pool |
@@ -108,6 +107,7 @@ from the pool object.
 | `bootFromPlatformCheckedStartedFor_asidsPooled`, `bootFromPlatformCheckedStartedFor_asidBindingsLabelled` | Over the configuration's pool list | Over the configuration's pool objects |
 | `storeIdleThread_preserves_asidBindingsConsistent` | One store | `foldl_storeIdleThread_preserves_asidBindingsConsistent`, premise: the idle ids fresh |
 | `createBootObject_preserves_asidBindingsConsistent`, `createBootObject_taken`, `foldObjects_*`, `bootFromPlatform_asidLookup_configured`, `kernelRecordsSound_withAsidPoolMade`, `asidControlMakePool_keyFrame`, `replyViews_of_vspaceRootOnlyWrite`, `SystemState.asidLookup_of_pools_unbind` | — | Removed: their subject (the table's bindings, or a write that changed only the table) no longer exists |
+| `releasedAsid_congr`, `onlyObjectsSchedulerDiffer.of_runLinks`, `asidBindingsConsistent_with_globalVSpaceRoot`, `CarveRequest.rightsW_eq`, `AsidPoolTable.poolAt?_empty`, `withAsidPoolMade_eq`, `asidControlMakePool_poolMade`, the `lifecycle` / `objectIndex` / `objectIndexSet` / `idPools` / `asidPools` / capacity frame lemmas of `removeRunnable`, `removeRunnableOnCore`, `ensureRunnable`, `settleReturnedContext`, `migrateSchedContextReplenishment`, `linkReplyWaiter`, `unlinkReplyWaiter`, `unlinkReplyWaiterOpt` and `removeFromNotificationWaitQueue` that no proof reads any more | — | Removed: the frames that read them (`onlyObjectsSchedulerDiffer`, `releaseOnlyWrite`, `ghostsKept`) carry the pool objects, and no root reaches them |
 | `PlatformConfig.bootAsidPools`, `bootAsidPoolLabels`, `bootAsidPoolLabelsAgree`, `bootEntryAsidPools`, `asidUpperSlotBase` | — | Removed: the boot pools are configured objects |
 | `bootSafeObjectCheck` | Refuses a pool | Admits a pool (`bootPoolsBound` checks it) |
 | `carveRequestOf?` | — | Refuses `.asidPool` (`invalidTypeTag`) |

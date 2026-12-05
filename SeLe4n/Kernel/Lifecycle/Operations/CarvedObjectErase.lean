@@ -76,18 +76,6 @@ theorem releasedAsid_of_lookup {st : SystemState} {id : SeLe4n.ObjId} {root : VS
     (h : st.asidLookup root.asid = some id) : releasedAsid st id root = root.asid :=
   releasedAsid_of_holds (SystemState.asidHolds_of_asidLookup h)
 
-/-- Two states with one ASID binding map release alike. -/
-theorem releasedAsid_congr {st st' : SystemState} (h : st'.asidLookup = st.asidLookup)
-    (id : SeLe4n.ObjId) (root : VSpaceRoot) : releasedAsid st' id root = releasedAsid st id root := by
-  unfold releasedAsid
-  have hE : ∀ s : SystemState, s.asidHolds root.asid id = decide (s.asidLookup root.asid = some id) :=
-    fun s => by
-      cases hH : s.asidHolds root.asid id
-      · symm; rw [decide_eq_false_iff_not]; intro hL
-        rw [SystemState.asidHolds_of_asidLookup hL] at hH; cases hH
-      · symm; rw [decide_eq_true_iff]; exact SystemState.asidLookup_of_asidHolds hH
-  rw [hE st', hE st, h]
-
 /-- **Erase a carved object — a frame, an untyped, a VSpace root or a page table
 — from the object store**, with its index row, its index-set entry and its
 object-type metadata.  A no-op at a key holding anything else, so no other kind

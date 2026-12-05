@@ -322,12 +322,6 @@ theorem CarveRequest.sizeW_eq :
   | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 => rfl
   | _ + 11 => rfl
 
-theorem CarveRequest.rightsW_eq :
-    CarveRequest.rightsW k = (CarveRequest.ofWords k n dom core).rights := by
-  match k with
-  | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 => rfl
-  | _ + 11 => rfl
-
 theorem CarveRequest.objectW_eq (untypedId childId : SeLe4n.ObjId) (ut : UntypedObject)
     (idx : Nat) :
     CarveRequest.objectW untypedId childId ut idx k n dom core =

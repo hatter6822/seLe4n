@@ -304,10 +304,6 @@ theorem asidControlMakePoolChecks_ok {parent : CSpaceAddr} {rootCap? : Option Ca
 @[simp] theorem withAsidPoolMade_asidPools (st : SystemState) (k : Nat) (oid : SeLe4n.ObjId) :
     (withAsidPoolMade st k oid).asidPools = st.asidPools.makePool k oid := rfl
 
-/-- `withAsidPoolMade` writes nothing but the pool table. -/
-theorem withAsidPoolMade_eq (st : SystemState) (k : Nat) (oid : SeLe4n.ObjId) :
-    withAsidPoolMade st k oid = { st with asidPools := st.asidPools.makePool k oid } := rfl
-
 /-- **A successful MakePool, step by step**: the checks' facts, an admitted
 window of one pool (`untypedRetypeWindowRefusal`), whose result is the pool's
 carve (`untypedRetypeWindowResult`), and the table write naming the pool
@@ -444,22 +440,6 @@ theorem asidPoolWindow_poolMade {parent dst : CSpaceAddr} {k : Nat} {st : System
       | none => intro _; rfl
       | some x => cases x <;> first | (intro _; rfl) | (intro h; cases h)
     · rw [if_neg hoU]
-
-/-- **What a successful MakePool does to the pools**, on a store `retypeReady`
-holds of: its window (`asidPoolWindow_poolMade`) then the table write naming the
-new pool object in slot `k`, which held none. -/
-theorem asidControlMakePool_poolMade {parent : CSpaceAddr}
-    {rootCap? : Option Capability} {index : SeLe4n.CPtr} {depth : Nat} {st st' : SystemState}
-    (hReady : st.retypeReady)
-    (h : asidControlMakePool parent rootCap? index depth st = .ok ((), st')) :
-    ∃ (k : Nat) (oid : SeLe4n.ObjId), st.asidPools.poolAt? k = none ∧
-      st'.asidPools = st.asidPools.makePool k oid ∧ st.objects[oid]? = none ∧
-      st'.asidPoolAt? oid = some { slot := k, entries := AsidPoolTable.freshPool asidPoolSize } ∧
-      ∀ o, o ≠ oid → st'.asidPoolAt? o = st.asidPoolAt? o := by
-  obtain ⟨-, -, -, dst, k, -, -, -, -, -, -, -, -, -, -, hFree, hW, rfl⟩ :=
-    asidControlMakePool_ok_decompose h
-  obtain ⟨hT, hFresh, hMade, hO⟩ := asidPoolWindow_poolMade hReady hW
-  exact ⟨k, _, hFree, by rw [withAsidPoolMade_asidPools, hT], hFresh, hMade, hO⟩
 
 -- ============================================================================
 -- The compiled MakePool: the checks as one word, the writes in place
