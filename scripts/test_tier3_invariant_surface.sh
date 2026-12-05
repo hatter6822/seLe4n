@@ -6970,7 +6970,7 @@ run_check "INVARIANT" rg -n '^theorem shootdownRound_quiescent($|[ ({:\[\]])' Se
 run_check "INVARIANT" rg -n '^theorem shootdownRound_tlb_no_matching_entry($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/TlbShootdownProtocol.lean
 run_check "INVARIANT" rg -n '^theorem tlbShootdown_outer_correct($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/TlbShootdownProtocol.lean
 run_check "INVARIANT" rg -n '^def vspaceUnmapPageWithShootdown($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/TlbShootdownProtocol.lean
-run_check "INVARIANT" rg -n '^def asidAllocateWithShootdown($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/TlbShootdownProtocol.lean
+run_negative_check "INVARIANT" rg -n '^def asidAllocateWithShootdown($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/TlbShootdownProtocol.lean
 run_check "INVARIANT" rg -n 'vspaceUnmapPageWithShootdown' SeLe4n/Kernel/API.lean
 run_check "INVARIANT" rg -n 'vspaceMapPageCheckedWithShootdownFromState' SeLe4n/Kernel/API.lean
 run_check "INVARIANT" rg -n '^theorem shootdownAck_release_acquire($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/TlbShootdownWait.lean

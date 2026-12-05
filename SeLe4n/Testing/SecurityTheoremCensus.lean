@@ -555,17 +555,12 @@ def authorityTheorems : List Name := [
 
 /-- Address-space isolation: ASID reuse flushes, distinct ASIDs never share a translation, flushes restore TLB consistency, and a mapping is W^X. -/
 def addressSpaceTheorems : List Name := [
-  ``SeLe4n.Kernel.Architecture.AsidPool.allocate_reuse_requires_flush,
-  ``SeLe4n.Kernel.Architecture.AsidPool.allocate_rollover_requires_flush,
   ``SeLe4n.Kernel.Architecture.VSpaceRoot_mapPage_wxCompliant,
   ``SeLe4n.Kernel.Architecture.adapterFlushTlbByAsidHw_preserves_tlbConsistent,
   ``SeLe4n.Kernel.Architecture.adapterFlushTlbByAsid_preserves_tlbConsistent,
   ``SeLe4n.Kernel.Architecture.adapterFlushTlbHw_preserves_tlbConsistent,
   ``SeLe4n.Kernel.Architecture.adapterFlushTlbHw_safe,
   ``SeLe4n.Kernel.Architecture.adapterFlushTlb_restores_tlbConsistent,
-  ``SeLe4n.Kernel.Architecture.asidPoolUnique_allocate_fresh,
-  ``SeLe4n.Kernel.Architecture.asidPoolUnique_free,
-  ``SeLe4n.Kernel.Architecture.asidPoolUnique_preserved_by_allocate,
   ``SeLe4n.Kernel.Architecture.cross_asid_tlb_isolation,
   ``SeLe4n.Kernel.Architecture.pageTableUpdate_full_coherency_default,
   ``SeLe4n.Model.PagePermissions.readOnly_wxCompliant,

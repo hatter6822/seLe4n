@@ -1205,25 +1205,18 @@ structure LifecycleMetadata where
     `tlbConsistent` invariant (in `TlbModel.lean`) enforces that all cached
     entries match the current page tables.
 
-    AK7-J (F-M11 / MEDIUM): `asidGeneration` mirrors
-    `AsidManager.AsidPool.generation` (AK3-D), allowing stale entries to be
-    detected after an ASID is freed and re-allocated. When an ASID is
-    re-used, `AsidPool.generation` increments; the kernel rejects TLB
-    entries whose `asidGeneration` predates the current pool generation
-    rather than trusting stale hits. Default `0` preserves backward
-    compatibility; substantive ASID-generation bookkeeping is performed
-    by `AsidManager` / `adapterFlushTlbByAsid`. -/
+    AK7-J (F-M11 / MEDIUM): `asidGeneration` is a per-entry tag.  A walked
+    entry carries generation `0`; a core's spare cells carry their own index,
+    so no two cells are one constant (`TlbEntry.spareCell`).  A released
+    ASID's entries are retired by invalidation (`adapterFlushTlbByAsid` and
+    the `.aside1` round), not by comparing generations. -/
 structure TlbEntry where
   asid : SeLe4n.ASID
   vaddr : SeLe4n.VAddr
   paddr : SeLe4n.PAddr
   perms : PagePermissions
-  /-- AK7-J (F-M11): Generation counter shadowing `AsidPool.generation` at
-      the time of TLB entry installation. Stale entries can be detected
-      by comparing `asidGeneration` against the current pool generation
-      — mismatches indicate the ASID was freed and reused after the entry
-      was cached. Default `0` preserves backward compatibility with
-      legacy TLB fixtures that predate AK7-J. -/
+  /-- AK7-J (F-M11): the entry's generation tag: `0` for an entry a walk
+      caches, a spare cell's index for a spare cell. -/
   asidGeneration : Nat := 0
   deriving Repr, DecidableEq, BEq
 

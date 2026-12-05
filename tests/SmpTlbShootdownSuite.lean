@@ -299,9 +299,6 @@ open SeLe4n.Kernel.Concurrency
 #check @vspaceMapPageCheckedWithShootdownFromState
 #check @tlbFlushByASIDWithShootdown
 #check @tlbFlushByPageWithShootdown
-#check @asidAllocateWithShootdown
-#check @asidAllocateWithShootdown_requiresFlush
-#check @asidAllocateWithShootdown_fresh_inert
 
 -- SM7.B.4 — release-acquire synchronization (vs the SM2.A model):
 #check @AtomicLocation.shootdownAckOf
@@ -377,7 +374,6 @@ open SeLe4n.Kernel.Concurrency
 #check @vspaceMapPageCheckedWithShootdownFromState_preserves_pendingBounded
 #check @tlbFlushByASIDWithShootdown_preserves_pendingBounded
 #check @tlbFlushByPageWithShootdown_preserves_pendingBounded
-#check @asidAllocateWithShootdown_preserves_pendingBounded
 #check @SeLe4n.Model.storeObject_tlbShootdown_eq
 #check @SeLe4n.Model.default_tlbShootdown_pendingBounded
 #check @vspaceUnmapPageWithFlush_tlbShootdown_eq
@@ -1518,25 +1514,6 @@ private def runCallerWrapperChecks : IO Unit := do
         vspaceScenarioState with
       | .error e => e == SeLe4n.Model.KernelError.asidNotBound
       | .ok _ => false)
-  -- ASID allocate (SM7.B.10): fresh allocation is inert; reuse rounds
-  assertBool "a fresh ASID allocation posts no round"
-    (match asidAllocateWithShootdown core0 AsidPool.initial
-        vspaceScenarioState with
-      | .ok (result, st') =>
-          !result.requiresFlush &&
-            allCores.all (fun c => st'.tlbShootdown.pendingOnCore c == [])
-      | .error _ => false)
-  let reusePool : AsidPool :=
-    { AsidPool.initial with freeList := [⟨5⟩], activeCount := 0 }
-  assertBool "a reused ASID allocation posts the .aside1 round"
-    (match asidAllocateWithShootdown core2 reusePool
-        vspaceScenarioState with
-      | .ok (result, st') =>
-          result.requiresFlush &&
-            [core0, core1, core3].all (fun c =>
-              queueHasOp (st'.tlbShootdown.pendingOnCore c)
-                (encodeAsidInvalidation ⟨5⟩) core2)
-      | .error _ => false)
   -- capacity overflow: 17 rounds without a runtime catch-up coalesce
   let overflow := (List.range 17).foldl
     (fun s i => tlbShootdownBroadcastCoalescing s core0

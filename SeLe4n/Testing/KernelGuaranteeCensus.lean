@@ -2108,12 +2108,6 @@ def concurrencyGuarantees : List Name := [
 
 /-- Architecture: register decode, exceptions, interrupts, VSpace and TLB. -/
 def architectureGuarantees : List Name := [
-  ``SeLe4n.Kernel.Architecture.AsidPool.allocate_asid_valid,
-  ``SeLe4n.Kernel.Architecture.AsidPool.allocate_fresh_no_flush,
-  ``SeLe4n.Kernel.Architecture.AsidPool.allocate_result_fresh,
-  ``SeLe4n.Kernel.Architecture.AsidPool.free_preserves_wellFormed,
-  ``SeLe4n.Kernel.Architecture.AsidPool.wellFormed_active_valid,
-  ``SeLe4n.Kernel.Architecture.AsidPool.wellFormed_free_valid,
   ``SeLe4n.Kernel.Architecture.BarrierKind.leaves_sequenced_assoc,
   ``SeLe4n.Kernel.Architecture.BarrierKind.leaves_sequenced_none_left,
   ``SeLe4n.Kernel.Architecture.BarrierKind.leaves_sequenced_none_right,
@@ -2260,7 +2254,6 @@ def architectureGuarantees : List Name := [
   ``SeLe4n.Kernel.Architecture.adapterWriteRegister_error_unsupportedBinding_preserves_proofLayerInvariantBundle,
   ``SeLe4n.Kernel.Architecture.adapterWriteRegister_ok_preserves_proofLayerInvariantBundle,
   ``SeLe4n.Kernel.Architecture.archAssumptionConsumer_covers_inventory,
-  ``SeLe4n.Kernel.Architecture.asidAllocateWithShootdown_preserves_ackBounded,
   ``SeLe4n.Kernel.Architecture.beginShootdownRoundFor_preserves_ackBounded,
   ``SeLe4n.Kernel.Architecture.beginShootdownRound_preserves_ackBounded,
   ``SeLe4n.Kernel.Architecture.checkedMapWrappers_reject_unaligned,

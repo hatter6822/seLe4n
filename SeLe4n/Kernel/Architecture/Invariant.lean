@@ -51,7 +51,7 @@ the composed invariant bundle over genuinely changed state.
 **AI6-C (M-18) — Cross-module composition gap**: Per-subsystem invariant
 preservation is proven independently: TLB consistency (`tlbConsistent`),
 cache coherency (`CacheModel.lean`), page table well-formedness
-(`VSpaceInvariant.lean`), and ASID uniqueness (`AsidManager.lean`). The
+(`VSpaceInvariant.lean`), and ASID uniqueness (`asidBindingsConsistent`, `VSpaceInvariant.lean`). The
 relational composition theorem — proving that TLB + cache + page table
 maintain *simultaneous* coherency through compound operations (e.g., a page
 table update followed by TLB flush followed by I-cache invalidation) — is

@@ -991,7 +991,6 @@ def nonExecutedTransitionsPlain : List Name :=
   , `SeLe4n.Kernel.Architecture.adapterReadMemory
   , `SeLe4n.Kernel.Architecture.adapterWriteRegister
   , `SeLe4n.Kernel.Architecture.advanceTimerState
-  , `SeLe4n.Kernel.Architecture.asidAllocateWithShootdown
   , `SeLe4n.Kernel.Architecture.contextSwitchState
   , `SeLe4n.Kernel.Architecture.dispatchException
   , `SeLe4n.Kernel.Architecture.dispatchSynchronousException

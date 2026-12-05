@@ -422,8 +422,6 @@
   "SeLe4n.Kernel.Architecture.instReprAdapterErrorKind.repr",
   "SeLe4n.Kernel.Architecture.instReprArchAssumption",
   "SeLe4n.Kernel.Architecture.instReprArchAssumption.repr",
-  "SeLe4n.Kernel.Architecture.instReprAsidAllocResult",
-  "SeLe4n.Kernel.Architecture.instReprAsidAllocResult.repr",
   "SeLe4n.Kernel.Architecture.instReprAsidPool",
   "SeLe4n.Kernel.Architecture.instReprAsidPool.repr",
   "SeLe4n.Kernel.Architecture.instReprBarrierKind",
@@ -2674,18 +2672,6 @@
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
   {
-   "constant": "SeLe4n.Kernel.Architecture.AsidPool.allocate",
-   "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
-  },
-  {
-   "constant": "SeLe4n.Kernel.Architecture.AsidPool.free",
-   "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
-  },
-  {
-   "constant": "SeLe4n.Kernel.Architecture.AsidPool.initial",
-   "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
-  },
-  {
    "constant": "SeLe4n.Kernel.Architecture.BarrierKind.armv8PageTableUpdateSequence",
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
@@ -2979,10 +2965,6 @@
   },
   {
    "constant": "SeLe4n.Kernel.Architecture.armv8DCacheToICacheSequence",
-   "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
-  },
-  {
-   "constant": "SeLe4n.Kernel.Architecture.asidAllocateWithShootdown",
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
   {
