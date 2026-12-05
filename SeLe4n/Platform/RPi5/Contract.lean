@@ -232,6 +232,10 @@ instance rpi5PlatformBinding : SeLe4n.Platform.PlatformBinding RPi5Platform wher
   -- slots first; the boot takes each label's first pool, which holds its boot
   -- address space's ASID, as seL4's boot makes the initial thread's pool.
   bootAsidPools := [0, SeLe4n.Platform.confinedUpperAsidPool]
+  -- WS-SX SX53.2 part 6: each boot pool carries the label of its range's
+  -- first id, which the boot checks against its address spaces.
+  bootAsidPoolLabels :=
+    [(0, rpi5LowerWitnessIndex), (SeLe4n.Platform.confinedUpperAsidPool, rpi5UpperDomainBase)]
   -- WS-SX SX53.1 (D87): each label's memory, cut from the RAM the boot maps
   -- for the variant the account selects (`confinedMemoryPartitions`).
   memoryPartitionsFor := fun board =>
@@ -250,6 +254,7 @@ instance rpi5PlatformBinding : SeLe4n.Platform.PlatformBinding RPi5Platform wher
   -- WS-SX SX53.1 (D87): each id range lies on one side of the boundary.
   labelingConstant := SeLe4n.Platform.confinedObjIdRanges_labelingConstant
     (b := rpi5UpperDomainBase) (fun _ => rfl) (fun _ => rfl) (by decide) (by decide)
+  bootAsidPoolLabelsAgree := by decide
   -- PR #889 review round 5: neither witness is the canonical boot root's id
   -- (`rpi5BootVSpaceRootObjId`, `ObjId.ofNat 1`) — decided by evaluation.
   witnessesOffBootVSpaceRoot := by decide

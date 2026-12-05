@@ -47,6 +47,8 @@ instance qemuVirtExerciserPlatformBinding : PlatformBinding QemuVirtExerciserPla
     labelingConstant := confinedObjIdRanges_labelingConstant
       (b := Exerciser.upperDomainBase) (fun _ => rfl) (fun _ => rfl) (by decide) (by decide)
     bootAsidPools := Exerciser.bootAsidPools
+    bootAsidPoolLabels := Exerciser.bootAsidPoolLabels
+    bootAsidPoolLabelsAgree := by decide
     witnessesOffBootVSpaceRoot := by decide }
 
 /-- The exerciser's labeling partitions at the shipped boundary with the
@@ -71,6 +73,7 @@ def qemuVirtExerciserBoundPlatformConfig : PlatformConfig :=
     memoryPartitions := PlatformBinding.memoryPartitionsFor (platform := QemuVirtExerciserPlatform)
       qemuVirtMachineConfig
     bootAsidPools := PlatformBinding.bootAsidPools (platform := QemuVirtExerciserPlatform)
+    bootAsidPoolLabels := PlatformBinding.bootAsidPoolLabels (platform := QemuVirtExerciserPlatform)
     rootServer := Exerciser.rootServer qemuVirtBootRamExtensions }
 
 -- ============================================================================

@@ -272,6 +272,14 @@ def emptyBootAsidPool : Nat := 1
 def bootAsidPools : List Nat :=
   [0, emptyBootAsidPool, SeLe4n.Platform.confinedUpperAsidPool]
 
+/-- **WS-SX SX53.2 part 6: the label each boot pool carries**: pools 0 and
+    `emptyBootAsidPool` the trusted label's (its first id), the upper pool the
+    untrusted label's, which the boot checks against its address spaces
+    (`bootRootsAsidLabelled`). -/
+def bootAsidPoolLabels : List (Nat × Nat) :=
+  [(0, lowerWitnessIndex), (emptyBootAsidPool, lowerWitnessIndex),
+   (SeLe4n.Platform.confinedUpperAsidPool, upperDomainBase)]
+
 /-- The root CNode slot of the root task's capability to `emptyBootAsidPool`,
     a retype window's slot no earlier scenario names, deleted with
     `asidPoolSlot`'s before the windows run.

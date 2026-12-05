@@ -113,26 +113,32 @@ theorem bootFromPlatformCheckedStartedFor_asidLookup_configured
     a oid hL
 
 /-- WS-SX SX53.2 part 4: **the started boot's bindings carry their roots'
-labels** (`asidBindingsLabelled`) when every address space the configuration
-installs has its ASID in a pool slot labelled as the address space itself, as
-l4v's `pasASIDAbs` agrees with `pasObjectAbs` at the initial state.  Every
-binding is a configured address space's
-(`bootFromPlatformCheckedStartedFor_asidLookup_configured`), so the premise
-covers it.  Which pool each boot address space takes is the binding's choice
-(`PlatformBinding.bootAsidPools`, and its labelling's `asidPoolLabelOf`), so
-the agreement is the binding's obligation, as the labelling's own is. -/
+labels** (`asidBindingsLabelled`) under a deployment labelling constant on the
+configuration's id ranges whose boot pools carry their paired ids' labels (a
+binding's `labelingConstant` and `bootAsidPoolLabelsAgree`).  Every binding is
+a configured address space's
+(`bootFromPlatformCheckedStartedFor_asidLookup_configured`), and the twentieth
+well-formedness conjunct (`bootRootsAsidLabelled`) pairs its ASID's pool with
+an id of its own id range, so the pool's label is the address space's. -/
 theorem bootFromPlatformCheckedStartedFor_asidBindingsLabelled
     (cores : List SeLe4n.Kernel.Concurrency.CoreId) (config : PlatformConfig)
     (ist : IntermediateState) (h : bootFromPlatformCheckedStartedFor cores config = .ok ist)
     {d : DeploymentLabeling}
-    (hR : ∀ e ∈ config.initialObjects, ∀ r : VSpaceRoot, e.obj = .vspaceRoot r →
-      d.asidPoolLabelOf r.asid.poolSlot = d.entityLabelOf e.id.val) :
+    (hL : labelingConstantOnRanges d config.objIdRanges)
+    (hA : ∀ p ∈ config.bootAsidPoolLabels, d.asidPoolLabelOf p.1 = d.entityLabelOf p.2)
+    (hNe : config.bootAsidPoolLabels ≠ []) :
     asidBindingsLabelled (deploymentLabelingContext d) ist.state := by
   intro a oid hB
   obtain ⟨e, he, hId, r, hr, hRA⟩ :=
     bootFromPlatformCheckedStartedFor_asidLookup_configured cores config ist h a oid hB
   subst hId hRA
-  exact hR e he r hr
+  obtain ⟨base, _, hBase, _, _⟩ := bootFromPlatformCheckedStartedFor_ok cores config ist h
+  have hWf := bootFromPlatformCheckedWithIdleThreadsFor_wellFormed cores config base hBase
+  obtain ⟨p, hp, hk, rg, hrg, h1, h2⟩ :=
+    bootRootsAsidLabelled_sound (config.wellFormed_bootRootsAsidLabelled hWf) hNe he hr
+  simp only [objIdInRange, Bool.and_eq_true, decide_eq_true_eq] at h1 h2
+  show d.asidPoolLabelOf r.asid.poolSlot = d.entityLabelOf e.id.val
+  rw [← hk, hA p hp, (hL rg hrg _ h1.1 h1.2).1, (hL rg hrg _ h2.1 h2.2).1]
 
 /-- **The started boot installs every record the kernel entries carry**
 (`kernelRecordsSound`): the object and ASID tables well formed and the VSpace

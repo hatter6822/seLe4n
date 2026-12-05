@@ -477,6 +477,7 @@ def rpi5BoundPlatformConfigAt (v : BCM2712Config) : PlatformConfig :=
     objIdRanges := PlatformBinding.objIdRanges (platform := RPi5Platform)
     memoryPartitions := confinedMemoryPartitions (untypedExtentsOf (rpi5BootRamExtensions v))
     bootAsidPools := PlatformBinding.bootAsidPools (platform := RPi5Platform)
+    bootAsidPoolLabels := PlatformBinding.bootAsidPoolLabels (platform := RPi5Platform)
     rootServer := rpi5RootServerAt v }
 
 /-- **WS-BP BP4.4**: binding a board account is choosing a variant — the bound

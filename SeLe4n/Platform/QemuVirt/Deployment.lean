@@ -331,6 +331,7 @@ def qemuVirtBoundPlatformConfig : PlatformConfig :=
     memoryPartitions := PlatformBinding.memoryPartitionsFor (platform := QemuVirtPlatform)
       qemuVirtMachineConfig
     bootAsidPools := PlatformBinding.bootAsidPools (platform := QemuVirtPlatform)
+    bootAsidPoolLabels := PlatformBinding.bootAsidPoolLabels (platform := QemuVirtPlatform)
     rootServer := qemuVirtRootServerAt qemuVirtRootServerFrameSlot }
 
 /-- Binding any account yields the one bound configuration. -/

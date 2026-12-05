@@ -34,10 +34,15 @@ confined as seL4 confines it (the owner's ruling, 2026-12-05, superseding D88).
   `asidLabelsAgree`, `asidSlotLabelsAgree`, `confinedAsidSlotRanges` and the
   twentieth well-formedness conjunct `bootAsidSlotsLabelled`, with their
   anchors, pins and suite checks. The pools keep their per-slot labels
-  (`asidPoolLabelOf`) and the assign its label gate (D89). The boot's
-  labels-agree theorem takes, in place of the slot ranges, the binding's
-  agreement that each boot address space's pool slot carries its label, which
-  `tests/Ak9PlatformSuite.lean` checks on every deployment.
+  (`asidPoolLabelOf`) and the assign its label gate (D89). In its place a
+  twentieth conjunct reads the boot's own bindings
+  (`bootRootsAsidLabelled`): the configuration pairs each boot pool with an
+  id whose label it carries (`bootAsidPoolLabels`, proved against the
+  labelling by the binding's `bootAsidPoolLabelsAgree`), and every boot
+  address space's pool must be paired with an id of its own id range. The
+  boot's labels-agree theorem reads that conjunct, as it read the slot
+  ranges; `tests/Ak9PlatformSuite.lean` boots every deployment through it and
+  refuses the untrusted address space's pool labelled as the other label.
 - **The writes** (`asidControlMakePoolPerform`, seL4's
   `performASIDControlInvocation`): the pool capability inserted as the
   untyped slot's derivation child, the untyped's free index set to its
@@ -87,9 +92,15 @@ the owner's ruling:
 | `asidSlotLabelsAgree_nil` | helper | the retired binding field's default |
 | `confinedAsidSlotRanges_labelsAgree` | helper | the retired binding field's proof for the confined deployments |
 
-Restated: `bootFromPlatformCheckedStartedFor_asidBindingsLabelled` (its slot
-range premises replaced by the boot address spaces' pool labels);
-`PlatformConfig.wellFormed` (nineteen conjuncts) and
+Restated (D76): `bootFromPlatformCheckedStartedFor_asidBindingsLabelled`
+keeps its guarantee and its shape: its premises are the boot succeeding and
+the binding's labelling facts, now `labelingConstantOnRanges` and the boot
+pools' paired labels (`bootAsidPoolLabelsAgree`) in place of the slot ranges'
+agreement, and it reads the twentieth conjunct `bootRootsAsidLabelled` in
+place of `bootAsidSlotsLabelled`.
+
+Also restated: `PlatformConfig.wellFormed` (its twentieth conjunct now
+`bootRootsAsidLabelled`) and
 `PlatformConfig.wellFormed_of_withoutExtents`;
 `teardownWellFormed_of_rootViews`, now a corollary of
 `teardownWellFormed_of_rootViews_lookup`; the enforcement-boundary counts

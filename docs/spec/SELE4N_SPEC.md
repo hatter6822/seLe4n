@@ -501,8 +501,11 @@ taken high slot, and ASID 0 is bound to nothing.  Both hold by the storage's
 shape, of every state (`AsidPoolTable.taken_of_lookup`,
 `AsidPoolTable.lookup_invalid`), so no invariant states them.  Every binding
 carries its root's label (`asidBindingsLabelled`, l4v's `pasASIDAbs` agreeing
-with `pasObjectAbs`): the boot establishes it under the binding's agreement
-that each boot address space's pool slot carries the address space's label
+with `pasObjectAbs`): the boot establishes it through its twentieth
+`wellFormed` conjunct, `bootRootsAsidLabelled`, which pairs each boot address
+space's pool with an id of its own id range (the configuration's
+`bootAsidPoolLabels`, whose labels the binding proves,
+`bootAsidPoolLabelsAgree`)
 (`bootFromPlatformCheckedStartedFor_asidBindingsLabelled`), a step that binds
 nothing new keeps it (`asidBindingsLabelled.of_bindings_sub`, `.of_eq`), and
 the assign keeps it through its label gate
@@ -515,7 +518,8 @@ slot `asidUpperSlotBase` = 64, and the untrusted boot roots take ASID 32768,
 the first of pool 64.  The per-label slot ranges that v0.37.106 checked at boot
 (`asidSlotRanges`, `bootAsidSlotsLabelled`) are retired at v0.37.110: the
 ASID-control capability is confined as seL4 confines it (below), so no slot
-quota per label is needed.  Since v0.37.108 a binding is made
+quota per label is needed; the boot's own bindings are checked by
+`bootRootsAsidLabelled` instead.  Since v0.37.108 a binding is made
 only by the assign, under its label gate, so a binding lies in its root's
 label's pool (`asidBindingsLabelled`); since v0.37.109 every kernel entry
 carries that invariant as the queue-labels stage's fourth conjunct.  The

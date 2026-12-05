@@ -178,6 +178,11 @@ instance qemuVirtPlatformBinding : SeLe4n.Platform.PlatformBinding QemuVirtPlatf
   -- slots first; the boot takes each label's first pool, which holds its boot
   -- address space's ASID, as seL4's boot makes the initial thread's pool.
   bootAsidPools := [0, SeLe4n.Platform.confinedUpperAsidPool]
+  -- WS-SX SX53.2 part 6: each boot pool carries the label of its range's
+  -- first id, which the boot checks against its address spaces.
+  bootAsidPoolLabels :=
+    [(0, qemuVirtLowerWitnessIndex),
+     (SeLe4n.Platform.confinedUpperAsidPool, qemuVirtUpperDomainBase)]
   memoryPartitionsFor := fun _ =>
     SeLe4n.Platform.confinedMemoryPartitions
       (SeLe4n.Platform.untypedExtentsOf qemuVirtBootRamExtensions)
@@ -193,6 +198,7 @@ instance qemuVirtPlatformBinding : SeLe4n.Platform.PlatformBinding QemuVirtPlatf
       qemuVirtLowerWitnessIndex_admissible qemuVirtLowerWitnessIndex_below_boundary
   labelingConstant := SeLe4n.Platform.confinedObjIdRanges_labelingConstant
     (b := qemuVirtUpperDomainBase) (fun _ => rfl) (fun _ => rfl) (by decide) (by decide)
+  bootAsidPoolLabelsAgree := by decide
   witnessesOffBootVSpaceRoot := by decide
 
 /-- The binding installs its own machine configuration for every account — a
