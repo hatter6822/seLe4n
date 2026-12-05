@@ -4,10 +4,10 @@
     "name": "hatter6822/seLe4n",
     "url": "https://github.com/hatter6822/seLe4n",
     "head": {
-      "branch": "asid-bindings-p5",
-      "commit_sha": "70880231fe4b8fb469dff33f0dd16601ec66a5fe",
-      "tree_sha": "74491ad1cdd14b1741b347c4f36c7a8ac25ea1ca",
-      "committed_at_utc": "2026-12-04T21:51:16+00:00"
+      "branch": "main",
+      "commit_sha": "62db6f9949fb79cb220597a17c24112a287c5102",
+      "tree_sha": "ef8253aa0d3ef1df50a930c008eb5feb50de8968",
+      "committed_at_utc": "2026-12-04T19:57:00-05:00"
     }
   },
   "source_sync": {
@@ -17,7 +17,7 @@
       "tests/**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "d6b849a6223fef2fe8f5c7fd1715a9f32e2ff1e864f6ee0c52f3beef183935c1"
+    "source_digest": "14c18b41c76052a6dfd4dd0607a6a59fae17d0507a4f91f1f9de51de8920e813"
   },
   "summary": {
     "module_count": 822,
