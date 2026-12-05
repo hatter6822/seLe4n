@@ -141,43 +141,42 @@ theorem irqControlGetFromCap_mappingStage {tid : SeLe4n.ThreadId} {srcAddr : SeL
   obtain ⟨_, _, _, _, _, _, hG⟩ := irqControlGetFromCap_ok tid srcAddr root? args? st st' h
   exact irqControlGet_mappingStage hG
 
-/-- WS-SX SX53.2 part 6: **the MakePool keeps the mappings recorded**: it
-installs a pool capability, which records no mapping, and its derivation edge,
-rewrites the untyped capability's free index, and writes the ASID table, which
-no object holds. -/
+/-- WS-SX SX53.2 part 6: **the MakePool keeps the mappings recorded**: (part 8)
+its carve of the pool object is a retype window's, whose carves keep the
+mappings recorded and whose draw keeps the bookkeeping, as the `.untypedRetype`
+arm's do (`untypedRetypeFromCap_mappingStage`); its table write names a fresh
+pool in a free slot, which binds no ASID (`SystemState.asidLookup_of_freshPoolMade`),
+and touches no object. -/
 theorem asidControlMakePool_mappingStage {parent : CSpaceAddr}
     {rootCap? : Option Capability} {index : SeLe4n.CPtr} {depth : Nat} {st st' : SystemState}
+    (hReady : st.retypeReady)
     (h : Architecture.asidControlMakePool parent rootCap? index depth st = .ok ((), st')) :
     MappingStage st st' := by
-  obtain ⟨-, -, -, dst, k, st1, -, -, -, -, -, -, -, -, -, -, hFree, hI, rfl⟩ :=
+  obtain ⟨-, -, -, dst, k, -, -, -, -, -, -, -, -, -, -, hFree, hW, rfl⟩ :=
     Architecture.asidControlMakePool_ok_decompose h
-  refine MappingStage.of_preserves (fun hI0 => ?_) (fun hI0 hL => ?_) fun hI0 hB => ?_
-  all_goals
-    have h1 : st1.objects.invExt := cspaceInsertSlot_objects_invExt hI0 hI
-    have h2 : (st1.cdtAddChild parent dst .retype).objects.invExt :=
-      (SystemState.cdtAddChild_reach st1 parent dst .retype).invExt h1
-  · exact setCapFreeIndex_preserves_objects_invExt h2
-  · have hL3 := setCapFreeIndex_preserves_liveMappingsRecorded (addr := parent)
-      (idx := asidPoolBytes) h2
-      (cdtAddChild_preserves_liveMappingsRecorded h1
-        (cspaceInsertSlot_preserves_liveMappingsRecorded hI0 hI hL))
-    have hP : (setCapFreeIndex (st1.cdtAddChild parent dst .retype) parent
-        asidPoolBytes).asidPools = st.asidPools := by
-      unfold setCapFreeIndex
-      rw [storeCNodeWith_asidPools, SystemState.cdtAddChild_asidPools,
-        cspaceInsertSlot_asidPools hI]
-    refine SystemState.liveMappingsRecorded.of_mappingFactsKept
-      (st := setCapFreeIndex (st1.cdtAddChild parent dst .retype) parent asidPoolBytes)
-      (fun _ => .inl rfl) (fun a o hB => ?_) hL3
-    unfold SystemState.asidLookup at hB ⊢
-    rw [Architecture.withAsidPoolMade_asidPools, AsidPoolTable.lookup_makePool _ (hP ▸ hFree)]
-      at hB
-    exact hB
-  · have hB3 := setCapFreeIndex_preserves_bookkeepingAgrees (addr := parent)
-      (idx := asidPoolBytes) h2
-      (cdtAddChild_preserves_bookkeepingAgrees h1
-        (cspaceInsertSlot_preserves_bookkeepingAgrees hI0 hB hI))
-    exact hB3.of_frame rfl rfl (fun _ => rfl) hB3.types
+  obtain ⟨hT, -, hMade, -⟩ := Architecture.asidPoolWindow_poolMade hReady hW
+  have hC : CarveStage st (untypedRetypeWindowResult parent dst (.asidPool k) 1 st) :=
+    (untypedRetypeWindowResult_steps hReady hW).rel (P := fun _ => True)
+      (fun s hI => ⟨hI, id, id⟩) (fun h1 h2 => h1.trans h2) (fun _ _ _ => trivial)
+      (fun _ hF hC => untypedRetypeObject_carveStage hF hC)
+      (fun _ _ hI => ⟨hI, id, fun h => h.withIdPools _⟩) trivial
+  have hLk := SystemState.asidLookup_of_freshPoolMade
+    (st' := Architecture.withAsidPoolMade (untypedRetypeWindowResult parent dst (.asidPool k) 1 st)
+      k (Architecture.asidControlPoolObjId st parent))
+    (by rw [hT]; exact hFree) rfl rfl hMade
+  refine (MappingStage.of_preserves (fun hI => (hC hI).1) (fun hI => (hC hI).2.1)
+    fun _ _ => untypedRetypeWindowResult_preserves_bookkeepingAgrees hReady hW).trans ?_
+  refine MappingStage.of_preserves (fun hI => hI) (fun _ hL => ?_) fun _ hB => ?_
+  · refine SystemState.liveMappingsRecorded.of_mappingFactsKept
+      (st := untypedRetypeWindowResult parent dst (.asidPool k) 1 st)
+      (fun _ => .inl rfl) (fun a o hB => ?_) hL
+    rw [hLk] at hB
+    refine ⟨hB, AsidPoolTable.poolAt?_makePool_ne _ _ fun e => ?_⟩
+    have hV := (SystemState.asidPoolView_of_lookup hB).1
+    unfold SystemState.asidPoolView at hV
+    rw [← e, hT, hFree] at hV
+    cases hV
+  · exact hB.of_frame rfl rfl (fun _ => rfl) hB.types
 
 /-- WS-ZA ZA6.32: **the handler bind keeps the mappings recorded**: the node
 slot's zombie delete, then the copy of a notification capability. -/
@@ -470,7 +469,7 @@ theorem dispatchCapabilityOnly_mappingStage
     cases hTgt : cap.target <;> simp only [hTgt] at hStep
     case asidControl =>
       obtain ⟨_, _, _, _, _, -, -, -, -, hA⟩ := asidControlMakePoolFromCap_ok hStep
-      exact asidControlMakePool_mappingStage hA
+      exact asidControlMakePool_mappingStage P.retypeReady hA
     all_goals try cases hStep
   case irqHandlerSetNotification =>
     cases hTgt : cap.target <;> simp only [hTgt] at hStep

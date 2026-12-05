@@ -278,7 +278,7 @@ run queue). -/
 theorem ensureRunnable_machine (st : SystemState) (tid : SeLe4n.ThreadId) :
     (ensureRunnable st tid).machine = st.machine := by
   have h := ensureRunnable_onlyObjectsSchedulerDiffer st tid
-  unfold SystemState.onlyObjectsSchedulerDiffer at h
+  replace h := h.eq
   rw [h]
 
 /-- WS-SM SM5.I: `saveOutgoingContextOnCore` leaves the machine unchanged (it saves

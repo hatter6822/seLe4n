@@ -73,7 +73,9 @@ theorem storeObject_tcb {st st' : SystemState} {t : SeLe4n.ThreadId} {x y : TCB}
     (hInv : st.objects.invExt) (hOld : st.objects[t.toObjId]? = some (.tcb x))
     (h : storeObject t.toObjId (.tcb y) st = .ok ((), st')) (hS : TcbStaysParked x y) :
     RecordsStep st st' := by
-  refine ⟨fun k => ?_, ?_, storeObject_preserves_objects_invExt st st' _ _ hInv h, ?_,
+  refine ⟨fun k => ?_, ?_,
+    storeObject_asidPoolAt? h hInv (SystemState.asidPoolAt?_of_kind hOld),
+    storeObject_preserves_objects_invExt st st' _ _ hInv h, ?_,
     by rw [storeObject_machine_eq st st' _ _ h]⟩
   · by_cases hk : k = t.toObjId
     · subst hk; rw [storeObject_objects_eq st st' _ _ hInv h, hOld]; rfl
@@ -113,13 +115,14 @@ theorem updateTcb (st : SystemState) (t : SeLe4n.ThreadId) {f : TCB → TCB}
         exact hS x hT hF (H x hT)
     · rw [SystemState.updateTcb_getTcb?_ne _ _ _ hInv _ hk] at hU
       exact H tcb' hU hF
+  have hP := SystemState.updateTcb_asidPoolAt? st t f hInv
   cases hT : st.getTcb? t with
   | none => rw [SystemState.updateTcb_eq_self_of_none hT]; exact refl hInv
   | some x =>
     have hInv' := SystemState.updateTcb_preserves_objects_invExt st t f hInv
-    rw [SystemState.updateTcb_eq_of_some hT] at hF hInv' ⊢
+    rw [SystemState.updateTcb_eq_of_some hT] at hF hInv' hP ⊢
     have hO := (SystemState.getTcb?_eq_some_iff _ _ _).mp hT
-    refine ⟨fun k => ?_, rfl, hInv', hF, rfl⟩
+    refine ⟨fun k => ?_, rfl, hP, hInv', hF, rfl⟩
     show rootViewOf (st.objects.insert t.toObjId _)[k]? = _
     simp only [RHTable_getElem?_eq_get?] at hO ⊢
     by_cases hx : t.toObjId = k
@@ -178,7 +181,7 @@ theorem endpointQueuePopHead {eid : SeLe4n.ObjId} {isRecv : Bool} {st st' : Syst
   | none => simp [hObj] at hStep
   | some obj => cases obj with
     | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _
-    | frame _ | pageTable _ => simp [hObj] at hStep
+    | frame _ | pageTable _ | asidPool _ => simp [hObj] at hStep
     | endpoint ep =>
       simp only [hObj] at hStep
       cases hHead : (if isRecv then ep.receiveQ else ep.sendQ).head with
@@ -234,7 +237,7 @@ theorem endpointQueueEnqueue {eid : SeLe4n.ObjId} {isRecv : Bool} {tid : SeLe4n.
   | none => simp [hObj] at h
   | some obj => cases obj with
     | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _
-    | frame _ | pageTable _ => simp [hObj] at h
+    | frame _ | pageTable _ | asidPool _ => simp [hObj] at h
     | endpoint ep =>
       simp only [hObj] at h
       cases hL : lookupTcb st tid with
@@ -291,7 +294,8 @@ namespace RecordsStep
 theorem mapTcbInPlace (st : SystemState) (t : SeLe4n.ThreadId) {g : TCB → TCB}
     (hInv : st.objects.invExt) (hS : ∀ x, st.getTcb? t = some x → TcbStaysParked x (g x)) :
     RecordsStep st (st.mapTcbInPlace t g) := by
-  refine ⟨fun k => ?_, rfl, SystemState.mapTcbInPlace_objects_invExt _ _ _ hInv, ?_, rfl⟩
+  refine ⟨fun k => ?_, rfl, SystemState.mapTcbInPlace_asidPoolAt? st t g,
+    SystemState.mapTcbInPlace_objects_invExt _ _ _ hInv, ?_, rfl⟩
   · rw [SystemState.objects_mapTcbInPlace]
     split
     · cases st.objects[k]? with

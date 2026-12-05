@@ -604,7 +604,7 @@ theorem callRendezvous_inPlace_facts (st : SystemState) (endpointId : SeLe4n.Obj
     have hbr3 : rt3.schedContextBinding = rt.schedContextBinding := by
       have h := congrArg TCB.schedContextBinding hrt3; exact h
     have hTc : st.getTcb? caller = some ct := (SystemState.getTcb?_eq_some_iff _ _ _).mpr hCo
-    have hD8 := removeRunnableOnCore_onlyObjectsSchedulerDiffer S7 caller core
+    have hD8 := (removeRunnableOnCore_onlyObjectsSchedulerDiffer S7 caller core).eq
     have hI8 : ((removeRunnableOnCore S7 caller core).linkReplyWaiter caller r).objectIndexSet =
         S7.objectIndexSet := by
       rw [SystemState.linkReplyWaiter_objectIndexSet, hD8]

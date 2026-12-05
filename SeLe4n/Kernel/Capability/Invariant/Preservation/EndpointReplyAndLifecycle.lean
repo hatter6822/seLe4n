@@ -84,7 +84,7 @@ theorem capabilityInvariantBundle_of_storeTcbAndEnsureRunnable
     capabilityInvariantBundle (ensureRunnable st1 target) := by
   have hObjInv1 := storeTcbIpcStateAndMessage_preserves_objects_invExt st st1 target ipc msg hObjInv hTcb
   have hEns := ensureRunnable_onlyObjectsSchedulerDiffer st1 target
-  unfold SystemState.onlyObjectsSchedulerDiffer at hEns
+  replace hEns := hEns.eq
   have hEnsCdt : (ensureRunnable st1 target).cdt = st.cdt :=
     (show (ensureRunnable st1 target).cdt = st1.cdt by rw [hEns]).trans
       (storeTcbIpcStateAndMessage_cdt_eq hTcb)
@@ -94,7 +94,7 @@ theorem capabilityInvariantBundle_of_storeTcbAndEnsureRunnable
     ⟨cspaceLookupSound_holds _, hComp, hAcyclic, hDepthPre, hObjInv, hRCPV, hLinks, hShape⟩ hEnsCdt
     ((ensureRunnable_objects_invExt st1 target) hObjInv1)
     ((storeTcbIpcStateAndMessage_kindPreservingWrite hObjInv hTcb).trans
-      (ensureRunnable_objectsAgreeOffRunLinks st1 target).kindPreserving)
+      (ensureRunnable_kindPreservingWrite st1 target))
 
 /-- PR #827 #3 fold: `consumeCallerReply` preserves `capabilityInvariantBundle` —
 neither leg touches a CNode, the CDT, or the CDT node→slot mapping;

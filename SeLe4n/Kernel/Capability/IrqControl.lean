@@ -448,12 +448,13 @@ theorem retireFinalisedObject_copyParts (ec : Concurrency.CoreId) (T R : Nat)
       fun n hn => retireFinalObject_getUntyped?_none ec T R s1 hInv1 (hU1 n hn), ?_⟩
     have hW := (retireFinalObject_frame ec T R s1 hInv1).2.2.2.2
     unfold cspaceDstAdmitted SystemState.getCNode? at hD1 ⊢
-    rcases hW dst.cnode with e | ⟨hx, -, -⟩ | ⟨U, U', -, hU0, -, -⟩
+    rcases hW dst.cnode with e | ⟨hx, -, -⟩ | ⟨U, U', -, hU0, -, -⟩ | ⟨_, _, _, -, -, -, hP0, -, -⟩
     · rw [e]; exact hD1
     · rcases hX with h0 | hne
       · subst h0; unfold retireFinalObject; simp only [↓reduceIte]; exact hD1
       · exact absurd hx.symm hne
     · rw [hU0] at hD1; cases hD1
+    · rw [hP0] at hD1; cases hD1
 
 /-- **The node slot's notification capability, read**: the capability and the
 notification it names. -/

@@ -98,9 +98,16 @@ theorem indexPartitionedLabel_constantOn {b : Nat} {lo hi : SeLe4n.Kernel.Securi
   · rw [if_neg (by omega), if_neg (by omega)]
 
 /-- **WS-SX SX53.2: the pool slot a confined deployment's upper label's boot
-address space takes**, the first slot the index-partitioned family labels
-upper (`Kernel.asidUpperSlotBase`). -/
-def confinedUpperAsidPool : Nat := SeLe4n.Kernel.asidUpperSlotBase
+address space takes**, the first slot of the table's upper half. -/
+def confinedUpperAsidPool : Nat := asidPoolCount / 2
+
+/-- **WS-SX SX53.2 part 8: the id of a confined deployment's boot ASID pool
+object `i` in the id range from `base`**, counted down from the range's last
+id, clear of the ids its other objects take from the range's start; so the pool
+lies in its label's range, and carries the label of the address spaces it
+binds (`bootRootsAsidLabelled`). -/
+def confinedBootAsidPoolId (base i : Nat) : SeLe4n.ObjId :=
+  SeLe4n.ObjId.ofNat (base + confinedObjIdRangeSize - 1 - i)
 
 /-- **WS-SX SX53.2: the ASID of a confined deployment's upper label's
 boot address space**, the first ASID of the upper label's first pool
@@ -214,17 +221,6 @@ class PlatformBinding (platform : Type) where
       cover.  A function of the account because the RAM is the board's.  Empty
       by default. -/
   memoryPartitionsFor : SeLe4n.MachineConfig → List (List (Nat × Nat)) := fun _ => []
-  /-- **WS-SX SX53.2 (D84)**: the ASID pool table's slots the boot takes
-      (`PlatformConfig.bootAsidPools`, which `bindPlatformConfig` sets from
-      this), a pool each.  Empty by default: a binding without pools takes no
-      slot. -/
-  bootAsidPools : List Nat := []
-  /-- **WS-SX SX53.2 part 6**: the label each boot pool carries, as `(k, x)`:
-      boot pool `k` carries object id `x`'s label
-      (`PlatformConfig.bootAsidPoolLabels`, which `bindPlatformConfig` sets
-      from this, and the boot checks against the boot's address spaces,
-      `bootRootsAsidLabelled`).  Empty by default. -/
-  bootAsidPoolLabels : List (Nat × Nat) := []
   /-- **WS-SM SM0.G**: number of cores the platform exposes.
 
       Multi-core (SMP) coordination in WS-SM SM1..SM10
@@ -343,15 +339,6 @@ class PlatformBinding (platform : Type) where
       obligation; it is vacuous for a binding without ranges. -/
   labelingConstant : labelingConstantOnRanges deploymentLabeling objIdRanges := by
     exact labelingConstantOnRanges_nil _
-  /-- **WS-SX SX53.2 part 6: each boot pool carries its paired id's label**
-      (`bootAsidPoolLabels`), so with the labelling constant on the id ranges
-      (`labelingConstant`) and the boot's check (`bootRootsAsidLabelled`),
-      every boot binding carries its root's label.  The pairs and the
-      labelling are choices of one binding, so their agreement is that
-      binding's obligation; it is vacuous for a binding without pairs. -/
-  bootAsidPoolLabelsAgree : ∀ p ∈ bootAsidPoolLabels,
-      deploymentLabeling.asidPoolLabelOf p.1 = deploymentLabeling.entityLabelOf p.2 := by
-    intro p hp; simp at hp
   /-- PR #889 review round 5: the labeling's declared separation witnesses are
       **not the boot VSpace root's object id**.
 

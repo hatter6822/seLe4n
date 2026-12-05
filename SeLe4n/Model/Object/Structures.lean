@@ -1591,6 +1591,33 @@ theorem insertIrqHandlerCap_eq_insert (node : CNode) (slot : SeLe4n.Slot) (line 
     | h a => exact insertCellWith_eq _ _ _ _ _ _ _ h a
   · next h => unfold insert unchanged; simp only [h, dite_false]
 
+/-- WS-SX SX53.2 part 8: `insert` of the capability to pool-table slot `pool`'s
+pool with `rights` alone (the capability a MakePool's carve hands back), written
+over the slot's own record and its target (`Capability.overwriteAsidPool`), so
+neither is allocated when the slot kept one. -/
+@[inline] def insertAsidPoolCap (node : CNode) (slot : SeLe4n.Slot) (pool : Nat)
+    (rights : AccessRightSet) : CNode :=
+  if h : slot.toNat < node.cells.size then
+    Quot.lift (fun a => node.insertCellWith slot
+        ⟨.asidPool pool, rights, SeLe4n.Badge.zero, false, default, default, 0, false, 0, 0, 0⟩
+        (fun r => r.overwriteAsidPool pool rights)
+        (fun r => Capability.overwriteAsidPool_eq r pool rights)
+        (fun _ => Capability.ofAsidPoolCap pool rights) rfl h a)
+      (fun a b _ => by dsimp only; rw [insertCellWith_eq, insertCellWith_eq]) node.spare
+  else node.unchanged
+
+theorem insertAsidPoolCap_eq_insert (node : CNode) (slot : SeLe4n.Slot) (pool : Nat)
+    (rights : AccessRightSet) :
+    node.insertAsidPoolCap slot pool rights =
+      node.insert slot
+        ⟨.asidPool pool, rights, SeLe4n.Badge.zero, false, default, default, 0, false, 0, 0, 0⟩ := by
+  unfold insertAsidPoolCap
+  split
+  · next h =>
+    induction node.spare using Squash.ind with
+    | h a => exact insertCellWith_eq _ _ _ _ _ _ _ h a
+  · next h => unfold insert unchanged; simp only [h, dite_false]
+
 /-- `insert` as compiled (`insertCell`, out of line). -/
 def insertImpl (node : CNode) (slot : SeLe4n.Slot) (cap : Capability) : CNode :=
   node.insertCell slot cap

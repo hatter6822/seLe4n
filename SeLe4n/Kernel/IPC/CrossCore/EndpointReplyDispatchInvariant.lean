@@ -1210,6 +1210,8 @@ theorem applyReplyDonationOnCore_preserves_capabilityInvariantBundle
     · exact ((SystemState.objectsAgreeOffSchedulerLinks.of_runLinks
         (descheduleReturnedHolder_objectsAgreeOffRunLinks _ _ _ _)).trans
         (.of_releaseLinks (SchedContextOps.settleReturnedContext_agree _ _ _))).kindPreserving
+        ((descheduleReturnedHolder_ghostsKept _ _ _ _).trans
+          (SchedContextOps.settleReturnedContext_releaseOnlyWrite _ _ _).ghostsKept)
 
 -- **WS-RR RR8.16** (`v0.35.200`): relocated here from the staged
 -- `IPC/Invariant/FaultPreservation.lean`, so the production fault-path bundle

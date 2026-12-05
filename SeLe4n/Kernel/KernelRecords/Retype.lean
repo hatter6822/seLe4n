@@ -73,7 +73,7 @@ theorem ReplyViews.consistent_of_added {V V' : ReplyViews}
 /-- **A new unassigned address space stored at an id no object held, with no
 translation, keeps the state well formed.**  A carved root holds no ASID
 (`ASID.invalid`) until an `ASIDPool_Assign` names it, so the store leaves the
-ASID pools as they are (`storeObject_asidPools`), and the unassigned root holds
+ASID lookup as it is (`storeObject_asidLookup`), and the unassigned root holds
 no mapping epochs and no tables. -/
 theorem teardownWellFormed_storeFreshRoot {st st' : SystemState} {k : SeLe4n.ObjId}
     {r : VSpaceRoot} (hT : teardownWellFormed st) (hNone : st.objects[k]? = none)
@@ -87,7 +87,8 @@ theorem teardownWellFormed_storeFreshRoot {st st' : SystemState} {k : SeLe4n.Obj
   have hEq : st'.objects[k]? = some (.vspaceRoot r) := storeObject_objects_eq st st' _ _ hI hS
   have hNe : ∀ oid, oid ≠ k → st'.objects[oid]? = st.objects[oid]? :=
     fun oid h => storeObject_objects_ne st st' k oid _ h hI hS
-  have hA : st'.asidPools = st.asidPools := storeObject_asidPools hS
+  have hA : st'.asidLookup = st.asidLookup :=
+    storeObject_asidLookup hS hI (SystemState.asidPoolAt?_of_none hNone)
   have hBack : ∀ (oid : SeLe4n.ObjId) (q : VSpaceRoot), st'.objects[oid]? = some (.vspaceRoot q) →
       (oid = k ∧ q = r) ∨ (oid ≠ k ∧ st.objects[oid]? = some (.vspaceRoot q)) := fun oid q h => by
     by_cases hk : oid = k
@@ -110,7 +111,7 @@ theorem teardownWellFormed_storeFreshRoot {st st' : SystemState} {k : SeLe4n.Obj
     fun o q _ => VSpaceRoot.noVirtualOverlap_trivial q, ⟨?_, SystemState.asidLookup_invalid _, ?_⟩,
     ?_, ?_, Architecture.vspaceCrossAsidIsolation_holds _, ?_, ?_⟩
   · intro a o hL
-    rw [SystemState.asidLookup_congr hA] at hL
+    rw [hA] at hL
     obtain ⟨q, hq, hqa⟩ := c3a a o hL
     have hok : o ≠ k := fun e => by rw [e, hNone] at hq; cases hq
     exact ⟨q, (hNe o hok).trans hq, hqa⟩
@@ -126,17 +127,50 @@ theorem teardownWellFormed_storeFreshRoot {st st' : SystemState} {k : SeLe4n.Obj
     · exact hWF
     · exact c8 o q h0
 
+/-- **A pool that binds no ASID, stored at an id that held no pool, binds
+nothing**: the table is kept and every other pool object with it, and the one
+pool object added binds no entry, so every ASID is bound as before (seL4: a
+pool carved by MakePool binds no ASID until an assign). -/
+theorem SystemState.asidLookup_of_emptyPoolStored {st st' : SystemState} {k : SeLe4n.ObjId}
+    (hT : st'.asidPools = st.asidPools)
+    (hP : ∀ oid, oid ≠ k → st'.asidPoolAt? oid = st.asidPoolAt? oid)
+    (hOld : st.asidPoolAt? k = none)
+    (hNew : ∀ p, st'.asidPoolAt? k = some p → ∀ a, p.entries.root? a = none) :
+    st'.asidLookup = st.asidLookup := by
+  funext a
+  unfold SystemState.asidLookup
+  split
+  · rfl
+  unfold SystemState.asidPoolView
+  rw [hT]
+  cases st.asidPools.poolAt? a.poolSlot with
+  | none => rfl
+  | some o =>
+    dsimp only
+    by_cases ho : o = k
+    · subst ho
+      rw [hOld]
+      cases hp : st'.asidPoolAt? o with
+      | none => rfl
+      | some p =>
+        dsimp only
+        by_cases hs : p.slot = a.poolSlot
+        · rw [if_pos hs]; exact hNew p hp a
+        · rw [if_neg hs]
+    · rw [hP o ho]
+
 namespace RecordsStage
 
 /-- **An object stored at an id no object held**: a thread unlinked and
-carrying no fault, an unassigned address space with no translation, or
-an object no record reads. -/
+carrying no fault, an unassigned address space with no translation, a pool
+that binds no ASID, or an object no record reads. -/
 theorem storeFresh {st st' : SystemState} {k : SeLe4n.ObjId} {o : KernelObject}
     (hNone : st.objects[k]? = none)
     (hTcb : ∀ t, o = .tcb t → t.replyView = ReplyView.idle ∧ t.pendingFault = none)
     (hRoot : ∀ r, o = .vspaceRoot r → r.asid = SeLe4n.ASID.invalid ∧
       (∀ v : SeLe4n.VAddr, r.mappings[v]? = none) ∧ (∀ v : SeLe4n.VAddr, r.mappingEpochs[v]? = none) ∧
       r.tables = [] ∧ r.mappings.invExtK ∧ r.mappingEpochs.invExtK)
+    (hPool : ∀ p, o = .asidPool p → ∀ a, p.entries.root? a = none)
     (hS : storeObject k o st = .ok ((), st')) : RecordsStage st st' := by
   intro hK
   have hI := KernelRecords.objects_invExt hK
@@ -151,7 +185,14 @@ theorem storeFresh {st st' : SystemState} {k : SeLe4n.ObjId} {o : KernelObject}
     · have hNR : ∀ r, o ≠ .vspaceRoot r := fun r e => hR ⟨r, e⟩
       refine teardownWellFormed_of_roots_eq (storeObject_preserves_objects_invExt _ _ _ _ hI hS)
         ?_ (fun oid r => ?_) hK.1
-      · exact storeObject_asidPools hS
+      · refine SystemState.asidLookup_of_emptyPoolStored (storeObject_asidPools hS)
+          (fun oid h => by unfold SystemState.asidPoolAt?; rw [hNe oid h])
+          (SystemState.asidPoolAt?_of_none hNone) (fun p hp a => ?_)
+        unfold SystemState.asidPoolAt? at hp
+        rw [hEq] at hp
+        cases o with
+        | asidPool q => cases hp; exact hPool _ rfl a
+        | _ => cases hp
       · by_cases hk : oid = k
         · subst hk
           rw [hEq, hNone]
@@ -217,7 +258,11 @@ theorem untypedRetypeObject {src dst : CSpaceAddr} {childId : SeLe4n.ObjId}
       refine ⟨rfl, fun v => ?_, fun v => ?_, rfl, RobinHood.RHTable.empty_invExtK 16 (by omega),
         RobinHood.RHTable.empty_invExtK 16 (by omega)⟩ <;>
       simp only [untypedNextVSpaceRoot, RHTable_getElem?_eq_get?] <;>
-      exact RobinHood.RHTable.getElem?_empty _ _ v) k1
+      exact RobinHood.RHTable.getElem?_empty _ _ v)
+    (fun p hp a => by
+      cases req <;> simp only [CarveRequest.object, KernelObject.asidPool.injEq,
+        reduceCtorEq] at hp
+      subst hp; exact AsidPoolEntries.root?_fresh a) k1
   have k3 := (RecordsFrame.storeObject (KernelRecords.objects_invExt k2) hStIdx (by rw [hOCh]; rfl)).preserves k2
   have k4 := (RecordsFrame.of_objects_eq (KernelRecords.objects_invExt k3)
     (CarveRequest.scrub_objects st1 ut _ req) (CarveRequest.scrub_asidPools st1 ut _ req)
@@ -238,6 +283,30 @@ theorem untypedRetypeFromCap {tid : SeLe4n.ThreadId} {ec : Concurrency.CoreId}
     (fun h1 h2 => h1.trans h2) (fun _ _ _ => trivial)
     (fun _ hF hC => untypedRetypeObject hF hC)
     (fun {s} _ _ => RecordsStage.refl s) trivial
+
+/-- WS-SX SX53.2 part 6, part 8: **the MakePool**: its carve of the pool object
+is a retype window's, whose every carve carries the records, as the
+`.untypedRetype` arm's do; then a fresh pool named in a free slot of the table,
+which binds no ASID (`SystemState.asidLookup_of_freshPoolMade`) and writes no
+object. -/
+theorem asidControlMakePool {parent : CSpaceAddr} {rootCap? : Option Capability}
+    {index : SeLe4n.CPtr} {depth : Nat} {st st' : SystemState} (hReady : st.retypeReady)
+    (h : Architecture.asidControlMakePool parent rootCap? index depth st = .ok ((), st')) :
+    RecordsStage st st' := by
+  obtain ⟨-, -, -, dst, k, -, -, -, -, -, -, -, -, -, -, hFree, hW, rfl⟩ :=
+    Architecture.asidControlMakePool_ok_decompose h
+  obtain ⟨hT, -, hMade, -⟩ := Architecture.asidPoolWindow_poolMade hReady hW
+  have hLk := SystemState.asidLookup_of_freshPoolMade
+    (st' := Architecture.withAsidPoolMade (untypedRetypeWindowResult parent dst (.asidPool k) 1 st)
+      k (Architecture.asidControlPoolObjId st parent))
+    (by rw [hT]; exact hFree) rfl rfl hMade
+  refine RecordsStage.trans
+    ((untypedRetypeWindowResult_steps hReady hW).rel (P := fun _ => True) RecordsStage.refl
+      (fun h1 h2 => RecordsStage.trans h1 h2) (fun _ _ _ => trivial)
+      (fun _ hF hC => untypedRetypeObject hF hC)
+      (fun {s} _ _ => RecordsStage.refl s) trivial) fun hK =>
+    ⟨teardownWellFormed_of_rootViews_lookup hK.1.1 hLk (fun _ => rfl) hK.1,
+      hK.2.1, hK.2.2.1, hK.2.2.2⟩
 
 end RecordsStage
 

@@ -155,23 +155,6 @@ structure PlatformConfig where
       (`bootUntypedsLabelled`), so the RAM a confined deployment hands out is
       split between its labels.  Empty by default. -/
   memoryPartitions : List (List (Nat × Nat)) := []
-  /-- **WS-SX SX53.2 (D84): the ASID pool table's slots the boot takes**, a
-      pool each, as seL4's boot makes the initial thread's pool (pool `0`,
-      `seL4_CapInitThreadASIDPool`).  The boot builds each before it installs
-      an address space (`bootInitial`, `AsidPoolTable.withPools`), and refuses a
-      configuration whose user address spaces' ASIDs are not in them
-      (`bootAsidsPooled`).  Empty by default: a configuration with no pool
-      takes no slot, and so installs no address space for a thread. -/
-  bootAsidPools : List Nat := []
-  /-- **WS-SX SX53.2 part 6**: the label each boot pool carries, as a pair
-      `(k, x)`: boot pool `k` carries the label of object id `x`
-      (`PlatformBinding.bootAsidPoolLabels`, which the binding proves against
-      its labelling, `bootAsidPoolLabelsAgree`).  The boot refuses a
-      configuration with an address space whose ASID's pool is not paired
-      with an id of the address space's own id range
-      (`bootRootsAsidLabelled`), so each boot binding carries its root's
-      label.  Empty by default: no pairing, no check. -/
-  bootAsidPoolLabels : List (Nat × Nat) := []
 
 -- V7-I: O(n) duplicate detection via HashSet accumulation.
 -- Replaces the O(n²) per-element `List.any` scan with a single-pass fold.
@@ -244,21 +227,57 @@ theorem objectIdsUnique_eq_transparent (objs : List ObjectEntry) :
     objectIdsUnique objs = objectIdsUniqueTransparent objs :=
   natKeysNoDup_eq_listAllDistinct _
 
-/-- **WS-BP BP3.2**: the ASID pool table an object's boot install leaves — the
-    table with the object's ASID bound to its id when the object is a VSpace
-    root (`AsidPoolTable.bind`, which binds nothing for `ASID.invalid` or for an
-    ASID whose pool the boot did not create), and unchanged otherwise.
-
-    `Builder.createObject` writes the object store alone, so every boot install
-    of an object — the binding's VSpace root (`installBootVSpaceRoot`) and each
-    configured object (`foldObjects`) — is `createBootObject`, which makes the
-    binding too.  The boot refuses a configuration whose ASIDs collide
-    (`bootVSpaceAsidsDistinct`), since a second bind of one ASID would re-point
-    the first root's entry at the second. -/
-def bootEntryAsidPools (t : AsidPoolTable) (entry : ObjectEntry) : AsidPoolTable :=
+/-- **WS-SX SX53.2 part 8: the pool object an entry configures**, as the pair
+    `(k, id)` of the table slot it is made for and its id; `none` for every
+    other object.  seL4's boot creates the initial thread's ASID pool object
+    and writes it into the ASID table (`create_it_asid_pool`,
+    `write_it_asid_pool`); here each configured pool object is installed with
+    the other objects and the boot's table names it in its slot
+    (`bootInitial`). -/
+def bootEntryPool? (entry : ObjectEntry) : Option (Nat × SeLe4n.ObjId) :=
   match entry.obj with
-  | .vspaceRoot vsr => t.bind vsr.asid entry.id
-  | _ => t
+  | .asidPool p => some (p.slot, entry.id)
+  | _ => none
+
+/-- **WS-SX SX53.2 part 8: the boot's pool objects**, `(slot, id)`, in order. -/
+def bootPoolPairs (objs : List ObjectEntry) : List (Nat × SeLe4n.ObjId) :=
+  objs.filterMap bootEntryPool?
+
+/-- One configured object's binding in the array of slot `k`'s pool: a VSpace
+    root of a valid ASID of slot `k` writes its id into its ASID's entry
+    (seL4's boot writes the initial thread's address space into its pool,
+    `write_it_asid_pool`); every other object binds nothing. -/
+def bootEntryBind (k : Nat) (e : AsidPoolEntries) (entry : ObjectEntry) : AsidPoolEntries :=
+  match entry.obj with
+  | .vspaceRoot r =>
+      if r.asid ≠ SeLe4n.ASID.invalid ∧ r.asid.poolSlot = k then
+        e.write r.asid (asidEntryWord entry.id)
+      else e
+  | _ => e
+
+/-- **WS-SX SX53.2 part 8: the bindings of the boot's pool of slot `k`**: a
+    fresh array (`AsidPoolTable.freshPool`) with each configured address space
+    of a valid ASID of slot `k` written into its ASID's entry. -/
+def bootPoolEntries (objs : List ObjectEntry) (k : Nat) : AsidPoolEntries :=
+  objs.foldl (bootEntryBind k) (AsidPoolTable.freshPool asidPoolSize)
+
+/-- **The configured pool object of slot `k` at `id`** over the objects
+    `objs`: it binds exactly `objs`' address spaces of slot `k`
+    (`bootPoolEntries`). -/
+def bootAsidPoolEntry (objs : List ObjectEntry) (k : Nat) (id : SeLe4n.ObjId) : ObjectEntry :=
+  { id := id, obj := .asidPool { slot := k, entries := bootPoolEntries objs k }
+    hSlots := fun _ h => nomatch h
+    hMappings := fun _ h => nomatch h }
+
+/-- **WS-SX SX53.2 part 8: a configuration's objects with its boot pools**:
+    `objs` followed by a pool object for each `(k, id)` of `pools`, each
+    binding `objs`' address spaces of its slot.  A deployment configures its
+    boot pools this way (`bindPlatformConfig`), so the pool check
+    (`bootPoolsBound`) holds of its objects by construction
+    (`bootPoolsBound_withBootAsidPools`). -/
+def withBootAsidPools (objs : List ObjectEntry) (pools : List (Nat × SeLe4n.ObjId)) :
+    List ObjectEntry :=
+  objs ++ pools.map fun p => bootAsidPoolEntry objs p.1 p.2
 
 /-- **WS-BP BP3.5**: the ASID an entry registers — its root's, if it is a
     VSpace root.  One definition for the two places that ask: the boot's ASID
@@ -270,23 +289,17 @@ def bootEntryAsid? (entry : ObjectEntry) : Option SeLe4n.ASID :=
   | .vspaceRoot vsr => some vsr.asid
   | _ => none
 
-/-- **WS-BP BP3.2**: install one configured object — `Builder.createObject`,
-    and for a VSpace root the ASID registration the runtime store performs
-    (`bootEntryAsidPools`).  The one step `foldObjects` takes per entry and the
-    whole of `installBootVSpaceRoot`, so every object the boot installs is
-    installed the way the kernel stores one. -/
+/-- **WS-BP BP3.2**: install one configured object — `Builder.createObject`.
+    The one step `foldObjects` takes per entry and the whole of
+    `installBootVSpaceRoot`, so every object the boot installs is installed the
+    way the kernel stores one.  WS-SX SX53.2 part 8: an install binds no ASID:
+    the boot's address spaces are bound in its pool objects, which are
+    configured objects themselves (`bootPoolEntries`). -/
 def createBootObject (ist : IntermediateState) (entry : ObjectEntry) : IntermediateState :=
   -- WS-ZA: an initial object is a constant of the boot image, shared until
   -- something writes it; `unshare` (the identity) gives it its own cells here,
   -- so the first syscall that writes it in place does not copy it.
-  let created := createObject ist entry.id entry.obj.unshare entry.hSlots entry.hMappings
-  { state := { created.state with
-      asidPools := bootEntryAsidPools created.state.asidPools entry }
-    hAllTables := created.hAllTables
-    hPerObjectSlots := fun oid cn hLookup => created.hPerObjectSlots oid cn hLookup
-    hPerObjectMappings := fun oid vs hLookup => created.hPerObjectMappings oid vs hLookup
-    hLifecycleConsistent := created.hLifecycleConsistent.of_frame rfl rfl (fun _ => rfl)
-      created.hLifecycleConsistent.types }
+  createObject ist entry.id entry.obj.unshare entry.hSlots entry.hMappings
 
 /-- Q3-C: Fold initial objects into the builder state.
 
@@ -710,9 +723,9 @@ theorem bootEnableInterruptsOp_memoryMap_eq (ist : IntermediateState) :
     builder state.
 
     Composes `Builder.createObject` (object-store insertion + lifecycle
-    metadata bookkeeping + objectIndex maintenance) with the ASID pool entry
-    the root's ASID names (`createBootObject`, `bootEntryAsidPools`), so a
-    root of a user ASID is found by its ASID (`resolveAsidRoot`).
+    metadata bookkeeping + objectIndex maintenance), through
+    `createBootObject`.  The root is the kernel's own (`ASID.invalid`), bound
+    in no pool: it is recorded as the kernel's global address space.
 
     **Precondition** — `vsr.mappings.invExt` (Robin Hood load-factor +
     key-uniqueness invariants on the page-mapping table).  This is
@@ -721,7 +734,7 @@ theorem bootEnableInterruptsOp_memoryMap_eq (ist : IntermediateState) :
     from `RHTable.empty`, which preserve `invExt` at every step.
 
     The four `IntermediateState` invariant witnesses carry over from
-    `createBootObject`: the pool entry is a field none of them reads. -/
+    `createBootObject`. -/
 def installBootVSpaceRoot (ist : IntermediateState)
     (id : SeLe4n.ObjId) (vsr : VSpaceRoot)
     (hMappings : vsr.mappings.invExt)
@@ -769,20 +782,6 @@ theorem installBootVSpaceRoot_objects_ne
   have hNe : ¬((id == oid) = true) := fun heq => h (eq_of_beq heq)
   exact RHTable.get_after_insert_ne ist.state.objects id oid _ hNe hObjK.1
 
-/-- **WS-RC R3**: `installBootVSpaceRoot` binds a VSpaceRoot of a user ASID,
-    in a pool the table holds, to the boot root's ObjId.  Witnesses the
-    post-state ASID resolution path.  WS-SX SX53.2 part 3: a root of
-    `ASID.invalid` — the kernel's own — is bound in no entry
-    (`AsidPoolTable.bind_invalid`); `installBootVSpaceRoot` records it as the
-    kernel's global address space (`SystemState.globalVSpaceRoot`). -/
-theorem installBootVSpaceRoot_asidLookup
-    (ist : IntermediateState) (id : SeLe4n.ObjId) (vsr : VSpaceRoot)
-    (hMappings : vsr.mappings.invExt) (hValid : vsr.asid ≠ SeLe4n.ASID.invalid)
-    (hPool : ist.state.asidPools.taken vsr.asid.poolSlot = true) :
-    (installBootVSpaceRoot ist id vsr hMappings).state.asidLookup vsr.asid =
-      some id :=
-  AsidPoolTable.lookup_bind_self ist.state.asidPools id hValid hPool
-
 /-- An intermediate state with its ASID pool table replaced: the object store,
 and so every invariant the intermediate state carries, is unchanged. -/
 def _root_.SeLe4n.Model.IntermediateState.withAsidPools (ist : IntermediateState) (t : AsidPoolTable) :
@@ -794,15 +793,15 @@ def _root_.SeLe4n.Model.IntermediateState.withAsidPools (ist : IntermediateState
     hLifecycleConsistent := ist.hLifecycleConsistent.of_frame rfl rfl (fun _ => rfl)
       ist.hLifecycleConsistent.types }
 
-/-- **WS-SX SX53.2 part 4: the boot's empty state with its ASID pools**: a pool,
-every entry empty, in each slot the configuration lists
-(`PlatformConfig.bootAsidPools`, `AsidPoolTable.withPools`).  seL4's boot
-creates ASID pool `0` before it gives the initial thread's address space its
-ASID; here every pool the boot takes is in place before the first object is
-installed, so each configured address space's ASID binds in its pool
-(`bootEntryAsidPools`). -/
+/-- **WS-SX SX53.2 part 4, part 8: the boot's empty state with its ASID pool
+table**: each configured pool object named in the slot it is made for
+(`bootPoolPairs`, `AsidPoolTable.withPools`), as seL4's boot writes the initial
+thread's pool into `armKSASIDTable`.  The objects follow (`foldObjects`), the
+pool objects among them, each binding the configured address spaces of its slot
+(`bootPoolsBound`). -/
 def bootInitial (config : PlatformConfig) : IntermediateState :=
-  (mkEmptyIntermediateState ()).withAsidPools (AsidPoolTable.withPools config.bootAsidPools)
+  (mkEmptyIntermediateState ()).withAsidPools
+    (AsidPoolTable.withPools (bootPoolPairs config.initialObjects))
 
 /-- Q3-C: Construct an `IntermediateState` from platform configuration.
 
@@ -1093,6 +1092,14 @@ def pageTableReferencesReservedIdleSlot (p : PageTableObject) : Bool :=
   | ⟨_base, installed, installRoot, _level, _index, _slotCell⟩ =>
     installed && SeLe4n.Kernel.isIdleObjId installRoot
 
+/-- WS-SX SX53.2 part 8: a boot **ASID pool** names an object in each entry
+    that binds one (a VSpace root's id); its slot is a table index, no id.
+    Pinned by arity like the arms above. -/
+def asidPoolReferencesReservedIdleSlot (p : AsidPool) : Bool :=
+  match p with
+  | ⟨_slot, entries⟩ =>
+    entries.toArray.any fun w => (asidEntryRoot? w).any SeLe4n.Kernel.isIdleObjId
+
 /-- PR #889 review round 8 (the round-6 check, pinned by arity): a boot
     **untyped** whose allocation record names an idle slot as a child, or whose
     ancestry names one as its parent, would keep user-supplied metadata about
@@ -1180,6 +1187,7 @@ def bootObjectReferencesReservedIdleSlot (obj : KernelObject) : Bool :=
   | .reply r => replyReferencesReservedIdleSlot r
   | .frame f => frameReferencesReservedIdleSlot f
   | .pageTable p => pageTableReferencesReservedIdleSlot p
+  | .asidPool p => asidPoolReferencesReservedIdleSlot p
 
 /-- **WS-RR RR5.13** (PR #889 review): the per-core idle object slots
     `[idleThreadIdBase, idleThreadIdBase + numCores)` are **reserved** — no
@@ -1994,60 +2002,111 @@ def bootUntypedLabelBootError : String :=
     "label's range or memory (WS-SX SX53.1)"
 
 /-- Whether a boot object, if it is an address space, has a valid ASID in the
-    pool of one of the slots `pools`; every other object answers `true`. -/
-def bootRootAsidPooled (pools : List Nat) (o : KernelObject) : Bool :=
+    slot of one of the pool objects `pools`; every other object answers
+    `true`. -/
+def bootRootAsidPooled (pools : List (Nat × SeLe4n.ObjId)) (o : KernelObject) : Bool :=
   match o with
-  | .vspaceRoot r => decide (r.asid ≠ SeLe4n.ASID.invalid) && pools.contains r.asid.poolSlot
+  | .vspaceRoot r =>
+      decide (r.asid ≠ SeLe4n.ASID.invalid) && pools.any fun p => p.1 == r.asid.poolSlot
   | _ => true
 
-/-- **WS-SX SX53.2 (D84): the boot's user address spaces take their ASIDs from
-    its pools.**  Every slot the boot takes is a slot of the pool table
-    (`asidPoolCount`), and every address space the boot installs for a thread
-    has a valid ASID (not seL4's `asidInvalid`, `0`) in the pool of a slot the
-    boot takes, as seL4's initial thread's address space takes its ASID from
-    pool `0`.  The kernel's own boot address space (`bootVSpaceRoot`) is no
-    thread's: it holds ASID `0` and takes no pool.  WS-SX SX53.2 part 4: so
-    every ASID the boot binds has its pool in place when it binds; a
-    configuration with an address space and no pool is refused. -/
+/-- WS-SX SX53.2 part 8: whether a boot object, if it is an ASID pool object,
+    binds exactly the configured address spaces of its slot
+    (`bootPoolEntries`); every other object answers `true`. -/
+def bootPoolBindsConfigured (objs : List ObjectEntry) (o : KernelObject) : Bool :=
+  match o with
+  | .asidPool p => p.entries == bootPoolEntries objs p.slot
+  | _ => true
+
+/-- **WS-SX SX53.2 part 8: every boot pool binds exactly the configured address
+    spaces of its slot** — no entry names an object that is not a configured
+    address space of that ASID.  It holds by construction of a configuration
+    built with `withBootAsidPools` (`bootPoolsBound_withBootAsidPools`). -/
+def bootPoolsBound (objs : List ObjectEntry) : Bool :=
+  objs.all fun e => bootPoolBindsConfigured objs e.obj
+
+/-- **WS-SX SX53.2 part 8: a configuration built with `withBootAsidPools`
+    passes the pool check**, when the objects it starts from hold no pool: each
+    pool binds the address spaces of its slot among them, and the pools bind
+    nothing themselves.  A deployment proves its pool check this way, not by
+    evaluating the comparison of each pool's array. -/
+theorem bootPoolsBound_withBootAsidPools (objs : List ObjectEntry)
+    (pools : List (Nat × SeLe4n.ObjId))
+    (h : objs.all (fun e => (bootEntryPool? e).isNone) = true) :
+    bootPoolsBound (withBootAsidPools objs pools) = true := by
+  have hE : ∀ k, bootPoolEntries (withBootAsidPools objs pools) k = bootPoolEntries objs k := by
+    intro k
+    unfold bootPoolEntries withBootAsidPools
+    rw [List.foldl_append]
+    generalize objs.foldl (bootEntryBind k) (AsidPoolTable.freshPool asidPoolSize) = acc
+    induction pools generalizing acc with
+    | nil => rfl
+    | cons p ps ih => exact ih acc
+  unfold bootPoolsBound
+  rw [List.all_eq_true]
+  intro e he
+  rcases List.mem_append.mp he with he | he
+  · have hN := List.all_eq_true.mp h e he
+    unfold bootPoolBindsConfigured
+    cases hO : e.obj with
+    | asidPool p => simp [bootEntryPool?, hO] at hN
+    | _ => rfl
+  · obtain ⟨p, -, rfl⟩ := List.mem_map.mp he
+    simp only [bootAsidPoolEntry, bootPoolBindsConfigured, hE]
+    simp
+
+/-- **WS-SX SX53.2 (D84), part 8: the boot's user address spaces take their
+    ASIDs from its pool objects.**  Every pool object the boot configures is
+    made for a slot of the pool table (`asidPoolCount`), no two for one slot,
+    and binds exactly the configured address spaces of its slot
+    (`bootPoolsBound`); every address space the boot installs for a thread has
+    a valid ASID (not seL4's `asidInvalid`, `0`) in the slot of a pool object
+    the boot configures, as seL4's initial thread's address space takes its
+    ASID from pool `0`.  The kernel's own boot address space (`bootVSpaceRoot`)
+    is no thread's: it holds ASID `0` and takes no pool.  A configuration with
+    an address space and no pool is refused. -/
 def bootAsidsPooled (config : PlatformConfig) : Bool :=
-  config.bootAsidPools.all (fun k => decide (k < asidPoolCount)) &&
-    config.initialObjects.all (fun e => bootRootAsidPooled config.bootAsidPools e.obj) &&
-    config.bootVSpaceRoot.all fun e => decide (e.root.asid = SeLe4n.ASID.invalid)
+  (bootPoolPairs config.initialObjects).all (fun p => decide (p.1 < asidPoolCount)) &&
+    decide ((bootPoolPairs config.initialObjects).map (·.1)).Nodup &&
+    config.initialObjects.all
+      (fun e => bootRootAsidPooled (bootPoolPairs config.initialObjects) e.obj) &&
+    config.bootVSpaceRoot.all (fun e => decide (e.root.asid = SeLe4n.ASID.invalid)) &&
+    bootPoolsBound config.initialObjects
 
 /-- The nineteenth conjunct's diagnostic. -/
 def bootAsidPoolBootError : String :=
-  "boot: an ASID pool slot lies outside the pool table, a boot address space's ASID " ++
-    "is invalid or in no pool the boot takes, or the kernel's boot address space " ++
+  "boot: an ASID pool object's slot lies outside the pool table or is another's, a " ++
+    "pool binds other than the address spaces of its slot, a boot address space's ASID " ++
+    "is invalid or in no pool the boot configures, or the kernel's boot address space " ++
     "holds an ASID (WS-SX SX53.2)"
 
 /-- Whether the boot object `o` at id `id`, if it is an address space, has its
-    ASID's pool paired (`labels`) with an id that lies in an id range with
-    `id`.  Every other object answers `true`. -/
-def bootRootAsidLabelled (ranges labels : List (Nat × Nat)) (id : Nat)
-    (o : KernelObject) : Bool :=
+    ASID's pool object (`pools`) in an id range with `id`.  Every other object
+    answers `true`. -/
+def bootRootAsidLabelled (ranges : List (Nat × Nat)) (pools : List (Nat × SeLe4n.ObjId))
+    (id : Nat) (o : KernelObject) : Bool :=
   match o with
   | .vspaceRoot r =>
-      labels.any fun p => p.1 == r.asid.poolSlot &&
-        ranges.any fun rg => objIdInRange rg p.2 && objIdInRange rg id
+      pools.any fun p => p.1 == r.asid.poolSlot &&
+        ranges.any fun rg => objIdInRange rg p.2.val && objIdInRange rg id
   | _ => true
 
-/-- **WS-SX SX53.2 part 6: each boot binding carries its root's label.**
-    Where the configuration pairs its boot pools with ids
-    (`bootAsidPoolLabels`), every address space it installs has its ASID's
-    pool paired with an id of the address space's own id range, so under a
-    labelling constant on the ranges whose pools carry their paired ids'
-    labels, the binding's pool label is the root's label
+/-- **WS-SX SX53.2 part 6, part 8: each boot binding carries its root's
+    label.**  Where the configuration has id ranges, every address space it
+    installs shares an id range with its ASID's pool object, so under a
+    labelling constant on the ranges the pool's label, its object's
+    (`LabelingContext.asidPoolLabelOf`), is the root's label
     (`bootFromPlatformCheckedStartedFor_asidBindingsLabelled`).  It reads the
     boot's own bindings, not who holds the ASID-control capability. -/
 def bootRootsAsidLabelled (config : PlatformConfig) : Bool :=
-  config.bootAsidPoolLabels.isEmpty ||
+  config.objIdRanges.isEmpty ||
     config.initialObjects.all fun e =>
-      bootRootAsidLabelled config.objIdRanges config.bootAsidPoolLabels e.id.val e.obj
+      bootRootAsidLabelled config.objIdRanges (bootPoolPairs config.initialObjects) e.id.val e.obj
 
 /-- The twentieth conjunct's diagnostic. -/
 def bootRootAsidLabelBootError : String :=
-  "boot: a boot address space's ASID lies in a pool paired with no id of its own " ++
-    "id range (WS-SX SX53.2)"
+  "boot: a boot address space's ASID lies in a pool object of none of its own " ++
+    "id ranges (WS-SX SX53.2)"
 
 /-- U6-E/F: A well-formed PlatformConfig has unique IRQs, unique object IDs,
     (WS-RR RR5.13, PR #889 review) keeps the per-core idle slots free,
@@ -2189,15 +2248,15 @@ theorem PlatformConfig.wellFormed_bootRootsAsidLabelled (config : PlatformConfig
     (h : config.wellFormed = true) : bootRootsAsidLabelled config = true := by
   simp_all only [PlatformConfig.wellFormed, Bool.and_eq_true]
 
-/-- **WS-SX SX53.2 part 6: what the binding-label check gives**: where pools
-    are paired, every boot address space's pool is paired with an id that
-    shares an id range with the address space. -/
+/-- **WS-SX SX53.2 part 6, part 8: what the binding-label check gives**: where
+    id ranges are configured, every boot address space's ASID lies in the slot
+    of a pool object that shares an id range with the address space. -/
 theorem bootRootsAsidLabelled_sound {config : PlatformConfig}
-    (h : bootRootsAsidLabelled config = true) (hNe : config.bootAsidPoolLabels ≠ [])
+    (h : bootRootsAsidLabelled config = true) (hNe : config.objIdRanges ≠ [])
     {e : ObjectEntry} (he : e ∈ config.initialObjects) {r : VSpaceRoot}
     (hr : e.obj = .vspaceRoot r) :
-    ∃ p ∈ config.bootAsidPoolLabels, p.1 = r.asid.poolSlot ∧
-      ∃ rg ∈ config.objIdRanges, objIdInRange rg p.2 = true ∧
+    ∃ p ∈ bootPoolPairs config.initialObjects, p.1 = r.asid.poolSlot ∧
+      ∃ rg ∈ config.objIdRanges, objIdInRange rg p.2.val = true ∧
         objIdInRange rg e.id.val = true := by
   simp only [bootRootsAsidLabelled, Bool.or_eq_true, List.isEmpty_iff, List.all_eq_true] at h
   rcases h with h0 | hAll
@@ -2208,24 +2267,51 @@ theorem bootRootsAsidLabelled_sound {config : PlatformConfig}
     obtain ⟨p, hp, hk, rg, hrg, h1, h2⟩ := this
     exact ⟨p, hp, hk, rg, hrg, h1, h2⟩
 
-/-- **WS-SX SX53.2 (D84): what the check gives**: every address space the
-    configuration installs for a thread has a valid ASID in the pool of a slot
-    the boot takes, every such slot is the table's, and the kernel's boot
-    address space holds ASID `0`. -/
+/-- **WS-SX SX53.2 part 8: the boot's table names, in a slot it has a pool
+    for, exactly that pool**: no two pools are made for one slot
+    (`bootAsidsPooled`), so the table's lookup of a pool's slot is that pool. -/
+theorem bootPoolPairs_lookup {pools : List (Nat × SeLe4n.ObjId)} (hNd : (pools.map (·.1)).Nodup)
+    {p : Nat × SeLe4n.ObjId} (hp : p ∈ pools) : pools.lookup p.1 = some p.2 := by
+  induction pools with
+  | nil => cases hp
+  | cons q qs ih =>
+    rw [List.map_cons, List.nodup_cons] at hNd
+    obtain ⟨k, v⟩ := q
+    rcases List.mem_cons.mp hp with rfl | hq
+    · simp [List.lookup]
+    · have hne : p.1 ≠ k := fun e => hNd.1 (List.mem_map.mpr ⟨p, hq, e⟩)
+      have hk : ¬(p.1 == k) = true := by simpa using hne
+      simp only [List.lookup, hk]
+      exact ih hNd.2 hq
+
+/-- **WS-SX SX53.2 (D84), part 8: what the check gives**: every pool object
+    the configuration installs is made for a slot of the table, no two for one
+    slot, and binds exactly the configured address spaces of its slot; every
+    address space the configuration installs for a thread has a valid ASID in
+    the slot of one of them; and the kernel's boot address space holds ASID
+    `0`. -/
 theorem bootAsidsPooled_sound {config : PlatformConfig} (h : bootAsidsPooled config = true) :
-    (∀ k ∈ config.bootAsidPools, k < asidPoolCount) ∧
+    (∀ p ∈ bootPoolPairs config.initialObjects, p.1 < asidPoolCount) ∧
+    ((bootPoolPairs config.initialObjects).map (·.1)).Nodup ∧
     (∀ e ∈ config.initialObjects, ∀ r : VSpaceRoot,
-      e.obj = .vspaceRoot r → r.asid ≠ SeLe4n.ASID.invalid ∧ r.asid.poolSlot ∈ config.bootAsidPools) ∧
-    (∀ e, config.bootVSpaceRoot = some e → e.root.asid = SeLe4n.ASID.invalid) := by
-  simp only [bootAsidsPooled, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at h
-  obtain ⟨⟨hK, hAll⟩, hB⟩ := h
-  refine ⟨hK, fun e he r hr => ?_, fun e he => ?_⟩
+      e.obj = .vspaceRoot r → r.asid ≠ SeLe4n.ASID.invalid ∧
+        ∃ p ∈ bootPoolPairs config.initialObjects, p.1 = r.asid.poolSlot) ∧
+    (∀ e, config.bootVSpaceRoot = some e → e.root.asid = SeLe4n.ASID.invalid) ∧
+    (∀ e ∈ config.initialObjects, ∀ p : AsidPool,
+      e.obj = .asidPool p → p.entries = bootPoolEntries config.initialObjects p.slot) := by
+  simp only [bootAsidsPooled, bootPoolsBound, Bool.and_eq_true, List.all_eq_true,
+    decide_eq_true_eq] at h
+  obtain ⟨⟨⟨⟨hK, hNd⟩, hAll⟩, hB⟩, hP⟩ := h
+  refine ⟨hK, hNd, fun e he r hr => ?_, fun e he => ?_, fun e he p hp => ?_⟩
   · have := hAll e he
     rw [hr] at this
-    simp only [bootRootAsidPooled, Bool.and_eq_true, decide_eq_true_eq,
-      List.contains_iff_mem] at this
+    simp only [bootRootAsidPooled, Bool.and_eq_true, decide_eq_true_eq, List.any_eq_true,
+      beq_iff_eq] at this
     exact this
   · rw [he] at hB; simpa using hB
+  · have := hP e he
+    rw [hp] at this
+    simpa only [bootPoolBindsConfigured, beq_iff_eq] using this
 
 /-- PR #889 review round 18: a well-formed config leaves room for the boot
     root and the idle threads. -/
@@ -2864,6 +2950,12 @@ def bootSafeObjectCheck (obj : KernelObject) : Bool :=
   -- **WS-BP BP7.1 (`v0.36.12`)**: and a configured page table, for the same
   -- reason — a table page is memory, carved from an untyped.
   | .pageTable _ => false
+  -- **WS-SX SX53.2 part 8: a configured ASID pool object is admitted.**  It
+  -- holds a binding array, no memory a capability reaches, as seL4's boot
+  -- makes the initial thread's pool (`create_it_asid_pool`); what it binds is
+  -- checked by `bootAsidsPooled`, which admits only the configured address
+  -- spaces of its slot.
+  | .asidPool _ => true
 
 set_option maxHeartbeats 400000 in
 /-- AJ3-C (M-16), completed at **WS-BP BP3.5**: `bootSafeObjectCheck = true`
@@ -3021,6 +3113,9 @@ private theorem bootSafeObjectCheck_sound_core (obj : KernelObject)
   | frame _ | pageTable _ =>
     -- WS-BP BP7.1: the check refuses every configured frame.
     simp [bootSafeObjectCheck] at h
+  | asidPool _ =>
+    -- WS-SX SX53.2 part 8: a pool object is no kind the clauses constrain.
+    refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> intro _ he <;> cases he
 
 /-- **WS-BP BP7.1**: `bootSafeObjectCheck` refuses every frame — the executable
 half of `bootSafeObject`'s last conjunct. -/
@@ -3667,7 +3762,7 @@ or satisfy the boot preconditions.
     (createObject ist id obj hS hM).state.irqSignalLines = ist.state.irqSignalLines := rfl
 
 -- Step 2b (WS-BP BP3.2): per-field preservation for `createBootObject` — every
--- field but `asidPools` is `createObject`'s, and that one is `bootEntryAsidPools`.
+-- field is `createObject`'s.
 @[simp] private theorem createBootObject_scheduler (ist : IntermediateState) (e : ObjectEntry) :
     (createBootObject ist e).state.scheduler = ist.state.scheduler := rfl
 @[simp] private theorem createBootObject_cdt (ist : IntermediateState) (e : ObjectEntry) :
@@ -3696,20 +3791,17 @@ or satisfy the boot preconditions.
     (createBootObject ist e).state.declassificationRefusals = ist.state.declassificationRefusals := rfl
 @[simp] private theorem createBootObject_objects (ist : IntermediateState) (e : ObjectEntry) :
     (createBootObject ist e).state.objects = ist.state.objects.insert e.id e.obj := rfl
+/-- WS-SX SX53.2 part 4, part 8: a boot install writes no slot of the ASID
+pool table. -/
 @[simp] private theorem createBootObject_asidPools (ist : IntermediateState) (e : ObjectEntry) :
-    (createBootObject ist e).state.asidPools = bootEntryAsidPools ist.state.asidPools e := rfl
+    (createBootObject ist e).state.asidPools = ist.state.asidPools := rfl
 
-/-- WS-SX SX53.2 part 4: a boot install takes or frees no pool. -/
-private theorem createBootObject_taken (ist : IntermediateState) (e : ObjectEntry) (k : Nat) :
-    (createBootObject ist e).state.asidPools.taken k = ist.state.asidPools.taken k := by
-  rw [createBootObject_asidPools]; unfold bootEntryAsidPools; split <;> simp
-
-private theorem foldObjects_taken (objs : List ObjectEntry) :
-    ∀ (ist : IntermediateState) (k : Nat),
-      (foldObjects objs ist).state.asidPools.taken k = ist.state.asidPools.taken k := by
+private theorem foldObjects_asidPools (objs : List ObjectEntry) :
+    ∀ (ist : IntermediateState),
+      (foldObjects objs ist).state.asidPools = ist.state.asidPools := by
   induction objs with
-  | nil => intro ist k; rfl
-  | cons e rest ih => intro ist k; exact (ih _ k).trans (createBootObject_taken ist e k)
+  | nil => intro ist; rfl
+  | cons e rest ih => intro ist; exact (ih _).trans (createBootObject_asidPools ist e)
 
 -- Step 4: Fold-level field preservation (foldObjects)
 private theorem foldObjects_scheduler (objs : List ObjectEntry) (ist : IntermediateState) :
@@ -3803,7 +3895,7 @@ private theorem bootInitial_state_eq (config : PlatformConfig) :
     (bootInitial config).state =
       { (default : SystemState) with
         objects := RHTable.empty bootTableCapacity four_le_bootTableCapacity
-        asidPools := AsidPoolTable.withPools config.bootAsidPools } := rfl
+        asidPools := AsidPoolTable.withPools (bootPoolPairs config.initialObjects) } := rfl
 
 -- Step 5: Boot-level field preservation (compose foldObjects)
 /-- V4-A2/A4/A7: The post-boot state preserves scheduler from default. -/
@@ -4928,28 +5020,85 @@ theorem objIdRangesPlaced_withoutExtents (c : PlatformConfig) :
       Option.map_some, Option.map_none, RootServerReservation.withoutMemory,
       RootServerReservation.objId]
 
+/-- WS-SX SX53.2 part 8: dropping the extents changes no pool object. -/
+theorem bootPoolPairs_withoutExtents (objs : List ObjectEntry) :
+    bootPoolPairs (objs.map ObjectEntry.withoutUntypedExtent) = bootPoolPairs objs := by
+  unfold bootPoolPairs
+  rw [List.filterMap_map]
+  congr 1
+  funext e
+  show bootEntryPool? e.withoutUntypedExtent = bootEntryPool? e
+  unfold bootEntryPool?
+  rw [ObjectEntry.withoutUntypedExtent_obj, ObjectEntry.withoutUntypedExtent_id]
+  cases e.obj <;> rfl
+
+/-- ...and no address space, so no pool's bindings. -/
+theorem bootPoolEntries_withoutExtents (objs : List ObjectEntry) (k : Nat) :
+    bootPoolEntries (objs.map ObjectEntry.withoutUntypedExtent) k = bootPoolEntries objs k := by
+  unfold bootPoolEntries
+  rw [List.foldl_map]
+  congr 1
+  funext acc e
+  show bootEntryBind k acc e.withoutUntypedExtent = bootEntryBind k acc e
+  unfold bootEntryBind
+  rw [ObjectEntry.withoutUntypedExtent_obj, ObjectEntry.withoutUntypedExtent_id]
+  cases e.obj <;> rfl
+
+/-- ...so the pool check reads no extent. -/
+theorem bootPoolsBound_withoutExtents (objs : List ObjectEntry) :
+    bootPoolsBound (objs.map ObjectEntry.withoutUntypedExtent) = bootPoolsBound objs := by
+  unfold bootPoolsBound
+  rw [List.all_map]
+  congr 1
+  funext e
+  show bootPoolBindsConfigured _ e.withoutUntypedExtent.obj = bootPoolBindsConfigured objs e.obj
+  rw [ObjectEntry.withoutUntypedExtent_obj]
+  cases e.obj <;> simp only [objectWithoutUntypedExtent, bootPoolBindsConfigured,
+    bootPoolEntries_withoutExtents]
+
+/-- ...and a configuration's boot pools commute with dropping the extents:
+    a pool object carries no extent, and its bindings read none. -/
+theorem withBootAsidPools_withoutExtents (objs : List ObjectEntry)
+    (pools : List (Nat × SeLe4n.ObjId)) :
+    (withBootAsidPools objs pools).map ObjectEntry.withoutUntypedExtent =
+      withBootAsidPools (objs.map ObjectEntry.withoutUntypedExtent) pools := by
+  unfold withBootAsidPools
+  rw [List.map_append, List.map_map]
+  congr 1
+  apply List.map_congr_left
+  intro p _
+  have hEq : ∀ a b : ObjectEntry, a.id = b.id → a.obj = b.obj → a = b := by
+    intro a b h₁ h₂; cases a; cases b; cases h₁; cases h₂; rfl
+  refine hEq ((bootAsidPoolEntry objs p.1 p.2).withoutUntypedExtent) _ rfl ?_
+  show KernelObject.asidPool { slot := p.1, entries := bootPoolEntries objs p.1 } =
+    .asidPool
+      { slot := p.1, entries := bootPoolEntries (objs.map ObjectEntry.withoutUntypedExtent) p.1 }
+  rw [bootPoolEntries_withoutExtents]
+
 /-- WS-SX SX53.2: the boot's ASID pools read no extent: a VSpace root's ASID
-is all `bootAsidsPooled` reads of an object, and dropping the extents changes
-no root. -/
+and a pool object are all `bootAsidsPooled` reads of an object, and dropping
+the extents changes neither. -/
 theorem bootAsidsPooled_withoutExtents (c : PlatformConfig) :
     bootAsidsPooled c.withoutExtents = bootAsidsPooled c := by
   have hRoot : ∀ o : KernelObject,
-      bootRootAsidPooled c.bootAsidPools (objectWithoutUntypedExtent o) =
-        bootRootAsidPooled c.bootAsidPools o := fun o => by cases o <;> rfl
+      bootRootAsidPooled (bootPoolPairs c.initialObjects) (objectWithoutUntypedExtent o) =
+        bootRootAsidPooled (bootPoolPairs c.initialObjects) o := fun o => by cases o <;> rfl
   unfold bootAsidsPooled PlatformConfig.withoutExtents
-  simp only [List.all_map, Function.comp_def, ObjectEntry.withoutUntypedExtent_obj, hRoot]
+  simp only [bootPoolPairs_withoutExtents, bootPoolsBound_withoutExtents, List.all_map,
+    Function.comp_def, ObjectEntry.withoutUntypedExtent_obj, hRoot]
 
 /-- WS-SX SX53.2 part 6: the binding-label check reads no extent: an address
-    space's id and ASID are all it reads of an object. -/
+    space's id and ASID and the pool objects are all it reads. -/
 theorem bootRootsAsidLabelled_withoutExtents (c : PlatformConfig) :
     bootRootsAsidLabelled c.withoutExtents = bootRootsAsidLabelled c := by
   have hRoot : ∀ (id : Nat) (o : KernelObject),
-      bootRootAsidLabelled c.objIdRanges c.bootAsidPoolLabels id (objectWithoutUntypedExtent o) =
-        bootRootAsidLabelled c.objIdRanges c.bootAsidPoolLabels id o := fun _ o => by
+      bootRootAsidLabelled c.objIdRanges (bootPoolPairs c.initialObjects) id
+          (objectWithoutUntypedExtent o) =
+        bootRootAsidLabelled c.objIdRanges (bootPoolPairs c.initialObjects) id o := fun _ o => by
     cases o <;> rfl
   unfold bootRootsAsidLabelled PlatformConfig.withoutExtents
-  simp only [List.all_map, Function.comp_def, ObjectEntry.withoutUntypedExtent_obj,
-    ObjectEntry.withoutUntypedExtent_id, hRoot]
+  simp only [bootPoolPairs_withoutExtents, List.all_map, Function.comp_def,
+    ObjectEntry.withoutUntypedExtent_obj, ObjectEntry.withoutUntypedExtent_id, hRoot]
 
 theorem PlatformConfig.wellFormed_of_withoutExtents (c c' : PlatformConfig)
     (hEq : c.withoutExtents = c'.withoutExtents) (hWf : c'.wellFormed = true)
@@ -5879,7 +6028,7 @@ theorem bootFromPlatformWithIdleThreads_schedulerInvariantBundleFull (config : P
 
     M-04/AH5-A/AI6-B(M-11): **Design rationale — VSpaceRoot exclusion**. VSpaceRoots are
     excluded from `bootSafeObject` because an ASID binding
-    (`AsidPoolTable.bind`) requires a fully initialized
+    (an entry of an ASID pool object) requires a fully initialized
     ASID manager, which is not available during the builder-phase boot sequence.
     The boot pipeline constructs an `IntermediateState` that does not yet
     contain ASID pool infrastructure.
@@ -7999,391 +8148,12 @@ theorem bootFromPlatformChecked_ok_epochsVacant (config : PlatformConfig)
     · rw [installBootVSpaceRoot_objects_ne _ _ _ _ _ hEq] at hObj
       exact hBase oid vs hObj
 
-/-- **WS-BP BP3.5**: a boot install keeps the ASID bindings consistent with the
-    roots when the key it writes holds nothing, a user ASID's pool is in place
-    and an unnamed root carries no epoch and no table.  Overwriting a bound
-    root is the way an install could break the bindings; binding a root's ASID
-    makes the table name that root (WS-SX SX53.2 part 7: the table need not
-    name every root, as seL4's `deleteASIDPool` leaves roots it no longer
-    names). -/
-private theorem createBootObject_preserves_asidBindingsConsistent (ist : IntermediateState)
-    (e : ObjectEntry) (hCons : Architecture.asidBindingsConsistent ist.state)
-    (hFresh : ist.state.objects[e.id]? = none)
-    (hPooled : ∀ r, e.obj = .vspaceRoot r → r.asid ≠ SeLe4n.ASID.invalid →
-      ist.state.asidPools.taken r.asid.poolSlot = true)
-    (hUnnamed : ∀ r, e.obj = .vspaceRoot r → r.asid = SeLe4n.ASID.invalid →
-      (∀ v : SeLe4n.VAddr, r.mappingEpochs[v]? = none) ∧ r.tables = []) :
-    Architecture.asidBindingsConsistent (createBootObject ist e).state := by
-  have hObjK : ist.state.objects.invExt := ist.hAllTables.objects.1
-  obtain ⟨hSound, -, hUnnamed0⟩ := hCons
-  have hObjNe : ∀ oid, e.id ≠ oid →
-      (createBootObject ist e).state.objects[oid]? = ist.state.objects[oid]? := by
-    intro oid hNe
-    rw [createBootObject_objects]
-    exact RHTable.get_after_insert_ne _ _ _ _ (fun hb => hNe (eq_of_beq hb)) hObjK
-  have hObjSelf : (createBootObject ist e).state.objects[e.id]? = some e.obj := by
-    rw [createBootObject_objects]
-    exact RHTable.get_after_insert_eq _ _ _ hObjK
-  have hPreSound : ∀ asid oid, ist.state.asidLookup asid = some oid →
-      ∃ root, (createBootObject ist e).state.objects[oid]? =
-        some (KernelObject.vspaceRoot root) ∧
-        root.asid = asid := by
-    intro asid oid hL
-    obtain ⟨root, hR, hRA⟩ := hSound asid oid hL
-    have hNe : e.id ≠ oid := by
-      intro hEq; subst hEq; rw [hFresh] at hR; cases hR
-    exact ⟨root, (hObjNe oid hNe).trans hR, hRA⟩
-  have hUn' : ∀ (oid : SeLe4n.ObjId) (root : VSpaceRoot), (createBootObject ist e).state.objects[oid]? =
-      some (KernelObject.vspaceRoot root) → root.asid = SeLe4n.ASID.invalid →
-        (∀ v : SeLe4n.VAddr, root.mappingEpochs[v]? = none) ∧ root.tables = [] := by
-    intro oid root hObj hV
-    by_cases hId : e.id = oid
-    · subst hId; rw [hObjSelf] at hObj; exact hUnnamed root (Option.some.inj hObj) hV
-    · rw [hObjNe oid hId] at hObj; exact hUnnamed0 oid root hObj hV
-  -- A root of `ASID.invalid` (the kernel's own) and a non-root bind nothing.
-  have hKept : ∀ (hTbl : (createBootObject ist e).state.asidPools = ist.state.asidPools),
-      Architecture.asidBindingsConsistent (createBootObject ist e).state := fun hTbl =>
-    ⟨fun asid oid hL => hPreSound asid oid (by rwa [SystemState.asidLookup_congr hTbl] at hL),
-      SystemState.asidLookup_invalid _, hUn'⟩
-  cases hE : bootEntryAsid? e with
-  | none =>
-    refine hKept ?_
-    rw [createBootObject_asidPools]
-    unfold bootEntryAsidPools
-    unfold bootEntryAsid? at hE
-    split
-    · rename_i vsr hObj
-      rw [hObj] at hE
-      cases hE
-    · rfl
-  | some a =>
-    obtain ⟨r, hr, rfl⟩ : ∃ r, e.obj = .vspaceRoot r ∧ r.asid = a := by
-      unfold bootEntryAsid? at hE
-      split at hE
-      · rename_i vsr hObj
-        cases hE
-        exact ⟨vsr, hObj, rfl⟩
-      · cases hE
-    -- WS-SX SX53.2 part 3: a root of `ASID.invalid` (the kernel's own) binds
-    -- no entry.
-    by_cases hV : r.asid = SeLe4n.ASID.invalid
-    · refine hKept ?_
-      rw [createBootObject_asidPools]
-      unfold bootEntryAsidPools
-      simp only [hr, hV, AsidPoolTable.bind_invalid]
-    have hTbl : (createBootObject ist e).state.asidPools =
-        ist.state.asidPools.bind r.asid e.id := by
-      rw [createBootObject_asidPools]
-      unfold bootEntryAsidPools
-      simp only [hr]
-    have hLkSelf : (createBootObject ist e).state.asidLookup r.asid = some e.id := by
-      unfold SystemState.asidLookup; rw [hTbl]
-      exact AsidPoolTable.lookup_bind_self _ _ hV (hPooled r hr hV)
-    have hLkNe : ∀ b, b ≠ r.asid →
-        (createBootObject ist e).state.asidLookup b = ist.state.asidLookup b := by
-      intro b hb; unfold SystemState.asidLookup; rw [hTbl]
-      exact AsidPoolTable.lookup_bind_ne _ _ hb
-    refine ⟨?_, SystemState.asidLookup_invalid _, hUn'⟩
-    intro asid oid hL
-    by_cases hA : asid = r.asid
-    · subst hA
-      rw [hLkSelf] at hL
-      cases hL
-      exact ⟨r, hObjSelf.trans (by rw [hr]), rfl⟩
-    · rw [hLkNe asid hA] at hL
-      exact hPreSound asid oid hL
-
-/-- **WS-BP BP3.5**: folding boot installs over entries with distinct ids, none
-    of them present yet, keeps the ASID table consistent.  The id distinctness
-    is what the boot's `wellFormed` gate decides. -/
-private theorem foldObjects_preserves_asidBindingsConsistent (objs : List ObjectEntry) :
-    ∀ (ist : IntermediateState), Architecture.asidBindingsConsistent ist.state →
-    (∀ e ∈ objs, ist.state.objects[e.id]? = none) →
-    objs.Pairwise (fun a b => a.id ≠ b.id) →
-    (∀ e ∈ objs, ∀ r, e.obj = .vspaceRoot r → r.asid ≠ SeLe4n.ASID.invalid →
-      ist.state.asidPools.taken r.asid.poolSlot = true) →
-    (∀ e ∈ objs, ∀ r, e.obj = .vspaceRoot r → r.asid = SeLe4n.ASID.invalid →
-      (∀ v : SeLe4n.VAddr, r.mappingEpochs[v]? = none) ∧ r.tables = []) →
-    Architecture.asidBindingsConsistent (foldObjects objs ist).state := by
-  induction objs with
-  | nil => intro ist h _ _ _ _; exact h
-  | cons e rest ih =>
-    intro ist hCons hFresh hIds hPooled hUnnamed
-    rw [List.pairwise_cons] at hIds
-    have hStep := createBootObject_preserves_asidBindingsConsistent ist e hCons
-      (hFresh e (List.mem_cons_self ..))
-      (hPooled e (List.mem_cons_self ..)) (hUnnamed e (List.mem_cons_self ..))
-    have hObjK : ist.state.objects.invExt := ist.hAllTables.objects.1
-    have hTaken : ∀ k, (createBootObject ist e).state.asidPools.taken k =
-        ist.state.asidPools.taken k := by
-      intro k; rw [createBootObject_asidPools]; unfold bootEntryAsidPools
-      split <;> simp
-    show Architecture.asidBindingsConsistent (foldObjects rest (createBootObject ist e)).state
-    refine ih _ hStep ?_ hIds.2
-      (fun e' hMem r hr hV => by
-        rw [hTaken]; exact hPooled e' (List.mem_cons_of_mem _ hMem) r hr hV)
-      (fun e' hMem => hUnnamed e' (List.mem_cons_of_mem _ hMem))
-    · intro e' hMem
-      rw [createBootObject_objects, RHTable_getElem?_eq_get?,
-        RHTable.get_after_insert_ne _ _ _ _ (fun hb => hIds.1 e' hMem (eq_of_beq hb)) hObjK]
-      exact hFresh e' (List.mem_cons_of_mem _ hMem)
-
-/-- **WS-BP BP3.5**: the plain boot's ASID table is consistent with its roots
-    when the configured ids are distinct. -/
-private theorem bootFromPlatform_asidBindingsConsistent (config : PlatformConfig)
-    (hIds : config.initialObjects.Pairwise (fun a b => a.id ≠ b.id))
-    (hSafe : config.initialObjects.all (fun entry => bootSafeObjectCheck entry.obj) = true)
-    (hPool : bootAsidsPooled config = true) :
-    Architecture.asidBindingsConsistent (bootFromPlatform config).state := by
-  have hEmptyObj : ∀ oid : SeLe4n.ObjId,
-      (bootInitial config).state.objects[oid]? = none := by
-    intro oid
-    rw [bootInitial_state_eq]
-    exact RHTable.getElem?_empty _ _ _
-  have hEmptyAsid : ∀ a : SeLe4n.ASID,
-      (bootInitial config).state.asidLookup a = none :=
-    fun a => AsidPoolTable.withPools_lookup _ a
-  -- WS-SX SX53.2 part 4: every configured root's pool is in place.
-  have hPooledCfg : ∀ e ∈ config.initialObjects, ∀ r, e.obj = .vspaceRoot r →
-      r.asid ≠ SeLe4n.ASID.invalid →
-        (bootInitial config).state.asidPools.taken r.asid.poolSlot = true := by
-    intro e hMem r hObj _
-    obtain ⟨hK, hRoots, -⟩ := bootAsidsPooled_sound hPool
-    have hM := (hRoots e hMem r hObj).2
-    show (AsidPoolTable.withPools config.bootAsidPools).taken r.asid.poolSlot = true
-    rw [AsidPoolTable.taken_withPools]
-    simp [hK _ hM, hM]
-  have hBaseCons : Architecture.asidBindingsConsistent
-      (bootInitial config).state := by
-    refine ⟨?_, hEmptyAsid _, ?_⟩
-    · intro a oid hL; rw [hEmptyAsid] at hL; cases hL
-    · intro oid root hObj; rw [hEmptyObj] at hObj; cases hObj
-  -- WS-SX SX53.2 part 3: no configured root is unnamed — the object sweep
-  -- admits a configured root only at a user ASID (`bootSafeUserVSpaceRoot`).
-  have hUnnamedCfg : ∀ e ∈ config.initialObjects, ∀ r, e.obj = .vspaceRoot r →
-      r.asid = SeLe4n.ASID.invalid →
-        (∀ v : SeLe4n.VAddr, r.mappingEpochs[v]? = none) ∧ r.tables = [] := by
-    intro e hMem r hObj hV
-    have hChk := List.all_eq_true.mp hSafe e hMem
-    rw [hObj] at hChk
-    have hPos := ((SeLe4n.Platform.RPi5.VSpaceBoot.bootSafeUserVSpaceRootCheck_iff r).mp hChk).1
-    rw [hV] at hPos
-    exact absurd hPos (by decide)
-  have hFold := foldObjects_preserves_asidBindingsConsistent config.initialObjects
-    (bootInitial config) hBaseCons
-    (fun e _ => hEmptyObj e.id) hIds hPooledCfg hUnnamedCfg
-  unfold bootFromPlatform
-  unfold Architecture.asidBindingsConsistent at hFold ⊢
-  rw [applyMachineConfig_objects_eq, SystemState.asidLookup_congr (applyMachineConfig_asidPools_eq _ _),
-    foldInterfaces_objects, SystemState.asidLookup_congr (foldInterfaces_asidPools _ _)]
-  exact hFold
-
-/-- **WS-BP BP3.5**: every ASID the plain boot registers is a configured
-    root's. -/
-private theorem bootFromPlatform_asidLookup_configured (config : PlatformConfig)
-    (hCons : Architecture.asidBindingsConsistent (bootFromPlatform config).state)
-    (a : SeLe4n.ASID) (oid : SeLe4n.ObjId)
-    (hL : (bootFromPlatform config).state.asidLookup a = some oid) :
-    ∃ e ∈ config.initialObjects, e.id = oid ∧
-      ∃ r : VSpaceRoot, e.obj = .vspaceRoot r ∧ r.asid = a := by
-  obtain ⟨root, hR, hRA⟩ := hCons.1 a oid hL
-  have hR' : (foldObjects config.initialObjects
-      (bootInitial config)).state.objects[oid]? =
-        some (.vspaceRoot root) := by
-    unfold bootFromPlatform at hR
-    rwa [applyMachineConfig_objects_eq, foldInterfaces_objects] at hR
-  rcases foldObjects_objects_reachable config.initialObjects _ _ _ hR' with
-    ⟨e, hMem, hEId, hEObj⟩ | hBase
-  · exact ⟨e, hMem, hEId, root, hEObj, hRA⟩
-  · have hEmpty : (bootInitial config).state.objects[oid]? = none := by
-      rw [bootInitial_state_eq]; simp only [RHTable_getElem?_eq_get?]
-      exact RHTable.getElem?_empty _ _ _
-    rw [hEmpty] at hBase
-    cases hBase
-
-/-- **WS-BP BP3.5**: a successful checked boot's ASID table is consistent with
-    its roots — the configured roots and the binding's.  The gates the checked
-    boot runs are what make it so: `wellFormed` keeps the configured ids apart
-    and `bootVSpaceRootObjIdDistinct` keeps the binding's root off them. -/
-theorem bootFromPlatformChecked_ok_asidBindingsConsistent (config : PlatformConfig)
-    (ist : IntermediateState) (h : bootFromPlatformChecked config = .ok ist) :
-    Architecture.asidBindingsConsistent ist.state := by
-  obtain ⟨hWf, hSafeChk, hShape⟩ := bootFromPlatformChecked_ok_shape config ist h
-  obtain ⟨-, hRootSafe⟩ := bootFromPlatformChecked_ok_vspaceGates config ist h
-  have hDist := bootFromPlatformChecked_ok_bootVSpaceRootObjIdDistinct config ist h
-  have hIds := config.wellFormed_objectIds_pairwise hWf
-  have hBase := bootFromPlatform_asidBindingsConsistent config hIds hSafeChk
-    (config.wellFormed_bootAsidsPooled hWf)
-  rcases hShape with ⟨_, rfl⟩ | ⟨entry, hSome, rfl⟩
-  · unfold Architecture.asidBindingsConsistent at hBase ⊢
-    rw [bootEnableInterruptsOp_objects_eq,
-      SystemState.asidLookup_congr (bootEnableInterruptsOp_asidPools_eq _)]
-    exact hBase
-  · have hInstall : Architecture.asidBindingsConsistent
-        (installBootVSpaceRoot (bootFromPlatform config) entry.id entry.root
-          entry.hMappings).state := by
-      -- WS-SX SX53.2 part 3: the global-root field is no part of the relation.
-      show Architecture.asidBindingsConsistent
-        { (createBootObject (bootFromPlatform config) _).state with globalVSpaceRoot := some entry.id }
-      apply (Architecture.asidBindingsConsistent_with_globalVSpaceRoot _ _).mpr
-      apply createBootObject_preserves_asidBindingsConsistent _ _ hBase
-      · -- The binding's root id names no configured entry.
-        show (bootFromPlatform config).state.objects[entry.id]? = none
-        cases hL : (bootFromPlatform config).state.objects[entry.id]? with
-        | none => rfl
-        | some o =>
-          exfalso
-          have hL' : (foldObjects config.initialObjects
-              (bootInitial config)).state.objects[entry.id]? =
-                some o := by
-            unfold bootFromPlatform at hL
-            rwa [applyMachineConfig_objects_eq, foldInterfaces_objects] at hL
-          rcases foldObjects_objects_reachable config.initialObjects _ _ _ hL' with
-            ⟨e, hMem, hId, _⟩ | hB
-          · unfold bootVSpaceRootObjIdDistinct at hDist
-            rw [hSome] at hDist
-            simp only [Bool.not_eq_true', List.any_eq_false, beq_iff_eq] at hDist
-            exact hDist e hMem hId
-          · have hEmpty : (bootInitial config).state.objects[entry.id]? = none := by
-              rw [bootInitial_state_eq]; simp only [RHTable_getElem?_eq_get?]
-              exact RHTable.getElem?_empty _ _ _
-            rw [hEmpty] at hB
-            cases hB
-      · -- The binding's root holds no ASID, so it needs no pool.
-        intro r hr hV
-        cases hr
-        exact absurd ((bootAsidsPooled_sound (config.wellFormed_bootAsidsPooled hWf)).2.2
-          entry hSome) hV
-      · -- The binding's root, when unnamed, carries no epoch and no table:
-        -- the gate admits it only with a vacant epoch table and no tables.
-        intro r hr _
-        cases hr
-        unfold bootVSpaceRootSafe at hRootSafe
-        rw [hSome] at hRootSafe
-        obtain ⟨_, _, _, _, _, hRoom, _⟩ :=
-          (SeLe4n.Platform.RPi5.VSpaceBoot.bootSafeVSpaceRootCheck_iff _).mp hRootSafe
-        refine ⟨fun v => ?_, SeLe4n.Platform.RPi5.VSpaceBoot.bootSafeVSpaceRootCheck_noTables hRootSafe⟩
-        rw [RHTable_getElem?_eq_get?]
-        exact RHTable.get?_none_of_vacant _ hRoom.2.2 v
-    unfold Architecture.asidBindingsConsistent at hInstall ⊢
-    rw [bootEnableInterruptsOp_objects_eq,
-      SystemState.asidLookup_congr (bootEnableInterruptsOp_asidPools_eq _)]
-    exact hInstall
-
-/-- WS-SX SX53.2 part 4: the idle install writes no ASID pool: a store binds
-    nothing. -/
-private theorem storeIdleThread_asidPools (ist : IntermediateState)
-    (c : SeLe4n.Kernel.Concurrency.CoreId) :
-    (storeIdleThread ist c).state.asidPools = ist.state.asidPools := by
-  rw [storeIdleThread_state]
-  unfold storeIdleThreadOnCore
-  exact storeObject_asidPools (SystemState.storeObject_eq_withObjectStored _ _ _)
-
-/-- **WS-BP BP3.5**: the idle store keeps the ASID bindings consistent when
-    the slot it writes holds no root — it stores a TCB, which binds nothing,
-    and displaces nothing bound. -/
-private theorem storeIdleThread_preserves_asidBindingsConsistent (ist : IntermediateState)
-    (c : SeLe4n.Kernel.Concurrency.CoreId)
-    (hCons : Architecture.asidBindingsConsistent ist.state)
-    (hSlot : ∀ r, ist.state.objects[(idleThreadId c).toObjId]? ≠ some (.vspaceRoot r)) :
-    Architecture.asidBindingsConsistent (storeIdleThread ist c).state := by
-  have hTbl : (storeIdleThread ist c).state.asidPools = ist.state.asidPools :=
-    storeIdleThread_asidPools ist c
-  obtain ⟨hSound, -, hUnnamed⟩ := hCons
-  refine ⟨?_, SystemState.asidLookup_invalid _, ?_⟩
-  · intro asid oid hL
-    rw [SystemState.asidLookup_congr hTbl] at hL
-    obtain ⟨root, hR, hRA⟩ := hSound asid oid hL
-    have hNe : (idleThreadId c).toObjId ≠ oid := by
-      intro hEq; subst hEq; exact hSlot root hR
-    exact ⟨root, (storeIdleThread_objects_ne ist c oid hNe).trans hR, hRA⟩
-  · intro oid root hObj hV
-    by_cases hEq : (idleThreadId c).toObjId = oid
-    · subst hEq
-      rw [storeIdleThread_objects_self ist c] at hObj
-      cases hObj
-    · rw [storeIdleThread_objects_ne ist c oid hEq] at hObj
-      exact hUnnamed oid root hObj hV
-
-/-- **WS-BP BP3.5**: ...over the fold, given no idle slot starts out holding a
-    root: a slot the fold has written holds an idle TCB, and one it has not is
-    the pre-fold slot. -/
-private theorem foldl_storeIdleThread_preserves_asidBindingsConsistent
-    (L : List SeLe4n.Kernel.Concurrency.CoreId) :
-    ∀ (ist : IntermediateState), Architecture.asidBindingsConsistent ist.state →
-    (∀ c ∈ L, ∀ r, ist.state.objects[(idleThreadId c).toObjId]? ≠ some (.vspaceRoot r)) →
-    Architecture.asidBindingsConsistent (L.foldl storeIdleThread ist).state := by
-  induction L with
-  | nil => intro ist h _; exact h
-  | cons x xs ih =>
-    intro ist hCons hSlot
-    refine ih _ (storeIdleThread_preserves_asidBindingsConsistent ist x hCons
-      (hSlot x List.mem_cons_self)) (fun c hc r hr => ?_)
-    by_cases hEq : (idleThreadId x).toObjId = (idleThreadId c).toObjId
-    · rw [← hEq, storeIdleThread_objects_self] at hr
-      cases hr
-    · rw [storeIdleThread_objects_ne ist x _ hEq] at hr
-      exact hSlot c (List.mem_cons_of_mem _ hc) r hr
-
-/-- WS-SX SX53.2 part 4: ...over the fold. -/
-private theorem foldl_storeIdleThread_asidPools (L : List SeLe4n.Kernel.Concurrency.CoreId) :
-    ∀ (ist : IntermediateState),
-    (L.foldl storeIdleThread ist).state.asidPools = ist.state.asidPools := by
-  induction L with
-  | nil => intro ist; rfl
-  | cons x xs ih =>
-    intro ist
-    rw [List.foldl_cons, ih _, storeIdleThread_asidPools ist x]
-
-/-- WS-SX SX53.2 part 4: **every ASID a successful checked boot binds is a
-    configured address space's**: the plain boot binds the configured roots'
-    ASIDs (`bootFromPlatform_asidLookup_configured`), and the kernel's own boot
-    address space holds ASID `0` (`bootAsidsPooled`), which no store binds. -/
-theorem bootFromPlatformChecked_ok_asidLookup_configured (config : PlatformConfig)
-    (ist : IntermediateState) (h : bootFromPlatformChecked config = .ok ist)
-    (a : SeLe4n.ASID) (oid : SeLe4n.ObjId) (hL : ist.state.asidLookup a = some oid) :
-    ∃ e ∈ config.initialObjects, e.id = oid ∧
-      ∃ r : VSpaceRoot, e.obj = .vspaceRoot r ∧ r.asid = a := by
-  obtain ⟨hWf, hSafeChk, hShape⟩ := bootFromPlatformChecked_ok_shape config ist h
-  have hIds := config.wellFormed_objectIds_pairwise hWf
-  have hBase := bootFromPlatform_asidBindingsConsistent config hIds hSafeChk
-    (config.wellFormed_bootAsidsPooled hWf)
-  have hPool := bootAsidsPooled_sound (config.wellFormed_bootAsidsPooled hWf)
-  rcases hShape with ⟨_, rfl⟩ | ⟨entry, hSome, rfl⟩
-  · rw [SystemState.asidLookup_congr (bootEnableInterruptsOp_asidPools_eq _)] at hL
-    exact bootFromPlatform_asidLookup_configured config hBase a oid hL
-  · rw [SystemState.asidLookup_congr (bootEnableInterruptsOp_asidPools_eq _)] at hL
-    have hT : (installBootVSpaceRoot (bootFromPlatform config) entry.id entry.root
-        entry.hMappings).state.asidPools = (bootFromPlatform config).state.asidPools := by
-      show (bootFromPlatform config).state.asidPools.bind entry.root.asid entry.id = _
-      rw [hPool.2.2 entry hSome, AsidPoolTable.bind_invalid]
-    rw [SystemState.asidLookup_congr hT] at hL
-    exact bootFromPlatform_asidLookup_configured config hBase a oid hL
-
-/-- WS-SX SX53.2 part 4: **a successful checked boot's pool table holds a pool
-    in exactly the configured slots** (`PlatformConfig.bootAsidPools`): the
-    boot puts them in place first (`bootInitial`), and no install takes or frees
-    one. -/
-theorem bootFromPlatformChecked_ok_asidPoolTaken (config : PlatformConfig)
-    (ist : IntermediateState) (h : bootFromPlatformChecked config = .ok ist) (k : Nat) :
-    ist.state.asidPools.taken k =
-      (decide (k < asidPoolCount) && config.bootAsidPools.contains k) := by
-  obtain ⟨_, _, hShape⟩ := bootFromPlatformChecked_ok_shape config ist h
-  have hBase : (bootFromPlatform config).state.asidPools.taken k =
-      (decide (k < asidPoolCount) && config.bootAsidPools.contains k) := by
-    unfold bootFromPlatform
-    rw [applyMachineConfig_asidPools_eq, foldInterfaces_asidPools, foldObjects_taken]
-    exact AsidPoolTable.taken_withPools _ _
-  rcases hShape with ⟨_, rfl⟩ | ⟨entry, _, rfl⟩
-  · rw [bootEnableInterruptsOp_asidPools_eq]; exact hBase
-  · rw [bootEnableInterruptsOp_asidPools_eq]
-    exact (createBootObject_taken (bootFromPlatform config) _ k).trans hBase
-
-/-- **WS-SX SX53.2 part 3**: the boot shape's ASID half — the table's
-    consistency with the roots — carries to a state with the same table, every
-    root of the pre-state in place and no root the pre-state did not hold. -/
+/-- **WS-SX SX53.2 part 3, part 8**: the boot shape's ASID half — the table's
+    consistency with the roots — carries to a state that binds as the
+    pre-state does, holds every root of the pre-state in place and no root the
+    pre-state did not hold. -/
 theorem asidShape_of_rootsKept {st st' : SystemState}
-    (hT : st'.asidPools = st.asidPools)
+    (hL : st'.asidLookup = st.asidLookup)
     (hFwd : ∀ (oid : SeLe4n.ObjId) (root : VSpaceRoot),
       st.objects[oid]? = some (KernelObject.vspaceRoot root) →
       st'.objects[oid]? = some (KernelObject.vspaceRoot root))
@@ -8395,7 +8165,7 @@ theorem asidShape_of_rootsKept {st st' : SystemState}
   obtain ⟨h1, -, h4⟩ := h
   refine ⟨fun asid oid hA => ?_, SystemState.asidLookup_invalid _,
     fun oid root hR => h4 oid root (hBack oid root hR)⟩
-  rw [SystemState.asidLookup_congr hT] at hA
+  rw [hL] at hA
   obtain ⟨root, hr, ha⟩ := h1 asid oid hA
   exact ⟨root, hFwd oid root hr, ha⟩
 
@@ -8457,6 +8227,398 @@ theorem bootFromPlatform_objects_of_config (config : PlatformConfig) (oid : SeLe
       rw [bootInitial_state_eq]; simp only [RHTable_getElem?_eq_get?]
       exact RHTable.getElem?_empty _ _ _
     rw [hEmpty] at hE; cases hE
+
+
+/-! ### WS-SX SX53.2 part 8: the boot's ASID bindings, read through its pool objects
+
+The boot's table names its configured pool objects (`bootInitial`), and each
+binds exactly the configured address spaces of its slot (`bootPoolsBound`), so
+every ASID the boot binds is a configured address space's
+(`bootAsidLookup_configured`), whatever else the state holds beside them. -/
+
+/-- One configured object's binding names a root only where the array named it
+    already or where the object is that root, of that ASID. -/
+private theorem bootEntryBind_root? {k : Nat} {a : SeLe4n.ASID} (hk : a.poolSlot = k)
+    (acc : AsidPoolEntries) (entry : ObjectEntry) {r : SeLe4n.ObjId}
+    (h : (bootEntryBind k acc entry).root? a = some r) :
+    acc.root? a = some r ∨
+      (entry.id = r ∧ ∃ root : VSpaceRoot, entry.obj = .vspaceRoot root ∧ root.asid = a) := by
+  unfold bootEntryBind at h
+  cases hO : entry.obj with
+  | vspaceRoot root =>
+    simp only [hO] at h
+    split at h
+    · next hC =>
+      by_cases hi : root.asid.entryIndex = a.entryIndex
+      · have hEq : root.asid = a := SeLe4n.ASID.eq_of_slot_entry (hC.2.trans hk.symm) hi
+        subst hEq
+        rw [AsidPoolEntries.root?_write_self, asidEntryRoot?_word] at h
+        exact .inr ⟨Option.some.inj h, root, rfl, rfl⟩
+      · rw [AsidPoolEntries.root?_write_ne _ _ hi] at h
+        exact .inl h
+    · exact .inl h
+  | _ => simp only [hO] at h; exact .inl h
+
+/-- ...over a fold of configured objects. -/
+private theorem foldl_bootEntryBind_root? {k : Nat} {a : SeLe4n.ASID} (hk : a.poolSlot = k)
+    {r : SeLe4n.ObjId} :
+    ∀ (objs : List ObjectEntry) (acc : AsidPoolEntries),
+      (objs.foldl (bootEntryBind k) acc).root? a = some r →
+      acc.root? a = some r ∨ ∃ e ∈ objs, e.id = r ∧
+        ∃ root : VSpaceRoot, e.obj = .vspaceRoot root ∧ root.asid = a
+  | [], _, h => .inl h
+  | x :: xs, acc, h => by
+    rcases foldl_bootEntryBind_root? hk xs _ h with h1 | ⟨e, he, h2⟩
+    · rcases bootEntryBind_root? hk acc x h1 with h3 | h3
+      · exact .inl h3
+      · exact .inr ⟨x, List.mem_cons_self, h3⟩
+    · exact .inr ⟨e, List.mem_cons_of_mem _ he, h2⟩
+
+/-- **A boot pool binds only configured address spaces of its ASIDs**: every
+    entry of the array `bootPoolEntries objs k` that names a root, for an ASID
+    of slot `k`, names a configured address space of that ASID. -/
+theorem bootPoolEntries_root? {objs : List ObjectEntry} {k : Nat} {a : SeLe4n.ASID}
+    (hk : a.poolSlot = k) {r : SeLe4n.ObjId} (h : (bootPoolEntries objs k).root? a = some r) :
+    ∃ e ∈ objs, e.id = r ∧ ∃ root : VSpaceRoot, e.obj = .vspaceRoot root ∧ root.asid = a := by
+  rcases foldl_bootEntryBind_root? hk objs _ h with h0 | h0
+  · rw [AsidPoolEntries.root?_fresh] at h0; cases h0
+  · exact h0
+
+/-- WS-SX SX53.2 part 8: **a boot pool names no reserved idle slot** when no
+    configured object is one: each entry it binds names a configured address
+    space (`bootPoolEntries_root?`). -/
+theorem asidPoolReferencesReservedIdleSlot_bootPool {objs : List ObjectEntry} {k : Nat}
+    (h : objs.all (fun e => !SeLe4n.Kernel.isIdleObjId e.id) = true) :
+    asidPoolReferencesReservedIdleSlot { slot := k, entries := bootPoolEntries objs k } = false := by
+  unfold asidPoolReferencesReservedIdleSlot
+  rw [Bool.eq_false_iff]
+  intro hAny
+  rw [Array.any_eq_true] at hAny
+  obtain ⟨i, hi, hW⟩ := hAny
+  have hi' : i < asidPoolSize := by simpa using hi
+  have hSlot : (SeLe4n.ASID.mk (k * asidPoolSize + i)).poolSlot = k := by
+    show (k * asidPoolSize + i) / asidPoolSize = k
+    rw [Nat.add_comm, Nat.add_mul_div_right _ _ (by decide : 0 < asidPoolSize),
+      Nat.div_eq_of_lt hi', Nat.zero_add]
+  have hIdx : (SeLe4n.ASID.mk (k * asidPoolSize + i)).entryIndex = i := by
+    show (k * asidPoolSize + i) % asidPoolSize = i
+    rw [Nat.add_comm, Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt hi']
+  cases hR : asidEntryRoot? (bootPoolEntries objs k).toArray[i] with
+  | none => rw [hR] at hW; cases hW
+  | some r =>
+    rw [hR] at hW
+    have hRoot : (bootPoolEntries objs k).root? (SeLe4n.ASID.mk (k * asidPoolSize + i)) = some r := by
+      unfold AsidPoolEntries.root?
+      rw [← hR]
+      congr 1
+      simp only [Vector.getElem_toArray, hIdx]
+    obtain ⟨e, he, hId, -⟩ := bootPoolEntries_root? hSlot hRoot
+    have := List.all_eq_true.mp h e he
+    rw [hId] at this
+    simp only [Option.any_some] at hW
+    rw [hW] at this; cases this
+
+/-- WS-SX SX53.2 part 8: **the idle-slot check of a configuration built with
+    `withBootAsidPools`**, read without its pools' arrays: each boot pool binds
+    configured address spaces only, so it names a reserved slot only by its
+    own id.  A deployment proves the check this way, not by evaluating each
+    pool's array. -/
+theorem idleSlotsReserved_withBootAsidPools {config : PlatformConfig} {objs : List ObjectEntry}
+    {pools : List (Nat × SeLe4n.ObjId)} (hC : config.initialObjects = withBootAsidPools objs pools) :
+    idleSlotsReserved config =
+      (objs.all (fun e => !SeLe4n.Kernel.isIdleObjId e.id && !bootObjectReferencesReservedIdleSlot e.obj) &&
+        pools.all (fun p => !SeLe4n.Kernel.isIdleObjId p.2) &&
+        (match config.bootVSpaceRoot with
+         | none => true
+         | some entry => !SeLe4n.Kernel.isIdleObjId entry.id)) := by
+  unfold idleSlotsReserved
+  rw [hC, withBootAsidPools, List.all_append, List.all_map]
+  cases hO : objs.all (fun e => !SeLe4n.Kernel.isIdleObjId e.id && !bootObjectReferencesReservedIdleSlot e.obj)
+  · cases config.bootVSpaceRoot <;> simp only [Bool.false_and]
+  · have hI : objs.all (fun e => !SeLe4n.Kernel.isIdleObjId e.id) = true := by
+      rw [List.all_eq_true] at hO ⊢
+      intro e he
+      have := hO e he
+      simp only [Bool.and_eq_true] at this
+      exact this.1
+    have hP : (pools.all ((fun e : ObjectEntry => !SeLe4n.Kernel.isIdleObjId e.id &&
+          !bootObjectReferencesReservedIdleSlot e.obj) ∘ fun p => bootAsidPoolEntry objs p.1 p.2)) =
+        pools.all (fun p => !SeLe4n.Kernel.isIdleObjId p.2) := by
+      congr 1
+      funext p
+      simp only [Function.comp, bootAsidPoolEntry, bootObjectReferencesReservedIdleSlot,
+        asidPoolReferencesReservedIdleSlot_bootPool hI, Bool.not_false, Bool.and_true]
+    rw [hP]
+    all_goals cases config.bootVSpaceRoot <;> rfl
+
+/-- **Every ASID a state of the boot binds is a configured address space's**,
+    when every pool object it holds is a configured one and every configured
+    pool binds exactly the configured address spaces of its slot
+    (`bootAsidsPooled_sound`): the lookup reads a pool object made for the
+    ASID's slot (`SystemState.asidPoolView`), whose array is the boot's. -/
+theorem bootAsidLookup_configured {st : SystemState} {objs : List ObjectEntry}
+    (hPools : ∀ (pid : SeLe4n.ObjId) (p : AsidPool), st.objects[pid]? = some (.asidPool p) →
+      ∃ e ∈ objs, e.obj = .asidPool p)
+    (hBound : ∀ e ∈ objs, ∀ p : AsidPool, e.obj = .asidPool p → p.entries = bootPoolEntries objs p.slot)
+    {a : SeLe4n.ASID} {oid : SeLe4n.ObjId} (hL : st.asidLookup a = some oid) :
+    ∃ e ∈ objs, e.id = oid ∧ ∃ r : VSpaceRoot, e.obj = .vspaceRoot r ∧ r.asid = a := by
+  unfold SystemState.asidLookup at hL
+  split at hL
+  · cases hL
+  cases hView : st.asidPoolView a.poolSlot with
+  | none => simp only [hView] at hL; cases hL
+  | some ent =>
+    simp only [hView] at hL
+    unfold SystemState.asidPoolView at hView
+    cases hP : st.asidPools.poolAt? a.poolSlot with
+    | none => simp only [hP] at hView; cases hView
+    | some pid =>
+      simp only [hP] at hView
+      cases hO : st.asidPoolAt? pid with
+      | none => simp only [hO] at hView; cases hView
+      | some p =>
+        simp only [hO] at hView
+        split at hView
+        · next hs =>
+          cases hView
+          unfold SystemState.asidPoolAt? at hO
+          cases hPo : st.objects[pid]? with
+          | none => simp only [hPo] at hO; cases hO
+          | some o =>
+            simp only [hPo] at hO
+            cases o <;> simp only [reduceCtorEq, Option.some.injEq] at hO
+            subst hO
+            obtain ⟨e, he, heo⟩ := hPools pid _ hPo
+            rw [hBound e he _ heo, hs] at hL
+            exact bootPoolEntries_root? rfl hL
+        · cases hView
+
+/-- The plain boot installs each configured object at its id, when the ids are
+    distinct. -/
+theorem bootFromPlatform_objects_of_mem (config : PlatformConfig)
+    (hIds : config.initialObjects.Pairwise (fun a b => a.id ≠ b.id)) {e : ObjectEntry}
+    (he : e ∈ config.initialObjects) :
+    (bootFromPlatform config).state.objects[e.id]? = some e.obj := by
+  unfold bootFromPlatform
+  rw [applyMachineConfig_objects_eq, foldInterfaces_objects]
+  exact foldObjects_objects_of_mem _ _ hIds e he
+
+/-- **The plain boot's pool table names the configured pool objects**, each in
+    the slot it is made for (`bootInitial`); no install writes it. -/
+theorem bootFromPlatform_asidPools (config : PlatformConfig) :
+    (bootFromPlatform config).state.asidPools =
+      AsidPoolTable.withPools (bootPoolPairs config.initialObjects) := by
+  unfold bootFromPlatform
+  rw [applyMachineConfig_asidPools_eq, foldInterfaces_asidPools, foldObjects_asidPools]
+  rfl
+
+/-- **WS-BP BP3.5, WS-SX SX53.2 part 8**: the plain boot's ASID bindings are
+    consistent with its roots when the configured ids are distinct: every
+    binding is a configured address space's (`bootAsidLookup_configured`), and
+    the object sweep admits a configured root only at a user ASID. -/
+private theorem bootFromPlatform_asidBindingsConsistent (config : PlatformConfig)
+    (hIds : config.initialObjects.Pairwise (fun a b => a.id ≠ b.id))
+    (hSafe : config.initialObjects.all (fun entry => bootSafeObjectCheck entry.obj) = true)
+    (hPool : bootAsidsPooled config = true) :
+    Architecture.asidBindingsConsistent (bootFromPlatform config).state := by
+  refine ⟨fun a oid hL => ?_, SystemState.asidLookup_invalid _, fun oid r hO hV => ?_⟩
+  · obtain ⟨e, he, rfl, r, hr, hra⟩ := bootAsidLookup_configured
+      (fun pid p hP => by
+        obtain ⟨e, he, -, h⟩ := bootFromPlatform_objects_of_config config pid _ hP
+        exact ⟨e, he, h⟩)
+      (bootAsidsPooled_sound hPool).2.2.2.2 hL
+    exact ⟨r, by rw [← hr]; exact bootFromPlatform_objects_of_mem config hIds he, hra⟩
+  · -- WS-SX SX53.2 part 3: no configured root is unnamed — the object sweep
+    -- admits a configured root only at a user ASID (`bootSafeUserVSpaceRoot`).
+    obtain ⟨e, he, -, hr⟩ := bootFromPlatform_objects_of_config config oid _ hO
+    have hChk := List.all_eq_true.mp hSafe e he
+    rw [hr] at hChk
+    have hPos := ((SeLe4n.Platform.RPi5.VSpaceBoot.bootSafeUserVSpaceRootCheck_iff r).mp hChk).1
+    rw [hV] at hPos
+    exact absurd hPos (by decide)
+
+/-- **WS-SX SX53.2 part 3, part 8: the kernel's boot address space binds
+    nothing**: installed at a free id, it is no pool object and displaces none,
+    so every lookup reads as before. -/
+theorem installBootVSpaceRoot_asidLookup (ist : IntermediateState) (id : SeLe4n.ObjId)
+    (vsr : VSpaceRoot) (hMappings : vsr.mappings.invExt) (hFree : ist.state.objects[id]? = none) :
+    (installBootVSpaceRoot ist id vsr hMappings).state.asidLookup = ist.state.asidLookup :=
+  SystemState.asidLookup_congr (SystemState.asidPoolView_congr rfl fun o => by
+    unfold SystemState.asidPoolAt?
+    by_cases h : id = o
+    · subst h; rw [installBootVSpaceRoot_objects_lookup, hFree]
+    · rw [installBootVSpaceRoot_objects_ne _ _ _ _ _ h])
+
+/-- The binding's boot address space's id names no configured object. -/
+private theorem bootFromPlatform_bootRoot_fresh (config : PlatformConfig)
+    {entry : BootVSpaceRootEntry} (hSome : config.bootVSpaceRoot = some entry)
+    (hDist : bootVSpaceRootObjIdDistinct config = true) :
+    (bootFromPlatform config).state.objects[entry.id]? = none := by
+  cases hL : (bootFromPlatform config).state.objects[entry.id]? with
+  | none => rfl
+  | some o =>
+    exfalso
+    obtain ⟨e, hMem, hId, -⟩ := bootFromPlatform_objects_of_config config _ _ hL
+    unfold bootVSpaceRootObjIdDistinct at hDist
+    rw [hSome] at hDist
+    simp only [Bool.not_eq_true', List.any_eq_false, beq_iff_eq] at hDist
+    exact hDist e hMem hId
+
+/-- **WS-SX SX53.2 part 8: a successful checked boot binds as the plain boot
+    does**: the kernel's boot address space, at an id no configured object
+    holds (`bootVSpaceRootObjIdDistinct`), binds nothing
+    (`installBootVSpaceRoot_asidLookup`), and the interrupt step writes no
+    object. -/
+theorem bootFromPlatformChecked_ok_asidLookup (config : PlatformConfig)
+    (ist : IntermediateState) (h : bootFromPlatformChecked config = .ok ist) :
+    ist.state.asidLookup = (bootFromPlatform config).state.asidLookup := by
+  obtain ⟨_, _, hShape⟩ := bootFromPlatformChecked_ok_shape config ist h
+  have hDist := bootFromPlatformChecked_ok_bootVSpaceRootObjIdDistinct config ist h
+  rcases hShape with ⟨_, rfl⟩ | ⟨entry, hSome, rfl⟩
+  · exact SystemState.asidLookup_of_objects_eq (bootEnableInterruptsOp_asidPools_eq _)
+      (bootEnableInterruptsOp_objects_eq _)
+  · rw [SystemState.asidLookup_of_objects_eq (bootEnableInterruptsOp_asidPools_eq _)
+      (bootEnableInterruptsOp_objects_eq _)]
+    exact installBootVSpaceRoot_asidLookup _ _ _ _ (bootFromPlatform_bootRoot_fresh config hSome hDist)
+
+/-- **WS-BP BP3.5, WS-SX SX53.2 part 8**: a successful checked boot's ASID
+    bindings are consistent with its roots — the configured roots and the
+    binding's.  It binds as the plain boot does
+    (`bootFromPlatformChecked_ok_asidLookup`); `bootVSpaceRootObjIdDistinct`
+    keeps the binding's root off every bound one, and its gate admits it only
+    with a vacant epoch table and no tables. -/
+theorem bootFromPlatformChecked_ok_asidBindingsConsistent (config : PlatformConfig)
+    (ist : IntermediateState) (h : bootFromPlatformChecked config = .ok ist) :
+    Architecture.asidBindingsConsistent ist.state := by
+  obtain ⟨hWf, hSafeChk, hShape⟩ := bootFromPlatformChecked_ok_shape config ist h
+  obtain ⟨-, hRootSafe⟩ := bootFromPlatformChecked_ok_vspaceGates config ist h
+  have hDist := bootFromPlatformChecked_ok_bootVSpaceRootObjIdDistinct config ist h
+  have hBase := bootFromPlatform_asidBindingsConsistent config
+    (config.wellFormed_objectIds_pairwise hWf) hSafeChk (config.wellFormed_bootAsidsPooled hWf)
+  have hLk := bootFromPlatformChecked_ok_asidLookup config ist h
+  rcases hShape with ⟨_, rfl⟩ | ⟨entry, hSome, rfl⟩
+  · exact asidShape_of_rootsKept hLk
+      (fun _ _ hr => by rw [bootEnableInterruptsOp_objects_eq]; exact hr)
+      (fun _ _ hr => by rw [bootEnableInterruptsOp_objects_eq] at hr; exact hr) hBase
+  · have hFresh := bootFromPlatform_bootRoot_fresh config hSome hDist
+    obtain ⟨h1, -, h3⟩ := hBase
+    refine ⟨fun a oid hA => ?_, SystemState.asidLookup_invalid _, fun oid r hr hV => ?_⟩
+    · rw [hLk] at hA
+      obtain ⟨root, hR, hRA⟩ := h1 a oid hA
+      have hNe : entry.id ≠ oid := by
+        intro e; subst e; rw [hFresh] at hR; cases hR
+      refine ⟨root, ?_, hRA⟩
+      rw [bootEnableInterruptsOp_objects_eq, installBootVSpaceRoot_objects_ne _ _ _ _ _ hNe]
+      exact hR
+    · rw [bootEnableInterruptsOp_objects_eq] at hr
+      by_cases hEq : entry.id = oid
+      · subst hEq
+        rw [installBootVSpaceRoot_objects_lookup] at hr
+        cases hr
+        -- The binding's root, unnamed, carries no epoch and no table: the gate
+        -- admits it only with a vacant epoch table and no tables.
+        unfold bootVSpaceRootSafe at hRootSafe
+        rw [hSome] at hRootSafe
+        obtain ⟨_, _, _, _, _, hRoom, _⟩ :=
+          (SeLe4n.Platform.RPi5.VSpaceBoot.bootSafeVSpaceRootCheck_iff _).mp hRootSafe
+        refine ⟨fun v => ?_, SeLe4n.Platform.RPi5.VSpaceBoot.bootSafeVSpaceRootCheck_noTables hRootSafe⟩
+        rw [RHTable_getElem?_eq_get?]
+        exact RHTable.get?_none_of_vacant _ hRoom.2.2 v
+      · rw [installBootVSpaceRoot_objects_ne _ _ _ _ _ hEq] at hr
+        exact h3 oid r hr hV
+
+/-- WS-SX SX53.2 part 4, part 8: **every ASID a successful checked boot binds
+    is a configured address space's**: it binds as the plain boot does
+    (`bootFromPlatformChecked_ok_asidLookup`), whose every pool object is a
+    configured one binding the configured address spaces of its slot
+    (`bootAsidLookup_configured`). -/
+theorem bootFromPlatformChecked_ok_asidLookup_configured (config : PlatformConfig)
+    (ist : IntermediateState) (h : bootFromPlatformChecked config = .ok ist)
+    (a : SeLe4n.ASID) (oid : SeLe4n.ObjId) (hL : ist.state.asidLookup a = some oid) :
+    ∃ e ∈ config.initialObjects, e.id = oid ∧
+      ∃ r : VSpaceRoot, e.obj = .vspaceRoot r ∧ r.asid = a := by
+  obtain ⟨hWf, -, -⟩ := bootFromPlatformChecked_ok_shape config ist h
+  rw [bootFromPlatformChecked_ok_asidLookup config ist h] at hL
+  exact bootAsidLookup_configured
+    (fun pid p hP => by
+      obtain ⟨e, he, -, h⟩ := bootFromPlatform_objects_of_config config pid _ hP
+      exact ⟨e, he, h⟩)
+    (bootAsidsPooled_sound (config.wellFormed_bootAsidsPooled hWf)).2.2.2.2 hL
+
+/-- WS-SX SX53.2 part 4, part 8: **a successful checked boot's pool table names
+    the configured pool objects**, each in the slot it is made for
+    (`bootInitial`); no install writes it. -/
+theorem bootFromPlatformChecked_ok_asidPools (config : PlatformConfig)
+    (ist : IntermediateState) (h : bootFromPlatformChecked config = .ok ist) :
+    ist.state.asidPools = AsidPoolTable.withPools (bootPoolPairs config.initialObjects) := by
+  obtain ⟨_, _, hShape⟩ := bootFromPlatformChecked_ok_shape config ist h
+  rcases hShape with ⟨_, rfl⟩ | ⟨entry, _, rfl⟩
+  · rw [bootEnableInterruptsOp_asidPools_eq]; exact bootFromPlatform_asidPools config
+  · rw [bootEnableInterruptsOp_asidPools_eq]; exact bootFromPlatform_asidPools config
+
+/-- WS-SX SX53.2 part 4: the idle install writes no ASID pool table. -/
+private theorem storeIdleThread_asidPools (ist : IntermediateState)
+    (c : SeLe4n.Kernel.Concurrency.CoreId) :
+    (storeIdleThread ist c).state.asidPools = ist.state.asidPools := by
+  rw [storeIdleThread_state]
+  unfold storeIdleThreadOnCore
+  exact storeObject_asidPools (SystemState.storeObject_eq_withObjectStored _ _ _)
+
+/-- WS-SX SX53.2 part 4: ...over the fold. -/
+private theorem foldl_storeIdleThread_asidPools (L : List SeLe4n.Kernel.Concurrency.CoreId) :
+    ∀ (ist : IntermediateState),
+    (L.foldl storeIdleThread ist).state.asidPools = ist.state.asidPools := by
+  induction L with
+  | nil => intro ist; rfl
+  | cons x xs ih =>
+    intro ist
+    rw [List.foldl_cons, ih _, storeIdleThread_asidPools ist x]
+
+/-- WS-SX SX53.2 part 8: the idle stores, into free slots, keep every pool
+    object: a slot they write held nothing and holds an idle TCB. -/
+private theorem foldl_storeIdleThread_asidPoolAt? (L : List SeLe4n.Kernel.Concurrency.CoreId)
+    (ist : IntermediateState)
+    (hFresh : ∀ c ∈ L, ist.state.objects[(idleThreadId c).toObjId]? = none) (oid : SeLe4n.ObjId) :
+    (L.foldl storeIdleThread ist).state.asidPoolAt? oid = ist.state.asidPoolAt? oid := by
+  unfold SystemState.asidPoolAt?
+  by_cases hI : ∃ c ∈ L, (idleThreadId c).toObjId = oid
+  · obtain ⟨c, hc, rfl⟩ := hI
+    rw [hFresh c hc]
+    cases hP : (L.foldl storeIdleThread ist).state.objects[(idleThreadId c).toObjId]? with
+    | none => rfl
+    | some o =>
+      rcases foldl_storeIdleThread_objects_cases L ist _ o hP with h0 | ⟨c', -, rfl⟩
+      · rw [hFresh c hc] at h0; cases h0
+      · rfl
+  · rw [foldl_storeIdleThread_objects_frame_of_not_idle L ist oid (fun c hc h => hI ⟨c, hc, h⟩)]
+
+/-- WS-SX SX53.2 part 8: **the idle stores, into free slots, bind as before.** -/
+theorem foldl_storeIdleThread_asidLookup (L : List SeLe4n.Kernel.Concurrency.CoreId)
+    (ist : IntermediateState)
+    (hFresh : ∀ c ∈ L, ist.state.objects[(idleThreadId c).toObjId]? = none) :
+    (L.foldl storeIdleThread ist).state.asidLookup = ist.state.asidLookup :=
+  SystemState.asidLookup_congr (SystemState.asidPoolView_congr (foldl_storeIdleThread_asidPools L ist)
+    (foldl_storeIdleThread_asidPoolAt? L ist hFresh))
+
+/-- **WS-BP BP3.5, WS-SX SX53.2 part 8**: the idle stores keep the ASID
+    bindings consistent when every slot they write starts out free: they bind
+    as before (`foldl_storeIdleThread_asidLookup`), displace no root and add
+    only idle TCBs. -/
+private theorem foldl_storeIdleThread_preserves_asidBindingsConsistent
+    (L : List SeLe4n.Kernel.Concurrency.CoreId) (ist : IntermediateState)
+    (hCons : Architecture.asidBindingsConsistent ist.state)
+    (hFresh : ∀ c ∈ L, ist.state.objects[(idleThreadId c).toObjId]? = none) :
+    Architecture.asidBindingsConsistent (L.foldl storeIdleThread ist).state :=
+  asidShape_of_rootsKept (foldl_storeIdleThread_asidLookup L ist hFresh)
+    (fun oid r hr => by
+      rw [foldl_storeIdleThread_objects_frame_of_not_idle L ist oid ?_]
+      · exact hr
+      · intro c hc h; subst h; rw [hFresh c hc] at hr; cases hr)
+    (fun oid r hr => by
+      rcases foldl_storeIdleThread_objects_cases L ist oid _ hr with h0 | ⟨c, -, h0⟩
+      · exact h0
+      · cases h0)
+    hCons
 
 /-- **WS-ZA ZA5.4**: **every object the checked boot holds that holds a
     capability is a configured object at its id** — the binding's VSpace root
@@ -9317,8 +9479,14 @@ private theorem emptyBoot_objects_none (oid : SeLe4n.ObjId) :
 
 private theorem emptyBoot_asidLookup_none (a : SeLe4n.ASID) :
     (bootFromPlatform { initialObjects := [] }).state.asidLookup a = none := by
-  rw [bootFromPlatform_empty_state]
-  exact AsidPoolTable.empty_lookup a
+  have hP : ∀ oid, (bootFromPlatform { initialObjects := [] }).state.asidPoolAt? oid = none :=
+    fun oid => by unfold SystemState.asidPoolAt?; rw [emptyBoot_objects_none]
+  unfold SystemState.asidLookup SystemState.asidPoolView
+  simp only [hP]
+  split <;> (try rfl)
+  split
+  · rename_i heq; split at heq <;> cases heq
+  · rfl
 
 private theorem emptyBoot_slotCapAt_none (r : SlotRef) :
     (bootFromPlatform { initialObjects := [] }).state.slotCapAt r = none := by
@@ -9444,7 +9612,8 @@ theorem faultRecordParked_of_bootLinkedShape (ist : IntermediateState)
 
 /-- WS-SX SX53.2 part 4: **every ASID the checked, idle-storing boot binds is
     a configured address space's** — the idle stores bind nothing, so they
-    leave the checked boot's bindings (`bootFromPlatformChecked_ok_asidLookup_configured`). -/
+    leave the checked boot's bindings (`bootFromPlatformChecked_ok_asidLookup_configured`):
+    each writes a free slot (`bootFromPlatformChecked_ok_idleSlotsFreshAt`). -/
 theorem bootFromPlatformCheckedWithIdleThreadsFor_asidLookup_configured
     (cores : List SeLe4n.Kernel.Concurrency.CoreId) (config : PlatformConfig)
     (ist : IntermediateState) (h : bootFromPlatformCheckedWithIdleThreadsFor cores config = .ok ist)
@@ -9462,18 +9631,17 @@ theorem bootFromPlatformCheckedWithIdleThreadsFor_asidLookup_configured
       hNd] at h
     injection h with h
     subst h
-    rw [SystemState.asidLookup_congr (foldl_storeIdleThread_asidPools cores base)] at hL
+    rw [foldl_storeIdleThread_asidLookup cores base
+      (fun c _ => bootFromPlatformChecked_ok_idleSlotsFreshAt config base hChecked c)] at hL
     exact bootFromPlatformChecked_ok_asidLookup_configured config base hChecked a oid hL
 
-/-- WS-SX SX53.2 part 4: **the checked, idle-storing boot's pool table holds a
-    pool in exactly the configured slots**: the idle stores write no pool
-    (`bootFromPlatformChecked_ok_asidPoolTaken`). -/
-theorem bootFromPlatformCheckedWithIdleThreadsFor_asidPoolTaken
+/-- WS-SX SX53.2 part 4, part 8: **the checked, idle-storing boot's pool table
+    names the configured pool objects**: the idle stores write no table
+    (`bootFromPlatformChecked_ok_asidPools`). -/
+theorem bootFromPlatformCheckedWithIdleThreadsFor_asidPools
     (cores : List SeLe4n.Kernel.Concurrency.CoreId) (config : PlatformConfig)
-    (ist : IntermediateState) (h : bootFromPlatformCheckedWithIdleThreadsFor cores config = .ok ist)
-    (k : Nat) :
-    ist.state.asidPools.taken k =
-      (decide (k < asidPoolCount) && config.bootAsidPools.contains k) := by
+    (ist : IntermediateState) (h : bootFromPlatformCheckedWithIdleThreadsFor cores config = .ok ist) :
+    ist.state.asidPools = AsidPoolTable.withPools (bootPoolPairs config.initialObjects) := by
   cases hChecked : bootFromPlatformChecked config with
   | error e =>
     rw [bootFromPlatformCheckedWithIdleThreadsFor_rejects_invalid cores config e hChecked] at h
@@ -9486,7 +9654,7 @@ theorem bootFromPlatformCheckedWithIdleThreadsFor_asidPoolTaken
     injection h with h
     subst h
     rw [foldl_storeIdleThread_asidPools cores base]
-    exact bootFromPlatformChecked_ok_asidPoolTaken config base hChecked k
+    exact bootFromPlatformChecked_ok_asidPools config base hChecked
 
 /-- **WS-BP BP7.11**: the checked, idle-storing boot leaves a state of boot
     shape — for any configuration the checked boot accepts and any
@@ -9524,7 +9692,7 @@ theorem bootFromPlatformCheckedWithIdleThreadsFor_bootStartShape
         (bootFromPlatformChecked_ok_bootQuiescentFields config base hChecked),
       foldl_storeIdleThread_preserves_asidBindingsConsistent cores base
         (bootFromPlatformChecked_ok_asidBindingsConsistent config base hChecked)
-        (fun c _ r hr => by rw [hFresh c] at hr; cases hr),
+        (fun c _ => hFresh c),
       ?_, ⟨_, _, _, hSch⟩,
       foldl_storeIdleThread_runQueueRefined cores base
         (bootFromPlatformChecked_ok_runQueueRefined config base hChecked) (fun c _ c' => ?_),

@@ -2839,6 +2839,7 @@ def retypeReplacementFresh : KernelObject → Prop
   | .untyped _ => True
   | .frame _ => True
   | .pageTable _ => True
+  | .asidPool _ => True
 
 /-- The retype target is detached from every structure the IPC bundle reads:
 nothing in the pre-state references `target` — no blocked thread names it as
@@ -4315,7 +4316,8 @@ theorem untypedRetypeObject_preserves_ipcInvariantFull
     (cspaceInsertSlot_preserves_ipcInvariantFull _ st2 dst _ hObjInvZ hInvZ
       (fun b hb => by
         cases req <;> simp [CarveRequest.capability, frameCapability, untypedCapability,
-          vspaceRootCapability, pageTableCapability, kernelObjectCapability] at hb)
+          vspaceRootCapability, pageTableCapability, kernelObjectCapability,
+          Capability.asidPoolOf] at hb)
       hIns)
 
 /-- A fully descheduled thread occupies no core, so the destroy sweep's
@@ -4388,7 +4390,7 @@ private theorem removeFromAllEndpointQueues_id_of_unqueued
             ((SystemState.getEndpoint?_eq_some_iff st oid ep).mpr hEp), hG]
           rfl
       | tcb _ | notification _ | cnode _ | vspaceRoot _ | untyped _
-      | schedContext _ | reply _ | frame _ | pageTable _ => rfl)
+      | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ => rfl)
 
 /-- The victim waits on no notification, so the wait-list removal is the
 literal identity: it reads the queue the victim's own state names, and there
@@ -4545,7 +4547,7 @@ theorem lifecyclePreRetypeCleanup_detached_frame
       -- WS-BP BP7.1 slice 4: an untyped target is refused, as a frame is;
       -- `v0.36.35`: and so is a VSpace root.
       cases hStep
-  | frame _ | pageTable _ =>
+  | frame _ | pageTable _ | asidPool _ =>
       -- WS-BP BP7.1: a frame target is refused, so there is no `.ok` step.
       cases hStep
   | schedContext sc =>
@@ -5654,33 +5656,36 @@ theorem irqControlGet_preserves_ipcInvariantFull {control dst : CSpaceAddr} {lin
       (by intro b hb; simp [Capability.irqHandlerOf] at hb) hI)
 
 /-- **WS-SX SX53.2 part 3: the ASID pool's assign preserves `ipcInvariantFull`**:
-it rewrites a VSpace root in place, as a root, and a root holds no IPC state. -/
+it rewrites a VSpace root in place, as a root, and (part 8) a pool object, as a
+pool, and neither holds IPC state. -/
 theorem asidPoolAssign_preserves_ipcInvariantFull {slot : Nat} {rootId : SeLe4n.ObjId}
     {st st' : SystemState} (hObjInv : st.objects.invExt) (hInv : ipcInvariantFull st)
     (h : Architecture.asidPoolAssign slot rootId st = .ok ((), st')) :
-    ipcInvariantFull st' := by
-  exact ipcInvariantFull_of_vspaceRootOnlyWrite
-    (Architecture.asidPoolAssign_vspaceRootOnlyWrite hObjInv h).1 hInv
+    ipcInvariantFull st' :=
+  ipcInvariantFull_of_memoryKindWrite (fun oid => by
+    rcases (Architecture.asidPoolAssign_addressSpaceOnlyWrite hObjInv h).1 oid with
+      e | ⟨⟨r, hr⟩, ⟨r', hr'⟩⟩ | ⟨⟨p, hp⟩, ⟨p', hp'⟩⟩
+    · exact .inl e
+    · exact .inr ⟨by rw [hr]; trivial, by rw [hr']; trivial⟩
+    · exact .inr ⟨by rw [hp]; trivial, by rw [hp']; trivial⟩) hInv
 
 /-- **WS-SX SX53.2 part 6: the ASID control's MakePool preserves
-`ipcInvariantFull`**: the pool capability's insert carries no badge, its edge
-and the table write touch no object, and the untyped capability's free-index
-write keeps its badge. -/
+`ipcInvariantFull`**: (part 8) its carve of the pool object is a retype window's,
+whose every carve keeps the bundle (`untypedRetypeObject_preserves_ipcInvariantFull`,
+a pool fresh and inert as every carved object is), and its table write touches no
+object. -/
 theorem asidControlMakePool_preserves_ipcInvariantFull {parent : CSpaceAddr}
     {rootCap? : Option Capability} {index : SeLe4n.CPtr} {depth : Nat} {st st' : SystemState}
-    (hObjInv : st.objects.invExt) (hInv : ipcInvariantFull st)
+    (hObjInv : st.objects.invExt) (hInv : ipcInvariantFull st) (hReady : st.retypeReady)
     (h : Architecture.asidControlMakePool parent rootCap? index depth st = .ok ((), st')) :
     ipcInvariantFull st' := by
-  obtain ⟨cap, -, -, dst, k, st2, hL, -, -, -, -, -, -, -, -, -, -, hIns, rfl⟩ :=
-    Architecture.asidControlMakePool_ok_decompose h
-  have hInv2 := cspaceInsertSlot_preserves_objects_invExt st st2 dst _ hObjInv hIns
-  have hMid := cdtRecord_bundle_frame st2 parent dst DerivationOp.retype hInv2
-    (cspaceInsertSlot_preserves_ipcInvariantFull st st2 dst _ hObjInv hInv
-      (by intro b hb; simp [Capability.asidPoolOf] at hb) hIns)
-  obtain ⟨cnS, hOS, hLS⟩ := cspaceInsertSlot_cdtAddChild_src .retype hObjInv hL hIns
-  exact ipcInvariantFull_of_objects_eq (Architecture.withAsidPoolMade_objects _ k)
-    (setCapFreeIndex_preserves_ipcInvariantFull parent cnS cap _ _
-      (SystemState.cdtAddChild_agreeObjects hInv2 parent dst .retype).2 hMid hOS hLS).1
+  obtain ⟨s, k, oid, hS, rfl⟩ := Architecture.asidControlMakePool_chain hReady h
+  exact ipcInvariantFull_of_objects_eq (Architecture.withAsidPoolMade_objects _ k oid)
+    (hS.preserves (P := fun s => s.objects.invExt ∧ ipcInvariantFull s)
+      (fun hP hF hC => ⟨untypedRetypeObject_preserves_objects_invExt hP.1 hF hC,
+        untypedRetypeObject_preserves_ipcInvariantFull _ _ _ _ _ _ hP.1 hP.2 hF hC⟩)
+      (fun {s} _ hP => ⟨hP.1, ipcInvariantFull_of_objects_eq (st := s) rfl hP.2⟩)
+      ⟨hObjInv, hInv⟩).2
 
 /-- **What a successful `seL4_IRQHandler_Clear` is**: the node slot's delete. -/
 theorem irqHandlerClear_ok {ec : Concurrency.CoreId} {line : Nat} {st st' : SystemState}

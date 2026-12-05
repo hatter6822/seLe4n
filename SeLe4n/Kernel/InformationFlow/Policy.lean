@@ -597,14 +597,6 @@ structure LabelingContext where
       `LabelingContextValid` conjuncts and discharged structurally by
       `deploymentLabelingContext`. -/
   separatedThreads : Option (SeLe4n.ThreadId × SeLe4n.ThreadId) := none
-  /-- WS-SX SX53.2: **the label of each slot of the ASID pool table**,
-      l4v's `pasASIDAbs` read at the pool: every ASID of the pool in slot `k`
-      carries `asidPoolLabelOf k`, and an observer sees slot `k` of the table
-      where that label flows to its clearance.  A deployment labels the slots
-      through its `DeploymentLabeling`.  Defaulted to `kernelTrusted`, so a
-      context that labels no slot shows the table to no observer below the
-      kernel's clearance. -/
-  asidPoolLabelOf : Nat → SecurityLabel := fun _ => SecurityLabel.kernelTrusted
 
 /-- Minimal default labeling: everything is publicly observable and untrusted.
 
@@ -982,13 +974,6 @@ structure DeploymentLabeling where
       index. -/
   hEndpointObjectCoherence : ∀ oid : SeLe4n.ObjId,
     securityFlowsTo (endpointLabelOf oid) (entityLabelOf oid.toNat) = true
-  /-- WS-SX SX53.2: the label of each slot of the ASID pool table
-      (`LabelingContext.asidPoolLabelOf`).  A binding relates it to its object
-      labels through the pools its boot address spaces take
-      (`bootFromPlatformCheckedStartedFor_asidBindingsLabelled`), and the
-      ASID-control capability's holder owns every slot's label
-      (`asidControlConfined`). -/
-  asidPoolLabelOf : Nat → SecurityLabel
 
 /-- WS-RR RR5.1: build the deployment's `LabelingContext` from its
     `DeploymentLabeling`.
@@ -1023,8 +1008,7 @@ def deploymentLabelingContext (d : DeploymentLabeling) : LabelingContext :=
     endpointPolicy         := d.endpointPolicy
     declassificationPolicy := d.declassificationPolicy
     auditMonitorClearance  := d.auditMonitorClearance
-    separatedThreads       := some (d.separatedLower, d.separatedUpper)
-    asidPoolLabelOf        := d.asidPoolLabelOf }
+    separatedThreads       := some (d.separatedLower, d.separatedUpper) }
 
 /-- PR #889 review round 2: the constructor carries each policy field of its
     source through unchanged — the fact a binding relies on when it configures
@@ -1044,17 +1028,25 @@ theorem deploymentLabelingContext_thread_object_label_eq
     (deploymentLabelingContext d).objectLabelOf tid.toObjId =
       (deploymentLabelingContext d).threadLabelOf tid := rfl
 
-/-- WS-SX SX53.2 part 4: **every ASID binding carries its root's label**
-— l4v's `pasASIDAbs` agreeing with `pasObjectAbs` over the ASID table: the
-label of the pool slot an ASID lies in is the label of the root the table
-binds it to.  The boot establishes it from its binding's boot pool labels
+/-- WS-SX SX53.2 part 8: **the label of slot `k` of the ASID pool table** —
+l4v's `pasASIDAbs` read at the pool, which is `pasObjectAbs` of the pool
+object the slot names: the label of that object, and none for a free slot.  A
+pool's label has one owner, its object's. -/
+def LabelingContext.asidPoolLabelOf (ctx : LabelingContext) (st : SystemState) (k : Nat) :
+    Option SecurityLabel :=
+  (st.asidPools.poolAt? k).map ctx.objectLabelOf
+
+/-- WS-SX SX53.2 part 4, part 8: **every ASID binding carries its root's
+label** — l4v's `pasASIDAbs` agreeing with `pasObjectAbs` over the ASID table:
+the label of the pool an ASID lies in, its pool object's, is the label of the
+root the pool binds it to.  The boot establishes it from its pools' ids
 (`bootFromPlatformCheckedStartedFor_asidBindingsLabelled`); a step that binds
 nothing new keeps it (`asidBindingsLabelled.of_bindings_sub`, a frame's
 `of_eq`), and the one step that binds, `ARM_ASIDPool_Assign`, keeps it through
 its label gate (`asidPoolAssign_preserves_asidBindingsLabelled`). -/
 def asidBindingsLabelled (ctx : LabelingContext) (st : SystemState) : Prop :=
   ∀ (a : SeLe4n.ASID) (oid : SeLe4n.ObjId), st.asidLookup a = some oid →
-    ctx.asidPoolLabelOf a.poolSlot = ctx.objectLabelOf oid
+    ctx.asidPoolLabelOf st a.poolSlot = some (ctx.objectLabelOf oid)
 
 namespace asidBindingsLabelled
 
@@ -1063,13 +1055,19 @@ labelled** — a frame, or an unbind. -/
 theorem of_bindings_sub {ctx : LabelingContext} {st st' : SystemState}
     (h : asidBindingsLabelled ctx st)
     (hSub : ∀ (a : SeLe4n.ASID) (oid : SeLe4n.ObjId), st'.asidLookup a = some oid →
-      st.asidLookup a = some oid) : asidBindingsLabelled ctx st' :=
-  fun a oid hB => h a oid (hSub a oid hB)
+      st.asidLookup a = some oid ∧
+        st'.asidPools.poolAt? a.poolSlot = st.asidPools.poolAt? a.poolSlot) :
+    asidBindingsLabelled ctx st' :=
+  fun a oid hB => by
+    obtain ⟨h1, h2⟩ := hSub a oid hB
+    unfold LabelingContext.asidPoolLabelOf; rw [h2]; exact h a oid h1
 
-/-- **A step that keeps the ASID table keeps the bindings labelled.** -/
+/-- **A step that keeps the ASID pool table and view keeps the bindings
+labelled.** -/
 theorem of_eq {ctx : LabelingContext} {st st' : SystemState} (h : asidBindingsLabelled ctx st)
-    (hT : st'.asidPools = st.asidPools) : asidBindingsLabelled ctx st' :=
-  h.of_bindings_sub fun a o hB => by rw [← SystemState.asidLookup_congr hT]; exact hB
+    (hA : st'.asidPools = st.asidPools) (hT : st'.asidPoolView = st.asidPoolView) :
+    asidBindingsLabelled ctx st' :=
+  h.of_bindings_sub fun a o hB => ⟨by rw [← SystemState.asidLookup_congr hT]; exact hB, by rw [hA]⟩
 
 end asidBindingsLabelled
 
@@ -1077,7 +1075,8 @@ end asidBindingsLabelled
 ASID** — the ASID-control clause of l4v's `pas_refined`.  The capability
 authorises every ASID (l4v's `acap_asid' ASIDControlCap = UNIV`), and a
 well-formed policy gives Control only from a label to itself, so the label of
-every CNode holding one is the label of every pool slot of the table.  A state
+every CNode holding one is the label of every pool object the table names
+(WS-SX SX53.2 part 8: a pool's label is its object's).  A state
 predicate over capabilities, not a property of the policy: no boot check or
 policy well-formedness conjunct states it, since at boot the root task, the
 trusted initialiser, holds the capability beside capabilities of every label
@@ -1088,7 +1087,8 @@ capability; a MakePool's projection theorem takes it as a premise
 def asidControlConfined (ctx : LabelingContext) (st : SystemState) : Prop :=
   ∀ (ref : SlotRef) (cap : Capability) (code : Nat), st.lookupSlotCap ref = some cap →
     cap.target = .asidControl code →
-    ∀ k, k < asidPoolCount → ctx.asidPoolLabelOf k = ctx.objectLabelOf ref.cnode
+    ∀ (k : Nat) (oid : SeLe4n.ObjId), st.asidPools.poolAt? k = some oid →
+      ctx.objectLabelOf oid = ctx.objectLabelOf ref.cnode
 
 /-- WS-RR RR5.5 (the opening half): **every** constructed deployment context is
     admitted by the guard, with no side conditions — the structure's own three
@@ -1149,11 +1149,6 @@ def indexPartitionedLabel (upperDomainBase : Nat) (lowerLabel upperLabel : Secur
     (index : Nat) : SecurityLabel :=
   if index < separationBoundary upperDomainBase then lowerLabel else upperLabel
 
-/-- WS-SX SX53.2: **the first slot of the ASID pool table the upper
-label owns** in the index-partitioned family: the table's upper half, slots
-`64` to `127`, so the lower label's pools are slots `0` to `63`. -/
-def asidUpperSlotBase : Nat := asidPoolCount / 2
-
 /-- WS-RR RR5.1: the canonical `DeploymentLabeling` family — a two-domain
     partition of the entity index space at `upperDomainBase`, with the two
     domains carrying `lowerLabel` and `upperLabel`, and **`lowerWitness`** the
@@ -1203,10 +1198,7 @@ def indexPartitionedDeploymentLabeling
       exact hLabels
     -- WS-RR RR8.8: the family's endpoint label and entity label are the *same*
     -- partition read at the same index, so the coherence flow is reflexive.
-    hEndpointObjectCoherence := fun _ => securityFlowsTo_refl _
-    -- WS-SX SX53.2: the pool table split at its middle, the lower half
-    -- the lower label's, as the ids are split at the boundary.
-    asidPoolLabelOf := indexPartitionedLabel asidUpperSlotBase lowerLabel upperLabel }
+    hEndpointObjectCoherence := fun _ => securityFlowsTo_refl _ }
 
 /-- PR #889 review round 5: the family's witnesses are the ones it was given —
     the lower one verbatim, the upper one at `upperWitnessIndex`.  Definitional;

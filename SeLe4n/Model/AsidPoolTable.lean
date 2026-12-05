@@ -169,6 +169,16 @@ theorem AsidPoolEntries.root?_write_ne (e : AsidPoolEntries) {a b : SeLe4n.ASID}
     (h : a.entryIndex ≠ b.entryIndex) : (e.write a w).root? b = e.root? b := by
   unfold AsidPoolEntries.root? AsidPoolEntries.write; rw [Vector.getElem_set_ne _ _ h]
 
+/-- **A cleared entry names nothing**: after `a`'s entry is written `0`, an
+entry that names a root named it before. -/
+theorem AsidPoolEntries.root?_of_write_zero (e : AsidPoolEntries) (a b : SeLe4n.ASID)
+    {r : SeLe4n.ObjId} (h : (e.write a 0).root? b = some r) : e.root? b = some r := by
+  by_cases hi : a.entryIndex = b.entryIndex
+  · unfold AsidPoolEntries.root? AsidPoolEntries.write at h
+    rw [Vector.getElem_set, if_pos hi] at h
+    cases h
+  · rwa [AsidPoolEntries.root?_write_ne _ _ hi] at h
+
 @[simp] theorem AsidPoolEntries.root?_fresh (a : SeLe4n.ASID) :
     AsidPoolEntries.root? (AsidPoolTable.freshPool asidPoolSize) a = none := by
   simp [AsidPoolEntries.root?, asidEntryRoot?]

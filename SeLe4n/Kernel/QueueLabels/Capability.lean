@@ -43,6 +43,15 @@ theorem of_vspaceRootOnlyWrite {st st' : SystemState} (h : vspaceRootOnlyWrite s
     · rw [← e]; exact hT
     · rw [hr'] at hT; cases hT
 
+/-- WS-SX SX53.2 part 8: a write of VSpace roots and ASID pools alone. -/
+theorem of_addressSpaceOnlyWrite {st st' : SystemState} (h : addressSpaceOnlyWrite st st') :
+    EndpointWaitersShrink st st' :=
+  of_tcb_back fun k t hT => by
+    rcases h k with e | ⟨-, r', hr'⟩ | ⟨-, p', hp'⟩
+    · rw [← e]; exact hT
+    · rw [hr'] at hT; cases hT
+    · rw [hp'] at hT; cases hT
+
 end EndpointWaitersShrink
 
 namespace NtfnLabelsKept
@@ -65,6 +74,15 @@ theorem of_vspaceRootOnlyWrite {st st' : SystemState} (h : vspaceRootOnlyWrite s
     rcases h k with e | ⟨-, r', hr'⟩
     · rw [← e]; exact hO
     · rw [hr'] at hO; cases hO; rcases hK with ⟨_, e⟩ | ⟨_, e⟩ <;> cases e
+
+/-- WS-SX SX53.2 part 8: a write of VSpace roots and ASID pools alone. -/
+theorem of_addressSpaceOnlyWrite {st st' : SystemState} (h : addressSpaceOnlyWrite st st') :
+    NtfnLabelsKept st st' :=
+  of_back fun k o hO hK => by
+    rcases h k with e | ⟨-, r', hr'⟩ | ⟨-, p', hp'⟩
+    · rw [← e]; exact hO
+    · rw [hr'] at hO; cases hO; rcases hK with ⟨_, e⟩ | ⟨_, e⟩ <;> cases e
+    · rw [hp'] at hO; cases hO; rcases hK with ⟨_, e⟩ | ⟨_, e⟩ <;> cases e
 
 /-- **A store of an object whose share holds under every labelling.** -/
 theorem storeObject {st st' : SystemState} {k : SeLe4n.ObjId} {o : KernelObject}
@@ -167,6 +185,15 @@ theorem of_vspaceRootOnlyWrite {st st' : SystemState} (h : vspaceRootOnlyWrite s
     · rw [← e]; exact hO
     · rw [hr'] at hO; cases hO; rcases hK with ⟨_, e⟩ | ⟨_, e⟩ <;> cases e
 
+/-- WS-SX SX53.2 part 8: a write of VSpace roots and ASID pools alone. -/
+theorem of_addressSpaceOnlyWrite {st st' : SystemState} (h : addressSpaceOnlyWrite st st') :
+    EndpointQueueLabelsKept st st' :=
+  of_back fun k o hO hK => by
+    rcases h k with e | ⟨-, r', hr'⟩ | ⟨-, p', hp'⟩
+    · rw [← e]; exact hO
+    · rw [hr'] at hO; cases hO; rcases hK with ⟨_, e⟩ | ⟨_, e⟩ <;> cases e
+    · rw [hp'] at hO; cases hO; rcases hK with ⟨_, e⟩ | ⟨_, e⟩ <;> cases e
+
 /-- **The unbind** writes a binding code and a notification. -/
 theorem unbindNotification {st st' : SystemState} {tcbId : SeLe4n.ThreadId}
     (hInv : st.objects.invExt)
@@ -237,7 +264,7 @@ theorem QueueLabelsNtfnGrowFrame.bindNotification {st st' : SystemState} {nid : 
   ⟨.of_coreFrame (RecordsCoreFrame.bindNotification hInv h),
     fun _ hG H => notificationLabelsAgree.bindNotification hInv hG h H,
     EndpointQueueLabelsKept.bindNotification hInv h,
-    (RecordsCoreFrame.bindNotification hInv h).invExt, .of_pools_eq (RecordsCoreFrame.bindNotification hInv h).asid⟩
+    (RecordsCoreFrame.bindNotification hInv h).invExt, (RecordsCoreFrame.bindNotification hInv h).bindingsSub⟩
 
 /-- A bind arm that succeeds runs its bind on the state it was handed. -/
 theorem tcbBindNotificationArm_ok_bind {bind : SeLe4n.ObjId → SeLe4n.ThreadId → Kernel Unit}
@@ -284,9 +311,49 @@ theorem QueueLabelsGatedFrame.asidPoolAssignChecked {ctx : LabelingContext} {xc 
   have hk := asidPoolAssignLabelGate_ok h
   rw [hK] at hk
   obtain ⟨_, _, _, _, _, hA⟩ := asidPoolAssignFromCap_ok hk
-  obtain ⟨hW, hI⟩ := Architecture.asidPoolAssign_vspaceRootOnlyWrite hInv hA
-  exact ⟨.of_vspaceRootOnlyWrite hW, NtfnLabelsKept.of_vspaceRootOnlyWrite hW ctx,
-    .of_vspaceRootOnlyWrite hW, hI, fun hL => asidPoolAssignLabelGate_preserves_asidBindingsLabelled hK hL h⟩
+  obtain ⟨hW, hI⟩ := Architecture.asidPoolAssign_addressSpaceOnlyWrite hInv hA
+  exact ⟨.of_addressSpaceOnlyWrite hW, NtfnLabelsKept.of_addressSpaceOnlyWrite hW ctx,
+    .of_addressSpaceOnlyWrite hW, hI,
+    fun hL => asidPoolAssignLabelGate_preserves_asidBindingsLabelled hK hInv hL h⟩
+
+/-- **A store of an object that binds no ASID keeps the bindings or drops
+them**: the table is kept, every other object with it, and the object stored is
+no pool or a pool with every entry empty (seL4: a pool carved by MakePool binds
+no ASID until an assign), so a pool it replaces binds nothing after it. -/
+theorem storeObject_asidBindingsSub {st st' : SystemState} {k : SeLe4n.ObjId} {o : KernelObject}
+    (hInv : st.objects.invExt) (hS : storeObject k o st = .ok ((), st'))
+    (hEmpty : ∀ p, o = .asidPool p → ∀ a, p.entries.root? a = none := by intro _ e; cases e) :
+    SystemState.asidBindingsSub st st' := by
+  have hT := storeObject_asidPools hS
+  intro a r hL
+  refine ⟨?_, by rw [hT]⟩
+  unfold SystemState.asidLookup at hL ⊢
+  split at hL
+  · cases hL
+  rename_i hV
+  rw [if_neg hV]
+  unfold SystemState.asidPoolView at hL ⊢
+  rw [hT] at hL
+  cases hW : st.asidPools.poolAt? a.poolSlot with
+  | none => rw [hW] at hL; cases hL
+  | some oid =>
+    rw [hW] at hL
+    dsimp only at hL ⊢
+    by_cases hk : oid = k
+    · subst hk
+      have hE : st'.objects[oid]? = some o := storeObject_objects_eq st st' _ _ hInv hS
+      unfold SystemState.asidPoolAt? at hL
+      rw [hE] at hL
+      cases o with
+      | asidPool p =>
+        dsimp only at hL
+        by_cases hs : p.slot = a.poolSlot
+        · rw [if_pos hs] at hL; dsimp only at hL; rw [hEmpty p rfl a] at hL; cases hL
+        · rw [if_neg hs] at hL; cases hL
+      | _ => cases hL
+    · have hP : st'.asidPoolAt? oid = st.asidPoolAt? oid := by
+        unfold SystemState.asidPoolAt?; rw [storeObject_objects_ne st st' k oid _ hk hInv hS]
+      rw [hP] at hL; exact hL
 
 namespace QueueLabelsFrame
 
@@ -300,33 +367,14 @@ theorem of_tcb_back {st st' : SystemState}
 theorem of_vspaceRootOnlyWrite {st st' : SystemState} (h : vspaceRootOnlyWrite st st')
     (hI : st'.objects.invExt) (hA : st'.asidPools = st.asidPools := by asid_pools_kept) :
     QueueLabelsFrame st st' :=
-  ⟨.of_vspaceRootOnlyWrite h, .of_vspaceRootOnlyWrite h, .of_vspaceRootOnlyWrite h, hI, .of_pools_eq hA⟩
+  ⟨.of_vspaceRootOnlyWrite h, .of_vspaceRootOnlyWrite h, .of_vspaceRootOnlyWrite h, hI,
+    .of_pools_eq hA (h.asidPoolView hA)⟩
 
 theorem of_objects_eq {st st' : SystemState} (hInv : st.objects.invExt)
     (h : st'.objects = st.objects) (hA : st'.asidPools = st.asidPools := by asid_pools_kept) :
     QueueLabelsFrame st st' :=
-  ⟨.of_objects_eq h, .of_objects_eq h, .of_objects_eq h, h ▸ hInv, .of_pools_eq hA⟩
-
-/-- WS-SX SX53.2 part 6: **the MakePool**: the pool capability's insert, its
-derivation edge and the untyped capability's free-index write, a records frame,
-then a pool put in a free slot of the table, which writes no object and binds
-no ASID (`AsidPoolTable.lookup_makePool`). -/
-theorem asidControlMakePool {parent : CSpaceAddr} {rootCap? : Option Capability}
-    {index : SeLe4n.CPtr} {depth : Nat} {st st' : SystemState} (hInv : st.objects.invExt)
-    (h : Architecture.asidControlMakePool parent rootCap? index depth st = .ok ((), st')) :
-    QueueLabelsFrame st st' := by
-  obtain ⟨-, -, -, dst, k, st1, -, -, -, -, -, -, -, -, -, -, hFree, hI, rfl⟩ :=
-    Architecture.asidControlMakePool_ok_decompose h
-  have F1 := RecordsFrame.cspaceInsertSlot hInv hI
-  have F2 := F1.trans (RecordsFrame.cdtAddChild st1 parent dst .retype F1.invExt)
-  have F3 := F2.trans (RecordsFrame.setCapFreeIndex _ parent asidPoolBytes F2.invExt)
-  have hF : (setCapFreeIndex (st1.cdtAddChild parent dst .retype) parent
-      asidPoolBytes).asidPools.taken k = false := by rw [F3.asid]; exact hFree
-  exact (of_frame F3).trans
-    ⟨.of_objects_eq rfl, .of_objects_eq rfl, .of_objects_eq rfl, F3.invExt,
-      fun a o hB => by
-        unfold SystemState.asidLookup at hB ⊢
-        rw [← AsidPoolTable.lookup_makePool _ hF a]; exact hB⟩
+  ⟨.of_objects_eq h, .of_objects_eq h, .of_objects_eq h, h ▸ hInv,
+    .of_pools_eq hA (SystemState.asidPoolView_of_objects_eq hA h)⟩
 
 /-- **A store of an object that waits on no endpoint**: no thread, or a thread
 blocked on none. -/
@@ -334,11 +382,12 @@ theorem storeObject_noWait {st st' : SystemState} {k : SeLe4n.ObjId} {o : Kernel
     (hInv : st.objects.invExt) (h : storeObject k o st = .ok ((), st'))
     (hO : ∀ t, o = .tcb t → ∀ e, ¬ ipcWaitsOnEndpoint t.ipcState e)
     (hNo : ∀ ctx, notificationEntryLabelsAgree ctx k o := by intro; trivial)
-    (hQo : ∀ ctx, endpointQueueEntryLabelsAgree ctx k o := by intro; trivial) :
+    (hQo : ∀ ctx, endpointQueueEntryLabelsAgree ctx k o := by intro; trivial)
+    (hEmpty : ∀ p, o = .asidPool p → ∀ a, p.entries.root? a = none := by intro _ e; cases e) :
     QueueLabelsFrame st st' := by
   refine ⟨fun u t' e hT hW => ?_, NtfnLabelsKept.storeObject hInv h hNo,
     EndpointQueueLabelsKept.storeObject hInv h fun ctx _ => hQo ctx,
-    storeObject_preserves_objects_invExt _ _ _ _ hInv h, by asid_bindings_kept⟩
+    storeObject_preserves_objects_invExt _ _ _ _ hInv h, storeObject_asidBindingsSub hInv h hEmpty⟩
   have hO' := (SystemState.getTcb?_eq_some_iff _ _ _).mp hT
   by_cases hk : u.toObjId = k
   · rw [hk, storeObject_objects_eq st st' _ _ hInv h] at hO'
@@ -350,9 +399,10 @@ theorem storeObject_noWait {st st' : SystemState} {k : SeLe4n.ObjId} {o : Kernel
 theorem storeObject_other {st st' : SystemState} {k : SeLe4n.ObjId} {o : KernelObject}
     (hInv : st.objects.invExt) (h : storeObject k o st = .ok ((), st'))
     (hO : ∀ t, o ≠ .tcb t) (hNo : ∀ ctx, notificationEntryLabelsAgree ctx k o := by intro; trivial)
-    (hQo : ∀ ctx, endpointQueueEntryLabelsAgree ctx k o := by intro; trivial) :
+    (hQo : ∀ ctx, endpointQueueEntryLabelsAgree ctx k o := by intro; trivial)
+    (hEmpty : ∀ p, o = .asidPool p → ∀ a, p.entries.root? a = none := by intro _ e; cases e) :
     QueueLabelsFrame st st' :=
-  storeObject_noWait hInv h (fun t e => absurd e (hO t)) hNo hQo
+  storeObject_noWait hInv h (fun t e => absurd e (hO t)) hNo hQo hEmpty
 
 /-- The final retire keeps or erases each object, so every thread after it was
 there before it. -/
@@ -361,11 +411,14 @@ theorem retireFinalObject (ec : CoreId) (target recorder : Nat) (st : SystemStat
     QueueLabelsFrame st (_root_.SeLe4n.Kernel.retireFinalObject ec target recorder st) :=
   of_tcb_back (fun _ _ hT => retireFinalObject_tcb_back ec target recorder st hInv hT)
     (NtfnLabelsKept.of_back fun _ _ hO hK => retireFinalObject_back ec target recorder st hInv hO
+      (by rcases hK with ⟨_, rfl⟩ | ⟨_, rfl⟩ <;> intro U e <;> cases e)
       (by rcases hK with ⟨_, rfl⟩ | ⟨_, rfl⟩ <;> intro U e <;> cases e))
     (EndpointQueueLabelsKept.of_back fun _ _ hO hK => retireFinalObject_back ec target recorder st hInv
-      hO (by rcases hK with ⟨_, rfl⟩ | ⟨_, rfl⟩ <;> intro U e <;> cases e))
+      hO (by rcases hK with ⟨_, rfl⟩ | ⟨_, rfl⟩ <;> intro U e <;> cases e)
+      (by rcases hK with ⟨_, rfl⟩ | ⟨_, rfl⟩ <;> intro U e <;> cases e))
     (retireFinalObject_frame ec target recorder st hInv).1
-    (retireFinalObject_asidLookup_sub ec target recorder st)
+    (fun a r hL => ⟨retireFinalObject_asidLookup_sub ec target recorder st hInv a r hL,
+      by rw [retireFinalObject_asidPools]⟩)
 
 end QueueLabelsFrame
 
@@ -499,6 +552,10 @@ theorem untypedRetypeObject {src dst : CSpaceAddr} {childId : SeLe4n.ObjId}
     · exact ⟨⟨fun _ h => (by simp [Endpoint.ofQueues] at h),
           fun _ h => (by simp [Endpoint.ofQueues] at h)⟩,
         ⟨fun _ h => (by simp [Endpoint.ofQueues] at h), fun _ h => (by simp [Endpoint.ofQueues] at h)⟩⟩)
+    (fun p hp a => by
+      cases req <;> simp only [CarveRequest.object, KernelObject.asidPool.injEq,
+        reduceCtorEq] at hp
+      subst hp; exact AsidPoolEntries.root?_fresh a)
   have F3 := F2.andThen fun hI => storeObject_other hI hStIdx (fun _ e => by cases e)
   have F4 := F3.trans (of_objects_eq F3.invExt (CarveRequest.scrub_objects st1 ut
     (req.carveIndex ut (retypeFreeIndex st src utCap)) req) (CarveRequest.scrub_asidPools _ _ _ _))
@@ -519,6 +576,38 @@ theorem untypedRetypeFromCap {tid : SeLe4n.ThreadId} {ec : CoreId}
     (fun hP hF hC => untypedRetypeObject_preserves_objects_invExt hP hF hC)
     (fun hP hF hC _ => untypedRetypeObject hP hF hC)
     (fun {s} _ _ hI => { (refl hI : QueueLabelsFrame s s) with }) hInv hInv
+
+/-- WS-SX SX53.2 part 6, part 8: **the MakePool**: its carve of the pool object
+is a retype window's, as the `.untypedRetype` arm's, then a fresh pool named in
+a free slot of the table, which writes no object and binds no ASID
+(`SystemState.asidLookup_of_freshPoolMade`). -/
+theorem asidControlMakePool {parent : CSpaceAddr} {rootCap? : Option Capability}
+    {index : SeLe4n.CPtr} {depth : Nat} {st st' : SystemState} (hInv : st.objects.invExt)
+    (hReady : st.retypeReady)
+    (h : Architecture.asidControlMakePool parent rootCap? index depth st = .ok ((), st')) :
+    QueueLabelsFrame st st' := by
+  obtain ⟨-, -, -, dst, k, -, -, -, -, -, -, -, -, -, -, hFree, hW, rfl⟩ :=
+    Architecture.asidControlMakePool_ok_decompose h
+  obtain ⟨hT, -, hMade, -⟩ := Architecture.asidPoolWindow_poolMade hReady hW
+  have F : QueueLabelsFrame st (untypedRetypeWindowResult parent dst (.asidPool k) 1 st) :=
+    (untypedRetypeWindowResult_steps hReady hW).rel (P := fun s => s.objects.invExt)
+      (R := fun a b => a.objects.invExt → QueueLabelsFrame a b) (fun _ => refl)
+      (fun h1 h2 hI => (h1 hI).andThen h2)
+      (fun hP hF hC => untypedRetypeObject_preserves_objects_invExt hP hF hC)
+      (fun hP hF hC _ => untypedRetypeObject hP hF hC)
+      (fun {s} _ _ hI => { (refl hI : QueueLabelsFrame s s) with }) hInv hInv
+  have hLk := SystemState.asidLookup_of_freshPoolMade
+    (st' := Architecture.withAsidPoolMade (untypedRetypeWindowResult parent dst (.asidPool k) 1 st)
+      k (Architecture.asidControlPoolObjId st parent))
+    (by rw [hT]; exact hFree) rfl rfl hMade
+  refine F.trans ⟨.of_objects_eq rfl, .of_objects_eq rfl, .of_objects_eq rfl, F.invExt,
+    fun a o hB => ?_⟩
+  rw [hLk] at hB
+  refine ⟨hB, AsidPoolTable.poolAt?_makePool_ne _ _ fun e => ?_⟩
+  have hV := (SystemState.asidPoolView_of_lookup hB).1
+  unfold SystemState.asidPoolView at hV
+  rw [← e, hT, hFree] at hV
+  cases hV
 
 /-- **The retire of what a final delete destroyed**: a node's line, or the
 registration's release, the finalisation and the object's retire. -/
@@ -902,7 +991,7 @@ theorem dispatchCapabilityOnly_queueLabelsFrame
     cases hTgt : cap.target <;> simp only [hTgt] at hStep
     case asidControl =>
       obtain ⟨_, _, _, _, _, -, -, -, -, hA⟩ := asidControlMakePoolFromCap_ok hStep
-      exact QueueLabelsFrame.asidControlMakePool hInv hA
+      exact QueueLabelsFrame.asidControlMakePool hInv hReady hA
     all_goals try cases hStep
   case irqHandlerSetNotification =>
     cases hTgt : cap.target <;> simp only [hTgt] at hStep

@@ -46,9 +46,6 @@ instance qemuVirtExerciserPlatformBinding : PlatformBinding QemuVirtExerciserPla
     rootServerFor := fun _ => Exerciser.rootServer qemuVirtBootRamExtensions
     labelingConstant := confinedObjIdRanges_labelingConstant
       (b := Exerciser.upperDomainBase) (fun _ => rfl) (fun _ => rfl) (by decide) (by decide)
-    bootAsidPools := Exerciser.bootAsidPools
-    bootAsidPoolLabels := Exerciser.bootAsidPoolLabels
-    bootAsidPoolLabelsAgree := by decide
     witnessesOffBootVSpaceRoot := by decide }
 
 /-- The exerciser's labeling partitions at the shipped boundary with the
@@ -72,8 +69,6 @@ def qemuVirtExerciserBoundPlatformConfig : PlatformConfig :=
     objIdRanges := PlatformBinding.objIdRanges (platform := QemuVirtExerciserPlatform)
     memoryPartitions := PlatformBinding.memoryPartitionsFor (platform := QemuVirtExerciserPlatform)
       qemuVirtMachineConfig
-    bootAsidPools := PlatformBinding.bootAsidPools (platform := QemuVirtExerciserPlatform)
-    bootAsidPoolLabels := PlatformBinding.bootAsidPoolLabels (platform := QemuVirtExerciserPlatform)
     rootServer := Exerciser.rootServer qemuVirtBootRamExtensions }
 
 -- ============================================================================
@@ -172,8 +167,13 @@ theorem qemuVirtExerciserRootServer_layout :
 set_option maxRecDepth 8192 in
 theorem qemuVirtExerciserBoundPlatformConfig_wellFormed :
     qemuVirtExerciserBoundPlatformConfig.wellFormed = true := by
-  unfold PlatformConfig.wellFormed
-  rw [objectIdsUnique_eq_transparent]
+  -- WS-SX SX53.2 part 8: the boot pools' arrays are read through their
+  -- construction, not evaluated.
+  have hB : bootPoolsBound qemuVirtExerciserBoundPlatformConfig.initialObjects = true :=
+    bootPoolsBound_withBootAsidPools _ _ (by decide)
+  unfold PlatformConfig.wellFormed bootAsidsPooled
+  rw [objectIdsUnique_eq_transparent, hB,
+    idleSlotsReserved_withBootAsidPools (config := qemuVirtExerciserBoundPlatformConfig) rfl]
   decide
 
 -- WS-ZA ZA6.4: the root CNode's cells, in a 64-slot geometry.

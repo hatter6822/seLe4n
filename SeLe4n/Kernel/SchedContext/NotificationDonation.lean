@@ -434,16 +434,13 @@ theorem maybeDonateSchedContext_registersAgree (st : SystemState) (n : SeLe4n.Ob
 theorem schedContextBindPerform_onlyObjectsSchedulerDiffer (st : SystemState)
     (vScId : SeLe4n.ValidObjId) (vTid : SeLe4n.ValidThreadId) :
     SystemState.onlyObjectsSchedulerDiffer (SchedContextOps.schedContextBindPerform st vScId vTid) st := by
-  have hU : ∀ (s : SystemState) (t : SeLe4n.ThreadId) (f : TCB → TCB),
-      SystemState.onlyObjectsSchedulerDiffer (s.updateTcb t f) s := by
-    intro s t f; unfold SystemState.updateTcb; split <;> rfl
   have hM : ∀ (s : SystemState) (c : Concurrency.CoreId),
-      SystemState.onlyObjectsSchedulerDiffer (s.markReschedulePendingOnCore c) s := fun _ _ => rfl
-  have hR : ∀ (s : SystemState) (k : SeLe4n.ObjId) (o : KernelObject) h,
-      SystemState.onlyObjectsSchedulerDiffer (s.rewriteObject k o h) s := fun _ _ _ _ => rfl
+      SystemState.onlyObjectsSchedulerDiffer (s.markReschedulePendingOnCore c) s :=
+    fun _ _ => ⟨rfl, fun h => ⟨h, fun _ => rfl⟩⟩
   have hP : ∀ (s : SystemState) (c : Concurrency.CoreId) (x : SeLe4n.SchedContextId),
       SystemState.onlyObjectsSchedulerDiffer (s.releasePlace c x) s :=
-    fun s c x => (SystemState.releasePlace_releaseOnlyWrite s c x).fields
+    fun s c x => ⟨(SystemState.releasePlace_releaseOnlyWrite s c x).fields,
+      (SystemState.releasePlace_releaseOnlyWrite s c x).asidPoolObjects⟩
   unfold SchedContextOps.schedContextBindPerform
   split
   · exact .refl st
@@ -452,8 +449,8 @@ theorem schedContextBindPerform_onlyObjectsSchedulerDiffer (st : SystemState)
   refine (hP _ _ _).trans ?_
   split
   · exact (hM _ _).trans ((SystemState.runEnqueueOnCore_onlyObjectsSchedulerDiffer _ _ _ _).trans
-      ((hU _ _ _).trans (hR _ _ _ _)))
-  · exact (hU _ _ _).trans (hR _ _ _ _)
+      ((SystemState.onlyObjectsSchedulerDiffer.updateTcb _ _ _).trans (.rewriteObject _ _ _ _)))
+  · exact (SystemState.onlyObjectsSchedulerDiffer.updateTcb _ _ _).trans (.rewriteObject _ _ _ _)
 
 /-- **A donation writes the object store and the scheduler alone**: the audit
 trail, the machine and every other field are the state's. -/
@@ -462,13 +459,12 @@ theorem maybeDonateSchedContext_onlyObjectsSchedulerDiffer (st : SystemState) (n
     SystemState.onlyObjectsSchedulerDiffer (maybeDonateSchedContext st n t) st :=
   maybeDonateSchedContext_induct (fun a b => SystemState.onlyObjectsSchedulerDiffer b a) st n t
     (.refl st) (fun vS vT _ _ => schedContextBindPerform_onlyObjectsSchedulerDiffer st vS vT)
+
 /-- A donation keeps the declassification audit trail. -/
 theorem maybeDonateSchedContext_declassificationAuditLog_eq (st : SystemState) (n : SeLe4n.ObjId)
     (t : SeLe4n.ThreadId) :
     (maybeDonateSchedContext st n t).declassificationAuditLog = st.declassificationAuditLog := by
-  have h := maybeDonateSchedContext_onlyObjectsSchedulerDiffer st n t
-  unfold SystemState.onlyObjectsSchedulerDiffer at h
-  rw [h]
+  rw [(maybeDonateSchedContext_onlyObjectsSchedulerDiffer st n t).eq]
 
 /-! ### seL4-MCS `maybeReturnSchedContext` -/
 

@@ -3892,9 +3892,12 @@ private def runX2RuntimeInvariantTests : IO Unit := do
   let paddrAtBoundary : SeLe4n.PAddr := (SeLe4n.PAddr.ofNat (2^rpi5Width))  -- first address beyond the declared range
   let stRpi5 : SystemState :=
     { withPA.state with
-      objects := withPA.state.objects.insert rootOid
-        (.vspaceRoot { asid := boundaryAsid, mappings := {} })
-      asidPools := (AsidPoolTable.withPools [boundaryAsid.poolSlot]).bind boundaryAsid rootOid }
+      -- WS-SX SX53.2 part 8: the binding lives in the pool object the slot names.
+      objects := (withPA.state.objects.insert rootOid
+        (.vspaceRoot { asid := boundaryAsid, mappings := {} })).insert ⟨501⟩
+        (.asidPool { slot := boundaryAsid.poolSlot,
+          entries := (AsidPoolTable.freshPool asidPoolSize).write boundaryAsid (asidEntryWord rootOid) })
+      asidPools := AsidPoolTable.withPools [(boundaryAsid.poolSlot, ⟨501⟩)] }
   let resultReject := SeLe4n.Kernel.Architecture.vspaceMapPageCheckedWithFlushFromState
     boundaryAsid vaddrAC4 paddrAtBoundary default stRpi5
   match resultReject with

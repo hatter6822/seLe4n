@@ -813,14 +813,13 @@ private def userRootEntry (id asid : Nat) : ObjectEntry :=
 
 /-- WS-BP BP3.2: a config carrying the RPi5 binding root and `objs`. -/
 private def withRpi5Root (objs : List ObjectEntry) : PlatformConfig :=
-  { initialObjects := objs,
+  { -- WS-SX SX53.2 part 4, part 8: a configured root's ASID lies in a pool the
+    -- boot makes; the pool object of slot 0, at id 50, holds the fixtures' ASIDs.
+    initialObjects := withBootAsidPools objs [(0, SeLe4n.ObjId.ofNat 50)],
     machineConfig := { SeLe4n.defaultMachineConfig with
       kernelReserved := [{ base := SeLe4n.PAddr.ofNat 0, size := 0x1000_0000, kind := .reserved }]
       bootTablePool := (List.range 16).map fun i => SeLe4n.PAddr.ofNat (0x0FFF_0000 + i * 4096) }
-    bootVSpaceRoot := some SeLe4n.Platform.RPi5.rpi5BootVSpaceRootEntry,
-    -- WS-SX SX53.2 part 4: a configured root's ASID lies in a pool the boot
-    -- takes; pool 0 holds the fixtures' ASIDs.
-    bootAsidPools := [0] }
+    bootVSpaceRoot := some SeLe4n.Platform.RPi5.rpi5BootVSpaceRootEntry }
 
 /-- TPH-015n (WS-BP BP3.2): a configured thread's VSpace root is admitted
     **and its ASID is registered** — the write whose absence was the whole

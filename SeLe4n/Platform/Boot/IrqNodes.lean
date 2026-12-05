@@ -187,6 +187,23 @@ theorem installIrqNodes_frame {α : Type} (proj : SystemState → α)
       obtain ⟨l, -, rfl⟩ := mem_irqNodeEntries.mp he
       exact h) ist rfl
 
+/-- WS-SX SX53.2 part 8: **the install keeps every ASID pool object**: it adds
+nodes where nothing was. -/
+theorem installIrqNodes_asidPoolAt? {n : Nat} {ist : IntermediateState}
+    (hFresh : irqNodesFresh n ist.state = true) (oid : SeLe4n.ObjId) :
+    (installIrqNodes n ist).state.asidPoolAt? oid = ist.state.asidPoolAt? oid := by
+  unfold SystemState.asidPoolAt?
+  rcases installIrqNodes_objects_cases hFresh oid with e | ⟨e0, e⟩
+  · rw [e]
+  · rw [e, e0]
+
+/-- WS-SX SX53.2 part 8: **the install binds as before.** -/
+theorem installIrqNodes_asidLookup {n : Nat} {ist : IntermediateState}
+    (hFresh : irqNodesFresh n ist.state = true) :
+    (installIrqNodes n ist).state.asidLookup = ist.state.asidLookup :=
+  SystemState.asidLookup_congr (SystemState.asidPoolView_congr (installIrqNodes_asidPools n ist)
+    (installIrqNodes_asidPoolAt? hFresh))
+
 /-- The install keeps every thread record. -/
 theorem installIrqNodes_getTcb? {n : Nat} {ist : IntermediateState}
     (hFresh : irqNodesFresh n ist.state = true) (t : SeLe4n.ThreadId) :
@@ -326,7 +343,7 @@ theorem installIrqNodes_bootStartShape {n : Nat} {ist : IntermediateState}
   refine ⟨fun oid obj hObj => ?_,
     installIrqNodes_induct (fun i => bootQuiescentFields i.state) n
       (fun i e _ hq => createBootObject_bootQuiescentFields i e hq) ist hFields,
-    asidShape_of_rootsKept (installIrqNodes_asidPools n ist) (fun oid root hr => ?_)
+    asidShape_of_rootsKept (installIrqNodes_asidLookup hFresh) (fun oid root hr => ?_)
       (fun oid root hR => ?_) hAsidShape,
     untypedRegionsDisjoint_of_untyped_subset hUnt fun oid ut hO => ?_,
     ⟨rq, re, rp, (installIrqNodes_scheduler n ist).trans hSch⟩,
@@ -347,7 +364,10 @@ theorem installIrqNodes_bootStartShape {n : Nat} {ist : IntermediateState}
       (SystemState.threadSlotsDrawnFrom.of_tcbSlots fun k => by
         rcases installIrqNodes_objects_cases hFresh k with e | ⟨e0, e⟩
         · rw [e]
-        · rw [e, e0]; rfl) (.of_pools_eq (installIrqNodes_asidPools n ist)) hMaps⟩
+        · rw [e, e0]; rfl)
+      (.of_pools_eq (installIrqNodes_asidPools n ist)
+        (SystemState.asidPoolView_congr (installIrqNodes_asidPools n ist)
+          (installIrqNodes_asidPoolAt? hFresh))) hMaps⟩
   · rcases installIrqNodes_objects_cases hFresh oid with e | ⟨-, e⟩
     · rw [e] at hObj; exact hShape oid obj hObj
     · rw [e] at hObj; cases hObj; exact irqNodeCNode_bootObjectShape

@@ -55,6 +55,8 @@ def ipcReadInert : Option KernelObject → Prop
   | some (.untyped _) => True
   | some (.frame _) => True
   | some (.pageTable _) => True
+  -- WS-SX SX53.2 part 8: an ASID pool holds bindings no IPC path reads.
+  | some (.asidPool _) => True
   | _ => False
 
 /-- A scheduler-link clearing keeps a slot's binding view. -/
@@ -746,7 +748,7 @@ theorem dualQueueEndpointWellFormed_of_readViewAgreement {s1 s2 : SystemState}
       rw [hObj'] at h
       exact ⟨intrusiveQueueWellFormed_of_readViewAgreement hView h.1,
              intrusiveQueueWellFormed_of_readViewAgreement hView h.2⟩
-    | tcb _ | cnode _ | vspaceRoot _ | notification _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ =>
+    | tcb _ | cnode _ | vspaceRoot _ | notification _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ =>
       trivial
 
 /-- Read-view transport of the dual-queue system invariant. -/

@@ -293,8 +293,8 @@ private def schedContextEntry (id : SeLe4n.ObjId) : ObjectEntry :=
     hSlots := fun _ h => nomatch h
     hMappings := fun _ h => nomatch h }
 
-/-- The deployment's initial objects. -/
-def qemuVirtInitialObjects : List ObjectEntry :=
+/-- The deployment's objects beside its boot ASID pools. -/
+def qemuVirtConfiguredObjects : List ObjectEntry :=
   [ tcbEntry qemuVirtRootTaskTcbId
       (rpi5InitialThread qemuVirtRootTaskTcbId qemuVirtRootTaskCNodeId qemuVirtRootTaskVSpaceId
         qemuVirtRootTaskCNodeGuard qemuVirtRootTaskCNodeGuardSize)
@@ -313,6 +313,19 @@ def qemuVirtInitialObjects : List ObjectEntry :=
   , vspaceEntry qemuVirtUntrustedVSpaceId SeLe4n.Platform.confinedUpperBootAsid 1
   , untypedEntry qemuVirtUpperUntypedId qemuVirtUpperUntyped ]
 
+/-- **WS-SX SX53.2 (D84), part 8: the deployment's boot ASID pool objects**,
+    `(slot, id)`: each label's first pool, which binds that label's boot
+    address space's ASID, as seL4's boot makes the initial thread's pool; each
+    at the top of its label's id range (`confinedBootAsidPoolId`). -/
+def qemuVirtBootAsidPools : List (Nat × SeLe4n.ObjId) :=
+  [(0, confinedBootAsidPoolId qemuVirtLowerWitnessIndex 0),
+   (confinedUpperAsidPool, confinedBootAsidPoolId qemuVirtUpperDomainBase 0)]
+
+/-- The deployment's initial objects: its objects and its boot ASID pools,
+    each binding the address spaces of its slot (`withBootAsidPools`). -/
+def qemuVirtInitialObjects : List ObjectEntry :=
+  withBootAsidPools qemuVirtConfiguredObjects qemuVirtBootAsidPools
+
 /-- The deployment's configuration on a board account — the caller's half.
     `bindPlatformConfig` supplies the binding's machine configuration and boot
     root. -/
@@ -330,8 +343,6 @@ def qemuVirtBoundPlatformConfig : PlatformConfig :=
     objIdRanges := PlatformBinding.objIdRanges (platform := QemuVirtPlatform)
     memoryPartitions := PlatformBinding.memoryPartitionsFor (platform := QemuVirtPlatform)
       qemuVirtMachineConfig
-    bootAsidPools := PlatformBinding.bootAsidPools (platform := QemuVirtPlatform)
-    bootAsidPoolLabels := PlatformBinding.bootAsidPoolLabels (platform := QemuVirtPlatform)
     rootServer := qemuVirtRootServerAt qemuVirtRootServerFrameSlot }
 
 /-- Binding any account yields the one bound configuration. -/
@@ -346,8 +357,13 @@ theorem bindPlatformConfig_qemuVirtPlatformConfigFor (board : SeLe4n.MachineConf
 set_option maxRecDepth 8192 in
 theorem qemuVirtBoundPlatformConfig_wellFormed :
     qemuVirtBoundPlatformConfig.wellFormed = true := by
-  unfold PlatformConfig.wellFormed
-  rw [objectIdsUnique_eq_transparent]
+  -- WS-SX SX53.2 part 8: the boot pools' arrays are read through their
+  -- construction, not evaluated.
+  have hB : bootPoolsBound qemuVirtBoundPlatformConfig.initialObjects = true :=
+    bootPoolsBound_withBootAsidPools _ _ (by decide)
+  unfold PlatformConfig.wellFormed bootAsidsPooled
+  rw [objectIdsUnique_eq_transparent, hB,
+    idleSlotsReserved_withBootAsidPools (config := qemuVirtBoundPlatformConfig) rfl]
   decide
 
 -- WS-ZA ZA6.4: the root CNode's 32 cells (each core's scheduling control above
@@ -471,13 +487,13 @@ private theorem qemuVirtDeployment_initialThreads_startable :
     have hT := qemuVirtDeployment_tcb_idle qemuVirtRootTaskTcbId
       (rpi5InitialThread qemuVirtRootTaskTcbId qemuVirtRootTaskCNodeId qemuVirtRootTaskVSpaceId
         qemuVirtRootTaskCNodeGuard qemuVirtRootTaskCNodeGuardSize)
-      (by simp [qemuVirtInitialObjects])
+      (List.mem_append_left _ (by simp [qemuVirtConfiguredObjects]))
     exact bootFromPlatformCheckedWithIdleThreads_initialThreadStartable _ _
       qemuVirtBoundPlatformConfig_idleBoot_allCores _ _ hT
       qemuVirt_initialThreads_not_idle.1 (by decide) rfl
   · rw [h]
     have hT := qemuVirtDeployment_tcb_idle qemuVirtUntrustedTcbId qemuVirtUntrustedThread
-      (by simp [qemuVirtInitialObjects])
+      (List.mem_append_left _ (by simp [qemuVirtConfiguredObjects]))
     exact bootFromPlatformCheckedWithIdleThreads_initialThreadStartable _ _
       qemuVirtBoundPlatformConfig_idleBoot_allCores _ _ hT
       qemuVirt_initialThreads_not_idle.2 (by decide) rfl
@@ -524,9 +540,9 @@ theorem qemuVirtDeploymentBootState_witnessesInstalled :
   have h1 := qemuVirtDeployment_tcb_idle qemuVirtRootTaskTcbId
     (rpi5InitialThread qemuVirtRootTaskTcbId qemuVirtRootTaskCNodeId qemuVirtRootTaskVSpaceId
         qemuVirtRootTaskCNodeGuard qemuVirtRootTaskCNodeGuardSize)
-    (by simp [qemuVirtInitialObjects])
+    (List.mem_append_left _ (by simp [qemuVirtConfiguredObjects]))
   have h2 := qemuVirtDeployment_tcb_idle qemuVirtUntrustedTcbId qemuVirtUntrustedThread
-    (by simp [qemuVirtInitialObjects])
+    (List.mem_append_left _ (by simp [qemuVirtConfiguredObjects]))
   exact ⟨Option.isSome_iff_exists.mpr ⟨_, h1⟩, Option.isSome_iff_exists.mpr ⟨_, h2⟩⟩
 
 /-- Every configured object is notification-inert: the deployment queues no
@@ -534,8 +550,12 @@ theorem qemuVirtDeploymentBootState_witnessesInstalled :
 private theorem qemuVirtInitialObjects_notificationInert :
     ∀ e ∈ qemuVirtInitialObjects, notificationInertObject e.obj = true := by
   intro e he
-  simp only [qemuVirtInitialObjects, List.mem_cons, List.not_mem_nil, or_false] at he
-  rcases he with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
+  unfold qemuVirtInitialObjects withBootAsidPools at he
+  rcases List.mem_append.mp he with he | he
+  · simp only [qemuVirtConfiguredObjects, List.mem_cons, List.not_mem_nil, or_false] at he
+    rcases he with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
+  · obtain ⟨p, -, rfl⟩ := List.mem_map.mp he
+    rfl
 
 /-- The state the `virt` boot installs is notification-label coherent under
     every labeling, so the boot's coherence refusal is unreachable for it. -/

@@ -372,7 +372,7 @@ theorem cspaceRevoke_preserves_capTargetKindBacked
     | none => simp [hLookup2, hPre] at hStep
     | some preObj =>
       cases preObj with
-      | tcb _ | endpoint _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ =>
+      | tcb _ | endpoint _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ =>
           simp [hLookup2, hPre] at hStep
       | cnode preCn =>
         simp [hLookup2, hPre] at hStep
@@ -442,7 +442,7 @@ theorem cspaceRevoke_preserves_capabilityInvariantBundle
       | none => simp [hLookup2, hPre] at hStep
       | some preObj =>
         cases preObj with
-        | tcb _ | endpoint _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ => simp [hLookup2, hPre] at hStep
+        | tcb _ | endpoint _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ => simp [hLookup2, hPre] at hStep
         | cnode preCn =>
           simp [hLookup2, hPre] at hStep
           cases hStore : storeObject addr.cnode (.cnode (preCn.revokeTargetLocal addr.slot parent.target)) st with

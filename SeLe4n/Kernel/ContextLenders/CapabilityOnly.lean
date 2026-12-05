@@ -709,6 +709,20 @@ theorem of_vspaceRootOnlyWrite {st st' : SystemState} (h : vspaceRootOnlyWrite s
     | rw [e]
     | (rw [hr0, hr']; rfl)
 
+/-- WS-SX SX53.2 part 8: **a write of VSpace roots and ASID pools alone**
+rewrites no reply object and no context. -/
+theorem of_addressSpaceOnlyWrite {st st' : SystemState} (h : addressSpaceOnlyWrite st st') :
+    chainObjectsKept st st' := by
+  refine ⟨fun x r hx => ?_, fun x sc hx => ?_, bindingViewsShrink_of_objects fun x => .of_eq ?_⟩
+  all_goals rcases h x with e | ⟨⟨r0, hr0⟩, r', hr'⟩ | ⟨⟨p0, hp0⟩, p', hp'⟩
+  all_goals first
+    | (rw [← e]; exact hx)
+    | (rw [hr'] at hx; cases hx)
+    | (rw [hp'] at hx; cases hx)
+    | rw [e]
+    | (rw [hr0, hr']; rfl)
+    | (rw [hp0, hp']; rfl)
+
 end chainObjectsKept
 
 namespace LendersFrame
@@ -734,6 +748,10 @@ theorem storeObject_other {st st' : SystemState} {k : SeLe4n.ObjId} {o : KernelO
 theorem of_vspaceRootOnlyWrite {st st' : SystemState} (h : vspaceRootOnlyWrite st st')
     (hI : st'.objects.invExt) : LendersFrame st st' :=
   ⟨(chainObjectsKept.of_vspaceRootOnlyWrite h).linksShrink, hI⟩
+
+theorem of_addressSpaceOnlyWrite {st st' : SystemState} (h : addressSpaceOnlyWrite st st')
+    (hI : st'.objects.invExt) : LendersFrame st st' :=
+  ⟨(chainObjectsKept.of_addressSpaceOnlyWrite h).linksShrink, hI⟩
 
 theorem vspaceUnifyInstructionPage {asid : SeLe4n.ASID} {vaddr : SeLe4n.VAddr}
     {st st' : SystemState} (hInv : st.objects.invExt)
@@ -799,12 +817,13 @@ end LendersFrame
 
 namespace LendersFrame
 
-/-- The assign stores one VSpace root over a root. -/
+/-- The assign stores one VSpace root over a root and (WS-SX SX53.2 part 8)
+one pool over a pool. -/
 theorem asidPoolAssign {slot : Nat} {rootId : SeLe4n.ObjId} {st st' : SystemState}
     (hInv : st.objects.invExt)
     (h : Architecture.asidPoolAssign slot rootId st = .ok ((), st')) : LendersFrame st st' := by
-  obtain ⟨hW, hI⟩ := Architecture.asidPoolAssign_vspaceRootOnlyWrite hInv h
-  exact of_vspaceRootOnlyWrite hW hI
+  obtain ⟨hW, hI⟩ := Architecture.asidPoolAssign_addressSpaceOnlyWrite hInv h
+  exact of_addressSpaceOnlyWrite hW hI
 
 theorem pageTableUnmap {tableId : SeLe4n.ObjId} {st st' : SystemState} (hInv : st.objects.invExt)
     (h : Architecture.pageTableUnmap tableId st = .ok ((), st')) : LendersFrame st st' := by
@@ -867,25 +886,6 @@ theorem irqControlGet {control dst : CSpaceAddr} {line : Nat} {st st' : SystemSt
       have F1 := RecordsFrame.cspaceInsertSlot F0.invExt hI
       exact ((K0.trans (chainObjectsKept.cspaceInsertSlot F0.invExt hI)).trans
         (chainObjectsKept.cdtAddChild st1 control dst .mint F1.invExt)).linksShrink
-
-/-- WS-SX SX53.2 part 6: the MakePool writes two CNodes, the derivation tree
-and the ASID table, no context stack. -/
-theorem asidControlMakePool {parent : CSpaceAddr} {rootCap? : Option Capability}
-    {index : SeLe4n.CPtr} {depth : Nat} {st st' : SystemState} (hInv : st.objects.invExt)
-    (h : Architecture.asidControlMakePool parent rootCap? index depth st = .ok ((), st')) :
-    LendersFrame st st' := by
-  obtain ⟨-, -, -, dst, k, st1, -, -, -, -, -, -, -, -, -, -, -, hI, rfl⟩ :=
-    Architecture.asidControlMakePool_ok_decompose h
-  have F1 := RecordsFrame.cspaceInsertSlot hInv hI
-  have F2 := F1.trans (RecordsFrame.cdtAddChild st1 parent dst .retype F1.invExt)
-  have F3 := F2.trans (RecordsFrame.setCapFreeIndex _ parent asidPoolBytes F2.invExt)
-  refine ⟨?_, F3.invExt⟩
-  have K := ((chainObjectsKept.cspaceInsertSlot hInv hI).trans
-    (chainObjectsKept.cdtAddChild st1 parent dst .retype F1.invExt)).trans
-    (chainObjectsKept.storeCNodeWith (st1.cdtAddChild parent dst .retype) parent.cnode
-      (·.setFreeIndex parent.slot asidPoolBytes) F2.invExt)
-  exact (K.trans (chainObjectsKept.of_objects_eq (Architecture.withAsidPoolMade_objects
-    (setCapFreeIndex (st1.cdtAddChild parent dst .retype) parent asidPoolBytes) k))).linksShrink
 
 theorem irqControlGetFromCap {tid : SeLe4n.ThreadId} {srcAddr : SeLe4n.CPtr}
     {root? : Option SeLe4n.CPtr}
@@ -1122,6 +1122,26 @@ theorem untypedRetypeFromCap {tid : SeLe4n.ThreadId} {ec : CoreId}
     (fun _ _ hI => .of_views (contextStackViewsAgree_of_objects (fun _ => rfl) (fun _ => rfl)
       (fun _ => rfl)) hI) hInv hInv
 
+/-- WS-SX SX53.2 part 6, part 8: the MakePool's carve of the pool object is a
+retype window's, whose carves rewrite no context stack, and its table write
+touches no object. -/
+theorem asidControlMakePool {parent : CSpaceAddr} {rootCap? : Option Capability}
+    {index : SeLe4n.CPtr} {depth : Nat} {st st' : SystemState} (hInv : st.objects.invExt)
+    (hReady : st.retypeReady)
+    (h : Architecture.asidControlMakePool parent rootCap? index depth st = .ok ((), st')) :
+    LendersFrame st st' := by
+  obtain ⟨s, k, oid, hS, rfl⟩ := Architecture.asidControlMakePool_chain hReady h
+  have F : LendersFrame st s := hS.rel (P := fun s => s.objects.invExt)
+    (R := fun a b => a.objects.invExt → LendersFrame a b) (fun _ => refl)
+    (fun h1 h2 hI => (h1 hI).andThen h2)
+    (fun hP hF hC => untypedRetypeObject_preserves_objects_invExt hP hF hC)
+    (fun hP hF hC _ => ⟨untypedRetypeObject_linksShrink hP hF hC,
+      untypedRetypeObject_preserves_objects_invExt hP hF hC⟩)
+    (fun _ _ hI => .of_views (contextStackViewsAgree_of_objects (fun _ => rfl) (fun _ => rfl)
+      (fun _ => rfl)) hI) hInv hInv
+  exact F.andThen fun hI => .of_views (contextStackViewsAgree_of_objects (fun _ => rfl)
+    (fun _ => rfl) (fun _ => rfl)) hI
+
 end LendersFrame
 
 /-- **A finalisation write** (threads, endpoints, notifications and contexts
@@ -1313,14 +1333,17 @@ theorem retireFinalObject (ec : CoreId) (target recorder : Nat) (st : SystemStat
     (hInv : st.objects.invExt) :
     chainObjectsKept st (_root_.SeLe4n.Kernel.retireFinalObject ec target recorder st) := by
   refine ⟨fun x r hx => ?_, fun x sc hx => ?_, bindingViewsShrink_of_objects fun x => ?_⟩ <;>
-    rcases retireFinalObject_key ec target recorder st hInv x with e | ⟨-, -, hn | ⟨U, hU⟩⟩
+    rcases retireFinalObject_key ec target recorder st hInv x with
+      e | ⟨-, -, hn | ⟨U, hU⟩ | ⟨P, hP⟩⟩
   all_goals first
     | (rw [← e]; exact hx)
     | (rw [hn] at hx; cases hx)
     | (rw [hU] at hx; cases hx)
+    | (rw [hP] at hx; cases hx)
     | exact .of_eq (by rw [e])
     | exact .of_free (by rw [hn]; rfl)
     | exact .of_free (by rw [hU]; rfl)
+    | exact .of_free (by rw [hP]; rfl)
 
 end chainObjectsKept
 

@@ -330,6 +330,9 @@ inductive FrozenKernelObject where
   /-- WS-BP BP7.1 (`v0.36.12`): an intermediate translation table, passed
       through verbatim. -/
   | pageTable (p : PageTableObject)
+  /-- WS-SX SX53.2 part 8: an ASID pool, its slot and binding array, passed
+      through verbatim. -/
+  | asidPool (p : AsidPool)
 
 /-- Q5-B: Extract the object type from a frozen kernel object. -/
 def FrozenKernelObject.objectType : FrozenKernelObject → KernelObjectType
@@ -343,6 +346,7 @@ def FrozenKernelObject.objectType : FrozenKernelObject → KernelObjectType
   | .reply _ => .reply
   | .frame _ => .frame
   | .pageTable _ => .pageTable
+  | .asidPool _ => .asidPool
 
 /-- Q5-B: Frozen kernel object preserves the type tag of the source object. -/
 theorem FrozenKernelObject.objectType_tcb (t : TCB) :
@@ -594,6 +598,7 @@ def freezeObject (obj : KernelObject) : FrozenKernelObject :=
   | .reply r => .reply r
   | .frame f => .frame f
   | .pageTable p => .pageTable p
+  | .asidPool p => .asidPool p
 
 /-- Q5-C: `freezeObject` preserves the object type tag. -/
 theorem freezeObject_preserves_type (obj : KernelObject) :
@@ -970,11 +975,26 @@ Their bodies are the raw read, which is what makes them the accessors;
 and reconciles the registry in both directions, so an entry that stops reading
 raw is reported as a stale exemption. -/
 
+/-- WS-SX SX53.2 part 8: **the ASID pool stored at `oid`** in the frozen store,
+the counterpart of `SystemState.asidPoolAt?`. -/
+def FrozenSystemState.asidPoolAt? (st : FrozenSystemState) (oid : SeLe4n.ObjId) :
+    Option AsidPool :=
+  match st.objects.get? oid with
+  | some (.asidPool p) => some p
+  | _ => none
+
 /-- WS-SX SX53.2 part 4: **the root ASID `a` is bound to** in the frozen state,
-read through the same lookup as the live state's (`SystemState.asidLookup`). -/
-@[inline] def FrozenSystemState.asidLookup (st : FrozenSystemState) (a : SeLe4n.ASID) :
+read in the same two levels as the live state's (`SystemState.asidLookup`):
+the table's slot, then (part 8) the pool object it names. -/
+def FrozenSystemState.asidLookup (st : FrozenSystemState) (a : SeLe4n.ASID) :
     Option SeLe4n.ObjId :=
-  st.asidPools.lookup a
+  if a = SeLe4n.ASID.invalid then none else
+  match st.asidPools.poolAt? a.poolSlot with
+  | some oid =>
+    match st.asidPoolAt? oid with
+    | some p => if p.slot = a.poolSlot then p.entries.root? a else none
+    | none => none
+  | none => none
 
 /-- The frozen store read, kind-agnostic — the counterpart of
 `SystemState.getObject?`. -/

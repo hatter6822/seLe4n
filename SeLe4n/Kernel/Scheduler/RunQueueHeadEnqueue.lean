@@ -268,7 +268,7 @@ theorem runEnqueueHeadOnCore_onlyObjectsSchedulerDiffer (st : SystemState) (c : 
 @[simp] theorem runEnqueueHeadOnCore_machine (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId)
     (p : SeLe4n.Priority) : (st.runEnqueueHeadOnCore c t p).machine = st.machine := by
   have h := runEnqueueHeadOnCore_onlyObjectsSchedulerDiffer st c t p
-  unfold onlyObjectsSchedulerDiffer at h; rw [h]
+  replace h := h.eq; rw [h]
 
 /-- Core `c`'s ends once `t` is head-enqueued there at `p`. -/
 def runEnqueueHeadEnds (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId)

@@ -127,6 +127,15 @@ theorem of_vspaceRootOnlyWrite {st st' : SystemState} (h : vspaceRootOnlyWrite s
     · exact .inl e
     · exact .inr fun x hx => by rw [hr] at hx; cases hx
 
+/-- WS-SX SX53.2 part 8: a write of VSpace roots and ASID pools alone. -/
+theorem of_addressSpaceOnlyWrite {st st' : SystemState} (h : addressSpaceOnlyWrite st st') :
+    savedRegsKept st st' :=
+  of_unchangedOrNoTcb fun oid => by
+    rcases h oid with e | ⟨⟨r, hr⟩, -⟩ | ⟨⟨p, hp⟩, -⟩
+    · exact .inl e
+    · exact .inr fun x hx => by rw [hr] at hx; cases hx
+    · exact .inr fun x hx => by rw [hp] at hx; cases hx
+
 /-- The registry's one object write, an endpoint's service record. -/
 theorem of_serviceRecordRewrite {st st' : SystemState} (hInv : st.objects.invExt)
     (hW : ServiceRecordRewrite st.objects st'.objects) : savedRegsKept st st' :=

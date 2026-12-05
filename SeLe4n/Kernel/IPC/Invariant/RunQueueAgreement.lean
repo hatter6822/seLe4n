@@ -319,8 +319,7 @@ theorem enqueueRunnableOnCore_runQueueLinkStage (st : SystemState) (c : Concurre
     (fun h => enqueueRunnableOnCore_refillViewsKept st c tid h)
     (fun h => enqueueRunnableOnCore_yieldLinksKept st c tid h)
     (fun h => enqueueRunnableOnCore_notificationLinksKept st c tid h)
-    (by have h := enqueueRunnableOnCore_onlyObjectsSchedulerDiffer st c tid
-        unfold SystemState.onlyObjectsSchedulerDiffer at h; rw [h])
+    (by have h := (enqueueRunnableOnCore_onlyObjectsSchedulerDiffer st c tid).eq; rw [h])
 
 /-- The wake marks one thread ready and moves run-queue links: every runnable
 thread stays runnable. -/

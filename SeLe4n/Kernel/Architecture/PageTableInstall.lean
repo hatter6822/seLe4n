@@ -217,11 +217,17 @@ theorem asidLookup_of_rootAsidLive {st : SystemState} {rootId : SeLe4n.ObjId} {r
     (h : rootAsidLive st rootId root = true) : st.asidLookup root.asid = some rootId :=
   SystemState.asidLookup_of_asidHolds h
 
-/-- Two states with one pool table agree on which roots are live. -/
-theorem rootAsidLive_congr {st st' : SystemState} (h : st'.asidPools = st.asidPools)
+/-- Two states that bind alike agree on which roots are live. -/
+theorem rootAsidLive_congr {st st' : SystemState} (h : st'.asidLookup = st.asidLookup)
     (rootId : SeLe4n.ObjId) (root : VSpaceRoot) :
     rootAsidLive st' rootId root = rootAsidLive st rootId root := by
-  unfold rootAsidLive SystemState.asidHolds; rw [h]
+  unfold rootAsidLive
+  apply Bool.eq_iff_iff.mpr
+  constructor
+  · intro hL
+    exact SystemState.asidHolds_of_asidLookup (h ▸ SystemState.asidLookup_of_asidHolds hL)
+  · intro hL
+    exact SystemState.asidHolds_of_asidLookup (h.symm ▸ SystemState.asidLookup_of_asidHolds hL)
 
 /-- **WS-BP BP7.2: the physical writes taking `table` and everything beneath it
 out of `root` owes** — the parent entry cleared, every detached table's page
@@ -588,12 +594,12 @@ theorem storeObject_pageTable_tlbFrame {st st1 : SystemState} {tableId : SeLe4n.
     (hS : storeObject tableId (.pageTable t) st = .ok ((), st1)) :
     (∀ a, resolveAsidRoot st1 a = resolveAsidRoot st a) ∧ st1.perCoreTlb = st.perCoreTlb ∧
       st1.tlbShootdown = st.tlbShootdown ∧ st1.tlb = st.tlb := by
-  have hA : st1.asidPools = st.asidPools := by
-    exact storeObject_asidPools hS
+  have hA : st1.asidLookup = st.asidLookup :=
+    storeObject_asidLookup hS hObjInv (SystemState.asidPoolAt?_of_kind hTo)
   refine ⟨fun a => ?_, storeObject_perCoreTlb_eq _ _ _ _ hS,
     storeObject_tlbShootdown_eq _ _ _ _ hS, by unfold storeObject at hS; cases hS; rfl⟩
   unfold resolveAsidRoot SystemState.getVSpaceRoot?
-  rw [SystemState.asidLookup_congr hA]
+  rw [hA]
   cases st.asidLookup a with
   | none => rfl
   | some oid =>
@@ -618,6 +624,27 @@ theorem pageTableUnmap_ok_asidPools {tableId : SeLe4n.ObjId} {st st' : SystemSta
     dsimp only at h
     rw [storeObject_asidPools h, performDetachWrites_asidPools, storeObject_asidPools hS1]
 
+/-- WS-SX SX53.2 part 8: an unmap writes a table and a root, no pool, so it binds
+every ASID as before. -/
+theorem pageTableUnmap_ok_asidLookup {tableId : SeLe4n.ObjId} {st st' : SystemState}
+    (hObjInv : st.objects.invExt) {table : PageTableObject} {inst : PageTableInstall}
+    {root : VSpaceRoot} (hT : st.getPageTable? tableId = some table)
+    (hI : table.installedIn = some inst) (hR : st.getVSpaceRoot? inst.root = some root)
+    (hLive : root.tables.contains (inst.slotFor tableId) = true)
+    (h : pageTableUnmap tableId st = .ok ((), st')) : st'.asidLookup = st.asidLookup := by
+  obtain ⟨hRoot', hTab', hOther⟩ := pageTableUnmap_ok_live hObjInv hT hI hR hLive h
+  have hTo := (SystemState.getPageTable?_eq_some_iff _ _ _).1 hT
+  have hRo := (SystemState.getVSpaceRoot?_eq_some_iff _ _ _).1 hR
+  refine SystemState.asidLookup_congr (SystemState.asidPoolView_congr
+    (pageTableUnmap_ok_asidPools hT hI hR hLive h) fun k => ?_)
+  by_cases h1 : k = inst.root
+  · subst h1
+    rw [SystemState.asidPoolAt?_of_kind hRoot', SystemState.asidPoolAt?_of_kind hRo]
+  · by_cases h2 : k = tableId
+    · subst h2
+      rw [SystemState.asidPoolAt?_of_kind hTab', SystemState.asidPoolAt?_of_kind hTo]
+    · unfold SystemState.asidPoolAt?; rw [hOther k h1 h2]
+
 /-- **WS-SX SX42.1: an unmap leaves every other ASID's resolution as it was.**
 The root the table was installed in keeps its ASID and its slot in the ASID
 table, the table stays a table, and nothing else is written. -/
@@ -634,7 +661,7 @@ theorem pageTableUnmap_ok_resolveAsidRoot_ne {tableId : SeLe4n.ObjId} {st st' : 
   have hRo := (SystemState.getVSpaceRoot?_eq_some_iff _ _ _).1 hR
   have hNe : tableId ≠ inst.root := by intro hEq; rw [hEq, hRo] at hTo; cases hTo
   have hA : st'.asidLookup a = st.asidLookup a := by
-    rw [SystemState.asidLookup_congr (pageTableUnmap_ok_asidPools hT hI hR hLive h)]
+    rw [pageTableUnmap_ok_asidLookup hObjInv hT hI hR hLive h]
   unfold resolveAsidRoot SystemState.getVSpaceRoot?
   rw [hA]
   cases hL : st.asidLookup a with
@@ -696,7 +723,8 @@ theorem pageTableUnmap_preserves_tlbInvalidationConsistent_perCore {tableId : Se
       rw [hS1] at h
       dsimp only at h
       have hRL : rootAsidLive st1 inst.root root = rootAsidLive st inst.root root :=
-        rootAsidLive_congr (storeObject_asidPools hS1) _ _
+        rootAsidLive_congr (storeObject_asidLookup hS1 hObjInv (SystemState.asidPoolAt?_of_kind
+          ((SystemState.getPageTable?_eq_some_iff _ _ _).1 hT))) _ _
       have hV1 := storeObject_perCoreTlb_eq _ _ _ _ hS1
       have hSh1 := storeObject_tlbShootdown_eq _ _ _ _ hS1
       intro c e he
@@ -767,7 +795,8 @@ theorem pageTableUnmap_preserves_tlbConsistent {tableId : SeLe4n.ObjId} {st st' 
       rw [hS1] at h
       dsimp only at h
       have hRL : rootAsidLive st1 inst.root root = rootAsidLive st inst.root root :=
-        rootAsidLive_congr (storeObject_asidPools hS1) _ _
+        rootAsidLive_congr (storeObject_asidLookup hS1 hObjInv (SystemState.asidPoolAt?_of_kind
+          ((SystemState.getPageTable?_eq_some_iff _ _ _).1 hT))) _ _
       have h1 : st1.tlb = st.tlb := by unfold storeObject at hS1; cases hS1; rfl
       cases hLv : rootAsidLive st inst.root root with
       | true =>

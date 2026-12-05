@@ -44,7 +44,9 @@ theorem MappingStage.of_postAgrees {st r1 st' : SystemState}
     ⟨fun oid => ((hK h) oid).trans (hA.objects.kindPreservingAt oid),
       ⟨hA.objectIndex.trans (hK h).ghosts.index, hA.objectIndexSet.trans (hK h).ghosts.indexSet,
         by rw [hA.lifecycle]; exact (hK h).ghosts.types, hC h,
-        hA.idPools.trans (hK h).ghosts.pools, hA.asidPools.trans (hK h).ghosts.asidPools⟩⟩
+        hA.idPools.trans (hK h).ghosts.pools, hA.asidPools.trans (hK h).ghosts.asidPools,
+        fun h1 => ⟨hI h1, fun oid => (hA.asidPoolAt? oid).trans
+          (((hK h).ghosts.asidPoolObjects h1).2 oid)⟩⟩⟩
 
 /-! ### The per-core legs shrink no object table
 
@@ -452,6 +454,8 @@ theorem descheduleAtPlacement_mappingStage (st : SystemState) (tid : SeLe4n.Thre
     MappingStage st (descheduleAtPlacement st tid) :=
   MappingStage.of_objectsAgreeOffRunLinks (descheduleAtPlacement_preserves_objects_invExt st tid)
     (descheduleAtPlacement_objectsAgreeOffRunLinks st tid)
+    ((descheduleAtPlacement_onlyObjectsSchedulerDiffer st tid).ghostsKept
+      (by rw [descheduleAtPlacement_objects_capacity]; exact Nat.le_refl _))
 
 theorem migrateSchedContextReplenishment_mappingStage (st : SystemState)
     (scId : SeLe4n.SchedContextId) (fromCore toCore : CoreId) :
@@ -460,6 +464,7 @@ theorem migrateSchedContextReplenishment_mappingStage (st : SystemState)
     (migrateSchedContextReplenishment_preserves_objects_invExt st scId fromCore toCore)
     fun _ => (SystemState.objectsAgreeOffSchedulerLinks.of_releaseLinks
       (migrateSchedContextReplenishment_agree st scId fromCore toCore)).kindPreserving
+      (migrateSchedContextReplenishment_releaseOnlyWrite st scId fromCore toCore).ghostsKept
 
 theorem returnDonatedSchedContext_mappingStage {st st' : SystemState} {serverTid : SeLe4n.ThreadId}
     {scId : SeLe4n.SchedContextId} {originalOwner : SeLe4n.ThreadId}
@@ -511,7 +516,8 @@ theorem popUnheldReplyHead_mappingStage {st st' : SystemState} {rid : SeLe4n.Rep
       (MappingStage.of_kindPreservingWrite
         (SchedContextOps.settleReturnedContext_objects_invExt _ _ _)
         fun _ => (SystemState.objectsAgreeOffSchedulerLinks.of_releaseLinks
-          (SchedContextOps.settleReturnedContext_agree _ _ _)).kindPreserving)
+          (SchedContextOps.settleReturnedContext_agree _ _ _)).kindPreserving
+          (SchedContextOps.settleReturnedContext_releaseOnlyWrite _ _ _).ghostsKept)
 
 theorem applyReplyDonationOnCore_mappingStage {st st' : SystemState} {rid : SeLe4n.ReplyId}
     {targetVtid : SeLe4n.ValidThreadId} {ownerHome : CoreId} {keep : Bool} {executingCore : CoreId}
@@ -528,7 +534,8 @@ theorem applyReplyDonationOnCore_mappingStage {st st' : SystemState} {rid : SeLe
       (MappingStage.of_kindPreservingWrite
         (SchedContextOps.settleReturnedContext_objects_invExt _ _ _)
         fun _ => (SystemState.objectsAgreeOffSchedulerLinks.of_releaseLinks
-          (SchedContextOps.settleReturnedContext_agree _ _ _)).kindPreserving)).trans
+          (SchedContextOps.settleReturnedContext_agree _ _ _)).kindPreserving
+          (SchedContextOps.settleReturnedContext_releaseOnlyWrite _ _ _).ghostsKept)).trans
       (descheduleReturnedHolder_induct (fun a b => MappingStage a b) keep executingCore _ _
         (MappingStage.refl _) (descheduleAtPlacement_mappingStage _ holderVtid.val))
 
@@ -741,7 +748,8 @@ theorem replyRecvPopDonation_mappingStage {rid : SeLe4n.ReplyId} {target : SeLe4
             (MappingStage.of_kindPreservingWrite
               (SchedContextOps.settleReturnedContext_objects_invExt _ _ _)
               fun _ => (SystemState.objectsAgreeOffSchedulerLinks.of_releaseLinks
-                (SchedContextOps.settleReturnedContext_agree _ _ _)).kindPreserving)
+                (SchedContextOps.settleReturnedContext_agree _ _ _)).kindPreserving
+          (SchedContextOps.settleReturnedContext_releaseOnlyWrite _ _ _).ghostsKept)
       · split at h
         · cases h
         · rename_i st1 hK

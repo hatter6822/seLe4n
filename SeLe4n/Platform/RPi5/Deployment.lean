@@ -442,7 +442,7 @@ private def notificationEntry (id : SeLe4n.ObjId) : ObjectEntry :=
     so the root task would have been handed authority to retype VideoCore
     memory.  The device-tree wrapper applies this to the configuration its
     parse selected (`rpi5PlatformConfigFromDtb`'s `initialObjectsFor`). -/
-def rpi5InitialObjectsFor (v : BCM2712Config) : List ObjectEntry :=
+def rpi5ConfiguredObjectsFor (v : BCM2712Config) : List ObjectEntry :=
   [ tcbEntry rpi5RootTaskTcbId
       (rpi5InitialThread rpi5RootTaskTcbId rpi5RootTaskCNodeId rpi5RootTaskVSpaceId
       (guardSize := 59))
@@ -453,6 +453,20 @@ def rpi5InitialObjectsFor (v : BCM2712Config) : List ObjectEntry :=
   , cnodeEntry rpi5UntrustedCNodeId rpi5UntrustedCNode
   , vspaceEntry rpi5UntrustedVSpaceId rpi5UntrustedAsid 1 ] ++
   (rpi5RootTaskUntypeds v).map fun u => untypedEntry u.1 u.2
+
+/-- **WS-SX SX53.2 (D84), part 8: the deployment's boot ASID pool objects**,
+    `(slot, id)`: each label's first pool, which binds that label's boot
+    address space's ASID, as seL4's boot makes the initial thread's pool; each
+    at the top of its label's id range (`confinedBootAsidPoolId`). -/
+def rpi5BootAsidPools : List (Nat × SeLe4n.ObjId) :=
+  [(0, confinedBootAsidPoolId rpi5LowerWitnessIndex 0),
+   (confinedUpperAsidPool, confinedBootAsidPoolId rpi5UpperDomainBase 0)]
+
+/-- The deployment's initial objects on variant `v`: its objects and its boot
+    ASID pools, each binding the address spaces of its slot
+    (`withBootAsidPools`). -/
+def rpi5InitialObjectsFor (v : BCM2712Config) : List ObjectEntry :=
+  withBootAsidPools (rpi5ConfiguredObjectsFor v) rpi5BootAsidPools
 
 /-- **WS-BP BP3.1 / BP4.4**: the RPi5 deployment's configuration on a board
     account — the caller's half.  `bindPlatformConfig` supplies the binding's
@@ -476,8 +490,6 @@ def rpi5BoundPlatformConfigAt (v : BCM2712Config) : PlatformConfig :=
     initialInterfaces := PlatformBinding.serviceInterfaces (platform := RPi5Platform)
     objIdRanges := PlatformBinding.objIdRanges (platform := RPi5Platform)
     memoryPartitions := confinedMemoryPartitions (untypedExtentsOf (rpi5BootRamExtensions v))
-    bootAsidPools := PlatformBinding.bootAsidPools (platform := RPi5Platform)
-    bootAsidPoolLabels := PlatformBinding.bootAsidPoolLabels (platform := RPi5Platform)
     rootServer := rpi5RootServerAt v }
 
 /-- **WS-BP BP4.4**: binding a board account is choosing a variant — the bound
@@ -492,17 +504,34 @@ theorem bindPlatformConfig_rpi5PlatformConfigFor (board : SeLe4n.MachineConfig) 
 -- firmware may report (BP7.10)
 -- ============================================================================
 
+/-- WS-SX SX53.2 part 8: the deployment's objects beside its boot pools hold
+    no pool. -/
+private theorem rpi5ConfiguredObjectsFor_noPool (v : BCM2712Config) :
+    (rpi5ConfiguredObjectsFor v).all (fun e => (bootEntryPool? e).isNone) = true := by
+  unfold rpi5ConfiguredObjectsFor
+  rw [List.all_append, List.all_map, Bool.and_eq_true]
+  exact ⟨rfl, List.all_eq_true.mpr fun _ _ => rfl⟩
+
+/-- WS-SX SX53.2 part 8: each boot pool binds exactly the configured address
+    spaces of its slot, by construction (`bootPoolsBound_withBootAsidPools`). -/
+private theorem rpi5_bootPoolsBound (v : BCM2712Config) :
+    bootPoolsBound (rpi5BoundPlatformConfigAt v).initialObjects = true :=
+  bootPoolsBound_withBootAsidPools _ _ (rpi5ConfiguredObjectsFor_noPool v)
+
 set_option maxRecDepth 8192 in
 /-- **WS-BP BP3.3**: on each family member, the bound configuration is
     well-formed — every conjunct.  The object table's duplicate check runs a
     hash set the kernel cannot reduce, so it is rewritten to its transparent
-    form first (`objectIdsUnique_eq_transparent`); everything else is
+    form first (`objectIdsUnique_eq_transparent`); the boot pools' arrays are
+    read through their construction (`rpi5_bootPoolsBound`,
+    `idleSlotsReserved_withBootAsidPools`), not evaluated; everything else is
     `decide`. -/
 private theorem member_wellFormed :
     ∀ v ∈ rpi5Variants, (rpi5BoundPlatformConfigAt v).wellFormed = true := by
   apply rpi5Variants_cases <;>
-    (unfold PlatformConfig.wellFormed
-     rw [objectIdsUnique_eq_transparent]
+    (unfold PlatformConfig.wellFormed bootAsidsPooled
+     rw [objectIdsUnique_eq_transparent, rpi5_bootPoolsBound,
+       idleSlotsReserved_withBootAsidPools (config := rpi5BoundPlatformConfigAt _) rfl]
      decide +kernel)
 
 set_option maxRecDepth 8192 in
@@ -565,8 +594,13 @@ theorem rpi5BoundPlatformConfigAt_withoutExtents (v : BCM2712Config) (hv : v.Adm
   have hRS : (rpi5RootServerAt v).map RootServerReservation.withoutMemory =
       (rpi5RootServerAt v.uncut).map RootServerReservation.withoutMemory :=
     rootServerReservationOf_withoutMemory _ _ hLen _ _ _ _
+  have hCfg : (rpi5ConfiguredObjectsFor v).map ObjectEntry.withoutUntypedExtent =
+      (rpi5ConfiguredObjectsFor v.uncut).map ObjectEntry.withoutUntypedExtent := by
+    unfold rpi5ConfiguredObjectsFor
+    rw [List.map_append, List.map_append, hUnt, hSlots]
   unfold PlatformConfig.withoutExtents rpi5BoundPlatformConfigAt rpi5InitialObjectsFor
-  simp only [List.map_append, hUnt, hSlots, hRS]
+  rw [withBootAsidPools_withoutExtents, withBootAsidPools_withoutExtents, hCfg, hRS]
+  dsimp only
   rfl
 
 /-- **WS-BP BP7.10, WS-SX SX53.1**: an entry of the deployment that is an
@@ -579,7 +613,11 @@ private theorem untyped_of_mem (v : BCM2712Config) (e : ObjectEntry) (ut : Untyp
       e.id = rpi5LabelledUntypedId (untypedExtentsOf (rpi5BootRamExtensions v)).length i ∧
         ut = rpi5InitialUntyped (labelledExtentsOf (untypedExtentsOf (rpi5BootRamExtensions v)))[i].1
           (labelledExtentsOf (untypedExtentsOf (rpi5BootRamExtensions v)))[i].2 := by
-  unfold rpi5InitialObjectsFor at he
+  unfold rpi5InitialObjectsFor withBootAsidPools rpi5ConfiguredObjectsFor at he
+  rcases List.mem_append.mp he with he | hPool
+  case inr =>
+    obtain ⟨p, -, rfl⟩ := List.mem_map.mp hPool
+    cases hObj
   rcases List.mem_append.mp he with hFixed | hUnt
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hFixed
     rcases hFixed with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> cases hObj
@@ -1153,7 +1191,7 @@ private theorem rpi5Deployment_rootTask_startable (v : BCM2712Config) (hv : v.Ad
   have hT := rpi5Deployment_tcb_idle v hv rpi5RootTaskTcbId
     (rpi5InitialThread rpi5RootTaskTcbId rpi5RootTaskCNodeId rpi5RootTaskVSpaceId
       (guardSize := 59))
-    (by simp [rpi5InitialObjectsFor])
+    (List.mem_append_left _ (by simp [rpi5ConfiguredObjectsFor]))
   exact bootFromPlatformCheckedWithIdleThreads_initialThreadStartable _ _
     (rpi5BoundPlatformConfigAt_idleBoot_allCores v hv) _ _ hT
     rpi5_initialThreads_not_idle.1 (by decide) rfl
@@ -1163,7 +1201,7 @@ private theorem rpi5Deployment_untrusted_startable (v : BCM2712Config) (hv : v.A
     Kernel.initialThreadStartable (rpi5DeploymentIdleStateAt v).state
       ⟨rpi5UntrustedTcbId.val⟩ = true := by
   have hT := rpi5Deployment_tcb_idle v hv rpi5UntrustedTcbId rpi5UntrustedThread
-    (by simp [rpi5InitialObjectsFor])
+    (List.mem_append_left _ (by simp [rpi5ConfiguredObjectsFor]))
   exact bootFromPlatformCheckedWithIdleThreads_initialThreadStartable _ _
     (rpi5BoundPlatformConfigAt_idleBoot_allCores v hv) _ _ hT
     rpi5_initialThreads_not_idle.2 (by decide) rfl
@@ -1219,9 +1257,9 @@ private theorem rpi5DeploymentIdleStateAt_witnessesInstalled (v : BCM2712Config)
   have h1 := rpi5Deployment_tcb_idle v hv rpi5RootTaskTcbId
     (rpi5InitialThread rpi5RootTaskTcbId rpi5RootTaskCNodeId rpi5RootTaskVSpaceId
       (guardSize := 59))
-    (by simp [rpi5InitialObjectsFor])
+    (List.mem_append_left _ (by simp [rpi5ConfiguredObjectsFor]))
   have h2 := rpi5Deployment_tcb_idle v hv rpi5UntrustedTcbId rpi5UntrustedThread
-    (by simp [rpi5InitialObjectsFor])
+    (List.mem_append_left _ (by simp [rpi5ConfiguredObjectsFor]))
   exact ⟨Option.isSome_iff_exists.mpr ⟨_, h1⟩, Option.isSome_iff_exists.mpr ⟨_, h2⟩⟩
 
 /-- **WS-BP BP3.4**: ...and on the started state the boot installs, so the boot's
@@ -1243,9 +1281,13 @@ theorem rpi5DeploymentBootStateAt_witnessesInstalled (v : BCM2712Config)
 private theorem rpi5InitialObjectsFor_notificationInert (v : BCM2712Config) :
     ∀ e ∈ rpi5InitialObjectsFor v, notificationInertObject e.obj = true := by
   intro e he
-  simp only [rpi5InitialObjectsFor, List.mem_cons, List.mem_append, List.mem_map,
-    List.not_mem_nil, or_false] at he
-  rcases he with (rfl | rfl | rfl | rfl | rfl | rfl | rfl) | ⟨u, -, rfl⟩ <;> rfl
+  unfold rpi5InitialObjectsFor withBootAsidPools at he
+  rcases List.mem_append.mp he with he | he
+  · simp only [rpi5ConfiguredObjectsFor, List.mem_cons, List.mem_append, List.mem_map,
+      List.not_mem_nil, or_false] at he
+    rcases he with (rfl | rfl | rfl | rfl | rfl | rfl | rfl) | ⟨u, -, rfl⟩ <;> rfl
+  · obtain ⟨p, -, rfl⟩ := List.mem_map.mp he
+    rfl
 
 /-- **The state the hardware boot installs is notification-label coherent**, on
     every variant and under every labeling, so the boot's coherence refusal
@@ -1411,7 +1453,8 @@ theorem rpi5InitialObjectsFor_covers_ram (v : BCM2712Config)
   refine ⟨untypedEntry
       (rpi5LabelledUntypedId (untypedExtentsOf (rpi5BootRamExtensions v)).length j)
       (rpi5InitialUntyped x.1 x.2), ?_, _, rfl, rfl, ?_, ?_⟩
-  · refine List.mem_append_right _ (List.mem_map.mpr ⟨(_, rpi5InitialUntyped x.1 x.2), ?_, rfl⟩)
+  · refine List.mem_append_left _ (List.mem_append_right _
+      (List.mem_map.mpr ⟨(_, rpi5InitialUntyped x.1 x.2), ?_, rfl⟩))
     unfold rpi5RootTaskUntypeds
     exact List.mem_mapIdx.mpr ⟨j, hj, by rw [hjx]⟩
   · rw [rpi5InitialUntyped_base]; exact hx1
@@ -1497,7 +1540,7 @@ theorem rpi5DeploymentBootStateAt_untypedInstalled (v : BCM2712Config)
     (rpi5Deployment_startInitialThreads v hv) _ _ (fun _ h => by cases h)
     (bootFromPlatformCheckedWithIdleThreadsFor_ok_objects_of_mem _ _ _
       (rpi5BoundPlatformConfigAt_idleBoot v hv) (untypedEntry u.1 u.2)
-      (List.mem_append_right _ (List.mem_map.mpr ⟨u, hu, rfl⟩)))
+      (List.mem_append_left _ (List.mem_append_right _ (List.mem_map.mpr ⟨u, hu, rfl⟩))))
 
 /- **Tombstone (WS-BP BP7.10)**: `rpi5DeploymentBootStateAt_ramUntypedInstalled`
 is `rpi5DeploymentBootStateAt_untypedInstalled` above, over every root-task

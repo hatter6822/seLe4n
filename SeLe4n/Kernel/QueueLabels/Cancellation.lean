@@ -319,9 +319,9 @@ namespace QueueLabelsFrame
 
 theorem of_ipcKept {st st' : SystemState} (hI : st'.objects.invExt)
     (hK : tcbProjKept TCB.ipcState st' st) (hN : NtfnLabelsKept st st')
-    (hQ : EndpointQueueLabelsKept st st') (hA : st'.asidPools = st.asidPools := by asid_pools_kept) :
+    (hQ : EndpointQueueLabelsKept st st') (hB : SystemState.asidBindingsSub st st') :
     QueueLabelsFrame st st' :=
-  ⟨.of_ipcKept hK, hN, hQ, hI, .of_pools_eq hA⟩
+  ⟨.of_ipcKept hK, hN, hQ, hI, hB⟩
 
 /-- **The restore** makes the thread `.ready`. -/
 theorem restoreToReadyStaging (st : SystemState) (t : SeLe4n.ThreadId)
@@ -357,7 +357,7 @@ theorem removeFromBlockingEndpoint (st : SystemState) (t : SeLe4n.ThreadId) (e :
     exact spliceOutMidQueueNode_tcbField_frame TCB.ipcState (fun _ _ _ _ _ _ => rfl) st t hInv x)
     (NtfnLabelsKept.removeFromBlockingEndpoint st t e hInv)
     (EndpointQueueLabelsKept.removeFromBlockingEndpoint st t e hInv)
-    (removeFromBlockingEndpoint_asidPools st t e)
+    (FinaliseFrame.removeFromBlockingEndpoint st t e hInv).bindingsSub
 
 theorem removeFromNotificationWaitQueue (st : SystemState) (t : SeLe4n.ThreadId)
     (hInv : st.objects.invExt) :
@@ -366,6 +366,7 @@ theorem removeFromNotificationWaitQueue (st : SystemState) (t : SeLe4n.ThreadId)
     (removeFromNotificationWaitQueue_tcbField_frame TCB.ipcState (fun _ _ _ _ _ _ => rfl) st t hInv)
     (NtfnLabelsKept.removeFromNotificationWaitQueue st t hInv)
     (EndpointQueueLabelsKept.removeFromNotificationWaitQueue st t hInv)
+    (FinaliseFrame.removeFromNotificationWaitQueue st t hInv).bindingsSub
 
 /-- **The IPC teardown** restores the thread `.ready` and writes no other IPC
 state. -/
@@ -387,7 +388,7 @@ theorem cancelIpcBlocking (st : SystemState) (t : SeLe4n.ThreadId) (tcb : TCB)
         (P := EndpointQueueLabelsKept st) (EndpointQueueLabelsKept.refl _)
         (fun _ _ _ _ _ hPop => .of_frame (RecordsFrame.returnDonatedSchedContext hInv hPop))
         (fun _ _ _ _ _ hK => .of_frame (RecordsFrame.keepDonatedSchedContext hInv hK)))
-      F0.asidPools
+      F0.bindingsSub
     have F1 := FinaliseFrameAny.cutThreadReplyFrameOut _ tcb S0.invExt
     have S1 := S0.trans (of_ipcKept F1.invExt (tcbProjKept.of_fwd_bwd
       (fun k t0 hk => ⟨t0, cutThreadReplyFrameOut_tcb_eq _ tcb S0.invExt k t0 hk, rfl⟩)
@@ -397,7 +398,7 @@ theorem cancelIpcBlocking (st : SystemState) (t : SeLe4n.ThreadId) (tcb : TCB)
         unfold SeLe4n.Kernel.cutThreadReplyFrameOut
         split
         · exact .refl _
-        · exact .of_frame (RecordsFrame.cutReplyFrameOutOrSelf _ _ S0.invExt)) F1.asidPools)
+        · exact .of_frame (RecordsFrame.cutReplyFrameOutOrSelf _ _ S0.invExt)) F1.bindingsSub)
     have S2 := S1.trans (restoreToReadyCancelled _ t S1.invExt)
     have F3 := FinaliseFrameAny.consumeReplyLink _ t tcb S2.invExt
     have S3 := S2.trans (of_ipcKept F3.invExt
@@ -408,7 +409,7 @@ theorem cancelIpcBlocking (st : SystemState) (t : SeLe4n.ThreadId) (tcb : TCB)
         split
         · exact .refl _
         · exact .of_frame (RecordsFrame.consumeCallerReply S2.invExt
-            (SystemState.consumeCallerReply_eq_link _ _ _))) F3.asidPools)
+            (SystemState.consumeCallerReply_eq_link _ _ _))) F3.bindingsSub)
     exact S3.trans (unlinkReplyWaiterOpt _ t _ S3.invExt)
   | blockedOnNotification n =>
     have hEq : Lifecycle.Suspend.cancelIpcBlocking st t tcb =

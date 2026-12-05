@@ -440,11 +440,11 @@ theorem of_parts {st st' : SystemState}
 theorem of_objects_eq {st st' : SystemState} (h : st'.objects = st.objects)
     (hA : st'.asidPools = st.asidPools := by asid_pools_kept) : QueueLabelsStage ctx st st' :=
   of_parts (EndpointWaitersShrink.of_objects_eq h).waiters (NtfnLabelsKept.of_objects_eq h ctx)
-    (EndpointQueueLabelsKept.of_objects_eq h ctx) ((SystemState.asidBindingsSub.of_pools_eq hA).labelled ctx)
+    (EndpointQueueLabelsKept.of_objects_eq h ctx) ((SystemState.asidBindingsSub.of_objects_eq hA h).labelled ctx)
 
 theorem of_frame {st st' : SystemState} (F : RecordsFrame st st') : QueueLabelsStage ctx st st' :=
   of_parts (EndpointWaitersShrink.of_frame F).waiters (NtfnLabelsKept.of_frame F ctx)
-    (EndpointQueueLabelsKept.of_frame F ctx) ((SystemState.asidBindingsSub.of_pools_eq F.asid).labelled ctx)
+    (EndpointQueueLabelsKept.of_frame F ctx) (F.bindingsSub.labelled ctx)
 
 end QueueLabelsStage
 
@@ -481,6 +481,25 @@ structure QueueLabelsNtfnGrowFrame (w : SeLe4n.ThreadId) (n : SeLe4n.ObjId) (st 
   invExt : st'.objects.invExt
   asid : SystemState.asidBindingsSub st st'
 
+/-- WS-SX SX53.2 part 8: a thread rewritten in its slot keeps the pool view. -/
+macro_rules
+  | `(tactic| asid_view_kept) =>
+    `(tactic| first
+      | exact SeLe4n.Model.SystemState.asidPoolView_congr (by asid_pools_kept)
+          (SeLe4n.Model.SystemState.updateTcb_asidPoolAt? _ _ _ (by assumption))
+      | exact SeLe4n.Model.SystemState.asidPoolView_congr (by asid_pools_kept)
+          (SeLe4n.Model.SystemState.mapTcbInPlace_asidPoolAt? _ _ _))
+
+/-- WS-SX SX53.2 part 8: a finalisation step keeps the pool table and writes
+no pool, so it binds what it bound. -/
+theorem FinaliseFrameAny.bindingsSub {st st' : SystemState} (F : FinaliseFrameAny st st') :
+    SystemState.asidBindingsSub st st' :=
+  .of_pools_eq F.asidPools (SystemState.asidPoolView_congr F.asidPools F.write.asidPoolAt?)
+
+theorem FinaliseFrame.bindingsSub {st st' : SystemState} (F : FinaliseFrame st st') :
+    SystemState.asidBindingsSub st st' :=
+  F.any.bindingsSub
+
 namespace QueueLabelsFrame
 
 theorem refl {st : SystemState} (h : st.objects.invExt) : QueueLabelsFrame st st :=
@@ -495,12 +514,12 @@ theorem andThen {a b c : SystemState} (F : QueueLabelsFrame a b)
     (G : b.objects.invExt → QueueLabelsFrame b c) : QueueLabelsFrame a c := F.trans (G F.invExt)
 
 theorem of_frame {st st' : SystemState} (F : RecordsFrame st st') : QueueLabelsFrame st st' :=
-  ⟨.of_frame F, .of_frame F, .of_frame F, F.invExt, .of_pools_eq F.asid⟩
+  ⟨.of_frame F, .of_frame F, .of_frame F, F.invExt, F.bindingsSub⟩
 
 /-- A core frame, with its queue labels proved. -/
 theorem of_coreFrame {st st' : SystemState} (F : RecordsCoreFrame st st')
     (hN : NtfnLabelsKept st st') (hQ : EndpointQueueLabelsKept st st') : QueueLabelsFrame st st' :=
-  ⟨.of_coreFrame F, hN, hQ, F.invExt, .of_pools_eq F.asid⟩
+  ⟨.of_coreFrame F, hN, hQ, F.invExt, F.bindingsSub⟩
 
 /-- An endpoint-queue write, with its link labels proved. -/
 theorem of_endpointFrame {st st' : SystemState} (F : RecordsEndpointFrame st st')

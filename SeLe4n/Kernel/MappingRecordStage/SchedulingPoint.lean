@@ -58,6 +58,8 @@ theorem removeRunnableOnCore_mappingStage (st : SystemState) (tid : SeLe4n.Threa
     MappingStage st (removeRunnableOnCore st tid c) :=
   MappingStage.of_objectsAgreeOffRunLinks (removeRunnableOnCore_objects_invExt st tid c)
     (removeRunnableOnCore_objectsAgreeOffRunLinks st tid c)
+    ((removeRunnableOnCore_onlyObjectsSchedulerDiffer st tid c).ghostsKept
+      (by rw [removeRunnableOnCore_objects_capacity]; exact Nat.le_refl _))
 
 theorem enqueueRunnableOnCore_mappingStage (st : SystemState) (c : CoreId) (tid : SeLe4n.ThreadId) :
     MappingStage st (enqueueRunnableOnCore st c tid) :=
@@ -68,15 +70,18 @@ theorem markKeyChangeFor_mappingStage (st : SystemState) (tid : SeLe4n.ThreadId)
     (k : SeLe4n.Priority × SeLe4n.Deadline × SeLe4n.DomainId) :
     MappingStage st (markKeyChangeFor st tid k) :=
   MappingStage.of_objects_eq (markKeyChangeFor_objects st tid k)
+    (by refine ⟨?_, ?_, ?_, ?_, ?_, ?_, .of_objects_eq (markKeyChangeFor_objects st tid k)⟩ <;> ghost_field_kept)
 
 /-- The candidacy hook writes reschedule flags only. -/
 theorem markCandidacyGainFor_mappingStage (st : SystemState) (tid : SeLe4n.ThreadId) (b : Bool) :
     MappingStage st (markCandidacyGainFor st tid b) :=
   MappingStage.of_objects_eq (markCandidacyGainFor_objects st tid b)
+    (by refine ⟨?_, ?_, ?_, ?_, ?_, ?_, .of_objects_eq (markCandidacyGainFor_objects st tid b)⟩ <;> ghost_field_kept)
 
 theorem markKeyChangeFrom_mappingStage (pre st : SystemState) (tid : SeLe4n.ThreadId) :
     MappingStage st (markKeyChangeFrom pre st tid) :=
   MappingStage.of_objects_eq (markKeyChangeFrom_objects pre st tid)
+    (by refine ⟨?_, ?_, ?_, ?_, ?_, ?_, .of_objects_eq (markKeyChangeFrom_objects pre st tid)⟩ <;> ghost_field_kept)
 
 theorem saveOutgoingContextOnCore_mappingStage (st : SystemState) (c : CoreId) :
     MappingStage st (saveOutgoingContextOnCore st c) := by
@@ -88,7 +93,7 @@ theorem saveOutgoingContextOnCore_mappingStage (st : SystemState) (c : CoreId) :
 /-- The context restore writes registers alone. -/
 theorem restoreIncomingContextOnCore_ghostsKept (st : SystemState) (c : CoreId)
     (tid : SeLe4n.ThreadId) : SystemState.ghostsKept (restoreIncomingContextOnCore st c tid) st := by
-  unfold restoreIncomingContextOnCore; split <;> exact ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl⟩
+  unfold restoreIncomingContextOnCore; split <;> exact ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl, fun h => ⟨h, fun _ => rfl⟩⟩
 
 /-- The switch, after its preempt, dequeues, restores and sets the current
 thread: none of it moves a ghost. -/
@@ -104,7 +109,7 @@ theorem switchToThreadOnCore_ghostsKept {st st' : SystemState} {c : CoreId}
           ((preemptCurrentOnCore st c tid).runRemoveOnCore c tid) c tid)).trans
         ((?_ : SystemState.ghostsKept _ ((preemptCurrentOnCore st c tid).runRemoveOnCore c tid)).trans
           (SystemState.runRemoveOnCore_onlyObjectsSchedulerDiffer _ _ _).ghostsKept)
-      · exact ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl⟩
+      · exact ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl, fun h => ⟨h, fun _ => rfl⟩⟩
       · unfold restoreIncomingContextOnCoreUnlessCurrent
         split
         · exact .refl _

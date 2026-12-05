@@ -90,6 +90,7 @@ def CarveRequest.windowHeapBytes (st : SystemState) (req : CarveRequest) (count 
   | 2 => carvedVSpaceRootHeapBytes
   | 4 => carvedTcbHeapBytes
   | 7 => carvedObjectHeapBytes + cnodeSlotHeapBytes * 2 ^ (min n maxCSpaceDepth)
+  | 10 => carvedAsidPoolHeapBytes
   | _ => carvedObjectHeapBytes
 
 /-- `CarveRequest.windowHeapBytes` of the words. -/
@@ -102,8 +103,8 @@ theorem CarveRequest.windowHeapBytesW_eq (st : SystemState) (k n count : Nat)
     CarveRequest.windowHeapBytesW st k n count =
       (CarveRequest.ofWords k n dom core).windowHeapBytes st count := by
   match k with
-  | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 => rfl
-  | _ + 9 => rfl
+  | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 => rfl
+  | _ + 11 => rfl
 
 -- ============================================================================
 -- Every check of the window, before any write

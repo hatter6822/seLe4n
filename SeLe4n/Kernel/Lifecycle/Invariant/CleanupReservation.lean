@@ -396,7 +396,7 @@ theorem lifecyclePreRetypeCleanup_preserves_replenishQueueAffinityConsistent_smp
         (SystemState.completeYieldFrom_scheduler _ _)
         (releaseSchedContextBinding_preserves_replenishQueueAffinityConsistent_smp
           st (SeLe4n.SchedContextId.ofObjId target) sc hInv hCons)
-  | frame _ | pageTable _ | untyped _ | vspaceRoot _ =>
+  | frame _ | pageTable _ | untyped _ | vspaceRoot _ | asidPool _ =>
     -- WS-BP BP7.1: a frame target is refused — and since slice 4a (`v0.36.8`)
     -- an untyped one — so there is no `.ok` post-state.
     subst hC; simp at h
@@ -644,7 +644,7 @@ theorem lifecyclePreRetypeCleanup_preserves_schedContextBindingConsistent
   | schedContext sc =>
     -- Excluded: the binding release refutes the invariant (above).
     exact absurd hC (hNotSc sc)
-  | frame _ | pageTable _ | untyped _ | vspaceRoot _ =>
+  | frame _ | pageTable _ | untyped _ | vspaceRoot _ | asidPool _ =>
     -- WS-BP BP7.1: a frame target is refused — and since slice 4a (`v0.36.8`)
     -- an untyped one — so there is no `.ok` post-state.
     subst hC; simp at h
@@ -794,7 +794,7 @@ theorem lifecyclePreRetypeCleanup_preserves_objects_invExt
     · injection h with h; subst h
       exact SystemState.completeYieldFrom_preserves_objects_invExt _ _
         (releaseSchedContextBinding_preserves_objects_invExt _ _ sc hInv)
-  | frame _ | pageTable _ | untyped _ | vspaceRoot _ =>
+  | frame _ | pageTable _ | untyped _ | vspaceRoot _ | asidPool _ =>
     -- WS-BP BP7.1: a frame target is refused — and since slice 4a (`v0.36.8`)
     -- an untyped one — so there is no `.ok` post-state.
     subst hC; simp at h
@@ -924,7 +924,7 @@ theorem lifecyclePreRetypeCleanup_targetUnpaired
     · injection h with h; subst h
       exact ⟨fun t hT => by rw [hStored] at hT; exact absurd hT (by simp),
              fun s0 hS => by rw [hStored] at hS; exact absurd hS (by simp)⟩
-  | frame _ | pageTable _ | untyped _ | vspaceRoot _ =>
+  | frame _ | pageTable _ | untyped _ | vspaceRoot _ | asidPool _ =>
     -- WS-BP BP7.1: a frame target is refused — and since slice 4a (`v0.36.8`)
     -- an untyped one — so there is no `.ok` post-state.
     subst hC; simp at h

@@ -1693,6 +1693,15 @@ theorem CapTarget.irqHandlerOver_eq (t : CapTarget) (line : Nat) :
     t.irqHandlerOver line = .irqHandler line := by
   simp [CapTarget.irqHandlerOver, CapTarget.over_eq, CapTarget.ofTagWord]
 
+/-- WS-SX SX53.2 part 8: the target naming pool-table slot `slot`'s pool, written
+over `t` in `t`'s cell (`CapTarget.over`). -/
+@[inline] def CapTarget.asidPoolOver (t : CapTarget) (slot : Nat) : CapTarget :=
+  t.over 9 slot
+
+theorem CapTarget.asidPoolOver_eq (t : CapTarget) (slot : Nat) :
+    t.asidPoolOver slot = .asidPool slot := by
+  simp [CapTarget.asidPoolOver, CapTarget.over_eq, CapTarget.ofTagWord]
+
 /-- WS-ZA ZA6.35, WS-UC UC4: **the target `src`, written into the record's own
 target `t`**: `src`'s constructor and word, built in `t`'s cell
 (`CapTarget.over`) whatever either names, so a copy, mint or move allocates
@@ -1784,6 +1793,31 @@ theorem Capability.overwriteIrqHandler_eq (r : Capability) (line : Nat)
   unfold overwriteIrqHandler
   dsimp only
   rw [CapTarget.irqHandlerOver_eq, AccessRightSet.keepOr_eq]
+
+/-- WS-SX SX53.2 part 8: the capability to pool-table slot `slot`'s pool with
+`rights` and nothing else, written over the record `r` (a slot's spare) and its
+target (`CapTarget.asidPoolOver`), as `overwriteIrqHandler` writes a handler's,
+so a MakePool's carve builds neither (`overwriteAsidPool_eq`). -/
+@[noinline] def Capability.overwriteAsidPool (r : Capability) (slot : Nat)
+    (rights : AccessRightSet) : Capability :=
+  match r with
+  | ⟨t, rr, _, _, _, _, _, _, _, _, _⟩ =>
+    ⟨t.asidPoolOver slot, rr.keepOr rights, SeLe4n.Badge.zero, false, default, default, 0,
+      false, 0, 0, 0⟩
+
+/-- WS-SX SX53.2 part 8: the capability to pool-table slot `slot`'s pool with
+`rights`, built fresh out of line. -/
+@[noinline] def Capability.ofAsidPoolCap (slot : Nat) (rights : AccessRightSet) : Capability :=
+  ⟨.asidPool slot, rights, SeLe4n.Badge.zero, false, default, default, 0, false, 0, 0, 0⟩
+
+theorem Capability.overwriteAsidPool_eq (r : Capability) (slot : Nat)
+    (rights : AccessRightSet) :
+    r.overwriteAsidPool slot rights =
+      ⟨.asidPool slot, rights, SeLe4n.Badge.zero, false, default, default, 0, false, 0, 0, 0⟩ := by
+  obtain ⟨t, rr, _, _, _, _, _, _, _, _, _⟩ := r
+  unfold overwriteAsidPool
+  dsimp only
+  rw [CapTarget.asidPoolOver_eq, AccessRightSet.keepOr_eq]
 
 /-- WS-UC UC4: **the target `t`, in a cell of its own**: each constructor
 rebuilt out of line (`ofObject`, `ofReplyCap`, `ofSchedControl`, `ofIrqHandler`,

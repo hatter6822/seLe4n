@@ -387,6 +387,28 @@ theorem projectState_of_objects_only (ctx : LabelingContext) (observer : IfObser
   rw [hO, hS]
   rfl
 
+/-- WS-SX SX53.2 part 8: **a write to a hidden pool's entry is invisible**: it
+rewrites the pool object the table names for the ASID's slot, which the
+observer cannot see (`asidPoolObservable`), and nothing else. -/
+theorem projectState_withAsidEntry_hidden (ctx : LabelingContext) (observer : IfObserver)
+    {st : SystemState} {a : SeLe4n.ASID} {w : Nat}
+    (hHid : asidPoolObservable ctx observer st a.poolSlot = false) :
+    projectState ctx observer (st.withAsidEntry a w) = projectState ctx observer st := by
+  rcases SystemState.withAsidEntry_cases st a w with h | ⟨oid, p, -, hT, -, -, h⟩
+  · rw [h]
+  · rw [h]
+    have hO : objectObservable ctx observer oid = false := by
+      unfold asidPoolObservable at hHid; rwa [hT] at hHid
+    refine projectState_of_objects_only ctx observer rfl ?_
+    funext o
+    unfold projectObjects
+    cases ho : objectObservable ctx observer o with
+    | false => rfl
+    | true =>
+      have hne : oid ≠ o := by intro e; subst e; rw [hO] at ho; cases ho
+      simp only [↓reduceIte, SystemState.getObject?]
+      rw [SystemState.objects_storeAsidPoolWith, if_neg (fun h => hne (beq_iff_eq.mp h))]
+
 /-- WS-ZA ZA4.7: recording a blocking sender's badge and grant bit writes only
 fields the projection erases. -/
 theorem recordSendCap_preserves_projection (ctx : LabelingContext) (observer : IfObserver)
@@ -447,7 +469,7 @@ theorem removeRunnable_preserves_projection
     projectState ctx observer (removeRunnable st tid) = projectState ctx observer st := by
   have hS := removeRunnable_scheduler st tid
   have hD := removeRunnable_onlyObjectsSchedulerDiffer st tid
-  unfold SystemState.onlyObjectsSchedulerDiffer at hD
+  replace hD := hD.eq
   have hRun : projectRunnable ctx observer (removeRunnable st tid) = projectRunnable ctx observer st := by
     simp only [projectRunnable, hS, SchedulerState.runnable,
       SchedulerState.markReschedulePendingOnCoreIf_runQueueOnCore,
@@ -525,7 +547,7 @@ theorem ensureRunnable_preserves_projection
           simp only [hAdm, if_true] at hObj ⊢
           have hD := SystemState.runEnqueueAdmitted_onlyObjectsSchedulerDiffer st bootCoreId tid
             tcb.boostedPriority
-          unfold SystemState.onlyObjectsSchedulerDiffer at hD
+          replace hD := hD.eq
           rw [hD] at hObj ⊢
           -- the enqueue frames every projection except the objects (equal off
           -- run-queue fields) and projectRunnable.
@@ -1588,7 +1610,7 @@ theorem notificationSignal_projection_preserved
   | none => simp [hObj] at hStep
   | some obj =>
     cases obj with
-    | tcb _ | endpoint _ | cnode _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ => simp [hObj] at hStep
+    | tcb _ | endpoint _ | cnode _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ => simp [hObj] at hStep
     | notification ntfn =>
       simp [hObj] at hStep
       cases hWaiters : ntfn.waitHead with
@@ -1672,7 +1694,7 @@ theorem notificationWaitPark_projection_preserved
   | none => simp [hObj] at hStep
   | some obj =>
     cases obj with
-    | tcb _ | endpoint _ | cnode _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ => simp [hObj] at hStep
+    | tcb _ | endpoint _ | cnode _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ => simp [hObj] at hStep
     | notification ntfn =>
       simp [hObj] at hStep
       cases hBadge : ntfn.pendingBadge with

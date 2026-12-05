@@ -1200,7 +1200,7 @@ theorem cdtPredicates_through_reply_path
         exact cdtCompleteness_of_storeObject_slots_mono st pair.2 target.toObjId (.tcb tcb) _ hComp
           hObjInv (lookupTcb_some_objects st target tcb hL) hS (fun _ h => h)
   have hEns := ensureRunnable_onlyObjectsSchedulerDiffer st1 target
-  unfold SystemState.onlyObjectsSchedulerDiffer at hEns
+  replace hEns := hEns.eq
   have hEnsNS : (ensureRunnable st1 target).cdt = st1.cdt := by rw [hEns]
   have hEnsCdt : (ensureRunnable st1 target).cdt = st.cdt := by rw [hEns]; rw [hCdt1]
   exact ⟨cdtCompleteness_of_objectsAgreeOffRunLinks

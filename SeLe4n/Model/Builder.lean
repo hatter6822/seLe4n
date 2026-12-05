@@ -165,9 +165,9 @@ def markRunnable (ist : IntermediateState) (tid : SeLe4n.ThreadId)
   hLifecycleConsistent :=
     have hD := SystemState.runEnqueueOnCore_onlyObjectsSchedulerDiffer ist.state bootCoreId tid prio
     have hA := SystemState.runEnqueueOnCore_objectsAgreeOffRunLinks ist.state bootCoreId tid prio
-    ist.hLifecycleConsistent.of_frame (by rw [hD]) (by rw [hD])
+    ist.hLifecycleConsistent.of_frame (by rw [hD.eq]) (by rw [hD.eq])
       (fun x => SystemState.objects_isSome_of_getObjectType? (hA.getObjectType? x))
-      (hD.objectTypeMetadataConsistent hA ist.hLifecycleConsistent.types) (by rw [hD])
+      (hD.objectTypeMetadataConsistent hA ist.hLifecycleConsistent.types) (by rw [hD.eq])
 
 /-- **Seed an object's declassification provenance.**
 
@@ -184,7 +184,10 @@ def withTaint (ist : IntermediateState) (oid : SeLe4n.ObjId)
     (t : SeLe4n.Kernel.DeclassificationTaint) : IntermediateState where
   state := ist.state.mapObjectAt oid (·.withTaintWords t.toWords)
   hAllTables :=
-    SystemState.onlyObjectsSchedulerDiffer.allTablesInvExtK rfl
+    SystemState.onlyObjectsSchedulerDiffer.allTablesInvExtK
+      ⟨rfl, fun h => ⟨SystemState.mapObjectAt_invExt h _ _,
+        (SystemState.mapObjectAt_objectsAgreeOffTaint ist.state oid _
+          (KernelObject.eraseTaint_withTaintWords · _)).asidPoolAt?⟩⟩
       ⟨SeLe4n.Kernel.RobinHood.RHTable.mapValueAt_invExt _ _ _ ist.hAllTables.objects.1,
        by simpa [SystemState.mapObjectAt] using ist.hAllTables.objects.2.1,
        by simpa [SystemState.mapObjectAt] using ist.hAllTables.objects.2.2⟩

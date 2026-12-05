@@ -367,7 +367,8 @@ theorem resumeContext_releaseOnlyWrite (st : SystemState) (tid : SeLe4n.ThreadId
   · exact .refl st
   · refine SystemState.releaseOnlyWrite.trans
       (SchedContextOps.settleReturnedContext_releaseOnlyWrite _ home s) ?_
-    refine ⟨?_, by rw [SystemState.updateSchedContext_scheduler]; rfl, by capacity_kept⟩
+    refine ⟨?_, by rw [SystemState.updateSchedContext_scheduler]; rfl, by capacity_kept,
+      SystemState.updateSchedContext_poolsKeptFrom _ _ _⟩
     unfold SystemState.updateSchedContext; split <;> rfl
 
 /-- ...so it keeps every core's current thread. -/

@@ -261,6 +261,15 @@ theorem storeCNodeWith_asidPools (s : SystemState) (id : SeLe4n.ObjId) (f : CNod
   · exact storeObject_asidPools hS
   · rw [e]
 
+/-- WS-SX SX53.2 part 8: a CNode written in its slot keeps every pool object. -/
+theorem storeCNodeWith_asidPoolAt? {s : SystemState} (hInv : s.objects.invExt) (id : SeLe4n.ObjId)
+    (f : CNode → CNode) (x : SeLe4n.ObjId) :
+    (s.storeCNodeWith id f).asidPoolAt? x = s.asidPoolAt? x := by
+  rcases SystemState.storeCNodeWith_cases s id f with ⟨cn, hO, hS⟩ | e
+  · exact storeObject_asidPoolAt? hS hInv (SystemState.asidPoolAt?_of_kind hO) (by
+      simp [KernelObject.objectType]) x
+  · rw [e]
+
 /-- A store binds no ASID. -/
 theorem storedState_asidPools (s : SystemState) (id : SeLe4n.ObjId) (obj : KernelObject) :
     (storedState id obj s).asidPools = s.asidPools :=
