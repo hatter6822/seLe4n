@@ -1250,9 +1250,6 @@ def asidPoolBits : Nat := 12
 the untyped `ARM_ASIDControl_MakePool` carves it from. -/
 def asidPoolBytes : Nat := 2 ^ asidPoolBits
 
-/-- A pool's bytes are a word per entry. -/
-theorem asidPoolBytes_eq : asidPoolBytes = asidPoolSize * 8 := by decide
-
 /-- The pool table's slots times a pool's ASIDs are the 16-bit ASID space
 (`maxASID` on every configuration). -/
 theorem asidPoolCount_mul_asidPoolSize : asidPoolCount * asidPoolSize = 65536 := by decide

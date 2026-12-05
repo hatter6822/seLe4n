@@ -856,8 +856,9 @@ def runInformationFlowChecks : IO Unit := do
   -- the interrupt acknowledge, issue, bind and unbind, capability-only.
   -- v0.36.198: the read-only `lookupObject` entry left with the deleted
   -- definition it named.
-  expect "enforcement boundary: total 55 classified operations"
-    (SeLe4n.Kernel.enforcementBoundary.length == 55)
+  -- WS-SX SX53.2 part 6: the make-pool, capability-only.
+  expect "enforcement boundary: total 56 classified operations"
+    (SeLe4n.Kernel.enforcementBoundary.length == 56)
 
   -- Verify enforcement boundary: denied flows produce errors
   let deniedSendResult := SeLe4n.Kernel.endpointSendDualChecked secretSenderCtx ⟨10⟩ ⟨1⟩ (.frame testMsg.badge false true) publicEndpointState

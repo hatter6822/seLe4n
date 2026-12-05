@@ -48,6 +48,12 @@ def pinnedHolds : Array PinnedHold := #[
       callee := "Array.push", count := 1 }
   , { kind := "alias", caller := "List.zipWith._at_.List.zip.spec_0._redArg",
       callee := "List.zipWith._at_.List.zip.spec_0._redArg", count := 1 }
+  , { kind := "alias", caller := "SeLe4n.Kernel.Architecture.asidControlMakePoolPerform",
+      callee := "SeLe4n.Model.SystemState.modifyObject._at_.SeLe4n.Kernel.cspaceCopy.spec_3", count := 4 }
+  , { kind := "alias", caller := "SeLe4n.Kernel.Architecture.asidControlMakePoolPerform",
+      callee := "SeLe4n.Model.SystemState.modifyObject._at_.SeLe4n.Kernel.cspaceCopy.spec_4", count := 4 }
+  , { kind := "alias", caller := "SeLe4n.Kernel.Architecture.asidControlMakePoolPerform",
+      callee := "SeLe4n.Model.SystemState.modifyObject._at_.SeLe4n.Model.SystemState.linkMoveNode.spec_1", count := 4 }
   , { kind := "alias", caller := "SeLe4n.Kernel.Architecture.pageTableUnmap",
       callee := "SeLe4n.Kernel.Architecture.performDetachWrites", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.Architecture.saveCapturedFrameImpl",
@@ -457,7 +463,7 @@ def pinnedHolds : Array PinnedHold := #[
   , { kind := "alias", caller := "SeLe4n.Kernel.interruptSignalGeneral",
       callee := "SeLe4n.Kernel.modifyTcbImpl._at_.SeLe4n.Kernel.storeTcbSignalWoken.spec_0", count := 2 }
   , { kind := "alias", caller := "SeLe4n.Kernel.invocationRoutedArm",
-      callee := "SeLe4n.Kernel.Architecture.IpcBufferRead.syncedWordFromW", count := 1 }
+      callee := "SeLe4n.Kernel.Architecture.IpcBufferRead.syncedWordFromW", count := 2 }
   , { kind := "alias", caller := "SeLe4n.Kernel.invocationRoutedArm",
       callee := "SeLe4n.Kernel.Architecture.asidPoolAssignPerform", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.invocationRoutedArm",
@@ -477,7 +483,7 @@ def pinnedHolds : Array PinnedHold := #[
   , { kind := "alias", caller := "SeLe4n.Kernel.invocationRoutedArm",
       callee := "SeLe4n.Kernel.cspaceRevokePerformAt", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.invocationRoutedArm",
-      callee := "SeLe4n.Kernel.dispatchInvocationBy", count := 21 }
+      callee := "SeLe4n.Kernel.dispatchInvocationBy", count := 23 }
   , { kind := "alias", caller := "SeLe4n.Kernel.invocationRoutedArm",
       callee := "SeLe4n.Kernel.irqHandlerSetNotificationBindAt", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.invocationRoutedArm",
@@ -1401,7 +1407,7 @@ def pinnedHolds : Array PinnedHold := #[
   , { kind := "field", caller := "SeLe4n.Kernel.declassifySignalGeneralR",
       callee := "SeLe4n.Kernel.liftLegacyContext", count := 1 }
   , { kind := "field", caller := "SeLe4n.Kernel.dispatchInvocationBy",
-      callee := "SeLe4n.Kernel.Architecture.IpcBufferRead.syncedWordFromW", count := 22 }
+      callee := "SeLe4n.Kernel.Architecture.IpcBufferRead.syncedWordFromW", count := 26 }
   , { kind := "field", caller := "SeLe4n.Kernel.endpointCallCrossCoreDispatchChecked",
       callee := "«a closure»", count := 2 }
   , { kind := "field", caller := "SeLe4n.Kernel.endpointReplyCheckedArmGeneralR",
@@ -1715,7 +1721,7 @@ def pinnedHolds : Array PinnedHold := #[
   , { kind := "state", caller := "SeLe4n.Kernel.interruptSignalGeneral",
       callee := "SeLe4n.Model.storeObjectImpl", count := 2 }
   , { kind := "state", caller := "SeLe4n.Kernel.invocationRoutedArm",
-      callee := "SeLe4n.Kernel.Architecture.IpcBufferRead.syncedWordFromW", count := 2 }
+      callee := "SeLe4n.Kernel.Architecture.IpcBufferRead.syncedWordFromW", count := 3 }
   , { kind := "state", caller := "SeLe4n.Kernel.invocationRoutedArm",
       callee := "SeLe4n.Kernel.Architecture.IpcBufferValidation.setIPCBufferFrom", count := 1 }
   , { kind := "state", caller := "SeLe4n.Kernel.invocationRoutedArm",
@@ -1733,7 +1739,7 @@ def pinnedHolds : Array PinnedHold := #[
   , { kind := "state", caller := "SeLe4n.Kernel.invocationRoutedArm",
       callee := "SeLe4n.Kernel.SchedContextOps.schedContextYieldToOnCore", count := 1 }
   , { kind := "state", caller := "SeLe4n.Kernel.invocationRoutedArm",
-      callee := "SeLe4n.Kernel.dispatchInvocationBy", count := 21 }
+      callee := "SeLe4n.Kernel.dispatchInvocationBy", count := 23 }
   , { kind := "state", caller := "SeLe4n.Kernel.invocationRoutedArm",
       callee := "SeLe4n.Kernel.extraCapsFailFrom", count := 1 }
   , { kind := "state", caller := "SeLe4n.Kernel.invocationRoutedArm",

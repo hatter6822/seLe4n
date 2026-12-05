@@ -3770,7 +3770,7 @@ run_check "INVARIANT" rg -n '^    rootServer := PlatformBinding\.rootServerFor \
 # configuration, and the last boot stage builds the pools a retype draws from.
 run_check "INVARIANT" rg -n '^    objIdRanges := PlatformBinding\.objIdRanges \(platform := platform\)$' SeLe4n/Platform/FFI.lean
 run_check "INVARIANT" rg -n -U '^    memoryPartitions := PlatformBinding\.memoryPartitionsFor \(platform := platform\)\n      config\.machineConfig\n    bootAsidPools := PlatformBinding\.bootAsidPools \(platform := platform\)\n    asidSlotRanges := PlatformBinding\.asidSlotRanges \(platform := platform\) \}$' SeLe4n/Platform/FFI.lean
-run_check "INVARIANT" rg -n -U '^  state :=\n    let pools := bootIdPools config\.objIdRanges ist\.state\n    \{ linkBootSlots ist\.state \(bootLinkOrder config ist\.state\) with\n        idPools := pools \}$' SeLe4n/Platform/Boot/CapabilityLinks.lean
+run_check "INVARIANT" rg -n -U '^  state :=\n    let pools := bootIdPools config\.objIdRanges config\.asidSlotRanges ist\.state\n    \{ linkBootSlots ist\.state \(bootLinkOrder config ist\.state\) with\n        idPools := pools \}$' SeLe4n/Platform/Boot/CapabilityLinks.lean
 run_check "INVARIANT" rg -n '^  rootServerFor := fun _ => qemuVirtRootServerAt qemuVirtRootServerFrameSlot$' SeLe4n/Platform/QemuVirt/Contract.lean
 run_check "INVARIANT" rg -n '^    rootServerFor := fun _ => Exerciser\.rootServer qemuVirtBootRamExtensions$' SeLe4n/Platform/QemuVirt/Exerciser.lean
 run_check "INVARIANT" rg -n '^    rootServerFor := fun board => Exerciser\.rootServer \(rpi5BootRamExtensions \(rpi5VariantFor board\)\)$' SeLe4n/Platform/RPi5/Exerciser.lean
@@ -4055,7 +4055,7 @@ run_negative_check "INVARIANT" rg -n 'childId|child_id' SeLe4n/Kernel/Architectu
 # every carve runs the retype's own transition, the id drawn from the trace's
 # id range, and none the single-object primitive that takes a caller's id.
 run_check "INVARIANT" rg -n -U '^private def carveOne[^\n]*\n[^\n]*\n  match SeLe4n\.Kernel\.untypedRetypeWindow src dst req 1 st with$' SeLe4n/Testing/MainTraceHarness.lean
-run_check "INVARIANT" rg -n '^  \{ st with idPools := SeLe4n\.Platform\.Boot\.bootIdPools \[\(0, 64\)\] st \}$' SeLe4n/Testing/MainTraceHarness.lean
+run_check "INVARIANT" rg -n '^  \{ st with idPools := SeLe4n\.Platform\.Boot\.bootIdPools \[\(0, 64\)\] \[\] st \}$' SeLe4n/Testing/MainTraceHarness.lean
 run_negative_check "INVARIANT" rg -n 'untypedRetypeObject' SeLe4n/Testing/MainTraceHarness.lean
 # WS-SX SX6.3 (D9): the destination is seL4's — the root is extra capability
 # 0, the CNode the root itself at depth 0 or the slot its index and depth name,
@@ -4112,7 +4112,7 @@ run_check "INVARIANT" rg -n '^  \| untypedRetype\s*$' SeLe4n/Model/Object/Types.
 run_check "INVARIANT" rg -n '^  \| \.untypedRetype         => 36$' SeLe4n/Model/Object/Types.lean
 run_check "INVARIANT" rg -n '^    UntypedRetype = 36,$' rust/sele4n-types/src/syscall.rs rust/sele4n-hal/src/svc_dispatch.rs
 run_check "INVARIANT" rg -n '^  \| \.vspaceMap \| \.irqControlGet \| \.auditRead => 3$' SeLe4n/Kernel/Architecture/SyscallArgDecode.lean
-run_check "INVARIANT" rg -n -U '^  \| \.mintReplyCap \| \.vspaceUnifyInstruction\n  \| \.pageTableMap \| \.tcbSetSpace => 2$' SeLe4n/Kernel/Architecture/SyscallArgDecode.lean
+run_check "INVARIANT" rg -n -U '^  \| \.mintReplyCap \| \.vspaceUnifyInstruction\n  \| \.pageTableMap \| \.tcbSetSpace \| \.asidControlMakePool => 2$' SeLe4n/Kernel/Architecture/SyscallArgDecode.lean
 run_check "INVARIANT" rg -n '^pub fn untyped_retype\($' rust/sele4n-sys/src/lifecycle.rs
 run_check "INVARIANT" rg -n -U 'def lockSet_untypedRetype[^\n]*(\n([ \t][^\n]*)?)*     carvedChildLocks childKind childIds count\)$' SeLe4n/Kernel/Concurrency/Locks/LockSetTransitions.lean
 run_check "INVARIANT" rg -n -U 'def carvedChildLocks[^\n]*\n[^\n]*\n  \(List\.range \(min count retypeFanOutLimit\)\)\.map fun i =>\n    \(carvedObjectLock childKind \(childIds i\), \.write\)$' SeLe4n/Kernel/Concurrency/Locks/LockSetTransitions.lean
@@ -7386,7 +7386,7 @@ run_check "INVARIANT" rg -n '^theorem bootAsidsPooled_sound($|[ ({:\[\]])' SeLe4
 run_check "INVARIANT" rg -n '^theorem bootFromPlatformCheckedStartedFor_asidsPooled($|[ ({:\[\]])' SeLe4n/Platform/Boot/InitialThreads.lean
 run_check "INVARIANT" rg -n -U '^   \(SeLe4n\.Slot\.ofNat rpi5AsidControlSlot, Capability\.asidControl\),\n   \(SeLe4n\.Slot\.ofNat rpi5AsidPoolSlot, Capability\.asidPoolOf 0\)\] \+\+$' SeLe4n/Platform/RPi5/Deployment.lean
 run_check "INVARIANT" rg -n -U '^  , \(SeLe4n\.Slot\.ofNat qemuVirtAsidControlSlot, Capability\.asidControl\)\n  , \(SeLe4n\.Slot\.ofNat qemuVirtAsidPoolSlot, Capability\.asidPoolOf 0\) \] \+\+$' SeLe4n/Platform/QemuVirt/Deployment.lean
-run_check "INVARIANT" rg -n -U '^  \| \.asidControl _ => false\n  \| \.asidPool _ => sid == \.asidPoolAssign$' SeLe4n/Kernel/API.lean
+run_check "INVARIANT" rg -n -U '^  \| \.asidControl _ => sid == \.asidControlMakePool\n  \| \.asidPool _ => sid == \.asidPoolAssign$' SeLe4n/Kernel/API.lean
 # WS-SX SX53.2 part 3 (D89): the assign.  seL4's checks read the root through
 # the typed reader; the records and the VSpace bundle survive it; the dispatch
 # routes it through its label gate; the root-server stage requires a named
@@ -8157,7 +8157,7 @@ run_check "INVARIANT" rg -n '^theorem crossCoreLeakage_bounded_by_globalProjecti
 run_check "INVARIANT" rg -n '^theorem crossCoreTransition_invisible_to_every_observer($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/NonInterferencePerCore.lean
 run_check "INVARIANT" rg -n '^def enforcementBoundaryPerCore($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/CovertChannelPerCore.lean
 run_check "INVARIANT" rg -n '^theorem enforcementBoundaryPerCore_count($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/CovertChannelPerCore.lean
-run_check "INVARIANT" rg -n 'enforcementBoundaryPerCore\.length = 69' SeLe4n/Kernel/InformationFlow/CovertChannelPerCore.lean
+run_check "INVARIANT" rg -n 'enforcementBoundaryPerCore\.length = 70' SeLe4n/Kernel/InformationFlow/CovertChannelPerCore.lean
 run_check "INVARIANT" rg -n '^theorem enforcementBoundaryPerCore_extends_canonical($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/CovertChannelPerCore.lean
 run_check "INVARIANT" rg -n '^def enforcementBoundaryPerCoreComplete($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/CovertChannelPerCore.lean
 run_check "INVARIANT" rg -n '^theorem enforcementBoundaryPerCore_is_complete($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/CovertChannelPerCore.lean
@@ -8929,7 +8929,7 @@ run_check "INVARIANT" rg -n 'NEGATIVE: linearOrder disagrees on exactly one of t
 # SM9.A.11 took it 40 -> 42 with the two audit readers; WS-RR RR8.16
 # (`v0.35.190`) took it 44 -> 45 with `cspaceRevokeCdt`.  The anchor pins HEAD's
 # value; the arrows above are history, which is why they are not restated in it.
-run_check "INVARIANT" rg -n 'enforcementBoundaryExtended.length = 55' SeLe4n/Kernel/InformationFlow/Enforcement/Soundness.lean
+run_check "INVARIANT" rg -n 'enforcementBoundaryExtended.length = 56' SeLe4n/Kernel/InformationFlow/Enforcement/Soundness.lean
 run_check "INVARIANT" rg -n '^  runEndpointPolicyGateChecks' tests/SmpInformationFlowSuite.lean
 run_check "INVARIANT" rg -n 'NEGATIVE: a widening override cannot open a flow the lattice denies' tests/SmpInformationFlowSuite.lean
 
@@ -9413,7 +9413,7 @@ run_check "INVARIANT" rg -n 'NEGATIVE: it IS visible at the core it landed on' t
 run_check "INVARIANT" rg -n 'NEGATIVE: the remote wake is not confined to the EXECUTING core' tests/SmpInformationFlowSuite.lean
 run_check "INVARIANT" rg -n 'SCOPE: the decidable slice cannot see a badge write' tests/SmpInformationFlowSuite.lean
 run_check "INVARIANT" rg -n '^\[smp-information-flow\]' tests/fixtures/smp_information_flow.expected
-run_check "INVARIANT" rg -n 'enforcement boundary: canonical 55' tests/fixtures/smp_information_flow.expected
+run_check "INVARIANT" rg -n 'enforcement boundary: canonical 56' tests/fixtures/smp_information_flow.expected
 run_check "INVARIANT" rg -n 'smp_information_flow\.expected' tests/fixtures/smp_information_flow.expected.sha256
 # The FIXTURE's independence probe must land on a core whose current thread the
 # low observer can SEE, or the reported set is `allCores` and the line is
@@ -9595,11 +9595,11 @@ run_check "INVARIANT" rg -n '32 => some \.auditDrain' SeLe4n/Model/Object/Types.
 # `.tcbSetFaultHandler` took it to 35 and WS-RR RR8.16's `.cspaceRevoke` to 36;
 # WS-ZA ZA5.4 part 14 retired number 8 and WS-SX SX6.5 number 34, and WS-SX SX7.1 number 37, leaving 45
 # variants under a bound of 48.
-run_check "INVARIANT" rg -n '^def count : Nat := 47' SeLe4n/Model/Object/Types.lean
+run_check "INVARIANT" rg -n '^def count : Nat := 48' SeLe4n/Model/Object/Types.lean
 run_check "INVARIANT" rg -n 'AuditRead = 31' rust/sele4n-types/src/syscall.rs
 run_check "INVARIANT" rg -n 'AuditDrain = 32' rust/sele4n-types/src/syscall.rs
-run_check "INVARIANT" rg -n 'pub const COUNT: usize = 47;' rust/sele4n-types/src/syscall.rs
-run_check "INVARIANT" rg -n 'pub const ENCODING_BOUND: u64 = 50;' rust/sele4n-types/src/syscall.rs
+run_check "INVARIANT" rg -n 'pub const COUNT: usize = 48;' rust/sele4n-types/src/syscall.rs
+run_check "INVARIANT" rg -n 'pub const ENCODING_BOUND: u64 = 51;' rust/sele4n-types/src/syscall.rs
 run_check "INVARIANT" rg -n 'pub const RETIRED: \[u64; 3\] = \[8, 34, 37\];' rust/sele4n-types/src/syscall.rs
 
 # WS-ZA ZA4.3: the yield syscall, both ABI halves, and the proofs that cover it:
@@ -9711,7 +9711,7 @@ run_check "INVARIANT" rg -n '^  runAuditDrainSignalChecks' tests/SmpInformationF
 run_check "INVARIANT" rg -n 'capabilityOnly "auditReadFromCore"' SeLe4n/Kernel/InformationFlow/Enforcement/Wrappers.lean
 run_negative_check "INVARIANT" rg -n 'capabilityOnly "auditReadWord"' SeLe4n/Kernel/InformationFlow/Enforcement/Wrappers.lean
 run_check "INVARIANT" rg -n 'capabilityOnly "auditDrainVisiblePrefix"' SeLe4n/Kernel/InformationFlow/Enforcement/Wrappers.lean
-run_check "INVARIANT" rg -n 'enforcementBoundaryPerCore.length = 69' SeLe4n/Kernel/InformationFlow/CovertChannelPerCore.lean
+run_check "INVARIANT" rg -n 'enforcementBoundaryPerCore.length = 70' SeLe4n/Kernel/InformationFlow/CovertChannelPerCore.lean
 run_check "INVARIANT" rg -n '^def lockSet_auditRead($|[ ({:\[\]])' SeLe4n/Kernel/Concurrency/Locks/LockSetTransitions.lean
 run_check "INVARIANT" rg -n '^def lockSet_auditDrain($|[ ({:\[\]])' SeLe4n/Kernel/Concurrency/Locks/LockSetTransitions.lean
 # PR #870 round 6 (the lock domain): a declared footprint covers the COMMITTED
@@ -9787,7 +9787,7 @@ run_check "INVARIANT" rg -n 'NEGATIVE: the PRE-EPOCH rule would have stamped thi
 run_check "INVARIANT" rg -n 'NEGATIVE: an unconfigured deployment still has the cliff' tests/SmpInformationFlowSuite.lean
 run_check "INVARIANT" rg -n '^private def auditReaderTraceLines($|[ ({:\[\]])' tests/SmpInformationFlowSuite.lean
 run_check "INVARIANT" rg -n 'audit view: trail 3 entries' tests/fixtures/smp_information_flow.expected
-run_check "INVARIANT" rg -n 'audit ABI: auditRead=31 auditDrain=32 syscalls=47' tests/fixtures/smp_information_flow.expected
+run_check "INVARIANT" rg -n 'audit ABI: auditRead=31 auditDrain=32 syscalls=48' tests/fixtures/smp_information_flow.expected
 # The end-to-end ABI witness: the returned word is the SELECTED one, not the
 # caller's own preloaded `x0`.  Without the staged frame the assertion below
 # would read back whatever the caller left there.
@@ -10830,7 +10830,7 @@ run_check "INVARIANT" rg -n '^private def refusalLedgerTraceLines($|[ ({:\[\]])'
 run_check "INVARIANT" rg -n 'refusal seam: recordingSyscalls=2' tests/fixtures/smp_information_flow.expected
 run_check "INVARIANT" rg -n 'refusal write: attempts=1 version=1 trailMoved=false' tests/fixtures/smp_information_flow.expected
 run_check "INVARIANT" rg -n 'refusal read .partial.: status=SeLe4n.Model.KernelError.illegalAuthority' tests/fixtures/smp_information_flow.expected
-run_check "INVARIANT" rg -n 'audit ABI: auditRead=31 auditDrain=32 syscalls=47 opcodes=30 readableStructures=2' tests/fixtures/smp_information_flow.expected
+run_check "INVARIANT" rg -n 'audit ABI: auditRead=31 auditDrain=32 syscalls=48 opcodes=30 readableStructures=2' tests/fixtures/smp_information_flow.expected
 
 # ============================================================================
 # WS-SM SM9.C — the data-carrying declassification
@@ -10983,7 +10983,7 @@ run_negative_check "INVARIANT" rg -n 'declassifiedSignal' SeLe4n/Kernel/Informat
 # SM9.C.8: the syscall, both Rust mirrors and the seam classification the total
 # `refusalSeamClass` forced it to supply.
 run_check "INVARIANT" rg -n '^  \| declassifySignal' SeLe4n/Model/Object/Types.lean
-run_check "INVARIANT" rg -n 'def count : Nat := 47' SeLe4n/Model/Object/Types.lean
+run_check "INVARIANT" rg -n 'def count : Nat := 48' SeLe4n/Model/Object/Types.lean
 run_check "INVARIANT" rg -n 'DeclassifySignal = 33' rust/sele4n-types/src/syscall.rs
 run_check "INVARIANT" rg -n '^pub fn declassify_signal' rust/sele4n-sys/src/declassify.rs
 run_check "INVARIANT" rg -n 'assert_names\("declassify_signal", SyscallId::DeclassifySignal\)' rust/sele4n-abi/tests/conformance.rs

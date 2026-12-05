@@ -207,6 +207,8 @@
   "SeLe4n.Kernel.Architecture.SyscallArgDecode.TcbUnbindNotificationArgs.ofNat",
   "SeLe4n.Kernel.Architecture.SyscallArgDecode.TcbUnbindNotificationArgs.toCtorIdx",
   "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeNotificationWaitArgs",
+  "SeLe4n.Kernel.Architecture.SyscallArgDecode.instDecidableEqAsidControlMakePoolArgs",
+  "SeLe4n.Kernel.Architecture.SyscallArgDecode.instDecidableEqAsidControlMakePoolArgs.decEq",
   "SeLe4n.Kernel.Architecture.SyscallArgDecode.instDecidableEqAuditDrainArgs",
   "SeLe4n.Kernel.Architecture.SyscallArgDecode.instDecidableEqAuditDrainArgs.decEq",
   "SeLe4n.Kernel.Architecture.SyscallArgDecode.instDecidableEqAuditReadArgs",
@@ -249,6 +251,8 @@
   "SeLe4n.Kernel.Architecture.SyscallArgDecode.instDecidableEqVSpaceMapArgs",
   "SeLe4n.Kernel.Architecture.SyscallArgDecode.instDecidableEqVSpaceMapArgs.decEq",
   "SeLe4n.Kernel.Architecture.SyscallArgDecode.instDecidableEqVSpaceUnifyInstructionArgs",
+  "SeLe4n.Kernel.Architecture.SyscallArgDecode.instReprAsidControlMakePoolArgs",
+  "SeLe4n.Kernel.Architecture.SyscallArgDecode.instReprAsidControlMakePoolArgs.repr",
   "SeLe4n.Kernel.Architecture.SyscallArgDecode.instReprAuditDrainArgs",
   "SeLe4n.Kernel.Architecture.SyscallArgDecode.instReprAuditDrainArgs.repr",
   "SeLe4n.Kernel.Architecture.SyscallArgDecode.instReprAuditReadArgs",
@@ -334,6 +338,7 @@
   "SeLe4n.Kernel.Architecture.adapterContextSwitch",
   "SeLe4n.Kernel.Architecture.adapterFlushTlbByAsidHw",
   "SeLe4n.Kernel.Architecture.adapterFlushTlbHw",
+  "SeLe4n.Kernel.Architecture.asidLabelFreeSlot",
   "SeLe4n.Kernel.Architecture.asidPoolFreeAsid?",
   "SeLe4n.Kernel.Architecture.bootImageIcacheOp",
   "SeLe4n.Kernel.Architecture.bornAcknowledged",
@@ -1197,7 +1202,6 @@
   "SeLe4n.Kernel.contextStackLinksShrink_updateTcb._auto_1",
   "SeLe4n.Kernel.contextThreadView",
   "SeLe4n.Kernel.copyThreadSpacesZombieCores",
-  "SeLe4n.Kernel.cspaceDstRefusal",
   "SeLe4n.Kernel.declassificationSubjectDomainOnCore",
   "SeLe4n.Kernel.dequeueRun_runQueueDispatchStage._auto_1",
   "SeLe4n.Kernel.dequeueRun_runQueueDispatchStage._auto_3",
@@ -1821,6 +1825,7 @@
   "SeLe4n.Model.Syscall.toCtorIdx",
   "SeLe4n.Model.Syscall.wait.elim",
   "SeLe4n.Model.Syscall.yield.elim",
+  "SeLe4n.Model.SyscallId.asidControlMakePool.elim",
   "SeLe4n.Model.SyscallId.asidPoolAssign.elim",
   "SeLe4n.Model.SyscallId.auditDrain.elim",
   "SeLe4n.Model.SyscallId.auditRead.elim",
@@ -2799,6 +2804,10 @@
   },
   {
    "constant": "SeLe4n.Kernel.Architecture.SynchronousExceptionClass.ctorIdx",
+   "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
+  },
+  {
+   "constant": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeAsidControlMakePoolArgs",
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
   {

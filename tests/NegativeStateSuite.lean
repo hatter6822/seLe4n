@@ -2621,8 +2621,10 @@ def runWSJ1DecodeChecks : IO Unit := do
     (SeLe4n.Kernel.Architecture.RegisterDecode.decodeSyscallCode 48)
   let _ ← expectOkVal "J1 decodeSyscallCode valid boundary (49 = asidPoolAssign)"
     (SeLe4n.Kernel.Architecture.RegisterDecode.decodeSyscallCode 49)
-  expectErr "J1 decodeSyscallCode invalid (50)"
+  let _ ← expectOkVal "J1 decodeSyscallCode valid boundary (50 = asidControlMakePool)"
     (SeLe4n.Kernel.Architecture.RegisterDecode.decodeSyscallCode 50)
+  expectErr "J1 decodeSyscallCode invalid (51)"
+    (SeLe4n.Kernel.Architecture.RegisterDecode.decodeSyscallCode 51)
     .invalidSyscallNumber
 
   -- J1-NEG-05: decodeSyscallCode with large invalid number → invalidSyscallNumber

@@ -500,10 +500,9 @@ reserved id takes (`bootIdTaken`), the lowest on top, and a byte per id of the
 range, each built by a loop into storage the size of the range, so every id
 the range holds can later be returned to the stack in place
 (`ObjIdPool.push`); and (WS-SX SX53.2 part 6, D88) the ASID pool-table slots
-`slotsOf r` its label owns. -/
-def bootIdPool (slotsOf : Nat × Nat → Nat × Nat) (st : SystemState) (r : Nat × Nat) :
-    ObjIdPool :=
-  ObjIdPool.ofRangeWith r.1 r.2 (slotsOf r) (bootIdTaken st)
+`slots` its label owns. -/
+def bootIdPool (slots : Nat × Nat) (st : SystemState) (r : Nat × Nat) : ObjIdPool :=
+  ObjIdPool.ofRangeWith r.1 r.2 slots (bootIdTaken st)
     (bootFreeIdsInto st r.1 r.2 (Array.mkEmpty r.2))
     (bootMemberInto st r.1 r.2 0 (ByteArray.emptyWithCapacity r.2))
     (by rw [bootFreeIdsInto_eq, Array.mkEmpty_eq]; simp)
@@ -518,11 +517,19 @@ def bootIdPool (slotsOf : Nat × Nat → Nat × Nat) (st : SystemState) (r : Nat
         show #[] ++ _ = _
         exact Array.empty_append)
 
-/-- The pools of `ranges` pushed onto `acc`, in order. -/
-def bootIdPoolsInto (slotsOf : Nat × Nat → Nat × Nat) (st : SystemState) :
+/-- The boot's pool of the id range `r` of `ranges`, with the slot range of
+`asidRanges` aligned with it (`bootAsidSlotsOf`). -/
+def bootIdPoolOf (ranges asidRanges : List (Nat × Nat)) (st : SystemState) (r : Nat × Nat) :
+    ObjIdPool :=
+  bootIdPool (bootAsidSlotsOf ranges asidRanges r) st r
+
+/-- The pools of `rs` pushed onto `acc`, in order, each with the slot range
+aligned with it in `ranges` and `asidRanges`. -/
+def bootIdPoolsInto (ranges asidRanges : List (Nat × Nat)) (st : SystemState) :
     List (Nat × Nat) → Array ObjIdPool → Array ObjIdPool
   | [], acc => acc
-  | r :: rs, acc => bootIdPoolsInto slotsOf st rs (acc.push (bootIdPool slotsOf st r))
+  | r :: rs, acc =>
+    bootIdPoolsInto ranges asidRanges st rs (acc.push (bootIdPoolOf ranges asidRanges st r))
 
 /-- **WS-SX SX53.1 (D87): the boot's id pools**, one per configured range
 (`PlatformConfig.objIdRanges`), in order: every id of the range free that no
@@ -530,14 +537,15 @@ object of `st` holds and that is no idle thread's, no interrupt node's and not
 the sentinel (`bootIdTaken`), the lowest on top; each with the ASID pool-table
 slots aligned with its range (`bootAsidSlotsOf`, WS-SX SX53.2 part 6). -/
 def bootIdPools (ranges asidRanges : List (Nat × Nat)) (st : SystemState) : Array ObjIdPool :=
-  bootIdPoolsInto (bootAsidSlotsOf ranges asidRanges) st ranges #[]
+  bootIdPoolsInto ranges asidRanges st ranges #[]
 
-theorem bootIdPoolsInto_eq (slotsOf : Nat × Nat → Nat × Nat) (st : SystemState) :
+theorem bootIdPoolsInto_eq (ranges asidRanges : List (Nat × Nat)) (st : SystemState) :
     ∀ (rs : List (Nat × Nat)) (acc : Array ObjIdPool),
-      bootIdPoolsInto slotsOf st rs acc = acc ++ (rs.map (bootIdPool slotsOf st)).toArray
+      bootIdPoolsInto ranges asidRanges st rs acc =
+        acc ++ (rs.map (bootIdPoolOf ranges asidRanges st)).toArray
   | [], acc => by simp [bootIdPoolsInto]
   | r :: rs, acc => by
-    rw [bootIdPoolsInto, bootIdPoolsInto_eq slotsOf st rs]
+    rw [bootIdPoolsInto, bootIdPoolsInto_eq ranges asidRanges st rs]
     apply Array.toList_inj.mp
     simp
 
@@ -545,14 +553,14 @@ theorem bootIdPoolsInto_eq (slotsOf : Nat × Nat → Nat × Nat) (st : SystemSta
 theorem bootIdPools_getElem? (ranges asidRanges : List (Nat × Nat)) (st : SystemState)
     (k : Nat) :
     (bootIdPools ranges asidRanges st)[k]? =
-      (ranges[k]?).map (bootIdPool (bootAsidSlotsOf ranges asidRanges) st) := by
+      (ranges[k]?).map (bootIdPoolOf ranges asidRanges st) := by
   rw [bootIdPools, bootIdPoolsInto_eq]; simp
 
 /-- **A boot pool's free id is held by no object of the state it was built
 from** (`bootIdTaken`). -/
-theorem mem_bootIdPool_free {slotsOf : Nat × Nat → Nat × Nat} {st : SystemState}
+theorem mem_bootIdPool_free {slots : Nat × Nat} {st : SystemState}
     {r : Nat × Nat} {x : SeLe4n.ObjId}
-    (h : x ∈ (bootIdPool slotsOf st r).free.toList) : st.objects[x]? = none := by
+    (h : x ∈ (bootIdPool slots st r).free.toList) : st.objects[x]? = none := by
   have h' : x ∈ (bootFreeIdsInto st r.1 r.2 (Array.mkEmpty r.2)).toList := h
   have hm : x ∈ ObjIdPool.rangeFreeIds r.1 r.2 (bootIdTaken st) := by
     rw [bootFreeIdsInto_eq, Array.mkEmpty_eq] at h'; simpa using h'
@@ -611,7 +619,7 @@ theorem linkBootCapabilities_idPoolsSound (config : PlatformConfig) (ist : Inter
   have get : ∀ (k : Nat) (p : ObjIdPool),
       (bootIdPools config.objIdRanges config.asidSlotRanges ist.state)[k]? = some p →
         ∃ r, config.objIdRanges[k]? = some r ∧
-          p = bootIdPool (bootAsidSlotsOf config.objIdRanges config.asidSlotRanges) ist.state r := by
+          p = bootIdPoolOf config.objIdRanges config.asidSlotRanges ist.state r := by
     intro k p hp
     rw [bootIdPools_getElem?] at hp
     cases hr : config.objIdRanges[k]? with
@@ -641,7 +649,7 @@ theorem linkBootCapabilities_idPoolsSound (config : PlatformConfig) (ist : Inter
     simp only [isIrqNodeObjId, Bool.and_eq_false_iff, decide_eq_false_iff_not, Nat.not_le,
       Nat.not_lt]
     show _ ∨ _
-    simp only [bootIdPool, ObjIdPool.ofRangeWith] at h1 h2
+    simp only [bootIdPoolOf, bootIdPool, ObjIdPool.ofRangeWith] at h1 h2
     omega
 
 

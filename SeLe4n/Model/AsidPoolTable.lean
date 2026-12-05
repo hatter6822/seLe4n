@@ -336,19 +336,6 @@ theorem makePool_getElem? (t : AsidPoolTable) (k j : Nat) :
     · rw [Vector.getElem?_eq_none (Nat.le_of_not_lt hk)]; simp [hk]
   · simp [h]
 
-/-- **A made pool's slot is taken**, when in the table; every other slot keeps
-whether it holds a pool. -/
-theorem taken_makePool (t : AsidPoolTable) (k j : Nat) :
-    (t.makePool k).taken j = if k = j ∧ k < asidPoolCount then true else t.taken j := by
-  unfold taken
-  rw [makePool_getElem?]
-  by_cases h : k = j
-  · subst h
-    by_cases hk : k < asidPoolCount
-    · simp [hk]
-    · simp [hk]
-  · simp [h]
-
 /-- A slot other than the made one is as it was. -/
 theorem makePool_getElem?_ne (t : AsidPoolTable) {k j : Nat} (h : k ≠ j) :
     (t.makePool k)[j]? = t[j]? := by

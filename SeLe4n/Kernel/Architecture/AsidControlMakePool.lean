@@ -84,13 +84,6 @@ theorem asidFreeSlotLoop_spec (st : SystemState) :
       · exact .inl h
       · exact .inr ⟨hF, by omega, by omega⟩
 
-/-- A free slot is a slot of the table. -/
-theorem asidPoolSlotFree_lt {st : SystemState} {k : Nat} (h : asidPoolSlotFree st k = true) :
-    k < asidPoolCount := by
-  unfold asidPoolSlotFree at h
-  simp only [Bool.and_eq_true, decide_eq_true_eq] at h
-  exact h.1
-
 /-- **A slot the scan answers below `asidPoolCount` is free and in its range.** -/
 theorem asidFreeSlotLoop_lt {st : SystemState} {n i : Nat}
     (h : asidFreeSlotLoop st i n < asidPoolCount) :
