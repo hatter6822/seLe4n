@@ -313,6 +313,67 @@ theorem lookup_unbind_ne (t : AsidPoolTable) {a b : SeLe4n.ASID} (hNe : b ≠ a)
 @[simp] theorem taken_bind (t : AsidPoolTable) (a : SeLe4n.ASID) (oid : SeLe4n.ObjId) (k : Nat) :
     (t.bind a oid).taken k = t.taken k := taken_writeEntry _ _ _ _
 
+/-- **Make a pool in slot `k`**, in place (WS-SX SX53.2 part 6, seL4's
+`armKSASIDTable[i] = pool`): its binding array built where it is called, every
+entry empty (`freshPool`, so no two pools share an array and its first assign
+writes in place), put in the slot (`Array.setIfInBounds`, which writes a
+uniquely held table in place).  A slot past the table is left as it is. -/
+@[inline] def makePool (t : AsidPoolTable) (k : Nat) : AsidPoolTable :=
+  ⟨t.toArray.setIfInBounds k (some (freshPool asidPoolSize)), by simp⟩
+
+/-- **The slots after a pool is made in `k`**: slot `k`, when in the table,
+holds the pool with every entry empty, and every other slot is as it was. -/
+theorem makePool_getElem? (t : AsidPoolTable) (k j : Nat) :
+    (t.makePool k)[j]? =
+      if k = j then (t[j]?).map (fun _ => some (Vector.replicate asidPoolSize 0)) else t[j]? := by
+  unfold makePool
+  rw [Vector.getElem?_mk, Array.getElem?_setIfInBounds, Vector.getElem?_toArray]
+  by_cases h : k = j
+  · subst h
+    simp only [↓reduceIte, freshPool_eq]
+    by_cases hk : k < asidPoolCount
+    · rw [Vector.getElem?_eq_getElem hk]; simp [hk]
+    · rw [Vector.getElem?_eq_none (Nat.le_of_not_lt hk)]; simp [hk]
+  · simp [h]
+
+/-- **A made pool's slot is taken**, when in the table; every other slot keeps
+whether it holds a pool. -/
+theorem taken_makePool (t : AsidPoolTable) (k j : Nat) :
+    (t.makePool k).taken j = if k = j ∧ k < asidPoolCount then true else t.taken j := by
+  unfold taken
+  rw [makePool_getElem?]
+  by_cases h : k = j
+  · subst h
+    by_cases hk : k < asidPoolCount
+    · simp [hk]
+    · simp [hk]
+  · simp [h]
+
+/-- A slot other than the made one is as it was. -/
+theorem makePool_getElem?_ne (t : AsidPoolTable) {k j : Nat} (h : k ≠ j) :
+    (t.makePool k)[j]? = t[j]? := by
+  rw [makePool_getElem?, if_neg h]
+
+/-- **A pool made in a free slot binds nothing**: every ASID is bound as it was,
+since the slot held no pool, and the new pool's every entry is empty. -/
+theorem lookup_makePool (t : AsidPoolTable) {k : Nat} (hF : t.taken k = false)
+    (a : SeLe4n.ASID) : (t.makePool k).lookup a = t.lookup a := by
+  unfold lookup
+  split
+  · rfl
+  rw [makePool_getElem?]
+  by_cases h : k = a.poolSlot
+  · subst h
+    rw [if_pos rfl]
+    unfold taken at hF
+    cases hS : t[a.poolSlot]? with
+    | none => rfl
+    | some o =>
+      cases o with
+      | none => simp
+      | some e => rw [hS] at hF; cases hF
+  · rw [if_neg h]
+
 end AsidPoolTable
 
 end SeLe4n.Model

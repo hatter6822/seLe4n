@@ -1,6 +1,70 @@
 ## v0.37.110 — ASID pools, part 6: seL4_ARM_ASIDControl_MakePool (WS-SX SX53.2)
 
-The sixth of SX53.2's eight parts: seL4's `ARM_ASIDControl_MakePool`.
+The sixth of SX53.2's eight parts: seL4's `ARM_ASIDControl_MakePool`, the one
+way a pool enters the table after boot.
+
+- **The ABI.** `SyscallId.asidControlMakePool` (50, seL4's label 53), invoked
+  on the ASID-control capability with the write right: a 4 KiB untyped as
+  extra capability 0, a CNode root as extra capability 1, the destination's
+  index and depth in MR0 and MR1 (`decodeAsidControlMakePoolArgs`,
+  `AsidControlMakePoolArgs`). Rust: `SyscallId::AsidControlMakePool`
+  (`COUNT` 48, `ENCODING_BOUND` 51) and `sele4n_sys::asid_control_make_pool`.
+  The conformance table's row 53 is implemented, with its refusals in seL4's
+  order and seLe4n's label rule as a hardening row.
+- **seL4's checks, in its order** (`Architecture.asidControlMakePoolChecks`):
+  a table with no free slot is `targetSlotOccupied` (seL4's `DeleteFirst`); a
+  capability that is not a non-device 4 KiB untyped is `invalidCapability 1`;
+  an untyped slot with a derivation child is `revocationRequired` (seL4's
+  `RevokeFirst`, `ensureNoChildren`); the destination's lookup refuses as
+  `lookupTargetSlot` does, and an occupied destination is
+  `targetSlotOccupied`. Then the label rule (D88): the pool takes the least
+  free slot of the untyped's label's range (`asidLabelFreeSlot`, compiled as a
+  word walk with no `Option`, `asidLabelFreeSlot_eq_code`), or the call is
+  `targetSlotOccupied` when that range is full.
+- **The label's slots live with its id range.** `ObjIdPool` carries the slot
+  range its label owns (`asidSlotBase`, `asidSlotCount`); the boot fills them
+  from the configuration's slot ranges index-aligned with its id ranges
+  (`bootAsidSlotsOf`, `bootIdPools`), and every pool operation keeps them
+  (`pop_asidSlotBase`, `push_asidSlotBase` and their counts).
+  `idPoolsLabelled` now also says every slot of a range's slot range carries
+  the range's label (`idPoolsLabelled.asidSlot`), and the started boot proves
+  it (`bootFromPlatformCheckedStartedFor_idPoolsLabelled`).
+- **The writes** (`asidControlMakePoolPerform`, seL4's
+  `performASIDControlInvocation`): the pool capability inserted as the
+  untyped slot's derivation child, the untyped's free index set to its
+  region's size, and a fresh pool put in the slot (`AsidPoolTable.makePool`,
+  the array built on its own by `freshPool`). No object record or child
+  record is made. The compiled arm runs the admission once and the writes
+  after it (`asidControlMakePoolAdmittedAt`, `asidControlMakePoolPerformAt`),
+  proved equal to the specification inside `dispatchInvocationByR_eq`.
+- **Every family survives it**: the IPC invariant
+  (`asidControlMakePool_preserves_ipcInvariantFull`), the records
+  (`RecordsStage.asidControlMakePool`, through
+  `teardownWellFormed_of_rootViews_lookup`, since a new pool binds nothing),
+  the queue labels, the lenders, the mappings, the run queue, the saved
+  registers, the reschedule key frame and the lock footprint
+  (`lockSet_asidControlMakePool`). The projection survives it under the
+  untyped, its slot and the destination hidden
+  (`asidControlMakePool_preserves_projection`,
+  `projectAsidPools_makePool_hidden`).
+- **The exerciser** holds the ASID-control capability in root slot 57
+  (`Exerciser.asidControlSlot`) and makes a pool from the childless one-page
+  untyped, is refused `RevokeFirst` by the same call, deletes the pool's
+  capability, and is refused `InvalidCapability 1` by a two-page untyped. The
+  make-pool's own carve is the heap gate's `asid-pool/0` pin. The id seam
+  reads a pool capability's slot (`retypedObjectIdWord`).
+
+The table-full check runs before the label rule, as seL4 orders it, so whether
+the whole table is full is one bit visible across labels; the plan row records
+it.
+
+Deleted (D76): none. Restated: `idPoolsLabelled` (and
+`idPoolsLabelled_deployment`, which takes the binding's slot-range agreement);
+`ObjIdPool.extent`, `ofRange`, `ofRangeWith`, `bootIdPool`, `bootIdPoolsInto`,
+`bootIdPools` and their lemmas (the slot range beside the id range);
+`teardownWellFormed_of_rootViews`, now a corollary of
+`teardownWellFormed_of_rootViews_lookup`; the enforcement-boundary counts
+(70 per-core, 56 canonical) and the SMP inventory counts.
 
 ## v0.37.109 — ASID pools, part 5: the bindings' labels at every entry, the bindings in the projection (WS-SX SX53.2)
 

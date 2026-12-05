@@ -29,6 +29,7 @@ import SeLe4n.Kernel.Capability.IrqControl
 import SeLe4n.Kernel.Lifecycle.Operations.SetSpace
 import SeLe4n.Kernel.Architecture.PageTableInstall
 import SeLe4n.Kernel.Architecture.AsidPoolAssign
+import SeLe4n.Kernel.Architecture.AsidControlMakePool
 
 /-!
 # `ipcInvariantFull` bundles for the non-IPC dispatch arms
@@ -5658,6 +5659,26 @@ theorem asidPoolAssign_preserves_ipcInvariantFull {slot : Nat} {rootId : SeLe4n.
     ipcInvariantFull st' := by
   exact ipcInvariantFull_of_vspaceRootOnlyWrite
     (Architecture.asidPoolAssign_vspaceRootOnlyWrite hObjInv h).1 hInv
+
+/-- **WS-SX SX53.2 part 6: the ASID control's MakePool preserves
+`ipcInvariantFull`**: the pool capability's insert carries no badge, its edge
+and the table write touch no object, and the untyped capability's free-index
+write keeps its badge. -/
+theorem asidControlMakePool_preserves_ipcInvariantFull {parent : CSpaceAddr}
+    {rootCap? : Option Capability} {index : SeLe4n.CPtr} {depth : Nat} {st st' : SystemState}
+    (hObjInv : st.objects.invExt) (hInv : ipcInvariantFull st)
+    (h : Architecture.asidControlMakePool parent rootCap? index depth st = .ok ((), st')) :
+    ipcInvariantFull st' := by
+  obtain ⟨cap, -, -, dst, k, st2, hL, -, -, -, -, -, -, -, -, -, -, hIns, rfl⟩ :=
+    Architecture.asidControlMakePool_ok_decompose h
+  have hInv2 := cspaceInsertSlot_preserves_objects_invExt st st2 dst _ hObjInv hIns
+  have hMid := cdtRecord_bundle_frame st2 parent dst DerivationOp.retype hInv2
+    (cspaceInsertSlot_preserves_ipcInvariantFull st st2 dst _ hObjInv hInv
+      (by intro b hb; simp [Capability.asidPoolOf] at hb) hIns)
+  obtain ⟨cnS, hOS, hLS⟩ := cspaceInsertSlot_cdtAddChild_src .retype hObjInv hL hIns
+  exact ipcInvariantFull_of_objects_eq (Architecture.withAsidPoolMade_objects _ k)
+    (setCapFreeIndex_preserves_ipcInvariantFull parent cnS cap _ _
+      (SystemState.cdtAddChild_agreeObjects hInv2 parent dst .retype).2 hMid hOS hLS).1
 
 /-- **What a successful `seL4_IRQHandler_Clear` is**: the node slot's delete. -/
 theorem irqHandlerClear_ok {ec : Concurrency.CoreId} {line : Nat} {st st' : SystemState}

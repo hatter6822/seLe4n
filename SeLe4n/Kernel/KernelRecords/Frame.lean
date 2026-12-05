@@ -169,11 +169,14 @@ theorem root_tables_of_rootViews {a b : SystemState}
   simp only [Prod.mk.injEq] at he
   exact ⟨q, hq, he.1, he.2.2.2⟩
 
-/-- **A step that keeps the ASID table and every root's address-space view keeps
-the state well formed**: the VSpace bundle reads a root's ASID, translations and
-epochs only, so a step may rewrite a root's table slots or base. -/
-theorem teardownWellFormed_of_rootViews {st st' : SystemState} (hInv : st'.objects.invExt)
-    (hA : st'.asidPools = st.asidPools)
+/-- **A step that keeps every ASID's binding and every root's address-space
+view keeps the state well formed**: the VSpace bundle reads a root's ASID,
+translations and epochs only, so a step may rewrite a root's table slots or
+base, and it reads the pool table through `asidLookup` alone, so a step may put
+a pool, which binds nothing, in a free slot of the table (WS-SX SX53.2 part 6,
+`kernelRecordsSound_withAsidPoolMade`). -/
+theorem teardownWellFormed_of_rootViews_lookup {st st' : SystemState}
+    (hInv : st'.objects.invExt) (hA : st'.asidLookup = st.asidLookup)
     (hV : ∀ k : SeLe4n.ObjId, rootViewOf st'.objects[k]? = rootViewOf st.objects[k]?)
     (h : teardownWellFormed st) : teardownWellFormed st' := by
   obtain ⟨-, h3⟩ := h
@@ -199,13 +202,13 @@ theorem teardownWellFormed_of_rootViews {st st' : SystemState} (hInv : st'.objec
     unfold VSpaceRoot.noVirtualOverlap VSpaceRoot.lookup at this ⊢
     rw [← hm]; exact this
   · intro a o hT
-    rw [SystemState.asidLookup_congr hA] at hT
+    rw [hA] at hT
     obtain ⟨r, hr, ha⟩ := c3a a o hT
     obtain ⟨q, hq, hqa, -, -⟩ := root_of_rootViews hV hr
     exact ⟨q, hq, hqa.trans ha⟩
   · intro o r h hv
     obtain ⟨q, hq, ha, -, -⟩ := B h
-    rw [SystemState.asidLookup_congr hA, ← ha]; exact c3b o q hq (ha ▸ hv)
+    rw [hA, ← ha]; exact c3b o q hq (ha ▸ hv)
   · intro o r h hv
     obtain ⟨q, hq, ha, -, he⟩ := B h
     obtain ⟨q', hq', -, ht⟩ := root_tables_of_rootViews (fun k => (hV k).symm) h
@@ -228,6 +231,14 @@ theorem teardownWellFormed_of_rootViews {st st' : SystemState} (hInv : st'.objec
   · intro o r h
     obtain ⟨x, hx, -, hm, he⟩ := B h
     rw [← hm, ← he]; exact c8 o x hx
+
+/-- **A step that keeps the ASID table and every root's address-space view keeps
+the state well formed** (`teardownWellFormed_of_rootViews_lookup`). -/
+theorem teardownWellFormed_of_rootViews {st st' : SystemState} (hInv : st'.objects.invExt)
+    (hA : st'.asidPools = st.asidPools)
+    (hV : ∀ k : SeLe4n.ObjId, rootViewOf st'.objects[k]? = rootViewOf st.objects[k]?)
+    (h : teardownWellFormed st) : teardownWellFormed st' :=
+  teardownWellFormed_of_rootViews_lookup hInv (SystemState.asidLookup_congr hA) hV h
 
 /-- The machine's physical-address width is within the 52-bit bound the VSpace
 bundle's address check assumes (`Architecture.physicalAddressBound`).  The started boot

@@ -870,6 +870,25 @@ theorem irqControlGet {control dst : CSpaceAddr} {line : Nat} {st st' : SystemSt
       exact ((K0.trans (chainObjectsKept.cspaceInsertSlot F0.invExt hI)).trans
         (chainObjectsKept.cdtAddChild st1 control dst .mint F1.invExt)).linksShrink
 
+/-- WS-SX SX53.2 part 6: the MakePool writes two CNodes, the derivation tree
+and the ASID table, no context stack. -/
+theorem asidControlMakePool {parent : CSpaceAddr} {rootCap? : Option Capability}
+    {index : SeLe4n.CPtr} {depth : Nat} {st st' : SystemState} (hInv : st.objects.invExt)
+    (h : Architecture.asidControlMakePool parent rootCap? index depth st = .ok ((), st')) :
+    LendersFrame st st' := by
+  obtain ⟨-, -, -, dst, k, st1, -, -, -, -, -, -, -, -, -, -, -, hI, rfl⟩ :=
+    Architecture.asidControlMakePool_ok_decompose h
+  have F1 := RecordsFrame.cspaceInsertSlot hInv hI
+  have F2 := F1.trans (RecordsFrame.cdtAddChild st1 parent dst .retype F1.invExt)
+  have F3 := F2.trans (RecordsFrame.setCapFreeIndex _ parent asidPoolBytes F2.invExt)
+  refine ⟨?_, F3.invExt⟩
+  have K := ((chainObjectsKept.cspaceInsertSlot hInv hI).trans
+    (chainObjectsKept.cdtAddChild st1 parent dst .retype F1.invExt)).trans
+    (chainObjectsKept.storeCNodeWith (st1.cdtAddChild parent dst .retype) parent.cnode
+      (·.setFreeIndex parent.slot asidPoolBytes) F2.invExt)
+  exact (K.trans (chainObjectsKept.of_objects_eq (Architecture.withAsidPoolMade_objects
+    (setCapFreeIndex (st1.cdtAddChild parent dst .retype) parent asidPoolBytes) k))).linksShrink
+
 theorem irqControlGetFromCap {tid : SeLe4n.ThreadId} {srcAddr : SeLe4n.CPtr}
     {root? : Option SeLe4n.CPtr}
     {args? : Except KernelError Architecture.SyscallArgDecode.IrqControlGetArgs} {st st' : SystemState}

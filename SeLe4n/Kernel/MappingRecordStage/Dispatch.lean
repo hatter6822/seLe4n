@@ -141,6 +141,31 @@ theorem irqControlGetFromCap_mappingStage {tid : SeLe4n.ThreadId} {srcAddr : SeL
   obtain ⟨_, _, _, _, _, _, hG⟩ := irqControlGetFromCap_ok tid srcAddr root? args? st st' h
   exact irqControlGet_mappingStage hG
 
+/-- WS-SX SX53.2 part 6: **the MakePool keeps the mappings recorded**: it
+installs a pool capability, which records no mapping, and its derivation edge,
+rewrites the untyped capability's free index, and writes the ASID table, which
+no object holds. -/
+theorem asidControlMakePool_mappingStage {parent : CSpaceAddr}
+    {rootCap? : Option Capability} {index : SeLe4n.CPtr} {depth : Nat} {st st' : SystemState}
+    (h : Architecture.asidControlMakePool parent rootCap? index depth st = .ok ((), st')) :
+    MappingStage st st' := by
+  obtain ⟨-, -, -, dst, k, st1, -, -, -, -, -, -, -, -, -, -, -, hI, rfl⟩ :=
+    Architecture.asidControlMakePool_ok_decompose h
+  refine MappingStage.of_preserves (fun hI0 => ?_) (fun hI0 hL => ?_) fun hI0 hB => ?_
+  all_goals
+    have h1 : st1.objects.invExt := cspaceInsertSlot_objects_invExt hI0 hI
+    have h2 : (st1.cdtAddChild parent dst .retype).objects.invExt :=
+      (SystemState.cdtAddChild_reach st1 parent dst .retype).invExt h1
+  · exact setCapFreeIndex_preserves_objects_invExt h2
+  · exact setCapFreeIndex_preserves_liveMappingsRecorded h2
+      (cdtAddChild_preserves_liveMappingsRecorded h1
+        (cspaceInsertSlot_preserves_liveMappingsRecorded hI0 hI hL))
+  · have hB3 := setCapFreeIndex_preserves_bookkeepingAgrees (addr := parent)
+      (idx := asidPoolBytes) h2
+      (cdtAddChild_preserves_bookkeepingAgrees h1
+        (cspaceInsertSlot_preserves_bookkeepingAgrees hI0 hB hI))
+    exact hB3.of_frame rfl rfl (fun _ => rfl) hB3.types
+
 /-- WS-ZA ZA6.32: **the handler bind keeps the mappings recorded**: the node
 slot's zombie delete, then the copy of a notification capability. -/
 theorem irqHandlerSetNotification_mappingStage {ec : Concurrency.CoreId} {line : Nat}
@@ -427,6 +452,12 @@ theorem dispatchCapabilityOnly_mappingStage
     case asidPool slot =>
       obtain ⟨_, _, _, _, _, hA⟩ := asidPoolAssignFromCap_ok hStep
       exact asidPoolAssign_mappingStage P.teardown hA
+    all_goals try cases hStep
+  case asidControlMakePool =>
+    cases hTgt : cap.target <;> simp only [hTgt] at hStep
+    case asidControl =>
+      obtain ⟨_, _, _, _, _, -, -, -, -, hA⟩ := asidControlMakePoolFromCap_ok hStep
+      exact asidControlMakePool_mappingStage hA
     all_goals try cases hStep
   case irqHandlerSetNotification =>
     cases hTgt : cap.target <;> simp only [hTgt] at hStep

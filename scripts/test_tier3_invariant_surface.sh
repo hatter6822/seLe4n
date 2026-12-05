@@ -7465,6 +7465,26 @@ run_check "INVARIANT" rg -n '^  runUnassignedRootChecks$' tests/VSpaceCapability
 run_check "INVARIANT" rg -n -U '^          \| some root =>\n            if root\.asid = SeLe4n\.ASID\.invalid then st\.physicalWrites$' SeLe4n/Kernel/Lifecycle/Operations/CarvedObjectErase.lean
 run_check "INVARIANT" rg -n '^  if asid = SeLe4n\.ASID\.invalid then withAsidUnbound st asid$' SeLe4n/Kernel/Lifecycle/Operations/CarvedObjectErase.lean
 run_check "INVARIANT" rg -n '^      assertBool "and its delete owes no ASID invalidation"$' tests/VSpaceCapabilityBindingSuite.lean
+# WS-SX SX53.2 part 6: the ASID-control make-pool.  seL4's checks in its order
+# (the table's free slot, the 4 KiB non-device untyped, its derivation
+# children, the destination), then the label rule; the writes are the mint's
+# insert, the untyped's free index and the table's new pool; each invariant
+# family and the projection survive it; the exerciser makes a pool, is
+# refused `RevokeFirst` and `InvalidCapability 1`, and deletes the control
+# capability before the windows.
+run_check "INVARIANT" rg -n -U '^  if !asidTableHasFreeSlot st then \.error \.targetSlotOccupied else\n  match SystemState\.lookupSlotCap st parent with$' SeLe4n/Kernel/Architecture/AsidControlMakePool.lean
+run_check "INVARIANT" rg -n -U '^    if !asidPoolUntypedAdmitted st cap then \.error \(\.invalidCapability asidControlUntypedCapNumber\)\n    else if hasCdtChildren st parent then \.error \.revocationRequired$' SeLe4n/Kernel/Architecture/AsidControlMakePool.lean
+run_check "INVARIANT" rg -n -U '^  withAsidPoolMade\n    \(setCapFreeIndex \(cspaceInstallPerform parent dst \(Capability\.asidPoolOf k\) \.retype st\)\n      parent asidPoolBytes\) k$' SeLe4n/Kernel/Architecture/AsidControlMakePool.lean
+run_check "INVARIANT" rg -n '^theorem asidControlMakePool_ok_decompose($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/AsidControlMakePool.lean
+run_check "INVARIANT" rg -n '^theorem asidControlMakePoolFromCap_of_admitted($|[ ({:\[\]])' SeLe4n/Kernel/API.lean
+run_check "INVARIANT" rg -n '^theorem asidControlMakePool_preserves_ipcInvariantFull($|[ ({:\[\]])' SeLe4n/Kernel/IPC/Invariant/DispatchArmPreservation.lean
+run_check "INVARIANT" rg -n '^theorem asidControlMakePool_preserves_projection($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/CapabilityArmNonInterference.lean
+run_check "INVARIANT" rg -n '^theorem projectAsidPools_makePool_hidden($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/Projection.lean
+run_check "INVARIANT" rg -n '^  , \(SeLe4n\.Slot\.ofNat asidControlSlot, Capability\.asidControl\)$' SeLe4n/Platform/Exerciser/Deployment.lean
+run_check "INVARIANT" rg -n '^          \| \.asidPool k => k\.toUInt64$' SeLe4n/Platform/FFI.lean
+run_check "INVARIANT" rg -n '^const ASID_CONTROL_SLOT: u64 = 57;$' rust/sele4n-hal/src/smp_exercisers.rs
+run_check "INVARIANT" rg -n -U '^        RoundTrip \{\n            returns: refused\(REVOCATION_REQUIRED\),\n            \.\.asid_control_make_pool\("asid-control-make-pool-revoke-first", FRAME_CAP, MOVE_SLOT\)\n        \},$' rust/sele4n-hal/src/smp_exercisers.rs
+run_check "INVARIANT" rg -n -U '^                if heap_allocations_round_trip\(&DELETE_EMPTY_ASID_POOL, which\) != Some\(true\) \{\n                    return Some\(false\);\n                \}\n            \}\n            for first in \[true, false\] \{\n[^\n]*\n                if heap_allocations_round_trip\(&DELETE_ASID_CONTROL, which\) != Some\(true\) \{$' rust/sele4n-hal/src/smp_exercisers.rs
 # WS-SX SX53.2 part 2 (D88): the ASID pool table's slots carry labels.  The
 # labeling context labels each slot, the index-partitioned family splits the
 # table at its midpoint, the projection shows a slot only to an observer its

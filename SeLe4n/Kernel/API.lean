@@ -1458,6 +1458,11 @@ def syscallRequiredRight : SyscallId → Option AccessRight
   -- own; the assign writes the ASID table and the root, so it carries the write
   -- right the other writing invocations carry (`Capability.asidPoolOf`).
   | .asidPoolAssign        => some .write
+  -- WS-SX SX53.2 part 6: seL4's ASID-control capability carries no rights of
+  -- its own; the MakePool writes the pool table, the untyped capability and a
+  -- slot, so it carries the write right the boot gives the capability
+  -- (`Capability.asidControl`).
+  | .asidControlMakePool   => some .write
 
 /-- Whether the object `id` names is of kind `kind`, read in place.
 
@@ -1492,7 +1497,7 @@ def syscallObjectKind? : SyscallId → Option KernelObjectType
   | .pageTableMap | .pageTableUnmap => some .pageTable
   | .declassify | .declassifySignal | .reply | .auditRead | .auditDrain | .schedContextConfigure
   | .serviceRegister | .serviceRevoke | .serviceQuery | .irqControlGet | .irqHandlerAck | .irqHandlerSetNotification | .irqHandlerClear
-  | .asidPoolAssign | .yield => none
+  | .asidPoolAssign | .asidControlMakePool | .yield => none
 
 /-- **The target type each syscall invokes**, seL4's `decodeInvocation`
 dispatch on the capability's type.  The type is the capability's `CapTarget`
@@ -1515,9 +1520,9 @@ borrowed: every arm calls the one copy, and the arm keeps its state unshared. -/
       sid == .auditRead || sid == .auditDrain || sid == .declassify || sid == .declassifySignal
   | .schedControl _ => sid == .schedContextConfigure
   | .irqControl _ => sid == .irqControlGet
-  -- WS-SX SX53.2: no invocation selects the ASID-control capability until the
-  -- make-pool lands (part 5); a pool capability selects the assign (part 3).
-  | .asidControl _ => false
+  -- WS-SX SX53.2: the ASID-control capability selects the MakePool (part 6);
+  -- a pool capability selects the assign (part 3).
+  | .asidControl _ => sid == .asidControlMakePool
   | .asidPool _ => sid == .asidPoolAssign
   | .serviceRegistry _ =>
       sid == .serviceRegister || sid == .serviceRevoke || sid == .serviceQuery
@@ -1546,7 +1551,8 @@ def syscallMissingRightError : SyscallId → KernelError
   | .tcbSetAffinity | .tcbSetSpace | .pageTableMap
   | .pageTableUnmap | .yield | .schedContextConsumed | .schedContextYieldTo
   | .irqHandlerAck | .irqControlGet | .irqHandlerSetNotification | .irqHandlerClear
-  | .tcbBindNotification | .tcbUnbindNotification | .mintReplyCap | .asidPoolAssign => .illegalAuthority
+  | .tcbBindNotification | .tcbUnbindNotification | .mintReplyCap | .asidPoolAssign
+  | .asidControlMakePool => .illegalAuthority
 
 /-- **The refusal of a resolution that found no capability to invoke, when an
 extra capability's lookup fails with `f`**, in seL4's order: an address that
@@ -1605,7 +1611,7 @@ reply-receive.  No wildcard: a new syscall states its answer.  Pinned against
   | .tcbSetSpace | .pageTableMap | .pageTableUnmap | .yield
   | .schedContextConsumed | .schedContextYieldTo | .irqHandlerAck | .irqControlGet
   | .irqHandlerSetNotification | .irqHandlerClear | .tcbBindNotification
-  | .tcbUnbindNotification | .mintReplyCap | .asidPoolAssign => false
+  | .tcbUnbindNotification | .mintReplyCap | .asidPoolAssign | .asidControlMakePool => false
 
 /-- **How many extra capabilities a syscall looks up before its arm** (seL4's
 `handleInvocation` runs `lookupExtraCaps` on the message info's count): the
@@ -1833,7 +1839,7 @@ def syscallNamesReply : SyscallId → Bool
   | .tcbSetAffinity | .tcbSetSpace | .pageTableMap | .pageTableUnmap
   | .yield | .schedContextConsumed | .schedContextYieldTo | .irqHandlerAck | .irqControlGet
   | .irqHandlerSetNotification | .irqHandlerClear | .tcbBindNotification
-  | .tcbUnbindNotification | .mintReplyCap | .asidPoolAssign => false
+  | .tcbUnbindNotification | .mintReplyCap | .asidPoolAssign | .asidControlMakePool => false
 
 /-- A syscall that names no reply capability raises no reply capability's
 fault. -/
@@ -4032,6 +4038,141 @@ theorem asidPoolAssignFromCap_ok {tid : SeLe4n.ThreadId} {slot : Nat}
       rw [hC] at h
       exact ⟨rootCPtr, cap, rootId, rfl, hC, h⟩
 
+/-- **WS-SX SX53.2 part 6: the two slots of a MakePool** (seL4's
+`decodeARMMMUInvocation`).  The *parent* is the slot of the untyped capability
+the caller names as extra capability 0 (`utAddr`, looked up as the dispatch
+prologue's `lookupExtraCaps` looks it up — a failed walk is `seL4_FailedLookup`);
+the *root* is the capability in the slot the caller names as extra capability 1
+(`rootAddr`), `none` for an empty slot, which seL4's `lookupTargetSlot` refuses
+in its turn, after the untyped's checks (`Architecture.asidControlDstSlot`). -/
+def resolveMakePoolSlots (callerTid : SeLe4n.ThreadId) (utAddr rootAddr : SeLe4n.CPtr)
+    (st : SystemState) : Except KernelError (CSpaceAddr × Option Capability) :=
+  match st.getTcb? callerTid with
+  | none => .error .objectNotFound
+  | some callerTcb =>
+    match lookupSlot callerTcb utAddr st with
+    | .error f => .error (.failedLookup false f)
+    | .ok parent =>
+      match lookupSlot callerTcb rootAddr st with
+      | .error f => .error (.failedLookup false f)
+      | .ok rootRef => .ok (parent, SystemState.lookupSlotCap st rootRef)
+
+/-- **WS-SX SX53.2 part 6: the live `.asidControlMakePool` arm's transition** —
+seL4's `seL4_ARM_ASIDControl_MakePool`.  The decode (seL4's `length < 2`), then
+the untyped and the destination root, the caller's extra capabilities 0 and 1
+(`untyped?`, `root?`; a missing one is `seL4_TruncatedMessage`, the decode's
+check), then the two slots (`resolveMakePoolSlots`), then the MakePool
+(`Architecture.asidControlMakePool`: seL4's checks in its order, the label
+rule, and the writes). -/
+def asidControlMakePoolFromCap (tid : SeLe4n.ThreadId) (untyped? root? : Option SeLe4n.CPtr)
+    (args? : Except KernelError AsidControlMakePoolArgs) : Kernel Unit :=
+  fun st =>
+    match args? with
+    | .error e => .error e
+    | .ok args =>
+      match untyped?, root? with
+      | some utAddr, some rootAddr =>
+        match resolveMakePoolSlots tid utAddr rootAddr st with
+        | .error e => .error e
+        | .ok (parent, rootCap?) =>
+          Architecture.asidControlMakePool parent rootCap? args.dstIndex args.dstDepth st
+      | _, _ => .error .truncatedMessage
+
+/-- **WS-SX SX53.2 part 6**: what a successful `.asidControlMakePool` consists
+of — the decode, both extra capabilities named, the slots resolved, and the
+MakePool. -/
+theorem asidControlMakePoolFromCap_ok {tid : SeLe4n.ThreadId}
+    {untyped? root? : Option SeLe4n.CPtr} {args? : Except KernelError AsidControlMakePoolArgs}
+    {st st' : SystemState}
+    (h : asidControlMakePoolFromCap tid untyped? root? args? st = .ok ((), st')) :
+    ∃ (args : AsidControlMakePoolArgs) (utAddr rootAddr : SeLe4n.CPtr) (parent : CSpaceAddr)
+      (rootCap? : Option Capability),
+      args? = .ok args ∧ untyped? = some utAddr ∧ root? = some rootAddr ∧
+      resolveMakePoolSlots tid utAddr rootAddr st = .ok (parent, rootCap?) ∧
+      Architecture.asidControlMakePool parent rootCap? args.dstIndex args.dstDepth st =
+        .ok ((), st') := by
+  unfold asidControlMakePoolFromCap at h
+  cases hA : args? with
+  | error e => rw [hA] at h; cases h
+  | ok args =>
+    rw [hA] at h
+    simp only at h
+    cases hU : untyped? with
+    | none => rw [hU] at h; cases root? <;> cases h
+    | some utAddr =>
+      cases hR : root? with
+      | none => rw [hU, hR] at h; cases h
+      | some rootAddr =>
+        rw [hU, hR] at h
+        simp only at h
+        cases hS : resolveMakePoolSlots tid utAddr rootAddr st with
+        | error e => rw [hS] at h; cases h
+        | ok p =>
+          obtain ⟨parent, rootCap?⟩ := p
+          rw [hS] at h
+          exact ⟨args, utAddr, rootAddr, parent, rootCap?, rfl, rfl, rfl, hS, h⟩
+
+/-- **WS-SX SX53.2 part 6: an admitted MakePool is its writes**: when the
+issuing slots resolve (`resolveIssuingSlotsAt`, the untyped's slot and the
+destination the root names, the walks the arm makes) and the checks pass on
+them (`Architecture.asidControlMakePoolAdmitted`), the arm succeeds as
+`Architecture.asidControlMakePoolPerform`. -/
+theorem asidControlMakePoolFromCap_of_admitted {tid : SeLe4n.ThreadId}
+    {utAddr rootAddr : SeLe4n.CPtr} {args : AsidControlMakePoolArgs} {st : SystemState}
+    {parent dst : CSpaceAddr}
+    (hR : resolveIssuingSlotsAt tid utAddr rootAddr args.dstIndex args.dstDepth st =
+      .ok (parent, dst))
+    (hA : Architecture.asidControlMakePoolAdmitted parent dst st = true) :
+    asidControlMakePoolFromCap tid (some utAddr) (some rootAddr) (.ok args) st =
+      .ok ((), Architecture.asidControlMakePoolPerform parent dst
+        (Architecture.asidControlMakePoolSlot parent st) st) := by
+  unfold resolveIssuingSlotsAt at hR
+  unfold asidControlMakePoolFromCap resolveMakePoolSlots
+  cases hT : st.getTcb? tid with
+  | none => rw [hT] at hR; cases hR
+  | some callerTcb =>
+    rw [hT] at hR
+    simp only at hR ⊢
+    cases hP : lookupSlot callerTcb utAddr st with
+    | error f => rw [hP] at hR; cases hR
+    | ok p =>
+      rw [hP] at hR
+      simp only at hR ⊢
+      cases hQ : lookupSlot callerTcb rootAddr st with
+      | error f => rw [hQ] at hR; cases hR
+      | ok rootRef =>
+        rw [hQ] at hR
+        simp only at hR ⊢
+        have hD : Architecture.asidControlDstSlot (SystemState.lookupSlotCap st rootRef)
+            args.dstIndex args.dstDepth st = .ok dst := by
+          unfold Architecture.asidControlDstSlot
+          cases hC : SystemState.lookupSlotCap st rootRef with
+          | none => rw [hC] at hR; cases hR
+          | some rootCap =>
+            rw [hC] at hR
+            simp only at hR ⊢
+            cases hO : lookupSlotForCNodeOp false rootCap args.dstIndex args.dstDepth st with
+            | error e => rw [hO] at hR; cases hR
+            | ok d =>
+              rw [hO] at hR
+              simp only [Except.ok.injEq, Prod.mk.injEq] at hR
+              rw [hR.2]
+        have hPp : p = parent := by
+          cases hC : SystemState.lookupSlotCap st rootRef with
+          | none => rw [hC] at hR; cases hR
+          | some rootCap =>
+            rw [hC] at hR
+            simp only at hR
+            cases hO : lookupSlotForCNodeOp false rootCap args.dstIndex args.dstDepth st with
+            | error e => rw [hO] at hR; cases hR
+            | ok d =>
+              rw [hO] at hR
+              simp only [Except.ok.injEq, Prod.mk.injEq] at hR
+              exact hR.1
+        subst hPp
+        unfold Architecture.asidControlMakePool
+        rw [Architecture.asidControlMakePoolChecks_of_admitted hD hA]
+
 /-- **WS-ZA ZA6.32**: what a successful `.irqControlGet` consists of — the
 decode, the line checks, the resolved slots, and the issue. -/
 theorem irqControlGetFromCap_ok (tid : SeLe4n.ThreadId) (srcAddr : SeLe4n.CPtr)
@@ -5221,6 +5362,19 @@ def dispatchCapabilityOnly (decoded : SyscallDecodeResult)
     | .asidPool slot => fun st =>
         asidPoolAssignFromCap tid slot (callerExtraCapAddr? st tid decoded.msgInfo.extraCaps 0) st
     | _ => fun _ => .error (.invalidCapability 0)
+  -- WS-SX SX53.2 part 6: seL4's `seL4_ARM_ASIDControl_MakePool` — a pool made
+  -- from the untyped named as extra capability 0, its capability issued into
+  -- the slot the CNode named as extra capability 1 names by MR0 (index) and
+  -- MR1 (depth), as a derivation child of the untyped's slot
+  -- (`asidControlMakePoolFromCap`).
+  | .asidControlMakePool =>
+    some <| match cap.target with
+    | .asidControl _ => fun st =>
+        asidControlMakePoolFromCap tid
+          (callerExtraCapAddr? st tid decoded.msgInfo.extraCaps 0)
+          (callerExtraCapAddr? st tid decoded.msgInfo.extraCaps 1)
+          (decodeAsidControlMakePoolArgs decoded) st
+    | _ => fun _ => .error (.invalidCapability 0)
   -- WS-ZA ZA6.32: seL4's `seL4_IRQHandler_SetNotification` — the notification
   -- capability named as extra capability 0 (WS-SX SX6.4) bound to the
   -- handler's line (`irqHandlerSetNotificationFromCap`).
@@ -5830,6 +5984,12 @@ theorem dispatchCapabilityOnly_preserves_ipcInvariantFull
     case asidPool slot =>
       obtain ⟨_, _, _, _, _, hA⟩ := asidPoolAssignFromCap_ok hStep
       exact asidPoolAssign_preserves_ipcInvariantFull hObjInv hInv hA
+    all_goals try cases hStep
+  case asidControlMakePool =>
+    cases hTgt : cap.target <;> simp only [hTgt] at hStep
+    case asidControl _ =>
+      obtain ⟨_, _, _, _, _, _, _, _, _, hM⟩ := asidControlMakePoolFromCap_ok hStep
+      exact asidControlMakePool_preserves_ipcInvariantFull hObjInv hInv hM
     all_goals try cases hStep
   case irqHandlerSetNotification =>
     cases hTgt : cap.target <;> simp only [hTgt] at hStep
@@ -9898,7 +10058,7 @@ theorem dispatchWithCapChecked_wildcard_unreachable (sid : SyscallId) :
             .pageTableMap, .pageTableUnmap, .yield, .schedContextConsumed,
             .schedContextYieldTo, .irqHandlerAck, .irqControlGet,
             .irqHandlerSetNotification, .irqHandlerClear,
-            .schedContextUnbindObject, .asidPoolAssign] : List SyscallId) := by
+            .schedContextUnbindObject, .asidPoolAssign, .asidControlMakePool] : List SyscallId) := by
   cases sid <;> simp [List.mem_cons]
 
 -- ============================================================================

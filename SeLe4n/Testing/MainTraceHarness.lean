@@ -839,7 +839,7 @@ holds every fixture object's id, its free ids those no object holds, drawn
 lowest first (`bootIdPools`, the boot's own construction).  A carve in the
 trace names no object id: the kernel draws it from this range. -/
 private def withTraceIdRange (st : SystemState) : SystemState :=
-  { st with idPools := SeLe4n.Platform.Boot.bootIdPools [(0, 64)] st }
+  { st with idPools := SeLe4n.Platform.Boot.bootIdPools [(0, 64)] [] st }
 
 /-- **One object carved through the retype's own transition**: seL4's
 `seL4_Untyped_Retype` with a count of one (`untypedRetypeWindow`), the id the

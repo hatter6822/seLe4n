@@ -1310,13 +1310,14 @@ fn kernel_error_variant_count() {
 /// 44 and IrqControlGet, IrqHandlerSetNotification and IrqHandlerClear at 45 to
 /// 47; WS-SX SX6.5 retired TcbSetFaultHandler at 34 and WS-SX SX7.1 the
 /// untyped reset at 37; WS-SX SX8.3 added SchedContextUnbindObject at 48;
-/// WS-SX SX53.2 part 3 added AsidPoolAssign at 49, leaving 47 variants under
-/// an encoding bound of 50).
+/// WS-SX SX53.2 part 3 added AsidPoolAssign at 49 and part 6
+/// AsidControlMakePool at 50, leaving 48 variants under an encoding bound of
+/// 51).
 #[test]
 fn syscall_id_variant_count() {
-    const SYSCALL_COUNT: u64 = 47;
+    const SYSCALL_COUNT: u64 = 48;
     assert_eq!(SyscallId::COUNT, SYSCALL_COUNT as usize);
-    assert_eq!(SyscallId::ENCODING_BOUND, 50);
+    assert_eq!(SyscallId::ENCODING_BOUND, 51);
     for i in live_syscall_numbers() {
         assert!(
             SyscallId::from_u64(i).is_some(),
@@ -1469,7 +1470,8 @@ fn sched_context_boundary() {
     assert_eq!(SyscallId::from_u64(20).unwrap(), SyscallId::TcbSuspend);
 }
 
-/// AA1-B-5: COUNT is 47 (WS-SX SX53.2 part 3 added AsidPoolAssign at 49,
+/// AA1-B-5: COUNT is 48 (WS-SX SX53.2 part 6 added AsidControlMakePool at 50,
+/// after part 3 added AsidPoolAssign at 49,
 /// after WS-SX SX8.3 added SchedContextUnbindObject at 48, after WS-ZA ZA6.32 added IrqHandlerAck at 44 and
 /// IrqControlGet, IrqHandlerSetNotification and IrqHandlerClear at 45 to 47, after
 /// WS-ZA ZA6.29 added SchedContextYieldTo at 43, after
@@ -1486,7 +1488,7 @@ fn sched_context_boundary() {
 /// MintReplyCap).
 #[test]
 fn syscall_count_updated() {
-    assert_eq!(SyscallId::COUNT, 47);
+    assert_eq!(SyscallId::COUNT, 48);
 }
 
 /// AA1-B-6: SchedContext syscalls require Write access (API.lean:381-383).
@@ -1820,15 +1822,16 @@ fn declassify_roundtrip() {
 /// SchedContextYieldTo, moving it to 44; WS-ZA ZA6.32 added IrqHandlerAck,
 /// IrqControlGet, IrqHandlerSetNotification and IrqHandlerClear, moving it to
 /// 48; WS-SX SX8.3 added SchedContextUnbindObject, moving it to 49; WS-SX
-/// SX53.2 part 3 added AsidPoolAssign, moving it to 50).
+/// SX53.2 part 3 added AsidPoolAssign, moving it to 50, and part 6
+/// AsidControlMakePool, moving it to 51).
 #[test]
 fn syscall_boundary() {
-    assert!(SyscallId::from_u64(49).is_some()); // Last valid
-    assert!(SyscallId::from_u64(50).is_none()); // First invalid
+    assert!(SyscallId::from_u64(50).is_some()); // Last valid
+    assert!(SyscallId::from_u64(51).is_none()); // First invalid
     assert!(SyscallId::from_u64(8).is_none()); // Retired (WS-ZA ZA5.4 part 14)
     assert!(SyscallId::from_u64(34).is_none()); // Retired (WS-SX SX6.5)
     assert!(SyscallId::from_u64(37).is_none()); // Retired (WS-SX SX7.1)
-    assert_eq!(SyscallId::COUNT, 47);
+    assert_eq!(SyscallId::COUNT, 48);
 }
 
 /// WS-ZA ZA6.9: SchedContextConsumed roundtrip (discriminant 42).
@@ -1876,6 +1879,19 @@ fn asid_pool_assign_roundtrip() {
     assert_eq!(sid.to_u64(), 49);
     assert_eq!(sid.required_right(), AccessRight::Write);
     assert_eq!(sid.label(), Some(54));
+}
+
+/// WS-SX SX53.2 part 6: AsidControlMakePool roundtrip (discriminant 50).
+/// `seL4_ARM_ASIDControl_MakePool`: the ASID-control capability with the write
+/// right, the untyped as extra capability 0 and the CNode root as extra
+/// capability 1, label 53; returns nothing.
+#[test]
+fn asid_control_make_pool_roundtrip() {
+    let sid = SyscallId::from_u64(50).expect("AsidControlMakePool must exist");
+    assert_eq!(sid, SyscallId::AsidControlMakePool);
+    assert_eq!(sid.to_u64(), 50);
+    assert_eq!(sid.required_right(), AccessRight::Write);
+    assert_eq!(sid.label(), Some(53));
 }
 
 /// WS-ZA ZA6.32: IrqHandlerAck roundtrip (discriminant 44).
@@ -2202,6 +2218,8 @@ fn syscall_return_shape(sid: SyscallId) -> ReturnShape {
         | SyscallId::SchedContextUnbindObject
         // WS-SX SX53.2 part 3: an ASID assign returns nothing.
         | SyscallId::AsidPoolAssign
+        // WS-SX SX53.2 part 6: a MakePool returns nothing.
+        | SyscallId::AsidControlMakePool
         | SyscallId::TcbSuspend
         | SyscallId::TcbResume
         | SyscallId::TcbSetPriority
@@ -2833,6 +2851,8 @@ fn wrappers_name_their_syscalls() {
     assert_names("page_table_unmap", SyscallId::PageTableUnmap);
     let _ = sele4n_sys::vspace::asid_pool_assign(cap, cap, &mut buf);
     assert_names("asid_pool_assign", SyscallId::AsidPoolAssign);
+    let _ = sele4n_sys::vspace::asid_control_make_pool(cap, cap, cap, cap, 0, &mut buf);
+    assert_names("asid_control_make_pool", SyscallId::AsidControlMakePool);
     let _ = sele4n_sys::sched_context::yield_now();
     assert_names("yield_now", SyscallId::Yield);
     let _ = sele4n_sys::sched_context::sched_context_consumed(cap);

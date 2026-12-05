@@ -1097,8 +1097,10 @@ def retypedObjectIdRefused : UInt64 := 0xFFFF_FFFF_FFFF_FFFF
 destination**, as a word: on core `core`, the destination its current thread
 names (`resolveRetypeSlotsK` at the untyped capability `untyped`, the root
 `root`, depth `0` and one object, as the retype resolves it), and the id of the
-object the capability there names; `retypedObjectIdRefused` where any step
-finds nothing.  Every step answers through a continuation or an inlined match,
+object the capability there names, or, for an ASID pool's capability (the one
+an `ASIDControl_MakePool` from that untyped writes, WS-SX SX53.2 part 6), the
+pool-table slot it names; `retypedObjectIdRefused` where any step finds
+nothing.  Every step answers through a continuation or an inlined match,
 and the answer is a plain word, so the read builds no option, pair, slot
 reference or error, and allocates nothing.  Read, never written. -/
 def retypedObjectIdWord (st : SystemState) (core : SeLe4n.Kernel.Concurrency.CoreId)
@@ -1113,6 +1115,7 @@ def retypedObjectIdWord (st : SystemState) (core : SeLe4n.Kernel.Concurrency.Cor
         | some cap =>
           match cap.target with
           | .object id => id.toNat.toUInt64
+          | .asidPool k => k.toUInt64
           | _ => retypedObjectIdRefused
         | none => retypedObjectIdRefused)
 
@@ -3113,6 +3116,7 @@ def capFaultReceivePhase? : SyscallId → Option Bool
   | .schedContextUnbind     => some false
   | .schedContextUnbindObject => some false
   | .asidPoolAssign         => some false
+  | .asidControlMakePool    => some false
   | .tcbSuspend             => some false
   | .tcbResume              => some false
   | .tcbSetPriority         => some false

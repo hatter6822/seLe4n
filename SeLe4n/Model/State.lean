@@ -6709,7 +6709,7 @@ theorem idPoolsPlaced.of_extent {pools pools' : Array ObjIdPool} (h : idPoolsPla
     | some p =>
       rw [hq] at e
       simp only [Option.map_some, Option.some.injEq, ObjIdPool.extent, Prod.mk.injEq] at e
-      exact ⟨p, rfl, e.1, e.2⟩
+      exact ⟨p, rfl, e.1, e.2.1⟩
   refine ⟨fun k l p' q' hp hq hkl => ?_, fun k p' hp => ?_⟩
   · obtain ⟨p, hpOld, hb, hs⟩ := get k p' hp
     obtain ⟨q, hqOld, hb', hs'⟩ := get l q' hq

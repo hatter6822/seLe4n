@@ -716,12 +716,12 @@ example :
 -- §7 — Inventory examples (decidable)
 -- ============================================================================
 
-example : lockSetTheorems.length = 111 := by decide
+example : lockSetTheorems.length = 113 := by decide
 
-example : (lockSetTheorems.filter (fun t => t.category == .lockSet)).length = 45 := by
+example : (lockSetTheorems.filter (fun t => t.category == .lockSet)).length = 46 := by
   decide
 
-example : (lockSetTheorems.filter (fun t => t.category == .consistency)).length = 45 := by
+example : (lockSetTheorems.filter (fun t => t.category == .consistency)).length = 46 := by
   decide
 
 example : (lockSetTheorems.filter (fun t => t.category == .acquireSort)).length = 6 := by

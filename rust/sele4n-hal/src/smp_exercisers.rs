@@ -1373,8 +1373,9 @@ const RETYPED_OBJECT_ID_REFUSED: u64 = u64::MAX;
 /// into slot `offset` of the destination its caller on this core names
 /// (`untyped` the invoked capability's address, `root` the destination root's),
 /// read through the Lean seam — `retypedObjectIdExport` on the booted machine —
-/// or [`RETYPED_OBJECT_ID_REFUSED`].  The kernel draws the id itself, so the
-/// caller cannot name it; the heap exerciser logs it so the host-side gate
+/// or [`RETYPED_OBJECT_ID_REFUSED`]; for an ASID pool's capability there (a
+/// make-pool's, WS-SX SX53.2 part 6), the pool-table slot it names.  The
+/// kernel draws the id itself, so the caller cannot name it; the heap exerciser logs it so the host-side gate
 /// relates each carve to the id its retire returns.  The Lean side answers a
 /// plain word and allocates nothing.  Behind the readiness gate
 /// and the kernel-entry bracket as [`lean_stats_component`] is, for the same
@@ -1840,6 +1841,9 @@ const SCHED_CONTEXT_UNBIND_OBJECT: u64 = 48;
 /// `AsidPoolAssign` (`SyscallId` 49, WS-SX SX53.2 part 3).
 #[cfg(feature = "hw_target")]
 const ASID_POOL_ASSIGN: u64 = 49;
+/// `AsidControlMakePool` (`SyscallId` 50, WS-SX SX53.2 part 6).
+#[cfg(feature = "hw_target")]
+const ASID_CONTROL_MAKE_POOL: u64 = 50;
 /// **WS-ZA ZA6.2**: the steps of a scenario that are not syscalls, by a
 /// `syscall` no `SyscallId` takes.  A timer tick is entered as
 /// `handle_irq_per_core`'s timer branch enters it and measured as the kernel
@@ -2123,6 +2127,26 @@ const fn asid_pool_assign(name: &'static str, root: u64) -> RoundTrip {
     }
 }
 
+/// **WS-SX SX53.2 part 6: `ASIDControl_MakePool`** through the root task's
+/// ASID-control capability ([`ASID_CONTROL_CAP`]): the untyped `untyped`
+/// named as extra capability 0 and the root CNode as extra capability 1, and
+/// the destination's index (root slot `slot`'s address) and depth
+/// ([`ROOT_DEPTH`]) in MR0 and MR1, seL4's layout.  The pool takes its
+/// caller's label's least free pool-table slot.
+#[cfg(feature = "hw_target")]
+const fn asid_control_make_pool(name: &'static str, untyped: u64, slot: u64) -> RoundTrip {
+    RoundTrip {
+        msg_len: TWO_EXTRA_CAPS | 2,
+        caps_or_badges: Some((ROOT_IPC_BUFFER, [untyped, CNODE_CAP, 0], None)),
+        ..invocation(
+            name,
+            ASID_CONTROL_MAKE_POOL,
+            ASID_CONTROL_CAP,
+            [cap_address(slot), ROOT_DEPTH, 0, 0],
+        )
+    }
+}
+
 /// [`asid_pool_assign`] through [`EMPTY_ASID_POOL_CAP`], into the pool the
 /// boot took and bound nothing in: the first call writes the first entry the
 /// pool's array has ever held.  Each boot pool's array is built on its own
@@ -2400,6 +2424,12 @@ const ASID_POOL_SLOT: u64 = 53;
 /// run.
 #[cfg(feature = "hw_target")]
 const EMPTY_ASID_POOL_SLOT: u64 = 56;
+/// The root task's ASID-control capability (`Exerciser.asidControlSlot`, WS-SX
+/// SX53.2 part 6, seL4's `seL4_CapASIDControl`): a retype window's slot no
+/// other scenario names, deleted ([`DELETE_ASID_CONTROL`]) with the pool
+/// capabilities before the windows run.
+#[cfg(feature = "hw_target")]
+const ASID_CONTROL_SLOT: u64 = 57;
 /// The rights the boot gives the interrupt-control capability (`write` alone,
 /// `Capability.irqControl`), as a mint's rights word.
 #[cfg(feature = "hw_target")]
@@ -2485,6 +2515,9 @@ const ASID_POOL_CAP: u64 = cap_address(ASID_POOL_SLOT);
 /// [`EMPTY_ASID_POOL_SLOT`]'s capability address.
 #[cfg(feature = "hw_target")]
 const EMPTY_ASID_POOL_CAP: u64 = cap_address(EMPTY_ASID_POOL_SLOT);
+/// [`ASID_CONTROL_SLOT`]'s capability address.
+#[cfg(feature = "hw_target")]
+const ASID_CONTROL_CAP: u64 = cap_address(ASID_CONTROL_SLOT);
 #[cfg(feature = "hw_target")]
 const UNTYPED_CAP: u64 = cap_address(UNTYPED_SLOT);
 #[cfg(feature = "hw_target")]
@@ -3489,6 +3522,11 @@ const PAGE_TABLE_TYPE: u64 = 9;
 const VSPACE_ROOT_TYPE: u64 = 4;
 #[cfg(feature = "hw_target")]
 const UNTYPED_TYPE: u64 = 5 + (12 << 8);
+/// A child untyped of two pages (size bits 13): an untyped the ASID-control
+/// make-pool refuses, its region not one pool's size (seL4's
+/// `seL4_ASIDPoolBits`).
+#[cfg(feature = "hw_target")]
+const TWO_PAGE_UNTYPED_TYPE: u64 = 5 + (13 << 8);
 /// A child untyped of 2^46 bytes, more than any region the exerciser holds:
 /// the carve the region refuses (`untyped-retype-region-exhausted`).
 #[cfg(feature = "hw_target")]
@@ -17622,8 +17660,52 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
             CNODE_CAP,
             [FRAME_SLOT, 0, 0, 0],
         ),
+        // WS-SX SX53.2 part 6: seL4's `ASIDControl_MakePool` of the childless
+        // one-page untyped into the emptied move slot, the pool its label's
+        // least free pool-table slot (a carve of the pool's own cells); the
+        // same call again is refused `RevokeFirst`, the pool's capability now
+        // the untyped's derivation child (`ensureNoChildren`), before the
+        // occupied destination is read.  The pool's capability is deleted, so
+        // the untyped is childless again for its own delete.
+        RoundTrip {
+            returns: Some((0, [None; 4])),
+            ..asid_control_make_pool("asid-control-make-pool", FRAME_CAP, MOVE_SLOT)
+        },
+        RoundTrip {
+            returns: refused(REVOCATION_REQUIRED),
+            ..asid_control_make_pool("asid-control-make-pool-revoke-first", FRAME_CAP, MOVE_SLOT)
+        },
+        invocation(
+            "made-asid-pool-delete",
+            CSPACE_DELETE,
+            CNODE_CAP,
+            [MOVE_SLOT, 0, 0, 0],
+        ),
         invocation(
             "child-untyped-delete",
+            CSPACE_DELETE,
+            CNODE_CAP,
+            [FRAME_SLOT, 0, 0, 0],
+        ),
+        // A two-page untyped is no pool's region: refused `InvalidCapability`
+        // naming capability 1 (the untyped, extra capability 0), before the
+        // derivation and the destination are read.
+        retype(
+            "untyped-retype-two-page-untyped",
+            UNTYPED_CAP,
+            [TWO_PAGE_UNTYPED_TYPE, CNODE_CAP, FRAME_SLOT],
+            ROOT_IPC_BUFFER,
+        ),
+        RoundTrip {
+            returns: refused_with(INVALID_CAPABILITY, 1, [Some(1), None, None, None]),
+            ..asid_control_make_pool(
+                "asid-control-make-pool-two-page-untyped",
+                FRAME_CAP,
+                MOVE_SLOT,
+            )
+        },
+        invocation(
+            "two-page-untyped-delete",
             CSPACE_DELETE,
             CNODE_CAP,
             [FRAME_SLOT, 0, 0, 0],
@@ -18476,6 +18558,10 @@ const INVALID_CAPABILITY: u64 = 0;
 const TARGET_SLOT_OCCUPIED: u64 = 18;
 #[cfg(feature = "hw_target")]
 const INVALID_ARGUMENT: u64 = 39;
+/// `KernelError.revocationRequired`'s discriminant (`sele4n-types`): seL4's
+/// `seL4_RevokeFirst`.
+#[cfg(feature = "hw_target")]
+const REVOCATION_REQUIRED: u64 = 38;
 
 /// **WS-ZA ZA5.4 part 25: the final delete of a reply whose caller still waits
 /// on it**, run as the root task once the partner is suspended (so the roles
@@ -18791,6 +18877,19 @@ const DELETE_EMPTY_ASID_POOL: RoundTrip = RoundTrip {
         CSPACE_DELETE,
         CNODE_CAP,
         [EMPTY_ASID_POOL_SLOT, 0, 0, 0],
+    )
+};
+/// **The ASID-control capability's delete**, measured, beside
+/// [`DELETE_ASID_POOL`] and for the same reason: the windows carve into its
+/// slot.  An ASID-control capability retires nothing.
+#[cfg(feature = "hw_target")]
+const DELETE_ASID_CONTROL: RoundTrip = RoundTrip {
+    returns: Some((0, [None; 4])),
+    ..invocation(
+        "delete-asid-control-capability",
+        CSPACE_DELETE,
+        CNODE_CAP,
+        [ASID_CONTROL_SLOT, 0, 0, 0],
     )
 };
 /// The boot audit capability minted read-only into [`READ_ONLY_AUDIT_SLOT`],
@@ -20600,6 +20699,12 @@ fn heap_allocations_per_syscall() -> Option<bool> {
             for first in [true, false] {
                 let which = if first { " (first call)" } else { "" };
                 if heap_allocations_round_trip(&DELETE_EMPTY_ASID_POOL, which) != Some(true) {
+                    return Some(false);
+                }
+            }
+            for first in [true, false] {
+                let which = if first { " (first call)" } else { "" };
+                if heap_allocations_round_trip(&DELETE_ASID_CONTROL, which) != Some(true) {
                     return Some(false);
                 }
             }
@@ -26898,6 +27003,32 @@ fn heap_allocations_round_trip_at(
                         trip.msg[1],
                         count,
                         child,
+                        root,
+                        offset
+                    );
+                }
+            }
+            // WS-SX SX53.2 part 6: a make-pool that succeeded carved one ASID
+            // pool, its own cells the gate's `asid-pool/0` pin, and names the
+            // pool-table slot the kernel chose for it (read back through the
+            // pool capability now in the destination: the untyped extra
+            // capability 0, the root extra capability 1, the destination
+            // root slot the index word addresses).
+            if let (ASID_CONTROL_MAKE_POOL, Some((_, [untyped, root, _], _))) =
+                (trip.syscall, trip.caps_or_badges)
+            {
+                if regs[1] >> 12 < crate::svc_dispatch::ERROR_LABEL_BASE {
+                    let offset = trip.msg[0] & !ROOT_CNODE_GUARD;
+                    let pool = lean_retyped_object_id_word(untyped, root, offset);
+                    if pool == RETYPED_OBJECT_ID_REFUSED {
+                        crate::kprintln!(
+                            "[smp-test] FAIL: heap-allocations-per-syscall: {name}: the made pool's slot could not be read"
+                        );
+                        return Some(false);
+                    }
+                    crate::kprintln!(
+                        "[smp-test] heap-allocations-per-syscall: {name}: core {core}{which}: carved asid-pool/0 x1 at {} into {:#x}/{}",
+                        pool,
                         root,
                         offset
                     );

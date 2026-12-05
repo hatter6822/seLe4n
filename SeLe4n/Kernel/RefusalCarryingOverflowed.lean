@@ -46,7 +46,7 @@ open Architecture.SyscallArgDecode
 
 /-- The target an invocation reads its arguments under: a core's scheduling
 control for the configure, the interrupt control for the handler issue, the
-service registry for the service calls (WS-SX SX6.7), and an object for every
+ASID control for the MakePool (WS-SX SX53.2 part 6), the service registry for the service calls (WS-SX SX6.7), and an object for every
 other invocation.  Any other target is refused `.invalidCapability` before the
 arguments are read, as seL4's capability kind chooses the decode before the
 decode checks the length. -/
@@ -56,6 +56,8 @@ decode checks the length. -/
   | .schedContextConfigure, _ => false
   | .irqControlGet, .irqControl _ => true
   | .irqControlGet, _ => false
+  | .asidControlMakePool, .asidControl _ => true
+  | .asidControlMakePool, _ => false
   | .serviceRegister, .serviceRegistry _ | .serviceRevoke, .serviceRegistry _
   | .serviceQuery, .serviceRegistry _ => true
   | .serviceRegister, _ | .serviceRevoke, _ | .serviceQuery, _ => false
@@ -87,7 +89,7 @@ theorem dispatchWithCapChecked_eq_truncated (ctx : LabelingContext)
       decodeUntypedRetypeArgs, decodePageMapArgs,
       decodeVSpaceUnifyInstructionArgs, decodeServiceRegisterArgs,
       
-      decodeIrqControlGetArgs, decodeSetPriorityArgs, decodeSetMCPriorityArgs,
+      decodeIrqControlGetArgs, decodeAsidControlMakePoolArgs, decodeSetPriorityArgs, decodeSetMCPriorityArgs,
       decodeSetIPCBufferArgs, decodeSetAffinityArgs,
       decodeSetSpaceArgs, decodePageTableMapArgs, truncationMinimum, hL _ hT, bind,
       Except.bind, dispatchCapabilityOnlyChecked, untypedRetypeFromCap_truncated,

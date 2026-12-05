@@ -307,6 +307,27 @@ theorem of_objects_eq {st st' : SystemState} (hInv : st.objects.invExt)
     QueueLabelsFrame st st' :=
   ⟨.of_objects_eq h, .of_objects_eq h, .of_objects_eq h, h ▸ hInv, .of_eq hA⟩
 
+/-- WS-SX SX53.2 part 6: **the MakePool**: the pool capability's insert, its
+derivation edge and the untyped capability's free-index write, a records frame,
+then a pool put in a free slot of the table, which writes no object and binds
+no ASID (`AsidPoolTable.lookup_makePool`). -/
+theorem asidControlMakePool {parent : CSpaceAddr} {rootCap? : Option Capability}
+    {index : SeLe4n.CPtr} {depth : Nat} {st st' : SystemState} (hInv : st.objects.invExt)
+    (h : Architecture.asidControlMakePool parent rootCap? index depth st = .ok ((), st')) :
+    QueueLabelsFrame st st' := by
+  obtain ⟨-, -, -, dst, k, st1, -, -, -, -, -, -, -, -, -, -, hFree, hI, rfl⟩ :=
+    Architecture.asidControlMakePool_ok_decompose h
+  have F1 := RecordsFrame.cspaceInsertSlot hInv hI
+  have F2 := F1.trans (RecordsFrame.cdtAddChild st1 parent dst .retype F1.invExt)
+  have F3 := F2.trans (RecordsFrame.setCapFreeIndex _ parent asidPoolBytes F2.invExt)
+  have hF : (setCapFreeIndex (st1.cdtAddChild parent dst .retype) parent
+      asidPoolBytes).asidPools.taken k = false := by rw [F3.asid]; exact hFree
+  exact (of_frame F3).trans
+    ⟨.of_objects_eq rfl, .of_objects_eq rfl, .of_objects_eq rfl, F3.invExt,
+      fun a o hB => by
+        unfold SystemState.asidLookup at hB ⊢
+        rw [← AsidPoolTable.lookup_makePool _ hF a]; exact hB⟩
+
 /-- **A store of an object that waits on no endpoint**: no thread, or a thread
 blocked on none. -/
 theorem storeObject_noWait {st st' : SystemState} {k : SeLe4n.ObjId} {o : KernelObject}
@@ -880,6 +901,12 @@ theorem dispatchCapabilityOnly_queueLabelsFrame
   case irqControlGet =>
     cases hTgt : cap.target <;> simp only [hTgt] at hStep
     case irqControl => exact QueueLabelsFrame.of_frame (RecordsFrame.irqControlGetFromCap hInv hStep)
+    all_goals try cases hStep
+  case asidControlMakePool =>
+    cases hTgt : cap.target <;> simp only [hTgt] at hStep
+    case asidControl =>
+      obtain ⟨_, _, _, _, _, -, -, -, -, hA⟩ := asidControlMakePoolFromCap_ok hStep
+      exact QueueLabelsFrame.asidControlMakePool hInv hA
     all_goals try cases hStep
   case irqHandlerSetNotification =>
     cases hTgt : cap.target <;> simp only [hTgt] at hStep

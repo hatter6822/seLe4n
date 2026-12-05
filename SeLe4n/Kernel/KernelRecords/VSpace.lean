@@ -10,6 +10,7 @@
 import SeLe4n.Kernel.KernelRecords.Delete
 import SeLe4n.Kernel.MappingRecordStage.Capability
 import SeLe4n.Kernel.ReschedulePendingArms.Dispatch
+import SeLe4n.Kernel.Architecture.AsidControlMakePool
 
 /-!
 # The VSpace and page-table arms keep the records
@@ -237,6 +238,32 @@ theorem asidPoolAssign {slot : Nat} {rootId : SeLe4n.ObjId} {st st' : SystemStat
     (fun h => teardownWellFormed_assignRoot (st₁ := Architecture.withAsidBound st a rootId)
       h.1 hObj hUn hValid hFresh rfl hS hL.1 hL.2)
     (by rw [storeObject_machine_eq _ st' _ _ hS]; rfl) hK
+
+/-- WS-SX SX53.2 part 6: **a pool put in a free slot of the table keeps the
+records**: it binds no ASID (`AsidPoolTable.lookup_makePool`) and writes no
+object. -/
+theorem kernelRecordsSound_withAsidPoolMade {st : SystemState} {k : Nat}
+    (hF : st.asidPools.taken k = false) (h : st.kernelRecordsSound) :
+    (Architecture.withAsidPoolMade st k).kernelRecordsSound :=
+  ⟨teardownWellFormed_of_rootViews_lookup h.1.1
+    (funext fun a => AsidPoolTable.lookup_makePool st.asidPools hF a) (fun _ => rfl) h.1,
+   h.2.1, h.2.2.1, h.2.2.2⟩
+
+/-- WS-SX SX53.2 part 6: **the MakePool**: the pool capability's insert and its
+derivation edge, the untyped capability's free-index write, all records
+frames, then the pool put in a free slot of the table. -/
+theorem asidControlMakePool {parent : CSpaceAddr} {rootCap? : Option Capability}
+    {index : SeLe4n.CPtr} {depth : Nat} {st st' : SystemState}
+    (h : Architecture.asidControlMakePool parent rootCap? index depth st = .ok ((), st')) :
+    RecordsStage st st' := by
+  obtain ⟨-, -, -, dst, k, st1, -, -, -, -, -, -, -, -, -, -, hFree, hI, rfl⟩ :=
+    Architecture.asidControlMakePool_ok_decompose h
+  intro hK
+  have hInv := KernelRecords.objects_invExt hK
+  have F1 := RecordsFrame.cspaceInsertSlot hInv hI
+  have F2 := F1.trans (RecordsFrame.cdtAddChild st1 parent dst .retype F1.invExt)
+  have F3 := F2.trans (RecordsFrame.setCapFreeIndex _ parent asidPoolBytes F2.invExt)
+  exact kernelRecordsSound_withAsidPoolMade (by rw [F3.asid]; exact hFree) (F3.preserves hK)
 
 /-- **The page-table removal**: the table's record cleared and, when its root
 still holds it, the root losing the table slot. -/

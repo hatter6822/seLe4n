@@ -5128,6 +5128,9 @@ inductive SyscallId where
   | asidPoolAssign         -- WS-SX SX53.2 part 3: assign a VSpace root an ASID
                            -- from the invoked pool (seL4_ARM_ASIDPool_Assign),
                            -- through `asidPoolAssign`
+  | asidControlMakePool    -- WS-SX SX53.2 part 6: make an ASID pool from a
+                           -- 4 KiB untyped (seL4_ARM_ASIDControl_MakePool),
+                           -- through `asidControlMakePool`
   deriving Repr, DecidableEq, Inhabited
 
 namespace SyscallId
@@ -5186,13 +5189,14 @@ namespace SyscallId
   | .irqHandlerClear       => 47
   | .schedContextUnbindObject => 48
   | .asidPoolAssign        => 49
+  | .asidControlMakePool   => 50
 
 /-- Total number of modeled syscalls (variants). -/
-def count : Nat := 47
+def count : Nat := 48
 
 /-- One past the largest syscall number: every number below it is a variant's
     or a retired one. -/
-def encodingBound : Nat := 50
+def encodingBound : Nat := 51
 
 /-- Retired operation codes, never reassigned: `8`, the in-place lifecycle
     retype (WS-ZA ZA5.4 part 14); `34`, the fault-handler configuration that
@@ -5251,6 +5255,7 @@ def retiredNumbers : List Nat := [8, 34, 37]
   | 47 => some .irqHandlerClear
   | 48 => some .schedContextUnbindObject
   | 49 => some .asidPoolAssign
+  | 50 => some .asidControlMakePool
   | _  => none
 
 instance : ToString SyscallId where
@@ -5302,6 +5307,7 @@ instance : ToString SyscallId where
     | .irqHandlerClear       => "irqHandlerClear"
     | .schedContextUnbindObject => "schedContextUnbindObject"
     | .asidPoolAssign        => "asidPoolAssign"
+    | .asidControlMakePool   => "asidControlMakePool"
 
 /-- AC4-D/IF-01: Exhaustive list of all SyscallId variants. Used by the enforcement
     boundary completeness witness to ensure every syscall is classified. The
@@ -5323,7 +5329,7 @@ def all : List SyscallId :=
   , .pageTableMap, .pageTableUnmap, .yield, .schedContextConsumed
   , .schedContextYieldTo, .irqHandlerAck, .irqControlGet
   , .irqHandlerSetNotification, .irqHandlerClear, .schedContextUnbindObject
-  , .asidPoolAssign ]
+  , .asidPoolAssign, .asidControlMakePool ]
 
 /-- AC4-D: Compile-time check — `all` has exactly `count` elements.
     Fails at compile time if a variant is added to the inductive but not to `all`. -/
@@ -5356,9 +5362,9 @@ theorem toNat_ofNat {n : Nat} {s : SyscallId} (h : SyscallId.ofNat? n = some s) 
   | 20 | 21 | 22 | 23 | 24 | 25
   | 26 | 27 | 28 | 29 | 30
   | 31 | 32 | 33 | 34 | 35 | 36 | 37 | 38 | 39 | 40 | 41 | 42 | 43 | 44
-  | 45 | 46 | 47 | 48 | 49 =>
+  | 45 | 46 | 47 | 48 | 49 | 50 =>
     intro s h; simp [ofNat?] at h <;> (subst h; rfl)
-  | n + 50 => intro s h; simp [ofNat?] at h
+  | n + 51 => intro s h; simp [ofNat?] at h
 
 /-- Injectivity: the toNat encoding is injective. -/
 theorem toNat_injective {a b : SyscallId} (h : a.toNat = b.toNat) : a = b := by
@@ -5379,8 +5385,8 @@ theorem ofNat?_isSome_iff (n : Nat) :
   | 20 | 21 | 22 | 23 | 24 | 25
   | 26 | 27 | 28 | 29 | 30
   | 31 | 32 | 33 | 34 | 35 | 36 | 37 | 38 | 39 | 40 | 41 | 42 | 43 | 44
-  | 45 | 46 | 47 | 48 | 49 => rfl
-  | n + 50 => simp [ofNat?, encodingBound, retiredNumbers]
+  | 45 | 46 | 47 | 48 | 49 | 50 => rfl
+  | n + 51 => simp [ofNat?, encodingBound, retiredNumbers]
 
 /-- The retired in-place retype's number names no syscall. -/
 theorem ofNat?_retired : ofNat? 8 = none := rfl
@@ -5635,6 +5641,7 @@ def label? : SyscallId → Option Nat
   | .pageTableUnmap => some 45
   | .vspaceMap => some 46
   | .vspaceUnmap => some 47
+  | .asidControlMakePool => some 53
   | .asidPoolAssign => some 54
   | .serviceRegister => some 57
   | .serviceRevoke => some 58
@@ -5700,6 +5707,7 @@ def ofLabel? : Nat → Option SyscallId
   | 45 => some .pageTableUnmap
   | 46 => some .vspaceMap
   | 47 => some .vspaceUnmap
+  | 53 => some .asidControlMakePool
   | 54 => some .asidPoolAssign
   | 57 => some .serviceRegister
   | 58 => some .serviceRevoke

@@ -278,6 +278,13 @@ def bootAsidPools : List Nat :=
     `rust/sele4n-hal/src/smp_exercisers.rs` names it `EMPTY_ASID_POOL_SLOT`. -/
 def emptyAsidPoolSlot : Nat := 56
 
+/-- **WS-SX SX53.2 part 6**: the root CNode slot of the root task's
+    ASID-control capability (seL4's `seL4_CapASIDControl`), a retype window's
+    slot no other scenario names.  The exerciser makes a pool through it and
+    deletes it with the pool capabilities before the windows run.
+    `rust/sele4n-hal/src/smp_exercisers.rs` names it `ASID_CONTROL_SLOT`. -/
+def asidControlSlot : Nat := 57
+
 /-- The root CNode slot holding the boot audit capability: the exerciser's copy
     slot, which no scenario fills before the audit scenarios end, and whose
     next use is a copy rather than a carve. -/
@@ -319,7 +326,8 @@ def rootIpcBufferVAddr : Nat := 2 <<< 39
     per further extension's untyped (`extraUntypeds`, `count` of them), and
     (WS-SX SX53.1) the untrusted domain's untyped (`upperUntypedSlot`), and
     (WS-SX SX53.2 part 3) pool 0's capability (`asidPoolSlot`), and the
-    capability to the pool the boot leaves empty (`emptyAsidPoolSlot`).  The
+    capability to the pool the boot leaves empty (`emptyAsidPoolSlot`), and
+    (part 6) the ASID-control capability (`asidControlSlot`).  The
     boot adds the root server's four (`rootServerFrameSlot`). -/
 def rootTaskCNodeSlots (count : Nat) : List (SeLe4n.Slot × Capability) :=
   [ (SeLe4n.Slot.ofNat 1, rpi5InitialCap rootTaskTcbId [.read, .write, .grant, .grantReply])
@@ -336,6 +344,7 @@ def rootTaskCNodeSlots (count : Nat) : List (SeLe4n.Slot × Capability) :=
   , (SeLe4n.Slot.ofNat serviceRegistrySlot, Capability.serviceRegistry)
   , (SeLe4n.Slot.ofNat asidPoolSlot, Capability.asidPoolOf 0)
   , (SeLe4n.Slot.ofNat emptyAsidPoolSlot, Capability.asidPoolOf emptyBootAsidPool)
+  , (SeLe4n.Slot.ofNat asidControlSlot, Capability.asidControl)
   , (SeLe4n.Slot.ofNat upperUntypedSlot,
       rpi5InitialCap upperUntypedId [.read, .write, .retype]) ] ++
   schedControlBootSlots schedControlSlotBase ++

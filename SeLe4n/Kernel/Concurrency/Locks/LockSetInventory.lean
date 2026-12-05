@@ -193,6 +193,8 @@ def lockSetTheorems : List LockSetTheorem :=
       lockSet_irqControlGet .lockSet,
     lkst! "lockSet for asidPoolAssign"
       lockSet_asidPoolAssign .lockSet,
+    lkst! "lockSet for asidControlMakePool"
+      lockSet_asidControlMakePool .lockSet,
     lkst! "lockSet for irqHandlerSetNotification"
       lockSet_irqHandlerSetNotification .lockSet,
     lkst! "lockSet for irqHandlerClear"
@@ -284,6 +286,8 @@ def lockSetTheorems : List LockSetTheorem :=
       lockSet_consistent_irqControlGet .consistency,
     lkst! "lockSet_consistent for asidPoolAssign"
       lockSet_consistent_asidPoolAssign .consistency,
+    lkst! "lockSet_consistent for asidControlMakePool"
+      lockSet_consistent_asidControlMakePool .consistency,
     lkst! "lockSet_consistent for irqHandlerSetNotification"
       lockSet_consistent_irqHandlerSetNotification .consistency,
     lkst! "lockSet_consistent for irqHandlerClear"
@@ -403,23 +407,23 @@ added the `schedContextConsumed` lockSet + consistency pair, and WS-ZA ZA6.29
 the `schedContextYieldTo` pair, and WS-ZA ZA6.32 the `irqHandlerAck`,
 `irqControlGet`, `irqHandlerSetNotification` and `irqHandlerClear` pairs, and
 WS-SX SX8.3 the `schedContextUnbindObject` pair, and WS-SX SX53.2 part 3 the
-`asidPoolAssign` pair.
+`asidPoolAssign` pair, and part 6 the `asidControlMakePool` pair.
 WS-SX SX6.5 removed the `tcbSetFaultHandler` pair with the syscall: seL4-MCS
 sets the fault endpoint in `TCB_SetSpace`, whose footprint gained the
 endpoint's read. -/
 theorem lockSetTheorems_count :
-    lockSetTheorems.length = 111 := by decide
+    lockSetTheorems.length = 113 := by decide
 
-/-- WS-SM SM3.B: 45 entries in the `lockSet` category (one per statically
+/-- WS-SM SM3.B: 46 entries in the `lockSet` category (one per statically
 declared SyscallId variant). -/
 theorem lockSetTheorems_lockSet_count :
-    (lockSetTheorems.filter (fun t => t.category == .lockSet)).length = 45 := by
+    (lockSetTheorems.filter (fun t => t.category == .lockSet)).length = 46 := by
   decide
 
-/-- WS-SM SM3.B: 45 entries in the `consistency` category (one per statically
+/-- WS-SM SM3.B: 46 entries in the `consistency` category (one per statically
 declared SyscallId variant). -/
 theorem lockSetTheorems_consistency_count :
-    (lockSetTheorems.filter (fun t => t.category == .consistency)).length = 45 := by
+    (lockSetTheorems.filter (fun t => t.category == .consistency)).length = 46 := by
   decide
 
 /-- WS-SM SM3.B: 6 entries in the `acquireSort` category

@@ -493,8 +493,8 @@ since v0.37.108 a configuration with boot roots and no pool is refused), and the
 table (`bootFromPlatformCheckedStartedFor_asidsPooled`).  The root CNode holds
 the ASID-control capability at slot `17` and pool 0's at slot `18` (`virt`:
 `23` and `24`).  A pool capability selects `seL4_ARM_ASIDPool_Assign` (since
-v0.37.107, below); the control capability selects nothing yet, and the plan's
-SX53.2 row orders the bindings' projection, the make-pool and the deletes.
+v0.37.107, below) and the control capability `seL4_ARM_ASIDControl_MakePool`
+(since v0.37.110, below); the plan's SX53.2 row orders the deletes.
 
 **The pool shape (since v0.37.108).**  Every bound ASID lies in the pool of a
 taken high slot, and ASID 0 is bound to nothing.  Both hold by the storage's
@@ -550,6 +550,36 @@ checks: the root's label must be the pool's (`asidPoolAssignLabelGate`,
 pool's label does not flow to sees neither
 (`asidPoolAssign_rootHidden_of_poolHidden`,
 `asidPoolAssign_preserves_projection`).
+
+**The make-pool (`seL4_ARM_ASIDControl_MakePool`, since v0.37.110).**
+`SyscallId` 50, label 53, invoked on the ASID-control capability with the write
+right, a 4 KiB untyped as extra capability 0 and a CNode root as extra
+capability 1, the destination's index and depth in MR0 and MR1
+(`asidControlMakePoolFromCap`, `Architecture.asidControlMakePool`).  Another
+label on the control capability is `illegalOperation`; fewer than two words or
+a missing extra capability is `truncatedMessage`.  Then seL4's checks, in its
+order (`asidControlMakePoolChecks`): a table with no free slot is
+`targetSlotOccupied` (seL4's `DeleteFirst`); a capability that is not a
+non-device untyped of exactly 4 KiB is `invalidCapability 1`; an untyped slot
+with a derivation child is `revocationRequired` (seL4's `RevokeFirst`,
+`ensureNoChildren`); the destination's lookup refuses as `lookupTargetSlot`
+does (`failedLookup`), and an occupied destination is `targetSlotOccupied`.
+The pool takes the least free slot of the untyped's label's slot range
+(`asidLabelFreeSlot`; the range is the untyped's id pool's, `ObjIdPool`'s
+`asidSlotBase` and `asidSlotCount`, D88), or the make-pool is
+`targetSlotOccupied` when that range is full.  The writes are seL4's
+`performASIDControlInvocation` (`asidControlMakePoolPerform`): the pool
+capability inserted as the untyped slot's derivation child, the untyped's free
+index set to its region's size, and a fresh pool put in the slot
+(`AsidPoolTable.makePool`, a pool array built on its own by `freshPool`); no
+object record is made.  The pool's cells, its capability's slot and its
+derivation node are the make-pool's own carve, the heap gate's `asid-pool/0`
+pin.  Each invariant family survives it, and the projection does under the
+untyped, its slot and the destination hidden (`idPoolsLabelled` puts the new
+slot in the untyped's label, `asidControlMakePool_preserves_projection`).  The
+table-full check precedes the label rule, as seL4 orders it, so whether the
+whole table is full is visible across labels: a one-bit channel the plan
+records.
 
 An unassigned root holds `ASID.invalid`.  No pool entry ever names it
 (`AsidPoolTable.lookup_invalid`): the fourth conjunct of

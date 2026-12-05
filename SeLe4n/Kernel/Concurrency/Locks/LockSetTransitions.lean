@@ -4248,6 +4248,22 @@ def lockSet_asidPoolAssign (callerTid : ThreadId) (cnodeRootObjId rootObjId : Ob
      (vspaceRootLock rootObjId, .write),
      (stateLevelLock, .write)]
 
+/-- WS-SX SX53.2 part 6: `lockSet` for `asidControlMakePool`.  The MakePool
+reads the caller and its CSpace root (the two extra capabilities' lookups) and
+the untyped it makes the pool from; it writes the untyped capability's CNode
+(the free index set to the region's size), the destination CNode (the pool
+capability's insert), and the derivation tree and the ASID table, state-level
+tables (`stateLevelLock`). -/
+def lockSet_asidControlMakePool (callerTid : ThreadId)
+    (cnodeRootObjId parentCnodeObjId untypedObjId dstCnodeObjId : ObjId) : LockSet :=
+  lockSetOfList
+    [(tcbLock callerTid, .read),
+     (cnodeLock cnodeRootObjId, .read),
+     (cnodeLock parentCnodeObjId, .write),
+     (untypedLock untypedObjId, .read),
+     (cnodeLock dstCnodeObjId, .write),
+     (stateLevelLock, .write)]
+
 /-- WS-ZA ZA6.32: `lockSet` for `irqHandlerSetNotification`.  The line's node
 slot is emptied by the finalising delete (`cspaceDelete`'s footprint, the
 unmapped root among it) and the notification capability copied there from
@@ -4963,6 +4979,10 @@ def permittedKinds (sid : SyscallId) : List LockKind :=
   -- writes the VSpace root and the ASID table (a state-level table).
   | .asidPoolAssign =>
       [.tcb, .cnode, .vspaceRoot, .objStore]
+  -- WS-SX SX53.2 part 6: the MakePool reads the caller, its CSpace root and the
+  -- untyped, and writes two CNodes, the derivation tree and the ASID table.
+  | .asidControlMakePool =>
+      [.tcb, .cnode, .untyped, .objStore]
   -- WS-ZA ZA6.32: the set and the clear delete the line's node slot by the
   -- finalising delete, so they write the kinds the delete writes.
   | .irqHandlerSetNotification | .irqHandlerClear =>
@@ -5055,7 +5075,7 @@ def declaresStaticLockFootprint : SyscallId → Bool
   | .schedContextYieldTo | .irqHandlerAck | .irqControlGet | .irqHandlerSetNotification | .irqHandlerClear
   | .tcbSuspend | .tcbResume | .tcbSetPriority | .tcbSetMCPriority
   | .tcbSetIPCBuffer | .tcbSetAffinity | .tcbSetSpace | .pageTableMap | .pageTableUnmap
-  | .tcbBindNotification | .tcbUnbindNotification | .asidPoolAssign
+  | .tcbBindNotification | .tcbUnbindNotification | .asidPoolAssign | .asidControlMakePool
   | .declassify | .declassifySignal | .auditRead | .auditDrain => true
 
 /-- **The exemption is exactly two arms**, each an unbounded state-discovered
@@ -6818,6 +6838,27 @@ theorem lockSet_consistent_asidPoolAssign (callerTid : ThreadId) (cnRoot rootObj
         · rw [h]; simp; decide
         rcases List.mem_cons.mp hMem with h | hMem
         · rw [h]; simp; decide
+        rcases List.mem_cons.mp hMem with h | hMem
+        · rw [h]; simp; decide
+        rcases List.mem_cons.mp hMem with h | hMem
+        · rw [h]; simp [stateLevelLock]; decide
+        exact absurd hMem (by intro h; cases h))
+
+/-- WS-SX SX53.2 part 6: SM3.B.4 for `.asidControlMakePool`. -/
+theorem lockSet_consistent_asidControlMakePool (callerTid : ThreadId)
+    (cnRoot parentCn untypedId dstCn : ObjId) :
+    ∀ p ∈ (lockSet_asidControlMakePool callerTid cnRoot parentCn untypedId dstCn).pairs,
+      p.fst.kind ∈ permittedKinds .asidControlMakePool :=
+  lockSet_consistent_of_extended_base _ _
+    (by intro p hMem
+        rcases List.mem_cons.mp hMem with h | hMem
+        · rw [h]; simp; decide
+        rcases List.mem_cons.mp hMem with h | hMem
+        · rw [h]; simp; decide
+        rcases List.mem_cons.mp hMem with h | hMem
+        · rw [h]; simp; decide
+        rcases List.mem_cons.mp hMem with h | hMem
+        · rw [h]; simp [untypedLock]; decide
         rcases List.mem_cons.mp hMem with h | hMem
         · rw [h]; simp; decide
         rcases List.mem_cons.mp hMem with h | hMem
