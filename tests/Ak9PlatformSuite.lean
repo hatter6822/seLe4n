@@ -3110,8 +3110,11 @@ def boot_takes_one_asid_pool_per_label : IO Unit := do
       if let some (cnode, ctl, pool) := caps? then
         expect s!"SX53.2 {name}: the root CNode holds the ASID-control capability"
           (ist.state.slotCapAt ⟨cnode, SeLe4n.Slot.ofNat ctl⟩ == some Capability.asidControl)
-        expect s!"SX53.2 {name}: the root CNode holds pool 0's capability"
-          (ist.state.slotCapAt ⟨cnode, SeLe4n.Slot.ofNat pool⟩ == some (Capability.asidPoolOf 0))
+        expect s!"SX53.2 {name}: the root CNode holds the capability to pool 0's object"
+          (match pairs.lookup 0 with
+           | some p0 => ist.state.slotCapAt ⟨cnode, SeLe4n.Slot.ofNat pool⟩ ==
+               some (Capability.asidPoolOf p0)
+           | none => false)
     let refusedAs (c : PlatformConfig) (err : String) : Bool :=
       match bootFromPlatformCheckedStartedFor cores c with
       | .error e => e == err
@@ -3121,8 +3124,17 @@ def boot_takes_one_asid_pool_per_label : IO Unit := do
     expect s!"SX53.2 NEGATIVE {name}: a pool object past the table is refused"
       (refusedAs (withPools config (pairs.map fun p =>
         (if p.1 == 0 then SeLe4n.asidPoolCount else p.1, p.2))) bootAsidPoolBootError)
+    -- WS-SX SX53.2 part 9: a pool capability names its pool object, so a
+    -- deployment whose objects hold one has, with no pool object configured,
+    -- a dangling capability, and the dangling-capability check refuses the
+    -- configuration first.
+    let holdsPoolCap := (config.initialObjects.flatMap bootEntryCapabilities).any fun c =>
+      match c.target with
+      | .asidPool _ => true
+      | _ => false
     expect s!"SX53.2 NEGATIVE {name}: address spaces with no pool object configured are refused"
-      (refusedAs (withPools config []) bootAsidPoolBootError)
+      (refusedAs (withPools config [])
+        (if holdsPoolCap then bootCapabilityDanglingBootError else bootAsidPoolBootError))
     -- An id of the lower label's range below its pool 0's that no configured
     -- object holds, so the boot refuses it for its label and not as a clash.
     let lowerId := (pairs.lookup 0).getD (SeLe4n.ObjId.ofNat 0)

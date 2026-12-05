@@ -204,6 +204,12 @@ def qemuVirtAsidControlSlot : Nat := 23
     `0` — seL4's boot info `seL4_CapInitThreadASIDPool`. -/
 def qemuVirtAsidPoolSlot : Nat := 24
 
+/-- **WS-SX SX53.2 part 9**: the object id of pool `0`, the root task's own
+    ASID's pool, at the top of the trusted label's id range
+    (`confinedBootAsidPoolId`); the capability in `qemuVirtAsidPoolSlot` names
+    it, as seL4's `seL4_CapInitThreadASIDPool` names the initial pool. -/
+def qemuVirtBootAsidPoolId : SeLe4n.ObjId := confinedBootAsidPoolId qemuVirtLowerWitnessIndex 0
+
 /-- The root task's boot capabilities, by slot: its own TCB, CNode and VSpace,
     the interrupt notification, the untyped, and the allocation exerciser's
     partner thread, endpoint and reply object, and in slot 0 the exerciser's
@@ -231,7 +237,7 @@ def qemuVirtRootTaskCNodeSlots : List (SeLe4n.Slot × Capability) :=
   , (SeLe4n.Slot.ofNat qemuVirtUpperUntypedSlot,
       rpi5InitialCap qemuVirtUpperUntypedId [.read, .write, .retype])
   , (SeLe4n.Slot.ofNat qemuVirtAsidControlSlot, Capability.asidControl)
-  , (SeLe4n.Slot.ofNat qemuVirtAsidPoolSlot, Capability.asidPoolOf 0) ] ++
+  , (SeLe4n.Slot.ofNat qemuVirtAsidPoolSlot, Capability.asidPoolOf qemuVirtBootAsidPoolId) ] ++
   SeLe4n.Platform.RPi5.schedControlBootSlots qemuVirtSchedControlSlotBase
 
 /-- The root task's CNode: its boot capabilities (`qemuVirtRootTaskCNodeSlots`)
@@ -318,7 +324,7 @@ def qemuVirtConfiguredObjects : List ObjectEntry :=
     address space's ASID, as seL4's boot makes the initial thread's pool; each
     at the top of its label's id range (`confinedBootAsidPoolId`). -/
 def qemuVirtBootAsidPools : List (Nat × SeLe4n.ObjId) :=
-  [(0, confinedBootAsidPoolId qemuVirtLowerWitnessIndex 0),
+  [(0, qemuVirtBootAsidPoolId),
    (confinedUpperAsidPool, confinedBootAsidPoolId qemuVirtUpperDomainBase 0)]
 
 /-- The deployment's initial objects: its objects and its boot ASID pools,

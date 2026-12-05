@@ -216,10 +216,10 @@ theorem pageTableMap {tableId rootId : SeLe4n.ObjId} {vaddr : SeLe4n.VAddr} {st 
 /-- **The assign**: an unnamed root stored back under the pool's free ASID —
 its translations and epochs kept — over (WS-SX SX53.2 part 8) the pool's entry
 written, a pool over a pool. -/
-theorem asidPoolAssign {slot : Nat} {rootId : SeLe4n.ObjId} {st st' : SystemState}
-    (h : Architecture.asidPoolAssign slot rootId st = .ok ((), st')) : RecordsStage st st' := by
+theorem asidPoolAssign {pool : SeLe4n.ObjId} {rootId : SeLe4n.ObjId} {st st' : SystemState}
+    (h : Architecture.asidPoolAssign pool rootId st = .ok ((), st')) : RecordsStage st st' := by
   obtain ⟨root, a, hC, hS⟩ := Architecture.asidPoolAssign_ok h
-  obtain ⟨hObj, hUn, -, hFree⟩ := Architecture.asidPoolAssignChecks_ok hC
+  obtain ⟨hObj, hUn, -, hFree, -⟩ := Architecture.asidPoolAssignChecks_ok hC
   obtain ⟨hValid, -, -⟩ := Architecture.asidPoolFreeAsid?_spec hFree
   intro hK
   have hI := KernelRecords.objects_invExt hK

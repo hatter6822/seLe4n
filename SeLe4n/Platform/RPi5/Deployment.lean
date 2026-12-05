@@ -264,6 +264,12 @@ def rpi5AsidControlSlot : Nat := 17
     `0` — seL4's boot info `seL4_CapInitThreadASIDPool`. -/
 def rpi5AsidPoolSlot : Nat := 18
 
+/-- **WS-SX SX53.2 part 9**: the object id of pool `0`, the root task's own
+    ASID's pool, at the top of the trusted label's id range
+    (`confinedBootAsidPoolId`); the capability in `rpi5AsidPoolSlot` names it,
+    as seL4's `seL4_CapInitThreadASIDPool` names the initial pool. -/
+def rpi5BootAsidPoolId : SeLe4n.ObjId := confinedBootAsidPoolId rpi5LowerWitnessIndex 0
+
 /-- An empty user address space on `asid` — what `bootSafeUserVSpaceRootCheck`
     admits — whose top-level table is the `page`-th page of the binding's
     table-page pool (WS-BP BP7.1, `Platform.Boot.bootRootTablesPlaced`). -/
@@ -356,7 +362,7 @@ def rpi5RootTaskCNodeSlotsOfCount (n : Nat) : List (SeLe4n.Slot × Capability) :
    (SeLe4n.Slot.ofNat rpi5ServiceRegistrySlot, Capability.serviceRegistry),
    (SeLe4n.Slot.ofNat rpi5IrqControlSlot, Capability.irqControl),
    (SeLe4n.Slot.ofNat rpi5AsidControlSlot, Capability.asidControl),
-   (SeLe4n.Slot.ofNat rpi5AsidPoolSlot, Capability.asidPoolOf 0)] ++
+   (SeLe4n.Slot.ofNat rpi5AsidPoolSlot, Capability.asidPoolOf rpi5BootAsidPoolId)] ++
   schedControlBootSlots rpi5SchedControlSlotBase
 
 /-- The root task's CNode slots on a board bound to `v` — one untyped
@@ -459,7 +465,7 @@ def rpi5ConfiguredObjectsFor (v : BCM2712Config) : List ObjectEntry :=
     address space's ASID, as seL4's boot makes the initial thread's pool; each
     at the top of its label's id range (`confinedBootAsidPoolId`). -/
 def rpi5BootAsidPools : List (Nat × SeLe4n.ObjId) :=
-  [(0, confinedBootAsidPoolId rpi5LowerWitnessIndex 0),
+  [(0, rpi5BootAsidPoolId),
    (confinedUpperAsidPool, confinedBootAsidPoolId rpi5UpperDomainBase 0)]
 
 /-- The deployment's initial objects on variant `v`: its objects and its boot

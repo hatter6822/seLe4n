@@ -936,11 +936,11 @@ def CarveRequest.rights : CarveRequest → AccessRightSet
   -- WS-SX SX53.2 part 8: the pool capability's `.write` (`Capability.asidPoolOf`).
   | .asidPool _ => AccessRightSet.ofList [.write]
 
-/-- WS-SX SX53.2 part 8: **the target of the capability a request hands back**:
-the carved object, except a pool's, which names its pool-table slot
-(`Capability.asidPoolOf`). -/
+/-- WS-SX SX53.2 part 8, part 9: **the target of the capability a request hands
+back**: the carved object, as an object capability, or for a pool as seL4's
+`ASIDPoolCap` naming the pool object (`Capability.asidPoolOf`). -/
 def CarveRequest.target (childId : SeLe4n.ObjId) : CarveRequest → CapTarget
-  | .asidPool k => .asidPool k
+  | .asidPool _ => .asidPool childId
   | _ => .object childId
 
 /-- The capability a request hands back for the carved object: the memory
@@ -957,16 +957,25 @@ def CarveRequest.capability (childId : SeLe4n.ObjId) : CarveRequest → Capabili
   | .cnode _ _ => kernelObjectCapability childId
   | .reply => kernelObjectCapability childId
   | .schedContext _ => kernelObjectCapability childId
-  | .asidPool k => Capability.asidPoolOf k
+  | .asidPool _ => Capability.asidPoolOf childId
 
 theorem CarveRequest.capability_eq (childId : SeLe4n.ObjId) (req : CarveRequest) :
     req.capability childId = { target := req.target childId, rights := req.rights } := by
   cases req <;> rfl
 
-/-- A request's capability names the carved object or a pool-table slot. -/
+/-- A request's capability names the carved object: as an object capability,
+or (a pool) as a pool capability. -/
 theorem CarveRequest.target_cases (childId : SeLe4n.ObjId) (req : CarveRequest) :
-    req.target childId = .object childId ∨ ∃ k, req.target childId = .asidPool k := by
+    req.target childId = .object childId ∨ req.target childId = .asidPool childId := by
   cases req <;> simp [CarveRequest.target]
+
+/-- A request whose capability is a pool capability carves a pool, which is no
+untyped. -/
+theorem CarveRequest.object_untyped?_of_asidPool (untypedId childId : SeLe4n.ObjId)
+    (ut : UntypedObject) (idx : Nat) {req : CarveRequest}
+    (h : req.target childId = .asidPool childId) :
+    (req.object untypedId childId ut idx).untyped? = none := by
+  cases req <;> first | rfl | simp [CarveRequest.target] at h
 
 /-- The memory write a request performs.  A RAM frame's page is zeroed before
 any capability to it exists (`carveZeroFrame`).  A child untyped writes nothing:

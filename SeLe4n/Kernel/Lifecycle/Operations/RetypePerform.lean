@@ -81,7 +81,7 @@ record when the slot kept one (`insertCap_eq`). -/
 @[inline] def CarveRequest.insertCap (req : CarveRequest) (cn : CNode) (slot : SeLe4n.Slot)
     (childId : SeLe4n.ObjId) : CNode :=
   match req with
-  | .asidPool k => cn.insertAsidPoolCap slot k req.rights
+  | .asidPool _ => cn.insertAsidPoolCap slot childId req.rights
   | _ => cn.insertObjectCap slot childId req.rights
 
 theorem CarveRequest.insertCap_eq (req : CarveRequest) (cn : CNode) (slot : SeLe4n.Slot)
@@ -340,13 +340,13 @@ theorem CarveRequest.scrubAtW_eq (st : SystemState) (base : SeLe4n.PAddr) (isDev
 
 /-- `CarveRequest.insertCap` of the words. -/
 @[inline] def CarveRequest.insertCapW (cn : CNode) (slot : SeLe4n.Slot) (childId : SeLe4n.ObjId)
-    (k n : Nat) : CNode :=
+    (k : Nat) : CNode :=
   match k with
-  | 10 => cn.insertAsidPoolCap slot n (CarveRequest.rightsW k)
+  | 10 => cn.insertAsidPoolCap slot childId (CarveRequest.rightsW k)
   | _ => cn.insertObjectCap slot childId (CarveRequest.rightsW k)
 
 theorem CarveRequest.insertCapW_eq (cn : CNode) (slot : SeLe4n.Slot) (childId : SeLe4n.ObjId) :
-    CarveRequest.insertCapW cn slot childId k n =
+    CarveRequest.insertCapW cn slot childId k =
       (CarveRequest.ofWords k n dom core).insertCap cn slot childId := by
   match k with
   | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 => rfl
@@ -359,14 +359,14 @@ reused in place (`storeCapW_eq`).  Matching on the kind inside the store would
 leave one branch without the record it reuses, and every carve of an object
 kind would then build a new object record for the CNode. -/
 @[inline] def CarveRequest.storeCapW (st : SystemState) (cnode : SeLe4n.ObjId)
-    (slot : SeLe4n.Slot) (childId : SeLe4n.ObjId) (k n : Nat) : SystemState :=
-  if k = 10 then st.storeCNodeWith cnode (·.insertAsidPoolCap slot n (CarveRequest.rightsW 10))
+    (slot : SeLe4n.Slot) (childId : SeLe4n.ObjId) (k : Nat) : SystemState :=
+  if k = 10 then st.storeCNodeWith cnode (·.insertAsidPoolCap slot childId (CarveRequest.rightsW 10))
   else st.storeCNodeWith cnode (·.insertObjectCap slot childId (CarveRequest.rightsW k))
 
 theorem CarveRequest.storeCapW_eq (st : SystemState) (cnode : SeLe4n.ObjId)
     (slot : SeLe4n.Slot) (childId : SeLe4n.ObjId) :
-    CarveRequest.storeCapW st cnode slot childId k n =
-      st.storeCNodeWith cnode (CarveRequest.insertCapW · slot childId k n) := by
+    CarveRequest.storeCapW st cnode slot childId k =
+      st.storeCNodeWith cnode (CarveRequest.insertCapW · slot childId k) := by
   unfold CarveRequest.storeCapW CarveRequest.insertCapW
   by_cases hk : k = 10
   · subst hk; rfl
@@ -407,7 +407,7 @@ def untypedRetypePerformCode (srcCnode : SeLe4n.ObjId) (srcSlot : SeLe4n.Slot)
         let st2 := storedState childId newObj st1
         let st3 := st2.storeCNodeWith srcCnode (·.setFreeIndexCells srcSlot (idx + size))
         (CarveRequest.storeCapW (CarveRequest.scrubAtW st3 base isDevice k) dstCnode dstSlot
-          childId k n).cdtAddChild
+          childId k).cdtAddChild
             ⟨srcCnode, srcSlot⟩ ⟨dstCnode, dstSlot⟩ .retype
       | none => st
     | _ => st

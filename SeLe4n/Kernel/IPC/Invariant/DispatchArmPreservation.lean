@@ -5658,9 +5658,9 @@ theorem irqControlGet_preserves_ipcInvariantFull {control dst : CSpaceAddr} {lin
 /-- **WS-SX SX53.2 part 3: the ASID pool's assign preserves `ipcInvariantFull`**:
 it rewrites a VSpace root in place, as a root, and (part 8) a pool object, as a
 pool, and neither holds IPC state. -/
-theorem asidPoolAssign_preserves_ipcInvariantFull {slot : Nat} {rootId : SeLe4n.ObjId}
+theorem asidPoolAssign_preserves_ipcInvariantFull {pool : SeLe4n.ObjId} {rootId : SeLe4n.ObjId}
     {st st' : SystemState} (hObjInv : st.objects.invExt) (hInv : ipcInvariantFull st)
-    (h : Architecture.asidPoolAssign slot rootId st = .ok ((), st')) :
+    (h : Architecture.asidPoolAssign pool rootId st = .ok ((), st')) :
     ipcInvariantFull st' :=
   ipcInvariantFull_of_memoryKindWrite (fun oid => by
     rcases (Architecture.asidPoolAssign_addressSpaceOnlyWrite hObjInv h).1 oid with

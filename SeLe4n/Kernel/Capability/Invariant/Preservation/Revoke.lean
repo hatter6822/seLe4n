@@ -371,8 +371,9 @@ theorem retireIrqNode_preserves_capabilityInvariantBundle (st : SystemState) (ta
     (retireIrqNode_objects _ _) (retireIrqNode_cdt _ _)
 
 /-- **What a nonzero retire word names**: the slot's capability names the
-target (`Capability.namedObject`: by `.object`, as a reply capability's reply
-or as a CNode-slot capability's CNode), and the capability is final as the
+target (`Capability.namedObject`: by `.object`, as a reply capability's reply,
+as a CNode-slot capability's CNode or as an ASID pool capability's pool
+object), and the capability is final as the
 store reads it (`SystemState.capIsFinal`). -/
 theorem slotRetireTarget_names {st : SystemState} {cnode : SeLe4n.ObjId} {slot : SeLe4n.Slot}
     (hT : slotRetireTarget st cnode slot ≠ 0) :
@@ -417,7 +418,15 @@ theorem slotRetireTarget_names {st : SystemState} {cnode : SeLe4n.ObjId} {slot :
     | schedControl _ => rw [hTg] at hT; exact absurd rfl hT
     | irqControl _ => rw [hTg] at hT; exact absurd rfl hT
     | asidControl _ => rw [hTg] at hT; exact absurd rfl hT
-    | asidPool _ => rw [hTg] at hT; exact absurd rfl hT
+    | asidPool _ =>
+      rw [hTg] at hT
+      dsimp only at hT ⊢
+      split at hT
+      · next hc =>
+        rw [if_pos hc]
+        simp only [Bool.and_eq_true] at hc
+        exact ⟨c, rfl, by unfold Capability.namedObject; rw [hTg, objId_ofNat_succ_sub_one], hc.2⟩
+      · exact absurd rfl hT
     | serviceRegistry _ => rw [hTg] at hT; exact absurd rfl hT
     | irqHandler l =>
       rw [hTg] at hT

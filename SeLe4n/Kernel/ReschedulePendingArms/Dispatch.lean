@@ -470,9 +470,9 @@ theorem schedContextUnbindNotificationObject_stepCovers {e : CoreId} {st st' : S
 /-- **WS-SX SX53.2 part 3: the ASID assign** stores an address space over itself
 with an ASID, which keeps every scheduling key. -/
 theorem asidPoolAssignFromCap_stepCovers {e : CoreId} {st st' : SystemState}
-    {tid : SeLe4n.ThreadId} {slot : Nat} {root? : Option SeLe4n.CPtr}
+    {tid : SeLe4n.ThreadId} {pool : SeLe4n.ObjId} {root? : Option SeLe4n.CPtr}
     (hObjInv : st.objects.invExt)
-    (h : asidPoolAssignFromCap tid slot root? st = .ok ((), st')) :
+    (h : asidPoolAssignFromCap tid pool root? st = .ok ((), st')) :
     stepCovers e st st' ∧ st'.objects.invExt := by
   obtain ⟨_, _, _, _, _, hA⟩ := asidPoolAssignFromCap_ok h
   have hM : st'.machine = st.machine := by

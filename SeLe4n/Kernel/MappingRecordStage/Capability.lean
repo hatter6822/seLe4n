@@ -404,9 +404,9 @@ theorem pageTableMap_mappingStage {tableId rootId : SeLe4n.ObjId} {vaddr : SeLe4
 stores, over an address space no ASID names, the same address space with an
 ASID; an unnamed root holds no mapping epoch (`asidBindingsConsistent`, read off
 the teardown premises), so the store adds no live mapping. -/
-theorem asidPoolAssign_mappingStage {slot : Nat} {rootId : SeLe4n.ObjId}
+theorem asidPoolAssign_mappingStage {pool : SeLe4n.ObjId} {rootId : SeLe4n.ObjId}
     {st st' : SystemState} (hW : teardownWellFormed st)
-    (h : Architecture.asidPoolAssign slot rootId st = .ok ((), st')) : MappingStage st st' := by
+    (h : Architecture.asidPoolAssign pool rootId st = .ok ((), st')) : MappingStage st st' := by
   obtain ⟨root, a, hC, hS⟩ := Architecture.asidPoolAssign_ok h
   obtain ⟨hR, hV, -, -⟩ := Architecture.asidPoolAssignChecks_ok hC
   have hEp := (hW.2.2.2.1.2.2 rootId root hR hV).1
