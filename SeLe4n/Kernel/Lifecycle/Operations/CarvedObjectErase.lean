@@ -124,7 +124,7 @@ that binds a root, from the highest down (seL4's `deleteASIDPool` loop over the
 pool's entries): each recorded after the writes still owed
 (`recordPhysicalWrite`), as a root's release records its one.  `ASID.invalid`
 (the first entry of slot `0`, which binds nothing) owes none. -/
-def asidPoolInvalidations (slot : Nat) (e : AsidPoolEntries) :
+noncomputable def asidPoolInvalidations (slot : Nat) (e : AsidPoolEntries) :
     Nat → SystemState → SystemState
   | 0, st => st
   | n + 1, st =>
@@ -147,7 +147,7 @@ pool (`asidPoolHeld`), an invalidation for every ASID the pool binds
 (`asidPoolInvalidations`) and the slot freed (`withAsidPoolCleared`); nothing
 otherwise.  No root is written: a root the pool bound keeps its ASID, a stale
 root (`releasedAsid`). -/
-def asidPoolReleased (st : SystemState) (id : SeLe4n.ObjId) (p : AsidPool) :
+noncomputable def asidPoolReleased (st : SystemState) (id : SeLe4n.ObjId) (p : AsidPool) :
     SystemState :=
   if asidPoolHeld st id p then
     withAsidPoolCleared (asidPoolInvalidations p.slot p.entries asidPoolSize st) p.slot
@@ -1066,7 +1066,7 @@ theorem retireCarvedObject_asidLookup_of_pool {st : SystemState} {id : SeLe4n.Ob
 acknowledged round (`asidReleaseRound`) for each entry below `n` that binds a
 root, from the highest down: seL4's `deleteASIDPool` invalidating every ASID
 its pool binds.  `ASID.invalid` gets none (`asidReleaseRound_invalid`). -/
-def asidPoolReleaseRounds (executingCore : SeLe4n.Kernel.Concurrency.CoreId) (slot : Nat)
+noncomputable def asidPoolReleaseRounds (executingCore : SeLe4n.Kernel.Concurrency.CoreId) (slot : Nat)
     (e : AsidPoolEntries) : Nat → SystemState → SystemState
   | 0, st => st
   | n + 1, st =>
@@ -1077,7 +1077,7 @@ def asidPoolReleaseRounds (executingCore : SeLe4n.Kernel.Concurrency.CoreId) (sl
 
 /-- **A pool's delete rounds**: every bound ASID's round while the table's slot
 named the pool when the delete began (`held`), none otherwise. -/
-@[inline] def asidPoolDeleteRounds (executingCore : SeLe4n.Kernel.Concurrency.CoreId)
+noncomputable def asidPoolDeleteRounds (executingCore : SeLe4n.Kernel.Concurrency.CoreId)
     (held : Bool) (p : AsidPool) (st : SystemState) : SystemState :=
   if held then asidPoolReleaseRounds executingCore p.slot p.entries asidPoolSize st else st
 
@@ -1234,7 +1234,7 @@ theorem asidPoolDeleteRounds_eq_at (ec : SeLe4n.Kernel.Concurrency.CoreId) {st :
 pool's erase with a round for every ASID it binds (WS-SX SX53.2 part 10,
 seL4's `deleteASIDPool`), and any other carved object's erase
 (`retireCarvedObject`, the identity on any other kind). -/
-def retireRecordedTail (executingCore : SeLe4n.Kernel.Concurrency.CoreId) (x : SeLe4n.ObjId)
+noncomputable def retireRecordedTail (executingCore : SeLe4n.Kernel.Concurrency.CoreId) (x : SeLe4n.ObjId)
     (st : SystemState) : SystemState :=
   match st.getVSpaceRoot? x with
   | some root => asidReleaseRound executingCore (releasedAsid st x root) (retireCarvedObject st x)
