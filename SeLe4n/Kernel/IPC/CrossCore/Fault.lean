@@ -153,7 +153,7 @@ theorem faultSuspendOnCore_kindPreservingWrite (st : SystemState) (tid : SeLe4n.
     (c : CoreId) (hObjInv : st.objects.invExt) :
     kindPreservingWrite st (faultSuspendOnCore st tid c) := by
   unfold faultSuspendOnCore
-  exact (removeRunnableOnCore_objectsAgreeOffRunLinks st tid c).kindPreserving.trans
+  exact (removeRunnableOnCore_kindPreservingWrite st tid c).trans
     (SystemState.updateTcb_kindPreservingWrite _ tid _
       (removeRunnableOnCore_objects_invExt st tid c hObjInv))
 
@@ -166,7 +166,7 @@ theorem faultAbandonOnCore_kindPreservingWrite (st : SystemState) (tid : SeLe4n.
     (c : CoreId) (hObjInv : st.objects.invExt) :
     kindPreservingWrite st (faultAbandonOnCore st tid c) := by
   unfold faultAbandonOnCore
-  exact (removeRunnableOnCore_objectsAgreeOffRunLinks st tid c).kindPreserving.trans
+  exact (removeRunnableOnCore_kindPreservingWrite st tid c).trans
     (SystemState.updateTcb_kindPreservingWrite _ tid _
       (removeRunnableOnCore_objects_invExt st tid c hObjInv))
 

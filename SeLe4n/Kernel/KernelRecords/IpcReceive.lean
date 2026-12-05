@@ -69,7 +69,9 @@ theorem RecordsStep.storeReadyThenInactive {st st2 : SystemState} {t : SeLe4n.Th
   have hInv2 := storeObject_preserves_objects_invExt st st2 _ _ hInv hS
   have B := RecordsStep.updateTcb st2 t (f := (TCB.inactiveAfterCall true)) hInv2
     (fun _ _ => TcbStaysParked.of_parked (.inl rfl))
-  refine ⟨fun k => (B.rootViews k).trans ?_, B.asid.trans ?_, B.invExt, ?_,
+  refine ⟨fun k => (B.rootViews k).trans ?_, B.asid.trans ?_,
+    fun k => (B.pools k).trans
+      (storeObject_asidPoolAt? hS hInv (SystemState.asidPoolAt?_of_kind hOld) (oid := k)), B.invExt, ?_,
     B.width.trans (by rw [storeObject_machine_eq st st2 _ _ hS])⟩
   · by_cases hk : k = t.toObjId
     · subst hk; rw [storeObject_objects_eq st st2 _ _ hInv hS, hOld]; rfl

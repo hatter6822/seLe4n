@@ -102,10 +102,12 @@ theorem retireFinalObject_threadSlotsDrawnFrom (ec : Concurrency.CoreId) (target
     (st : SystemState) (hInv : st.objects.invExt) :
     SystemState.threadSlotsDrawnFrom st (retireFinalObject ec target recorder st) :=
   fun tid t' s cap hT hC => by
-    rcases retireFinalObject_key ec target recorder st hInv tid with e | ⟨-, -, hn | ⟨U, hU⟩⟩
+    rcases retireFinalObject_key ec target recorder st hInv tid with
+      e | ⟨-, -, hn | ⟨U, hU⟩ | ⟨p, hP⟩⟩
     · exact .inr ⟨t', e ▸ hT, hC⟩
     · rw [hT] at hn; cases hn
     · rw [hT] at hU; cases hU
+    · rw [hT] at hP; cases hP
 
 /-- **The finalising delete draws every thread slot from the pre-state**: the
 slot delete, the teardown of roots, the finalisation and the retire each do. -/
@@ -140,7 +142,7 @@ theorem FinaliseFrameAny.liveMappingsRecorded {st st' : SystemState} (h : Finali
       (fun r cap hc _ => ⟨r, cap, (h.slotCapAt r).trans hc, rfl, rfl⟩)
       (fun _ f hf => ⟨f, h.write.keeps hf (not_finaliseWritableAny_frame f), rfl,
         FrameObject.modeLe_refl _⟩))
-    h.threadSlotsDrawnFrom (.of_pools_eq h.asidPools) hL
+    h.threadSlotsDrawnFrom (.of_pools_eq h.asidPools h.asidPoolView) hL
 
 theorem finaliseFinalObject_preserves_liveMappingsRecorded (target : Nat) (st : SystemState)
     (hInv : st.objects.invExt) (hL : st.liveMappingsRecorded) :
@@ -182,10 +184,11 @@ theorem retireFinalObject_keeps_frame (ec : Concurrency.CoreId) (target recorder
   by_cases h0 : target = 0
   · subst h0; rw [retireFinalObject_zero]; exact .inl hf
   rcases (retireFinalObject_frame ec target recorder st hInv).2.2.2.2 fid with
-    e | ⟨hx, -, -⟩ | ⟨U, U', -, hU, -⟩
+    e | ⟨hx, -, -⟩ | ⟨U, U', -, hU, -⟩ | ⟨_, _, _, -, -, -, hP, -, -⟩
   · rw [e]; exact .inl hf
   · exact .inr ⟨h0, hx⟩
   · rw [hf] at hU; cases hU
+  · rw [hf] at hP; cases hP
 
 /-- **The finalising delete keeps every live mapping recorded.**  A mapping
 live after the delete was live before it (the delete only shrinks roots), so a
@@ -279,7 +282,8 @@ theorem cspaceInsertSlot_preserves_liveMappingsRecorded {addr : CSpaceAddr} {cap
   refine hL.of_slotWrite (storeObject_slotWriteObjects hInv hStore hPre rfl rfl)
     (fun r c hc _ => ⟨r, c, ?_, rfl, rfl⟩)
     (storeObject_threadSlotsDrawnFrom hInv hStore fun _ h => by cases h)
-    (.of_pools_eq (storeObject_asidPools hStore))
+    (.of_pools_eq (storeObject_asidPools hStore)
+      (storeObject_asidPoolView hStore hInv (SystemState.asidPoolAt?_of_kind hPre)))
   by_cases hr : r = addr
   · subst hr
     rw [SystemState.slotCapAt_of_object hPre] at hc
@@ -313,7 +317,7 @@ theorem cspaceClearFrameMapping_preserves_liveMappingsRecorded {addr : CSpaceAdd
     · rw [← e]; exact hR
     · rw [hR] at hq; cases hq; cases hv
   have hB0 : st.asidLookup r.asid = some rid := by
-    rw [storeObject_asidLookup hStore] at hB; exact hB
+    rw [storeObject_asidLookup hStore hInv (SystemState.asidPoolAt?_of_kind hO)] at hB; exact hB
   obtain ⟨w, c, fid, f, hc, ht, hf, hb, hq, hmap⟩ := hL.1 rid r v p perms e hR0 hB0 hM hE
   by_cases hw : w = addr
   · subst hw; subst hb
@@ -341,13 +345,19 @@ theorem vspaceUnmapFrameCap_preserves_liveMappingsRecorded (ec : Concurrency.Cor
     rw [unmapLivePages_eq_ok_state] at hU; cases hU; rfl
   obtain ⟨hW1, hSh, hClr⟩ := unmapLivePagesState_clears ec (slotMappedPages st addr) st hW
   rw [← hEq] at hW1 hSh hClr
+  have hT1 : st1.asidPools = st.asidPools := by
+    rw [hEq]; exact unmapLivePagesState_asidPools ec _ _
+  have hV1 : st1.asidPoolView = st.asidPoolView := by
+    rw [hEq]
+    exact SystemState.poolsKeptFrom.asidPoolView (unmapLivePagesState_poolsKeptFrom ec _ _)
+      (unmapLivePagesState_asidPools ec _ _) hW.1
   have hL1 : st1.liveMappingsRecorded := SystemState.liveMappingsRecorded.of_shrink
     hSh.mappingRoots
     (SystemState.mappingRecordsKept.of_fwd
       (fun r cap hc _ => ⟨r, cap, (hV.slotCapAt r).trans hc, rfl, rfl⟩)
       (fun _ f hf => ⟨f, hV.keeps_frame hf, rfl, FrameObject.modeLe_refl _⟩))
     hV.threadSlotsDrawnFrom
-    (.of_pools_eq (by rw [hEq]; exact unmapLivePagesState_asidPools ec _ _)) hL
+    (.of_pools_eq hT1 hV1) hL
   refine cspaceClearFrameMapping_preserves_liveMappingsRecorded hW1.1 ?_ hL1 hC
   intro cap fid f rid root v perms e hc ht hf hr hB hm he hmap
   have hc0 : st.slotCapAt addr = some cap := (hV.slotCapAt addr).symm.trans hc
@@ -380,7 +390,8 @@ theorem setCapFreeIndex_preserves_liveMappingsRecorded {st : SystemState} {addr 
         rw [hEq] at hS
         refine hL.of_slotWrite hObj (fun r c hc _ => ⟨r, c, ?_, rfl, rfl⟩)
           (storeObject_threadSlotsDrawnFrom hInv hS fun _ h => by cases h)
-          (.of_pools_eq (storeObject_asidPools hS))
+          (.of_pools_eq (storeObject_asidPools hS)
+            (storeObject_asidPoolView hS hInv (SystemState.asidPoolAt?_of_kind hO)))
         rw [SystemState.slotCapAt_eq_bind] at hc ⊢
         by_cases hr : r.cnode = addr.cnode
         · rw [hr, storeObject_objects_eq _ _ _ _ hInv hS]; rw [hr, hO] at hc; exact hc
@@ -389,7 +400,8 @@ theorem setCapFreeIndex_preserves_liveMappingsRecorded {st : SystemState} {addr 
         rw [CNode.setFreeIndex_of_lookup hLk] at hS
         refine hL.of_slotWrite hObj (fun r c hc _ => ?_)
           (storeObject_threadSlotsDrawnFrom hInv hS fun _ h => by cases h)
-          (.of_pools_eq (storeObject_asidPools hS))
+          (.of_pools_eq (storeObject_asidPools hS)
+            (storeObject_asidPoolView hS hInv (SystemState.asidPoolAt?_of_kind hO)))
         by_cases e : r = addr
         · subst e
           have h0 : st.slotCapAt r = some c0 := (SystemState.slotCapAt_of_object hO).trans hLk
@@ -439,7 +451,13 @@ theorem cspaceDeleteSlotCore_preserves_liveMappingsRecorded {addr : CSpaceAddr}
       KernelObject.removeSlotCap]
   obtain ⟨-, hOther⟩ := cspaceDeleteSlotCore_slotCapAt hInv h
   refine hL.of_slotWrite (storeObject_slotWriteObjects hInv hS hO hp hq) (fun r c hc hm => ?_)
-    (cspaceDeleteSlotCore_threadSlotsDrawnFrom hInv h) (.of_pools_eq (storeObject_asidPools hS))
+    (cspaceDeleteSlotCore_threadSlotsDrawnFrom hInv h)
+    (.of_pools_eq (storeObject_asidPools hS)
+      (storeObject_asidPoolView hS hInv
+        (SystemState.asidPoolAt?_of_kind hO (by cases o <;> simp_all [KernelObject.holdsSlots,
+          KernelObject.objectType]))
+        (by cases o <;> simp_all [KernelObject.holdsSlots, KernelObject.objectType,
+          KernelObject.removeSlotCap])))
   by_cases hr : r = addr
   · subst hr
     obtain ⟨r', hr', hc'⟩ := hDup c hc hm

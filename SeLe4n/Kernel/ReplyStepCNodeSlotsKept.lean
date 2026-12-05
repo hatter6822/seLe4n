@@ -257,8 +257,9 @@ theorem receiveTransferCaps_cnodeSlotsKept {req : Option (Capability × Array Se
 theorem settleReturnedContext_cnodeSlotsKept (st : SystemState) (c : Concurrency.CoreId)
     (s : SeLe4n.SchedContextId) :
     CNodeSlotsKept st (SchedContextOps.settleReturnedContext st c s) :=
-  CNodeSlotsKept.of_kindPreservingWrite (SystemState.objectsAgreeOffSchedulerLinks.of_releaseLinks
+  CNodeSlotsKept.of_kindPreservingWrite ((SystemState.objectsAgreeOffSchedulerLinks.of_releaseLinks
     (SchedContextOps.settleReturnedContext_agree st c s)).kindPreserving
+    (SchedContextOps.settleReturnedContext_releaseOnlyWrite st c s).ghostsKept)
 
 /-- The pop at an unheld head keeps every CNode: its stores keep every kind. -/
 theorem popUnheldReplyHead_cnodeSlotsKept {st st' : SystemState} {rid : SeLe4n.ReplyId}
@@ -366,7 +367,7 @@ capability transfer and the staged message, or the fault reply's outcome. -/
 
 theorem descheduleAtPlacement_cnodeSlotsKept (st : SystemState) (tid : SeLe4n.ThreadId) :
     CNodeSlotsKept st (descheduleAtPlacement st tid) :=
-  .of_kindPreservingWrite (descheduleAtPlacement_objectsAgreeOffRunLinks st tid).kindPreserving
+  .of_kindPreservingWrite (descheduleAtPlacement_kindPreservingWrite st tid)
 
 theorem propagatePipChainCrossCore_cnodeSlotsKept (st : SystemState) (tid : SeLe4n.ThreadId)
     (ec : Concurrency.CoreId) (fuel : Nat) (hInv : st.objects.invExt) :

@@ -176,8 +176,8 @@ theorem storeEndpointBlockedCancelled (s : SystemState) (e : SeLe4n.ObjId) (q : 
     (EndpointQueueLabelsKept.storeQueueRemove hInv hE hT hG).trans
       (EndpointQueueLabelsKept.updateTcb _ t (FinaliseFrame.storeQueueRemove s e q t ep tcb hInv).invExt
         (by tcb_endpoint_links_kept))
-  have hA : (SeLe4n.Kernel.storeEndpointBlockedCancelled s e q t ep tcb).asidPools = s.asidPools :=
-    (FinaliseFrame.storeEndpointBlockedCancelled s e q t ep tcb hInv).asidPools
+  have hA : SystemState.asidBindingsSub s (SeLe4n.Kernel.storeEndpointBlockedCancelled s e q t ep tcb) :=
+    (FinaliseFrame.storeEndpointBlockedCancelled s e q t ep tcb hInv).bindingsSub
   obtain ⟨X, i, k, hEq⟩ := tcbProjKept.storeEndpointBlockedCancelled_split (g := TCB.ipcState)
     s e q t ep tcb hInv (fun _ _ => rfl) (fun _ _ => rfl)
   rw [hEq] at hN hQ hA ⊢
@@ -187,7 +187,7 @@ theorem storeEndpointBlockedCancelled (s : SystemState) (e : SeLe4n.ObjId) (q : 
     fun _ _ => TcbNtfnKept.of_notBlocked (fun _ h => by simp [cancelledEndpointWaiterTcb] at h)
   exact ⟨(EndpointWaitersShrink.of_ipcKept k).trans ((EndpointWaitersShrink.of_ipcKept
     (tcbProjKept.updateTcb _ t (f := tcbOffQueue) i fun _ => rfl)).trans S3.shrink), hN, hQ,
-    S3.invExt, .of_pools_eq hA⟩
+    S3.invExt, hA⟩
 
 /-- **One reply waiter orphaned**: still blocked on its reply. -/
 theorem orphanReplyWaiter (s : SystemState) (w x : SeLe4n.ThreadId) (hInv : s.objects.invExt) :
@@ -235,7 +235,7 @@ theorem finaliseFinalObject (target : Nat) (st : SystemState) (hInv : st.objects
           (EndpointQueueLabelsKept.modifyObject
             (SystemState.updateTcb_preserves_objects_invExt _ _ _ h.invExt) fun _ o h => by
               cases o <;> first | exact h | exact trivial))
-      (FinaliseFrame.storeUnbindNotification s t n h.invExt).asidPools))
+      (FinaliseFrame.storeUnbindNotification s t n h.invExt).bindingsSub))
     (fun s t _ h _ _ _ _ => h.trans (of_frame (RecordsFrame.descheduleAtPlacement s t h.invExt)))
     (fun _ _ _ _ _ _ h _ _ _ _ hOk =>
       h.trans (of_frame (RecordsFrame.cancelBoundDonationOnCore h.invExt hOk)))
@@ -247,7 +247,7 @@ theorem finaliseFinalObject (target : Nat) (st : SystemState) (hInv : st.objects
       (tcbProjKept.of_objects (finaliseThreadReleaseCores_objects s t))
       (NtfnLabelsKept.of_objects_eq (finaliseThreadReleaseCores_objects s t))
       (EndpointQueueLabelsKept.of_objects_eq (finaliseThreadReleaseCores_objects s t))
-      (FinaliseFrame.releaseCores s t h.invExt).asidPools))
+      (FinaliseFrame.releaseCores s t h.invExt).bindingsSub))
     (fun s s1 x _ rid r h _ _ hR _ hS _ _ _ _ => by
       have F := RecordsFrame.storeReply h.invExt
         ((SystemState.getReply?_eq_some_iff _ _ _).mp hR) hS

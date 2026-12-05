@@ -208,6 +208,7 @@ except, perhaps, thread `t`'s**: the reply leg, which unparks its target. -/
 structure RecordsStepOff (t : SeLe4n.ThreadId) (st st' : SystemState) : Prop where
   rootViews : ∀ k : SeLe4n.ObjId, rootViewOf st'.objects[k]? = rootViewOf st.objects[k]?
   asid : st'.asidPools = st.asidPools
+  pools : ∀ oid : SeLe4n.ObjId, st'.asidPoolAt? oid = st.asidPoolAt? oid
   invExt : st'.objects.invExt
   others : ∀ u tcb', u.toObjId ≠ t.toObjId → st'.getTcb? u = some tcb' → tcb'.pendingFault.isSome →
     (∀ tcb, st.getTcb? u = some tcb → tcb.pendingFault.isSome → tcb.faultParked) → tcb'.faultParked
@@ -217,18 +218,19 @@ namespace RecordsStepOff
 
 theorem of_step {t : SeLe4n.ThreadId} {st st' : SystemState} (S : RecordsStep st st') :
     RecordsStepOff t st st' :=
-  ⟨S.rootViews, S.asid, S.invExt, fun u tcb' _ hT hF H => S.faults u tcb' hT hF H, S.width⟩
+  ⟨S.rootViews, S.asid, S.pools, S.invExt, fun u tcb' _ hT hF H => S.faults u tcb' hT hF H, S.width⟩
 
 theorem trans {t : SeLe4n.ThreadId} {a b c : SystemState} (h₁ : RecordsStepOff t a b)
     (h₂ : RecordsStepOff t b c) : RecordsStepOff t a c :=
-  ⟨fun k => (h₂.rootViews k).trans (h₁.rootViews k), h₂.asid.trans h₁.asid, h₂.invExt,
+  ⟨fun k => (h₂.rootViews k).trans (h₁.rootViews k), h₂.asid.trans h₁.asid,
+    fun k => (h₂.pools k).trans (h₁.pools k), h₂.invExt,
     fun u tcb' hne hT hF H => h₂.others u tcb' hne hT hF (fun x hx hxF => h₁.others u x hne hx hxF H),
     h₂.width.trans h₁.width⟩
 
 /-- Closed by a state where the thread carries no fault record. -/
 theorem close {t : SeLe4n.ThreadId} {st st' : SystemState} (S : RecordsStepOff t st st')
     (hT : NoFaultAt st' t) : RecordsStep st st' :=
-  ⟨S.rootViews, S.asid, S.invExt, fun u tcb' hU hF H => by
+  ⟨S.rootViews, S.asid, S.pools, S.invExt, fun u tcb' hU hF H => by
     by_cases hk : u.toObjId = t.toObjId
     · have hu : u = t := SeLe4n.ThreadId.toObjId_injective _ _ hk
       subst hu; rw [hT tcb' hU] at hF; cases hF
@@ -238,7 +240,8 @@ theorem close {t : SeLe4n.ThreadId} {st st' : SystemState} (S : RecordsStepOff t
 theorem storeObject_self {st st' : SystemState} {t : SeLe4n.ThreadId} {x y : TCB}
     (hInv : st.objects.invExt) (hOld : st.objects[t.toObjId]? = some (.tcb x))
     (h : storeObject t.toObjId (.tcb y) st = .ok ((), st')) : RecordsStepOff t st st' := by
-  refine ⟨fun k => ?_, ?_, storeObject_preserves_objects_invExt st st' _ _ hInv h, ?_,
+  refine ⟨fun k => ?_, ?_, storeObject_asidPoolAt? h hInv (SystemState.asidPoolAt?_of_kind hOld),
+    storeObject_preserves_objects_invExt st st' _ _ hInv h, ?_,
     by rw [storeObject_machine_eq st st' _ _ h]⟩
   · by_cases hk : k = t.toObjId
     · subst hk; rw [storeObject_objects_eq st st' _ _ hInv h, hOld]; rfl

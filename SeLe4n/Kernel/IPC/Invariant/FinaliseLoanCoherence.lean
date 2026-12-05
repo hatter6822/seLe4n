@@ -825,17 +825,19 @@ theorem lentContextHeadsLenderFrame.of_finalRetireWrite {st st' : SystemState} {
   have back : ∀ (k : SeLe4n.ObjId) (tx : TCB), st'.objects[k]? = some (.tcb tx) →
       st.objects[k]? = some (.tcb tx) := by
     intro k tx hk
-    rcases F k with e | ⟨-, -, hn⟩ | ⟨U, U', -, -, hU', -⟩
+    rcases F k with e | ⟨-, -, hn⟩ | ⟨U, U', -, -, hU', -⟩ | ⟨_, _, _, -, -, -, -, hP', -⟩
     · rw [← e]; exact hk
     · rw [hn] at hk; cases hk
     · rw [hU'] at hk; cases hk
+    · rw [hP'] at hk; cases hk
   intro holder ht scId owner ot hH hB hO
   obtain ⟨rid, r, hRO, hR, hN⟩ := hW holder ht scId owner ot (back _ _ hH) hB (back _ _ hO)
   refine ⟨rid, r, hRO, ?_, hN⟩
-  rcases F rid.toObjId with e | ⟨hx, -, -⟩ | ⟨U, U', -, hU, -, -⟩
+  rcases F rid.toObjId with e | ⟨hx, -, -⟩ | ⟨U, U', -, hU, -, -⟩ | ⟨_, _, _, -, -, -, hP, -, -⟩
   · rw [e]; exact hR
   · rw [hx] at hR; rw [hX r hR] at hN; cases hN
   · rw [hR] at hU; cases hU
+  · rw [hR] at hP; cases hP
 
 /-- **An admitted retire erases no reply that heads a stack**: a reply is a
 passive object, retired only while quiescent (`passiveObjectQuiescent`: no

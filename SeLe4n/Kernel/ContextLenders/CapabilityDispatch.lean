@@ -542,7 +542,7 @@ theorem dispatchCapabilityOnly_lendersStep (ctx : LabelingContext)
     cases hTgt : cap.target <;> simp only [hTgt] at hStep
     case asidControl =>
       obtain ⟨_, _, _, _, _, -, -, -, -, hA⟩ := asidControlMakePoolFromCap_ok hStep
-      exact LendersStep.of_frame <| LendersFrame.asidControlMakePool hInv hA
+      exact LendersStep.of_frame <| LendersFrame.asidControlMakePool hInv hReady hA
     all_goals try cases hStep
 /-- **`SchedContext_Bind`'s label equations are its gate's** (WS-SX SX17, D35):
 a checked capability-only arm that succeeds on the bind passed

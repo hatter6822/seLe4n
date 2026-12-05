@@ -508,8 +508,16 @@ theorem vspaceMapFromFrameCap_of_admitted (tid : SeLe4n.ThreadId) (ec : Concurre
     exact hFr
   have hInAfterStep : st3.objects.findsInPlace rootId = true := by
     rw [hO3', RHTable.findsInPlace_insert_of_findsInPlace _ _ hInR]; exact hInR
+  have hP3 : ∀ oid, st3.asidPoolAt? oid = st.asidPoolAt? oid := fun oid => by
+    unfold SystemState.asidPoolAt?
+    by_cases hk : rootId = oid
+    · subst hk; rw [hR3, hR]
+    · rw [hO3', RHTable_getElem?_eq_get?, RHTable.get?_insert_ne_of_findsInPlace _ _ hInR hk,
+        ← RHTable_getElem?_eq_get?]
   have hH3 : st3.asidHolds args.asid rootId = true := by
-    unfold SystemState.asidHolds; rw [hA3']; exact hH
+    refine SystemState.asidHolds_of_asidLookup ?_
+    rw [SystemState.asidLookup_congr (SystemState.asidPoolView_congr hA3' hP3)]
+    exact SystemState.asidLookup_of_asidHolds hH
   have hTag := tagFrameMapping_eq_inSlot args.asid args.vaddr rootId frameObjId (perms := args.perms) st3 (f root) frame
     hR3 hAs hVa hH3 hFr3 hInAfterStep hNe
   have hEpoch : frameMapEpochOf st3 frameObjId = frame.mapEpoch := by
@@ -1233,7 +1241,7 @@ theorem pageTableUnmap_ok_recordsDead {tableId : SeLe4n.ObjId} {st st' : SystemS
         obtain ⟨hL', hObj, -⟩ := Architecture.resolveAsidRoot_some_implies_obj st' m.asid rid r hRes
         dsimp only
         have hrid : rid = inst.root := by
-          rw [SystemState.asidLookup_congr (Architecture.pageTableUnmap_ok_asidPools hT hI hR hLive h),
+          rw [Architecture.pageTableUnmap_ok_asidLookup hW.1 hT hI hR hLive h,
             hA, hBound] at hL'
           exact (Option.some.inj hL').symm
         subst hrid

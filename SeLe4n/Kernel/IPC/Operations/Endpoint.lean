@@ -503,31 +503,31 @@ theorem removeRunnableFromAllCores_objects_invExt (st : SystemState)
 @[simp] theorem removeRunnableFromAllCores_lifecycle (st : SystemState)
     (tid : SeLe4n.ThreadId) :
     (removeRunnableFromAllCores st tid).lifecycle = st.lifecycle := by
-  rw [removeRunnableFromAllCores_onlyObjectsSchedulerDiffer st tid]
+  rw [(removeRunnableFromAllCores_onlyObjectsSchedulerDiffer st tid).eq]
 
 @[simp] theorem removeRunnableFromAllCores_machine (st : SystemState)
     (tid : SeLe4n.ThreadId) :
     (removeRunnableFromAllCores st tid).machine = st.machine := by
-  rw [removeRunnableFromAllCores_onlyObjectsSchedulerDiffer st tid]
+  rw [(removeRunnableFromAllCores_onlyObjectsSchedulerDiffer st tid).eq]
 
 @[simp] theorem removeRunnableFromAllCores_tlbShootdown (st : SystemState)
     (tid : SeLe4n.ThreadId) :
     (removeRunnableFromAllCores st tid).tlbShootdown = st.tlbShootdown := by
-  rw [removeRunnableFromAllCores_onlyObjectsSchedulerDiffer st tid]
+  rw [(removeRunnableFromAllCores_onlyObjectsSchedulerDiffer st tid).eq]
 
 /-- WS-SM SM7.B: `removeRunnable` is scheduler-only — the TLB-shootdown
 state is framed (`pendingBounded` bundle-carriage leaf). -/
 theorem removeRunnable_tlbShootdown_eq (st : SystemState) (tid : SeLe4n.ThreadId) :
     (removeRunnable st tid).tlbShootdown = st.tlbShootdown := by
   have h := SystemState.runDescheduleOnCore_onlyObjectsSchedulerDiffer st bootCoreId tid
-  unfold SystemState.onlyObjectsSchedulerDiffer at h
+  replace h := h.eq
   unfold removeRunnable; rw [h]
 
 /-- AG8-G: `removeRunnable` preserves machine state. -/
 theorem removeRunnable_machine_eq (st : SystemState) (tid : SeLe4n.ThreadId) :
     (removeRunnable st tid).machine = st.machine := by
   have h := SystemState.runDescheduleOnCore_onlyObjectsSchedulerDiffer st bootCoreId tid
-  unfold SystemState.onlyObjectsSchedulerDiffer at h
+  replace h := h.eq
   unfold removeRunnable; rw [h]
 
 /-- AN10 residual closure (H7): typed entry-point for `removeRunnable` that
@@ -984,6 +984,14 @@ theorem recordSendCap_objectsAgreeOffRunLinks (st : SystemState) (tid : SeLe4n.T
     SystemState.objectsAgreeOffRunLinks (recordSendCap st tid badge grant grantReply) st :=
   SystemState.mapTcbInPlace_objectsAgreeOffRunLinks st tid (fun _ => rfl)
 
+/-- WS-SX SX53.2 part 8: the send-cap record is a kind-preserving write. -/
+theorem recordSendCap_kindPreservingWrite (st : SystemState) (tid : SeLe4n.ThreadId)
+    (badge : Option SeLe4n.Badge) (grant grantReply : Bool) :
+    kindPreservingWrite st (recordSendCap st tid badge grant grantReply) :=
+  (recordSendCap_objectsAgreeOffRunLinks st tid badge grant grantReply).kindPreserving
+    ((SystemState.onlyObjectsSchedulerDiffer.mapTcbInPlace st tid _).ghostsKept
+      (Nat.le_of_eq (SystemState.mapTcbInPlace_objects_capacity _ _ _).symm))
+
 @[simp] theorem recordSendCap_lifecycle (st : SystemState) (tid : SeLe4n.ThreadId)
     (badge : Option SeLe4n.Badge) (grant grantReply : Bool) :
     (recordSendCap st tid badge grant grantReply).lifecycle = st.lifecycle := rfl
@@ -1234,7 +1242,11 @@ what it held, or a thread with only its two notification links rewritten. -/
 theorem ntfnLinksRewritten.kindPreserving {st s : SystemState} (h : ntfnLinksRewritten st s)
     (hC : st.objects.capacity ≤ s.objects.capacity := by capacity_kept) :
     kindPreservingWrite st s := by
-  refine ⟨fun k => ?_, .of_objectsOnly h.1 hC⟩
+  refine ⟨fun k => ?_, .of_objectsOnly h.1 hC fun _ => ⟨h.2.1, fun o => by
+    unfold SystemState.asidPoolAt?
+    rcases h.2.2 o with e | ⟨t, t', ht, ht', -⟩
+    · rw [e]
+    · rw [ht, ht']⟩⟩
   unfold kindPreservingWriteAt
   rcases h.2.2 k with e | ⟨t, t', ht, ht', np, nn, rfl⟩
   · exact Or.inl e
@@ -9749,7 +9761,7 @@ theorem returnDonatedSchedContext_kindPreservingWrite
     storeObject_kindPreservingWrite hInv3 hS4 hPre4 rfl (by simp [KernelObject.objectType])
   -- The reschedule-flag write that closes the chain touches no object.
   have hLast : kindPreservingWrite s4 st' :=
-    kindPreservingWrite.of_objects_eq (by rw [hEq]) (by rw [hEq]; exact ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl⟩)
+    kindPreservingWrite.of_objects_eq (by rw [hEq]) (by rw [hEq]; exact ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl, fun h => ⟨h, fun _ => rfl⟩⟩)
   exact ((((hW1.trans hW2).trans hW3).trans hW4).trans hLast)
 
 /-- **The held pop moves only objects of the kinds the donation return writes**
@@ -10664,27 +10676,21 @@ theorem removeRunnable_onlyObjectsSchedulerDiffer (st : SystemState) (tid : SeLe
     (removeRunnable st tid).objects.capacity = st.objects.capacity :=
   SystemState.runDescheduleOnCore_objects_capacity st bootCoreId tid
 
-@[simp] theorem removeRunnable_lifecycle (st : SystemState) (tid : SeLe4n.ThreadId) :
-    (removeRunnable st tid).lifecycle = st.lifecycle :=
-  (congrArg SystemState.lifecycle (removeRunnable_onlyObjectsSchedulerDiffer st tid) :)
-@[simp] theorem removeRunnable_objectIndex (st : SystemState) (tid : SeLe4n.ThreadId) :
-    (removeRunnable st tid).objectIndex = st.objectIndex :=
-  (congrArg SystemState.objectIndex (removeRunnable_onlyObjectsSchedulerDiffer st tid) :)
-@[simp] theorem removeRunnable_objectIndexSet (st : SystemState) (tid : SeLe4n.ThreadId) :
-    (removeRunnable st tid).objectIndexSet = st.objectIndexSet :=
-  (congrArg SystemState.objectIndexSet (removeRunnable_onlyObjectsSchedulerDiffer st tid) :)
 @[simp] theorem removeRunnable_idPools (st : SystemState) (tid : SeLe4n.ThreadId) :
     (removeRunnable st tid).idPools = st.idPools :=
-  (congrArg SystemState.idPools (removeRunnable_onlyObjectsSchedulerDiffer st tid) :)
-@[simp] theorem removeRunnable_asidPools (st : SystemState) (tid : SeLe4n.ThreadId) :
-    (removeRunnable st tid).asidPools = st.asidPools :=
-  (congrArg SystemState.asidPools (removeRunnable_onlyObjectsSchedulerDiffer st tid) :)
+  (congrArg SystemState.idPools (removeRunnable_onlyObjectsSchedulerDiffer st tid).eq :)
 /-- WS-ZA ZA4.5: `removeRunnable` changes no object off the run-queue links
 (was `removeRunnable_preserves_objects` while the links lived in the
 scheduler). -/
 theorem removeRunnable_objectsAgreeOffRunLinks (st : SystemState) (tid : SeLe4n.ThreadId) :
     SystemState.objectsAgreeOffRunLinks (removeRunnable st tid) st :=
   SystemState.runDescheduleOnCore_objectsAgreeOffRunLinks st bootCoreId tid
+
+/-- WS-SX SX53.2 part 8: `removeRunnable` is a kind-preserving write. -/
+theorem removeRunnable_kindPreservingWrite (st : SystemState) (tid : SeLe4n.ThreadId) :
+    kindPreservingWrite st (removeRunnable st tid) :=
+  (removeRunnable_objectsAgreeOffRunLinks st tid).kindPreserving
+    (removeRunnable_onlyObjectsSchedulerDiffer st tid).ghostsKept
 
 theorem removeRunnable_objects_invExt (st : SystemState) (tid : SeLe4n.ThreadId)
     (hInv : st.objects.invExt) : (removeRunnable st tid).objects.invExt :=
@@ -10726,18 +10732,9 @@ theorem ensureRunnable_onlyObjectsSchedulerDiffer (st : SystemState) (tid : SeLe
       · rfl
     · rfl
 
-@[simp] theorem ensureRunnable_lifecycle (st : SystemState) (tid : SeLe4n.ThreadId) :
-    (ensureRunnable st tid).lifecycle = st.lifecycle :=
-  (congrArg SystemState.lifecycle (ensureRunnable_onlyObjectsSchedulerDiffer st tid) :)
 @[simp] theorem ensureRunnable_objectIndex (st : SystemState) (tid : SeLe4n.ThreadId) :
     (ensureRunnable st tid).objectIndex = st.objectIndex :=
-  (congrArg SystemState.objectIndex (ensureRunnable_onlyObjectsSchedulerDiffer st tid) :)
-@[simp] theorem ensureRunnable_idPools (st : SystemState) (tid : SeLe4n.ThreadId) :
-    (ensureRunnable st tid).idPools = st.idPools :=
-  (congrArg SystemState.idPools (ensureRunnable_onlyObjectsSchedulerDiffer st tid) :)
-@[simp] theorem ensureRunnable_asidPools (st : SystemState) (tid : SeLe4n.ThreadId) :
-    (ensureRunnable st tid).asidPools = st.asidPools :=
-  (congrArg SystemState.asidPools (ensureRunnable_onlyObjectsSchedulerDiffer st tid) :)
+  (congrArg SystemState.objectIndex (ensureRunnable_onlyObjectsSchedulerDiffer st tid).eq :)
 /-- WS-ZA ZA4.5: `ensureRunnable` changes no object off the run-queue links
 (was `ensureRunnable_preserves_objects` while the links lived in the scheduler). -/
 theorem ensureRunnable_objectsAgreeOffRunLinks (st : SystemState) (tid : SeLe4n.ThreadId) :
@@ -10750,6 +10747,12 @@ theorem ensureRunnable_objectsAgreeOffRunLinks (st : SystemState) (tid : SeLe4n.
       · exact SystemState.runEnqueueAdmitted_objectsAgreeOffRunLinks _ _ _ _
       · exact .refl _
     · exact .refl _
+
+/-- WS-SX SX53.2 part 8: `ensureRunnable` is a kind-preserving write. -/
+theorem ensureRunnable_kindPreservingWrite (st : SystemState) (tid : SeLe4n.ThreadId) :
+    kindPreservingWrite st (ensureRunnable st tid) :=
+  (ensureRunnable_objectsAgreeOffRunLinks st tid).kindPreserving
+    (ensureRunnable_onlyObjectsSchedulerDiffer st tid).ghostsKept
 
 /-- WS-ZA ZA4.6: `ensureRunnable` writes run-queue links alone, so it keeps every
 reply view. -/
@@ -10779,7 +10782,7 @@ theorem ensureRunnable_objects_invExt (st : SystemState) (tid : SeLe4n.ThreadId)
 @[simp] theorem ensureRunnable_preserves_objectIndexSet
     (st : SystemState) (tid : SeLe4n.ThreadId) :
     (ensureRunnable st tid).objectIndexSet = st.objectIndexSet := by
-  rw [ensureRunnable_onlyObjectsSchedulerDiffer st tid]
+  rw [(ensureRunnable_onlyObjectsSchedulerDiffer st tid).eq]
 
 /-- TPI-D1: ensureRunnable preserves objectIndexSetComplete. -/
 theorem ensureRunnable_preserves_objectIndexSetComplete
@@ -11000,7 +11003,7 @@ theorem notificationWaitPark_badge_path_notification
   | some obj =>
     cases obj with
     | tcb _ | cnode _ | endpoint _ | vspaceRoot _ | untyped _
-    | schedContext _ | reply _ | frame _ | pageTable _ => simp [hObj] at hStep
+    | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ => simp [hObj] at hStep
     | notification ntfn =>
       simp only [hObj] at hStep
       cases hBadge : ntfn.pendingBadge with
@@ -11061,7 +11064,7 @@ theorem notificationWaitPark_wait_path_notification
   | some obj =>
     cases obj with
     | tcb _ | cnode _ | endpoint _ | vspaceRoot _ | untyped _
-    | schedContext _ | reply _ | frame _ | pageTable _ => simp [hObj] at hStep
+    | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ => simp [hObj] at hStep
     | notification ntfn =>
       simp only [hObj] at hStep
       cases hBadge : ntfn.pendingBadge with
@@ -11311,7 +11314,7 @@ theorem notificationWaitPark_block_objects {st st' : SystemState} {nid : SeLe4n.
   | some obj =>
     cases obj with
     | tcb _ | cnode _ | endpoint _ | vspaceRoot _ | untyped _
-    | schedContext _ | reply _ | frame _ | pageTable _ => simp [hObj] at h
+    | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ => simp [hObj] at h
     | notification ntfn =>
       simp only [hObj] at h
       cases hBadge : ntfn.pendingBadge with
@@ -11373,7 +11376,7 @@ theorem notificationWaitPark_badge_objects {st st' : SystemState} {nid : SeLe4n.
   | some obj =>
     cases obj with
     | tcb _ | cnode _ | endpoint _ | vspaceRoot _ | untyped _
-    | schedContext _ | reply _ | frame _ | pageTable _ => simp [hObj] at h
+    | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ => simp [hObj] at h
     | notification ntfn =>
       simp only [hObj] at h
       cases hBadge : ntfn.pendingBadge with

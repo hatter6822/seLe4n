@@ -90,7 +90,7 @@ theorem replyWaitersConsistent_of_bootLinkedShape (ist : IntermediateState)
 spaces**: every ASID its table binds is the ASID of a configured address space
 whose id the binding names
 (`bootFromPlatformCheckedWithIdleThreadsFor_asidLookup_configured`); the stages
-after the idle stores leave the table as it is. -/
+after the idle stores leave the table and every pool object as they are. -/
 theorem bootFromPlatformCheckedStartedFor_asidLookup_configured
     (cores : List SeLe4n.Kernel.Concurrency.CoreId) (config : PlatformConfig)
     (ist : IntermediateState) (h : bootFromPlatformCheckedStartedFor cores config = .ok ist)
@@ -98,35 +98,35 @@ theorem bootFromPlatformCheckedStartedFor_asidLookup_configured
     ∃ e ∈ config.initialObjects, e.id = oid ∧
       ∃ r : VSpaceRoot, e.obj = .vspaceRoot r ∧ r.asid = a := by
   obtain ⟨base, started, hBase, hStart, rfl⟩ := bootFromPlatformCheckedStartedFor_ok cores config ist h
-  have hS : started.state.asidPools = base.state.asidPools :=
-    startInitialThreads_induct (fun i => i.state.asidPools = base.state.asidPools)
+  have hS : started.state.asidLookup = base.state.asidLookup :=
+    startInitialThreads_induct (fun i => i.state.asidLookup = base.state.asidLookup)
       (fun i tid _ hP => by
-        show (startInitialThreadOnCore i.state tid).asidPools = _
-        rw [startInitialThreadOnCore_asidPools]; exact hP) _ _ _ hStart rfl
-  have hT : (linkBootCapabilities config (installRootServer config
-      (installIrqNodes (irqNodeLineCount config) started))).state.asidPools =
-        base.state.asidPools := by
-    rw [linkBootCapabilities_fields]
-    simp only [installRootServer_asidPools, installIrqNodes_asidPools, hS]
-  rw [SystemState.asidLookup_congr hT] at hL
+        show (startInitialThreadOnCore i.state tid).asidLookup = _
+        rw [startInitialThreadOnCore_asidLookup _ _ i.hAllTables.objects.1]; exact hP)
+      _ _ _ hStart rfl
+  rw [linkBootCapabilities_asidLookup, installRootServer_asidLookup,
+    installIrqNodes_asidLookup
+      (bootFromPlatformCheckedStartedFor_irqNodesFresh cores config base started hBase hStart),
+    hS] at hL
   exact bootFromPlatformCheckedWithIdleThreadsFor_asidLookup_configured cores config base hBase
     a oid hL
 
-/-- WS-SX SX53.2 part 4: **the started boot's bindings carry their roots'
-labels** (`asidBindingsLabelled`) under a deployment labelling constant on the
-configuration's id ranges whose boot pools carry their paired ids' labels (a
-binding's `labelingConstant` and `bootAsidPoolLabelsAgree`).  Every binding is
-a configured address space's
-(`bootFromPlatformCheckedStartedFor_asidLookup_configured`), and the twentieth
-well-formedness conjunct (`bootRootsAsidLabelled`) pairs its ASID's pool with
-an id of its own id range, so the pool's label is the address space's. -/
+/-- WS-SX SX53.2 part 4, part 8: **the started boot's bindings carry their
+roots' labels** (`asidBindingsLabelled`) under a deployment labelling constant
+on the configuration's id ranges (a binding's `labelingConstant`).  Every
+binding is a configured address space's
+(`bootFromPlatformCheckedStartedFor_asidLookup_configured`), the table names
+the configured pool object of its ASID's slot
+(`bootFromPlatformCheckedStartedFor_asidsPooled`), and the twentieth
+well-formedness conjunct (`bootRootsAsidLabelled`) puts that pool object in an
+id range with the address space, so the pool's label, its object's, is the
+address space's. -/
 theorem bootFromPlatformCheckedStartedFor_asidBindingsLabelled
     (cores : List SeLe4n.Kernel.Concurrency.CoreId) (config : PlatformConfig)
     (ist : IntermediateState) (h : bootFromPlatformCheckedStartedFor cores config = .ok ist)
     {d : DeploymentLabeling}
     (hL : labelingConstantOnRanges d config.objIdRanges)
-    (hA : ∀ p ∈ config.bootAsidPoolLabels, d.asidPoolLabelOf p.1 = d.entityLabelOf p.2)
-    (hNe : config.bootAsidPoolLabels ≠ []) :
+    (hNe : config.objIdRanges ≠ []) :
     asidBindingsLabelled (deploymentLabelingContext d) ist.state := by
   intro a oid hB
   obtain ⟨e, he, hId, r, hr, hRA⟩ :=
@@ -134,11 +134,15 @@ theorem bootFromPlatformCheckedStartedFor_asidBindingsLabelled
   subst hId hRA
   obtain ⟨base, _, hBase, _, _⟩ := bootFromPlatformCheckedStartedFor_ok cores config ist h
   have hWf := bootFromPlatformCheckedWithIdleThreadsFor_wellFormed cores config base hBase
+  have hP := bootAsidsPooled_sound (config.wellFormed_bootAsidsPooled hWf)
   obtain ⟨p, hp, hk, rg, hrg, h1, h2⟩ :=
     bootRootsAsidLabelled_sound (config.wellFormed_bootRootsAsidLabelled hWf) hNe he hr
+  obtain ⟨hT, -, -⟩ := bootFromPlatformCheckedStartedFor_asidsPooled cores config ist h
   simp only [objIdInRange, Bool.and_eq_true, decide_eq_true_eq] at h1 h2
-  show d.asidPoolLabelOf r.asid.poolSlot = d.entityLabelOf e.id.val
-  rw [← hk, hA p hp, (hL rg hrg _ h1.1 h1.2).1, (hL rg hrg _ h2.1 h2.2).1]
+  unfold LabelingContext.asidPoolLabelOf
+  rw [hT, AsidPoolTable.poolAt?_withPools, ← hk, if_pos (hP.1 p hp), bootPoolPairs_lookup hP.2.1 hp]
+  show some (d.entityLabelOf p.2.val) = some (d.entityLabelOf e.id.val)
+  rw [(hL rg hrg _ h1.1 h1.2).1, (hL rg hrg _ h2.1 h2.2).1]
 
 /-- **The started boot installs every record the kernel entries carry**
 (`kernelRecordsSound`): the object and ASID tables well formed and the VSpace

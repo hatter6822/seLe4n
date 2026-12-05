@@ -328,7 +328,7 @@ private def slotTargetBacked (st : SystemState) (cap : Capability) : Bool :=
   -- WS-SX SX53.2: the ASID-control capability names no object; a pool
   -- capability is backed by the pool in its slot of the ASID pool table.
   | .asidControl _ => true
-  | .asidPool k => st.asidPools.taken k
+  | .asidPool k => (st.asidPools.poolAt? k).isSome
   | .serviceRegistry _ => true
   | .irqHandler _ => true
 

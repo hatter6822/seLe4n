@@ -1234,14 +1234,45 @@ theorem pageTableMap_runQueueStage {tableId rootId : SeLe4n.ObjId} {vaddr : SeLe
     (recordPhysicalWrites_runQueueStage _ _)).trans
     (storeObject_inert_runQueueStage hS2 (hR1 _) (fun _ h => KernelObject.noConfusion h) (fun _ h => KernelObject.noConfusion h))
 
+/-- WS-SX SX53.2 part 8: **an ASID entry write keeps the run queues in
+agreement**: it rewrites one ASID pool's array in place, and a pool is no
+thread, holds no release, refill, yield or notification link, and the write
+touches neither the scheduler nor the machine. -/
+theorem withAsidEntry_runQueueStage (st : SystemState) (a : SeLe4n.ASID) (w : Nat) :
+    RunQueueStage st (st.withAsidEntry a w) := by
+  have hEq := SystemState.withAsidEntry_eq_objects st a w
+  have hProj : ∀ {β : Type} (F : Option KernelObject → β),
+      (∀ p q, F (some (.asidPool p)) = F (some (.asidPool q))) →
+      ∀ x : SeLe4n.ObjId, F (st.withAsidEntry a w).objects[x]? = F st.objects[x]? := by
+    intro β F hF x
+    rcases SystemState.withAsidEntry_objects st a w x with e | ⟨⟨p, hp⟩, ⟨p', hp'⟩⟩
+    · rw [e]
+    · rw [hp, hp']; exact hF _ _
+  have hG : ∀ t, (st.withAsidEntry a w).getTcb? t = st.getTcb? t := fun t =>
+    hProj (fun o => match o with | some (.tcb t) => some t | _ => none) (fun _ _ => rfl) _
+  have hRel : SystemState.releaseStateAgree (st.withAsidEntry a w) st :=
+    ⟨.of_objReleaseLinkOn fun k c => hProj (SystemState.objReleaseLinkOn · c) (fun _ _ => rfl) k,
+      by rw [hEq]⟩
+  have hV : RefillViewsKept (st.withAsidEntry a w) st := fun k v h => by
+    rwa [hProj objRefillView (fun _ _ => rfl) k] at h
+  exact RunQueueStage.of_tcbFrame hG (SystemState.withAsidEntry_objects_invExt a w)
+    (by rw [hEq]) (by rw [hEq]) (by rw [hEq]) (fun _ q => hRel.refined q)
+    (fun _ _ q s => SystemState.refillsSoundExcept_of_kept hV
+      (fun c => by rw [hRel.replenishQueueOnCore c]) (hRel.refined q) s)
+    (fun _ k => hProj objYieldCodes (fun _ _ => rfl) k)
+    (fun _ k => hProj Kernel.objNotificationLinkCodes (fun _ _ => rfl) k)
+    (by rw [hEq])
+
 /-- WS-SX SX53.2 part 3: **the ASID assign keeps the run queues in agreement**:
-it stores an address space over an address space. -/
+(part 8) it writes its pool's entry (`withAsidEntry_runQueueStage`), then
+stores an address space over an address space. -/
 theorem asidPoolAssign_runQueueStage {slot : Nat} {rootId : SeLe4n.ObjId}
     {st st' : SystemState} (h : Architecture.asidPoolAssign slot rootId st = .ok ((), st')) :
     RunQueueStage st st' := by
   obtain ⟨root, a, hC, hS⟩ := Architecture.asidPoolAssign_ok h
-  exact (RunQueueStage.of_frame (st := st) (st' := Architecture.withAsidBound st a rootId) rfl rfl rfl).trans
-    (storeObject_inert_runQueueStage hS (Architecture.asidPoolAssignChecks_ok hC).1
+  exact (withAsidEntry_runQueueStage st a _).trans
+    (storeObject_inert_runQueueStage hS
+      (Architecture.withAsidBound_objects_of_kind a rootId (Architecture.asidPoolAssignChecks_ok hC).1)
       (fun _ h => KernelObject.noConfusion h) (fun _ h => KernelObject.noConfusion h))
 
 theorem pageTableUnmap_runQueueStage {tableId : SeLe4n.ObjId} {st st' : SystemState}

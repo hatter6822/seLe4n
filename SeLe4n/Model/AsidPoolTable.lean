@@ -12,19 +12,19 @@ import SeLe4n.Prelude
 # The ASID pool table and its pools' binding arrays
 
 seL4's AArch64 ASID resolution is two-level: `armKSASIDTable` maps an ASID's
-high bits to an ASID pool, and the pool's array maps its low bits to the
-address space assigned there (`findMapForASID`).  `AsidPoolTable` is that
-table: slot `k` holds `none` until a pool is made there, and then the pool's
-binding array, one word per low-ASID entry.  A word is `0` for an empty entry
-and `oid + 1` for an entry naming the root at `oid` (`asidEntryWord`), so an
-entry holds no boxed value and is written in place.
+high bits to an ASID pool, a 4 KiB kernel object, and the pool's array maps
+its low bits to the address space assigned there (`findMapForASID`).
+`AsidPoolTable` is that table: slot `k` holds `0` until a pool is made there,
+and then the word naming the pool object (`asidEntryWord`, the object's id
+plus one), so the table holds no boxed value and a slot is written in place.
 
-The array is built when its pool is made; an assign writes one entry and a
-delete clears it, each in place (`AsidPoolTable.writeEntry`, which takes the
-pool out of its slot with `Array.modify` and writes its array the same way).
-`AsidPoolTable.lookup` is the one reader.  `ASID.invalid` names no entry: it
-is never bound (seL4's `asidInvalid`), so its lookup is `none` and a write of
-it changes nothing.
+A pool's binding array (`AsidPoolEntries`) lives in its object
+(`AsidPool`, `KernelObject.asidPool`): one word per low-ASID entry, `0` for an
+empty entry and `oid + 1` for an entry naming the root at `oid`.  The lookup
+reads the table's word, then the pool object it names, then the entry
+(`SystemState.asidLookup`).  An array is built only through
+`AsidPoolTable.freshPool`, so no two pools share one.  `ASID.invalid` names no
+entry: it is never bound (seL4's `asidInvalid`).
 -/
 
 namespace SeLe4n.Model
@@ -33,8 +33,8 @@ namespace SeLe4n.Model
 abbrev AsidPoolEntries := Vector Nat asidPoolSize
 
 /-- **The kernel's ASID pool table**, seL4's `armKSASIDTable`: slot `k` holds
-the pool made there, as its binding array, or `none`. -/
-abbrev AsidPoolTable := Vector (Option AsidPoolEntries) asidPoolCount
+the word naming the pool object made there, or `0`. -/
+abbrev AsidPoolTable := Vector Nat asidPoolCount
 
 /-- **The word an entry naming the root at `oid` holds**: `oid + 1`, so `0` is
 free to mean an empty entry. -/
@@ -69,6 +69,7 @@ theorem _root_.SeLe4n.ASID.eq_of_slot_entry {a b : SeLe4n.ASID} (hS : a.poolSlot
   dsimp only at ha hb hS hE
   rw [← ha, ← hb, hS, hE]
 
+
 namespace AsidPoolTable
 
 /-- **A pool's binding array, built where it is called, never a module
@@ -78,289 +79,105 @@ keeps for the program's life, shared by every pool built from it, and the first
 assign into a pool still holding that shared array copies it inside the
 syscall.  The size is a parameter, so the body is not closed, and
 `never_extract` keeps each call where it is written and two calls apart, so
-every pool owns its array (`RHTable.emptyFresh`'s shape).  Every pool is built
-through it: the boot's here, and MakePool's carve when it lands (WS-SX SX53.2
-part 6, whose plan row requires it). -/
+every pool owns its array (`RHTable.emptyFresh`'s shape).  Every pool object is
+built through it: the boot's and MakePool's carve. -/
 @[noinline, never_extract]
 def freshPool (size : Nat) : Vector Nat size := Vector.replicate size 0
 
 @[simp] theorem freshPool_eq (size : Nat) : freshPool size = Vector.replicate size 0 := rfl
 
-/-- **The table with a pool in each slot `slots` lists**, every entry of every
-pool empty.  The boot builds its table this way before it installs an address
-space (seL4's boot creates ASID pool `0` before it assigns the initial thread's
-address space its ASID); each pool is built once, here, its own array
-(`freshPool`). -/
-def withPools (slots : List Nat) : AsidPoolTable :=
+/-- **The word in slot `k`**: `0` for a slot that holds no pool and for a slot
+past the table, read in place. -/
+@[inline] def poolWord (t : AsidPoolTable) (k : Nat) : Nat :=
+  if h : k < asidPoolCount then t[k] else 0
+
+/-- **The pool object slot `k` names**, `none` for a free slot. -/
+@[inline] def poolAt? (t : AsidPoolTable) (k : Nat) : Option SeLe4n.ObjId :=
+  asidEntryRoot? (t.poolWord k)
+
+/-- **The table with the pool object `oid` in slot `k` for each `(k, oid)`
+`pools` lists**, every other slot free.  The boot builds its table this way
+before it installs an address space (seL4's boot creates ASID pool `0` before
+it assigns the initial thread's address space its ASID). -/
+def withPools (pools : List (Nat × SeLe4n.ObjId)) : AsidPoolTable :=
   Vector.ofFn fun k =>
-    if slots.contains k.val then some (freshPool asidPoolSize) else none
+    match pools.lookup k.val with
+    | some oid => asidEntryWord oid
+    | none => 0
 
 /-- The empty table: no slot holds a pool. -/
 def empty : AsidPoolTable := withPools []
 
-/-- **Whether slot `k` holds a pool.** -/
-def taken (t : AsidPoolTable) (k : Nat) : Bool :=
-  match t[k]? with
-  | some (some _) => true
-  | _ => false
+/-- **The pool object slot `k` of the boot's table names**: the one listed for
+it, in the table's range. -/
+theorem poolAt?_withPools (pools : List (Nat × SeLe4n.ObjId)) (k : Nat) :
+    (withPools pools).poolAt? k = if k < asidPoolCount then pools.lookup k else none := by
+  unfold poolAt? poolWord withPools
+  by_cases h : k < asidPoolCount
+  · rw [dif_pos h, if_pos h, Vector.getElem_ofFn]
+    cases pools.lookup k <;> simp
+  · rw [dif_neg h, if_neg h]; rfl
 
-theorem withPools_getElem? (slots : List Nat) (k : Nat) :
-    (withPools slots)[k]? = if k < asidPoolCount then
-      some (if slots.contains k then some (Vector.replicate asidPoolSize 0) else none)
-    else none := by
-  unfold withPools
-  split
-  · rename_i h; rw [Vector.getElem?_ofFn]; simp [h]
-  · rename_i h; rw [Vector.getElem?_ofFn]; simp [h]
-
-/-- **A slot of the boot's table holds a pool exactly when it is listed.** -/
-theorem taken_withPools (slots : List Nat) (k : Nat) :
-    (withPools slots).taken k = (decide (k < asidPoolCount) && slots.contains k) := by
-  unfold taken; rw [withPools_getElem?]
-  by_cases h1 : k < asidPoolCount <;> by_cases h2 : k ∈ slots <;> simp [h1, h2]
-
-/-- **The root ASID `a` is bound to**: its pool's entry, read through the slot
-its high bits select; `none` for `ASID.invalid`, for a slot that holds no pool
-and for an empty entry. -/
-def lookup (t : AsidPoolTable) (a : SeLe4n.ASID) : Option SeLe4n.ObjId :=
-  if a = SeLe4n.ASID.invalid then none else
-  match t[a.poolSlot]? with
-  | some (some e) => asidEntryRoot? (e[a.entryIndex]'a.entryIndex_lt)
-  | _ => none
-
-/-- **The word in ASID `a`'s entry**, read in place: `0` for `ASID.invalid`,
-for a slot that holds no pool and for an empty entry.  A word, not an `Option`,
-so a compiled check that reads it builds nothing (`lookup_eq_entryWord`). -/
-@[inline] def entryWord (t : AsidPoolTable) (a : SeLe4n.ASID) : Nat :=
-  if a = SeLe4n.ASID.invalid then 0 else
-  if h : a.poolSlot < asidPoolCount then
-    match t[a.poolSlot] with
-    | some e => e[a.entryIndex]'a.entryIndex_lt
-    | none => 0
-  else 0
-
-/-- **The lookup is the root its entry's word names.** -/
-theorem lookup_eq_entryWord (t : AsidPoolTable) (a : SeLe4n.ASID) :
-    t.lookup a = asidEntryRoot? (t.entryWord a) := by
-  unfold lookup entryWord
-  by_cases hI : a = SeLe4n.ASID.invalid
-  · simp [hI, asidEntryRoot?]
-  · rw [if_neg hI, if_neg hI]
-    by_cases hS : a.poolSlot < asidPoolCount
-    · rw [dif_pos hS, Vector.getElem?_eq_getElem hS]
-      cases t[a.poolSlot] <;> simp [asidEntryRoot?]
-    · rw [dif_neg hS, Vector.getElem?_eq_none (by omega)]; simp [asidEntryRoot?]
-
-/-- **The lookup as compiled**: the root the entry's word names, read in
-place and inlined into the reader, so a reader that matches on it branches on
-the word and builds no `Option` (`lookup_eq_impl`). -/
-@[inline] def lookupImpl (t : AsidPoolTable) (a : SeLe4n.ASID) : Option SeLe4n.ObjId :=
-  asidEntryRoot? (t.entryWord a)
-
-@[csimp] theorem lookup_eq_impl : @lookup = @lookupImpl := by
-  funext t a; exact lookup_eq_entryWord t a
-
-/-- **Write the word `w` into ASID `a`'s entry**, in place: the pool is taken
-out of its slot (`Array.modify`), its entry set at an index proved in bounds
-(`Vector.set`, no bounds branch between the match and the rebuild, so the
-pool's `some` cell is reused), and put back.  A slot that holds no pool, and
-`ASID.invalid`, are left as they are. -/
-@[inline] def writeEntry (t : AsidPoolTable) (a : SeLe4n.ASID) (w : Nat) : AsidPoolTable :=
-  if a = SeLe4n.ASID.invalid then t else
-  ⟨t.toArray.modify a.poolSlot (fun o => match o with
-      | some e => some (e.set a.entryIndex w a.entryIndex_lt)
-      | none => none), by simp⟩
-
-/-- **Bind ASID `a` to the root at `oid`** (seL4's `ASIDPool_Assign` entry
-write). -/
-@[inline] def bind (t : AsidPoolTable) (a : SeLe4n.ASID) (oid : SeLe4n.ObjId) : AsidPoolTable :=
-  t.writeEntry a (asidEntryWord oid)
-
-/-- **Clear ASID `a`'s entry** (seL4's `deleteASID`). -/
-@[inline] def unbind (t : AsidPoolTable) (a : SeLe4n.ASID) : AsidPoolTable :=
-  t.writeEntry a 0
-
-@[simp] theorem lookup_invalid (t : AsidPoolTable) : t.lookup SeLe4n.ASID.invalid = none := by
-  simp [lookup]
-
-/-- **The boot's table binds no ASID**: every entry of every pool is empty. -/
-@[simp] theorem withPools_lookup (slots : List Nat) (a : SeLe4n.ASID) :
-    (withPools slots).lookup a = none := by
-  unfold lookup
-  split
-  · rfl
-  · rw [withPools_getElem?]
-    by_cases h1 : a.poolSlot < asidPoolCount <;> by_cases h2 : a.poolSlot ∈ slots <;>
-      simp [h1, h2]
-
-@[simp] theorem empty_lookup (a : SeLe4n.ASID) : empty.lookup a = none := withPools_lookup _ _
-
-/-- The slot `k` after a write: the pool there with ASID `a`'s entry written
-when `k` is `a`'s slot, and as it was otherwise. -/
-theorem writeEntry_getElem? (t : AsidPoolTable) {a : SeLe4n.ASID} (w : Nat)
-    (hV : a ≠ SeLe4n.ASID.invalid) (k : Nat) :
-    (t.writeEntry a w)[k]? =
-      if a.poolSlot = k then t[k]?.map (fun o => match o with
-        | some e => some (e.set a.entryIndex w a.entryIndex_lt)
-        | none => none)
-      else t[k]? := by
-  unfold writeEntry
-  rw [if_neg hV, Vector.getElem?_mk, Array.getElem?_modify, Vector.getElem?_toArray]
-
-/-- **A write touches only its ASID's pool**: every other slot reads as it did. -/
-theorem writeEntry_getElem?_ne (t : AsidPoolTable) {a : SeLe4n.ASID} (w : Nat) {k : Nat}
-    (hk : a.poolSlot ≠ k) : (t.writeEntry a w)[k]? = t[k]? := by
-  by_cases hV : a = SeLe4n.ASID.invalid
-  · unfold writeEntry; rw [if_pos hV]
-  rw [writeEntry_getElem? t w hV k, if_neg hk]
-
-/-- **A write keeps which slots hold a pool.** -/
-@[simp] theorem taken_writeEntry (t : AsidPoolTable) (a : SeLe4n.ASID) (w : Nat) (k : Nat) :
-    (t.writeEntry a w).taken k = t.taken k := by
-  by_cases hV : a = SeLe4n.ASID.invalid
-  · unfold writeEntry; rw [if_pos hV]
-  unfold taken
-  rw [writeEntry_getElem? t w hV k]
-  by_cases hk : a.poolSlot = k
-  · rw [if_pos hk]
-    cases t[k]? with
-    | none => rfl
-    | some o => cases o <;> rfl
-  · rw [if_neg hk]
-
-/-- **The entry written reads back**: in a slot that holds a pool, ASID `a`'s
-entry after the write of `w` names what `w` names. -/
-theorem lookup_writeEntry_self (t : AsidPoolTable) {a : SeLe4n.ASID} (w : Nat)
-    (hV : a ≠ SeLe4n.ASID.invalid) (hT : t.taken a.poolSlot = true) :
-    (t.writeEntry a w).lookup a = asidEntryRoot? w := by
-  unfold taken at hT
-  unfold lookup
-  rw [if_neg hV, writeEntry_getElem? t w hV, if_pos rfl]
-  split at hT
-  · next e he =>
-    rw [he]
-    simp only [Option.map_some]
-    rw [Vector.getElem_set_self]
-  · cases hT
-
-/-- **A write leaves every other ASID's entry as it was.** -/
-theorem lookup_writeEntry_ne (t : AsidPoolTable) {a b : SeLe4n.ASID} (w : Nat) (hNe : b ≠ a) :
-    (t.writeEntry a w).lookup b = t.lookup b := by
-  by_cases hV : a = SeLe4n.ASID.invalid
-  · unfold writeEntry; rw [if_pos hV]
-  unfold lookup
-  split
-  · rfl
-  rw [writeEntry_getElem? t w hV]
-  by_cases hS : a.poolSlot = b.poolSlot
-  · rw [if_pos hS]
-    cases hk : t[b.poolSlot]? with
-    | none => rfl
-    | some o =>
-      cases o with
-      | none => rfl
-      | some e =>
-        simp only [Option.map_some]
-        have hE : a.entryIndex ≠ b.entryIndex := fun h => hNe (SeLe4n.ASID.eq_of_slot_entry hS h).symm
-        rw [Vector.getElem_set_ne _ _ hE]
-  · rw [if_neg hS]
-
-/-- **A bound ASID lies in a slot that holds a pool, and is not
-`ASID.invalid`.** -/
-theorem taken_of_lookup {t : AsidPoolTable} {a : SeLe4n.ASID} {oid : SeLe4n.ObjId}
-    (h : t.lookup a = some oid) : t.taken a.poolSlot = true ∧ a ≠ SeLe4n.ASID.invalid := by
-  unfold lookup at h
-  split at h
-  · cases h
-  next hV =>
-  refine ⟨?_, hV⟩
-  unfold taken
-  split at h
-  · next e he => first | rfl | simp [he]
-  · cases h
-
-theorem lookup_bind_self (t : AsidPoolTable) {a : SeLe4n.ASID} (oid : SeLe4n.ObjId)
-    (hV : a ≠ SeLe4n.ASID.invalid) (hT : t.taken a.poolSlot = true) :
-    (t.bind a oid).lookup a = some oid := by
-  unfold bind; rw [lookup_writeEntry_self t _ hV hT, asidEntryRoot?_word]
-
-/-- A bind of `ASID.invalid` binds nothing. -/
-@[simp] theorem bind_invalid (t : AsidPoolTable) (oid : SeLe4n.ObjId) :
-    t.bind SeLe4n.ASID.invalid oid = t := by
-  simp [bind, writeEntry]
-
-theorem lookup_bind_ne (t : AsidPoolTable) {a b : SeLe4n.ASID} (oid : SeLe4n.ObjId)
-    (hNe : b ≠ a) : (t.bind a oid).lookup b = t.lookup b :=
-  lookup_writeEntry_ne t _ hNe
-
-theorem lookup_unbind_self (t : AsidPoolTable) (a : SeLe4n.ASID) :
-    (t.unbind a).lookup a = none := by
-  by_cases hV : a = SeLe4n.ASID.invalid
-  · subst hV; exact lookup_invalid _
-  by_cases hT : t.taken a.poolSlot = true
-  · unfold unbind; rw [lookup_writeEntry_self t _ hV hT]; rfl
-  · cases h : (t.unbind a).lookup a with
-    | none => rfl
-    | some oid =>
-      have := (taken_of_lookup h).1
-      unfold unbind at this; rw [taken_writeEntry] at this
-      exact absurd this hT
-
-theorem lookup_unbind_ne (t : AsidPoolTable) {a b : SeLe4n.ASID} (hNe : b ≠ a) :
-    (t.unbind a).lookup b = t.lookup b :=
-  lookup_writeEntry_ne t _ hNe
-
-@[simp] theorem taken_bind (t : AsidPoolTable) (a : SeLe4n.ASID) (oid : SeLe4n.ObjId) (k : Nat) :
-    (t.bind a oid).taken k = t.taken k := taken_writeEntry _ _ _ _
-
-/-- **Make a pool in slot `k`**, in place (WS-SX SX53.2 part 6, seL4's
-`armKSASIDTable[i] = pool`): its binding array built where it is called, every
-entry empty (`freshPool`, so no two pools share an array and its first assign
-writes in place), put in the slot (`Array.setIfInBounds`, which writes a
-uniquely held table in place).  A slot past the table is left as it is. -/
-@[inline] def makePool (t : AsidPoolTable) (k : Nat) : AsidPoolTable :=
-  ⟨t.toArray.setIfInBounds k (some (freshPool asidPoolSize)), by simp⟩
+/-- **Put the pool object `oid` in slot `k`**, in place (seL4's
+`armKSASIDTable[i] = pool`): the slot's word written (`Array.setIfInBounds`,
+which writes a uniquely held table in place).  A slot past the table is left as
+it is. -/
+@[inline] def makePool (t : AsidPoolTable) (k : Nat) (oid : SeLe4n.ObjId) : AsidPoolTable :=
+  ⟨t.toArray.setIfInBounds k (asidEntryWord oid), by simp⟩
 
 /-- **The slots after a pool is made in `k`**: slot `k`, when in the table,
-holds the pool with every entry empty, and every other slot is as it was. -/
-theorem makePool_getElem? (t : AsidPoolTable) (k j : Nat) :
-    (t.makePool k)[j]? =
-      if k = j then (t[j]?).map (fun _ => some (Vector.replicate asidPoolSize 0)) else t[j]? := by
-  unfold makePool
-  rw [Vector.getElem?_mk, Array.getElem?_setIfInBounds, Vector.getElem?_toArray]
-  by_cases h : k = j
-  · subst h
-    simp only [↓reduceIte, freshPool_eq]
-    by_cases hk : k < asidPoolCount
-    · rw [Vector.getElem?_eq_getElem hk]; simp [hk]
-    · rw [Vector.getElem?_eq_none (Nat.le_of_not_lt hk)]; simp [hk]
-  · simp [h]
+names the pool, and every other slot is as it was. -/
+theorem poolAt?_makePool (t : AsidPoolTable) (k j : Nat) (oid : SeLe4n.ObjId) :
+    (t.makePool k oid).poolAt? j =
+      if k = j ∧ j < asidPoolCount then some oid else t.poolAt? j := by
+  unfold poolAt? poolWord makePool
+  by_cases hj : j < asidPoolCount
+  · rw [dif_pos hj, dif_pos hj]
+    simp only [Vector.getElem_mk]
+    by_cases h : k = j
+    · subst h; simp [hj]
+    · simp [h, hj]
+  · rw [dif_neg hj, dif_neg hj]; simp [hj]
 
 /-- A slot other than the made one is as it was. -/
-theorem makePool_getElem?_ne (t : AsidPoolTable) {k j : Nat} (h : k ≠ j) :
-    (t.makePool k)[j]? = t[j]? := by
-  rw [makePool_getElem?, if_neg h]
-
-/-- **A pool made in a free slot binds nothing**: every ASID is bound as it was,
-since the slot held no pool, and the new pool's every entry is empty. -/
-theorem lookup_makePool (t : AsidPoolTable) {k : Nat} (hF : t.taken k = false)
-    (a : SeLe4n.ASID) : (t.makePool k).lookup a = t.lookup a := by
-  unfold lookup
-  split
-  · rfl
-  rw [makePool_getElem?]
-  by_cases h : k = a.poolSlot
-  · subst h
-    rw [if_pos rfl]
-    unfold taken at hF
-    cases hS : t[a.poolSlot]? with
-    | none => rfl
-    | some o =>
-      cases o with
-      | none => simp
-      | some e => rw [hS] at hF; cases hF
-  · rw [if_neg h]
+theorem poolAt?_makePool_ne (t : AsidPoolTable) {k j : Nat} (oid : SeLe4n.ObjId) (h : k ≠ j) :
+    (t.makePool k oid).poolAt? j = t.poolAt? j := by
+  rw [poolAt?_makePool, if_neg (fun e => h e.1)]
 
 end AsidPoolTable
+
+/-- **The root ASID `a`'s entry names in array `e`**, `none` for an empty
+entry. -/
+@[inline] def AsidPoolEntries.root? (e : AsidPoolEntries) (a : SeLe4n.ASID) : Option SeLe4n.ObjId :=
+  asidEntryRoot? (e[a.entryIndex]'a.entryIndex_lt)
+
+/-- **Write the word `w` into ASID `a`'s entry**, at an index proved in bounds
+(`Vector.set`, which writes a uniquely held array in place). -/
+@[inline] def AsidPoolEntries.write (e : AsidPoolEntries) (a : SeLe4n.ASID) (w : Nat) :
+    AsidPoolEntries :=
+  e.set a.entryIndex w a.entryIndex_lt
+
+@[simp] theorem AsidPoolEntries.root?_write_self (e : AsidPoolEntries) (a : SeLe4n.ASID) (w : Nat) :
+    (e.write a w).root? a = asidEntryRoot? w := by
+  unfold AsidPoolEntries.root? AsidPoolEntries.write; rw [Vector.getElem_set_self]
+
+/-- A write leaves every other entry of its array as it was. -/
+theorem AsidPoolEntries.root?_write_ne (e : AsidPoolEntries) {a b : SeLe4n.ASID} (w : Nat)
+    (h : a.entryIndex ≠ b.entryIndex) : (e.write a w).root? b = e.root? b := by
+  unfold AsidPoolEntries.root? AsidPoolEntries.write; rw [Vector.getElem_set_ne _ _ h]
+
+/-- **A cleared entry names nothing**: after `a`'s entry is written `0`, an
+entry that names a root named it before. -/
+theorem AsidPoolEntries.root?_of_write_zero (e : AsidPoolEntries) (a b : SeLe4n.ASID)
+    {r : SeLe4n.ObjId} (h : (e.write a 0).root? b = some r) : e.root? b = some r := by
+  by_cases hi : a.entryIndex = b.entryIndex
+  · unfold AsidPoolEntries.root? AsidPoolEntries.write at h
+    rw [Vector.getElem_set, if_pos hi] at h
+    cases h
+  · rwa [AsidPoolEntries.root?_write_ne _ _ hi] at h
+
+@[simp] theorem AsidPoolEntries.root?_fresh (a : SeLe4n.ASID) :
+    AsidPoolEntries.root? (AsidPoolTable.freshPool asidPoolSize) a = none := by
+  simp [AsidPoolEntries.root?, asidEntryRoot?]
 
 end SeLe4n.Model

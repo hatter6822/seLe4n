@@ -2431,6 +2431,21 @@ const EMPTY_ASID_POOL_SLOT: u64 = 56;
 /// capabilities before the windows run.
 #[cfg(feature = "hw_target")]
 const ASID_CONTROL_SLOT: u64 = 57;
+/// The root task's capability to the untyped the exerciser makes its ASID
+/// pools from (`Exerciser.poolUntypedSlot`, WS-SX SX53.2 part 8): a retype
+/// window's slot no other scenario names, deleted ([`POOL_UNTYPED_DELETES`])
+/// before the windows run.  A pool object outlives its capability until part
+/// 10 wires its retire, so the untyped a pool is carved from can never be
+/// reset afterwards; the pools are made from this untyped, which nothing else
+/// carves from, so the root task's untyped stays resettable.
+#[cfg(feature = "hw_target")]
+const POOL_UNTYPED_SLOT: u64 = 58;
+/// The slot of the pool untyped's first carve, an endpoint made once and
+/// unmeasured ([`POOL_ANCHOR_CARVE`]) and kept until the windows: while it
+/// lives the untyped has a derivation child, so each run's carve from it
+/// continues at its free index and is never a reset over the pools.
+#[cfg(feature = "hw_target")]
+const POOL_ANCHOR_SLOT: u64 = 59;
 /// The rights the boot gives the interrupt-control capability (`write` alone,
 /// `Capability.irqControl`), as a mint's rights word.
 #[cfg(feature = "hw_target")]
@@ -2521,6 +2536,9 @@ const EMPTY_ASID_POOL_CAP: u64 = cap_address(EMPTY_ASID_POOL_SLOT);
 const ASID_CONTROL_CAP: u64 = cap_address(ASID_CONTROL_SLOT);
 #[cfg(feature = "hw_target")]
 const UNTYPED_CAP: u64 = cap_address(UNTYPED_SLOT);
+/// [`POOL_UNTYPED_SLOT`]'s capability address.
+#[cfg(feature = "hw_target")]
+const POOL_UNTYPED_CAP: u64 = cap_address(POOL_UNTYPED_SLOT);
 #[cfg(feature = "hw_target")]
 const UPPER_UNTYPED_CAP: u64 = cap_address(UPPER_UNTYPED_SLOT);
 #[cfg(feature = "hw_target")]
@@ -17661,13 +17679,29 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
             CNODE_CAP,
             [FRAME_SLOT, 0, 0, 0],
         ),
+        // WS-SX SX53.2 part 8: the child untyped's capability deleted, which
+        // retires it, and a one-page untyped carved in its place from the
+        // untyped the pools are made from ([`POOL_UNTYPED_SLOT`]).
+        invocation(
+            "child-untyped-delete",
+            CSPACE_DELETE,
+            CNODE_CAP,
+            [FRAME_SLOT, 0, 0, 0],
+        ),
+        retype(
+            "untyped-retype-pool-untyped",
+            POOL_UNTYPED_CAP,
+            [UNTYPED_TYPE, CNODE_CAP, FRAME_SLOT],
+            ROOT_IPC_BUFFER,
+        ),
         // WS-SX SX53.2 part 6: seL4's `ASIDControl_MakePool` of the childless
         // one-page untyped into the emptied move slot, the pool in the table's
-        // first free slot (a carve of the pool's own cells); the
-        // same call again is refused `RevokeFirst`, the pool's capability now
-        // the untyped's derivation child (`ensureNoChildren`), before the
-        // occupied destination is read.  The pool's capability is deleted, so
-        // the untyped is childless again for its own delete.
+        // first free slot (a carve of the pool object's own cells, part 8);
+        // the same call again is refused `RevokeFirst`, the pool's capability
+        // now the untyped's derivation child (`ensureNoChildren`), before the
+        // occupied destination is read.  The pool's capability is deleted;
+        // the pool object stays (until part 10), recorded by the pool
+        // untyped once the one-page untyped's delete retires it.
         RoundTrip {
             returns: Some((0, [None; 4])),
             ..asid_control_make_pool("asid-control-make-pool", FRAME_CAP, MOVE_SLOT)
@@ -17683,7 +17717,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
             [MOVE_SLOT, 0, 0, 0],
         ),
         invocation(
-            "child-untyped-delete",
+            "pool-untyped-delete",
             CSPACE_DELETE,
             CNODE_CAP,
             [FRAME_SLOT, 0, 0, 0],
@@ -18901,6 +18935,35 @@ const DELETE_ASID_CONTROL: RoundTrip = RoundTrip {
         [ASID_CONTROL_SLOT, 0, 0, 0],
     )
 };
+/// **The pool untyped's first carve** (WS-SX SX53.2 part 8), unmeasured and
+/// made once, before the scenarios: an endpoint into [`POOL_ANCHOR_SLOT`],
+/// kept so the untyped always has a derivation child and its later carves are
+/// never a reset over the pools made from it.
+#[cfg(feature = "hw_target")]
+const POOL_ANCHOR_CARVE: RoundTrip = retype(
+    "untyped-retype-pool-anchor",
+    POOL_UNTYPED_CAP,
+    [ENDPOINT_TYPE, CNODE_CAP, POOL_ANCHOR_SLOT],
+    ROOT_IPC_BUFFER,
+);
+/// **The pool untyped's capabilities deleted** (WS-SX SX53.2 part 8),
+/// unmeasured, with the pool capabilities before the windows run, whose slots
+/// they are: its first carve's, then its own.
+#[cfg(feature = "hw_target")]
+const POOL_UNTYPED_DELETES: [RoundTrip; 2] = [
+    invocation(
+        "pool-anchor-delete",
+        CSPACE_DELETE,
+        CNODE_CAP,
+        [POOL_ANCHOR_SLOT, 0, 0, 0],
+    ),
+    invocation(
+        "pool-untyped-capability-delete",
+        CSPACE_DELETE,
+        CNODE_CAP,
+        [POOL_UNTYPED_SLOT, 0, 0, 0],
+    ),
+];
 /// The boot audit capability minted read-only into [`READ_ONLY_AUDIT_SLOT`],
 /// unmeasured, while the root task's IPC buffer holds the mint's fifth word
 /// (after [`PARTNER_SETUP`]); deleted with the boot audit capability.
@@ -20445,6 +20508,9 @@ fn heap_allocations_per_syscall() -> Option<bool> {
             return Some(false);
         }
     }
+    if !unmeasured(&POOL_ANCHOR_CARVE, "the pool untyped's first carve failed") {
+        return Some(false);
+    }
     if !unmeasured(
         &READ_ONLY_AUDIT_MINT,
         "the read-only audit capability was not minted",
@@ -20714,6 +20780,11 @@ fn heap_allocations_per_syscall() -> Option<bool> {
             for first in [true, false] {
                 let which = if first { " (first call)" } else { "" };
                 if heap_allocations_round_trip(&DELETE_ASID_CONTROL, which) != Some(true) {
+                    return Some(false);
+                }
+            }
+            for step in POOL_UNTYPED_DELETES.iter() {
+                if !unmeasured(step, "the pool untyped's delete failed") {
                     return Some(false);
                 }
             }

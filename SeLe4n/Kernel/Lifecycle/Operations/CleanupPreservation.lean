@@ -189,14 +189,6 @@ theorem removeFromNotificationWaitQueue_machine_eq
   obtain ⟨_, h⟩ := removeFromNotificationWaitQueue_eq_objects st tid
   rw [h]
 
-/-- WS-SX SX53.2 part 5: removeFromNotificationWaitQueue only modifies
-`objects` — the ASID pool table is framed. -/
-@[simp] theorem removeFromNotificationWaitQueue_asidPools
-    (st : SystemState) (tid : SeLe4n.ThreadId) :
-    (removeFromNotificationWaitQueue st tid).asidPools = st.asidPools := by
-  obtain ⟨_, h⟩ := removeFromNotificationWaitQueue_eq_objects st tid
-  rw [h]
-
 /-- R4-A.2: removeFromNotificationWaitQueue preserves the scheduler. -/
 theorem removeFromNotificationWaitQueue_scheduler_eq
     (st : SystemState) (tid : SeLe4n.ThreadId) :
@@ -2115,6 +2107,13 @@ def lifecyclePreRetypeCleanup (st : SystemState) (target : SeLe4n.ObjId)
     -- — so a root goes back where it came from, as every other memory-backed
     -- kind does.
     .error .revocationRequired
+  | .asidPool _ =>
+    -- **WS-SX SX53.2 part 8: nor can an ASID pool**, now an object of its own:
+    -- the pool table's slot names it, and every root bound through it reads
+    -- its array, so replacing it in place would unbind those roots with no
+    -- invalidation recorded.  A pool goes back where it came from, through its
+    -- untyped, as every other memory-backed kind does.
+    .error .revocationRequired
   | _ => .ok st
 
 /-- **WS-OD OD5.4 / `v0.35.4`: a Reply that is a reply-stack frame cannot be
@@ -2362,7 +2361,7 @@ theorem lifecyclePreRetypeCleanup_flat_subset
     split at hOk
     · cases hOk
     · injection hOk with hOk; subst hOk; exact h
-  | frame _ | pageTable _ =>
+  | frame _ | pageTable _ | asidPool _ =>
     -- WS-BP BP7.1: a frame target is refused (vacuous on `.ok`).
     simp [lifecyclePreRetypeCleanup] at hOk
 
@@ -2433,7 +2432,7 @@ theorem lifecyclePreRetypeCleanup_tlbShootdown_eq
     split at hOk
     · cases hOk
     · injection hOk with hOk; subst hOk; rfl
-  | frame _ | pageTable _ =>
+  | frame _ | pageTable _ | asidPool _ =>
     simp [lifecyclePreRetypeCleanup] at hOk
 
 -- ============================================================================
@@ -2514,7 +2513,7 @@ theorem endpointQueueRemove_ok_getEndpoint?
     cases obj with
     | endpoint ep =>
       exact ⟨ep, (SystemState.getEndpoint?_eq_some_iff st endpointId ep).mpr hObj⟩
-    | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ =>
+    | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ =>
       simp only [endpointQueueRemove, hObj, SystemState.getObject?] at hStep
       exact absurd hStep (by simp)
 

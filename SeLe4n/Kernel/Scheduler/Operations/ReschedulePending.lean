@@ -370,10 +370,11 @@ theorem markKeyChangeFrom_ghostsKept (pre post : SystemState) (tid : SeLe4n.Thre
     SystemState.ghostsKept (markKeyChangeFrom pre post tid) post :=
   have e := markKeyChangeFrom_extract_frame
     (fun s => (s.objectIndex, s.objectIndexSet, s.lifecycle.objectTypes, s.objects.capacity,
-      s.idPools, s.asidPools)) pre post tid (fun _ _ => rfl)
+      s.idPools, s.asidPools, s.objects)) pre post tid (fun _ _ => rfl)
   ⟨congrArg (·.1) e, congrArg (·.2.1) e, congrArg (·.2.2.1) e,
     Nat.le_of_eq (congrArg (·.2.2.2.1) e).symm, congrArg (·.2.2.2.2.1) e,
-    congrArg (·.2.2.2.2.2) e⟩
+    congrArg (·.2.2.2.2.2.1) e,
+    SystemState.poolsKeptFrom.of_objects_eq (congrArg (·.2.2.2.2.2.2) e)⟩
 
 /-- The `.reschedule` SGIs a step owes, from the flag vector captured before
 dispatch and the committed state's: one per core whose flag went
@@ -469,9 +470,10 @@ theorem markKeyChangeFor_onlyObjectsSchedulerDiffer (st : SystemState) (tid : Se
     (k : SeLe4n.Priority × SeLe4n.Deadline × SeLe4n.DomainId) :
     SystemState.onlyObjectsSchedulerDiffer (markKeyChangeFor st tid k) st :=
   let post := markKeyChangeFor st tid k
-  markKeyChangeFor_extract_frame
+  ⟨markKeyChangeFor_extract_frame
     (fun s : SystemState => ({ s with objects := post.objects, scheduler := post.scheduler } : SystemState))
-    st tid k (fun _ _ => rfl)
+    st tid k (fun _ _ => rfl),
+    SystemState.poolsKeptFrom.of_objects_eq (markKeyChangeFor_objects st tid k)⟩
 
 @[simp] theorem markKeyChangeFor_objectIndex (st : SystemState) (tid : SeLe4n.ThreadId)
     (k : SeLe4n.Priority × SeLe4n.Deadline × SeLe4n.DomainId) :

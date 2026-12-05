@@ -32,12 +32,12 @@ namespace RecordsFrame
 /-- The record update of one state's objects and scheduler over another. -/
 theorem asid_of_onlyObjectsScheduler {st st' : SystemState}
     (h : SystemState.onlyObjectsSchedulerDiffer st' st) : st'.asidPools = st.asidPools := by
-  rw [h]
+  rw [h.eq]
 
 theorem width_of_onlyObjectsScheduler {st st' : SystemState}
     (h : SystemState.onlyObjectsSchedulerDiffer st' st) :
     st'.machine.physicalAddressWidth = st.machine.physicalAddressWidth := by
-  rw [h]
+  rw [h.eq]
 
 /-- A step that writes run-queue links (and the scheduler) and keeps the reply
 views. -/

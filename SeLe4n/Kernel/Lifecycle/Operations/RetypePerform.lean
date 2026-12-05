@@ -72,6 +72,24 @@ kind read as words, so the scrub builds no frame record. -/
             (SeLe4n.Kernel.Architecture.PhysicalWrite.zeroPage base)
           physicalWritesDrained := false }
   | .tcb _ _ | .endpoint | .notification | .cnode _ _ | .reply | .schedContext _ => st
+  | .asidPool _ => st
+
+/-- WS-SX SX53.2 part 8: **the capability a request hands back, written into
+slot `slot` of `cn`** over the slot's own record (`CNode.insertObjectCap`, and
+for a pool `CNode.insertAsidPoolCap`), so the carve allocates no capability
+record when the slot kept one (`insertCap_eq`). -/
+@[inline] def CarveRequest.insertCap (req : CarveRequest) (cn : CNode) (slot : SeLe4n.Slot)
+    (childId : SeLe4n.ObjId) : CNode :=
+  match req with
+  | .asidPool k => cn.insertAsidPoolCap slot k req.rights
+  | _ => cn.insertObjectCap slot childId req.rights
+
+theorem CarveRequest.insertCap_eq (req : CarveRequest) (cn : CNode) (slot : SeLe4n.Slot)
+    (childId : SeLe4n.ObjId) :
+    req.insertCap cn slot childId = cn.insert slot (req.capability childId) := by
+  cases req <;>
+    simp only [CarveRequest.insertCap, CNode.insertObjectCap_eq_insert,
+      CNode.insertAsidPoolCap_eq_insert] <;> rfl
 
 theorem CarveRequest.scrub_eq_scrubAt (st : SystemState) (ut : UntypedObject) (idx : Nat)
     (req : CarveRequest) :
@@ -103,7 +121,7 @@ def untypedRetypePerformWords (srcCnode : SeLe4n.ObjId) (srcSlot : SeLe4n.Slot)
         let st2 := storedState childId newObj st1
         let st3 := st2.storeCNodeWith srcCnode (·.setFreeIndexCells srcSlot (idx + size))
         ((req.scrubAt st3 base isDevice).storeCNodeWith dstCnode
-          (·.insertObjectCap dstSlot childId req.rights)).cdtAddChild
+          (req.insertCap · dstSlot childId)).cdtAddChild
             ⟨srcCnode, srcSlot⟩ ⟨dstCnode, dstSlot⟩ .retype
       | none => st
     | _ => st
@@ -138,9 +156,8 @@ theorem untypedRetypePerformAt_eq_words (src dst : CSpaceAddr) (childId : SeLe4n
           (·.allocated (req.carveIndex ut (retypeFreeIndex st ⟨sc, ss⟩ utCap)) childId req.size)
         rw [setCapFreeIndex_eq_impl]
         unfold setCapFreeIndexImpl
-        have hF : ∀ cn : CNode, cn.insertObjectCap ds childId req.rights =
-            cn.insert ds (req.capability childId) := by
-          intro cn; rw [CNode.insertObjectCap_eq_insert, CarveRequest.capability_eq]
+        have hF : ∀ cn : CNode, req.insertCap cn ds childId =
+            cn.insert ds (req.capability childId) := fun cn => req.insertCap_eq cn ds childId
         simp only [storedState, hS, hF]
     | _ => rfl
 
@@ -153,9 +170,10 @@ the request off them, so it builds no request (`untypedRetypePerformCode_eq`,
 `untypedRetypeAdmittedCode_eq`). -/
 
 /-- The request the words name: kind `k` (0 frame, 1 untyped, 2 VSpace root,
-3 page table, 4 thread, 5 endpoint, 6 notification, 7 CNode, 8 reply, 9 and
-above scheduling context), size or radix `n`, and a thread's `dom` and `core`.
-A CNode's radix is read below `maxCSpaceDepth`. -/
+3 page table, 4 thread, 5 endpoint, 6 notification, 7 CNode, 8 reply, 10 ASID
+pool — the MakePool's, which the retype decode never names — and 9 and every
+other code scheduling context), size or radix `n` (a pool's table slot), and a
+thread's `dom` and `core`.  A CNode's radix is read below `maxCSpaceDepth`. -/
 def CarveRequest.ofWords (k n : Nat) (dom : SeLe4n.DomainId)
     (core : SeLe4n.Kernel.Concurrency.CoreId) : CarveRequest :=
   match k with
@@ -168,6 +186,7 @@ def CarveRequest.ofWords (k n : Nat) (dom : SeLe4n.DomainId)
   | 6 => .notification
   | 7 => .cnode (min n maxCSpaceDepth) (Nat.min_le_right _ _)
   | 8 => .reply
+  | 10 => .asidPool n
   | _ => .schedContext n
 
 /-- A request's kind code. -/
@@ -182,12 +201,14 @@ def CarveRequest.kindWord : CarveRequest → Nat
   | .cnode _ _ => 7
   | .reply => 8
   | .schedContext _ => 9
+  | .asidPool _ => 10
 
 /-- A request's size or radix word (`0` for a fixed-size kind). -/
 def CarveRequest.sizeWord : CarveRequest → Nat
   | .untyped b => b
   | .cnode r _ => r
   | .schedContext b => b
+  | .asidPool k => k
   | _ => 0
 
 /-- A request's domain word (`dom0` for a kind other than a thread). -/
@@ -217,7 +238,8 @@ theorem CarveRequest.ofWords_words (dom0 : SeLe4n.DomainId)
 @[inline] def CarveRequest.objectTypeW (k : Nat) : KernelObjectType :=
   match k with
   | 0 => .frame | 1 => .untyped | 2 => .vspaceRoot | 3 => .pageTable | 4 => .tcb
-  | 5 => .endpoint | 6 => .notification | 7 => .cnode | 8 => .reply | _ => .schedContext
+  | 5 => .endpoint | 6 => .notification | 7 => .cnode | 8 => .reply | 10 => .asidPool
+  | _ => .schedContext
 
 /-- `CarveRequest.size` of the words. -/
 @[inline] def CarveRequest.sizeW (k n : Nat) : Nat :=
@@ -226,7 +248,7 @@ theorem CarveRequest.ofWords_words (dom0 : SeLe4n.DomainId)
   | 4 => objectTypeAllocSize .tcb | 5 => objectTypeAllocSize .endpoint
   | 6 => objectTypeAllocSize .notification
   | 7 => 2 ^ (min n maxCSpaceDepth + cnodeSlotBits)
-  | 8 => objectTypeAllocSize .reply | _ => 2 ^ n
+  | 8 => objectTypeAllocSize .reply | 10 => objectTypeAllocSize .asidPool | _ => 2 ^ n
 
 /-- `CarveRequest.rights` of the words. -/
 @[inline] def CarveRequest.rightsW (k : Nat) : AccessRightSet :=
@@ -235,6 +257,7 @@ theorem CarveRequest.ofWords_words (dom0 : SeLe4n.DomainId)
   | 1 => AccessRightSet.ofList [.read, .write, .retype]
   | 2 => AccessRightSet.ofList [.read, .write]
   | 3 => AccessRightSet.ofList [.read, .write]
+  | 10 => AccessRightSet.ofList [.write]
   | _ => kernelObjectRights
 
 /-- `CarveRequest.objectImpl` of the words: the object built with its cells. -/
@@ -251,6 +274,7 @@ theorem CarveRequest.ofWords_words (dom0 : SeLe4n.DomainId)
   | 6 => (KernelObject.notification ({ state := .idle } : Notification)).unshareFresh
   | 7 => .cnode (carvedCNode (min n maxCSpaceDepth))
   | 8 => .reply (SeLe4n.Kernel.Reply.empty (SeLe4n.ReplyId.ofObjId childId))
+  | 10 => .asidPool { slot := n, entries := AsidPoolTable.freshPool asidPoolSize }
   | _ => .schedContext (SeLe4n.Kernel.SchedContext.empty (SeLe4n.SchedContextId.ofObjId childId))
 
 /-- `CarveRequest.scrubAt` of the words. -/
@@ -279,6 +303,7 @@ theorem CarveRequest.ofWords_words (dom0 : SeLe4n.DomainId)
        | 2 => carvedVSpaceRootHeapBytes
        | 4 => carvedTcbHeapBytes
        | 7 => carvedObjectHeapBytes + cnodeSlotHeapBytes * 2 ^ (min n maxCSpaceDepth)
+       | 10 => carvedAsidPoolHeapBytes
        | _ => carvedObjectHeapBytes)
       + rhInsertResizeHeapBytes st.objects ≤ st.machine.kernelHeapFreeBytes)
 
@@ -288,20 +313,14 @@ variable (k n : Nat) (dom : SeLe4n.DomainId) (core : SeLe4n.Kernel.Concurrency.C
 theorem CarveRequest.objectTypeW_eq :
     CarveRequest.objectTypeW k = (CarveRequest.ofWords k n dom core).objectType := by
   match k with
-  | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 => rfl
-  | _ + 9 => rfl
+  | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 => rfl
+  | _ + 11 => rfl
 
 theorem CarveRequest.sizeW_eq :
     CarveRequest.sizeW k n = (CarveRequest.ofWords k n dom core).size := by
   match k with
-  | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 => rfl
-  | _ + 9 => rfl
-
-theorem CarveRequest.rightsW_eq :
-    CarveRequest.rightsW k = (CarveRequest.ofWords k n dom core).rights := by
-  match k with
-  | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 => rfl
-  | _ + 9 => rfl
+  | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 => rfl
+  | _ + 11 => rfl
 
 theorem CarveRequest.objectW_eq (untypedId childId : SeLe4n.ObjId) (ut : UntypedObject)
     (idx : Nat) :
@@ -309,21 +328,60 @@ theorem CarveRequest.objectW_eq (untypedId childId : SeLe4n.ObjId) (ut : Untyped
       (CarveRequest.ofWords k n dom core).object untypedId childId ut idx := by
   rw [CarveRequest.object_eq_impl]
   match k with
-  | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 => rfl
-  | _ + 9 => rfl
+  | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 => rfl
+  | _ + 11 => rfl
 
 theorem CarveRequest.scrubAtW_eq (st : SystemState) (base : SeLe4n.PAddr) (isDevice : Bool) :
     CarveRequest.scrubAtW st base isDevice k =
       (CarveRequest.ofWords k n dom core).scrubAt st base isDevice := by
   match k with
-  | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 => rfl
-  | _ + 9 => rfl
+  | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 => rfl
+  | _ + 11 => rfl
+
+/-- `CarveRequest.insertCap` of the words. -/
+@[inline] def CarveRequest.insertCapW (cn : CNode) (slot : SeLe4n.Slot) (childId : SeLe4n.ObjId)
+    (k n : Nat) : CNode :=
+  match k with
+  | 10 => cn.insertAsidPoolCap slot n (CarveRequest.rightsW k)
+  | _ => cn.insertObjectCap slot childId (CarveRequest.rightsW k)
+
+theorem CarveRequest.insertCapW_eq (cn : CNode) (slot : SeLe4n.Slot) (childId : SeLe4n.ObjId) :
+    CarveRequest.insertCapW cn slot childId k n =
+      (CarveRequest.ofWords k n dom core).insertCap cn slot childId := by
+  match k with
+  | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 => rfl
+  | _ + 11 => rfl
+
+/-- **The capability write of the words, one CNode store per kind of
+capability**: the kind is read before the store, so each store's write is a
+single cell write over the CNode it is handed, and the CNode's object record is
+reused in place (`storeCapW_eq`).  Matching on the kind inside the store would
+leave one branch without the record it reuses, and every carve of an object
+kind would then build a new object record for the CNode. -/
+@[inline] def CarveRequest.storeCapW (st : SystemState) (cnode : SeLe4n.ObjId)
+    (slot : SeLe4n.Slot) (childId : SeLe4n.ObjId) (k n : Nat) : SystemState :=
+  if k = 10 then st.storeCNodeWith cnode (·.insertAsidPoolCap slot n (CarveRequest.rightsW 10))
+  else st.storeCNodeWith cnode (·.insertObjectCap slot childId (CarveRequest.rightsW k))
+
+theorem CarveRequest.storeCapW_eq (st : SystemState) (cnode : SeLe4n.ObjId)
+    (slot : SeLe4n.Slot) (childId : SeLe4n.ObjId) :
+    CarveRequest.storeCapW st cnode slot childId k n =
+      st.storeCNodeWith cnode (CarveRequest.insertCapW · slot childId k n) := by
+  unfold CarveRequest.storeCapW CarveRequest.insertCapW
+  by_cases hk : k = 10
+  · subst hk; rfl
+  · rw [if_neg hk]
+    congr 1
+    funext cn
+    split
+    · exact absurd rfl hk
+    · rfl
 
 theorem CarveRequest.heapAdmittedW_eq (st : SystemState) :
     CarveRequest.heapAdmittedW st k n = (CarveRequest.ofWords k n dom core).heapAdmitted st := by
   match k with
-  | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 => rfl
-  | _ + 9 => rfl
+  | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 => rfl
+  | _ + 11 => rfl
 
 end CarveWords
 
@@ -348,8 +406,8 @@ def untypedRetypePerformCode (srcCnode : SeLe4n.ObjId) (srcSlot : SeLe4n.Slot)
         let st1 := st.storeUntypedWith untypedId (·.allocated idx childId size)
         let st2 := storedState childId newObj st1
         let st3 := st2.storeCNodeWith srcCnode (·.setFreeIndexCells srcSlot (idx + size))
-        ((CarveRequest.scrubAtW st3 base isDevice k).storeCNodeWith dstCnode
-          (·.insertObjectCap dstSlot childId (CarveRequest.rightsW k))).cdtAddChild
+        (CarveRequest.storeCapW (CarveRequest.scrubAtW st3 base isDevice k) dstCnode dstSlot
+          childId k n).cdtAddChild
             ⟨srcCnode, srcSlot⟩ ⟨dstCnode, dstSlot⟩ .retype
       | none => st
     | _ => st
@@ -363,9 +421,9 @@ theorem untypedRetypePerformCode_eq_words (srcCnode : SeLe4n.ObjId) (srcSlot : S
       untypedRetypePerformWords srcCnode srcSlot dstCnode dstSlot childId
         (CarveRequest.ofWords k n dom core) st := by
   unfold untypedRetypePerformCode untypedRetypePerformWords
-  simp only [CarveRequest.carveIndex, ← CarveRequest.objectTypeW_eq k n dom core,
+  simp only [CarveRequest.storeCapW_eq, CarveRequest.carveIndex, ← CarveRequest.objectTypeW_eq k n dom core,
     ← CarveRequest.sizeW_eq k n dom core, ← CarveRequest.objectW_eq k n dom core,
-    ← CarveRequest.scrubAtW_eq k n dom core, ← CarveRequest.rightsW_eq k n dom core]
+    ← CarveRequest.scrubAtW_eq k n dom core, ← CarveRequest.insertCapW_eq k n dom core]
 
 /-- **The compiled carve's writes are the carve's**, given the request's
 words. -/

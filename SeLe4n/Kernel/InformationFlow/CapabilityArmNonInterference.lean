@@ -341,16 +341,16 @@ theorem notificationSignalDeclassifiedCrossCoreDispatch_preserves_projection
   notificationSignalDeclassifiedCrossCoreDispatch_lowEquivalent gctx declPolicy n badge c st
     hInv h bootCoreId
 
-/-- **WS-SX SX53.2 part 3: `.asidPoolAssign` is invisible** when the address
-space it assigns and the pool it names are hidden: the assign stores the root
-with its new ASID, and the binding writes an entry of that pool, which the
-projection shows only to an observer the pool's label flows to (part 5).  The
-label gate makes the two hidden together
+/-- **WS-SX SX53.2 part 3, part 8: `.asidPoolAssign` is invisible** when the
+address space it assigns and the pool it names are hidden: the assign stores
+the root with its new ASID, and the binding writes an entry of that pool's
+object, which the projection shows only to an observer that sees the object
+(`asidPoolObservable`).  The label gate makes the two hidden together
 (`asidPoolAssign_rootHidden_of_poolHidden`). -/
 theorem asidPoolAssign_preserves_projection {st st' : SystemState} {slot : Nat}
     {rootId : SeLe4n.ObjId}
     (hRootHigh : objectObservable ctx observer rootId = false)
-    (hPoolHigh : securityFlowsTo (ctx.asidPoolLabelOf slot) observer.clearance = false)
+    (hPoolHigh : asidPoolObservable ctx observer st slot = false)
     (hObjInv : st.objects.invExt)
     (hStep : Architecture.asidPoolAssign slot rootId st = .ok ((), st')) :
     projectState ctx observer st' = projectState ctx observer st := by
@@ -358,57 +358,8 @@ theorem asidPoolAssign_preserves_projection {st st' : SystemState} {slot : Nat}
   obtain ⟨-, -, -, hFree⟩ := Architecture.asidPoolAssignChecks_ok hC
   obtain ⟨-, -, hSlot⟩ := Architecture.asidPoolFreeAsid?_spec hFree
   refine (storeObject_preserves_projection ctx observer (Architecture.withAsidBound st a rootId) st'
-    rootId _ hRootHigh hObjInv hS).trans ?_
-  have hA : projectAsidPools ctx observer (Architecture.withAsidBound st a rootId) =
-      projectAsidPools ctx observer st :=
-    projectAsidPools_writeEntry_hidden ctx observer (a := a) (by rw [hSlot]; exact hPoolHigh) rfl
-  unfold projectState
-  rw [hA]
-  rfl
-
-/-- **WS-SX SX53.2 part 6: `.asidControlMakePool` is invisible** when the
-untyped's capability's CNode, the destination's CNode and a CNode holding an
-ASID-control capability are hidden: the pool capability lands in the
-destination CNode, the derivation edge writes only the tree and links, the free
-index is written in the untyped capability's CNode, and the pool goes into the
-table's first free slot, whose label is the ASID-control holder's under
-`asidControlConfined` (`pas_refined`'s ASID-control clause), so the observer
-sees none of it. -/
-theorem asidControlMakePool_preserves_projection {st st' : SystemState}
-    {parent : CSpaceAddr} {rootCap? : Option Capability} {index : SeLe4n.CPtr} {depth : Nat}
-    {ctl : SlotRef} {ctlCap : Capability} {code : Nat}
-    (hParentHigh : objectObservable ctx observer parent.cnode = false)
-    (hDstHigh : ∀ dst, Architecture.asidControlDstSlot rootCap? index depth st = .ok dst →
-      objectObservable ctx observer dst.cnode = false)
-    (hConfined : asidControlConfined ctx st)
-    (hCtl : st.lookupSlotCap ctl = some ctlCap) (hCtlT : ctlCap.target = .asidControl code)
-    (hCtlHigh : objectObservable ctx observer ctl.cnode = false)
-    (hObjInv : st.objects.invExt)
-    (hStep : Architecture.asidControlMakePool parent rootCap? index depth st = .ok ((), st')) :
-    projectState ctx observer st' = projectState ctx observer st := by
-  obtain ⟨-, -, -, dst, k, st1, -, -, -, -, -, -, hD, -, -, hLt, -, hI, rfl⟩ :=
-    Architecture.asidControlMakePool_ok_decompose hStep
-  have hPoolHigh : securityFlowsTo (ctx.asidPoolLabelOf k) observer.clearance = false := by
-    rw [hConfined ctl ctlCap code hCtl hCtlT k hLt]
-    exact hCtlHigh
-  have hInv1 := cspaceInsertSlot_preserves_objects_invExt st st1 dst _ hObjInv hI
-  obtain ⟨_cn, -, -, -, hS⟩ := cspaceInsertSlot_ok_decompose st st1 dst _ hI
-  have hA : projectAsidPools ctx observer (Architecture.withAsidPoolMade
-      (setCapFreeIndex (st1.cdtAddChild parent dst .retype) parent asidPoolBytes) k) =
-      projectAsidPools ctx observer
-        (setCapFreeIndex (st1.cdtAddChild parent dst .retype) parent asidPoolBytes) :=
-    projectAsidPools_makePool_hidden ctx observer hPoolHigh rfl
-  have hRest : projectState ctx observer (Architecture.withAsidPoolMade
-      (setCapFreeIndex (st1.cdtAddChild parent dst .retype) parent asidPoolBytes) k) =
-      projectState ctx observer
-        (setCapFreeIndex (st1.cdtAddChild parent dst .retype) parent asidPoolBytes) := by
-    unfold projectState
-    rw [hA]
-    rfl
-  rw [hRest, setCapFreeIndex_preserves_projection ctx observer _ parent asidPoolBytes hParentHigh
-      ((SystemState.cdtAddChild_reach st1 parent dst .retype).invExt hInv1),
-    projectState_cdtAddChild ctx observer _ _ _ _ hInv1]
-  exact storeObject_preserves_projection ctx observer st st1 _ _ (hDstHigh dst hD) hObjInv hS
+    rootId _ hRootHigh (SystemState.withAsidEntry_objects_invExt _ _ hObjInv) hS).trans ?_
+  exact projectState_withAsidEntry_hidden ctx observer (by rw [hSlot]; exact hPoolHigh)
 
 /-- **WS-SX SX53.2 part 3 (D89): the gate hides the root with the pool.**  An
 assign the label gate let past seL4's checks names a root whose label is the
@@ -418,15 +369,20 @@ theorem asidPoolAssign_rootHidden_of_poolHidden {xc : Nat} {tid : SeLe4n.ThreadI
     {slot : Nat} {k : Kernel Unit} {st : SystemState} {r : Unit × SystemState}
     {rootCPtr : SeLe4n.CPtr} {cap : Capability} {rootId : SeLe4n.ObjId}
     {p : VSpaceRoot × SeLe4n.ASID}
-    (hPoolHigh : securityFlowsTo (ctx.asidPoolLabelOf slot) observer.clearance = false)
+    (hPoolHigh : asidPoolObservable ctx observer st slot = false)
     (h : asidPoolAssignLabelGate ctx xc tid slot k st = .ok r)
     (hX : callerExtraCapAddr? st tid xc 0 = some rootCPtr)
     (hR : resolveCallerCapObject tid rootCPtr (some .write) st = .ok (cap, rootId))
     (hC : Architecture.asidPoolAssignChecks slot rootId st = .ok p) :
     objectObservable ctx observer rootId = false := by
-  unfold objectObservable
-  rw [asidPoolAssignLabelAdmits_eq (asidPoolAssignLabelGate_admits h hX hR hC)]
-  exact hPoolHigh
+  have hEq := asidPoolAssignLabelAdmits_eq (asidPoolAssignLabelGate_admits h hX hR hC)
+  cases hO : objectObservable ctx observer rootId with
+  | false => rfl
+  | true =>
+    have : asidPoolObservable ctx observer st slot = true :=
+      (asidPoolObservable_eq_true ctx observer st slot).mpr ⟨_, hEq, hO⟩
+    rw [hPoolHigh] at this
+    cases this
 
 end CapabilityArmProjection
 

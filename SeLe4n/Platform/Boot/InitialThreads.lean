@@ -365,7 +365,9 @@ theorem startInitialThread_preserves_bootStartShape (ist : IntermediateState)
     .of_codes (startInitialThreadOnCore_sameNotificationBindings ist.state tid hInv) hBindings,
     SystemState.liveMappingsRecorded.of_mappingFactsKept
       (startInitialThreadOnCore_mappingFactsKept ist.state tid hInv)
-      (.of_pools_eq (startInitialThreadOnCore_asidPools ist.state tid)) hMaps⟩
+      (.of_pools_eq (startInitialThreadOnCore_asidPools ist.state tid)
+        (SystemState.asidPoolView_congr (startInitialThreadOnCore_asidPools ist.state tid)
+          (startInitialThreadOnCore_asidPoolAt? ist.state tid hInv))) hMaps⟩
   · intro oid obj hObj
     rcases startInitialThreadOnCore_objects_cases ist.state tid hInv oid obj hObj with
       hB | ⟨t, t', hT, rfl, he⟩
@@ -412,7 +414,7 @@ theorem startInitialThread_preserves_bootStartShape (ist : IntermediateState)
   · show bootQuiescentFields (startInitialThreadOnCore ist.state tid)
     rw [hFrame]; exact hFields
   · show Architecture.asidBindingsConsistent (startInitialThreadOnCore ist.state tid)
-    refine asidShape_of_rootsKept (by rw [hFrame])
+    refine asidShape_of_rootsKept (startInitialThreadOnCore_asidLookup ist.state tid hInv)
       (fun oid root hRoot => startInitialThreadOnCore_objects_of_nonTcb _ _ hInv _ _
         (fun t hc => by cases hc) hRoot) (fun oid root hRoot => ?_) hAsid
     rcases startInitialThreadOnCore_objects_cases ist.state tid hInv oid _ hRoot with
@@ -768,20 +770,19 @@ theorem bootFromPlatformCheckedStartedFor_idPoolsSound
   exact linkBootCapabilities_idPoolsSound config _ (config.wellFormed_objIdRangesPlaced
     (bootFromPlatformCheckedWithIdleThreadsFor_wellFormed cores config base hBase))
 
-/-- **WS-SX SX53.2 (D84): the started boot's ASID pools.**  The booted state's
-pool table holds a pool in exactly the configured slots, each a slot of the
-table, and every address space the configuration installs for a thread has a
-valid ASID in the pool of a taken slot — as seL4's initial thread's address
-space takes its ASID from pool `0`. -/
+/-- **WS-SX SX53.2 (D84), part 8: the started boot's ASID pools.**  The booted
+state's pool table names the configured pool objects, each in the slot it is
+made for, a slot of the table, and every address space the configuration
+installs for a thread has a valid ASID in a slot the table names a pool object
+in — as seL4's initial thread's address space takes its ASID from pool `0`. -/
 theorem bootFromPlatformCheckedStartedFor_asidsPooled
     (cores : List SeLe4n.Kernel.Concurrency.CoreId) (config : PlatformConfig)
     (ist : IntermediateState) (h : bootFromPlatformCheckedStartedFor cores config = .ok ist) :
-    (∀ k, ist.state.asidPools.taken k =
-      (decide (k < asidPoolCount) && config.bootAsidPools.contains k)) ∧
-    (∀ k ∈ config.bootAsidPools, k < asidPoolCount) ∧
+    ist.state.asidPools = AsidPoolTable.withPools (bootPoolPairs config.initialObjects) ∧
+    (∀ p ∈ bootPoolPairs config.initialObjects, p.1 < asidPoolCount) ∧
     (∀ e ∈ config.initialObjects, ∀ r : VSpaceRoot,
       e.obj = .vspaceRoot r → r.asid ≠ SeLe4n.ASID.invalid ∧
-        ist.state.asidPools.taken r.asid.poolSlot = true) := by
+        ∃ pool, ist.state.asidPools.poolAt? r.asid.poolSlot = some pool) := by
   obtain ⟨base, started, hBase, hStart, rfl⟩ := bootFromPlatformCheckedStartedFor_ok cores config ist h
   have hP := bootAsidsPooled_sound (config.wellFormed_bootAsidsPooled
     (bootFromPlatformCheckedWithIdleThreadsFor_wellFormed cores config base hBase))
@@ -790,18 +791,17 @@ theorem bootFromPlatformCheckedStartedFor_asidsPooled
       (fun i tid _ hQ => by
         show (startInitialThreadOnCore i.state tid).asidPools = _
         rw [startInitialThreadOnCore_asidPools]; exact hQ) _ _ _ hStart rfl
-  have hT : ∀ k, (linkBootCapabilities config (installRootServer config
-      (installIrqNodes (irqNodeLineCount config) started))).state.asidPools.taken k =
-      (decide (k < asidPoolCount) && config.bootAsidPools.contains k) := by
-    intro k
+  have hT : (linkBootCapabilities config (installRootServer config
+      (installIrqNodes (irqNodeLineCount config) started))).state.asidPools =
+      AsidPoolTable.withPools (bootPoolPairs config.initialObjects) := by
     rw [linkBootCapabilities_fields]
     simp only [installRootServer_asidPools, installIrqNodes_asidPools, hS]
-    exact bootFromPlatformCheckedWithIdleThreadsFor_asidPoolTaken cores config base hBase k
+    exact bootFromPlatformCheckedWithIdleThreadsFor_asidPools cores config base hBase
   refine ⟨hT, hP.1, fun e he r hr => ?_⟩
-  obtain ⟨hV, hM⟩ := hP.2.1 e he r hr
-  refine ⟨hV, ?_⟩
-  rw [hT]
-  simp [hP.1 _ hM, hM]
+  obtain ⟨hV, p, hp, hk⟩ := hP.2.2.1 e he r hr
+  refine ⟨hV, p.2, ?_⟩
+  rw [hT, AsidPoolTable.poolAt?_withPools, ← hk, if_pos (hP.1 p hp)]
+  exact bootPoolPairs_lookup hP.2.1 hp
 
 /-! ### The started boot's objects and free ids fit the table -/
 

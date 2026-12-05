@@ -128,6 +128,15 @@ def spaceRootWrite (st st' : SystemState) : Prop :=
     (∃ r r' : VSpaceRoot, st.objects[oid]? = some (.vspaceRoot r) ∧
       st'.objects[oid]? = some (.vspaceRoot r'))
 
+/-- **A space-root write keeps every ASID pool object**: it writes CNodes,
+threads and VSpace roots alone. -/
+theorem spaceRootWrite.asidPoolAt? {st st' : SystemState} (h : spaceRootWrite st st')
+    (oid : SeLe4n.ObjId) : st'.asidPoolAt? oid = st.asidPoolAt? oid := by
+  unfold SystemState.asidPoolAt?
+  rcases h.2 oid with e | ⟨_, _, h1, h2⟩ | ⟨_, _, h1, h2, -⟩ | ⟨_, _, h1, h2⟩
+  · rw [e]
+  all_goals rw [h1, h2]
+
 /-- A thread whose links alone differ from another's differs in its space
 slots alone. -/
 theorem TCB.eq_withSpaces_of_withoutLinks {t t' : TCB} (h : t'.withoutLinks = t.withoutLinks) :
@@ -539,8 +548,8 @@ theorem cspaceDeleteSlotFinalising_preserves_projection {ec : CoreId} {addr : CS
     (cspaceDeleteSlot_preserves_teardownWellFormed hW hD) hF
   have hP2 : st2.asidPools = st.asidPools :=
     (finaliseDestroyedCapabilities_asidPools _ _ _ hF).trans (cspaceDeleteSlot_asidPools hD)
-  have hBL2 : asidBindingsLabelled ctx st2 := fun a o h =>
-    hBL a o (by rw [← SystemState.asidLookup_congr hP2]; exact h)
+  have hBL2 : asidBindingsLabelled ctx st2 :=
+    hBL.of_eq hP2 (SystemState.asidPoolView_congr hP2 hFr.asidPoolAt?)
   rw [retireFinalisedObject_preserves_projection ctx observer ec _ _ hB2.1 hB2.2.1.2.2
       (fun h0 => (hR2 h0).1) (fun h0 => (hR2 h0).2.1) (fun h0 => (hR2 h0).2.2.1)
       (fun h0 => (hR2 h0).2.2.2.1) (fun h0 => (hR2 h0).2.2.2.2.1)

@@ -442,6 +442,36 @@ theorem vspaceRootOnlyWrite.eq_of_not_root' {st st' : SystemState}
   · exact e
   · exact absurd hr (hNot r)
 
+/-- WS-SX SX53.2 part 8: **a write that touches address-space objects only**:
+at every key the object is unchanged, a VSpace root on both sides, or an ASID
+pool on both sides.  What an ASID assign does — its pool's entry and its root —
+and, weaker than `vspaceRootOnlyWrite`, what every teardown does too. -/
+def addressSpaceOnlyWrite (st st' : SystemState) : Prop :=
+  ∀ oid : SeLe4n.ObjId, st'.objects[oid]? = st.objects[oid]? ∨
+    ((∃ r, st.objects[oid]? = some (.vspaceRoot r)) ∧
+     (∃ r', st'.objects[oid]? = some (.vspaceRoot r'))) ∨
+    ((∃ p, st.objects[oid]? = some (.asidPool p)) ∧
+     (∃ p', st'.objects[oid]? = some (.asidPool p')))
+
+theorem vspaceRootOnlyWrite.addressSpace {st st' : SystemState}
+    (h : vspaceRootOnlyWrite st st') : addressSpaceOnlyWrite st st' := fun oid => by
+  rcases h oid with e | hr
+  · exact Or.inl e
+  · exact Or.inr (Or.inl hr)
+
+/-- WS-SX SX53.2 part 8: **a write of roots alone keeps every pool object.** -/
+theorem vspaceRootOnlyWrite.asidPoolAt? {st st' : SystemState} (h : vspaceRootOnlyWrite st st')
+    (oid : SeLe4n.ObjId) : st'.asidPoolAt? oid = st.asidPoolAt? oid := by
+  unfold SystemState.asidPoolAt?
+  rcases h oid with e | ⟨⟨r, hr⟩, ⟨r', hr'⟩⟩
+  · rw [e]
+  · rw [hr, hr']
+
+/-- **A write of roots alone that keeps the table keeps the pool view.** -/
+theorem vspaceRootOnlyWrite.asidPoolView {st st' : SystemState} (h : vspaceRootOnlyWrite st st')
+    (hT : st'.asidPools = st.asidPools) : st'.asidPoolView = st.asidPoolView :=
+  SystemState.asidPoolView_congr hT h.asidPoolAt?
+
 /-- **One page-table unmap** stores a VSpace root at the key the ASID resolved
 to, which held a VSpace root; nothing else moves in the object store. -/
 theorem vspaceUnmapPage_ok_frame (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
@@ -656,6 +686,42 @@ theorem unmapPageState_asidPools (ec : Concurrency.CoreId) (asid : SeLe4n.ASID) 
     · rfl
     · dsimp only
       split <;> rfl
+
+/-- WS-SX SX53.2 part 8: **one page's unmap keeps every ASID pool object**: it
+stores the root the ASID resolves to, as a root. -/
+theorem unmapPageState_poolsKeptFrom (ec : Concurrency.CoreId) (asid : SeLe4n.ASID)
+    (vaddr : SeLe4n.VAddr) (st : SystemState) :
+    SystemState.poolsKeptFrom (unmapPageState ec asid vaddr st) st := by
+  unfold unmapPageState
+  split
+  · exact .refl _
+  · next rootId root hR =>
+    split
+    · exact .refl _
+    · next root' _ =>
+      have hO := (Architecture.resolveAsidRoot_some_implies_obj st asid rootId root hR).2.1
+      have hP : SystemState.poolsKeptFrom (storeObjectState rootId (.vspaceRoot root')
+          (Architecture.recordPhysicalWrites st (Architecture.mappingStore? st root' vaddr).toList))
+          st :=
+        (SystemState.poolsKeptFrom.storeObject_of_kind (old := .vspaceRoot root)
+          (obj := .vspaceRoot root') (storeObject_eq_storeObjectState _ _ _)
+          (by rw [Architecture.recordPhysicalWrites_objects]; exact hO) rfl).trans
+          (SystemState.poolsKeptFrom.of_objects_eq (Architecture.recordPhysicalWrites_objects st
+            (Architecture.mappingStore? st root' vaddr).toList))
+      dsimp only
+      split <;> exact hP
+
+/-- ...and the unmap pass. -/
+theorem unmapLivePagesState_poolsKeptFrom (ec : Concurrency.CoreId) :
+    ∀ (ps : List MappedPage) (st : SystemState),
+      SystemState.poolsKeptFrom (unmapLivePagesState ec ps st) st
+  | [], _ => .refl _
+  | p :: rest, st => by
+    unfold unmapLivePagesState
+    split
+    · exact (unmapLivePagesState_poolsKeptFrom ec rest _).trans
+        (unmapPageState_poolsKeptFrom ec p.asid p.vaddr st)
+    · exact unmapLivePagesState_poolsKeptFrom ec rest st
 
 /-- The unmap pass writes no ASID pool slot. -/
 theorem unmapLivePagesState_asidPools (ec : Concurrency.CoreId) :

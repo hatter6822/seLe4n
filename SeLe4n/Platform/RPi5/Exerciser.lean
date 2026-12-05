@@ -59,9 +59,6 @@ instance rpi5ExerciserPlatformBinding : PlatformBinding RPi5ExerciserPlatform :=
     rootServerFor := fun board => Exerciser.rootServer (rpi5BootRamExtensions (rpi5VariantFor board))
     labelingConstant := confinedObjIdRanges_labelingConstant
       (b := Exerciser.upperDomainBase) (fun _ => rfl) (fun _ => rfl) (by decide) (by decide)
-    bootAsidPools := Exerciser.bootAsidPools
-    bootAsidPoolLabels := Exerciser.bootAsidPoolLabels
-    bootAsidPoolLabelsAgree := by decide
     witnessesOffBootVSpaceRoot := by decide }
 
 /-- The exerciser's labeling partitions at the shipped boundary with the
@@ -84,8 +81,6 @@ def rpi5ExerciserBoundPlatformConfigAt (v : BCM2712Config) : PlatformConfig :=
     initialInterfaces := PlatformBinding.serviceInterfaces (platform := RPi5ExerciserPlatform)
     objIdRanges := PlatformBinding.objIdRanges (platform := RPi5ExerciserPlatform)
     memoryPartitions := confinedMemoryPartitions (untypedExtentsOf (rpi5BootRamExtensions v))
-    bootAsidPools := PlatformBinding.bootAsidPools (platform := RPi5ExerciserPlatform)
-    bootAsidPoolLabels := PlatformBinding.bootAsidPoolLabels (platform := RPi5ExerciserPlatform)
     rootServer := Exerciser.rootServer (rpi5BootRamExtensions v) }
 
 /-- **The configuration the exerciser measures on**: rpi5_machine's `raspi5b`
@@ -168,8 +163,8 @@ theorem rpi5Exerciser_bound_interruptLineCount (board : SeLe4n.MachineConfig) :
 
 /-- On the measured board the boot maps one extension, the first gigabyte's
     part from the kernel's extent's end to the top the firmware reports, so the
-    root task's two untypeds — the boot domain's, then the untrusted domain's
-    (WS-SX SX53.1) — run from the kernel's extent's end to the root server's
+    root task's untypeds — the boot domain's, the one its pools are made from
+    (WS-SX SX53.2 part 8), then the untrusted domain's (WS-SX SX53.1) — run from the kernel's extent's end to the root server's
     four pages, which end at the region map's base
     (`Exerciser.rootTaskUntyped_below_rootServer`), and no further untyped is
     made. -/
@@ -184,19 +179,29 @@ theorem rpi5ExerciserMeasured_rootTaskUntyped_below_rootServer :
       rpi5KernelReservedEnd ∧
     (Exerciser.rootTaskUntyped (rpi5BootRamExtensions rpi5ExerciserMeasuredVariant)).regionBase.toNat +
         (Exerciser.rootTaskUntyped (rpi5BootRamExtensions rpi5ExerciserMeasuredVariant)).regionSize =
+      (Exerciser.poolUntyped (rpi5BootRamExtensions rpi5ExerciserMeasuredVariant)).regionBase.toNat ∧
+    (Exerciser.poolUntyped (rpi5BootRamExtensions rpi5ExerciserMeasuredVariant)).regionBase.toNat +
+        (Exerciser.poolUntyped (rpi5BootRamExtensions rpi5ExerciserMeasuredVariant)).regionSize =
       (Exerciser.upperUntyped (rpi5BootRamExtensions rpi5ExerciserMeasuredVariant)).regionBase.toNat ∧
     (Exerciser.upperUntyped (rpi5BootRamExtensions rpi5ExerciserMeasuredVariant)).regionBase.toNat +
         (Exerciser.upperUntyped (rpi5BootRamExtensions rpi5ExerciserMeasuredVariant)).regionSize =
       rootServerBaseOf e ∧
     rootServerBaseOf e + rootServerReserveBytes = regionMapBaseOf e := by
   rw [rpi5ExerciserMeasured_extensions]
-  exact Exerciser.rootTaskUntyped_below_rootServer _ (by decide)
+  exact Exerciser.rootTaskUntyped_below_rootServer _ (by decide) (by decide)
 
 set_option maxRecDepth 8192 in
 theorem rpi5ExerciserMeasured_wellFormed :
     (rpi5ExerciserBoundPlatformConfigAt rpi5ExerciserMeasuredVariant).wellFormed = true := by
-  unfold PlatformConfig.wellFormed
-  rw [objectIdsUnique_eq_transparent]
+  -- WS-SX SX53.2 part 8: the boot pools' arrays are read through their
+  -- construction, not evaluated.
+  have hB : bootPoolsBound
+      (rpi5ExerciserBoundPlatformConfigAt rpi5ExerciserMeasuredVariant).initialObjects = true :=
+    bootPoolsBound_withBootAsidPools _ _ (by decide)
+  unfold PlatformConfig.wellFormed bootAsidsPooled
+  rw [objectIdsUnique_eq_transparent, hB,
+    idleSlotsReserved_withBootAsidPools
+      (config := rpi5ExerciserBoundPlatformConfigAt rpi5ExerciserMeasuredVariant) rfl]
   decide
 
 set_option maxRecDepth 8192 in

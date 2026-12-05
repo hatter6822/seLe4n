@@ -1526,9 +1526,7 @@ def bindPlatformConfig (platform : Type) [PlatformBinding platform]
     rootServer := PlatformBinding.rootServerFor (platform := platform) config.machineConfig
     objIdRanges := PlatformBinding.objIdRanges (platform := platform)
     memoryPartitions := PlatformBinding.memoryPartitionsFor (platform := platform)
-      config.machineConfig
-    bootAsidPools := PlatformBinding.bootAsidPools (platform := platform)
-    bootAsidPoolLabels := PlatformBinding.bootAsidPoolLabels (platform := platform) }
+      config.machineConfig }
 
 theorem bindPlatformConfig_machineConfig (platform : Type) [PlatformBinding platform]
     (config : PlatformConfig) :
@@ -5609,7 +5607,7 @@ theorem writeFfiRegistersToTcb_id_when_not_tcb
       | vspaceRoot _ => rfl
       | untyped _ => rfl
       | schedContext _ => rfl
-      | reply _ | frame _ | pageTable _ => rfl
+      | reply _ | frame _ | pageTable _ | asidPool _ => rfl
   unfold writeFfiRegistersToTcb
   exact SystemState.updateTcb_eq_self_of_none hNone _
 
@@ -5634,6 +5632,6 @@ theorem readReturnValue_zero_when_not_tcb
     | vspaceRoot _ => rfl
     | untyped _ => rfl
     | schedContext _ => rfl
-    | reply _ | frame _ | pageTable _ => rfl
+    | reply _ | frame _ | pageTable _ | asidPool _ => rfl
 
 end SeLe4n.Platform.FFI

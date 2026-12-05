@@ -1571,7 +1571,10 @@ ACCESSOR_BODIES = {
               "lookupCNode",
               # The stored-entry lookup every accessor above is compiled
               # through (`@[csimp]`); kind-agnostic, as `getObject?` is.
-              "SystemState.objectEntry?")
+              "SystemState.objectEntry?",
+              # WS-SX SX53.2 part 8: the ASID pool object's accessor, read by
+              # the pool view, the lookup's entry word and the free-slot scan.
+              "SystemState.asidPoolAt?")
 } | {
     ("SeLe4n/Model/State.lean", d): "live object-store write primitive"
     for d in ("storeObject", "storeObjectKindChecked")
@@ -1594,7 +1597,8 @@ ACCESSOR_BODIES = {
     ("SeLe4n/Model/FrozenState.lean", "FrozenSystemState." + d):
         "frozen object-store accessor"
     for d in ("getObject?", "getTcb?", "getEndpoint?", "getNotification?",
-              "getCNode?", "getVSpaceRoot?", "getSchedContext?", "getReply?")
+              "getCNode?", "getVSpaceRoot?", "getSchedContext?", "getReply?",
+              "asidPoolAt?")
 } | {
     # The serializability model's store primitive: it reads the store
     # generically and writes it back, applying `f` to whatever is stored.

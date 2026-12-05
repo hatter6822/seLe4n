@@ -46,9 +46,6 @@ instance qemuVirtExerciserPlatformBinding : PlatformBinding QemuVirtExerciserPla
     rootServerFor := fun _ => Exerciser.rootServer qemuVirtBootRamExtensions
     labelingConstant := confinedObjIdRanges_labelingConstant
       (b := Exerciser.upperDomainBase) (fun _ => rfl) (fun _ => rfl) (by decide) (by decide)
-    bootAsidPools := Exerciser.bootAsidPools
-    bootAsidPoolLabels := Exerciser.bootAsidPoolLabels
-    bootAsidPoolLabelsAgree := by decide
     witnessesOffBootVSpaceRoot := by decide }
 
 /-- The exerciser's labeling partitions at the shipped boundary with the
@@ -72,8 +69,6 @@ def qemuVirtExerciserBoundPlatformConfig : PlatformConfig :=
     objIdRanges := PlatformBinding.objIdRanges (platform := QemuVirtExerciserPlatform)
     memoryPartitions := PlatformBinding.memoryPartitionsFor (platform := QemuVirtExerciserPlatform)
       qemuVirtMachineConfig
-    bootAsidPools := PlatformBinding.bootAsidPools (platform := QemuVirtExerciserPlatform)
-    bootAsidPoolLabels := PlatformBinding.bootAsidPoolLabels (platform := QemuVirtExerciserPlatform)
     rootServer := Exerciser.rootServer qemuVirtBootRamExtensions }
 
 -- ============================================================================
@@ -144,9 +139,10 @@ theorem qemuVirtExerciser_bound_interruptLineCount (board : SeLe4n.MachineConfig
     (PlatformBinding.bindMachineConfig (platform := QemuVirtExerciserPlatform)
       board).interruptLineCount = qemuVirtGicSpiCount + 32 := rfl
 
-/-- **WS-SX SX5.1**: on `virt` the root task's untypeds — the boot domain's,
-    then (WS-SX SX53.1) the untrusted domain's, each over the shipped
-    deployment's — run from the kernel's extent's end to the root server's four
+/-- **WS-SX SX5.1**: on `virt` the root task's untypeds — the boot domain's
+    and (WS-SX SX53.2 part 8) the one its pools are made from, together over
+    the shipped deployment's, then (WS-SX SX53.1) the untrusted domain's —
+    run from the kernel's extent's end to the root server's four
     pages, which end at the region map's base (`qemuVirtRegionMap_layout`); the
     frame's capability is at slot 32, the objects from id 11, the buffer at
     `2 <<< 39`. -/
@@ -158,6 +154,9 @@ theorem qemuVirtExerciserRootServer_layout :
       qemuVirtRootTaskUntyped.regionBase.toNat ∧
     (Exerciser.rootTaskUntyped qemuVirtBootRamExtensions).regionBase.toNat +
         (Exerciser.rootTaskUntyped qemuVirtBootRamExtensions).regionSize =
+      (Exerciser.poolUntyped qemuVirtBootRamExtensions).regionBase.toNat ∧
+    (Exerciser.poolUntyped qemuVirtBootRamExtensions).regionBase.toNat +
+        (Exerciser.poolUntyped qemuVirtBootRamExtensions).regionSize =
       qemuVirtUpperUntyped.regionBase.toNat ∧
     (Exerciser.upperUntyped qemuVirtBootRamExtensions).regionBase.toNat =
       qemuVirtUpperUntyped.regionBase.toNat ∧
@@ -172,8 +171,13 @@ theorem qemuVirtExerciserRootServer_layout :
 set_option maxRecDepth 8192 in
 theorem qemuVirtExerciserBoundPlatformConfig_wellFormed :
     qemuVirtExerciserBoundPlatformConfig.wellFormed = true := by
-  unfold PlatformConfig.wellFormed
-  rw [objectIdsUnique_eq_transparent]
+  -- WS-SX SX53.2 part 8: the boot pools' arrays are read through their
+  -- construction, not evaluated.
+  have hB : bootPoolsBound qemuVirtExerciserBoundPlatformConfig.initialObjects = true :=
+    bootPoolsBound_withBootAsidPools _ _ (by decide)
+  unfold PlatformConfig.wellFormed bootAsidsPooled
+  rw [objectIdsUnique_eq_transparent, hB,
+    idleSlotsReserved_withBootAsidPools (config := qemuVirtExerciserBoundPlatformConfig) rfl]
   decide
 
 -- WS-ZA ZA6.4: the root CNode's cells, in a 64-slot geometry.

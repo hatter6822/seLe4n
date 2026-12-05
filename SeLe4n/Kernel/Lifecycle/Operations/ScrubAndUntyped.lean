@@ -52,6 +52,8 @@ def objectTypeAllocSize : KernelObjectType → Nat
   | .frame => SeLe4n.pageBytes
   -- WS-BP BP7.1 (`v0.36.12`): so is a page table.
   | .pageTable => SeLe4n.pageBytes
+  -- WS-SX SX53.2 part 8: an ASID pool is seL4's 4 KiB object (`asidPoolBytes`).
+  | .asidPool => 4096
 
 /-- S5-G: Predicate for object types that require page-aligned allocation bases.
 VSpace roots back page-table structures on ARM64, a page table is one, and a
@@ -91,6 +93,8 @@ def requiresSizeAlignment : KernelObjectType → Bool
   | .vspaceRoot => false
   | .frame => false
   | .pageTable => false
+  -- WS-SX SX53.2 part 8: an ASID pool on a multiple of its 4 KiB, as seL4's.
+  | .asidPool => true
 
 /-- S5-G: Check whether the untyped allocation base at free index `idx`
 (`regionBase + idx`) is page-aligned. Returns `true` when alignment is satisfied.
@@ -779,6 +783,11 @@ inductive CarveRequest where
   /-- A scheduling context of `2 ^ sizeBits` bytes, with no budget and no
       bound thread. -/
   | schedContext (sizeBits : Nat)
+  /-- **WS-SX SX53.2 part 8**: an ASID pool for pool-table slot `slot`, its
+      binding array fresh with every entry empty — the object seL4's
+      `ARM_ASIDControl_MakePool` makes of a 4 KiB untyped.  Only the MakePool
+      asks for one (`asidControlMakePool`); the retype decode makes none. -/
+  | asidPool (slot : Nat)
   deriving Repr, DecidableEq
 
 /-- **WS-BP BP7.1 (`v0.36.12`): the page table a carve makes** — installed
@@ -828,6 +837,7 @@ def CarveRequest.objectType : CarveRequest → KernelObjectType
   | .cnode _ _ => .cnode
   | .reply => .reply
   | .schedContext _ => .schedContext
+  | .asidPool _ => .asidPool
 
 /-- The object a request carves out of `ut` (stored at `untypedId`) at free
 index `idx`, to be stored at `childId`.  A kernel object carries the id it is
@@ -845,6 +855,7 @@ def CarveRequest.object (untypedId childId : SeLe4n.ObjId) (ut : UntypedObject) 
   | .reply => .reply (SeLe4n.Kernel.Reply.empty (SeLe4n.ReplyId.ofObjId childId))
   | .schedContext _ =>
       .schedContext (SeLe4n.Kernel.SchedContext.empty (SeLe4n.SchedContextId.ofObjId childId))
+  | .asidPool k => .asidPool { slot := k, entries := AsidPoolTable.freshPool asidPoolSize }
 
 /-- `CarveRequest.object` as compiled: the endpoint and the notification, built
 from constant fields alone, are closed terms the compiler would hold as one
@@ -873,6 +884,7 @@ def CarveRequest.objectImpl (untypedId childId : SeLe4n.ObjId) (ut : UntypedObje
   | .reply => .reply (SeLe4n.Kernel.Reply.empty (SeLe4n.ReplyId.ofObjId childId))
   | .schedContext _ =>
       .schedContext (SeLe4n.Kernel.SchedContext.empty (SeLe4n.SchedContextId.ofObjId childId))
+  | .asidPool k => .asidPool { slot := k, entries := AsidPoolTable.freshPool asidPoolSize }
 
 @[csimp] theorem CarveRequest.object_eq_impl :
     @CarveRequest.object = @CarveRequest.objectImpl := by
@@ -906,6 +918,7 @@ def CarveRequest.size : CarveRequest → Nat
   | .cnode r _ => 2 ^ (r + cnodeSlotBits)
   | .reply => objectTypeAllocSize .reply
   | .schedContext b => 2 ^ b
+  | .asidPool _ => objectTypeAllocSize .asidPool
 
 /-- The rights of the capability a request hands back (`CarveRequest.capability_eq`),
 so the capability is written into its slot as fields.  WS-ZA ZA5.4. -/
@@ -920,6 +933,15 @@ def CarveRequest.rights : CarveRequest → AccessRightSet
   | .cnode _ _ => kernelObjectRights
   | .reply => kernelObjectRights
   | .schedContext _ => kernelObjectRights
+  -- WS-SX SX53.2 part 8: the pool capability's `.write` (`Capability.asidPoolOf`).
+  | .asidPool _ => AccessRightSet.ofList [.write]
+
+/-- WS-SX SX53.2 part 8: **the target of the capability a request hands back**:
+the carved object, except a pool's, which names its pool-table slot
+(`Capability.asidPoolOf`). -/
+def CarveRequest.target (childId : SeLe4n.ObjId) : CarveRequest → CapTarget
+  | .asidPool k => .asidPool k
+  | _ => .object childId
 
 /-- The capability a request hands back for the carved object: the memory
 kinds' own (`frameCapability`, `untypedCapability`, `vspaceRootCapability`,
@@ -935,10 +957,16 @@ def CarveRequest.capability (childId : SeLe4n.ObjId) : CarveRequest → Capabili
   | .cnode _ _ => kernelObjectCapability childId
   | .reply => kernelObjectCapability childId
   | .schedContext _ => kernelObjectCapability childId
+  | .asidPool k => Capability.asidPoolOf k
 
 theorem CarveRequest.capability_eq (childId : SeLe4n.ObjId) (req : CarveRequest) :
-    req.capability childId = { target := .object childId, rights := req.rights } := by
+    req.capability childId = { target := req.target childId, rights := req.rights } := by
   cases req <;> rfl
+
+/-- A request's capability names the carved object or a pool-table slot. -/
+theorem CarveRequest.target_cases (childId : SeLe4n.ObjId) (req : CarveRequest) :
+    req.target childId = .object childId ∨ ∃ k, req.target childId = .asidPool k := by
+  cases req <;> simp [CarveRequest.target]
 
 /-- The memory write a request performs.  A RAM frame's page is zeroed before
 any capability to it exists (`carveZeroFrame`).  A child untyped writes nothing:
@@ -959,6 +987,9 @@ def CarveRequest.scrub (st : SystemState) (ut : UntypedObject) (idx : Nat) :
   -- is written.  Its memory returns through the reset, and a frame carved
   -- from it later zeroes its own page.
   | .tcb _ _ | .endpoint | .notification | .cnode _ _ | .reply | .schedContext _ => st
+  -- WS-SX SX53.2 part 8: a pool too: its array is built fresh, every entry
+  -- empty (`AsidPoolTable.freshPool`), which is seL4's `memzero` of the pool.
+  | .asidPool _ => st
   | .vspaceRoot =>
       { st with
           machine := SeLe4n.zeroMemoryRange st.machine (untypedNextFrame ut idx).base SeLe4n.pageBytes
@@ -1007,6 +1038,12 @@ and a spare translation cell and a spare epoch cell for each of their slots
 (`KernelObject.unshareFresh`), with the arrays that hold them. -/
 def carvedVSpaceRootHeapBytes : Nat := carvedObjectHeapBytes + 4 * 1024
 
+/-- WS-SX SX53.2 part 8: **bytes a carved ASID pool takes**, over-approximated:
+its record and the store's bookkeeping (`carvedObjectHeapBytes`), its pool
+record, and its binding array (`AsidPoolTable.freshPool`, a word per entry and
+the array's header). -/
+def carvedAsidPoolHeapBytes : Nat := carvedObjectHeapBytes + 9 * 1024
+
 /-- Bytes each slot of a carved CNode takes, over-approximated: its cell, its
 link and occupancy words and its spare capability record with that record's
 `some` cell and target. -/
@@ -1038,6 +1075,7 @@ def CarveRequest.objectHeapBytes : CarveRequest → Nat
   | .tcb _ _ => carvedTcbHeapBytes
   | .cnode r _ => carvedObjectHeapBytes + cnodeSlotHeapBytes * 2 ^ r
   | .vspaceRoot => carvedVSpaceRootHeapBytes
+  | .asidPool _ => carvedAsidPoolHeapBytes
   | _ => carvedObjectHeapBytes
 
 /-- **What a carve needs of the kernel heap**, over-approximated: the reserve,
@@ -1339,7 +1377,7 @@ theorem untypedStage_ok_sizeAligned
 theorem CarveRequest.scrub_ghostsKept (st : SystemState) (ut : UntypedObject) (idx : Nat)
     (req : CarveRequest) : SystemState.ghostsKept (req.scrub st ut idx) st := by
   cases req <;> simp only [CarveRequest.scrub, carveZeroFrame] <;> (try split) <;>
-    exact ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl⟩
+    exact ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl, fun h => ⟨h, fun _ => rfl⟩⟩
 
 /-- ...and no scheduler state. -/
 @[simp] theorem CarveRequest.scrub_scheduler (st : SystemState) (ut : UntypedObject) (idx : Nat)

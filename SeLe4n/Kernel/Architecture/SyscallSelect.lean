@@ -96,6 +96,9 @@ def kindTakesLabel (sid : SyscallId) : KernelObjectType → Bool
   -- selects an operation on either (`invocationOperation_endpoint`,
   -- `invocationOperation_notification`).
   | .endpoint | .notification => false
+  -- WS-SX SX53.2 part 8: a pool object is invoked through the pool capability
+  -- (`labelledOperationTakes`, `.asidPool`), never through an object capability.
+  | .asidPool => false
 
 /-- The object kind each labelled operation invokes, by capability type: the
 operation a label names is selected only on a capability of the type it takes

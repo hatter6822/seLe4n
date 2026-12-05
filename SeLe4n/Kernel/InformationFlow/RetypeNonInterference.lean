@@ -9,6 +9,7 @@
 
 import SeLe4n.Kernel.InformationFlow.ArmOperationNonInterference
 import SeLe4n.Kernel.Lifecycle.Operations.RetypeWindowAdmission
+import SeLe4n.Kernel.Architecture.AsidControlMakePool
 
 /-!
 # The retype arm, stated over its operation
@@ -269,6 +270,47 @@ theorem untypedRetypeWindow_preserves_projection {src dst : CSpaceAddr}
   refine (projectState_setIdPools ctx observer W _ ?_).trans hW
   exact projectFreeIds_drawObjIds (idPoolsLabelled_of_idPools_eq hLabelled hWP) hUH
     (by rw [hWP])
+
+/-- **WS-SX SX53.2 part 6, part 8: `.asidControlMakePool` is invisible** when
+the window it carves the pool object through writes only hidden state
+(`untypedRetypeWindowHidden`, the `.untypedRetype` arm's premise): the pool is
+the window's one carve (`untypedRetypeWindow_preserves_projection`), at the
+first free id of the untyped's range, which carries the untyped's label
+(`idPoolsLabelled`, `windowObjId_hidden`), so the table write names an object
+the observer cannot see in a free slot (`projectAsidPools_makePool_hidden`). -/
+theorem asidControlMakePool_preserves_projection {st st' : SystemState}
+    {parent : CSpaceAddr} {rootCap? : Option Capability} {index : SeLe4n.CPtr} {depth : Nat}
+    (hReady : st.retypeReady) (hLabelled : idPoolsLabelled ctx st)
+    (hHidden : ∀ dst, Architecture.asidControlDstSlot rootCap? index depth st = .ok dst →
+      untypedRetypeWindowHidden ctx observer st parent dst)
+    (hStep : Architecture.asidControlMakePool parent rootCap? index depth st = .ok ((), st')) :
+    projectState ctx observer st' = projectState ctx observer st := by
+  obtain ⟨cap, u, ut, dst, k, hL, hT, hG, -, -, -, hD, -, -, -, hFree, hW, rfl⟩ :=
+    Architecture.asidControlMakePool_ok_decompose hStep
+  have hWin : untypedRetypeWindow parent dst (.asidPool k) 1 st =
+      .ok ((), untypedRetypeWindowResult parent dst (.asidPool k) 1 st) := by
+    unfold untypedRetypeWindow; rw [hW]
+  have hP := untypedRetypeWindow_preserves_projection hReady.objectsInv hReady.bookkeeping
+    hReady.shape hLabelled (hHidden dst hD) hWin
+  obtain ⟨-, -, hUt⟩ := hHidden dst hD
+  have hUH := (hUt cap u ut hL hT hG).1
+  have hU : windowUntypedId st parent = u := by
+    unfold windowUntypedId; rw [hL]; simp only [hT]
+  have hDraw := untypedRetypeWindowRefusal_none_drawable hW
+  rw [hU] at hDraw
+  have hOid : objectObservable ctx observer (Architecture.asidControlPoolObjId st parent) = false := by
+    unfold Architecture.asidControlPoolObjId; rw [hU]
+    exact windowObjId_hidden hLabelled hUH (by omega)
+  have hTbl := (Architecture.asidPoolWindow_poolMade hReady hW).1
+  generalize untypedRetypeWindowResult parent dst (.asidPool k) 1 st = W at hP hTbl ⊢
+  have hA : projectAsidPools ctx observer
+      (Architecture.withAsidPoolMade W k (Architecture.asidControlPoolObjId st parent)) =
+      projectAsidPools ctx observer W :=
+    projectAsidPools_makePool_hidden ctx observer hOid (by rw [hTbl]; exact hFree) rfl
+  refine Eq.trans ?_ hP
+  unfold projectState
+  rw [hA]
+  rfl
 
 /-- **The `.untypedRetype` arm's operation (`untypedRetypeFromCap`) is
 invisible** when the window it resolves writes only hidden state

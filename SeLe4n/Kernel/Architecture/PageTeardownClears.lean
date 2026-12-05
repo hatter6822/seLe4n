@@ -55,13 +55,13 @@ theorem teardownWellFormed_of_tables_eq {st st' : SystemState}
     Architecture.wxExclusiveInvariant Architecture.boundedAddressTranslation
     Architecture.vspaceCrossAsidIsolation Architecture.canonicalAddressInvariant
     Architecture.vspaceMappingsWellFormed at h3 ⊢
-  rw [hO, SystemState.asidLookup_congr hA]
+  rw [hO, SystemState.asidLookup_of_objects_eq hA hO]
   exact h3
 
-/-- **A step that keeps the ASID table and every address-space root keeps the
-state well formed**: the VSpace bundle reads nothing else. -/
+/-- **A step that binds every ASID as before and keeps every address-space root
+keeps the state well formed**: the VSpace bundle reads nothing else. -/
 theorem teardownWellFormed_of_roots_eq {st st' : SystemState} (hInv : st'.objects.invExt)
-    (hA : st'.asidPools = st.asidPools)
+    (hA : st'.asidLookup = st.asidLookup)
     (hR : ∀ (oid : SeLe4n.ObjId) (r : VSpaceRoot),
       st'.objects[oid]? = some (KernelObject.vspaceRoot r) ↔
         st.objects[oid]? = some (KernelObject.vspaceRoot r))
@@ -75,14 +75,14 @@ theorem teardownWellFormed_of_roots_eq {st st' : SystemState} (hInv : st'.object
     Architecture.vspaceMappingsWellFormed at h3 ⊢
   obtain ⟨-, c2, ⟨c3a, c3c, c3d⟩, c4, c5, -, c7, c8⟩ := h3
   refine ⟨Architecture.vspaceAsidRootsUnique_holds _,
-    fun o r h => c2 o r ((hR _ _).1 h), ⟨fun a o hT => ?_, by rw [SystemState.asidLookup_congr hA]; exact c3c,
+    fun o r h => c2 o r ((hR _ _).1 h), ⟨fun a o hT => ?_, by rw [hA]; exact c3c,
       fun o r h hv => c3d o r ((hR _ _).1 h) hv⟩,
     fun o r v p q h => c4 o r v p q ((hR _ _).1 h),
     fun o r v p q h => c5 o r v p q ((hR _ _).1 h),
     Architecture.vspaceCrossAsidIsolation_holds _,
     fun o r v p q h => c7 o r v p q ((hR _ _).1 h),
     fun o r h => c8 o r ((hR _ _).1 h)⟩
-  rw [SystemState.asidLookup_congr hA] at hT
+  rw [hA] at hT
   obtain ⟨r, hr, ha⟩ := c3a a o hT
   exact ⟨r, (hR _ _).2 hr, ha⟩
 
@@ -130,7 +130,7 @@ theorem vspaceRootsShrink_of_pools_eq {st st' : SystemState}
     (hO : st'.objects = st.objects) (hA : st'.asidPools = st.asidPools) :
     vspaceRootsShrink st st' :=
   vspaceRootsShrink_of_tables_eq hO fun a oid h => by
-    rw [SystemState.asidLookup_congr hA] at h; exact h
+    rw [SystemState.asidLookup_of_objects_eq hA hO] at h; exact h
 
 /-- **A store of a root that only lost entries or tables shrinks the roots.** -/
 theorem vspaceRootsShrink_of_store {st st' : SystemState} {rootId : SeLe4n.ObjId}
@@ -150,10 +150,12 @@ theorem vspaceRootsShrink_of_store {st st' : SystemState} {rootId : SeLe4n.ObjId
     rw [storeObject_objects_eq st st' _ _ hObjInv hStore] at h
     cases h
     exact ⟨root, hObjRoot, hAsid, hSub, hEp, hTab, fun hb => by
-      rw [storeObject_asidLookup hStore, hAsid] at hb; exact hb⟩
+      rw [storeObject_asidLookup hStore hObjInv (SystemState.asidPoolAt?_of_kind hObjRoot), hAsid] at hb
+      exact hb⟩
   · rw [storeObject_objects_ne st st' rootId oid _ hEq hObjInv hStore] at h
     exact ⟨r', h, rfl, fun _ _ hm => hm, fun _ _ he => he, fun _ hs => hs, fun hb => by
-      rw [storeObject_asidLookup hStore] at hb; exact hb⟩
+      rw [storeObject_asidLookup hStore hObjInv (SystemState.asidPoolAt?_of_kind hObjRoot)] at hb
+      exact hb⟩
 
 -- ============================================================================
 -- §2  Liveness only falls
@@ -272,7 +274,8 @@ theorem unmapPageState_wellFormed {ec : Concurrency.CoreId} {asid : SeLe4n.ASID}
   refine ⟨hW', hShrink.trans (vspaceRootsShrink_of_pools_eq hO hT), ?_⟩
   have := resolveAsidRoot_of_root hW' hObj'
     (by
-      rw [hAsid, hAsidR, SystemState.asidLookup_congr hT, storeObject_asidLookup hStore]
+      rw [hAsid, hAsidR, SystemState.asidLookup_of_objects_eq hT hO,
+        storeObject_asidLookup hStore hWR.1 (SystemState.asidPoolAt?_of_kind hObjR)]
       exact (Architecture.resolveAsidRoot_some_implies_obj _ _ _ _ hR).1)
   rwa [hAsid, hAsidR] at this
 

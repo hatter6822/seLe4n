@@ -489,6 +489,20 @@ theorem unlinkReplyWaiter_objectsAgreeOffRunLinks (st : SystemState) (w s : Thre
       (.trans (updateTcbAtCode_objectsAgreeOffRunLinks _ _ (fun _ => rfl))
         (updateTcbAtCode_objectsAgreeOffRunLinks _ _ (fun _ => rfl))))
 
+/-- WS-SX SX53.2 part 8: joining a reply-waiter queue writes threads in place
+and nothing but the objects. -/
+theorem linkReplyWaiter_onlyObjectsSchedulerDiffer (st : SystemState) (w s : ThreadId) :
+    onlyObjectsSchedulerDiffer (st.linkReplyWaiter w s) st := by
+  unfold linkReplyWaiter; dsimp only
+  exact .trans (.mapTcbInPlace _ _ _) (.trans (.updateTcbAtCode _ _ _) (.mapTcbInPlace _ _ _))
+
+/-- WS-SX SX53.2 part 8: leaving one, likewise. -/
+theorem unlinkReplyWaiter_onlyObjectsSchedulerDiffer (st : SystemState) (w s : ThreadId) :
+    onlyObjectsSchedulerDiffer (st.unlinkReplyWaiter w s) st := by
+  unfold unlinkReplyWaiter; dsimp only
+  exact .trans (.mapTcbInPlace _ _ _) (.trans (.mapTcbInPlace _ _ _)
+    (.trans (.updateTcbAtCode _ _ _) (.updateTcbAtCode _ _ _)))
+
 /-- `w`'s predecessor code, read through its TCB lookup. -/
 theorem replyPrevCode_eq_getTcb? (st : SystemState) (w : ThreadId) :
     st.replyPrevCode w = ((st.getTcb? w).map TCB.replyWaiterPrevCode).getD 0 := by
@@ -586,28 +600,15 @@ variable (st : SystemState) (w s : ThreadId)
   (congrArg SystemState.cdt (linkReplyWaiter_eq_objects st w s) :)
 @[simp] theorem linkReplyWaiter_lifecycle : (st.linkReplyWaiter w s).lifecycle = st.lifecycle :=
   (congrArg SystemState.lifecycle (linkReplyWaiter_eq_objects st w s) :)
-@[simp] theorem linkReplyWaiter_objectIndex : (st.linkReplyWaiter w s).objectIndex = st.objectIndex :=
-  (congrArg SystemState.objectIndex (linkReplyWaiter_eq_objects st w s) :)
 @[simp] theorem linkReplyWaiter_objectIndexSet :
     (st.linkReplyWaiter w s).objectIndexSet = st.objectIndexSet :=
   (congrArg SystemState.objectIndexSet (linkReplyWaiter_eq_objects st w s) :)
-@[simp] theorem linkReplyWaiter_idPools :
-    (st.linkReplyWaiter w s).idPools = st.idPools :=
-  (congrArg SystemState.idPools (linkReplyWaiter_eq_objects st w s) :)
-@[simp] theorem linkReplyWaiter_asidPools :
-    (st.linkReplyWaiter w s).asidPools = st.asidPools :=
-  (congrArg SystemState.asidPools (linkReplyWaiter_eq_objects st w s) :)
 @[simp] theorem unlinkReplyWaiter_scheduler : (st.unlinkReplyWaiter w s).scheduler = st.scheduler :=
   (congrArg SystemState.scheduler (unlinkReplyWaiter_eq_objects st w s) :)
 @[simp] theorem unlinkReplyWaiter_machine : (st.unlinkReplyWaiter w s).machine = st.machine :=
   (congrArg SystemState.machine (unlinkReplyWaiter_eq_objects st w s) :)
 @[simp] theorem unlinkReplyWaiter_cdt : (st.unlinkReplyWaiter w s).cdt = st.cdt :=
   (congrArg SystemState.cdt (unlinkReplyWaiter_eq_objects st w s) :)
-@[simp] theorem unlinkReplyWaiter_lifecycle : (st.unlinkReplyWaiter w s).lifecycle = st.lifecycle :=
-  (congrArg SystemState.lifecycle (unlinkReplyWaiter_eq_objects st w s) :)
-@[simp] theorem unlinkReplyWaiter_objectIndex :
-    (st.unlinkReplyWaiter w s).objectIndex = st.objectIndex :=
-  (congrArg SystemState.objectIndex (unlinkReplyWaiter_eq_objects st w s) :)
 
 @[simp] theorem unlinkReplyWaiter_objectIndexSet :
     (st.unlinkReplyWaiter w s).objectIndexSet = st.objectIndexSet :=
@@ -621,12 +622,14 @@ end Fields
 theorem linkReplyWaiter_kindPreservingWrite (st : SystemState) (w s : ThreadId) :
     kindPreservingWrite st (st.linkReplyWaiter w s) :=
   (linkReplyWaiter_objectsAgreeOffRunLinks st w s).kindPreserving
-    (.of_objectsOnly (linkReplyWaiter_eq_objects st w s) (Nat.le_of_eq (linkReplyWaiter_objects_capacity st w s).symm))
+    (.of_objectsOnly (linkReplyWaiter_eq_objects st w s) (Nat.le_of_eq (linkReplyWaiter_objects_capacity st w s).symm)
+      (linkReplyWaiter_onlyObjectsSchedulerDiffer st w s).asidPoolObjects)
 
 theorem unlinkReplyWaiter_kindPreservingWrite (st : SystemState) (w s : ThreadId) :
     kindPreservingWrite st (st.unlinkReplyWaiter w s) :=
   (unlinkReplyWaiter_objectsAgreeOffRunLinks st w s).kindPreserving
-    (.of_objectsOnly (unlinkReplyWaiter_eq_objects st w s) (Nat.le_of_eq (unlinkReplyWaiter_objects_capacity st w s).symm))
+    (.of_objectsOnly (unlinkReplyWaiter_eq_objects st w s) (Nat.le_of_eq (unlinkReplyWaiter_objects_capacity st w s).symm)
+      (unlinkReplyWaiter_onlyObjectsSchedulerDiffer st w s).asidPoolObjects)
 
 theorem mapTcbInPlace_runQueueRefined_of_runLinks (st : SystemState) (t : ThreadId)
     {g : TCB → TCB} (hg : ∀ x c, (g x).runLinkOn c = x.runLinkOn c)
@@ -689,12 +692,6 @@ theorem unlinkReplyWaiterOpt_eq_objects :
 @[simp] theorem unlinkReplyWaiterOpt_objectIndexSet :
     (st.unlinkReplyWaiterOpt w s?).objectIndexSet = st.objectIndexSet := by
   rw [unlinkReplyWaiterOpt_eq_objects]
-@[simp] theorem unlinkReplyWaiterOpt_idPools :
-    (st.unlinkReplyWaiterOpt w s?).idPools = st.idPools := by
-  rw [unlinkReplyWaiterOpt_eq_objects]
-@[simp] theorem unlinkReplyWaiterOpt_asidPools :
-    (st.unlinkReplyWaiterOpt w s?).asidPools = st.asidPools := by
-  rw [unlinkReplyWaiterOpt_eq_objects]
 theorem unlinkReplyWaiterOpt_objects_invExt (h : st.objects.invExt) :
     (st.unlinkReplyWaiterOpt w s?).objects.invExt := by
   cases s? with
@@ -709,7 +706,10 @@ theorem unlinkReplyWaiterOpt_objects_invExt (h : st.objects.invExt) :
 theorem unlinkReplyWaiterOpt_kindPreservingWrite :
     kindPreservingWrite st (st.unlinkReplyWaiterOpt w s?) :=
   (unlinkReplyWaiterOpt_objectsAgreeOffRunLinks st w s?).kindPreserving
-    (.of_objectsOnly (unlinkReplyWaiterOpt_eq_objects st w s?) (by capacity_kept))
+    (.of_objectsOnly (unlinkReplyWaiterOpt_eq_objects st w s?) (by capacity_kept)
+      (by cases s? with
+        | none => exact .refl st
+        | some s => exact (unlinkReplyWaiter_onlyObjectsSchedulerDiffer st w s).asidPoolObjects))
 
 theorem unlinkReplyWaiterOpt_runQueueRefined (h : st.runQueueRefined) :
     (st.unlinkReplyWaiterOpt w s?).runQueueRefined := by
@@ -723,12 +723,6 @@ theorem unlinkReplyWaiterOpt_runQueueRefined (h : st.runQueueRefined) :
     (st.unlinkReplyWaiterOpt w s?).machine = st.machine := by cases s? <;> simp [unlinkReplyWaiterOpt]
 @[simp] theorem unlinkReplyWaiterOpt_cdt :
     (st.unlinkReplyWaiterOpt w s?).cdt = st.cdt := by cases s? <;> simp [unlinkReplyWaiterOpt]
-@[simp] theorem unlinkReplyWaiterOpt_lifecycle :
-    (st.unlinkReplyWaiterOpt w s?).lifecycle = st.lifecycle := by
-  cases s? <;> simp [unlinkReplyWaiterOpt]
-@[simp] theorem unlinkReplyWaiterOpt_objectIndex :
-    (st.unlinkReplyWaiterOpt w s?).objectIndex = st.objectIndex := by
-  cases s? <;> simp [unlinkReplyWaiterOpt]
 
 end Opt
 

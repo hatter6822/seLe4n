@@ -92,10 +92,6 @@ def asidBindingsConsistent (st : SystemState) : Prop :=
     root.asid = SeLe4n.ASID.invalid →
       (∀ v : SeLe4n.VAddr, root.mappingEpochs[v]? = none) ∧ root.tables = [])
 
-/-- The kernel's global address space is no part of the relation. -/
-theorem asidBindingsConsistent_with_globalVSpaceRoot (st : SystemState) (g : Option SeLe4n.ObjId) :
-    asidBindingsConsistent { st with globalVSpaceRoot := g } ↔ asidBindingsConsistent st := Iff.rfl
-
 /-- A table entry is never `ASID.invalid`. -/
 theorem asidBindingsConsistent.ne_invalid {st : SystemState} (h : asidBindingsConsistent st)
     {asid : SeLe4n.ASID} {oid : SeLe4n.ObjId} (hLookup : st.asidLookup asid = some oid) :
@@ -125,9 +121,10 @@ theorem rewriteObject_preserves_asidBindingsConsistent
     cases hEq
     rw [← hKind] at hNeutral
     simp [KernelObject.objectType, KernelObjectType.rewriteNeutral] at hNeutral
-  refine ⟨?_, hNone, ?_⟩
+  refine ⟨?_, SystemState.asidLookup_invalid _, ?_⟩
   · intro asid oid hT
-    have hT' : st.asidLookup asid = some oid := hT
+    have hT' : st.asidLookup asid = some oid := by
+      rwa [SystemState.rewriteObject_asidLookup st id new h hInv] at hT
     obtain ⟨root, hObj, hAsid⟩ := hSound asid oid hT'
     refine ⟨root, ?_, hAsid⟩
     by_cases hEq : id = oid
@@ -250,7 +247,9 @@ private theorem asidBindingsConsistent_of_storeObject_vspaceRoot
       (∀ v : SeLe4n.VAddr, root'.mappingEpochs[v]? = none) ∧ root'.tables = [])
     (hConsist : asidBindingsConsistent st) :
     asidBindingsConsistent st' := by
-  have hL := storeObject_asidLookup hStore
+  have hL : st'.asidLookup = st.asidLookup :=
+    SystemState.asidLookup_congr (SystemState.asidPoolView_congr (storeObject_asidPools hStore)
+      (SystemState.asidPoolAt?_of_pointwise hObjRoot hObjEq hObjNe))
   rcases hConsist with ⟨hSound, hNone, hUnnamed⟩
   have hNone' : st'.asidLookup SeLe4n.ASID.invalid = none := SystemState.asidLookup_invalid st'
   refine ⟨?_, hNone', ?_⟩
@@ -774,7 +773,8 @@ theorem vspaceLookup_after_map
             have hObjEq : st'.objects[rootId]? = some (.vspaceRoot root') :=
               storeObject_objects_eq (recordPhysicalWrites st _) st' rootId (.vspaceRoot root') hObjInv hStore
             have hTablePost : st'.asidLookup root'.asid = some rootId :=
-              by rw [storeObject_asidLookup hStore, hAsidPreserved, hAsidRoot]; exact hTblRoot
+              by rw [storeObject_asidLookup hStore (by simpa using hObjInv)
+                (SystemState.asidPoolAt?_of_kind (by simpa using hObjRoot)), hAsidPreserved, hAsidRoot]; exact hTblRoot
             have hAsidEq : root'.asid = asid := hAsidPreserved.trans hAsidRoot
             have hResolve' : resolveAsidRoot st' asid = some (rootId, root') :=
               resolveAsidRoot_of_asidLookup st' asid rootId root' (resolveAsidRoot_some_ne_invalid hResolve)
@@ -826,7 +826,8 @@ theorem vspaceLookup_map_other
             have hObjEq : st'.objects[rootId]? = some (.vspaceRoot root') :=
               storeObject_objects_eq (recordPhysicalWrites st _) st' rootId (.vspaceRoot root') hObjInv hStore
             have hTablePost : st'.asidLookup root'.asid = some rootId :=
-              by rw [storeObject_asidLookup hStore, hAsidPreserved, hAsidRoot]; exact hTblRoot
+              by rw [storeObject_asidLookup hStore (by simpa using hObjInv)
+                (SystemState.asidPoolAt?_of_kind (by simpa using hObjRoot)), hAsidPreserved, hAsidRoot]; exact hTblRoot
             have hAsidEq : root'.asid = asid := hAsidPreserved.trans hAsidRoot
             have hResolve' : resolveAsidRoot st' asid = some (rootId, root') :=
               resolveAsidRoot_of_asidLookup st' asid rootId root' (resolveAsidRoot_some_ne_invalid hResolve)
@@ -870,7 +871,8 @@ theorem vspaceLookup_after_unmap
           have hObjEq : st'.objects[rootId]? = some (.vspaceRoot root') :=
             storeObject_objects_eq (recordPhysicalWrites st _) st' rootId (.vspaceRoot root') hObjInv hStore
           have hTablePost : st'.asidLookup root'.asid = some rootId :=
-            by rw [storeObject_asidLookup hStore, hAsidPreserved, hAsidRoot]; exact hTblRoot
+            by rw [storeObject_asidLookup hStore (by simpa using hObjInv)
+                (SystemState.asidPoolAt?_of_kind (by simpa using hObjRoot)), hAsidPreserved, hAsidRoot]; exact hTblRoot
           have hAsidEq : root'.asid = asid := hAsidPreserved.trans hAsidRoot
           have hResolve' : resolveAsidRoot st' asid = some (rootId, root') :=
             resolveAsidRoot_of_asidLookup st' asid rootId root' (resolveAsidRoot_some_ne_invalid hResolve)
@@ -911,7 +913,8 @@ theorem vspaceLookup_unmap_other
           have hObjEq : st'.objects[rootId]? = some (.vspaceRoot root') :=
             storeObject_objects_eq (recordPhysicalWrites st _) st' rootId (.vspaceRoot root') hObjInv hStore
           have hTablePost : st'.asidLookup root'.asid = some rootId :=
-            by rw [storeObject_asidLookup hStore, hAsidPreserved, hAsidRoot]; exact hTblRoot
+            by rw [storeObject_asidLookup hStore (by simpa using hObjInv)
+                (SystemState.asidPoolAt?_of_kind (by simpa using hObjRoot)), hAsidPreserved, hAsidRoot]; exact hTblRoot
           have hAsidEq : root'.asid = asid := hAsidPreserved.trans hAsidRoot
           have hResolve' : resolveAsidRoot st' asid = some (rootId, root') :=
             resolveAsidRoot_of_asidLookup st' asid rootId root' (resolveAsidRoot_some_ne_invalid hResolve)
@@ -1010,7 +1013,8 @@ theorem vspaceLookupFull_after_map
             have hObjEq : st'.objects[rootId]? = some (.vspaceRoot root') :=
               storeObject_objects_eq (recordPhysicalWrites st _) st' rootId (.vspaceRoot root') hObjInv hStore
             have hTablePost : st'.asidLookup root'.asid = some rootId :=
-              by rw [storeObject_asidLookup hStore, hAsidPreserved, hAsidRoot]; exact hTblRoot
+              by rw [storeObject_asidLookup hStore (by simpa using hObjInv)
+                (SystemState.asidPoolAt?_of_kind (by simpa using hObjRoot)), hAsidPreserved, hAsidRoot]; exact hTblRoot
             have hAsidEq : root'.asid = asid := hAsidPreserved.trans hAsidRoot
             have hResolve' : resolveAsidRoot st' asid = some (rootId, root') :=
               resolveAsidRoot_of_asidLookup st' asid rootId root' (resolveAsidRoot_some_ne_invalid hResolve)
@@ -1062,7 +1066,8 @@ theorem vspaceMapPage_resolveAsidRoot_agreement
             have hObjEq : st'.objects[rootId]? = some (.vspaceRoot root') :=
               storeObject_objects_eq (recordPhysicalWrites st _) st' rootId (.vspaceRoot root') hObjInv hStore
             have hTablePost : st'.asidLookup root'.asid = some rootId :=
-              by rw [storeObject_asidLookup hStore, hAsidPreserved, hAsidRoot]; exact hTblRoot
+              by rw [storeObject_asidLookup hStore (by simpa using hObjInv)
+                (SystemState.asidPoolAt?_of_kind (by simpa using hObjRoot)), hAsidPreserved, hAsidRoot]; exact hTblRoot
             have hAsidEq : root'.asid = asid := hAsidPreserved.trans hAsidRoot
             have hResolve' : resolveAsidRoot st' asid = some (rootId, root') :=
               resolveAsidRoot_of_asidLookup st' asid rootId root' (resolveAsidRoot_some_ne_invalid hResolve)
@@ -1096,7 +1101,8 @@ theorem vspaceUnmapPage_resolveAsidRoot_agreement
           have hObjEq : st'.objects[rootId]? = some (.vspaceRoot root') :=
             storeObject_objects_eq (recordPhysicalWrites st _) st' rootId (.vspaceRoot root') hObjInv hStore
           have hTablePost : st'.asidLookup root'.asid = some rootId :=
-            by rw [storeObject_asidLookup hStore, hAsidPreserved, hAsidRoot]; exact hTblRoot
+            by rw [storeObject_asidLookup hStore (by simpa using hObjInv)
+                (SystemState.asidPoolAt?_of_kind (by simpa using hObjRoot)), hAsidPreserved, hAsidRoot]; exact hTblRoot
           have hAsidEq : root'.asid = asid := hAsidPreserved.trans hAsidRoot
           have hResolve' : resolveAsidRoot st' asid = some (rootId, root') :=
             resolveAsidRoot_of_asidLookup st' asid rootId root' (resolveAsidRoot_some_ne_invalid hResolve)

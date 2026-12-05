@@ -1655,27 +1655,25 @@ theorem asidPoolAssignFromCap_savedRegsKept {tid : SeLe4n.ThreadId} {slot : Nat}
     {root? : Option SeLe4n.CPtr} {st st' : SystemState} (hInv : st.objects.invExt)
     (h : asidPoolAssignFromCap tid slot root? st = .ok ((), st')) : savedRegsKept st st' := by
   obtain ⟨_, _, _, _, _, hA⟩ := asidPoolAssignFromCap_ok h
-  exact savedRegsKept.of_vspaceRootOnlyWrite
-    (Architecture.asidPoolAssign_vspaceRootOnlyWrite hInv hA).1
+  exact savedRegsKept.of_addressSpaceOnlyWrite
+    (Architecture.asidPoolAssign_addressSpaceOnlyWrite hInv hA).1
 
 /-- WS-SX SX53.2 part 6: **`seL4_ARM_ASIDControl_MakePool` keeps every saved
-context**: a capability insert and its derivation edge, a free-index write and
-the table write, never a thread. -/
+context**: (part 8) its carve of the pool object is a retype window's, whose
+every carve keeps them (`untypedRetypeObject_savedRegsKept`), and the table
+write touches no thread. -/
 theorem asidControlMakePoolFromCap_savedRegsKept {tid : SeLe4n.ThreadId}
     {untyped? root? : Option SeLe4n.CPtr}
     {args? : Except KernelError Architecture.SyscallArgDecode.AsidControlMakePoolArgs}
-    {st st' : SystemState} (hInv : st.objects.invExt)
+    {st st' : SystemState} (hInv : st.objects.invExt) (hReady : st.retypeReady)
     (h : asidControlMakePoolFromCap tid untyped? root? args? st = .ok ((), st')) :
     savedRegsKept st st' := by
   obtain ⟨_, _, _, parent, _, -, -, -, -, hA⟩ := asidControlMakePoolFromCap_ok h
-  obtain ⟨-, -, -, dst, k, st1, -, -, -, -, -, -, -, -, -, -, -, hI, rfl⟩ :=
-    Architecture.asidControlMakePool_ok_decompose hA
-  have h1 := cspaceInsertSlot_preserves_objects_invExt _ _ _ _ hInv hI
-  exact (((savedRegsKept.cspaceInsertSlot hInv hI).trans
-    (savedRegsKept.cdtAddChild st1 parent dst .retype h1)).trans
-    (savedRegsKept.setCapFreeIndex _ parent asidPoolBytes
-      ((SystemState.cdtAddChild_reach st1 parent dst .retype).invExt h1))).trans
-    (savedRegsKept.of_objects_eq rfl)
+  obtain ⟨s, k, oid, hS, rfl⟩ := Architecture.asidControlMakePool_chain hReady hA
+  exact (hS.rel (P := fun s => s.objects.invExt) savedRegsKept.refl (fun h1 h2 => h1.trans h2)
+    (fun hP hF hC => untypedRetypeObject_preserves_objects_invExt hP hF hC)
+    (fun hP hF hC => untypedRetypeObject_savedRegsKept hP hF hC)
+    (fun {s} _ _ => savedRegsKept.refl s) hInv).trans (savedRegsKept.of_objects_eq rfl)
 
 /-- WS-ZA ZA6.25: **the capability-only dispatch writes the saved registers of
 no thread another core holds**, every arm.  The final delete and revoke write
@@ -1736,7 +1734,7 @@ theorem dispatchCapabilityOnly_savedRegsKeptOffCore {decoded : SyscallDecodeResu
     | exact hF (vspaceUnifyInstructionPage_savedRegsKept h)
     | exact hF (pageTableMap_savedRegsKept hInv h)
     | exact hF (asidPoolAssignFromCap_savedRegsKept hInv h)
-    | exact hF (asidControlMakePoolFromCap_savedRegsKept hInv h)
+    | exact hF (asidControlMakePoolFromCap_savedRegsKept hInv P.ready h)
     | exact hF (pageTableUnmap_savedRegsKept hInv h)
     | exact hF (irqHandlerAck_savedRegsKept h)
     | exact cspaceDeleteSlotZombie_savedRegsKeptOffCore B hB (irqHandlerClear_ok h).2

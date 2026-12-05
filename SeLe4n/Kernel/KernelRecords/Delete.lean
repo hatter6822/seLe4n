@@ -40,13 +40,19 @@ theorem of_tcb_back {st st' : SystemState}
   H tcb' ((SystemState.getTcb?_eq_some_iff _ _ _).mpr
     (h _ _ ((SystemState.getTcb?_eq_some_iff _ _ _).mp hT))) hF
 
+/-- A write of VSpace roots and (WS-SX SX53.2 part 8) ASID pools alone. -/
+theorem of_addressSpaceOnlyWrite {st st' : SystemState} (h : addressSpaceOnlyWrite st st') :
+    FaultsStayParked st st' :=
+  of_tcb_back fun k t hT => by
+    rcases h k with e | ⟨-, r', hr'⟩ | ⟨-, p', hp'⟩
+    · rw [← e]; exact hT
+    · rw [hr'] at hT; cases hT
+    · rw [hp'] at hT; cases hT
+
 /-- A write of VSpace roots alone. -/
 theorem of_vspaceRootOnlyWrite {st st' : SystemState} (h : vspaceRootOnlyWrite st st') :
     FaultsStayParked st st' :=
-  of_tcb_back fun k t hT => by
-    rcases h k with e | ⟨-, r', hr'⟩
-    · rw [← e]; exact hT
-    · rw [hr'] at hT; cases hT
+  of_addressSpaceOnlyWrite h.addressSpace
 
 end FaultsStayParked
 

@@ -163,11 +163,11 @@ theorem lowEquivalent_smp_of_objectsSchedulerWrite {st st' : SystemState}
       st.scheduler.domainScheduleIndexOnCore c)
     (hDS : st'.scheduler.domainSchedule = st.scheduler.domainSchedule) :
     lowEquivalent_smp ctx observer st' st := by
-  have hM : st'.machine = st.machine := by rw [hD]
-  have hI : st'.objectIndex = st.objectIndex := by rw [hD]
-  have hQ : st'.irqSignalLines = st.irqSignalLines := by rw [hD]
-  have hP : st'.idPools = st.idPools := by rw [hD]
-  have hAP : st'.asidPools = st.asidPools := by rw [hD]
+  have hM : st'.machine = st.machine := by rw [hD.eq]
+  have hI : st'.objectIndex = st.objectIndex := by rw [hD.eq]
+  have hQ : st'.irqSignalLines = st.irqSignalLines := by rw [hD.eq]
+  have hP : st'.idPools = st.idPools := by rw [hD.eq]
+  have hAP : st'.asidPools = st.asidPools := by rw [hD.eq]
   exact lowEquivalent_smp_of_views
     (sharedViewUnchanged_of_parts hObj hI hQ (by rw [hM]) hDS) hRun
     (fun c => projectCurrentOnCore_frame _ _ (hCur c)) hAD hDTR hDSI
@@ -623,7 +623,8 @@ theorem lowEquivalent_smp_of_releaseEdit {s : SeLe4n.SchedContextId} {st st' : S
     (hW : SystemState.releaseOnlyWrite st' st) (hA : releaseWriteAt s st' st)
     (hS : objectObservable ctx observer s.toObjId = false) :
     lowEquivalent_smp ctx observer st' st :=
-  lowEquivalent_smp_of_objectsSchedulerWrite hW.1 (projectObjects_of_releaseWriteAt ctx observer hA hS)
+  lowEquivalent_smp_of_objectsSchedulerWrite ⟨hW.1, hW.asidPoolObjects⟩
+    (projectObjects_of_releaseWriteAt ctx observer hA hS)
     (fun c => projectRunnableOnCore_frame _ _ (hW.runQueueOnCore c)) hW.currentOnCore
     hW.activeDomainOnCore hW.domainTimeRemainingOnCore hW.domainScheduleIndexOnCore
     (by rw [hW.2])

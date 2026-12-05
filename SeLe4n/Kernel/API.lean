@@ -3824,6 +3824,11 @@ def carveRequestOf? (st : SystemState) (executingCore : Concurrency.CoreId)
       if minSchedContextSizeBits ≤ sizeBits ∧ sizeBits ≤ maxUntypedSizeBits then
         .ok (.schedContext sizeBits)
       else .error (.invalidArgument 0)
+  -- WS-SX SX53.2 part 8: an ASID pool is no type `seL4_Untyped_Retype` makes:
+  -- only `ARM_ASIDControl_MakePool` carves one.  Refused as the decode refuses a
+  -- tag it does not know, and at the same point: nothing lies between the
+  -- message's decode and this check.
+  | .asidPool => .error .invalidTypeTag
 
 /-- **WS-BP BP7.1**: the requests the decode accepts — each kind at the size
 bounds the decode states, a VSpace root unassigned and (WS-ZA ZA5.4 part 14) a thread in the creating core's domain with that core as
@@ -3845,7 +3850,7 @@ theorem carveRequestOf?_ok (st : SystemState) (executingCore : Concurrency.CoreI
       ∃ hB, req = .cnode sizeBits hB) ∨
     (newType = .schedContext ∧ minSchedContextSizeBits ≤ sizeBits ∧
       sizeBits ≤ maxUntypedSizeBits ∧ req = .schedContext sizeBits) := by
-  cases newType <;> simp only [carveRequestOf?] at h
+  cases newType <;> simp only [carveRequestOf?, reduceCtorEq] at h
   all_goals (split at h <;> (try cases h))
   all_goals first
     | (left; exact ⟨rfl, by assumption, rfl⟩)
@@ -3898,6 +3903,7 @@ domain `0` and the executing core, which nothing reads. -/
       if minSchedContextSizeBits ≤ sizeBits ∧ sizeBits ≤ maxUntypedSizeBits then
         kOk 9 sizeBits (.ofNat 0) executingCore
       else kErr (.invalidArgument 0)
+  | .asidPool => kErr .invalidTypeTag
 
 theorem carveRequestWordsK_eq {α : Type} (st : SystemState) (executingCore : Concurrency.CoreId)
     (newType : KernelObjectType) (sizeBits : Nat) (kErr : KernelError → α)
@@ -3908,9 +3914,8 @@ theorem carveRequestWordsK_eq {α : Type} (st : SystemState) (executingCore : Co
       | .ok req => kOk req.kindWord req.sizeWord (req.domainWord (.ofNat 0))
           (req.coreWord executingCore) := by
   cases newType
-  all_goals
-    simp only [carveRequestWordsK, carveRequestOf?]
-    split <;> rfl
+  all_goals simp only [carveRequestWordsK, carveRequestOf?]
+  all_goals split <;> rfl
 
 /-- **WS-BP BP7.1 (`v0.36.5`, child untypeds at slice 4, `v0.36.8`): the live
 `.untypedRetype` arm's transition** — seL4's `seL4_Untyped_Retype`, at every
@@ -6047,7 +6052,7 @@ theorem dispatchCapabilityOnly_preserves_ipcInvariantFull
     cases hTgt : cap.target <;> simp only [hTgt] at hStep
     case asidControl _ =>
       obtain ⟨_, _, _, _, _, _, _, _, _, hM⟩ := asidControlMakePoolFromCap_ok hStep
-      exact asidControlMakePool_preserves_ipcInvariantFull hObjInv hInv hM
+      exact asidControlMakePool_preserves_ipcInvariantFull hObjInv hInv hReady hM
     all_goals try cases hStep
   case irqHandlerSetNotification =>
     cases hTgt : cap.target <;> simp only [hTgt] at hStep
@@ -6414,19 +6419,30 @@ theorem schedContextBindLabelGate_admits {ctx : LabelingContext} {xc : Nat}
   | true => rfl
   | false => simp [hA] at h
 
-/-- **WS-SX SX53.2 part 3 (D89): the assign's label rule.**  A VSpace root is
-given an ASID of a pool only where the root's label equals the pool's
-(`LabelingContext.asidPoolLabelOf`, the label every ASID of the pool carries), so an ASID never names an address space of another label.  It reads two
-static labels and nothing else. -/
-def asidPoolAssignLabelAdmits (ctx : LabelingContext) (slot : Nat) (rootId : SeLe4n.ObjId) :
-    Bool :=
-  twoWayLabelGate (ctx.objectLabelOf rootId) (ctx.asidPoolLabelOf slot)
+/-- **WS-SX SX53.2 part 3 (D89), part 8: the assign's label rule.**  A VSpace
+root is given an ASID of a pool only where the root's label equals the pool's,
+its pool object's (`LabelingContext.asidPoolLabelOf`, the label every ASID of
+the pool carries), so an ASID never names an address space of another label.
+It compares the labels of two objects, the root and the pool object the slot
+names; a free slot admits nothing. -/
+def asidPoolAssignLabelAdmits (ctx : LabelingContext) (st : SystemState) (slot : Nat)
+    (rootId : SeLe4n.ObjId) : Bool :=
+  match st.asidPools.poolAt? slot with
+  | some pool => twoWayLabelGate (ctx.objectLabelOf rootId) (ctx.objectLabelOf pool)
+  | none => false
 
-/-- **What an admitted assign carries**: the root's label is the pool's. -/
-theorem asidPoolAssignLabelAdmits_eq {ctx : LabelingContext} {slot : Nat}
-    {rootId : SeLe4n.ObjId} (h : asidPoolAssignLabelAdmits ctx slot rootId = true) :
-    ctx.objectLabelOf rootId = ctx.asidPoolLabelOf slot :=
-  (twoWayLabelGate_iff_eq _ _).1 h
+/-- **What an admitted assign carries**: the pool's label is the root's. -/
+theorem asidPoolAssignLabelAdmits_eq {ctx : LabelingContext} {st : SystemState} {slot : Nat}
+    {rootId : SeLe4n.ObjId} (h : asidPoolAssignLabelAdmits ctx st slot rootId = true) :
+    ctx.asidPoolLabelOf st slot = some (ctx.objectLabelOf rootId) := by
+  unfold asidPoolAssignLabelAdmits at h
+  unfold LabelingContext.asidPoolLabelOf
+  cases hP : st.asidPools.poolAt? slot with
+  | none => rw [hP] at h; cases h
+  | some pool =>
+    rw [hP] at h
+    simp only [Option.map_some, Option.some.injEq]
+    exact ((twoWayLabelGate_iff_eq _ _).1 h).symm
 
 /-- **The assign under its label rule** (D89), checked after seL4's own checks:
 the root capability's resolution and `Architecture.asidPoolAssignChecks` are
@@ -6446,7 +6462,7 @@ the root's label is the pool's (`asidPoolAssignLabelAdmits`) and is refused
         match Architecture.asidPoolAssignChecks slot rootId st with
         | .error _ => k st
         | .ok _ =>
-          if asidPoolAssignLabelAdmits ctx slot rootId then k st else .error .flowDenied
+          if asidPoolAssignLabelAdmits ctx st slot rootId then k st else .error .flowDenied
 
 /-- A success through the assign's label gate is a success of the arm. -/
 theorem asidPoolAssignLabelGate_ok {ctx : LabelingContext} {xc : Nat} {tid : SeLe4n.ThreadId}
@@ -6467,10 +6483,10 @@ theorem asidPoolAssignLabelGate_admits {ctx : LabelingContext} {xc : Nat}
     (hX : callerExtraCapAddr? st tid xc 0 = some rootCPtr)
     (hR : resolveCallerCapObject tid rootCPtr (some .write) st = .ok (cap, rootId))
     (hC : Architecture.asidPoolAssignChecks slot rootId st = .ok p) :
-    asidPoolAssignLabelAdmits ctx slot rootId = true := by
+    asidPoolAssignLabelAdmits ctx st slot rootId = true := by
   unfold asidPoolAssignLabelGate at h
   simp only [hX, hR, hC] at h
-  cases hA : asidPoolAssignLabelAdmits ctx slot rootId with
+  cases hA : asidPoolAssignLabelAdmits ctx st slot rootId with
   | true => rfl
   | false => simp [hA] at h
 
@@ -6480,15 +6496,22 @@ entry of the pool it names, and the root's label is the pool's, which the
 label gate decides (`asidPoolAssignLabelGate_admits`,
 `asidPoolAssignLabelAdmits_eq`); every other entry of the table is as it was. -/
 theorem asidPoolAssign_preserves_asidBindingsLabelled {ctx : LabelingContext} {slot : Nat}
-    {rootId : SeLe4n.ObjId} {st st' : SystemState} (hL : asidBindingsLabelled ctx st)
-    (hEq : ctx.objectLabelOf rootId = ctx.asidPoolLabelOf slot)
+    {rootId : SeLe4n.ObjId} {st st' : SystemState} (hInv : st.objects.invExt)
+    (hL : asidBindingsLabelled ctx st)
+    (hEq : ctx.asidPoolLabelOf st slot = some (ctx.objectLabelOf rootId))
     (h : Architecture.asidPoolAssign slot rootId st = .ok ((), st')) :
     asidBindingsLabelled ctx st' := by
   obtain ⟨root, a, hC, hS⟩ := Architecture.asidPoolAssign_ok h
   obtain ⟨-, -, -, hFree⟩ := Architecture.asidPoolAssignChecks_ok hC
   obtain ⟨-, -, hSlot⟩ := Architecture.asidPoolFreeAsid?_spec hFree
-  obtain ⟨hSelf, hNe⟩ := Architecture.asidPoolAssign_asidLookup hC hS
+  obtain ⟨hSelf, hNe⟩ := Architecture.asidPoolAssign_asidLookup hInv hC hS
+  -- The assign writes the root and the pool object, never the table.
+  have hT : st'.asidPools = st.asidPools :=
+    (storeObject_asidPools hS).trans (SystemState.withAsidEntry_asidPools _ _ _)
+  have hLab : ∀ k, ctx.asidPoolLabelOf st' k = ctx.asidPoolLabelOf st k := by
+    intro k; unfold LabelingContext.asidPoolLabelOf; rw [hT]
   intro b o hB
+  rw [hLab]
   by_cases hb : b = a
   · subst hb; rw [hSelf] at hB; cases hB; rw [hSlot, hEq]
   · rw [hNe b hb] at hB; exact hL b o hB
@@ -6501,14 +6524,14 @@ assign it then ran binds that root
 theorem asidPoolAssignLabelGate_preserves_asidBindingsLabelled {ctx : LabelingContext}
     {xc : Nat} {tid : SeLe4n.ThreadId} {slot : Nat} {k : Kernel Unit} {st st' : SystemState}
     (hK : k st = asidPoolAssignFromCap tid slot (callerExtraCapAddr? st tid xc 0) st)
-    (hL : asidBindingsLabelled ctx st)
+    (hInv : st.objects.invExt) (hL : asidBindingsLabelled ctx st)
     (h : asidPoolAssignLabelGate ctx xc tid slot k st = .ok ((), st')) :
     asidBindingsLabelled ctx st' := by
   have hk := asidPoolAssignLabelGate_ok h
   rw [hK] at hk
   obtain ⟨rootCPtr, cap, rootId, hX, hR, hA⟩ := asidPoolAssignFromCap_ok hk
   obtain ⟨root, a, hC, -⟩ := Architecture.asidPoolAssign_ok hA
-  exact asidPoolAssign_preserves_asidBindingsLabelled hL
+  exact asidPoolAssign_preserves_asidBindingsLabelled hInv hL
     (asidPoolAssignLabelAdmits_eq (asidPoolAssignLabelGate_admits h hX hR hC)) hA
 
 /-- **The flow gates of the two capability-only service arms.**  The service

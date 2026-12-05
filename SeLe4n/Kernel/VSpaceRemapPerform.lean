@@ -207,9 +207,19 @@ theorem vspaceMapAdmittedAt_of_remapInPlace (ec : Concurrency.CoreId)
   have hGR0 : (vspaceUnmapPerformAt ec args.asid args.vaddr rootId st).getVSpaceRoot? rootId =
       some (rootWithoutMapping args.vaddr root) :=
     (SystemState.getVSpaceRoot?_eq_some_iff _ rootId _).2 hR0
+  -- WS-SX SX53.2 part 8: the unmap rewrites one root, so every pool object is kept.
+  have hP0 : ∀ oid, (vspaceUnmapPerformAt ec args.asid args.vaddr rootId st).asidPoolAt? oid =
+      st.asidPoolAt? oid := fun oid => by
+    unfold SystemState.asidPoolAt?
+    by_cases hk : rootId = oid
+    · subst hk; rw [hR0, hR]
+    · rw [hO, RHTable_getElem?_eq_get?, RHTable.get?_insert_ne_of_findsInPlace _ _ hInR hk,
+        ← RHTable_getElem?_eq_get?]
   have hH0 : (vspaceUnmapPerformAt ec args.asid args.vaddr rootId st).asidHolds
       args.asid rootId = true := by
-    unfold SystemState.asidHolds; rw [hA]; exact hH
+    refine SystemState.asidHolds_of_asidLookup ?_
+    rw [SystemState.asidLookup_congr (SystemState.asidPoolView_congr hA hP0)]
+    exact SystemState.asidLookup_of_asidHolds hH
   have hRes0 := resolveAsidRoot_of_holds hNI hH0 hR0 hRA
   have hErase : (rootWithoutMapping args.vaddr root).mappings[args.vaddr]? = none := by
     rw [RHTable_getElem?_eq_get?]

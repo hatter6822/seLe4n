@@ -592,7 +592,7 @@ theorem tlbEntryOk_of_frame {st st' : SystemState} {c : CoreId} {e : TlbEntry}
   · obtain ⟨rootId, root, hResolve, hLookup⟩ := hCon
     refine Or.inl ⟨rootId, root, ?_, hLookup⟩
     unfold resolveAsidRoot SystemState.getVSpaceRoot? at hResolve ⊢
-    rw [hObjects, SystemState.asidLookup_congr hAsidTable]; exact hResolve
+    rw [hObjects, SystemState.asidLookup_of_objects_eq hAsidTable hObjects]; exact hResolve
   · exact Or.inr ⟨desc, hPend desc hmem, hmatch⟩
 
 /-- **WS-SM SM7.C.5**: the common case of `tlbEntryOk_of_frame` — an op that
@@ -612,7 +612,7 @@ theorem tlbEntryConsistent_of_frame {st st' : SystemState} {e : TlbEntry}
   obtain ⟨rootId, root, hResolve, hLookup⟩ := h
   refine ⟨rootId, root, ?_, hLookup⟩
   unfold resolveAsidRoot SystemState.getVSpaceRoot? at hResolve ⊢
-  rw [hObjects, SystemState.asidLookup_congr hAsidTable]; exact hResolve
+  rw [hObjects, SystemState.asidLookup_of_objects_eq hAsidTable hObjects]; exact hResolve
 
 /-- **WS-SM SM7.F.2**: on a **quiescent** shootdown state (no pending
 descriptors), the pending disjunct of `tlbEntryOk` is unavailable, so every
@@ -683,7 +683,7 @@ theorem tlbConsistent_of_subset_of_state_frame {st st' : SystemState}
   intro entry hMem rootId root hResolve
   have hResolve' : resolveAsidRoot st entry.asid = some (rootId, root) := by
     unfold resolveAsidRoot SystemState.getVSpaceRoot? at hResolve ⊢
-    rw [SystemState.asidLookup_congr hAsidTable, hObjects] at hResolve
+    rw [SystemState.asidLookup_of_objects_eq hAsidTable hObjects, hObjects] at hResolve
     exact hResolve
   exact hConsist entry (hSub entry hMem) rootId root hResolve'
 
@@ -2845,14 +2845,14 @@ theorem tlbPushWalked_eq (st : SystemState) (c : CoreId) (asid : SeLe4n.ASID)
 and mapping read in place, the view searched field by field
 (`tlbEntriesHoldWalked`), and a new entry written over one of the core's spare
 cells (`tlbPushWalked`), so a fill on a core with a spare allocates nothing; the
-ASID's root is read as its entry's word (`AsidPoolTable.entryWord`), so no
+ASID's root is read as its entry's word (`SystemState.asidEntryWordAt`), so no
 `Option` is built.
 `ASID.invalid` fills nothing, as `resolveAsidRoot` resolves no root under it
 (WS-SX SX53.2 part 3). -/
 @[inline] def tlbFillOnCoreWords (st : SystemState) (c : CoreId) (asid : SeLe4n.ASID)
     (vaddr : SeLe4n.VAddr) : SystemState :=
   if asid = SeLe4n.ASID.invalid then st else
-  let w := st.asidPools.entryWord asid
+  let w := st.asidEntryWordAt asid
   if w = 0 then st else
     match st.getVSpaceRoot? (SeLe4n.ObjId.ofNat (w - 1)) with
     | none => st
@@ -2871,13 +2871,12 @@ ASID's root is read as its entry's word (`AsidPoolTable.entryWord`), so no
   by_cases hI : asid = SeLe4n.ASID.invalid
   · simp only [hI, if_true]
   simp only [hI, if_false]
-  rw [show st.asidLookup asid = SeLe4n.Model.asidEntryRoot? (st.asidPools.entryWord asid) from
-    AsidPoolTable.lookup_eq_entryWord _ _]
+  rw [SystemState.asidLookup_eq_entryWord]
   unfold SeLe4n.Model.asidEntryRoot?
-  by_cases hW : st.asidPools.entryWord asid = 0
+  by_cases hW : st.asidEntryWordAt asid = 0
   · simp only [hW, if_true]
   simp only [hW, if_false]
-  generalize SeLe4n.ObjId.ofNat (st.asidPools.entryWord asid - 1) = oid
+  generalize SeLe4n.ObjId.ofNat (st.asidEntryWordAt asid - 1) = oid
   cases hV : st.getVSpaceRoot? oid with
   | none => rfl
   | some root =>
@@ -3406,8 +3405,8 @@ theorem tlbInvalidateAsidBroadcast_eq_with (st : SystemState) (asid : SeLe4n.ASI
 /-- The broadcast moves none of the bookkeeping ghosts. -/
 theorem tlbInvalidateAsidBroadcast_ghostsKept (st : SystemState) (asid : SeLe4n.ASID) :
     SystemState.ghostsKept (tlbInvalidateAsidBroadcast st asid) st := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;> rw [tlbInvalidateAsidBroadcast_eq_with] <;>
-    first | rfl | exact Nat.le_refl _
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> rw [tlbInvalidateAsidBroadcast_eq_with] <;>
+    first | rfl | exact Nat.le_refl _ | (intro h; exact ⟨h, fun _ => rfl⟩)
 
 /-- An entry left on any core's view after the broadcast was there before, of
 another ASID. -/

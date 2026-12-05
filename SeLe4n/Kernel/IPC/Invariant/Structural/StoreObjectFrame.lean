@@ -354,7 +354,7 @@ theorem endpointSendDual_preserves_dualQueueSystemInvariant
   | some obj =>
     simp only [hObj] at hStep
     cases obj with
-    | tcb _ | cnode _ | vspaceRoot _ | notification _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ => simp at hStep
+    | tcb _ | cnode _ | vspaceRoot _ | notification _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ => simp at hStep
     | endpoint ep =>
       cases hHead : ep.receiveQ.head with
       | some rcvr =>
@@ -434,7 +434,7 @@ theorem endpointReceiveDual_preserves_dualQueueSystemInvariant
   | some obj =>
     simp only [hObj] at hStep
     cases obj with
-    | tcb _ | cnode _ | vspaceRoot _ | notification _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ => simp at hStep
+    | tcb _ | cnode _ | vspaceRoot _ | notification _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ => simp at hStep
     | endpoint ep =>
       cases hHead : ep.sendQ.head with
       | some sndr =>
@@ -808,7 +808,7 @@ theorem endpointCall_preserves_dualQueueSystemInvariant
   | some obj =>
     simp only [hObj] at hStep
     cases obj with
-    | tcb _ | cnode _ | vspaceRoot _ | notification _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ => simp at hStep
+    | tcb _ | cnode _ | vspaceRoot _ | notification _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ => simp at hStep
     | endpoint ep =>
       cases hHead : ep.receiveQ.head with
       | some r =>
@@ -1063,7 +1063,7 @@ theorem ensureRunnable_preserves_contextMatchesCurrent
     contextMatchesCurrent (ensureRunnable st tid) :=
   contextMatchesCurrent_of_objectsAgreeOffRunLinks (ensureRunnable_objectsAgreeOffRunLinks st tid)
     (ensureRunnable_scheduler_current st tid)
-    (congrArg (fun s => s.machine.regs) (ensureRunnable_onlyObjectsSchedulerDiffer st tid)) hInv
+    (congrArg (fun s => s.machine.regs) (ensureRunnable_onlyObjectsSchedulerDiffer st tid).eq) hInv
 
 /-- WS-H12c: `removeRunnable` preserves `contextMatchesCurrent`. -/
 theorem removeRunnable_preserves_contextMatchesCurrent
@@ -1076,7 +1076,7 @@ theorem removeRunnable_preserves_contextMatchesCurrent
   · exact contextMatchesCurrent_of_objectsAgreeOffRunLinks
       (removeRunnable_objectsAgreeOffRunLinks st tid)
       (by rw [removeRunnable_scheduler_current, if_neg hEq])
-      (congrArg (fun s => s.machine.regs) (removeRunnable_onlyObjectsSchedulerDiffer st tid)) hInv
+      (congrArg (fun s => s.machine.regs) (removeRunnable_onlyObjectsSchedulerDiffer st tid).eq) hInv
 
 -- ============================================================================
 -- WS-H12e: allPendingMessagesBounded preservation (frame lemmas)
@@ -1401,7 +1401,7 @@ theorem endpointQueuePopHead_preserves_pendingMessagesSatisfy
   cases hObj : st.objects[endpointId]? with
   | none => simp [hObj] at hStep
   | some obj => cases obj with
-    | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ => simp [hObj] at hStep
+    | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ => simp [hObj] at hStep
     | endpoint ep =>
       simp only [hObj] at hStep
       cases hHead : (if isReceiveQ then ep.receiveQ else ep.sendQ).head with
@@ -1475,7 +1475,7 @@ theorem endpointQueuePopHead_preserves_badgeWellFormed
   cases hObj : st.objects[endpointId]? with
   | none => simp [hObj] at hStep
   | some obj => cases obj with
-    | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ => simp [hObj] at hStep
+    | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ => simp [hObj] at hStep
     | endpoint ep =>
       simp only [hObj] at hStep
       cases hHead : (if isReceiveQ then ep.receiveQ else ep.sendQ).head with
@@ -1538,7 +1538,7 @@ theorem endpointQueueEnqueue_preserves_pendingMessagesSatisfy
   cases hObj : st.objects[endpointId]? with
   | none => simp [hObj] at hStep
   | some obj => cases obj with
-    | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ => simp [hObj] at hStep
+    | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ => simp [hObj] at hStep
     | endpoint ep =>
       simp only [hObj] at hStep
       cases hLookup : lookupTcb st tid with
@@ -1610,7 +1610,7 @@ theorem endpointQueueEnqueue_preserves_badgeWellFormed
   cases hObj : st.objects[endpointId]? with
   | none => simp [hObj] at hStep
   | some obj => cases obj with
-    | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ => simp [hObj] at hStep
+    | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ => simp [hObj] at hStep
     | endpoint ep =>
       simp only [hObj] at hStep
       cases hLookup : lookupTcb st tid with
@@ -1675,7 +1675,7 @@ theorem notificationSignal_preserves_allPendingMessagesBounded
   cases hObj : st.objects[notificationId]? with
   | none => simp [hObj] at hStep
   | some obj => cases obj with
-    | tcb _ | cnode _ | endpoint _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ => simp [hObj] at hStep
+    | tcb _ | cnode _ | endpoint _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ => simp [hObj] at hStep
     | notification ntfn =>
       simp only [hObj] at hStep
       -- WS-ZA ZA4.4: signal wakes the queue head.
@@ -1725,7 +1725,7 @@ theorem notificationWaitPark_preserves_allPendingMessagesBounded
   cases hObj : st.objects[notificationId]? with
   | none => simp [hObj] at hStep
   | some obj => cases obj with
-    | tcb _ | cnode _ | endpoint _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ => simp [hObj] at hStep
+    | tcb _ | cnode _ | endpoint _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ => simp [hObj] at hStep
     | notification ntfn =>
       simp only [hObj] at hStep
       cases hBadge : ntfn.pendingBadge with
@@ -1945,7 +1945,7 @@ theorem notificationSignal_preserves_dualQueueSystemInvariant
   cases hObj : st.objects[notificationId]? with
   | none => simp [hObj] at hStep
   | some obj => cases obj with
-    | tcb _ | cnode _ | endpoint _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ => simp [hObj] at hStep
+    | tcb _ | cnode _ | endpoint _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ => simp [hObj] at hStep
     | notification ntfn =>
       simp only [hObj] at hStep
       -- WS-ZA ZA4.4: signal wakes the queue head.
@@ -1989,7 +1989,7 @@ theorem notificationWaitPark_preserves_dualQueueSystemInvariant
   cases hObj : st.objects[notificationId]? with
   | none => simp [hObj] at hStep
   | some obj => cases obj with
-    | tcb _ | cnode _ | endpoint _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ => simp [hObj] at hStep
+    | tcb _ | cnode _ | endpoint _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ => simp [hObj] at hStep
     | notification ntfn =>
       simp only [hObj] at hStep
       cases hPending : ntfn.pendingBadge with
@@ -2298,7 +2298,7 @@ theorem endpointSendDual_preserves_allPendingMessagesBounded
   | some obj =>
     simp only [hObj] at hStep
     cases obj with
-    | tcb _ | cnode _ | vspaceRoot _ | notification _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ => simp at hStep
+    | tcb _ | cnode _ | vspaceRoot _ | notification _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ => simp at hStep
     | endpoint ep =>
       cases hHead : ep.receiveQ.head with
       | some rcvr =>
@@ -2362,7 +2362,7 @@ theorem endpointSendDual_preserves_badgeWellFormed
   | some obj =>
     simp only [hObj] at hStep
     cases obj with
-    | tcb _ | cnode _ | vspaceRoot _ | notification _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ => simp at hStep
+    | tcb _ | cnode _ | vspaceRoot _ | notification _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ => simp at hStep
     | endpoint ep =>
       cases hHead : ep.receiveQ.head with
       | some rcvr =>
@@ -2432,7 +2432,7 @@ theorem endpointReceiveDual_preserves_pendingMessagesSatisfy
   | some obj =>
     simp only [hObj] at hStep
     cases obj with
-    | tcb _ | cnode _ | vspaceRoot _ | notification _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ => simp at hStep
+    | tcb _ | cnode _ | vspaceRoot _ | notification _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ => simp at hStep
     | endpoint ep =>
       cases hHead : ep.sendQ.head with
       | some _ =>
@@ -2625,7 +2625,7 @@ theorem endpointReceiveDual_preserves_badgeWellFormed
   | some obj =>
     simp only [hObj] at hStep
     cases obj with
-    | tcb _ | cnode _ | vspaceRoot _ | notification _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ => simp at hStep
+    | tcb _ | cnode _ | vspaceRoot _ | notification _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ => simp at hStep
     | endpoint ep =>
       cases hHead : ep.sendQ.head with
       | some _ =>
@@ -2798,7 +2798,7 @@ theorem endpointCall_preserves_allPendingMessagesBounded
   | some obj =>
     simp only [hObj] at hStep
     cases obj with
-    | tcb _ | cnode _ | vspaceRoot _ | notification _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ => simp at hStep
+    | tcb _ | cnode _ | vspaceRoot _ | notification _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ => simp at hStep
     | endpoint ep =>
       cases hHead : ep.receiveQ.head with
       | some r =>
@@ -2906,7 +2906,7 @@ theorem endpointCall_preserves_badgeWellFormed
   | some obj =>
     simp only [hObj] at hStep
     cases obj with
-    | tcb _ | cnode _ | vspaceRoot _ | notification _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ => simp at hStep
+    | tcb _ | cnode _ | vspaceRoot _ | notification _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ => simp at hStep
     | endpoint ep =>
       cases hHead : ep.receiveQ.head with
       | some r =>

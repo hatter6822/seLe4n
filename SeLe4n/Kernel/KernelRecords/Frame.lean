@@ -23,7 +23,8 @@ objects they relate, and each reads a small view of the store:
   is fault-blocked or `.Inactive`) read every TCB's IPC state, thread state and
   whether it carries a fault;
 * the address-space records (`teardownWellFormed`: the object and ASID tables
-  well formed and the VSpace bundle) read the ASID table and the VSpace roots;
+  well formed and the VSpace bundle) read the ASID table, the ASID pool objects
+  and the VSpace roots;
 * the physical-address width the machine reports stays within the 52-bit bound
   the VSpace bundle's address check assumes
   (`SystemState.physicalAddressWidthWithinBound`), so a map checked against the
@@ -98,16 +99,18 @@ def _root_.SeLe4n.Model.Endpoint.recordView (e : Endpoint) : EndpointRecordView 
   (e.sendHeadCode, e.sendTailCode, e.recvHeadCode, e.recvTailCode)
 
 /-- What the carried records read of one object slot, by its kind. -/
-abbrev RecordView := TcbRecordView ⊕ RootView ⊕ NtfnRecordView ⊕ EndpointRecordView
+abbrev RecordView := TcbRecordView ⊕ RootView ⊕ NtfnRecordView ⊕ EndpointRecordView ⊕ AsidPool
 
 /-- What the carried records read of one object slot: a TCB's record view, a
-VSpace root's ASID, translations, epochs and table slots, a notification's record view or an
-endpoint's; nothing of any other object. -/
+VSpace root's ASID, translations, epochs and table slots, a notification's record view, an
+endpoint's, or an ASID pool object whole (WS-SX SX53.2 part 8: the lookup reads the pool's
+entries); nothing of any other object. -/
 def recordViewOf : Option KernelObject → Option RecordView
   | some (.tcb t) => some (.inl t.recordView)
   | some (.vspaceRoot r) => some (.inr (.inl (r.asid, r.mappings, r.mappingEpochs, r.tables)))
   | some (.notification n) => some (.inr (.inr (.inl n.recordView)))
-  | some (.endpoint e) => some (.inr (.inr (.inr e.recordView)))
+  | some (.endpoint e) => some (.inr (.inr (.inr (.inl e.recordView))))
+  | some (.asidPool p) => some (.inr (.inr (.inr (.inr p))))
   | _ => none
 
 @[simp] theorem recordViewOf_tcb (t : TCB) :
@@ -121,7 +124,28 @@ def recordViewOf : Option KernelObject → Option RecordView
     recordViewOf (some (.notification n)) = some (.inr (.inr (.inl n.recordView))) := rfl
 
 @[simp] theorem recordViewOf_endpoint (e : Endpoint) :
-    recordViewOf (some (.endpoint e)) = some (.inr (.inr (.inr e.recordView))) := rfl
+    recordViewOf (some (.endpoint e)) = some (.inr (.inr (.inr (.inl e.recordView)))) := rfl
+
+@[simp] theorem recordViewOf_asidPool (p : AsidPool) :
+    recordViewOf (some (.asidPool p)) = some (.inr (.inr (.inr (.inr p)))) := rfl
+
+/-- WS-SX SX53.2 part 8: **the pool object at a slot is read off its record
+view**, so a step that keeps every record view keeps every pool object. -/
+theorem asidPoolAt?_of_views {st st' : SystemState}
+    (hV : ∀ k : SeLe4n.ObjId, recordViewOf st'.objects[k]? = recordViewOf st.objects[k]?)
+    (oid : SeLe4n.ObjId) : st'.asidPoolAt? oid = st.asidPoolAt? oid := by
+  have h := hV oid
+  unfold SystemState.asidPoolAt?
+  revert h
+  cases st'.objects[oid]? with
+  | none =>
+    cases st.objects[oid]? with
+    | none => intro _; rfl
+    | some y => cases y <;> simp [recordViewOf]
+  | some x =>
+    cases st.objects[oid]? with
+    | none => cases x <;> simp [recordViewOf]
+    | some y => cases x <;> cases y <;> simp [recordViewOf]
 
 /-- The address-space half of a record view. -/
 def recordRootView? : RecordView → Option RootView
@@ -173,8 +197,8 @@ theorem root_tables_of_rootViews {a b : SystemState}
 view keeps the state well formed**: the VSpace bundle reads a root's ASID,
 translations and epochs only, so a step may rewrite a root's table slots or
 base, and it reads the pool table through `asidLookup` alone, so a step may put
-a pool, which binds nothing, in a free slot of the table (WS-SX SX53.2 part 6,
-`kernelRecordsSound_withAsidPoolMade`). -/
+a pool, which binds nothing, in a free slot of the table (WS-SX SX53.2 part 6;
+part 8, `RecordsStage.asidControlMakePool`). -/
 theorem teardownWellFormed_of_rootViews_lookup {st st' : SystemState}
     (hInv : st'.objects.invExt) (hA : st'.asidLookup = st.asidLookup)
     (hV : ∀ k : SeLe4n.ObjId, rootViewOf st'.objects[k]? = rootViewOf st.objects[k]?)
@@ -222,13 +246,16 @@ theorem teardownWellFormed_of_rootViews_lookup {st st' : SystemState}
     obtain ⟨x, hx, -, hm, he⟩ := B h
     rw [← hm, ← he]; exact c8 o x hx
 
-/-- **A step that keeps the ASID table and every root's address-space view keeps
-the state well formed** (`teardownWellFormed_of_rootViews_lookup`). -/
+/-- **A step that keeps the ASID table, every pool object and every root's
+address-space view keeps the state well formed**
+(`teardownWellFormed_of_rootViews_lookup`). -/
 theorem teardownWellFormed_of_rootViews {st st' : SystemState} (hInv : st'.objects.invExt)
     (hA : st'.asidPools = st.asidPools)
+    (hP : ∀ oid : SeLe4n.ObjId, st'.asidPoolAt? oid = st.asidPoolAt? oid)
     (hV : ∀ k : SeLe4n.ObjId, rootViewOf st'.objects[k]? = rootViewOf st.objects[k]?)
     (h : teardownWellFormed st) : teardownWellFormed st' :=
-  teardownWellFormed_of_rootViews_lookup hInv (SystemState.asidLookup_congr hA) hV h
+  teardownWellFormed_of_rootViews_lookup hInv
+    (SystemState.asidLookup_congr (SystemState.asidPoolView_congr hA hP)) hV h
 
 /-- The machine's physical-address width is within the 52-bit bound the VSpace
 bundle's address check assumes (`Architecture.physicalAddressBound`).  The started boot
@@ -271,7 +298,7 @@ theorem tcb_of_view {o : Option KernelObject} {v : TcbRecordView}
 /-- A slot whose view is no TCB's holds no reply view: it holds a root, a
 notification or an endpoint. -/
 theorem objReplyView_none_of_view {o : Option KernelObject}
-    {v : RootView ⊕ NtfnRecordView ⊕ EndpointRecordView}
+    {v : RootView ⊕ NtfnRecordView ⊕ EndpointRecordView ⊕ AsidPool}
     (h : recordViewOf o = some (.inr v)) : objReplyView o = none := by
   cases o with
   | none => cases h
@@ -377,6 +404,16 @@ theorem rootViews {st st' : SystemState} (F : RecordsFrame st st') (k : SeLe4n.O
     rootViewOf st'.objects[k]? = rootViewOf st.objects[k]? := by
   rw [rootViewOf_eq_bind, rootViewOf_eq_bind, F.views k]
 
+/-- The frame keeps every ASID pool object (its record view is the pool). -/
+theorem pools {st st' : SystemState} (F : RecordsFrame st st') (oid : SeLe4n.ObjId) :
+    st'.asidPoolAt? oid = st.asidPoolAt? oid :=
+  asidPoolAt?_of_views F.views oid
+
+/-- ...so it binds what it bound. -/
+theorem bindingsSub {st st' : SystemState} (F : RecordsFrame st st') :
+    SystemState.asidBindingsSub st st' :=
+  .of_pools_eq F.asid (SystemState.asidPoolView_congr F.asid F.pools)
+
 theorem faultRecordParked {st st' : SystemState} (F : RecordsFrame st st')
     (h : st.faultRecordParked) : st'.faultRecordParked := by
   intro t tcb' hT hF
@@ -389,7 +426,7 @@ theorem faultRecordParked {st st' : SystemState} (F : RecordsFrame st st')
 /-- **A step that keeps the records' reads keeps the records.** -/
 theorem preserves {st st' : SystemState} (F : RecordsFrame st st')
     (h : st.kernelRecordsSound) : st'.kernelRecordsSound :=
-  ⟨teardownWellFormed_of_rootViews F.invExt F.asid F.rootViews h.1,
+  ⟨teardownWellFormed_of_rootViews F.invExt F.asid F.pools F.rootViews h.1,
    SystemState.replyWaitersConsistent.of_views F.replyViews h.2.1,
    F.faultRecordParked h.2.2.1, h.2.2.2.of_eq F.width⟩
 
@@ -410,7 +447,8 @@ def recordCoreView : RecordView → RecordView
   | .inl v => .inl v.core
   | .inr (.inl r) => .inr (.inl r)
   | .inr (.inr (.inl _)) => .inr (.inr (.inl (0, 0, 0)))
-  | .inr (.inr (.inr _)) => .inr (.inr (.inr (0, 0, 0, 0)))
+  | .inr (.inr (.inr (.inl _))) => .inr (.inr (.inr (.inl (0, 0, 0, 0))))
+  | .inr (.inr (.inr (.inr p))) => .inr (.inr (.inr (.inr p)))
 
 /-- **What kernel records read of one slot**: its record view without the
 queues (the TCB's four links, the notification's bound thread and queue ends,
@@ -425,7 +463,28 @@ def recordCoreViewOf (o : Option KernelObject) : Option RecordView :=
     recordCoreViewOf (some (.notification n)) = some (.inr (.inr (.inl (0, 0, 0)))) := rfl
 
 @[simp] theorem recordCoreViewOf_endpoint (e : Endpoint) :
-    recordCoreViewOf (some (.endpoint e)) = some (.inr (.inr (.inr (0, 0, 0, 0)))) := rfl
+    recordCoreViewOf (some (.endpoint e)) = some (.inr (.inr (.inr (.inl (0, 0, 0, 0))))) := rfl
+
+@[simp] theorem recordCoreViewOf_asidPool (p : AsidPool) :
+    recordCoreViewOf (some (.asidPool p)) = some (.inr (.inr (.inr (.inr p)))) := rfl
+
+/-- WS-SX SX53.2 part 8: **the pool object at a slot is read off its core
+view**, so a step that keeps every core view keeps every pool object. -/
+theorem asidPoolAt?_of_coreViews {st st' : SystemState}
+    (hV : ∀ k : SeLe4n.ObjId, recordCoreViewOf st'.objects[k]? = recordCoreViewOf st.objects[k]?)
+    (oid : SeLe4n.ObjId) : st'.asidPoolAt? oid = st.asidPoolAt? oid := by
+  have h := hV oid
+  unfold SystemState.asidPoolAt?
+  revert h
+  cases st'.objects[oid]? with
+  | none =>
+    cases st.objects[oid]? with
+    | none => intro _; rfl
+    | some y => cases y <;> simp [recordCoreViewOf, recordViewOf, recordCoreView]
+  | some x =>
+    cases st.objects[oid]? with
+    | none => cases x <;> simp [recordCoreViewOf, recordViewOf, recordCoreView]
+    | some y => cases x <;> cases y <;> simp [recordCoreViewOf, recordViewOf, recordCoreView]
 
 theorem recordCoreViewOf_congr {a b : Option KernelObject} (h : recordViewOf a = recordViewOf b) :
     recordCoreViewOf a = recordCoreViewOf b := by
@@ -512,6 +571,16 @@ theorem rootViews {st st' : SystemState} (F : RecordsCoreFrame st st') (k : SeLe
     rootViewOf st'.objects[k]? = rootViewOf st.objects[k]? := by
   rw [rootViewOf_eq_core_bind, rootViewOf_eq_core_bind, F.views k]
 
+/-- The core frame keeps every ASID pool object. -/
+theorem pools {st st' : SystemState} (F : RecordsCoreFrame st st') (oid : SeLe4n.ObjId) :
+    st'.asidPoolAt? oid = st.asidPoolAt? oid :=
+  asidPoolAt?_of_coreViews F.views oid
+
+/-- ...so it binds what it bound. -/
+theorem bindingsSub {st st' : SystemState} (F : RecordsCoreFrame st st') :
+    SystemState.asidBindingsSub st st' :=
+  .of_pools_eq F.asid (SystemState.asidPoolView_congr F.asid F.pools)
+
 theorem faultRecordParked {st st' : SystemState} (F : RecordsCoreFrame st st')
     (h : st.faultRecordParked) : st'.faultRecordParked := by
   intro t tcb' hT hF
@@ -523,7 +592,7 @@ theorem faultRecordParked {st st' : SystemState} (F : RecordsCoreFrame st st')
 /-- **A step that keeps the kernel records' reads keeps the records.** -/
 theorem preserves {st st' : SystemState} (F : RecordsCoreFrame st st')
     (h : st.kernelRecordsSound) : st'.kernelRecordsSound :=
-  ⟨teardownWellFormed_of_rootViews F.invExt F.asid F.rootViews h.1,
+  ⟨teardownWellFormed_of_rootViews F.invExt F.asid F.pools F.rootViews h.1,
    SystemState.replyWaitersConsistent.of_views F.replyViews h.2.1,
    F.faultRecordParked h.2.2.1, h.2.2.2.of_eq F.width⟩
 
@@ -807,7 +876,7 @@ theorem erasure_taint (o o' : KernelObject) (h : o.eraseTaint = o'.eraseTaint) :
   cases o <;> cases o' <;>
     simp only [KernelObject.eraseTaint, KernelObject.withTaintWords, reduceCtorEq,
       KernelObject.tcb.injEq, KernelObject.vspaceRoot.injEq,
-      KernelObject.notification.injEq, KernelObject.endpoint.injEq] at h ⊢ <;>
+      KernelObject.notification.injEq, KernelObject.endpoint.injEq, KernelObject.asidPool.injEq] at h ⊢ <;>
     first | rfl | (subst h; rfl) | skip
   · rename_i t t'
     have := congrArg TCB.recordView h
@@ -821,7 +890,7 @@ theorem erasure_yield (o o' : KernelObject) (h : o.withoutYield = o'.withoutYiel
   cases o <;> cases o' <;>
     simp only [KernelObject.withoutYield, reduceCtorEq, KernelObject.tcb.injEq,
       KernelObject.vspaceRoot.injEq, KernelObject.notification.injEq,
-      KernelObject.endpoint.injEq] at h ⊢ <;>
+      KernelObject.endpoint.injEq, KernelObject.asidPool.injEq] at h ⊢ <;>
     first | rfl | (subst h; rfl) | skip
   rename_i t t'
   have := congrArg TCB.recordView h
@@ -832,7 +901,7 @@ theorem erasure_release (o o' : KernelObject) (h : o.withoutRelease = o'.without
   cases o <;> cases o' <;>
     simp only [KernelObject.withoutRelease, reduceCtorEq, KernelObject.tcb.injEq,
       KernelObject.vspaceRoot.injEq, KernelObject.notification.injEq,
-      KernelObject.endpoint.injEq] at h ⊢ <;>
+      KernelObject.endpoint.injEq, KernelObject.asidPool.injEq] at h ⊢ <;>
     first | rfl | (subst h; rfl)
 
 theorem of_agreeOffTaint {st st' : SystemState} (h : st.objectsAgreeOffTaint st')
@@ -867,7 +936,7 @@ theorem view_of_runLinks {a b : Option KernelObject}
     cases o <;> cases o' <;>
       simp only [KernelObject.withoutRunLinks, reduceCtorEq, KernelObject.tcb.injEq,
         KernelObject.vspaceRoot.injEq, KernelObject.notification.injEq,
-        KernelObject.endpoint.injEq] at hw ⊢ <;>
+        KernelObject.endpoint.injEq, KernelObject.asidPool.injEq] at hw ⊢ <;>
       first | rfl | (subst hw; rfl) | skip
     rename_i t t'
     simp only [objReplyView, Option.some.injEq] at hr
@@ -983,6 +1052,7 @@ queues carried by the arm's own theorem it is a `RecordsStage`
 structure RecordsStep (st st' : SystemState) : Prop where
   rootViews : ∀ k : SeLe4n.ObjId, rootViewOf st'.objects[k]? = rootViewOf st.objects[k]?
   asid : st'.asidPools = st.asidPools
+  pools : ∀ oid : SeLe4n.ObjId, st'.asidPoolAt? oid = st.asidPoolAt? oid
   invExt : st'.objects.invExt
   faults : FaultsStayParked st st'
   width : st'.machine.physicalAddressWidth = st.machine.physicalAddressWidth
@@ -990,15 +1060,16 @@ structure RecordsStep (st st' : SystemState) : Prop where
 namespace RecordsStep
 
 theorem refl {st : SystemState} (hInv : st.objects.invExt) : RecordsStep st st :=
-  ⟨fun _ => rfl, rfl, hInv, FaultsStayParked.refl st, rfl⟩
+  ⟨fun _ => rfl, rfl, fun _ => rfl, hInv, FaultsStayParked.refl st, rfl⟩
 
 theorem trans {a b c : SystemState} (h₁ : RecordsStep a b) (h₂ : RecordsStep b c) :
     RecordsStep a c :=
-  ⟨fun k => (h₂.rootViews k).trans (h₁.rootViews k), h₂.asid.trans h₁.asid, h₂.invExt,
+  ⟨fun k => (h₂.rootViews k).trans (h₁.rootViews k), h₂.asid.trans h₁.asid,
+    fun k => (h₂.pools k).trans (h₁.pools k), h₂.invExt,
     h₁.faults.trans h₂.faults, h₂.width.trans h₁.width⟩
 
 theorem of_coreFrame {st st' : SystemState} (F : RecordsCoreFrame st st') : RecordsStep st st' :=
-  ⟨F.rootViews, F.asid, F.invExt, FaultsStayParked.of_coreFrame F, F.width⟩
+  ⟨F.rootViews, F.asid, F.pools, F.invExt, FaultsStayParked.of_coreFrame F, F.width⟩
 
 theorem of_frame {st st' : SystemState} (F : RecordsFrame st st') : RecordsStep st st' :=
   of_coreFrame F.core
@@ -1021,7 +1092,7 @@ theorem rootViews_of_mappingFactsKept {st st' : SystemState} (h : st.mappingFact
 theorem preserves {st st' : SystemState} (S : RecordsStep st st')
     (hRW : st.replyWaitersConsistent → st'.replyWaitersConsistent)
     (h : st.kernelRecordsSound) : st'.kernelRecordsSound :=
-  ⟨teardownWellFormed_of_rootViews S.invExt S.asid S.rootViews h.1, hRW h.2.1,
+  ⟨teardownWellFormed_of_rootViews S.invExt S.asid S.pools S.rootViews h.1, hRW h.2.1,
    S.faults.preserves h.2.2.1, h.2.2.2.of_eq S.width⟩
 
 end RecordsStep

@@ -284,16 +284,18 @@ for driver in drivers:
         # bytes), and the thread lost its origin code and its prebuilt
         # `some tid` cell (two boxed fields, the 536-byte record cell, was 552,
         # and one 16-byte cell fewer: 24 cells, 2336 bytes).
-        # WS-SX SX53.2 part 6: a MakePool's carve is the pool's binding array
-        # (`AsidPoolTable.freshPool`, the 8192-byte cell) and the five cells
-        # of its capability's slot and its derivation node; it makes no object
-        # record and no child record: 6 cells, 8352 bytes.
+        # WS-SX SX53.2 part 8: a MakePool's carve is the pool object's own
+        # cells, as a retype's: its record (16) and the pool record (24), its
+        # binding array (`AsidPoolTable.freshPool`, the 8192-byte cell), its
+        # entry in the object table (16 + 32) and its child record in the
+        # untyped (24 + 32): 7 cells, 8336 bytes.  The capability is written
+        # over the slot's own record, so it makes none.
         carve_cells = {
             "endpoint/0": (6, 248), "notification/0": (6, 248), "reply/0": (10, 256),
             "tcb/0": (24, 2336), "sched-context/7": (8, 432), "cnode/2": (23, 1136),
             "frame/0": (6, 152), "page-table/0": (8, 232), "vspace-root/0": (99, 3520),
             "untyped/12": (7, 184), "untyped/13": (7, 184),
-            "asid-pool/0": (6, 8352),
+            "asid-pool/0": (7, 8336),
         }
         # The scenario set is pinned: a round trip renamed or dropped from
         # the exerciser (smp_exercisers.rs) must change this set too, so the
@@ -356,6 +358,9 @@ for driver in drivers:
             # deleted; the ASID-control capability's delete beside the pools'.
             "asid-control-make-pool", "asid-control-make-pool-revoke-first",
             "made-asid-pool-delete", "untyped-retype-two-page-untyped",
+            # WS-SX SX53.2 part 8: the pool made from a one-page untyped
+            # carved from the untyped the pools are made from, deleted after.
+            "untyped-retype-pool-untyped", "pool-untyped-delete",
             "asid-control-make-pool-two-page-untyped", "two-page-untyped-delete",
             "asid-control-make-pool-short",
             "delete-asid-control-capability",
