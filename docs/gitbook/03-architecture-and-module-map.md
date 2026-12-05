@@ -69,8 +69,7 @@ inventory was written:
   cancellation, and the `ipcInvariantFull_perCore` bundle.
 - `SeLe4n/Kernel/Architecture/` SMP additions — `TlbShootdown*.lean`
   (SM7 protocol, Theorem 3.3.1), `PerCoreTlbModel.lean`,
-  `PerCoreCacheModel.lean`, `TlbiForSharing.lean`, `AsidManager.lean`
-  (production since SM7), `SyscallReturn.lean` (WS-RA return frame),
+  `PerCoreCacheModel.lean`, `TlbiForSharing.lean`, `SyscallReturn.lean` (WS-RA return frame),
   `IpcBufferRead.lean`.
 - `SeLe4n/Kernel/InformationFlow/` SMP additions — `*PerCore.lean`
   (SM8 observable state, non-interference, declassification, covert

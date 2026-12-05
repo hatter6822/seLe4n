@@ -1,3 +1,78 @@
+## v0.37.111 — ASID pools, part 7: stale roots (WS-SX SX53.2)
+
+The seventh part of SX53.2. seL4's `deleteASIDPool` clears a pool's table slot
+and writes no root, so a root can keep an ASID that the table no longer names.
+After the pool is made again and the ASID is assigned again, that ASID names a
+different root. This part builds the model that state needs. It does not wire
+in any pool delete. By the owner's ruling (2026-12-05) the rest of SX53.2 is
+split up, so that no pool delete goes live before pool-capability finality is
+right:
+
+- part 8 (v0.37.112) makes pools objects, as in seL4;
+- part 9 (v0.37.113) wires `deleteASIDPool` into every finalising delete path,
+  with finality read through `namedObject`;
+- part 10 (v0.37.114) re-pins the fixtures and pins.
+
+The plan row is renumbered to match.
+
+- **The ASID manager is retired.** `AsidManager.AsidPool` was a bump
+  allocator that no kernel path reached. It is removed, together with
+  `asidAllocateWithShootdown` and its theorems, the `asid_pool_suite`
+  executable, their census rows, their pins, and the SMP suite's checks of
+  them. The boot root checks now bound an ASID by
+  `asidPoolCount * asidPoolSize`. WS-AP is closed into SX53.2.
+- **A root's ASID is used only while the table binds it back.** seL4 makes
+  this check in `findVSpaceForASID`. Every path that acts through a root's
+  ASID now makes it too:
+  - The page-table map refuses an ASID that resolves to no root with
+    `.asidNotBound`. It refuses an ASID that names another root with
+    `invalidCapability 1` (`rootAsidLive`).
+  - The table unmap and the finalising detach post their ASID invalidation
+    only for a bound root.
+  - A thread on a stale root runs in the global address space.
+  - A root's final delete releases its ASID, with the unbind and the ASID
+    round, only when the entry names that root. This is seL4's `deleteASID`
+    check, `releasedAsid`.
+- **The ASID invariants hold over bound roots.**
+  - `ghostsKept` now carries the ASID pool table. The one binding relation,
+    `SystemState.asidBindingsSub`, is derived from it, and the queue-labels
+    copy, `AsidBindingsSub`, is retired.
+  - Boot no longer reasons about completeness.
+- **Stale roots are unusable, proved.**
+  `proofLayerInvariantBundle.staleRootUnusable` states that a root its ASID
+  does not name:
+  - is installed for no thread (`threadTranslationOperands_staleRoot`);
+  - is restored on no core (`restoreTargetOnCore_staleRoot`);
+  - has no TLB entry, tagged with its ASID, that reads its mappings. Every
+    such entry agrees with the root the ASID names now, or is covered by a
+    pending shootdown (`tlbInvalidationConsistent_perCore.staleRoot`). This
+    part is derived from the per-core TLB invariant, not stated again.
+
+**D76: theorems restated by this part.** For every row, seL4's reason is the
+same: `deleteASIDPool` leaves stale roots holding their ASIDs, and
+`findVSpaceForASID` never reaches them.
+
+| Theorem | Old statement | New statement | seL4 reason |
+|---|---|---|---|
+| `asidBindingsConsistent` | Four conjuncts, including completeness: a root with a valid ASID is named by it | Three conjuncts: soundness, ASID 0 unbound, and an unassigned root empty | The pool delete clears the slot and writes no root |
+| `vspaceAsidRootsUnique` | Two roots with one valid ASID are one root | Two roots, each bound by its ASID, with one ASID, are one root; this holds of every state (`_holds`) | After MakePool and Assign, a stale root and the new root share an ASID |
+| `vspaceCrossAsidIsolation` | Distinct roots with valid ASIDs hold distinct ASIDs | Distinct bound roots hold distinct ASIDs; this holds of every state (`_holds`) | Same |
+| `liveMappingsWitnessed`, `slotWitnessesNoMapping` | Every root | Every bound root | A stale root's mappings are unreachable |
+| `frameAdmits`, `writable_executable_distinctFrames`, `pageWxExclusive` | Any root | A root its ASID binds | Same |
+| `resolveAsidRoot_of_root` | Premise: the ASID is valid | Premise: the table names the root | Same |
+| `vspaceRootsShrink` | Six components | Six components, plus the bindings kept | The binding is part of what a shrink keeps |
+| `retiredRootPoolHidden` | A root with a valid ASID | A root its ASID binds | The retire releases only a bound ASID (`deleteASID`) |
+| `liveMappingsRecorded_of_epochlessRootStore` | No binding premise | Bindings to other roots kept | The assign binds one ASID |
+| `pageTableUnmap_ok_recordsDead` | Any root | A root its ASID binds | A stale root's record resolves through the ASID's new owner (`checkMappingPPtr`) |
+| `pageTableUnmap_ok_resolveAsidRoot_ne`, `retireFinalObject_asidPools_cases`, `retireCarvedObject_resolveAsidRoot_ne`, `retireCarved_clearRetiredChildren`, `threadTranslationOperands_cases` | Conclusions read `root.asid` | Conclusions read the binding check | The paths now gate on the binding |
+| `teardownWellFormed_assignRoot` | Premise: the ASID was fresh | No freshness premise | A stale root may already hold the ASID |
+| boot completeness (`bootFromPlatformChecked_ok_vspaceAsidRootsUnique` and others) | Proved at boot | Retired | Uniqueness holds of every state |
+
+`asidBindingsConsistent.rootsUnique` and `releasedAsid_of_complete` are
+retired, because nothing reads them. `vspaceAsidRootsUnique` and
+`vspaceCrossAsidIsolation` stay conjuncts of the bundle, so the bundle keeps
+its shape.
+
 ## v0.37.110 — ASID pools, part 6: seL4_ARM_ASIDControl_MakePool (WS-SX SX53.2)
 
 The sixth of SX53.2's eight parts: seL4's `ARM_ASIDControl_MakePool`, the one
