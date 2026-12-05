@@ -602,6 +602,22 @@ theorem storeObject_pageTable_tlbFrame {st st1 : SystemState} {tableId : SeLe4n.
     · subst hk; rw [storeObject_objects_eq _ _ _ _ hObjInv hS, hTo]
     · rw [storeObject_objects_ne _ _ _ _ _ hk hObjInv hS]
 
+/-- **The unmap writes no ASID pool slot.** -/
+theorem pageTableUnmap_ok_asidPools {tableId : SeLe4n.ObjId} {st st' : SystemState}
+    {table : PageTableObject} {inst : PageTableInstall} {root : VSpaceRoot}
+    (hT : st.getPageTable? tableId = some table)
+    (hI : table.installedIn = some inst) (hR : st.getVSpaceRoot? inst.root = some root)
+    (hLive : root.tables.contains (inst.slotFor tableId) = true)
+    (h : pageTableUnmap tableId st = .ok ((), st')) : st'.asidPools = st.asidPools := by
+  simp only [pageTableUnmap, hT, hI, hR, hLive, ↓reduceIte] at h
+  cases hS1 : storeObject tableId (.pageTable table.uninstalled) st with
+  | error e => rw [hS1] at h; cases h
+  | ok p =>
+    obtain ⟨⟨⟩, st1⟩ := p
+    rw [hS1] at h
+    dsimp only at h
+    rw [storeObject_asidPools h, performDetachWrites_asidPools, storeObject_asidPools hS1]
+
 /-- **WS-SX SX42.1: an unmap leaves every other ASID's resolution as it was.**
 The root the table was installed in keeps its ASID and its slot in the ASID
 table, the table stays a table, and nothing else is written. -/
@@ -618,22 +634,7 @@ theorem pageTableUnmap_ok_resolveAsidRoot_ne {tableId : SeLe4n.ObjId} {st st' : 
   have hRo := (SystemState.getVSpaceRoot?_eq_some_iff _ _ _).1 hR
   have hNe : tableId ≠ inst.root := by intro hEq; rw [hEq, hRo] at hTo; cases hTo
   have hA : st'.asidLookup a = st.asidLookup a := by
-    simp only [pageTableUnmap, hT, hI, hR, hLive, ↓reduceIte] at h
-    cases hS1 : storeObject tableId (.pageTable table.uninstalled) st with
-    | error e => rw [hS1] at h; cases h
-    | ok p =>
-      obtain ⟨⟨⟩, st1⟩ := p
-      rw [hS1] at h
-      have hA1 : st1.asidPools = st.asidPools := by
-        exact storeObject_asidPools hS1
-      have hR1 : st1.objects[inst.root]? = some (.vspaceRoot root) := by
-        rw [storeObject_objects_ne _ _ _ _ _ (Ne.symm hNe) hObjInv hS1]; exact hRo
-      have hA2 : (performDetachWrites st1 root inst tableId).asidPools = st.asidPools := by
-        rw [performDetachWrites_asidPools, hA1]
-      dsimp only at h
-      rw [storeObject_asidLookup h]
-      unfold SystemState.asidLookup
-      rw [hA2]
+    rw [SystemState.asidLookup_congr (pageTableUnmap_ok_asidPools hT hI hR hLive h)]
   unfold resolveAsidRoot SystemState.getVSpaceRoot?
   rw [hA]
   cases hL : st.asidLookup a with

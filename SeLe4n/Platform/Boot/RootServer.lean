@@ -1109,7 +1109,8 @@ theorem installRootServer_liveMappingsRecorded {config : PlatformConfig} {ist : 
         · rename_i h6; subst h6; rw [hT] at hf; cases hf
         · exact hf), rfl, FrameObject.modeLe_refl _⟩)
   refine ⟨?_, ?_⟩
-  · intro rid root v p perms ep hR hM hE
+  · intro rid root v p perms ep hR hA hM hE
+    rw [SystemState.asidLookup_congr (installRootServer_asidPools config ist)] at hA
     rw [hO] at hR; unfold rootServerObjects at hR
     split at hR
     · rename_i h0; cases hR
@@ -1137,12 +1138,12 @@ theorem installRootServer_liveMappingsRecorded {config : PlatformConfig} {ist : 
       · rw [RHTable.get_after_insert_ne _ _ _ _ (fun h => hv (eq_of_beq h)) hvs] at hM
         rw [RHTable.get_after_insert_ne _ _ _ _ (fun h => hv (eq_of_beq h))
           ((hShape _ _ hV).1.2.2.2.2.1 vs rfl).2.2.2.1] at hE
-        exact hKept _ _ _ _ _ (hMaps.1 _ vs v p perms ep hV hM hE)
+        exact hKept _ _ _ _ _ (hMaps.1 _ vs v p perms ep hV hA hM hE)
     split at hR
     · rename_i h5; cases hR
     split at hR
     · rename_i h6; cases hR
-    · exact hKept _ _ _ _ _ (hMaps.1 rid root v p perms ep hR hM hE)
+    · exact hKept _ _ _ _ _ (hMaps.1 rid root v p perms ep hR hA hM hE)
   · intro tid t' s cap hT' hc
     rcases rootServerObjects_cases r t cn vs (fun k => ist.state.objects[k]?) tid with
       e | ⟨i, hi, e⟩ | e | e | e
@@ -1171,7 +1172,7 @@ theorem installRootServer_bootStartShape (config : PlatformConfig) (ist : Interm
     (h : bootStartShape ist) : bootStartShape (installRootServer config ist) := by
   rcases installRootServer_installed config ist with e | ⟨r, t, cn, vs, hr, hT, hC, hV, hI, hO⟩
   · rw [e]; exact h
-  obtain ⟨hShape, hFields, ⟨⟨hAsid, hRoot, -, hUnnamed⟩, hUnique⟩, hUnt,
+  obtain ⟨hShape, hFields, ⟨hAsid, -, hUnnamed⟩, hUnt,
     ⟨rq, re, rp, hSch⟩, hRun, ⟨hNodup, hQ⟩, hBind, hMaps⟩ := h
   obtain ⟨-, hS, -, -, -, -, -, -, hAl, hP, hCan, hNamed⟩ := rootServerInstallable_spec hI
   obtain ⟨-, hCT, hVT, hVC⟩ := rootServer_ids_ne hT hC hV hI
@@ -1182,9 +1183,7 @@ theorem installRootServer_bootStartShape (config : PlatformConfig) (ist : Interm
   have hsch := installRootServer_scheduler config ist
   have hvs := ist.hPerObjectMappings _ vs hV
   refine ⟨fun oid obj hObj => ?_, installRootServer_bootQuiescentFields config ist hFields,
-    ⟨⟨fun asid oid hA => ?_, fun oid root hR => ?_,
-      SystemState.asidLookup_invalid _, fun oid root hR => ?_⟩,
-     vspaceAsidRootsUnique_of_asid_back hUnique fun oid root hR => ?_⟩,
+    ⟨fun asid oid hA => ?_, SystemState.asidLookup_invalid _, fun oid root hR => ?_⟩,
     untypedRegionsDisjoint_of_untyped_subset hUnt fun oid ut hU => ?_,
     ⟨rq, re, rp, hsch.trans hSch⟩,
     SystemState.runQueueRefined_of_frame (fun c tid => ?_)
@@ -1202,24 +1201,6 @@ theorem installRootServer_bootStartShape (config : PlatformConfig) (ist : Interm
       rw [hO, e, rootServerObjects_vspace hT hC hV hI]; exact ⟨_, rfl, ha⟩
     · rw [e, hC] at hr'; cases hr'
     · rw [e, hT] at hr'; cases hr'
-  · -- every root is registered under its ASID
-    rw [SystemState.asidLookup_congr (installRootServer_asidPools config ist)]
-    rw [hO] at hR; unfold rootServerObjects at hR
-    split at hR
-    · rename_i h0; cases hR
-    split at hR
-    · rename_i h1; cases hR
-    split at hR
-    · rename_i h2; cases hR
-    split at hR
-    · rename_i h3; cases hR
-    split at hR
-    · rename_i h4; cases hR; subst h4; exact hRoot _ vs hV
-    split at hR
-    · rename_i h5; cases hR
-    split at hR
-    · rename_i h6; cases hR
-    · exact hRoot oid root hR
   · -- WS-SX SX53.2 part 3: every unnamed root was one — the stage's address
     -- space is named (`rootServerInstallable`), so it is none of them
     intro hZ
@@ -1239,23 +1220,6 @@ theorem installRootServer_bootStartShape (config : PlatformConfig) (ist : Interm
     split at hR
     · rename_i h6; cases hR
     · exact hUnnamed oid root hR hZ
-  · -- every root stands where a root of its ASID stood
-    rw [hO] at hR; unfold rootServerObjects at hR
-    split at hR
-    · rename_i h0; cases hR
-    split at hR
-    · rename_i h1; cases hR
-    split at hR
-    · rename_i h2; cases hR
-    split at hR
-    · rename_i h3; cases hR
-    split at hR
-    · rename_i h4; cases hR; subst h4; exact ⟨vs, hV, rfl⟩
-    split at hR
-    · rename_i h5; cases hR
-    split at hR
-    · rename_i h6; cases hR
-    · exact ⟨root, hR, rfl⟩
   · -- every untyped was one
     rw [hO] at hU; unfold rootServerObjects at hU
     repeat' split at hU
@@ -1584,6 +1548,8 @@ theorem createObject_objects_ne_none (ist : IntermediateState) (id : SeLe4n.ObjI
     (recordBootPhysicalWrites ist ws).state.objectIndex = ist.state.objectIndex := rfl
 @[simp] theorem recordBootPhysicalWrites_idPools (ist : IntermediateState) (ws : List PhysicalWrite) :
     (recordBootPhysicalWrites ist ws).state.idPools = ist.state.idPools := rfl
+@[simp] theorem recordBootPhysicalWrites_asidPools (ist : IntermediateState) (ws : List PhysicalWrite) :
+    (recordBootPhysicalWrites ist ws).state.asidPools = ist.state.asidPools := rfl
 
 /-- **The installs add one index entry per id absent before them.** -/
 theorem createEntries_objectIndex_length_le (objs : List ObjectEntry) (ist : IntermediateState) :
@@ -1673,7 +1639,7 @@ theorem proofLayerInvariantBundle_drainBootPhysicalWrites (ist : IntermediateSta
          crossSubsystemInvariant_clearPhysicalWrites bCross,
          bTlb, bSchedExt, (notificationWaiterConsistent_of_objects_eq (st := ist.state) rfl bNtfn),
          bPending, bPerCoreTlb, bIcache, bAck, bAudit, bRun, bMap, bRel, bRefill, bYield,
-         bBook.of_objects_ghosts rfl ⟨rfl, rfl, rfl, Nat.le_refl _, rfl⟩, bNtfnLinks⟩
+         bBook.of_objects_ghosts rfl ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl⟩, bNtfnLinks⟩
 
 /-- An object the stage neither adds nor rewrites — no thread, CNode or
     address space — is where it was. -/

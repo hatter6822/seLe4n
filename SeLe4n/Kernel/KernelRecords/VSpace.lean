@@ -46,14 +46,15 @@ theorem teardownWellFormed_storeRoot {st st' : SystemState} {rid : SeLe4n.ObjId}
     r r' hT.2 hT.1 hObj hAsid hSub hWF hGains hS
   exact ⟨storeObject_preserves_objects_invExt st st' _ _ hT.1 hS, hB⟩
 
-/-- **An unnamed address space given an ASID the table does not hold keeps the
-state well formed**: the root keeps its translations and epochs, and the table
-gains the one entry naming it. -/
+/-- **An unnamed address space given an ASID keeps the state well formed**: the
+root keeps its translations and epochs, and the table gains the one entry naming
+it.  A stale root may already carry the ASID (its pool deleted, seL4's
+`deleteASIDPool`); the table names only the new root, so the bound-root
+invariants are untouched. -/
 theorem teardownWellFormed_assignRoot {st st₁ st' : SystemState} {k : SeLe4n.ObjId}
     {r : VSpaceRoot} {a : SeLe4n.ASID} (hT : teardownWellFormed st)
     (hObj : st.objects[k]? = some (.vspaceRoot r)) (hUnnamed : r.asid = SeLe4n.ASID.invalid)
-    (hValid : a ≠ SeLe4n.ASID.invalid) (hFresh : st.asidLookup a = none)
-    (hO1 : st₁.objects = st.objects)
+    (hValid : a ≠ SeLe4n.ASID.invalid) (hO1 : st₁.objects = st.objects)
     (hS : storeObject k (.vspaceRoot { r with asid := a }) st₁ = .ok ((), st'))
     (hLkSelf : st'.asidLookup a = some k)
     (hLkNe : ∀ b : SeLe4n.ASID, b ≠ a → st'.asidLookup b = st.asidLookup b) :
@@ -64,10 +65,6 @@ theorem teardownWellFormed_assignRoot {st st₁ st' : SystemState} {k : SeLe4n.O
     storeObject_objects_eq st₁ st' _ _ hI1 hS
   have hNe : ∀ oid, oid ≠ k → st'.objects[oid]? = st.objects[oid]? :=
     fun oid h => (storeObject_objects_ne st₁ st' k oid _ h hI1 hS).trans (by rw [hO1])
-  have hOld : ∀ (oid : SeLe4n.ObjId) (q : VSpaceRoot),
-      st.objects[oid]? = some (.vspaceRoot q) → q.asid ≠ a := fun oid q hq he => by
-    have := hB.2.2.1.2.1 oid q hq (by rw [he]; exact hValid)
-    rw [he, hFresh] at this; cases this
   have hBack : ∀ (oid : SeLe4n.ObjId) (q : VSpaceRoot), st'.objects[oid]? = some (.vspaceRoot q) →
       (oid = k ∧ q = { r with asid := a }) ∨ (oid ≠ k ∧ st.objects[oid]? = some (.vspaceRoot q)) :=
     fun oid q h => by
@@ -86,15 +83,10 @@ theorem teardownWellFormed_assignRoot {st st₁ st' : SystemState} {k : SeLe4n.O
     Architecture.wxExclusiveInvariant Architecture.boundedAddressTranslation
     Architecture.vspaceCrossAsidIsolation Architecture.canonicalAddressInvariant
     Architecture.vspaceMappingsWellFormed at hB ⊢
-  obtain ⟨c1, -, ⟨c3a, c3b, c3c, c3d⟩, c4, c5, c6, c7, c8⟩ := hB
-  refine ⟨?_, fun o q _ => VSpaceRoot.noVirtualOverlap_trivial q, ⟨?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_⟩
-  · intro o1 o2 r1 r2 h1 h2 hv he
-    rcases hBack o1 r1 h1 with ⟨rfl, rfl⟩ | ⟨-, h1'⟩ <;>
-      rcases hBack o2 r2 h2 with ⟨rfl, rfl⟩ | ⟨-, h2'⟩
-    · rfl
-    · exact absurd he.symm (hOld _ _ h2')
-    · exact absurd he (hOld _ _ h1')
-    · exact c1 o1 o2 r1 r2 h1' h2' hv he
+  obtain ⟨-, -, ⟨c3a, -, c3c⟩, c4, c5, -, c7, c8⟩ := hB
+  refine ⟨Architecture.vspaceAsidRootsUnique_holds _,
+    fun o q _ => VSpaceRoot.noVirtualOverlap_trivial q, ⟨?_, SystemState.asidLookup_invalid _, ?_⟩,
+    ?_, ?_, Architecture.vspaceCrossAsidIsolation_holds _, ?_, ?_⟩
   · intro b o hL
     by_cases hb : b = a
     · subst hb; rw [hLkSelf] at hL; cases hL; exact ⟨_, hEq, rfl⟩
@@ -102,30 +94,18 @@ theorem teardownWellFormed_assignRoot {st st₁ st' : SystemState} {k : SeLe4n.O
       obtain ⟨q, hq, hqa⟩ := c3a b o hL
       have hok : o ≠ k := fun e => by
         rw [e, hObj] at hq; cases hq
-        rw [← hqa, hUnnamed, c3c] at hL; cases hL
+        rw [← hqa, hUnnamed, SystemState.asidLookup_invalid] at hL; cases hL
       exact ⟨q, (hNe o hok).trans hq, hqa⟩
   · intro o q h hv
     rcases hBack o q h with ⟨rfl, rfl⟩ | ⟨-, h0⟩
-    · exact hLkSelf
-    · rw [hLkNe _ (hOld _ _ h0)]; exact c3b o q h0 hv
-  · exact SystemState.asidLookup_invalid _
-  · intro o q h hv
-    rcases hBack o q h with ⟨rfl, rfl⟩ | ⟨-, h0⟩
     · exact absurd hv hValid
-    · exact c3d o q h0 hv
+    · exact c3c o q h0 hv
   · intro o q v p pm h hm
     obtain ⟨q0, h0, hm0, -⟩ := hMapBack o q h
     exact c4 o q0 v p pm h0 (hm0 ▸ hm)
   · intro o q v p pm h hm
     obtain ⟨q0, h0, hm0, -⟩ := hMapBack o q h
     exact c5 o q0 v p pm h0 (hm0 ▸ hm)
-  · intro o1 o2 r1 r2 h1 h2 hv hne
-    rcases hBack o1 r1 h1 with ⟨rfl, rfl⟩ | ⟨-, h1'⟩ <;>
-      rcases hBack o2 r2 h2 with ⟨rfl, rfl⟩ | ⟨-, h2'⟩
-    · exact absurd rfl hne
-    · exact fun he => hOld _ _ h2' he.symm
-    · exact hOld _ _ h1'
-    · exact c6 o1 o2 r1 r2 h1' h2' hv hne
   · intro o q v p pm h hm
     obtain ⟨q0, h0, hm0, -⟩ := hMapBack o q h
     exact c7 o q0 v p pm h0 (hm0 ▸ hm)
@@ -220,7 +200,7 @@ theorem asidPoolAssign {slot : Nat} {rootId : SeLe4n.ObjId} {st st' : SystemStat
     (h : Architecture.asidPoolAssign slot rootId st = .ok ((), st')) : RecordsStage st st' := by
   obtain ⟨root, a, hC, hS⟩ := Architecture.asidPoolAssign_ok h
   obtain ⟨hObj, hUn, -, hFree⟩ := Architecture.asidPoolAssignChecks_ok hC
-  obtain ⟨hValid, hFresh, -⟩ := Architecture.asidPoolFreeAsid?_spec hFree
+  obtain ⟨hValid, -, -⟩ := Architecture.asidPoolFreeAsid?_spec hFree
   have hL := Architecture.asidPoolAssign_asidLookup hC hS
   intro hK
   have hI := KernelRecords.objects_invExt hK
@@ -233,7 +213,7 @@ theorem asidPoolAssign {slot : Nat} {rootId : SeLe4n.ObjId} {st st' : SystemStat
       · exact Or.inl
           (storeObject_objects_ne (Architecture.withAsidBound st a rootId) st' rootId oid _ hk hI hS))
     (fun h => teardownWellFormed_assignRoot (st₁ := Architecture.withAsidBound st a rootId)
-      h.1 hObj hUn hValid hFresh rfl hS hL.1 hL.2)
+      h.1 hObj hUn hValid rfl hS hL.1 hL.2)
     (by rw [storeObject_machine_eq _ st' _ _ hS]; rfl) hK
 
 /-- WS-SX SX53.2 part 6: **a pool put in a free slot of the table keeps the

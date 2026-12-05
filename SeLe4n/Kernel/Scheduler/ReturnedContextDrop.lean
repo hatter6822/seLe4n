@@ -193,6 +193,11 @@ theorem descheduleReturnedHolder_preserves_objects_invExt (keepCurrent : Bool) (
     (descheduleReturnedHolder keepCurrent c st holder).idPools = st.idPools :=
   descheduleReturnedHolder_congr_field (·.idPools) keepCurrent c st holder
     (descheduleAtPlacement_idPools st holder)
+@[simp] theorem descheduleReturnedHolder_asidPools (keepCurrent : Bool) (c : CoreId)
+    (st : SystemState) (holder : SeLe4n.ThreadId) :
+    (descheduleReturnedHolder keepCurrent c st holder).asidPools = st.asidPools :=
+  descheduleReturnedHolder_congr_field (·.asidPools) keepCurrent c st holder
+    (descheduleAtPlacement_asidPools st holder)
 @[simp] theorem descheduleReturnedHolder_machine_eq (keepCurrent : Bool) (c : CoreId)
     (st : SystemState) (holder : SeLe4n.ThreadId) :
     (descheduleReturnedHolder keepCurrent c st holder).machine = st.machine :=

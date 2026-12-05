@@ -149,7 +149,7 @@ theorem asidControlMakePool_mappingStage {parent : CSpaceAddr}
     {rootCap? : Option Capability} {index : SeLe4n.CPtr} {depth : Nat} {st st' : SystemState}
     (h : Architecture.asidControlMakePool parent rootCap? index depth st = .ok ((), st')) :
     MappingStage st st' := by
-  obtain ⟨-, -, -, dst, k, st1, -, -, -, -, -, -, -, -, -, -, -, hI, rfl⟩ :=
+  obtain ⟨-, -, -, dst, k, st1, -, -, -, -, -, -, -, -, -, -, hFree, hI, rfl⟩ :=
     Architecture.asidControlMakePool_ok_decompose h
   refine MappingStage.of_preserves (fun hI0 => ?_) (fun hI0 hL => ?_) fun hI0 hB => ?_
   all_goals
@@ -157,9 +157,22 @@ theorem asidControlMakePool_mappingStage {parent : CSpaceAddr}
     have h2 : (st1.cdtAddChild parent dst .retype).objects.invExt :=
       (SystemState.cdtAddChild_reach st1 parent dst .retype).invExt h1
   · exact setCapFreeIndex_preserves_objects_invExt h2
-  · exact setCapFreeIndex_preserves_liveMappingsRecorded h2
+  · have hL3 := setCapFreeIndex_preserves_liveMappingsRecorded (addr := parent)
+      (idx := asidPoolBytes) h2
       (cdtAddChild_preserves_liveMappingsRecorded h1
         (cspaceInsertSlot_preserves_liveMappingsRecorded hI0 hI hL))
+    have hP : (setCapFreeIndex (st1.cdtAddChild parent dst .retype) parent
+        asidPoolBytes).asidPools = st.asidPools := by
+      unfold setCapFreeIndex
+      rw [storeCNodeWith_asidPools, SystemState.cdtAddChild_asidPools,
+        cspaceInsertSlot_asidPools hI]
+    refine SystemState.liveMappingsRecorded.of_mappingFactsKept
+      (st := setCapFreeIndex (st1.cdtAddChild parent dst .retype) parent asidPoolBytes)
+      (fun _ => .inl rfl) (fun a o hB => ?_) hL3
+    unfold SystemState.asidLookup at hB ⊢
+    rw [Architecture.withAsidPoolMade_asidPools, AsidPoolTable.lookup_makePool _ (hP ▸ hFree)]
+      at hB
+    exact hB
   · have hB3 := setCapFreeIndex_preserves_bookkeepingAgrees (addr := parent)
       (idx := asidPoolBytes) h2
       (cdtAddChild_preserves_bookkeepingAgrees h1

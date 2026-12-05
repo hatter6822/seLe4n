@@ -81,16 +81,6 @@ theorem releasedAsid_of_lookup {st : SystemState} {id : SeLe4n.ObjId} {root : VS
     (h : st.asidLookup root.asid = some id) : releasedAsid st id root = root.asid :=
   releasedAsid_of_holds (SystemState.asidHolds_of_asidLookup h)
 
-/-- **A root its ASID binds, or an unassigned root, releases its own ASID.** -/
-theorem releasedAsid_of_complete {st : SystemState} {id : SeLe4n.ObjId} {root : VSpaceRoot}
-    (h : root.asid ≠ SeLe4n.ASID.invalid → st.asidLookup root.asid = some id) :
-    releasedAsid st id root = root.asid := by
-  by_cases hI : root.asid = SeLe4n.ASID.invalid
-  · unfold releasedAsid; split
-    · rfl
-    · exact hI.symm
-  · exact releasedAsid_of_lookup (h hI)
-
 /-- Two states with one pool table release alike. -/
 theorem releasedAsid_congr {st st' : SystemState} (h : st'.asidPools = st.asidPools)
     (id : SeLe4n.ObjId) (root : VSpaceRoot) : releasedAsid st' id root = releasedAsid st id root := by

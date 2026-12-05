@@ -469,6 +469,6 @@ theorem QueueLabelsGrowFrame.endpointQueueEnqueue {eid : SeLe4n.ObjId} {isRecv :
     QueueLabelsGrowFrame tid eid st st' :=
   have F := RecordsEndpointFrame.endpointQueueEnqueue hInv h
   ⟨(EndpointWaitersShrink.of_coreFrame F.core).growAt tid eid, .of_endpointFrame F,
-    EndpointQueueLabelsGrowAt.endpointQueueEnqueue hInv h, F.invExt, .of_eq F.core.asid⟩
+    EndpointQueueLabelsGrowAt.endpointQueueEnqueue hInv h, F.invExt, .of_pools_eq F.core.asid⟩
 
 end SeLe4n.Kernel

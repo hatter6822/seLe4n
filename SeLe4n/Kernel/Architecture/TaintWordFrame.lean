@@ -606,13 +606,13 @@ theorem vspaceInvariantBundle_of_objectsAgreeOffTaint
   have hV : ∀ oid r, O[oid]? = some (KernelObject.vspaceRoot r) ↔
       st.objects[oid]? = some (KernelObject.vspaceRoot r) :=
     fun oid _ => objectsAgreeOffTaint.inert_iff hA oid rfl
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := h
-  refine ⟨fun o1 o2 r1 r2 a b => h1 o1 o2 r1 r2 ((hV _ _).mp a) ((hV _ _).mp b),
-    fun o r a => h2 o r ((hV _ _).mp a), ⟨fun asid oid hT => ?_, fun oid r a => h3.2.1 oid r ((hV _ _).mp a),
-      h3.2.2.1, fun oid r a => h3.2.2.2 oid r ((hV _ _).mp a)⟩,
+  obtain ⟨-, h2, h3, h4, h5, -, h7, h8⟩ := h
+  refine ⟨Architecture.vspaceAsidRootsUnique_holds _,
+    fun o r a => h2 o r ((hV _ _).mp a), ⟨fun asid oid hT => ?_,
+      h3.2.1, fun oid r a => h3.2.2 oid r ((hV _ _).mp a)⟩,
     fun o r v p q a => h4 o r v p q ((hV _ _).mp a),
     fun o r v p q a => h5 o r v p q ((hV _ _).mp a),
-    fun o1 o2 r1 r2 a b => h6 o1 o2 r1 r2 ((hV _ _).mp a) ((hV _ _).mp b),
+    Architecture.vspaceCrossAsidIsolation_holds _,
     fun o r v p q a => h7 o r v p q ((hV _ _).mp a),
     fun o r a => h8 o r ((hV _ _).mp a)⟩
   obtain ⟨r, hr, ha⟩ := h3.1 asid oid hT
@@ -766,7 +766,7 @@ theorem liveMappingsRecorded_of_objectsAgreeOffTaint
     (hA : st.objectsAgreeOffTaint { st with objects := O }) (h : st.liveMappingsRecorded) :
     SystemState.liveMappingsRecorded { st with objects := O } :=
   SystemState.liveMappingsRecorded.of_mappingFactsKept
-    (SystemState.mappingFactsKept.of_objectsAgreeOffTaint hA) h
+    (SystemState.mappingFactsKept.of_objectsAgreeOffTaint hA) (.of_pools_eq rfl) h
 
 /-- WS-ZA ZA6.6: a word write keeps every yield-link code — neither a thread's
 `yieldToCode` nor a context's `yieldFromCode` is a taint word — so the two link

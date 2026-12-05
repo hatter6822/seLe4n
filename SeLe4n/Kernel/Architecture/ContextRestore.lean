@@ -320,6 +320,24 @@ theorem restoreTargetOnCore_user (st : SystemState) (c : CoreId) (tid : SeLe4n.T
         (threadTranslationOperands st tid).2 (fpLiveFor st c tid) := by
   simp [restoreTargetOnCore, hCur, hIdle, hTcb]
 
+/-- WS-SX SX53.2 part 7: **no core restores into a stale root** — a core whose
+current thread's root its ASID does not name (the root's pool deleted, seL4's
+`deleteASIDPool`) restores that thread under the global translation, never
+the stale root's table (`threadTranslationOperands_staleRoot`). -/
+theorem restoreTargetOnCore_staleRoot {st : SystemState} {rid : SeLe4n.ObjId}
+    {root : VSpaceRoot} (hR : st.getVSpaceRoot? rid = some root)
+    (hStale : st.asidLookup root.asid ≠ some rid) {c : CoreId} {tid : SeLe4n.ThreadId}
+    {tcb : TCB} (hCur : st.scheduler.currentOnCore c = some tid) (hTcb : st.getTcb? tid = some tcb)
+    (hV : tcb.vspaceRoot = rid) {ctx : SeLe4n.RegisterFile} {table asid : UInt64} {fp : Bool}
+    (h : restoreTargetOnCore st c = .user ctx table asid fp) :
+    (table, asid) = globalVSpaceOperands := by
+  cases hIdle : SeLe4n.Kernel.isIdleThreadId tid with
+  | true => rw [restoreTargetOnCore_idle st c tid hCur hIdle] at h; cases h
+  | false =>
+    rw [restoreTargetOnCore_user st c tid tcb hCur hIdle hTcb] at h
+    cases h
+    rw [threadTranslationOperands_staleRoot hR hStale hTcb hV]
+
 /-! ### The target as words (WS-ZA ZA3.1)
 
 The entry hands the HAL a target's parts after the commit, and a part is a

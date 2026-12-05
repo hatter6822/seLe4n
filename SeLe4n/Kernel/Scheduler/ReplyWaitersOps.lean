@@ -594,6 +594,9 @@ variable (st : SystemState) (w s : ThreadId)
 @[simp] theorem linkReplyWaiter_idPools :
     (st.linkReplyWaiter w s).idPools = st.idPools :=
   (congrArg SystemState.idPools (linkReplyWaiter_eq_objects st w s) :)
+@[simp] theorem linkReplyWaiter_asidPools :
+    (st.linkReplyWaiter w s).asidPools = st.asidPools :=
+  (congrArg SystemState.asidPools (linkReplyWaiter_eq_objects st w s) :)
 @[simp] theorem unlinkReplyWaiter_scheduler : (st.unlinkReplyWaiter w s).scheduler = st.scheduler :=
   (congrArg SystemState.scheduler (unlinkReplyWaiter_eq_objects st w s) :)
 @[simp] theorem unlinkReplyWaiter_machine : (st.unlinkReplyWaiter w s).machine = st.machine :=
@@ -688,6 +691,9 @@ theorem unlinkReplyWaiterOpt_eq_objects :
   rw [unlinkReplyWaiterOpt_eq_objects]
 @[simp] theorem unlinkReplyWaiterOpt_idPools :
     (st.unlinkReplyWaiterOpt w s?).idPools = st.idPools := by
+  rw [unlinkReplyWaiterOpt_eq_objects]
+@[simp] theorem unlinkReplyWaiterOpt_asidPools :
+    (st.unlinkReplyWaiterOpt w s?).asidPools = st.asidPools := by
   rw [unlinkReplyWaiterOpt_eq_objects]
 theorem unlinkReplyWaiterOpt_objects_invExt (h : st.objects.invExt) :
     (st.unlinkReplyWaiterOpt w s?).objects.invExt := by

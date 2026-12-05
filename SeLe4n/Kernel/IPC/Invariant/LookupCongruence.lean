@@ -239,7 +239,7 @@ theorem trans {s1 s2 s3 : SystemState}
 membership set and the recorded object kinds all agree. -/
 theorem ghostsKept {s1 s2 : SystemState} (h : OffSchedulerAgrees s1 s2)
     (hC : s1.objects.capacity ≤ s2.objects.capacity) : SystemState.ghostsKept s2 s1 :=
-  ⟨h.objectIndex, h.objectIndexSet, by rw [h.lifecycle], hC, h.idPools⟩
+  ⟨h.objectIndex, h.objectIndexSet, by rw [h.lifecycle], hC, h.idPools, h.asidPools⟩
 
 /-- WS-SM SM9.D.5: **the declassification taint agrees** — the provenance
 analogue of the trail and ledger clauses, and load-bearing for the same reason:

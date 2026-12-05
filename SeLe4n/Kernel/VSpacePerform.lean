@@ -1190,18 +1190,23 @@ seL4's `performPageTableInvocationUnmap` leaves every frame capability whose
 mapping passed through the table with its record (`capFMappedASID`), and so
 does the unmap here.  Such a record names the address space's ASID and an
 address beneath the table; after the unmap the address space maps nothing
-there, and on a well-formed state no other root answers its ASID
-(`vspaceCrossAsidIsolation`), so the record reads as not live
+there, and when its ASID binds it the ASID resolves to it alone (the unmap
+writes no pool slot), so the record reads as not live
 (`capabilityMappingLive`): no teardown removes anything for it and no map
 refuses over it.  It stays dead, since a frame never hands out an epoch twice
 (`FrameObject.mapEpoch`): a later mapping of the frame at the same address
-carries a new epoch, which the stale record does not name. -/
+carries a new epoch, which the stale record does not name.  A root its ASID
+no longer binds (a pool delete unbound it, as seL4's `deleteASIDPool` does)
+is out of scope: its records resolve through the ASID's next owner, as seL4's
+`capFMappedASID` does, and seL4's own unmap there checks the frame's address
+(`checkMappingPPtr`) where seLe4n checks its epoch. -/
 theorem pageTableUnmap_ok_recordsDead {tableId : SeLe4n.ObjId} {st st' : SystemState}
     (hW : teardownWellFormed st) {table : PageTableObject} {inst : PageTableInstall}
     {root : VSpaceRoot} (hT : st.getPageTable? tableId = some table)
     (hI : table.installedIn = some inst) (hR : st.getVSpaceRoot? inst.root = some root)
     (hLive : root.tables.contains (inst.slotFor tableId) = true)
     (h : Architecture.pageTableUnmap tableId st = .ok ((), st'))
+    (hBound : st.asidLookup root.asid = some inst.root)
     (cap : Capability) (m : FrameMapping) (hm : cap.mapping = some m) (hA : m.asid = root.asid)
     (hB : Architecture.addressBeneath inst.level inst.index m.vaddr = true) :
     capabilityMappingLive st' cap = false := by
@@ -1223,18 +1228,15 @@ theorem pageTableUnmap_ok_recordsDead {tableId : SeLe4n.ObjId} {st st' : SystemS
       | none => rfl
       | some pr =>
         obtain ⟨rid, r⟩ := pr
-        obtain ⟨-, hObj, hAs⟩ := Architecture.resolveAsidRoot_some_implies_obj st' m.asid rid r hRes
+        obtain ⟨hL', hObj, -⟩ := Architecture.resolveAsidRoot_some_implies_obj st' m.asid rid r hRes
         dsimp only
-        by_cases hrid : rid = inst.root
-        · subst hrid
-          rw [hRoot'] at hObj; cases hObj
-          simp [VSpaceRoot.lookup, Architecture.withoutSubtree_mappings_beneath hKK.1 hB]
-        · exfalso
-          have hrt : rid ≠ tableId := by intro e; rw [e, hTab'] at hObj; cases hObj
-          rw [hOther rid hrid hrt] at hObj
-          exact hW.2.2.2.2.2.2.1 rid inst.root r root hObj hRo
-            (by rw [hAs]; exact Architecture.resolveAsidRoot_some_ne_invalid hRes) hrid
-            (by rw [hAs, hA])
+        have hrid : rid = inst.root := by
+          rw [SystemState.asidLookup_congr (Architecture.pageTableUnmap_ok_asidPools hT hI hR hLive h),
+            hA, hBound] at hL'
+          exact (Option.some.inj hL').symm
+        subst hrid
+        rw [hRoot'] at hObj; cases hObj
+        simp [VSpaceRoot.lookup, Architecture.withoutSubtree_mappings_beneath hKK.1 hB]
   | _ => rfl
 
 end SeLe4n.Kernel

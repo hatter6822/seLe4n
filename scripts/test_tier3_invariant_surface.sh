@@ -3834,7 +3834,7 @@ run_check "INVARIANT" rg -n '^import SeLe4n\.Platform\.RPi5\.Deployment$' SeLe4n
 run_check "INVARIANT" rg -n '^theorem proofLayerInvariantBundle_of_bootShape($|[ ({:\[\]])' SeLe4n/Platform/Boot.lean
 run_check "INVARIANT" rg -n '^def bootObjectShape($|[ ({:\[\]])' SeLe4n/Platform/Boot.lean
 run_check "INVARIANT" rg -n '^def bootQuiescentFields($|[ ({:\[\]])' SeLe4n/Platform/Boot.lean
-run_check "INVARIANT" rg -n '^  refine proofLayerInvariantBundle_of_bootShape ist hShape hFields hTree hAsid hAsidUnique$' SeLe4n/Platform/Boot.lean
+run_check "INVARIANT" rg -n '^  refine proofLayerInvariantBundle_of_bootShape ist hShape hFields hTree hAsid hUntyped hSched hCur$' SeLe4n/Platform/Boot.lean
 run_check "INVARIANT" rg -n '^theorem bootFromPlatformChecked_ok_asidBindingsConsistent($|[ ({:\[\]])' SeLe4n/Platform/Boot.lean
 run_check "INVARIANT" rg -n '^theorem rpi5DeploymentBootStateAt_invariantBridge($|[ ({:\[\]])' SeLe4n/Platform/RPi5/Deployment.lean
 run_check "INVARIANT" rg -n '^  bootToRuntime_invariantBridge_installed _ PlatformBinding\.declaredCores_nodup _ _$' SeLe4n/Platform/RPi5/Deployment.lean
@@ -4045,7 +4045,7 @@ run_negative_check "INVARIANT" rg -n 'line := r0\.val|vaddr := SeLe4n\.VAddr\.of
 # and `decodeARMPageTableInvocation`: an address past the user top is
 # InvalidArgument 0, each before the model's own checks.
 run_check "INVARIANT" rg -n -U 'def irqControlLineRefusal[^\n]*\n  if irqControlMaxLine st < line then some \(\.rangeError 0 \(irqControlMaxLine st\)\.toUInt64\)\n  else if !Architecture\.deviceInterruptLine st line then some \.invalidIrq$' SeLe4n/Kernel/Capability/IrqControl.lean
-run_check "INVARIANT" rg -n -U '      else if root\.tableBase\.isNone then \.error \(\.invalidArgument 0\)\n([ \t]*(--[^\n]*)?\n)*      else if !vaddr\.isCanonical then \.error \(\.invalidArgument 0\)\n      else if !pageTableAddressable vaddr then \.error \.addressOutOfBounds$' SeLe4n/Kernel/Architecture/PageTableInstall.lean
+run_check "INVARIANT" rg -n -U '      else if root\.tableBase\.isNone then \.error \(\.invalidArgument 0\)\n([ \t]*(--[^\n]*)?\n)*      else if !vaddr\.isCanonical then \.error \(\.invalidArgument 0\)\n([ \t]*(--[^\n]*)?\n)*      else if \(resolveAsidRoot st root\.asid\)\.isNone then \.error \.asidNotBound\n      else if !rootAsidLive st rootId root then \.error \(\.invalidCapability pageTableMapRootCapNumber\)\n      else if !pageTableAddressable vaddr then \.error \.addressOutOfBounds$' SeLe4n/Kernel/Architecture/PageTableInstall.lean
 # The arm answers that refusal in place, before the general form is reached.
 run_check "INVARIANT" rg -n -U '          \(fun _ rootId =>\n([ \t]*(--[^\n]*)?\n)*            if pageTableMapPastUserTopAt st objId rootId args\.vaddr then\n              \.error \(\.invalidArgument 0, st\)\n            else\n            RefusalCarrying\.ofChecked \(pageTableMapAdmittedAt st objId rootId args\.vaddr\)' SeLe4n/Kernel/RefusalCarryingInvocation.lean
 run_check "INVARIANT" rg -n '^theorem pageTableMap_of_pastUserTopAt($|[ ({:\[\]])' SeLe4n/Kernel/VSpacePerform.lean
@@ -4131,7 +4131,7 @@ run_negative_check "INVARIANT" rg -n '\buntypedReset(FromCap|Slot|AdmittedAt|Per
 run_negative_check "INVARIANT" rg -n '\buntypedResetWithShootdown|\buntypedResetShootdownAsids\b|\bretireCarvedObjects\b|\bcarvedSubtree[A-Z][A-Za-z]*\b|\buntypedCarvedSubtree\b|\bobjectNamesListed\b|\bretypeAsidRoundFold\b|\buntypedReset_ok_[a-z]' SeLe4n tests
 run_check "INVARIANT" rg -n -U 'def unmapLivePages[^\n]*(\n([ \t][^\n]*)?)*      if mappedPageLive st p then\n        match Architecture\.vspaceUnmapPageWithShootdownAndIcacheBroadcast' SeLe4n/Kernel/Architecture/PageTeardown.lean
 run_check "INVARIANT" rg -n -U 'def retireCarvedObject \(st : SystemState\)[^\n]*\n  if \(st\.getFrame\? id\)\.isSome \|\| \(st\.getUntyped\? id\)\.isSome \|\|\n      \(st\.getVSpaceRoot\? id\)\.isSome \|\| \(st\.getPageTable\? id\)\.isSome then' SeLe4n/Kernel/Lifecycle/Operations/CarvedObjectErase.lean
-run_check "INVARIANT" rg -n -U 'def retireCarvedObject \(st : SystemState\)[^\n]*(\n([ \t][^\n]*)?)*          \| some root => st\.asidPools\.unbind root\.asid' SeLe4n/Kernel/Lifecycle/Operations/CarvedObjectErase.lean
+run_check "INVARIANT" rg -n -U 'def retireCarvedObject \(st : SystemState\)[^\n]*(\n([ \t][^\n]*)?)*          \| some root => st\.asidPools\.unbind \(releasedAsid st id root\)' SeLe4n/Kernel/Lifecycle/Operations/CarvedObjectErase.lean
 run_check "INVARIANT" rg -n '^theorem of_inertOrAbsentWrites($|[ ({:\[\]])' SeLe4n/Kernel/IPC/Invariant/ReadViewAgreement.lean
 # Every live mapping is recorded on a capability to its frame: the invariant,
 # its place in the bundle, boot's establishment and the arms proven to keep it.
@@ -5552,7 +5552,7 @@ run_check "INVARIANT" rg -n -U '@\[inline\] def CapTarget\.objectOver \(t : CapT
 run_check "INVARIANT" rg -n -U '@\[noinline\] def CapTarget\.copyOver \(t src : CapTarget\) : CapTarget :=\n  t\.over src\.tagOf src\.word$' SeLe4n/Model/Object/Types.lean
 run_check "INVARIANT" rg -n '^  \| cnodeSlotWord \(word : Nat\)$' SeLe4n/Model/Object/Types.lean
 run_negative_check "INVARIANT" rg -n 'replyCapOver|schedControlOver|auditTrailOver|irqControlOver|cnodeSlotWordOver|cnodeSlotOver|CapTarget\.ofCnodeSlot ' SeLe4n
-run_check "INVARIANT" rg -n -U 'def retireRecordedObject[^\n]*(\n([ \t][^\n]*)?){0,3}\n  match st1\.getVSpaceRoot\? x with\n  \| some root => asidReleaseRound executingCore root\.asid \(retireCarvedObject st1 x\)\n  \| none => retireCarvedObject st1 x' SeLe4n/Kernel/Capability/FinalRetire.lean
+run_check "INVARIANT" rg -n -U 'def retireRecordedObject[^\n]*(\n([ \t][^\n]*)?){0,3}\n  match st1\.getVSpaceRoot\? x with\n  \| some root => asidReleaseRound executingCore \(releasedAsid st1 x root\) \(retireCarvedObject st1 x\)\n  \| none => retireCarvedObject st1 x' SeLe4n/Kernel/Capability/FinalRetire.lean
 # v0.36.139: the retire forgets the freed id's declassification provenance.
 # WS-ZA ZA5.12: the provenance is the target's own taint words, which the
 # passive erase takes out, so the separate table clear is gone.
@@ -5856,9 +5856,9 @@ run_check "INVARIANT" rg -n '^theorem pageTableUnmap_ok_recordsDead($|[ ({:\[\]]
 # specification and as compiled, and the per-core and scalar TLB invariants
 # are preserved across it.
 run_check "INVARIANT" rg -n -U 'def pageTableUnmap \(tableId[^\n]*(\n([ \t][^\n]*)?)*              storeObject inst\.root \(\.vspaceRoot \(root\.withoutSubtree inst tableId\)\)\n                \(performDetachWrites st1 root inst tableId\)' SeLe4n/Kernel/Architecture/PageTableInstall.lean
-run_check "INVARIANT" rg -n -U 'def performDetachWrites \(st : SystemState\)[^\n]*\n[^\n]*\n  tlbInvalidateAsidBroadcast \(recordPhysicalWrites st \(detachWrites st root inst table\)\) root\.asid$' SeLe4n/Kernel/Architecture/PageTableInstall.lean
+run_check "INVARIANT" rg -n -U 'def performDetachWrites \(st : SystemState\)[^\n]*\n[^\n]*\n  if rootAsidLive st inst\.root root then\n    tlbInvalidateAsidBroadcast \(recordPhysicalWrites st \(detachWrites st root inst table\)\) root\.asid\n  else recordPhysicalWrites st \(detachWrites st root inst table\)$' SeLe4n/Kernel/Architecture/PageTableInstall.lean
 run_check "INVARIANT" rg -n -U 'noncomputable def tlbInvalidateAsidBroadcast \(st : SystemState\)[^\n]*\n[^\n]*\n  tlbInvalidateOnCores \{ st with tlb := adapterFlushTlbByAsid st\.tlb asid \}\n    \(encodeAsidInvalidation asid\) allCores$' SeLe4n/Kernel/Architecture/PerCoreTlbModel.lean
-run_check "INVARIANT" rg -n -U '    let st3 := st2\.recordPhysicalWrite \(\.invalidateAsid root\.asid\)\n    let st4 := Architecture\.tlbInvalidateAsidBroadcast st3 root\.asid\n    handRootSpareCells \(st4\.storeVSpaceRootWith rootId' SeLe4n/Kernel/VSpacePerform.lean
+run_check "INVARIANT" rg -n -U '    let st4 := if Architecture\.rootAsidLive st rootId root then\n        Architecture\.tlbInvalidateAsidBroadcast\n          \(st2\.recordPhysicalWrite \(\.invalidateAsid root\.asid\)\) root\.asid\n      else st2\n    handRootSpareCells \(st4\.storeVSpaceRootWith rootId' SeLe4n/Kernel/VSpacePerform.lean
 run_check "INVARIANT" rg -n '^@\[csimp\] theorem tlbInvalidateAsidBroadcast_eq_words($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/PerCoreTlbModel.lean
 # WS-SX SX42.1 (review): a populated table's unmap hands each translation and
 # epoch cell it erases back to the root's spare pools, so a later map of the
@@ -7444,7 +7444,7 @@ run_check "INVARIANT" rg -n '^theorem taken_of_lookup($|[ ({:\[\]])' SeLe4n/Mode
 run_negative_check "INVARIANT" rg -n '\basidPoolsWellFormed\b|\basidTable\b|\basidTableBind\b' SeLe4n tests
 run_check "INVARIANT" rg -n '^theorem bootFromPlatformCheckedStartedFor_asidsPooled($|[ ({:\[\]])' SeLe4n/Platform/Boot/InitialThreads.lean
 run_check "INVARIANT" rg -n '^theorem asidPoolAssign_asidLookup($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/AsidPoolAssign.lean
-run_check "INVARIANT" rg -n -U '^    \(fun h => teardownWellFormed_assignRoot \(st₁ := Architecture\.withAsidBound st a rootId\)\n      h\.1 hObj hUn hValid hFresh rfl hS hL\.1 hL\.2\)$' SeLe4n/Kernel/KernelRecords/VSpace.lean
+run_check "INVARIANT" rg -n -U '^    \(fun h => teardownWellFormed_assignRoot \(st₁ := Architecture\.withAsidBound st a rootId\)\n      h\.1 hObj hUn hValid rfl hS hL\.1 hL\.2\)$' SeLe4n/Kernel/KernelRecords/VSpace.lean
 run_check "INVARIANT" rg -n -U '^def asidBindingsLabelled \(ctx : LabelingContext\) \(st : SystemState\) : Prop :=\n  ∀ \(a : SeLe4n\.ASID\) \(oid : SeLe4n\.ObjId\), st\.asidLookup a = some oid →\n    ctx\.asidPoolLabelOf a\.poolSlot = ctx\.objectLabelOf oid$' SeLe4n/Kernel/InformationFlow/Policy.lean
 run_check "INVARIANT" rg -n '^theorem bootFromPlatformCheckedStartedFor_asidBindingsLabelled($|[ ({:\[\]])' SeLe4n/Kernel/KernelRecords/Boot.lean
 run_check "INVARIANT" rg -n '^theorem asidPoolAssign_preserves_asidBindingsLabelled($|[ ({:\[\]])' SeLe4n/Kernel/API.lean
@@ -7462,7 +7462,16 @@ run_check "INVARIANT" rg -n '^  runUnassignedRootChecks$' tests/VSpaceCapability
 # The delete of an unassigned root owes no ASID invalidation: the retire's
 # specification and its compiled form both record one only for a root that
 # holds an ASID, and the suite checks the ledger after such a delete.
-run_check "INVARIANT" rg -n -U '^          \| some root =>\n            if root\.asid = SeLe4n\.ASID\.invalid then st\.physicalWrites$' SeLe4n/Kernel/Lifecycle/Operations/CarvedObjectErase.lean
+run_check "INVARIANT" rg -n -U '^          \| some root =>\n            if releasedAsid st id root = SeLe4n\.ASID\.invalid then st\.physicalWrites$' SeLe4n/Kernel/Lifecycle/Operations/CarvedObjectErase.lean
+# A root's final delete releases its ASID only when the table still names it
+# (seL4's `deleteASID` check); a stale root, its pool deleted, releases none.
+# A stale root is unusable: installed for no thread, restored on no core, and
+# no core caches a translation read from it.
+run_check "INVARIANT" rg -n -U '^@\[inline\] def releasedAsid \(st : SystemState\) \(id : SeLe4n\.ObjId\) \(root : VSpaceRoot\) :\n    SeLe4n\.ASID :=\n  if st\.asidHolds root\.asid id then root\.asid else SeLe4n\.ASID\.invalid$' SeLe4n/Kernel/Lifecycle/Operations/CarvedObjectErase.lean
+run_check "INVARIANT" rg -n '^theorem threadTranslationOperands_staleRoot($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/HardwareTables.lean
+run_check "INVARIANT" rg -n '^theorem restoreTargetOnCore_staleRoot($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/ContextRestore.lean
+run_check "INVARIANT" rg -n '^theorem tlbInvalidationConsistent_perCore\.staleRoot($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/PerCoreTlbModel.lean
+run_check "INVARIANT" rg -n '^theorem proofLayerInvariantBundle\.staleRootUnusable($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/Invariant.lean
 run_check "INVARIANT" rg -n '^  if asid = SeLe4n\.ASID\.invalid then withAsidUnbound st asid$' SeLe4n/Kernel/Lifecycle/Operations/CarvedObjectErase.lean
 run_check "INVARIANT" rg -n '^      assertBool "and its delete owes no ASID invalidation"$' tests/VSpaceCapabilityBindingSuite.lean
 # WS-SX SX53.2 part 6: the ASID-control make-pool.  seL4's checks in its order

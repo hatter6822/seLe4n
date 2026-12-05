@@ -73,8 +73,8 @@ theorem ReplyViews.consistent_of_added {V V' : ReplyViews}
 /-- **A new unassigned address space stored at an id no object held, with no
 translation, keeps the state well formed.**  A carved root holds no ASID
 (`ASID.invalid`) until an `ASIDPool_Assign` names it, so the store leaves the
-ASID pools as they are (`storeObject_asidPools`); no assigned root shares its
-ASID, and the unassigned root holds no mapping epochs and no tables. -/
+ASID pools as they are (`storeObject_asidPools`), and the unassigned root holds
+no mapping epochs and no tables. -/
 theorem teardownWellFormed_storeFreshRoot {st st' : SystemState} {k : SeLe4n.ObjId}
     {r : VSpaceRoot} (hT : teardownWellFormed st) (hNone : st.objects[k]? = none)
     (hUnassigned : r.asid = SeLe4n.ASID.invalid)
@@ -105,14 +105,10 @@ theorem teardownWellFormed_storeFreshRoot {st st' : SystemState} {k : SeLe4n.Obj
     Architecture.wxExclusiveInvariant Architecture.boundedAddressTranslation
     Architecture.vspaceCrossAsidIsolation Architecture.canonicalAddressInvariant
     Architecture.vspaceMappingsWellFormed at hB ⊢
-  obtain ⟨c1, -, ⟨c3a, c3b, c3c, c3d⟩, c4, c5, c6, c7, c8⟩ := hB
-  refine ⟨?_, fun o q _ => VSpaceRoot.noVirtualOverlap_trivial q, ⟨?_, ?_, ?_, ?_⟩, ?_, ?_, ?_, ?_, ?_⟩
-  · intro o1 o2 r1 r2 h1 h2 hv he
-    rcases hBack o1 r1 h1 with ⟨rfl, rfl⟩ | ⟨-, h1'⟩
-    · exact absurd hUnassigned hv
-    rcases hBack o2 r2 h2 with ⟨rfl, rfl⟩ | ⟨-, h2'⟩
-    · exact absurd (he.trans hUnassigned) hv
-    · exact c1 o1 o2 r1 r2 h1' h2' hv he
+  obtain ⟨-, -, ⟨c3a, -, c3c⟩, c4, c5, -, c7, c8⟩ := hB
+  refine ⟨Architecture.vspaceAsidRootsUnique_holds _,
+    fun o q _ => VSpaceRoot.noVirtualOverlap_trivial q, ⟨?_, SystemState.asidLookup_invalid _, ?_⟩,
+    ?_, ?_, Architecture.vspaceCrossAsidIsolation_holds _, ?_, ?_⟩
   · intro a o hL
     rw [SystemState.asidLookup_congr hA] at hL
     obtain ⟨q, hq, hqa⟩ := c3a a o hL
@@ -120,21 +116,10 @@ theorem teardownWellFormed_storeFreshRoot {st st' : SystemState} {k : SeLe4n.Obj
     exact ⟨q, (hNe o hok).trans hq, hqa⟩
   · intro o q h hv
     rcases hBack o q h with ⟨rfl, rfl⟩ | ⟨-, h0⟩
-    · exact absurd hUnassigned hv
-    · rw [SystemState.asidLookup_congr hA]; exact c3b o q h0 hv
-  · exact SystemState.asidLookup_invalid _
-  · intro o q h hv
-    rcases hBack o q h with ⟨rfl, rfl⟩ | ⟨-, h0⟩
     · exact ⟨hEpochs, hTables⟩
-    · exact c3d o q h0 hv
+    · exact c3c o q h0 hv
   · intro o q v p pm h hm; exact c4 o q v p pm (hMapBack o q v _ h hm) hm
   · intro o q v p pm h hm; exact c5 o q v p pm (hMapBack o q v _ h hm) hm
-  · intro o1 o2 r1 r2 h1 h2 hv hne
-    rcases hBack o1 r1 h1 with ⟨rfl, rfl⟩ | ⟨-, h1'⟩
-    · exact absurd hUnassigned hv
-    rcases hBack o2 r2 h2 with ⟨rfl, rfl⟩ | ⟨-, h2'⟩
-    · exact fun he => hv (he.trans hUnassigned)
-    · exact c6 o1 o2 r1 r2 h1' h2' hv hne
   · intro o q v p pm h hm; exact c7 o q v p pm (hMapBack o q v _ h hm) hm
   · intro o q h
     rcases hBack o q h with ⟨-, rfl⟩ | ⟨-, h0⟩

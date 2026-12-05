@@ -73,23 +73,25 @@ theorem teardownWellFormed_of_roots_eq {st st' : SystemState} (hInv : st'.object
     Architecture.wxExclusiveInvariant Architecture.boundedAddressTranslation
     Architecture.vspaceCrossAsidIsolation Architecture.canonicalAddressInvariant
     Architecture.vspaceMappingsWellFormed at h3 ⊢
-  obtain ⟨c1, c2, ⟨c3a, c3b, c3c, c3d⟩, c4, c5, c6, c7, c8⟩ := h3
-  refine ⟨fun o1 o2 r1 r2 h1 h2 => c1 o1 o2 r1 r2 ((hR _ _).1 h1) ((hR _ _).1 h2),
-    fun o r h => c2 o r ((hR _ _).1 h), ⟨fun a o hT => ?_, fun o r h hv => ?_, by rw [SystemState.asidLookup_congr hA]; exact c3c,
+  obtain ⟨-, c2, ⟨c3a, c3c, c3d⟩, c4, c5, -, c7, c8⟩ := h3
+  refine ⟨Architecture.vspaceAsidRootsUnique_holds _,
+    fun o r h => c2 o r ((hR _ _).1 h), ⟨fun a o hT => ?_, by rw [SystemState.asidLookup_congr hA]; exact c3c,
       fun o r h hv => c3d o r ((hR _ _).1 h) hv⟩,
     fun o r v p q h => c4 o r v p q ((hR _ _).1 h),
     fun o r v p q h => c5 o r v p q ((hR _ _).1 h),
-    fun o1 o2 r1 r2 h1 h2 => c6 o1 o2 r1 r2 ((hR _ _).1 h1) ((hR _ _).1 h2),
+    Architecture.vspaceCrossAsidIsolation_holds _,
     fun o r v p q h => c7 o r v p q ((hR _ _).1 h),
     fun o r h => c8 o r ((hR _ _).1 h)⟩
-  · rw [SystemState.asidLookup_congr hA] at hT
-    obtain ⟨r, hr, ha⟩ := c3a a o hT
-    exact ⟨r, (hR _ _).2 hr, ha⟩
-  · rw [SystemState.asidLookup_congr hA]; exact c3b o r ((hR _ _).1 h) hv
+  rw [SystemState.asidLookup_congr hA] at hT
+  obtain ⟨r, hr, ha⟩ := c3a a o hT
+  exact ⟨r, (hR _ _).2 hr, ha⟩
 
 /-- **Every root after a step was a root before it, with no more**: the same
 ASID, no address mapped to a new entry or given a new epoch, and no new table
-slot.  What each of the teardown's writes does to the root it writes. -/
+slot, and its ASID binds it after the step only if it bound it before
+(WS-SX SX53.2 part 7: a step unbinds, as the retire and the pool delete do, but
+binds nothing).  What each of the teardown's writes does to the root it
+writes. -/
 def vspaceRootsShrink (st st' : SystemState) : Prop :=
   ∀ (oid : SeLe4n.ObjId) (r' : VSpaceRoot), st'.objects[oid]? = some (.vspaceRoot r') →
     ∃ r : VSpaceRoot, st.objects[oid]? = some (.vspaceRoot r) ∧ r'.asid = r.asid ∧
@@ -97,26 +99,38 @@ def vspaceRootsShrink (st st' : SystemState) : Prop :=
         r'.mappings[v]? = some e → r.mappings[v]? = some e) ∧
       (∀ (v : SeLe4n.VAddr) (n : Nat), r'.mappingEpochs[v]? = some n →
         r.mappingEpochs[v]? = some n) ∧
-      (∀ s ∈ r'.tables, s ∈ r.tables)
+      (∀ s ∈ r'.tables, s ∈ r.tables) ∧
+      (st'.asidLookup r'.asid = some oid → st.asidLookup r.asid = some oid)
 
 theorem vspaceRootsShrink.refl (st : SystemState) : vspaceRootsShrink st st :=
-  fun _ r' h => ⟨r', h, rfl, fun _ _ hm => hm, fun _ _ he => he, fun _ hs => hs⟩
+  fun _ r' h => ⟨r', h, rfl, fun _ _ hm => hm, fun _ _ he => he, fun _ hs => hs, id⟩
 
 theorem vspaceRootsShrink.trans {s1 s2 s3 : SystemState}
     (hShrink1 : vspaceRootsShrink s1 s2) (hShrink2 : vspaceRootsShrink s2 s3) :
     vspaceRootsShrink s1 s3 := by
   intro oid r3 h3
-  obtain ⟨r2, h2, ha2, hm2, he2, ht2⟩ := hShrink2 oid r3 h3
-  obtain ⟨r1, h1, ha1, hm1, he1, ht1⟩ := hShrink1 oid r2 h2
+  obtain ⟨r2, h2, ha2, hm2, he2, ht2, hb2⟩ := hShrink2 oid r3 h3
+  obtain ⟨r1, h1, ha1, hm1, he1, ht1, hb1⟩ := hShrink1 oid r2 h2
   exact ⟨r1, h1, ha2.trans ha1, fun v e hm => hm1 v e (hm2 v e hm),
     fun v n he => he1 v n (he2 v n he),
-    fun s hs => ht1 s (ht2 s hs)⟩
+    fun s hs => ht1 s (ht2 s hs), fun hb => hb1 (hb2 hb)⟩
 
+/-- A step that keeps the object table and binds no root anew shrinks the
+roots. -/
 theorem vspaceRootsShrink_of_tables_eq {st st' : SystemState}
-    (hO : st'.objects = st.objects) : vspaceRootsShrink st st' := by
+    (hO : st'.objects = st.objects)
+    (hL : ∀ a oid, st'.asidLookup a = some oid → st.asidLookup a = some oid) :
+    vspaceRootsShrink st st' := by
   intro oid r' h
   rw [hO] at h
-  exact vspaceRootsShrink.refl st oid r' h
+  exact ⟨r', h, rfl, fun _ _ hm => hm, fun _ _ he => he, fun _ hs => hs, hL _ _⟩
+
+/-- A step that keeps the object and pool tables shrinks the roots. -/
+theorem vspaceRootsShrink_of_pools_eq {st st' : SystemState}
+    (hO : st'.objects = st.objects) (hA : st'.asidPools = st.asidPools) :
+    vspaceRootsShrink st st' :=
+  vspaceRootsShrink_of_tables_eq hO fun a oid h => by
+    rw [SystemState.asidLookup_congr hA] at h; exact h
 
 /-- **A store of a root that only lost entries or tables shrinks the roots.** -/
 theorem vspaceRootsShrink_of_store {st st' : SystemState} {rootId : SeLe4n.ObjId}
@@ -135,22 +149,24 @@ theorem vspaceRootsShrink_of_store {st st' : SystemState} {rootId : SeLe4n.ObjId
   · subst hEq
     rw [storeObject_objects_eq st st' _ _ hObjInv hStore] at h
     cases h
-    exact ⟨root, hObjRoot, hAsid, hSub, hEp, hTab⟩
+    exact ⟨root, hObjRoot, hAsid, hSub, hEp, hTab, fun hb => by
+      rw [storeObject_asidLookup hStore, hAsid] at hb; exact hb⟩
   · rw [storeObject_objects_ne st st' rootId oid _ hEq hObjInv hStore] at h
-    exact vspaceRootsShrink.refl st oid r' h
+    exact ⟨r', h, rfl, fun _ _ hm => hm, fun _ _ he => he, fun _ hs => hs, fun hb => by
+      rw [storeObject_asidLookup hStore] at hb; exact hb⟩
 
 -- ============================================================================
 -- §2  Liveness only falls
 -- ============================================================================
 
-/-- **A root the ASID table names is the root its ASID resolves to** — every
-assigned root (WS-SX SX53.2 part 3: one of `ASID.invalid` is named by none). -/
+/-- **A root its ASID binds is the root its ASID resolves to** (WS-SX SX53.2
+part 7, D76: restated from every assigned root, which a deleted pool's roots no
+longer are). -/
 theorem resolveAsidRoot_of_root {st : SystemState} (hW : teardownWellFormed st)
     {oid : SeLe4n.ObjId} {r : VSpaceRoot} (h : st.objects[oid]? = some (.vspaceRoot r))
-    (hV : r.asid ≠ SeLe4n.ASID.invalid) :
+    (hB : st.asidLookup r.asid = some oid) :
     Architecture.resolveAsidRoot st r.asid = some (oid, r) :=
-  Architecture.resolveAsidRoot_of_asidLookup st r.asid oid r hV
-    (hW.2.2.2.1.2.1 oid r h hV) h rfl
+  Architecture.resolveAsidRoot_of_asidLookup st r.asid oid r (hW.2.2.2.1.ne_invalid hB) hB h rfl
 
 /-- **A page live after a shrinking step was live before it.** -/
 theorem mappedPageLive_of_shrink {st st' : SystemState} (hW : teardownWellFormed st)
@@ -162,11 +178,10 @@ theorem mappedPageLive_of_shrink {st st' : SystemState} (hW : teardownWellFormed
   | some pr =>
     obtain ⟨rid, r'⟩ := pr
     rw [hR] at h
-    obtain ⟨-, hObj', hAsid'⟩ :=
+    obtain ⟨hL', hObj', hAsid'⟩ :=
       Architecture.resolveAsidRoot_some_implies_obj st' p.asid rid r' hR
-    obtain ⟨r, hObj, hAsid, hSub, hEp, -⟩ := hS rid r' hObj'
-    have hR0 := resolveAsidRoot_of_root hW hObj
-      (by rw [← hAsid, hAsid']; exact Architecture.resolveAsidRoot_some_ne_invalid hR)
+    obtain ⟨r, hObj, hAsid, hSub, hEp, -, hBk⟩ := hS rid r' hObj'
+    have hR0 := resolveAsidRoot_of_root hW hObj (hBk (by rw [hAsid']; exact hL'))
     rw [← hAsid, hAsid'] at hR0
     rw [hR0]
     simp only [Bool.and_eq_true, beq_iff_eq] at h ⊢
@@ -249,14 +264,16 @@ theorem unmapPageState_wellFormed {ec : Concurrency.CoreId} {asid : SeLe4n.ASID}
   have hW' : teardownWellFormed (unmapPageState ec asid vaddr st) :=
     teardownWellFormed_of_tables_eq hO hT hWStored
   have hShrink : vspaceRootsShrink st sS :=
-    (vspaceRootsShrink_of_tables_eq (st := st) (st' := sR) rfl).trans
+    (vspaceRootsShrink_of_pools_eq (st := st) (st' := sR) rfl rfl).trans
       (vspaceRootsShrink_of_store hWR.1 hObjR hStore hAsid hSub hEpSub
         (fun s hs => hRest ▸ hs))
   have hObj' : (unmapPageState ec asid vaddr st).objects[rid]? = some (.vspaceRoot r') := by
     rw [hO]; exact storeObject_objects_eq sR sS rid _ hWR.1 hStore
-  refine ⟨hW', hShrink.trans (vspaceRootsShrink_of_tables_eq hO), ?_⟩
+  refine ⟨hW', hShrink.trans (vspaceRootsShrink_of_pools_eq hO hT), ?_⟩
   have := resolveAsidRoot_of_root hW' hObj'
-    (by rw [hAsid, hAsidR]; exact Architecture.resolveAsidRoot_some_ne_invalid hR)
+    (by
+      rw [hAsid, hAsidR, SystemState.asidLookup_congr hT, storeObject_asidLookup hStore]
+      exact (Architecture.resolveAsidRoot_some_implies_obj _ _ _ _ hR).1)
   rwa [hAsid, hAsidR] at this
 
 /-- **The unmap the `.vspaceUnmap` arm runs succeeds only as `unmapPageState`**:

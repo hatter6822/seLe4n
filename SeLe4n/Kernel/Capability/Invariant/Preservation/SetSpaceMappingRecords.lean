@@ -50,14 +50,15 @@ theorem retireFinalObject_preserves_liveMappingsRecorded (ec : Concurrency.CoreI
       ∀ r, ¬ SystemState.namesAt st.slotCapAt r (SeLe4n.ObjId.ofNat (target - 1)))
     (hL : st.liveMappingsRecorded) :
     (retireFinalObject ec target recorder st).liveMappingsRecorded := by
-  refine ⟨fun rid r' v p perms e hR hM hE => ?_,
+  refine ⟨fun rid r' v p perms e hR hB hM hE => ?_,
     hL.2.of_drawnFrom (retireFinalObject_threadSlotsDrawnFrom ec target recorder st hInv)⟩
   have hR0 : st.objects[rid]? = some (.vspaceRoot r') := by
     rcases retireFinalObject_key ec target recorder st hInv rid with e | ⟨-, -, hn | ⟨U, hU⟩⟩
     · rw [← e]; exact hR
     · rw [hR] at hn; cases hn
     · rw [hR] at hU; cases hU
-  obtain ⟨s, cap, fid, f, hc, ht, hf, hb, hq, hmap⟩ := hL.1 rid r' v p perms e hR0 hM hE
+  obtain ⟨s, cap, fid, f, hc, ht, hf, hb, hq, hmap⟩ := hL.1 rid r' v p perms e hR0
+    (retireFinalObject_asidLookup_sub ec target recorder st _ _ hB) hM hE
   refine ⟨s, cap, fid, f, ?_, ht, ?_, hb, hq, hmap⟩
   · rw [retireFinalObject_slotCapAt ec target recorder st hInv]; exact hc
   · rcases retireFinalObject_keeps_frame ec target recorder st hInv hf with hk | ⟨hT, hx⟩
@@ -119,7 +120,8 @@ theorem threadSlotCopied_preserves_liveMappingsRecorded {st : SystemState}
     · rw [hk] at h2; cases h2; exact absurd rfl (hTcb t0')
   refine SystemState.liveMappingsRecorded.of_shrink (fun rid r' hR => ?_)
     (SystemState.mappingRecordsKept.of_fwd (fun r cap hc hm => ?_) (fun fid f hf => ?_))
-    (threadSlotCopied_threadSlotsDrawnFrom hObjInv hT slot srcCNode srcSlot rights data) hL
+    (threadSlotCopied_threadSlotsDrawnFrom hObjInv hT slot srcCNode srcSlot rights data)
+    (.of_pools_eq (threadSlotCopied_asidPools st tid slot srcCNode srcSlot rights data)) hL
   · exact ⟨r', hNotTcb rid _ hR (fun _ h => by cases h) (fun _ h => by cases h), rfl,
       fun _ _ h => h, fun _ _ h => h⟩
   · refine ⟨r, cap, ?_, rfl, rfl⟩

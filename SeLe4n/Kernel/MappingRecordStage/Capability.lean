@@ -174,9 +174,9 @@ theorem vspaceMapPageCheckedWithShootdownFromStatePerCore_ok_ghosts
       subst hStep
       unfold Architecture.tlbFillOnCore Architecture.drainInitiatorPerCoreView
       split
-      · exact ⟨rfl, rfl, rfl, Nat.le_refl _, rfl⟩
+      · exact ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl⟩
       · unfold Architecture.tlbInsertOnCore
-        split <;> exact ⟨rfl, rfl, rfl, Nat.le_refl _, rfl⟩
+        split <;> exact ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl⟩
     unfold Architecture.vspaceMapPageCheckedWithShootdownFromState at hS
     dsimp only at hS
     cases hF : Architecture.vspaceMapPageCheckedWithFlushFromState asid vaddr paddr perms st with
@@ -190,7 +190,7 @@ theorem vspaceMapPageCheckedWithShootdownFromStatePerCore_ok_ghosts
         · rw [Architecture.withShootdownRound_total] at hS
           simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at hS
           subst hS
-          exact ⟨rfl, rfl, rfl, Nat.le_refl _, rfl⟩
+          exact ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl⟩
         · simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at hS
           subst hS; exact .refl _
       unfold Architecture.vspaceMapPageCheckedWithFlushFromState at hF
@@ -208,7 +208,7 @@ theorem vspaceMapPageCheckedWithShootdownFromStatePerCore_ok_ghosts
               rw [hB] at hF
               simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at hF
               subst hF
-              exact ⟨stB, rfl, hTail.trans (hRound.trans ⟨rfl, rfl, rfl, Nat.le_refl _, rfl⟩)⟩
+              exact ⟨stB, rfl, hTail.trans (hRound.trans ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl⟩)⟩
 
 /-- The page-table write the map makes is a store. -/
 theorem vspaceMapPage_preserves_bookkeepingAgrees {asid : SeLe4n.ASID} {vaddr : SeLe4n.VAddr}
@@ -233,7 +233,7 @@ theorem vspaceMapPage_preserves_bookkeepingAgrees {asid : SeLe4n.ASID} {vaddr : 
           rw [hMp] at h
           simp only at h
           exact storeObject_preserves_bookkeepingAgrees_of_some
-            (st := Architecture.recordPhysicalWrites st _) (hB.of_objects_ghosts rfl ⟨rfl, rfl, rfl, Nat.le_refl _, rfl⟩) hObjInv h
+            (st := Architecture.recordPhysicalWrites st _) (hB.of_objects_ghosts rfl ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl⟩) hObjInv h
             (Architecture.resolveAsidRoot_some_implies_obj st asid rootId root hRes).2.1
 
 /-- **The map keeps the agreement**: the root's store, the frame's and the
@@ -408,15 +408,24 @@ theorem asidPoolAssign_mappingStage {slot : Nat} {rootId : SeLe4n.ObjId}
     (h : Architecture.asidPoolAssign slot rootId st = .ok ((), st')) : MappingStage st st' := by
   obtain ⟨root, a, hC, hS⟩ := Architecture.asidPoolAssign_ok h
   obtain ⟨hR, hV, -, -⟩ := Architecture.asidPoolAssignChecks_ok hC
-  have hEp := (hW.2.2.2.1.2.2.2 rootId root hR hV).1
-  refine MappingStage.of_objects_eq_left (st0 := Architecture.withAsidBound st a rootId) rfl ?_
+  have hEp := (hW.2.2.2.1.2.2 rootId root hR hV).1
+  obtain ⟨hSelf, hOther⟩ := Architecture.asidPoolAssign_asidLookup hC hS
+  have hA : ∀ (b : SeLe4n.ASID) (rid : SeLe4n.ObjId), st'.asidLookup b = some rid →
+      rid ≠ rootId → st.asidLookup b = some rid := by
+    intro b rid hb hne
+    by_cases hba : b = a
+    · subst hba; rw [hSelf] at hb; cases hb; exact absurd rfl hne
+    · rw [← hOther b hba]; exact hb
   intro hI
-  exact ⟨storeObject_preserves_objects_invExt _ _ _ _ hI hS,
+  have hI0 : (Architecture.withAsidBound st a rootId).objects.invExt := hI
+  exact ⟨storeObject_preserves_objects_invExt _ _ _ _ hI0 hS,
     fun hL => liveMappingsRecorded_of_epochlessRootStore hR
-      (storeObject_objects_eq (Architecture.withAsidBound st a rootId) st' _ _ hI hS)
-      (fun k hk => storeObject_objects_ne (Architecture.withAsidBound st a rootId) st' _ k _ hk hI hS)
-      (fun v e hE => by have hC := hE.symm.trans (hEp v); cases hC) hL,
-    fun hB => storeObject_preserves_bookkeepingAgrees_of_some hB hI hS hR⟩
+      (storeObject_objects_eq (Architecture.withAsidBound st a rootId) st' _ _ hI0 hS)
+      (fun k hk => storeObject_objects_ne (Architecture.withAsidBound st a rootId) st' _ k _ hk hI0 hS)
+      (fun v e hE => by have hC := hE.symm.trans (hEp v); cases hC) hA hL,
+    fun hB => storeObject_preserves_bookkeepingAgrees_of_some
+      (st := Architecture.withAsidBound st a rootId)
+      (hB.of_kept (.of_objects_eq rfl rfl rfl rfl rfl)) hI0 hS hR⟩
 
 /-- **WS-SX SX42.1: the page-table unmap keeps the mappings recorded**: it
 clears the table's install record, which no record reads, and stores the root

@@ -339,6 +339,24 @@ theorem threadTranslationOperands_stale {st : SystemState} {tid : SeLe4n.ThreadI
   | none => rfl
   | some _ => by_cases h0 : root.asid.toNat = 0 <;> simp [h0, hS]
 
+/-- WS-SX SX53.2 part 7: **a stale root is installed for no thread** — a root
+whose ASID does not name it (its pool deleted, seL4's `deleteASIDPool`, and the
+ASID perhaps since assigned to another root) is never what `TTBR0_EL1` takes:
+every thread whose `vspaceRoot` is that root runs in the global address space.
+It holds of every state, since the install reads the binding back
+(`SystemState.asidHolds`, seL4's `findVSpaceForASID` check in `setVMRoot`), so
+a core's restore (`restoreTargetOnCore`) never names the stale root either. -/
+theorem threadTranslationOperands_staleRoot {st : SystemState} {rid : SeLe4n.ObjId}
+    {root : VSpaceRoot} (hR : st.getVSpaceRoot? rid = some root)
+    (hStale : st.asidLookup root.asid ≠ some rid) {tid : SeLe4n.ThreadId} {tcb : TCB}
+    (hT : st.getTcb? tid = some tcb) (hV : tcb.vspaceRoot = rid) :
+    threadTranslationOperands st tid = globalVSpaceOperands := by
+  subst hV
+  refine threadTranslationOperands_stale hT hR ?_
+  cases hH : st.asidHolds root.asid tcb.vspaceRoot with
+  | false => rfl
+  | true => exact absurd (SystemState.asidLookup_of_asidHolds hH) hStale
+
 /-- **WS-BP BP7.2**: a thread installs its own address space only through a
 root that owns a table page and a non-kernel ASID — the operands are that
 page and that ASID, or the kernel's `(0, 0)`. -/

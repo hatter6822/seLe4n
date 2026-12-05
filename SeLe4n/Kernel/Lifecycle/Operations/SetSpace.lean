@@ -184,6 +184,24 @@ theorem threadSlotCopied_idPools (st : SystemState) (tid : SeLe4n.ThreadId) (slo
     · exact hD
     · exact hD
 
+theorem storeTcbWith_asidPools (st : SystemState) (id : SeLe4n.ObjId) (f : TCB → TCB) :
+    (st.storeTcbWith id f).asidPools = st.asidPools := by
+  cases hW : st.objects[id]? with
+  | none => unfold SystemState.storeTcbWith; rw [hW]
+  | some o =>
+    cases o with
+    | tcb t => exact storeObject_asidPools (SystemState.storeObject_tcb_eq_storeTcbWith hW f)
+    | _ => all_goals (unfold SystemState.storeTcbWith; rw [hW])
+
+/-- **A slot copy binds no ASID**: it writes one thread's slot and the
+derivation links, so the ASID table is the pre-state's. -/
+theorem threadSlotCopied_asidPools (st : SystemState) (tid : SeLe4n.ThreadId) (slot : SeLe4n.Slot)
+    (srcCNode : SeLe4n.ObjId) (srcSlot : SeLe4n.Slot) (rights : AccessRightSet) (data : UInt64) :
+    (threadSlotCopied st tid slot srcCNode srcSlot rights data).asidPools = st.asidPools := by
+  unfold threadSlotCopied spliceDeletedCdtNode threadSlotCleared
+  dsimp only
+  split <;> simp [storeTcbWith_asidPools]
+
 /-- **A slot copy keeps the thread stored** and the object table well formed. -/
 theorem threadSlotCopied_tcb {st : SystemState} {tid : SeLe4n.ThreadId} {t : TCB}
     (hObjInv : st.objects.invExt) (hT : st.getTcb? tid = some t) (slot : SeLe4n.Slot)

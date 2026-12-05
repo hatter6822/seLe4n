@@ -74,7 +74,7 @@ theorem of_kindPreservingWrite (hI : st.objects.invExt → st'.objects.invExt)
 /-- A step that writes no object, and none of the bookkeeping ghosts. -/
 theorem of_objects_eq (hO : st'.objects = st.objects)
     (hG : ghostsKept st' st := by ghosts_kept) : MappingStage st st' :=
-  fun h => ⟨hO ▸ h, fun hL => hL.of_objects_eq hO,
+  fun h => ⟨hO ▸ h, fun hL => hL.of_objects_eq hO (.of_pools_eq hG.asidPools),
     fun hB => hB.of_kept (.of_objects_eq hO hG.index hG.indexSet hG.types hG.pools)⟩
 
 /-- A stage from a state with the same objects and ghosts is a stage from this
@@ -82,7 +82,7 @@ one: the relation reads the objects and the ghosts alone. -/
 theorem of_objects_eq_left {st0 : SystemState} (hO : st0.objects = st.objects)
     (h : MappingStage st0 st') (hG : ghostsKept st0 st := by ghosts_kept) : MappingStage st st' :=
   fun hI => let ⟨hI', hL, hB⟩ := h (hO ▸ hI)
-    ⟨hI', fun hL0 => hL (hL0.of_objects_eq hO),
+    ⟨hI', fun hL0 => hL (hL0.of_objects_eq hO (.of_pools_eq hG.asidPools)),
       fun hB0 => hB (hB0.of_kept (.of_objects_eq hO hG.index hG.indexSet hG.types
         hG.pools))⟩
 
@@ -91,14 +91,14 @@ links. -/
 theorem of_objectsAgreeOffRunLinks (hI : st.objects.invExt → st'.objects.invExt)
     (hA : objectsAgreeOffRunLinks st' st) (hG : ghostsKept st' st := by ghosts_kept) :
     MappingStage st st' :=
-  of_kindPreservingWrite hI fun _ => hA.kindPreserving hG
+  of_kindPreservingWrite hI (fun _ => hA.kindPreserving hG)
 
 /-- A step whose objects agree with the pre-state's off the scheduler links —
 the run-queue links and the contexts' release-queue fields. -/
 theorem of_objectsAgreeOffSchedulerLinks (hI : st.objects.invExt → st'.objects.invExt)
     (hA : objectsAgreeOffSchedulerLinks st' st) (hG : ghostsKept st' st := by ghosts_kept) :
     MappingStage st st' :=
-  of_kindPreservingWrite hI fun _ => hA.kindPreserving hG
+  of_kindPreservingWrite hI (fun _ => hA.kindPreserving hG)
 
 /-- A step that keeps the store's table invariant and every object's mapping
 facts (`SystemState.mappingFactsKept`), and moves no bookkeeping ghost: a write
@@ -106,7 +106,8 @@ that may also move binding codes, untyped records or table back-links. -/
 theorem of_mappingFactsKept (hI : st.objects.invExt → st'.objects.invExt)
     (hK : st.objects.invExt → st.mappingFactsKept st')
     (hG : ghostsKept st' st := by ghosts_kept) : MappingStage st st' :=
-  fun h => ⟨hI h, fun hL => hL.of_mappingFactsKept (hK h), fun hB => hB.of_kept
+  fun h => ⟨hI h, fun hL => hL.of_mappingFactsKept (hK h) (.of_pools_eq hG.asidPools),
+    fun hB => hB.of_kept
     ⟨hG.index, hG.indexSet, hG.types, fun x => by
       rcases hK h x with e | ⟨pre, post, hp, hq, ht, -⟩
       · rw [e]

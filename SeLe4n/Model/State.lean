@@ -2666,6 +2666,17 @@ slot, its low bits the pool's entry.  `ASID.invalid` is bound to nothing. -/
 @[simp] theorem SystemState.asidLookup_invalid (st : SystemState) :
     st.asidLookup SeLe4n.ASID.invalid = none := AsidPoolTable.lookup_invalid _
 
+/-- WS-SX SX53.2 part 7: **an unbind binds nothing anew**: what a state whose
+pool table is another's with one ASID unbound binds, the other bound, and the
+ASID is not it. -/
+theorem SystemState.asidLookup_of_pools_unbind {st st' : SystemState} {a0 : SeLe4n.ASID}
+    (hA : st'.asidPools = st.asidPools.unbind a0) {a : SeLe4n.ASID} {o : SeLe4n.ObjId}
+    (h : st'.asidLookup a = some o) : st.asidLookup a = some o ∧ a ≠ a0 := by
+  unfold SystemState.asidLookup at h ⊢; rw [hA] at h
+  by_cases ha : a = a0
+  · subst ha; rw [AsidPoolTable.lookup_unbind_self] at h; cases h
+  · rw [AsidPoolTable.lookup_unbind_ne _ ha] at h; exact ⟨h, ha⟩
+
 /-- WS-SX SX53.2 part 4: **ASID `a` is bound to the root at `oid`**, as a
 check a compiled path reads: the entry's word compared with `oid`'s, so the
 check builds no `Option` (`asidLookup_of_asidHolds`). -/
@@ -3386,15 +3397,19 @@ structure SystemState.ghostsKept (st' st : SystemState) : Prop where
   /-- WS-SX SX53.1 (D87): and the id pools read as they did — only a retype
   window's draw and an erase's return write them. -/
   pools : st'.idPools = st.idPools := by first | rfl | assumption
+  /-- WS-SX SX53.2 part 7: and the ASID table reads as it did — only an ASID
+  assign, a pool make, a pool delete and a retired root's release write it. -/
+  asidPools : st'.asidPools = st.asidPools := by first | rfl | assumption
 
 theorem SystemState.ghostsKept.refl (st : SystemState) : SystemState.ghostsKept st st :=
-  ⟨rfl, rfl, rfl, Nat.le_refl _, rfl⟩
+  ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl⟩
 
 theorem SystemState.ghostsKept.trans {st st' st'' : SystemState}
     (h2 : SystemState.ghostsKept st'' st') (h1 : SystemState.ghostsKept st' st) :
     SystemState.ghostsKept st'' st :=
   ⟨h2.index.trans h1.index, h2.indexSet.trans h1.indexSet, h2.types.trans h1.types,
-    Nat.le_trans h1.objectsCapacity h2.objectsCapacity, h2.pools.trans h1.pools⟩
+    Nat.le_trans h1.objectsCapacity h2.objectsCapacity, h2.pools.trans h1.pools,
+    h2.asidPools.trans h1.asidPools⟩
 
 /-- Two states equal off the objects and the scheduler — or off any fields but
 the three ghosts — keep them. -/
@@ -3405,7 +3420,7 @@ theorem SystemState.ghostsKept.of_eq {st st' : SystemState} (h : st' = st) :
 theorem SystemState.ghostsKept.of_objectsOnly {st st' : SystemState}
     (h : st' = { st with objects := st'.objects })
     (hC : st.objects.capacity ≤ st'.objects.capacity) : SystemState.ghostsKept st' st :=
-  ⟨by rw [h], by rw [h], by rw [h], hC, by rw [h]⟩
+  ⟨by rw [h], by rw [h], by rw [h], hC, by rw [h], by rw [h]⟩
 
 /-- WS-UC UC3: closes a goal that a step does not shrink a table: the table is
 kept, or written by the `RHTable` writes, each of which never shrinks it
@@ -3421,8 +3436,8 @@ macro "ghosts_kept" : tactic => `(tactic| first
   | exact SeLe4n.Model.SystemState.ghostsKept.refl _
   | assumption
   | exact SeLe4n.Model.SystemState.ghostsKept.of_eq (by assumption)
-  | (refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;> first | rfl | (simp <;> done) | capacity_kept)
-  | (subst_vars; refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;> first | rfl | (simp <;> done) | capacity_kept))
+  | (refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;> first | rfl | (simp <;> done) | capacity_kept)
+  | (subst_vars; refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;> first | rfl | (simp <;> done) | capacity_kept))
 
 /-- **A store over an object of the same kind moves no ghost**: the key is
 already indexed, and its type does not change. -/
@@ -3438,7 +3453,7 @@ theorem SystemState.ghostsKept.storeObject_sameKind {st st' : SystemState} {id :
   rw [hOld] at hIdx hSet
   rw [hKeep] at hTy
   exact ⟨by simpa using hIdx, by simpa using hSet, by simpa using hTy,
-    storeObject_capacity_le hStore, storeObject_idPools hStore⟩
+    storeObject_capacity_le hStore, storeObject_idPools hStore, storeObject_asidPools hStore⟩
 
 /-- **`kindPreservingWrite` without its binding-code clause**: at every key the
 store is unchanged or holds an object of the same non-`cnode` kind with the same
@@ -3933,6 +3948,8 @@ def clearReschedulePendingOnCore (st : SystemState) (c : CoreId) : SystemState :
     (st.markReschedulePendingOnCore c).objectIndex = st.objectIndex := rfl
 @[simp] theorem markReschedulePendingOnCore_idPools (st : SystemState) (c : CoreId) :
     (st.markReschedulePendingOnCore c).idPools = st.idPools := rfl
+@[simp] theorem markReschedulePendingOnCore_asidPools (st : SystemState) (c : CoreId) :
+    (st.markReschedulePendingOnCore c).asidPools = st.asidPools := rfl
 @[simp] theorem markReschedulePendingOnCore_machine (st : SystemState) (c : CoreId) :
     (st.markReschedulePendingOnCore c).machine = st.machine := rfl
 @[simp] theorem markReschedulePendingOnCore_scheduler (st : SystemState) (c : CoreId) :
@@ -3948,6 +3965,8 @@ def clearReschedulePendingOnCore (st : SystemState) (c : CoreId) : SystemState :
     (st.clearReschedulePendingOnCore c).objectIndex = st.objectIndex := rfl
 @[simp] theorem clearReschedulePendingOnCore_idPools (st : SystemState) (c : CoreId) :
     (st.clearReschedulePendingOnCore c).idPools = st.idPools := rfl
+@[simp] theorem clearReschedulePendingOnCore_asidPools (st : SystemState) (c : CoreId) :
+    (st.clearReschedulePendingOnCore c).asidPools = st.asidPools := rfl
 @[simp] theorem clearReschedulePendingOnCore_machine (st : SystemState) (c : CoreId) :
     (st.clearReschedulePendingOnCore c).machine = st.machine := rfl
 @[simp] theorem clearReschedulePendingOnCore_scheduler (st : SystemState) (c : CoreId) :

@@ -2822,8 +2822,21 @@ theorem retireCarvedObject_preserves_teardownWellFormed (st : SystemState) (x : 
       · rwa [← e]
       · rw [hn] at h; cases h
     · rwa [← hNe o hx]
+  -- the retire unbinds at most the retired root's ASID, and binds nothing
+  have hLk : ∀ a o, (retireCarvedObject st x).asidLookup a = some o → st.asidLookup a = some o := by
+    intro a o h
+    cases hR : st.getVSpaceRoot? x with
+    | none =>
+      have hA : (retireCarvedObject st x).asidPools = st.asidPools := by
+        unfold retireCarvedObject; split <;> simp [hR]
+      rwa [SystemState.asidLookup_congr hA] at h
+    | some r0 =>
+      have hA : (retireCarvedObject st x).asidPools = st.asidPools.unbind (releasedAsid st x r0) := by
+        unfold retireCarvedObject; rw [if_pos (by simp [hR])]; simp [hR]
+      exact (SystemState.asidLookup_of_pools_unbind hA h).1
   have hShrink : vspaceRootsShrink st (retireCarvedObject st x) :=
-    fun oid r' h' => ⟨r', hBack oid r' h', rfl, fun _ _ hm => hm, fun _ _ he => he, fun _ hs => hs⟩
+    fun oid r' h' => ⟨r', hBack oid r' h', rfl, fun _ _ hm => hm, fun _ _ he => he, fun _ hs => hs,
+      hLk _ _⟩
   refine ⟨?_, hShrink⟩
   cases hR : st.getVSpaceRoot? x with
   | none =>
@@ -2840,45 +2853,32 @@ theorem retireCarvedObject_preserves_teardownWellFormed (st : SystemState) (x : 
     have hGuard : ((st.getFrame? x).isSome || (st.getUntyped? x).isSome ||
         (st.getVSpaceRoot? x).isSome || (st.getPageTable? x).isSome) = true := by
       simp [hR]
-    have hRel : releasedAsid st x r0 = r0.asid :=
-      releasedAsid_of_complete (fun hv => hB.2.2.1.2.1 x r0 hX hv)
-    have hA : (retireCarvedObject st x).asidPools = st.asidPools.unbind r0.asid := by
-      unfold retireCarvedObject; rw [if_pos hGuard]; simp [hR, hRel]
-    have hLkSelf : (retireCarvedObject st x).asidLookup r0.asid = none := by
-      unfold SystemState.asidLookup; rw [hA]; exact AsidPoolTable.lookup_unbind_self _ _
-    have hLkNe : ∀ a, a ≠ r0.asid →
-        (retireCarvedObject st x).asidLookup a = st.asidLookup a := by
-      intro a ha; unfold SystemState.asidLookup; rw [hA]; exact AsidPoolTable.lookup_unbind_ne _ ha
-    have hXn : (retireCarvedObject st x).objects[x]? = none :=
-      hSelf (.inr (.inr (.inr (.inl ⟨r0, hX⟩))))
+    have hA : (retireCarvedObject st x).asidPools =
+        st.asidPools.unbind (releasedAsid st x r0) := by
+      unfold retireCarvedObject; rw [if_pos hGuard]; simp [hR]
     refine ⟨hI', ?_⟩
     unfold Architecture.vspaceInvariantBundle Architecture.vspaceAsidRootsUnique
       Architecture.vspaceRootNonOverlap Architecture.asidBindingsConsistent
       Architecture.wxExclusiveInvariant Architecture.boundedAddressTranslation
       Architecture.vspaceCrossAsidIsolation Architecture.canonicalAddressInvariant
       Architecture.vspaceMappingsWellFormed at hB ⊢
-    obtain ⟨c1, c2, ⟨c3a, c3b, c3c, c3d⟩, c4, c5, c6, c7, c8⟩ := hB
-    refine ⟨fun o1 o2 r1 r2 h1 h2 => c1 o1 o2 r1 r2 (hBack _ _ h1) (hBack _ _ h2),
-      fun o r h => c2 o r (hBack _ _ h), ⟨fun a o hT => ?_, fun o r h hv => ?_, ?_,
+    obtain ⟨-, c2, ⟨c3a, -, c3d⟩, c4, c5, -, c7, c8⟩ := hB
+    refine ⟨Architecture.vspaceAsidRootsUnique_holds _,
+      fun o r h => c2 o r (hBack _ _ h), ⟨fun a o hT => ?_, SystemState.asidLookup_invalid _,
         fun o r h hv => c3d o r (hBack _ _ h) hv⟩,
       fun o r v p q h => c4 o r v p q (hBack _ _ h),
       fun o r v p q h => c5 o r v p q (hBack _ _ h),
-      fun o1 o2 r1 r2 h1 h2 => c6 o1 o2 r1 r2 (hBack _ _ h1) (hBack _ _ h2),
+      Architecture.vspaceCrossAsidIsolation_holds _,
       fun o r v p q h => c7 o r v p q (hBack _ _ h),
       fun o r h => c8 o r (hBack _ _ h)⟩
-    · by_cases ha : a = r0.asid
-      · subst ha; rw [hLkSelf] at hT; cases hT
-      · rw [hLkNe a ha] at hT
-        obtain ⟨r, hr, hra⟩ := c3a a o hT
-        have hox : o ≠ x := by
-          intro e; subst e; rw [hX] at hr; cases hr; exact ha hra.symm
-        exact ⟨r, by rw [hNe o hox]; exact hr, hra⟩
-    · have hox : o ≠ x := by intro e; subst e; rw [hXn] at h; cases h
-      have hr := hBack o r h
-      have hAs : r.asid ≠ r0.asid := c6 o x r r0 hr hX hv hox
-      rw [hLkNe _ hAs]
-      exact c3b o r hr hv
-    · exact SystemState.asidLookup_invalid _
+    -- a binding after the retire was one before it, and not of the retired
+    -- root: the retire unbinds the ASID that binds it
+    obtain ⟨hT0, hNeA⟩ := SystemState.asidLookup_of_pools_unbind hA hT
+    obtain ⟨r, hr, hra⟩ := c3a a o hT0
+    have hox : o ≠ x := by
+      intro e; subst e; rw [hX] at hr; cases hr
+      exact hNeA (by rw [releasedAsid_of_lookup (hra ▸ hT0)]; exact hra.symm)
+    exact ⟨r, by rw [hNe o hox]; exact hr, hra⟩
 
 /-- **The recorded retire keeps the teardown's state well formed and only
 shrinks roots**: the unrecord writes an untyped where an untyped stands, the
@@ -2905,7 +2905,8 @@ theorem retireRecordedObject_preserves_teardownWellFormed (ec : Concurrency.Core
       · rw [hU, hU']; simp
     exact ⟨teardownWellFormed_of_roots_eq hI (retireUnrecord_asidPools _ _ _) hR hW,
       fun oid r' h' => ⟨r', (hR oid r').1 h', rfl, fun _ _ hm => hm, fun _ _ he => he,
-        fun _ hs => hs⟩, hZ⟩
+        fun _ hs => hs, fun hb => by
+          rwa [SystemState.asidLookup_congr (retireUnrecord_asidPools _ _ _)] at hb⟩, hZ⟩
   generalize retireUnrecord recorder x st = st1 at h1
   obtain ⟨hW1, hS1', hRoom1⟩ := h1
   obtain ⟨hW2, hS2⟩ := retireCarvedObject_preserves_teardownWellFormed st1 x hW1 hRoom1
@@ -2914,12 +2915,10 @@ theorem retireRecordedObject_preserves_teardownWellFormed (ec : Concurrency.Core
       ((asidReleaseRound_objects _ _ _))
       ((asidReleaseRound_asidPools _ _ _)) hW2, ?_⟩
     refine hS1'.trans (hS2.trans ?_)
-    intro oid r' h'
-    rw [asidReleaseRound_objects] at h'
-    exact ⟨r', h', rfl, fun _ _ hm => hm, fun _ _ he => he, fun _ hs => hs⟩
-  · refine ⟨teardownWellFormed_of_tables_eq rfl rfl hW2, hS1'.trans (hS2.trans ?_)⟩
-    intro oid r' h'
-    exact ⟨r', h', rfl, fun _ _ hm => hm, fun _ _ he => he, fun _ hs => hs⟩
+    exact vspaceRootsShrink_of_pools_eq (asidReleaseRound_objects _ _ _)
+      (asidReleaseRound_asidPools _ _ _)
+  · exact ⟨teardownWellFormed_of_tables_eq rfl rfl hW2,
+      hS1'.trans (hS2.trans (vspaceRootsShrink.refl _))⟩
 
 /-- **The passive erase keeps the teardown's state well formed and keeps every
 root**: a passive object is no root, and the ASID table is not written. -/
@@ -2939,7 +2938,7 @@ theorem eraseRetiredObject_preserves_teardownWellFormed (st : SystemState) (x : 
       · intro h; rw [h] at hp; exact hp.elim
   exact ⟨teardownWellFormed_of_roots_eq hI hA hR hW,
     fun oid r' h' => ⟨r', (hR oid r').1 h', rfl, fun _ _ hm => hm, fun _ _ he => he,
-      fun _ hs => hs⟩⟩
+      fun _ hs => hs, fun hb => by rwa [SystemState.asidLookup_congr hA] at hb⟩⟩
 
 /-- **The retire keeps the teardown's state well formed and only shrinks
 roots**: the passive erase keeps every root

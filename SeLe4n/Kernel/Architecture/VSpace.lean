@@ -689,16 +689,28 @@ theorem vspaceMapPageCheckedWithFlushFromState_perCoreTlb_eq
 -- resolveAsidRoot extraction and characterization lemmas (F-08 / TPI-001)
 -- ============================================================================
 
-/-- No two address spaces hold the same assigned ASID.  A root that holds no
-ASID (`ASID.invalid`, as every carved root does until an `ASIDPool_Assign`
-names it) is exempt: any number of unassigned roots coexist, as in seL4. -/
+/-- **A bound ASID names exactly one address space**: two roots that their
+ASIDs bind (`SystemState.asidLookup`) and that hold one ASID are one root.
+
+WS-SX SX53.2 part 7 (D76): restated from "no two roots hold one assigned
+ASID".  seL4's `deleteASIDPool` writes nothing to the roots its pool bound, so
+each keeps its ASID (its capability stays mapped); once the pool's slot is made
+again and the ASID assigned to another root, two roots hold it, and only the
+one it binds is an address space the hardware can reach.  A root that holds no
+ASID (`ASID.invalid`) is bound by none. -/
 def vspaceAsidRootsUnique (st : SystemState) : Prop :=
   ∀ (oid₁ oid₂ : SeLe4n.ObjId) (root₁ root₂ : VSpaceRoot),
     st.objects[oid₁]? = some (KernelObject.vspaceRoot root₁) →
     st.objects[oid₂]? = some (KernelObject.vspaceRoot root₂) →
-    root₁.asid ≠ SeLe4n.ASID.invalid →
+    st.asidLookup root₁.asid = some oid₁ →
+    st.asidLookup root₂.asid = some oid₂ →
     root₁.asid = root₂.asid →
     oid₁ = oid₂
+
+/-- Every state's bound ASIDs name one root each: the lookup is a function. -/
+theorem vspaceAsidRootsUnique_holds (st : SystemState) : vspaceAsidRootsUnique st := by
+  intro o1 o2 r1 r2 _ _ h1 h2 he
+  rw [he, h2] at h1; exact (Option.some.inj h1).symm
 
 /-- WS-G3: Extract concrete object-store and ASID table facts from a successful
     `resolveAsidRoot` result. Pure definitional — no invariant hypothesis needed. -/

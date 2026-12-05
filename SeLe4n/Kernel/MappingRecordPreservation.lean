@@ -156,10 +156,10 @@ to the base of the frame the capability targets, is live
 theorem slotWitnessesNoMapping_of_notLive {st : SystemState} {s : SlotRef} {cap : Capability}
     (hW : teardownWellFormed st) (hC : st.slotCapAt s = some cap)
     (hLive : capabilityMappingLive st cap = false) : st.slotWitnessesNoMapping s := by
-  intro c fid f rid root v perms e hc ht hf hr hm he hmap
+  intro c fid f rid root v perms e hc ht hf hr hB hm he hmap
   rw [hC] at hc; cases hc
   have hG : st.getFrame? fid = some f := (SystemState.getFrame?_eq_some_iff st fid f).2 hf
-  have hRes := resolveAsidRoot_of_root hW hr (hW.2.2.2.1.assigned_of_epoch hr he)
+  have hRes := resolveAsidRoot_of_root hW hr hB
   unfold capabilityMappingLive capabilityMappedPage mappedPageLive at hLive
   simp only [hmap, ht, hG, Option.map_some, hRes, VSpaceRoot.lookup, hm, he] at hLive
   simp at hLive
@@ -215,16 +215,12 @@ theorem vspaceMapFromFrameCap_preserves_liveMappingsRecorded (tid : SeLe4n.Threa
   have hfEq : frame = f := by
     rw [SystemState.getFrame?_eq_some_iff, hNe1 fid hFR, hFr] at hF1; cases hF1; rfl
   subst hfEq
-  obtain ⟨-, hRoot2, hAsid2⟩ := Architecture.resolveAsidRoot_some_implies_obj st1 _ _ _ hRes1
+  obtain ⟨hL2, hRoot2, -⟩ := Architecture.resolveAsidRoot_some_implies_obj st1 _ _ _ hRes1
   have hId2 : rootId = rootId2 := by
-    by_cases hne : rootId2 = rootId
-    · exact hne.symm
-    exfalso
-    rw [hNe1 _ hne] at hRoot2
-    have h2 := resolveAsidRoot_of_root hW hRoot2
-      (by rw [hAsid2]; exact Architecture.resolveAsidRoot_some_ne_invalid hRes1)
-    rw [hAsid2, hRes] at h2
-    cases h2; exact hne rfl
+    rw [SystemState.asidLookup_congr
+      (vspaceMapPageCheckedWithShootdownFromStatePerCore_asidPools _ _ _ _ _ hMap),
+      (Architecture.resolveAsidRoot_some_implies_obj st _ _ _ hRes).1] at hL2
+    exact Option.some.inj hL2
   subst hId2
   rw [hAt1] at hRoot2; cases hRoot2
   have hIT := storeObject_preserves_objects_invExt _ _ _ _ hI1 hS1
@@ -270,8 +266,11 @@ theorem vspaceMapFromFrameCap_preserves_liveMappingsRecorded (tid : SeLe4n.Threa
   have hMI : root.mappings.invExt := hWF.1.1
   have hEI : root.mappingEpochs.invExt := hWF.2.1
   refine SystemState.liveMappingsRecorded.of_step frameSlot args.asid args.vaddr frame.base
-    args.perms frame.mapEpoch ?_ ?_ ?_ ?_ (slotWitnessesNoMapping_of_notLive hW hCap hLive) ?_ hL
-  · intro rid r' v p perms e hR' hM hE'
+    args.perms frame.mapEpoch ?_ ?_ ?_ ?_ (slotWitnessesNoMapping_of_notLive hW hCap hLive) ?_
+    (.of_pools_eq (by
+      rw [storeObject_asidPools hS3, storeObject_asidPools hS2, storeObject_asidPools hS1,
+        vspaceMapPageCheckedWithShootdownFromStatePerCore_asidPools _ _ _ _ _ hMap])) hL
+  · intro rid r' v p perms e hR' _ hM hE'
     rw [hObj] at hR'
     by_cases h1 : rid = frameSlot.cnode
     · rw [if_pos h1] at hR'; cases hR'
@@ -365,10 +364,13 @@ theorem liveMappingsRecorded_of_rootShrinkStore {st st' : SystemState} {rootId :
       root'.mappings[v]? = some e → root.mappings[v]? = some e)
     (hEp : ∀ (v : SeLe4n.VAddr) (n : Nat), root'.mappingEpochs[v]? = some n →
       root.mappingEpochs[v]? = some n)
-    (hL : st.liveMappingsRecorded) : st'.liveMappingsRecorded := by
+    (hL : st.liveMappingsRecorded)
+    (hA : SystemState.asidBindingsSub st st' := by asid_bindings_kept) :
+    st'.liveMappingsRecorded := by
   refine SystemState.liveMappingsRecorded.of_shrink (fun rid r' hR => ?_)
     (SystemState.mappingRecordsKept.of_fwd (fun r cap hc _ => ?_) (fun fid f hf => ?_))
-    (SystemState.threadSlotsDrawnFrom.of_key rootId hNe fun t' hT => by rw [hAt] at hT; cases hT) hL
+    (SystemState.threadSlotsDrawnFrom.of_key rootId hNe fun t' hT => by rw [hAt] at hT; cases hT)
+    hA hL
   · by_cases hk : rid = rootId
     · subst hk; rw [hAt] at hR; cases hR; exact ⟨root, hRoot, hAsid, hSub, hEp⟩
     · rw [hNe rid hk] at hR; exact ⟨r', hR, rfl, fun _ _ h => h, fun _ _ h => h⟩
@@ -408,6 +410,7 @@ theorem vspaceUnmapPage_preserves_liveMappingsRecorded {asid : SeLe4n.ASID}
         (VSpaceRoot.unmapPage_asid_eq root root' vaddr hUn)
         (Architecture.VSpaceRoot.unmapPage_mappings_sub root root' vaddr hKK.1 hUn)
         (Architecture.VSpaceRoot.unmapPage_mappingEpochs_sub root root' vaddr hKK.2 hUn) hL
+        (.of_pools_eq (by rw [storeObject_asidPools h]; rfl))
 
 /-- **The verified unmap the `.vspaceUnmap` arm runs writes the objects its
 page-table erase does**: the flush, the shootdown round, the drain and the
@@ -464,6 +467,8 @@ theorem vspaceUnmapPageWithShootdownAndIcacheBroadcast_preserves_liveMappingsRec
   obtain ⟨stU, hU, hO⟩ := vspaceUnmapPageWithShootdownAndIcacheBroadcast_ok_objects ec asid vaddr
     st st' h
   exact SystemState.liveMappingsRecorded.of_objects_eq hO
+    (.of_pools_eq ((vspaceUnmapPageWithShootdownAndIcacheBroadcast_ok_asidPools ec asid vaddr h).trans
+      (vspaceUnmapPage_asidPools asid vaddr hU).symm))
     (vspaceUnmapPage_preserves_liveMappingsRecorded hW hL hU)
 
 /-- **The `.vspaceUnifyInstruction` arm keeps the mappings recorded**: a cache
@@ -472,7 +477,8 @@ theorem vspaceUnifyInstructionPage_preserves_liveMappingsRecorded {asid : SeLe4n
     {vaddr : SeLe4n.VAddr} {st st' : SystemState} (hL : st.liveMappingsRecorded)
     (h : Architecture.vspaceUnifyInstructionPage asid vaddr st = .ok ((), st')) :
     st'.liveMappingsRecorded :=
-  SystemState.liveMappingsRecorded.of_objects_eq (Architecture.vspaceUnifyInstructionPage_frame h).1 hL
+  SystemState.liveMappingsRecorded.of_objects_eq (Architecture.vspaceUnifyInstructionPage_frame h).1
+    (.of_pools_eq (Architecture.vspaceUnifyInstructionPage_frame h).2.1) hL
 
 /-- **The `.pageTableMap` arm keeps the mappings recorded.**  The table's store
 keeps every object's kind and mapping facts (it writes the table's install
@@ -495,32 +501,36 @@ theorem pageTableMap_preserves_liveMappingsRecorded {tableId rootId : SeLe4n.Obj
   have hL1 : st1.liveMappingsRecorded :=
     hL.of_kindPreservingWrite (storeObject_kindPreservingWrite hObjInv hS1 hTo rfl
       (by simp [KernelObject.objectType]))
-  have key : ∀ st2 : SystemState, st2.objects = st1.objects →
+  have key : ∀ st2 : SystemState, st2.objects = st1.objects → st2.asidPools = st1.asidPools →
       storeObject rootId (.vspaceRoot (root.withTableSlot level
         (PageTableSlot.indexOf level vaddr) tableId)) st2 = .ok ((), st') →
       st'.liveMappingsRecorded := by
-    intro st2 hO hS
+    intro st2 hO hP hS
     have hI2 : st2.objects.invExt := by rw [hO]; exact hI1
     exact liveMappingsRecorded_of_rootShrinkStore (root := root)
       (root' := root.withTableSlot level (PageTableSlot.indexOf level vaddr) tableId)
       (by rw [hO]; exact hR1)
       (storeObject_objects_eq _ _ _ _ hI2 hS)
       (fun k hk => storeObject_objects_ne _ _ _ k _ hk hI2 hS) rfl
-      (fun _ _ hv => hv) (fun _ _ hv => hv) (hL1.of_objects_eq hO)
-  exact key _ (Architecture.recordPhysicalWrites_objects _ _) hS2
+      (fun _ _ hv => hv) (fun _ _ hv => hv) (hL1.of_objects_eq hO (.of_pools_eq hP))
+      (.of_pools_eq (storeObject_asidPools hS))
+  exact key _ (Architecture.recordPhysicalWrites_objects _ _) rfl hS2
 
 /-- **WS-SX SX53.2 part 3: a root stored over a root keeps the mappings
 recorded when it holds no mapping epoch**: every other key keeps its object, the
 key held a root (so no capability's slot and no frame), and the new root adds
-no live mapping.  What the ASID assign is: it names an unnamed root, which
-holds no epoch (`asidBindingsConsistent`). -/
+no live mapping, and every binding after the step to another root was one
+before it.  What the ASID assign is: it names an unnamed root, which holds no
+epoch (`asidBindingsConsistent`), and binds one ASID, to that root. -/
 theorem liveMappingsRecorded_of_epochlessRootStore {st st' : SystemState} {k : SeLe4n.ObjId}
     {root root' : VSpaceRoot} (hPre : st.objects[k]? = some (.vspaceRoot root))
     (hK : st'.objects[k]? = some (.vspaceRoot root'))
     (hNe : ∀ j, j ≠ k → st'.objects[j]? = st.objects[j]?)
     (hNoEpoch : ∀ (v : SeLe4n.VAddr) (e : Nat), root'.mappingEpochs[v]? = some e → False)
+    (hA : ∀ (a : SeLe4n.ASID) (rid : SeLe4n.ObjId), st'.asidLookup a = some rid → rid ≠ k →
+      st.asidLookup a = some rid)
     (h : st.liveMappingsRecorded) : st'.liveMappingsRecorded := by
-  refine ⟨fun rid root0 v p perms e hR hM hE => ?_, fun tid t s cap hT hc => ?_⟩
+  refine ⟨fun rid root0 v p perms e hR hB hM hE => ?_, fun tid t s cap hT hc => ?_⟩
   rotate_left
   · by_cases hr : tid = k
     · subst hr; rw [hK] at hT; cases hT
@@ -528,7 +538,8 @@ theorem liveMappingsRecorded_of_epochlessRootStore {st st' : SystemState} {k : S
   by_cases hr : rid = k
   · subst hr; rw [hK] at hR; cases hR; exact (hNoEpoch v e hE).elim
   · rw [hNe rid hr] at hR
-    obtain ⟨r, cap, fid, f, hc, ht, hf, hb, hq, hm⟩ := h.1 rid root0 v p perms e hR hM hE
+    obtain ⟨r, cap, fid, f, hc, ht, hf, hb, hq, hm⟩ := h.1 rid root0 v p perms e hR
+      (hA _ _ hB hr) hM hE
     have hcK : r.cnode ≠ k := by
       intro hx
       rw [SystemState.slotCapAt_eq_bind, hx, hPre] at hc

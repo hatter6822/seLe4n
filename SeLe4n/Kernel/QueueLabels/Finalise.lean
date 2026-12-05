@@ -187,7 +187,7 @@ theorem storeEndpointBlockedCancelled (s : SystemState) (e : SeLe4n.ObjId) (q : 
     fun _ _ => TcbNtfnKept.of_notBlocked (fun _ h => by simp [cancelledEndpointWaiterTcb] at h)
   exact ⟨(EndpointWaitersShrink.of_ipcKept k).trans ((EndpointWaitersShrink.of_ipcKept
     (tcbProjKept.updateTcb _ t (f := tcbOffQueue) i fun _ => rfl)).trans S3.shrink), hN, hQ,
-    S3.invExt, .of_eq hA⟩
+    S3.invExt, .of_pools_eq hA⟩
 
 /-- **One reply waiter orphaned**: still blocked on its reply. -/
 theorem orphanReplyWaiter (s : SystemState) (w x : SeLe4n.ThreadId) (hInv : s.objects.invExt) :

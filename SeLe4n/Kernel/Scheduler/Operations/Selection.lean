@@ -2601,6 +2601,9 @@ theorem descheduleAtPlacement_onlyObjectsSchedulerDiffer (st : SystemState)
 @[simp] theorem descheduleAtPlacement_idPools (st : SystemState) (tid : SeLe4n.ThreadId) :
     (descheduleAtPlacement st tid).idPools = st.idPools :=
   (congrArg SystemState.idPools (descheduleAtPlacement_onlyObjectsSchedulerDiffer st tid) :)
+@[simp] theorem descheduleAtPlacement_asidPools (st : SystemState) (tid : SeLe4n.ThreadId) :
+    (descheduleAtPlacement st tid).asidPools = st.asidPools :=
+  (congrArg SystemState.asidPools (descheduleAtPlacement_onlyObjectsSchedulerDiffer st tid) :)
 /-- **WS-RR RR8.12 Cut C6e**: and so it keeps object-store integrity — the form
 every consumer that hands a descheduled state to a step reading `invExt` wants.
 Stated here rather than re-derived: it was spelled inline at three sites in

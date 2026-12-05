@@ -370,9 +370,10 @@ theorem markKeyChangeFrom_ghostsKept (pre post : SystemState) (tid : SeLe4n.Thre
     SystemState.ghostsKept (markKeyChangeFrom pre post tid) post :=
   have e := markKeyChangeFrom_extract_frame
     (fun s => (s.objectIndex, s.objectIndexSet, s.lifecycle.objectTypes, s.objects.capacity,
-      s.idPools)) pre post tid (fun _ _ => rfl)
+      s.idPools, s.asidPools)) pre post tid (fun _ _ => rfl)
   ⟨congrArg (·.1) e, congrArg (·.2.1) e, congrArg (·.2.2.1) e,
-    Nat.le_of_eq (congrArg (·.2.2.2.1) e).symm, congrArg (·.2.2.2.2) e⟩
+    Nat.le_of_eq (congrArg (·.2.2.2.1) e).symm, congrArg (·.2.2.2.2.1) e,
+    congrArg (·.2.2.2.2.2) e⟩
 
 /-- The `.reschedule` SGIs a step owes, from the flag vector captured before
 dispatch and the committed state's: one per core whose flag went
@@ -535,6 +536,11 @@ theorem markKeyChangeFor_onlyObjectsSchedulerDiffer (st : SystemState) (tid : Se
     (k : SeLe4n.Priority × SeLe4n.Deadline × SeLe4n.DomainId) :
     (markKeyChangeFor st tid k).idPools = st.idPools :=
   markKeyChangeFor_extract_frame (fun s => s.idPools) st tid k
+    (fun _ _ => by first | rfl | simp [SystemState.markReschedulePendingOnCore])
+@[simp] theorem markKeyChangeFor_asidPools (st : SystemState) (tid : SeLe4n.ThreadId)
+    (k : SeLe4n.Priority × SeLe4n.Deadline × SeLe4n.DomainId) :
+    (markKeyChangeFor st tid k).asidPools = st.asidPools :=
+  markKeyChangeFor_extract_frame (fun s => s.asidPools) st tid k
     (fun _ _ => by first | rfl | simp [SystemState.markReschedulePendingOnCore])
 
 @[simp] theorem markKeyChangeFor_lifecycle (st : SystemState) (tid : SeLe4n.ThreadId)
@@ -927,6 +933,10 @@ theorem markKeyChangeFor_reschedulePendingOnCore_mono (st : SystemState)
 @[simp] theorem markCandidacyGainFor_idPools (st : SystemState) (tid : SeLe4n.ThreadId) (b : Bool) :
     (markCandidacyGainFor st tid b).idPools = st.idPools :=
   markCandidacyGainFor_extract_frame (fun s => s.idPools) st tid b
+    (fun _ _ => by first | rfl | simp [SystemState.markReschedulePendingOnCore])
+@[simp] theorem markCandidacyGainFor_asidPools (st : SystemState) (tid : SeLe4n.ThreadId) (b : Bool) :
+    (markCandidacyGainFor st tid b).asidPools = st.asidPools :=
+  markCandidacyGainFor_extract_frame (fun s => s.asidPools) st tid b
     (fun _ _ => by first | rfl | simp [SystemState.markReschedulePendingOnCore])
 
 @[simp] theorem markCandidacyGainFor_lifecycle (st : SystemState) (tid : SeLe4n.ThreadId) (b : Bool) :

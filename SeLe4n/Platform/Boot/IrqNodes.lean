@@ -347,7 +347,7 @@ theorem installIrqNodes_bootStartShape {n : Nat} {ist : IntermediateState}
       (SystemState.threadSlotsDrawnFrom.of_tcbSlots fun k => by
         rcases installIrqNodes_objects_cases hFresh k with e | ⟨e0, e⟩
         · rw [e]
-        · rw [e, e0]; rfl) hMaps⟩
+        · rw [e, e0]; rfl) (.of_pools_eq (installIrqNodes_asidPools n ist)) hMaps⟩
   · rcases installIrqNodes_objects_cases hFresh oid with e | ⟨-, e⟩
     · rw [e] at hObj; exact hShape oid obj hObj
     · rw [e] at hObj; cases hObj; exact irqNodeCNode_bootObjectShape

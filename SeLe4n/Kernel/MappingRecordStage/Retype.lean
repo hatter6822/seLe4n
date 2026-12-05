@@ -114,7 +114,8 @@ theorem untypedRetypeObject_carveStage {src dst : CSpaceAddr} {childId : SeLe4n.
       hL.of_freshObject hChildNone (storeObject_objects_eq _ _ _ _ hInvUt hStCh)
         (fun j hj => storeObject_objects_ne _ _ _ _ _ hj hInvUt hStCh)
         (CarveRequest.object_noMappingEpoch _ _ _ _ req)
-        (CarveRequest.object_threadSlotsEmpty _ _ _ _ req),
+        (CarveRequest.object_threadSlotsEmpty _ _ _ _ req)
+        (.of_pools_eq (storeObject_asidPools hStCh)),
       fun hB => storeObject_preserves_bookkeepingAgreesUnbounded _ _ _ _ hB hInvUt hStCh⟩
   rw [← CNode.setFreeIndex_of_lookup hLk, setCapFreeIndex_eq_storeObject hOCh] at hStIdx
   cases hStIdx
