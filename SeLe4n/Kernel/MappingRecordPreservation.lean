@@ -369,6 +369,69 @@ theorem vspaceMapFromFrameCap_preserves_liveMappingsRecorded (tid : SeLe4n.Threa
     rw [if_neg h3] at hT
     exact .inr ⟨t', hT, hc⟩
 
+/-- WS-SX SX53.2 part 10: **a frame map adds nothing to a stale root** — a root
+whose ASID does not name it (its pool deleted, seL4's `deleteASIDPool`, the
+ASID perhaps since assigned to another root) keeps its translations and its
+epochs.  The map writes the root its ASID resolves to, which its ASID names
+(`resolveAsidRoot`, the binds-back gate), and the tag the same root; the
+record writes a CNode and the counter a frame.  So what a stale root still
+holds is what it held when its pool was deleted, bounded by its own mappings,
+and it leaves the store with the root's own delete. -/
+theorem vspaceMapFromFrameCap_keeps_staleRoot (tid : SeLe4n.ThreadId)
+    (ec : Concurrency.CoreId) (args : Architecture.SyscallArgDecode.VSpaceMapArgs)
+    (st st' : SystemState) (hW : teardownWellFormed st)
+    (h : vspaceMapFromFrameCap tid ec args st = .ok ((), st'))
+    {rid : SeLe4n.ObjId} {r : VSpaceRoot} (hR : st.objects[rid]? = some (.vspaceRoot r))
+    (hStale : st.asidLookup r.asid ≠ some rid) :
+    st'.objects[rid]? = st.objects[rid]? := by
+  obtain ⟨frameSlot, frameCap, frame, st1, hRv, -, -, -, -, hMap, epoch, st2, hT, hRec⟩ :=
+    vspaceMapFromFrameCap_ok tid ec args st st' h
+  obtain ⟨_, fid, _, _, hTgt, hGF, -, -⟩ :=
+    resolveVSpaceMapFrame_ok_authorised tid args st frameSlot frameCap frame hRv
+  have hFid : frameCapObjId frameCap = fid := by simp [frameCapObjId, hTgt]
+  rw [hFid] at hT
+  have hFr : st.objects[fid]? = some (.frame frame) := (SystemState.getFrame?_eq_some_iff _ _ _).1 hGF
+  -- The map: the root its ASID names takes the translation.
+  obtain ⟨stB, hB, hO1⟩ :=
+    vspaceMapPageCheckedWithShootdownFromStatePerCore_ok_objects _ _ _ _ _ st st1 hMap
+  obtain ⟨rootId, root, root', hRes, -, hIB, hAtB, hNeB⟩ := vspaceMapPage_ok_objects hW.1 hB
+  obtain ⟨hL, hRoot, hAsid⟩ := Architecture.resolveAsidRoot_some_implies_obj st _ _ _ hRes
+  have hI1 : st1.objects.invExt := hO1 ▸ hIB
+  have hAt1 : st1.objects[rootId]? = some (.vspaceRoot root') := hO1 ▸ hAtB
+  have hNe1 : ∀ k, k ≠ rootId → st1.objects[k]? = st.objects[k]? := fun k hk => hO1 ▸ hNeB k hk
+  have hRR : rid ≠ rootId := by
+    intro e; subst e
+    rw [hRoot] at hR; cases hR
+    exact hStale (hAsid ▸ hL)
+  have hFR : fid ≠ rootId := fun e => by subst e; rw [hFr] at hRoot; cases hRoot
+  have hRF : rid ≠ fid := fun e => by subst e; rw [hFr] at hR; cases hR
+  -- The tag: the same root takes the epoch, the frame its next counter.
+  obtain ⟨f, rootId2, root2, stT, hF1, hRes1, -, hS1, hS2⟩ :=
+    tagFrameMapping_ok _ _ _ st1 st2 epoch hT
+  obtain ⟨hL2, hRoot2, -⟩ := Architecture.resolveAsidRoot_some_implies_obj st1 _ _ _ hRes1
+  have hP1 : ∀ k, st1.asidPoolAt? k = st.asidPoolAt? k := fun k => by
+    unfold SystemState.asidPoolAt?
+    by_cases hk : k = rootId
+    · subst hk; rw [hAt1, hRoot]
+    · rw [hNe1 k hk]
+  have hId2 : rootId = rootId2 := by
+    rw [SystemState.asidLookup_congr (SystemState.asidPoolView_congr
+      (vspaceMapPageCheckedWithShootdownFromStatePerCore_asidPools _ _ _ _ _ hMap) hP1), hL] at hL2
+    exact Option.some.inj hL2
+  subst hId2
+  have hIT := storeObject_preserves_objects_invExt _ _ _ _ hI1 hS1
+  have hI2 := storeObject_preserves_objects_invExt _ _ _ _ hIT hS2
+  -- The record: one CNode slot.
+  obtain ⟨cn, cap, hCn, -, hS3⟩ := cspaceRecordFrameMapping_ok_decompose _ _ st2 st' hRec
+  have hCn2 := (SystemState.getCNode?_eq_some_iff _ _ _).1 hCn
+  have hRC : rid ≠ frameSlot.cnode := by
+    intro e
+    rw [← e, storeObject_objects_ne _ _ _ _ _ hRF hIT hS2,
+      storeObject_objects_ne _ _ _ _ _ hRR hI1 hS1, hNe1 _ hRR, hR] at hCn2
+    cases hCn2
+  rw [storeObject_objects_ne _ _ _ _ _ hRC hI2 hS3, storeObject_objects_ne _ _ _ _ _ hRF hIT hS2,
+    storeObject_objects_ne _ _ _ _ _ hRR hI1 hS1, hNe1 _ hRR]
+
 -- ============================================================================
 -- §3  The address-space arms that remove a mapping or touch none
 -- ============================================================================

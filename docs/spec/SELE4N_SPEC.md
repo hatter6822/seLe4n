@@ -49,11 +49,11 @@ enforcement, and scheduling.
 
 | Attribute | Value |
 |-----------|-------|
-| **Package version** | `0.37.113` (`lakefile.toml`) |
+| **Package version** | `0.37.114` (`lakefile.toml`) |
 | **Lean toolchain** | `v4.28.0` (`lean-toolchain`) |
-| **Production LoC** | 734,734 across 747 Lean files |
-| **Test LoC** | 96,817 across 74 Lean test suites |
-| **Proved declarations** | 27,567 theorem/lemma declarations (zero sorry/axiom) |
+| **Production LoC** | 735,580 across 747 Lean files |
+| **Test LoC** | 96,909 across 74 Lean test suites |
+| **Proved declarations** | 27,602 theorem/lemma declarations (zero sorry/axiom) |
 | **Target hardware** | Raspberry Pi 5 (BCM2712 / ARM Cortex-A76 / ARMv8-A) |
 | **Latest audit** | pre-SM10 completeness audit at `v0.34.3` — [`UNFINISHED_SMP_WORK.md`](../planning/UNFINISHED_SMP_WORK.md), 171 confirmed findings. Prior baselines in [`docs/audits/`](../audits) |
 | **Active workstream** | **WS-BP (the bare-metal boot path)** — SM10.1's content, unblocked at v0.35.203; **BP0 (cross-implementation agreement) landed at v0.36.2** (§6.2.2), and **BP1 (aarch64 Lean object code) at v0.36.2** (§6.2.3), **BP2.1 (the Lean heap)** at v0.36.2 (§6.2.4), **BP2.2 (the kernel's Lean runtime, in Rust)** at v0.36.2 (§6.2.5), **BP2.3/BP2.4 (the library initializer, failing closed)** at v0.36.2 (§6.2.6), **BP2.6 (the boot map built from constants)** at v0.36.2 (§6.2.7), and **BP3 (the RPi5 deployment, which boots, and the proof-layer bundle of the state it installs)** at v0.36.2 (§6.2.8, §8.14.2), and **BP4.1/BP4.2 (the `lean_kernel_main` entry, and the install ordered before the secondaries by a type)** at v0.36.2 (§6.2.9), and **BP4.3/BP4.4 (the firmware's device tree reaching Lean, and the entry booting the deployment on the variant it describes)** at v0.36.2 (§6.2.10), and **BP4.5 (the image's loaded bytes cleaned to the Point of Unification before any thread can fetch)** at v0.36.2 (§6.2.11), and **BP4.6 (the verified board's RAM outside the kernel's extent mapped, and the boot map sealed before any secondary is released)** and **BP4.7 (that RAM handed to the root task as untypeds)** at v0.36.2 (§6.2.12), and **BP5.1 (the kernel image, a bare-metal binary entered at `_start` under `link.ld`)** and **BP5.2 (the Lean kernel linked into it, under `--gc-sections` from the archive lane's roots)** and **BP5.3 (the firmware's boot files, `kernel8.img` and `config.txt`, cut from that image and checked against it)** and **BP5.4 (its size and section map published with every CI run)** at v0.36.2 (§6.2.13), and **BP5.5 (the firmware's EL2 entry dropped to EL1, with the PSCI conduit following the entry level)** at v0.36.2 (§6.2.15), and **BP6 (every PE marks itself ready after its own per-PE runtime handshake and before it unmasks IRQs, and the boot halts unless every declared PE serves the kernel)** at v0.36.2 (§6.2.16), and **BP7.10 (the first gigabyte's RAM read off the firmware's account, and the constant boot map shrunk to the kernel's reserved extent)** at v0.36.3 (§6.2.17), and **BP7.1 slices 1–3 (frame capabilities, the untyped carve that mints them, and the untyped reset that returns their memory)** at v0.36.4, v0.36.5 and v0.36.6, slice 4a (child untypeds and subtree resets) at v0.36.8, the in-place VSpace-root refusal at v0.36.9, and slice 4b's VSpace-root carve at v0.36.10, `.tcbSetSpace` (a thread runs in a carved address space) at v0.36.11, intermediate page tables at v0.36.12, and every configured address space owning a table page at v0.36.13, which completes BP7.1 (§8.10.2a); BP7.2's user window and 16-bit hardware ASIDs at v0.36.14 and its physical-write ledger and translation install at v0.36.15; BP7.3–BP7.9 at v0.36.16–v0.36.22 (the whole trap frame saved, per-core restore staging, unblock-frame delivery, the live context restore, the delivered declassified badge, overflow message registers, lazily switched FP/SIMD state); and BP7.11 (the boot starts both initial threads, one per domain) at v0.36.23, which completes BP7; BP8.1's first slice (the image built for QEMU's `virt` — its device map from `src/board.rs`, its link script derived from `link.ld`, an arm64 Image header on `_start` — booted there at EL1 and at EL2 by `scripts/test_qemu.sh`) at v0.36.24, and its second (the Lean `virt` binding `SeLe4n/Platform/QemuVirt/` — its board check the RPi5 bridge's own coverage predicates, the RPi5 deployment's layout on it with every boot gate decided, and its own boot entry `lean_kernel_main_qemu_virt`, held by the boot-entry contract's table to its own approved call) at v0.36.25, and its third (the Lean-linked image booted by `scripts/test_qemu.sh --lean-kernel` on four PEs at EL1 and EL2 to every core's first idle dispatch, on every PR — §6.2.18) at v0.36.26, completing BP8.1, and BP8.2 (the four-PE bring-up gate, executed on every PR — §6.2.18) at v0.36.27. **WS-RR (SMP release readiness)** is complete (v0.34.26 → v0.35.203, RR0–RR8). SM10 (release closure → v1.0.0) follows WS-BP. See [`REGISTERED_DEBT.md`](../REGISTERED_DEBT.md) |
@@ -510,14 +510,20 @@ root CNode holds the ASID-control capability at slot `17` and pool 0's at slot
 `qemuVirtBootAsidPoolId`).  A pool capability selects
 `seL4_ARM_ASIDPool_Assign` (since v0.37.107, below) and the control capability
 `seL4_ARM_ASIDControl_MakePool` (since v0.37.110, below); the plan's SX53.2
-row orders the deletes.  Until its part 10 wires `deleteASIDPool`, the pool
-capability is non-retiring: its finality is computed as any object
-capability's, but a pool object is no retirable kind (`retirableKind`), so
-deleting the last one retires nothing and leaves the pool object
-recorded under its untyped, whose reset is then refused
-(`revocationRequired`), so that untyped's memory is not recovered.  Only the
-ASID-control holder makes pools, and it is confined to the trusted
-initialiser.
+row orders the deletes.  Since v0.37.114 deleting the last pool capability is
+seL4's `deleteASIDPool`: a pool is a retirable kind (`retirableKind`) and a
+carved one (`carvedAt`), so on every finalising delete path its retire, while
+the table's slot still names the pool (`asidPoolHeld`), records an ASID
+invalidation for every bound entry and frees the slot (`asidPoolReleased`),
+then erases the pool object, which leaves its untyped's child list, and the
+retire's tail posts one acknowledged shootdown round for each bound ASID
+(`retireRecordedTail`, `asidPoolDeleteRounds`).  No root is written: a root
+the pool bound keeps its ASID and is stale (below).  The retire keeps every
+core's cached translations admissible
+(`asidPoolReleaseRounds_preserves_tlbInvalidationConsistent_perCore`) and the
+projection, since the one slot it frees named its hidden target
+(`retireFinalObject_poolAt?_cases`).  Deleting the ASID-control capability
+writes nothing to the table: it names no object.
 
 **The pool shape (since v0.37.108).**  Every bound ASID lies in the pool
 object of a taken high slot, and ASID 0 is bound to nothing.  Both hold by the
@@ -552,9 +558,15 @@ roots' mappings.  A stale root is unusable
 and restored on no core (`threadTranslationOperands_staleRoot`,
 `restoreTargetOnCore_staleRoot`), and every TLB entry tagged with its ASID
 agrees with the root the ASID names now or is covered by a pending shootdown
-(`tlbInvalidationConsistent_perCore.staleRoot`).  The pool delete itself lands
-with SX53.2 part 10, after part 8 makes a pool an object (v0.37.112) and part 9
-moves the pool capability onto it (v0.37.113).
+(`tlbInvalidationConsistent_perCore.staleRoot`).  The pool delete landed with
+SX53.2 part 10 (v0.37.114).  A stale root's leftover state is bounded: its own
+final delete releases nothing and erases the root whole, mappings and epochs
+with it; a page table detached from it erases its translations by id
+(`detachedRoot`); a frame capability's final delete whose record names a stale
+root's ASID leaves that translation, as seL4 leaves the PTE; and no map adds to
+a stale root, since the frame map writes only the root its ASID resolves to
+(`vspaceMapFromFrameCap_keeps_staleRoot`) and the table map refuses a stale
+root (`rootAsidLive`).
 
 **The pools' labels (since v0.37.106).**  Every ASID carries its pool's label
 as l4v's `pasASIDAbs` labels it.  Since v0.37.112 a pool's label is its

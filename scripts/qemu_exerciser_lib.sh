@@ -358,9 +358,6 @@ for driver in drivers:
             # deleted; the ASID-control capability's delete beside the pools'.
             "asid-control-make-pool", "asid-control-make-pool-revoke-first",
             "made-asid-pool-delete", "untyped-retype-two-page-untyped",
-            # WS-SX SX53.2 part 8: the pool made from a one-page untyped
-            # carved from the untyped the pools are made from, deleted after.
-            "untyped-retype-pool-untyped", "pool-untyped-delete",
             "asid-control-make-pool-two-page-untyped", "two-page-untyped-delete",
             "asid-control-make-pool-short",
             "delete-asid-control-capability",

@@ -4132,7 +4132,16 @@ run_check "INVARIANT" rg -n 'and .\.vspaceMap. maps the CARVED page, writable' t
 run_negative_check "INVARIANT" rg -n '\buntypedReset(FromCap|Slot|AdmittedAt|PerformAt)?\b|\bUntypedReset\b|\buntyped_reset\b' SeLe4n tests rust
 run_negative_check "INVARIANT" rg -n '\buntypedResetWithShootdown|\buntypedResetShootdownAsids\b|\bretireCarvedObjects\b|\bcarvedSubtree[A-Z][A-Za-z]*\b|\buntypedCarvedSubtree\b|\bobjectNamesListed\b|\bretypeAsidRoundFold\b|\buntypedReset_ok_[a-z]' SeLe4n tests
 run_check "INVARIANT" rg -n -U 'def unmapLivePages[^\n]*(\n([ \t][^\n]*)?)*      if mappedPageLive st p then\n        match Architecture\.vspaceUnmapPageWithShootdownAndIcacheBroadcast' SeLe4n/Kernel/Architecture/PageTeardown.lean
-run_check "INVARIANT" rg -n -U 'def retireCarvedObject \(st : SystemState\)[^\n]*\n  if \(st\.getFrame\? id\)\.isSome \|\| \(st\.getUntyped\? id\)\.isSome \|\|\n      \(st\.getVSpaceRoot\? id\)\.isSome \|\| \(st\.getPageTable\? id\)\.isSome then' SeLe4n/Kernel/Lifecycle/Operations/CarvedObjectErase.lean
+run_check "INVARIANT" rg -n -U 'def retireCarvedObject \(st : SystemState\)[^\n]*\n  match st\.asidPoolAt\? id with\n  \| some p => withObjectErased \(asidPoolReleased st id p\) id\n  \| none =>\n  if \(st\.getFrame\? id\)\.isSome \|\| \(st\.getUntyped\? id\)\.isSome \|\|\n      \(st\.getVSpaceRoot\? id\)\.isSome \|\| \(st\.getPageTable\? id\)\.isSome then' SeLe4n/Kernel/Lifecycle/Operations/CarvedObjectErase.lean
+# WS-SX SX53.2 part 10: a pool's delete is seL4's `deleteASIDPool`: while the
+# table's slot names the pool, an invalidation for each bound ASID and the slot
+# freed; the retire's tail posts a round for each bound ASID; no root written.
+run_check "INVARIANT" rg -n -U '^def asidPoolReleased \(st : SystemState\) \(id : SeLe4n\.ObjId\) \(p : AsidPool\) :\n    SystemState :=\n  if asidPoolHeld st id p then\n    withAsidPoolCleared \(asidPoolInvalidations p\.slot p\.entries asidPoolSize st\) p\.slot\n  else st$' SeLe4n/Kernel/Lifecycle/Operations/CarvedObjectErase.lean
+run_check "INVARIANT" rg -n -U '^def retireRecordedTail \(executingCore[^\n]*\n[^\n]*\n  match st\.getVSpaceRoot\? x with\n  \| some root => asidReleaseRound executingCore \(releasedAsid st x root\) \(retireCarvedObject st x\)\n  \| none =>\n    match st\.asidPoolAt\? x with\n    \| some p => asidPoolDeleteRounds executingCore \(asidPoolHeld st x p\) p \(retireCarvedObject st x\)\n    \| none => retireCarvedObject st x$' SeLe4n/Kernel/Lifecycle/Operations/CarvedObjectErase.lean
+run_check "INVARIANT" rg -n '^theorem asidPoolReleaseRounds_preserves_tlbInvalidationConsistent_perCore($|[ ({:\[\]])' SeLe4n/Kernel/Capability/FinalRetire.lean
+run_check "INVARIANT" rg -n '^theorem retireCarvedObject_asidLookup_of_pool($|[ ({:\[\]])' SeLe4n/Kernel/Lifecycle/Operations/CarvedObjectErase.lean
+run_check "INVARIANT" rg -n '^theorem vspaceMapFromFrameCap_keeps_staleRoot($|[ ({:\[\]])' SeLe4n/Kernel/MappingRecordPreservation.lean
+run_check "INVARIANT" rg -n 'and leaves the new binding of its ASID in place' tests/VSpaceCapabilityBindingSuite.lean
 run_check "INVARIANT" rg -n -U 'def retireCarvedObject \(st : SystemState\)[^\n]*(\n([ \t][^\n]*)?)*          \| some root => \(st\.withAsidEntry \(releasedAsid st id root\) 0\)\.objects\.erase id' SeLe4n/Kernel/Lifecycle/Operations/CarvedObjectErase.lean
 run_check "INVARIANT" rg -n '^theorem of_inertOrAbsentWrites($|[ ({:\[\]])' SeLe4n/Kernel/IPC/Invariant/ReadViewAgreement.lean
 # Every live mapping is recorded on a capability to its frame: the invariant,
@@ -5533,13 +5542,13 @@ run_check "INVARIANT" rg -n '^@\[csimp\] theorem threadSlotCopied_eq_impl ' SeLe
 run_negative_check "INVARIANT" rg -n 'spaceCellOver|threadSpaceCell ' SeLe4n
 run_check "INVARIANT" rg -n -U '@\[noinline, never_extract\] def KernelObject\.unshareFresh \(o : KernelObject\) : KernelObject :=\n  o\.unshare' SeLe4n/Model/Object/Unshare.lean
 run_check "INVARIANT" rg -n -U 'def slotRetireTarget[^\n]*(\n([ \t][^\n]*)?){0,4}\n    \| \.object x => if retirableKind st x && st\.capIsFinal cnode slot then x\.val \+ 1 else 0' SeLe4n/Kernel/Capability/FinalRetire.lean
-run_check "INVARIANT" rg -n -U 'def retirableKind[^\n]*\n  match st\.getObjectType\? x with\n  \| some \.frame \| some \.pageTable \| some \.vspaceRoot => true\n  \| some \.endpoint \| some \.notification \| some \.reply \| some \.cnode => true\n  \| some \.tcb \| some \.schedContext => true\n  \| some \.untyped => true\n  \| _ => false' SeLe4n/Kernel/Capability/FinalRetire.lean
+run_check "INVARIANT" rg -n -U 'def retirableKind[^\n]*\n  match st\.getObjectType\? x with\n  \| some \.frame \| some \.pageTable \| some \.vspaceRoot => true\n  \| some \.endpoint \| some \.notification \| some \.reply \| some \.cnode => true\n  \| some \.tcb \| some \.schedContext => true\n  \| some \.untyped => true\n  \| some \.asidPool => true\n  \| _ => false' SeLe4n/Kernel/Capability/FinalRetire.lean
 # v0.36.139: a final delete of an untyped with children splices it out, as
 # seL4's derivation tree does: each child names the recorder as its parent, and
 # the recorder records the children, rebased onto the retired record's offset.
 run_check "INVARIANT" rg -n -U 'def childListAdopt : List UntypedChild → SeLe4n\.ObjId → List UntypedChild → List UntypedChild\n  \| \[\], _, _ => \[\]\n  \| ch :: rest, x, xs =>\n    if ch\.objId == x then childListRebase \(childListErase xs x\) ch\.offset \+\+ childListAdopt rest x xs\n    else ch :: childListAdopt rest x xs' SeLe4n/Kernel/Capability/FinalRetire.lean
 run_check "INVARIANT" rg -n -U '@\[inline\] def retireUnrecord \(recorder : Nat\) \(x : SeLe4n\.ObjId\) \(st : SystemState\) : SystemState :=\n  let kids := retiredChildren st x\n  let st0 := reparentChildren recorder kids st\n  if recorder = 0 then st0 else adoptChildren st0 \(SeLe4n\.ObjId\.ofNat \(recorder - 1\)\) x kids' SeLe4n/Kernel/Capability/FinalRetire.lean
-run_check "INVARIANT" rg -n -U 'def retireRecordedObject[^\n]*(\n([ \t][^\n]*)?){0,3}\n  let st1 := retireUnrecord recorder x st\n' SeLe4n/Kernel/Capability/FinalRetire.lean
+run_check "INVARIANT" rg -n -U 'def retireRecordedObject[^\n]*\n[^\n]*\n  retireRecordedTail executingCore x \(retireUnrecord recorder x st\)$' SeLe4n/Kernel/Capability/FinalRetire.lean
 # WS-SX SX43 (review): a released ASID's round retires the ASID on the
 # executing core's own view, in the specification and as compiled, and the
 # final-delete retire keeps every core's cached translations admissible.
@@ -5558,7 +5567,6 @@ run_check "INVARIANT" rg -n -U '@\[inline\] def CapTarget\.objectOver \(t : CapT
 run_check "INVARIANT" rg -n -U '@\[noinline\] def CapTarget\.copyOver \(t src : CapTarget\) : CapTarget :=\n  t\.over src\.tagOf src\.word$' SeLe4n/Model/Object/Types.lean
 run_check "INVARIANT" rg -n '^  \| cnodeSlotWord \(word : Nat\)$' SeLe4n/Model/Object/Types.lean
 run_negative_check "INVARIANT" rg -n 'replyCapOver|schedControlOver|auditTrailOver|irqControlOver|cnodeSlotWordOver|cnodeSlotOver|CapTarget\.ofCnodeSlot ' SeLe4n
-run_check "INVARIANT" rg -n -U 'def retireRecordedObject[^\n]*(\n([ \t][^\n]*)?){0,3}\n  match st1\.getVSpaceRoot\? x with\n  \| some root => asidReleaseRound executingCore \(releasedAsid st1 x root\) \(retireCarvedObject st1 x\)\n  \| none => retireCarvedObject st1 x' SeLe4n/Kernel/Capability/FinalRetire.lean
 # v0.36.139: the retire forgets the freed id's declassification provenance.
 # WS-ZA ZA5.12: the provenance is the target's own taint words, which the
 # passive erase takes out, so the separate table clear is gone.

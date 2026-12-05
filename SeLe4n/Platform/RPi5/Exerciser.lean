@@ -163,8 +163,8 @@ theorem rpi5Exerciser_bound_interruptLineCount (board : SeLe4n.MachineConfig) :
 
 /-- On the measured board the boot maps one extension, the first gigabyte's
     part from the kernel's extent's end to the top the firmware reports, so the
-    root task's untypeds — the boot domain's, the one its pools are made from
-    (WS-SX SX53.2 part 8), then the untrusted domain's (WS-SX SX53.1) — run from the kernel's extent's end to the root server's
+    root task's two untypeds — the boot domain's, then the untrusted domain's
+    (WS-SX SX53.1) — run from the kernel's extent's end to the root server's
     four pages, which end at the region map's base
     (`Exerciser.rootTaskUntyped_below_rootServer`), and no further untyped is
     made. -/
@@ -179,16 +179,13 @@ theorem rpi5ExerciserMeasured_rootTaskUntyped_below_rootServer :
       rpi5KernelReservedEnd ∧
     (Exerciser.rootTaskUntyped (rpi5BootRamExtensions rpi5ExerciserMeasuredVariant)).regionBase.toNat +
         (Exerciser.rootTaskUntyped (rpi5BootRamExtensions rpi5ExerciserMeasuredVariant)).regionSize =
-      (Exerciser.poolUntyped (rpi5BootRamExtensions rpi5ExerciserMeasuredVariant)).regionBase.toNat ∧
-    (Exerciser.poolUntyped (rpi5BootRamExtensions rpi5ExerciserMeasuredVariant)).regionBase.toNat +
-        (Exerciser.poolUntyped (rpi5BootRamExtensions rpi5ExerciserMeasuredVariant)).regionSize =
       (Exerciser.upperUntyped (rpi5BootRamExtensions rpi5ExerciserMeasuredVariant)).regionBase.toNat ∧
     (Exerciser.upperUntyped (rpi5BootRamExtensions rpi5ExerciserMeasuredVariant)).regionBase.toNat +
         (Exerciser.upperUntyped (rpi5BootRamExtensions rpi5ExerciserMeasuredVariant)).regionSize =
       rootServerBaseOf e ∧
     rootServerBaseOf e + rootServerReserveBytes = regionMapBaseOf e := by
   rw [rpi5ExerciserMeasured_extensions]
-  exact Exerciser.rootTaskUntyped_below_rootServer _ (by decide) (by decide)
+  exact Exerciser.rootTaskUntyped_below_rootServer _ (by decide)
 
 set_option maxRecDepth 8192 in
 theorem rpi5ExerciserMeasured_wellFormed :

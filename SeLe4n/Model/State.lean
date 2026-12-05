@@ -2838,10 +2838,21 @@ theorem SystemState.asidLookup_of_freshPoolMade {st st' : SystemState} {k : Nat}
     | none => rfl
     | some o => dsimp only; rw [SystemState.asidPoolAt?_of_objects_eq hO o]
 
-/-- WS-SX SX53.2 part 8: **a step that keeps the table and binds within each
-pool binds no ASID it did not bind.** -/
-theorem SystemState.asidLookup_of_poolsBindWithin {st st' : SystemState}
-    (hT : st'.asidPools = st.asidPools) (hP : SystemState.poolsBindWithin st st')
+/-- WS-SX SX53.2 part 10: **every slot of the table after a step names the pool
+it named before, or none** (a pool's delete frees its slot, seL4's
+`deleteASIDPool`; no step but MakePool names a pool in a slot). -/
+def SystemState.poolTableSub (st st' : SystemState) : Prop :=
+  ∀ (k : Nat) (oid : SeLe4n.ObjId), st'.asidPools.poolAt? k = some oid →
+    st.asidPools.poolAt? k = some oid
+
+theorem SystemState.poolTableSub.of_eq {st st' : SystemState}
+    (hT : st'.asidPools = st.asidPools) : SystemState.poolTableSub st st' :=
+  fun _ _ h => hT ▸ h
+
+/-- WS-SX SX53.2 part 10: **a step whose table slots only lose their pools and
+whose pools bind within the pools before binds what it bound**. -/
+theorem SystemState.asidLookup_of_poolTableSub {st st' : SystemState}
+    (hT : SystemState.poolTableSub st st') (hP : SystemState.poolsBindWithin st st')
     {a : SeLe4n.ASID} {r : SeLe4n.ObjId} (h : st'.asidLookup a = some r) :
     st.asidLookup a = some r := by
   unfold SystemState.asidLookup SystemState.asidPoolView at h ⊢
@@ -2849,11 +2860,11 @@ theorem SystemState.asidLookup_of_poolsBindWithin {st st' : SystemState}
   · cases h
   rename_i hV
   rw [if_neg hV]
-  rw [hT] at h
-  cases hK : st.asidPools.poolAt? a.poolSlot with
+  cases hK : st'.asidPools.poolAt? a.poolSlot with
   | none => rw [hK] at h; cases h
   | some oid =>
     rw [hK] at h
+    rw [hT _ _ hK]
     dsimp only at h ⊢
     cases hO : st'.asidPoolAt? oid with
     | none => rw [hO] at h; cases h
@@ -2868,6 +2879,14 @@ theorem SystemState.asidLookup_of_poolsBindWithin {st st' : SystemState}
         rw [if_pos (hS ▸ hs)]
         exact hE a r h
       · rw [if_neg hs] at h; cases h
+
+/-- WS-SX SX53.2 part 8: **a step that keeps the table and binds within each
+pool binds no ASID it did not bind.** -/
+theorem SystemState.asidLookup_of_poolsBindWithin {st st' : SystemState}
+    (hT : st'.asidPools = st.asidPools) (hP : SystemState.poolsBindWithin st st')
+    {a : SeLe4n.ASID} {r : SeLe4n.ObjId} (h : st'.asidLookup a = some r) :
+    st.asidLookup a = some r :=
+  SystemState.asidLookup_of_poolTableSub (.of_eq hT) hP h
 
 /-- **A bound ASID's slot holds a pool, and it is not `ASID.invalid`.** -/
 theorem SystemState.asidPoolView_of_lookup {st : SystemState} {a : SeLe4n.ASID}

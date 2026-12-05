@@ -249,6 +249,20 @@ theorem asidBindingsSub.of_poolsBindWithin {st st' : SystemState}
     asidBindingsSub st st' :=
   fun _ _ hL => ⟨SystemState.asidLookup_of_poolsBindWithin hA h hL, by rw [hA]⟩
 
+/-- WS-SX SX53.2 part 10: a step whose table slots only lose their pools (a
+pool's delete) and which binds within every pool binds what it bound: a slot
+a binding reads after it named the same pool object before. -/
+theorem asidBindingsSub.of_poolTableSub {st st' : SystemState}
+    (hT : SystemState.poolTableSub st st') (h : SystemState.poolsBindWithin st st') :
+    asidBindingsSub st st' :=
+  fun a _ hL => ⟨SystemState.asidLookup_of_poolTableSub hT h hL, by
+    unfold SystemState.asidLookup SystemState.asidPoolView at hL
+    split at hL
+    · cases hL
+    cases hq : st'.asidPools.poolAt? a.poolSlot with
+    | none => rw [hq] at hL; cases hL
+    | some q => rw [hT _ _ hq]⟩
+
 /-- **A step keeps every record**: each mapping a slot records before it, a slot
 records after it, to a frame with the same base whose mode admits the same
 rights. -/

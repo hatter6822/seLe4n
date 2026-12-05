@@ -417,8 +417,8 @@ theorem retireFinalObject (ec : CoreId) (target recorder : Nat) (st : SystemStat
       hO (by rcases hK with ⟨_, rfl⟩ | ⟨_, rfl⟩ <;> intro U e <;> cases e)
       (by rcases hK with ⟨_, rfl⟩ | ⟨_, rfl⟩ <;> intro U e <;> cases e))
     (retireFinalObject_frame ec target recorder st hInv).1
-    (fun a r hL => ⟨retireFinalObject_asidLookup_sub ec target recorder st hInv a r hL,
-      by rw [retireFinalObject_asidPools]⟩)
+    (SystemState.asidBindingsSub.of_poolTableSub (retireFinalObject_poolTableSub ec target recorder st)
+      (retireFinalObject_frame ec target recorder st hInv).2.2.2.2.poolsBindWithin)
 
 end QueueLabelsFrame
 

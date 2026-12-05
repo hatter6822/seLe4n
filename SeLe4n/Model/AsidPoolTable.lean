@@ -144,6 +144,34 @@ theorem poolAt?_makePool_ne (t : AsidPoolTable) {k j : Nat} (oid : SeLe4n.ObjId)
     (t.makePool k oid).poolAt? j = t.poolAt? j := by
   rw [poolAt?_makePool, if_neg (fun e => h e.1)]
 
+/-- WS-SX SX53.2 part 10: **free slot `k`**, in place (seL4's
+`deleteASIDPool` writing `armKSASIDTable[k] = NULL`): the slot's word written
+`0`.  A slot past the table is left as it is. -/
+@[inline] def clearSlot (t : AsidPoolTable) (k : Nat) : AsidPoolTable :=
+  ⟨t.toArray.setIfInBounds k 0, by simp⟩
+
+/-- **The slots after slot `k` is freed**: slot `k` names nothing, and every
+other slot is as it was. -/
+theorem poolAt?_clearSlot (t : AsidPoolTable) (k j : Nat) :
+    (t.clearSlot k).poolAt? j = if k = j then none else t.poolAt? j := by
+  unfold poolAt? poolWord clearSlot
+  by_cases hj : j < asidPoolCount
+  · rw [dif_pos hj, dif_pos hj]
+    simp only [Vector.getElem_mk]
+    by_cases h : k = j
+    · subst h; simp [asidEntryRoot?]
+    · rw [Array.getElem_setIfInBounds_ne _ h, if_neg h]; rfl
+  · rw [dif_neg hj, dif_neg hj]
+    by_cases h : k = j <;> simp [h, asidEntryRoot?]
+
+/-- A freed slot names nothing a slot named before did not. -/
+theorem poolAt?_of_clearSlot {t : AsidPoolTable} {k j : Nat} {oid : SeLe4n.ObjId}
+    (h : (t.clearSlot k).poolAt? j = some oid) : t.poolAt? j = some oid := by
+  rw [poolAt?_clearSlot] at h
+  split at h
+  · cases h
+  · exact h
+
 end AsidPoolTable
 
 /-- **The root ASID `a`'s entry names in array `e`**, `none` for an empty

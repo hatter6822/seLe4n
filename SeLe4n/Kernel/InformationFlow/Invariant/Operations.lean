@@ -5406,9 +5406,17 @@ theorem retireFinalObject_preserves_projection (ctx : LabelingContext) (observer
     (projectFreeIds_eq_of_idPools_eq ctx observer rfl).trans
       (retireFinalObject_idPools_of_return ec target recorder st (freeIdsKept ctx observer st)
         ⟨hLabelled, rfl⟩ (fun ht _ h => freeIdsKept_returnObjId (hx ht) h)).2
+  -- WS-SX SX53.2 part 10: the one slot the retire frees named the hidden target.
   have hA : projectAsidPools ctx observer (retireFinalObject ec target recorder st) =
-      projectAsidPools ctx observer st :=
-    projectAsidPools_eq_of_asidPools_eq ctx observer (retireFinalObject_asidPools ec target recorder st)
+      projectAsidPools ctx observer st := by
+    funext k
+    unfold projectAsidPools asidPoolObservable
+    rcases retireFinalObject_poolAt?_cases ec target recorder st k with e | ⟨h1, h2⟩
+    · rw [e]
+    · have ht : target ≠ 0 := by
+        intro h0; subst h0
+        rw [retireFinalObject_zero] at h1; rw [h1] at h2; cases h2
+      rw [h1, h2]; simp [hx ht]
   generalize retireFinalObject ec target recorder st = s at hS hM hIrq hIdx hO hF hA
   have hPO : projectObjects ctx observer s = projectObjects ctx observer st := by
     funext o
@@ -5643,7 +5651,7 @@ theorem threadSlotSet_keepsRootPoolHidden (ctx : LabelingContext) (observer : If
   exact (hB c o hc' hn).of_root_back
     (fun r hr => threadSlotSet_vspaceRoot_back ec hObjInv hT slot srcCNode srcSlot rights data hr)
     (.trans (threadSlotCopied_asidBindingsSub hObjInv hT slot srcCNode srcSlot rights data)
-      (.of_poolsBindWithin (retireFinalObject_asidPools ec _ _ _)
+      (.of_poolTableSub (retireFinalObject_poolTableSub ec _ _ _)
         (retireFinalObject_frame ec _ _ _ hI1).2.2.2.2.poolsBindWithin))
 
 /-- **Setting a hidden thread's space is invisible when what it retires is

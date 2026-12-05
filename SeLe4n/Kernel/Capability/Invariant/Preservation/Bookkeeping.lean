@@ -379,6 +379,18 @@ theorem retireUnrecord_preserves_bookkeepingAgrees (recorder : Nat) (x : SeLe4n.
 theorem retireCarvedObject_preserves_bookkeepingAgrees (st : SystemState) (id : SeLe4n.ObjId)
     (hInv : st.objects.invExt) (hSz : st.objects.size < st.objects.capacity)
     (hB : st.bookkeepingAgrees) : (retireCarvedObject st id).bookkeepingAgrees := by
+  cases hP : st.asidPoolAt? id with
+  | some p =>
+    -- WS-SX SX53.2 part 10: a pool's release writes the ledger and the pool
+    -- table, no object and no ghost; then the pool is erased.
+    have hPres : st.objects[id]? ≠ none := by
+      unfold SystemState.asidPoolAt? at hP; intro hN; rw [hN] at hP; cases hP
+    rw [retireCarvedObject_of_pool hP]
+    obtain ⟨l, d, hE⟩ := asidPoolReleased_eq st id p
+    rw [hE]
+    exact withObjectErased_preserves_bookkeepingAgrees _ id
+      (hB.of_kept (.of_objects_eq rfl rfl rfl rfl)) hInv hSz hPres
+  | none =>
   by_cases hG : ((st.getFrame? id).isSome || (st.getUntyped? id).isSome ||
       (st.getVSpaceRoot? id).isSome || (st.getPageTable? id).isSome) = true
   · have hPres : st.objects[id]? ≠ none := by
@@ -413,8 +425,7 @@ theorem retireCarvedObject_preserves_bookkeepingAgrees (st : SystemState) (id : 
       · exact hB2
       · exact hB2.of_objects_ghosts rfl
           ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl, fun h => ⟨h, fun _ => rfl⟩⟩
-  · unfold retireCarvedObject
-    rw [if_neg hG]
+  · rw [retireCarvedObject_of_noPool hP, if_neg hG]
     exact hB
 
 theorem retireRecordedObject_preserves_bookkeepingAgrees (ec : Concurrency.CoreId)
@@ -425,12 +436,9 @@ theorem retireRecordedObject_preserves_bookkeepingAgrees (ec : Concurrency.CoreI
   have hB1 := retireUnrecord_preserves_bookkeepingAgrees recorder x st hInv hSz hB
   have hB2 := retireCarvedObject_preserves_bookkeepingAgrees _ x i1 room1 hB1
   unfold retireRecordedObject
-  dsimp only
-  split
-  · obtain ⟨_, _, _, hR⟩ := asidReleaseRound_eq_with ec _ (retireCarvedObject _ x)
-    rw [hR]
-    exact hB2.of_objects_ghosts rfl ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl, fun h => ⟨h, fun _ => rfl⟩⟩
-  · exact hB2
+  obtain ⟨_, _, _, hR⟩ := retireRecordedTail_eq_with ec x (retireUnrecord recorder x st)
+  rw [hR]
+  exact hB2.of_objects_ghosts rfl ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl, fun h => ⟨h, fun _ => rfl⟩⟩
 
 theorem retireFinalObject_preserves_bookkeepingAgrees (ec : Concurrency.CoreId)
     (target recorder : Nat) (st : SystemState) (hInv : st.objects.invExt)
