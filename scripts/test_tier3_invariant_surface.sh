@@ -7424,7 +7424,7 @@ run_check "INVARIANT" rg -n -U '^        \[VSPACE_ROOT_TYPE, CNODE_CAP, FRAME_SL
 # on its own (`freshPool`, out of line, once per pool object the boot
 # configures), so no pool shares a hoisted constant.
 run_check "INVARIANT" rg -n '^def emptyBootAsidPool : Nat := 1$' SeLe4n/Platform/Exerciser/Deployment.lean
-run_check "INVARIANT" rg -n -U '^def bootAsidPools : List \(Nat × SeLe4n\.ObjId\) :=\n  \[\(0, SeLe4n\.Platform\.confinedBootAsidPoolId lowerWitnessIndex 0\),\n   \(emptyBootAsidPool, SeLe4n\.Platform\.confinedBootAsidPoolId lowerWitnessIndex 1\),$' SeLe4n/Platform/Exerciser/Deployment.lean
+run_check "INVARIANT" rg -n -U '^def bootAsidPools : List \(Nat × SeLe4n\.ObjId\) :=\n  \[\(0, SeLe4n\.Platform\.confinedBootAsidPoolId lowerWitnessIndex 2\),\n   \(emptyBootAsidPool, SeLe4n\.Platform\.confinedBootAsidPoolId lowerWitnessIndex 3\),$' SeLe4n/Platform/Exerciser/Deployment.lean
 run_check "INVARIANT" rg -n '^  , \(SeLe4n\.Slot\.ofNat emptyAsidPoolSlot, Capability\.asidPoolOf emptyBootAsidPool\)$' SeLe4n/Platform/Exerciser/Deployment.lean
 run_check "INVARIANT" rg -n '^  withBootAsidPools \(configuredObjects tablePage extensions\) bootAsidPools$' SeLe4n/Platform/Exerciser/Deployment.lean
 run_check "INVARIANT" rg -n '^const EMPTY_ASID_POOL_SLOT: u64 = 56;$' rust/sele4n-hal/src/smp_exercisers.rs

@@ -92,10 +92,6 @@ def asidBindingsConsistent (st : SystemState) : Prop :=
     root.asid = SeLe4n.ASID.invalid →
       (∀ v : SeLe4n.VAddr, root.mappingEpochs[v]? = none) ∧ root.tables = [])
 
-/-- The kernel's global address space is no part of the relation. -/
-theorem asidBindingsConsistent_with_globalVSpaceRoot (st : SystemState) (g : Option SeLe4n.ObjId) :
-    asidBindingsConsistent { st with globalVSpaceRoot := g } ↔ asidBindingsConsistent st := Iff.rfl
-
 /-- A table entry is never `ASID.invalid`. -/
 theorem asidBindingsConsistent.ne_invalid {st : SystemState} (h : asidBindingsConsistent st)
     {asid : SeLe4n.ASID} {oid : SeLe4n.ObjId} (hLookup : st.asidLookup asid = some oid) :

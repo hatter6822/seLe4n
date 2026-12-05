@@ -100,8 +100,11 @@ def withLifecycleObjectType
   { builder with lifecycleObjectTypes := (oid, objTy) :: builder.lifecycleObjectTypes }
 
 /-- **The id a test state gives slot `k`'s ASID pool object** (WS-SX SX53.2
-part 8): far above every fixture's ids. -/
-def builderAsidPoolId (k : Nat) : SeLe4n.ObjId := SeLe4n.ObjId.ofNat (0x7000_0000 + k)
+part 8): far above every fixture's ids, and below the harness labelling's
+separation boundary (`harnessSeparationBoundary`), so that under the harness
+labels a fixture's pool carries the label of the fixture's roots, as a pool's
+label is its object's. -/
+def builderAsidPoolId (k : Nat) : SeLe4n.ObjId := SeLe4n.ObjId.ofNat (0xF_FF00 + k)
 
 /-- Every VSpaceRoot's valid ASID among the objects, with the root's id. -/
 private def builderRootAsids (objects : List (SeLe4n.ObjId × KernelObject)) :

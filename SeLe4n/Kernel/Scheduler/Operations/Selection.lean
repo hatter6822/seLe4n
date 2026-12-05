@@ -2433,12 +2433,6 @@ theorem removeRunnableOnCore_onlyObjectsSchedulerDiffer (st : SystemState)
 @[simp] theorem removeRunnableOnCore_lifecycle (st : SystemState) (tid : SeLe4n.ThreadId) (c : CoreId) :
     (removeRunnableOnCore st tid c).lifecycle = st.lifecycle :=
   (congrArg SystemState.lifecycle (removeRunnableOnCore_onlyObjectsSchedulerDiffer st tid c).eq :)
-@[simp] theorem removeRunnableOnCore_objectIndex (st : SystemState) (tid : SeLe4n.ThreadId) (c : CoreId) :
-    (removeRunnableOnCore st tid c).objectIndex = st.objectIndex :=
-  (congrArg SystemState.objectIndex (removeRunnableOnCore_onlyObjectsSchedulerDiffer st tid c).eq :)
-@[simp] theorem removeRunnableOnCore_objectIndexSet (st : SystemState) (tid : SeLe4n.ThreadId) (c : CoreId) :
-    (removeRunnableOnCore st tid c).objectIndexSet = st.objectIndexSet :=
-  (congrArg SystemState.objectIndexSet (removeRunnableOnCore_onlyObjectsSchedulerDiffer st tid c).eq :)
 @[simp] theorem removeRunnableOnCore_idPools (st : SystemState) (tid : SeLe4n.ThreadId) (c : CoreId) :
     (removeRunnableOnCore st tid c).idPools = st.idPools :=
   (congrArg SystemState.idPools (removeRunnableOnCore_onlyObjectsSchedulerDiffer st tid c).eq :)

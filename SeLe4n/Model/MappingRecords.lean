@@ -230,12 +230,6 @@ theorem asidBindingsSub.trans {s1 s2 s3 : SystemState} (hFirst : asidBindingsSub
     obtain ⟨h1, e1⟩ := hFirst a r h2
     exact ⟨h1, e2.trans e1⟩
 
-/-- **A binding after the step was one before it.** -/
-theorem asidBindingsSub.lookup {st st' : SystemState} (h : asidBindingsSub st st')
-    {a : SeLe4n.ASID} {rid : SeLe4n.ObjId} (hL : st'.asidLookup a = some rid) :
-    st.asidLookup a = some rid :=
-  (h a rid hL).1
-
 /-- A step that keeps the pool table and the pool view binds what it bound. -/
 theorem asidBindingsSub.of_pools_eq {st st' : SystemState}
     (hA : st'.asidPools = st.asidPools) (h : st'.asidPoolView = st.asidPoolView) :

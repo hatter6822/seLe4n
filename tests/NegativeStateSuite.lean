@@ -3895,8 +3895,10 @@ private def runX2RuntimeInvariantTests : IO Unit := do
       -- WS-SX SX53.2 part 8: the binding lives in the pool object the slot names.
       objects := (withPA.state.objects.insert rootOid
         (.vspaceRoot { asid := boundaryAsid, mappings := {} })).insert ⟨501⟩
-        (.asidPool { slot := boundaryAsid.poolSlot,
-          entries := (AsidPoolTable.freshPool asidPoolSize).write boundaryAsid (asidEntryWord rootOid) })
+        (.asidPool
+          { slot := boundaryAsid.poolSlot,
+            entries := AsidPoolEntries.write (AsidPoolTable.freshPool asidPoolSize) boundaryAsid
+              (asidEntryWord rootOid) })
       asidPools := AsidPoolTable.withPools [(boundaryAsid.poolSlot, ⟨501⟩)] }
   let resultReject := SeLe4n.Kernel.Architecture.vspaceMapPageCheckedWithFlushFromState
     boundaryAsid vaddrAC4 paddrAtBoundary default stRpi5

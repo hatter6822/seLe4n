@@ -82,27 +82,6 @@ theorem settleReturnedContext_releaseOnlyWrite (st : SystemState)
   · exact (SystemState.releasePlace_releaseOnlyWrite _ c s).trans
       (purgeReplenishment_releaseOnlyWrite st s)
 
-/-- WS-UC UC2: the settle moves no bookkeeping ghost. -/
-@[simp] theorem settleReturnedContext_lifecycle (st : SystemState) (c : SeLe4n.Kernel.Concurrency.CoreId) (s : SchedContextId) :
-    (settleReturnedContext st c s).lifecycle = st.lifecycle := by
-  rw [(settleReturnedContext_releaseOnlyWrite st c s).1]
-@[simp] theorem settleReturnedContext_objectIndex (st : SystemState) (c : SeLe4n.Kernel.Concurrency.CoreId) (s : SchedContextId) :
-    (settleReturnedContext st c s).objectIndex = st.objectIndex :=
-  (settleReturnedContext_releaseOnlyWrite st c s).ghostsKept.index
-@[simp] theorem settleReturnedContext_objectIndexSet (st : SystemState) (c : SeLe4n.Kernel.Concurrency.CoreId) (s : SchedContextId) :
-    (settleReturnedContext st c s).objectIndexSet = st.objectIndexSet :=
-  (settleReturnedContext_releaseOnlyWrite st c s).ghostsKept.indexSet
-@[simp] theorem settleReturnedContext_idPools (st : SystemState) (c : SeLe4n.Kernel.Concurrency.CoreId) (s : SchedContextId) :
-    (settleReturnedContext st c s).idPools = st.idPools :=
-  (settleReturnedContext_releaseOnlyWrite st c s).ghostsKept.pools
-@[simp] theorem settleReturnedContext_asidPools (st : SystemState) (c : SeLe4n.Kernel.Concurrency.CoreId) (s : SchedContextId) :
-    (settleReturnedContext st c s).asidPools = st.asidPools :=
-  (settleReturnedContext_releaseOnlyWrite st c s).ghostsKept.asidPools
-/-- WS-UC UC3: the settle shrinks no object table. -/
-@[simp] theorem le_settleReturnedContext_objects_capacity {n : Nat} (st : SystemState)
-    (c : SeLe4n.Kernel.Concurrency.CoreId) (s : SchedContextId) (h : n ≤ st.objects.capacity) :
-    n ≤ (settleReturnedContext st c s).objects.capacity :=
-  Nat.le_trans h (settleReturnedContext_releaseOnlyWrite st c s).objectsCapacity
 @[simp] theorem settleReturnedContext_machine (st : SystemState)
     (c : SeLe4n.Kernel.Concurrency.CoreId) (s : SchedContextId) :
     (settleReturnedContext st c s).machine = st.machine :=

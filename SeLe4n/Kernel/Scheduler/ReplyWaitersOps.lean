@@ -600,28 +600,15 @@ variable (st : SystemState) (w s : ThreadId)
   (congrArg SystemState.cdt (linkReplyWaiter_eq_objects st w s) :)
 @[simp] theorem linkReplyWaiter_lifecycle : (st.linkReplyWaiter w s).lifecycle = st.lifecycle :=
   (congrArg SystemState.lifecycle (linkReplyWaiter_eq_objects st w s) :)
-@[simp] theorem linkReplyWaiter_objectIndex : (st.linkReplyWaiter w s).objectIndex = st.objectIndex :=
-  (congrArg SystemState.objectIndex (linkReplyWaiter_eq_objects st w s) :)
 @[simp] theorem linkReplyWaiter_objectIndexSet :
     (st.linkReplyWaiter w s).objectIndexSet = st.objectIndexSet :=
   (congrArg SystemState.objectIndexSet (linkReplyWaiter_eq_objects st w s) :)
-@[simp] theorem linkReplyWaiter_idPools :
-    (st.linkReplyWaiter w s).idPools = st.idPools :=
-  (congrArg SystemState.idPools (linkReplyWaiter_eq_objects st w s) :)
-@[simp] theorem linkReplyWaiter_asidPools :
-    (st.linkReplyWaiter w s).asidPools = st.asidPools :=
-  (congrArg SystemState.asidPools (linkReplyWaiter_eq_objects st w s) :)
 @[simp] theorem unlinkReplyWaiter_scheduler : (st.unlinkReplyWaiter w s).scheduler = st.scheduler :=
   (congrArg SystemState.scheduler (unlinkReplyWaiter_eq_objects st w s) :)
 @[simp] theorem unlinkReplyWaiter_machine : (st.unlinkReplyWaiter w s).machine = st.machine :=
   (congrArg SystemState.machine (unlinkReplyWaiter_eq_objects st w s) :)
 @[simp] theorem unlinkReplyWaiter_cdt : (st.unlinkReplyWaiter w s).cdt = st.cdt :=
   (congrArg SystemState.cdt (unlinkReplyWaiter_eq_objects st w s) :)
-@[simp] theorem unlinkReplyWaiter_lifecycle : (st.unlinkReplyWaiter w s).lifecycle = st.lifecycle :=
-  (congrArg SystemState.lifecycle (unlinkReplyWaiter_eq_objects st w s) :)
-@[simp] theorem unlinkReplyWaiter_objectIndex :
-    (st.unlinkReplyWaiter w s).objectIndex = st.objectIndex :=
-  (congrArg SystemState.objectIndex (unlinkReplyWaiter_eq_objects st w s) :)
 
 @[simp] theorem unlinkReplyWaiter_objectIndexSet :
     (st.unlinkReplyWaiter w s).objectIndexSet = st.objectIndexSet :=
@@ -705,12 +692,6 @@ theorem unlinkReplyWaiterOpt_eq_objects :
 @[simp] theorem unlinkReplyWaiterOpt_objectIndexSet :
     (st.unlinkReplyWaiterOpt w s?).objectIndexSet = st.objectIndexSet := by
   rw [unlinkReplyWaiterOpt_eq_objects]
-@[simp] theorem unlinkReplyWaiterOpt_idPools :
-    (st.unlinkReplyWaiterOpt w s?).idPools = st.idPools := by
-  rw [unlinkReplyWaiterOpt_eq_objects]
-@[simp] theorem unlinkReplyWaiterOpt_asidPools :
-    (st.unlinkReplyWaiterOpt w s?).asidPools = st.asidPools := by
-  rw [unlinkReplyWaiterOpt_eq_objects]
 theorem unlinkReplyWaiterOpt_objects_invExt (h : st.objects.invExt) :
     (st.unlinkReplyWaiterOpt w s?).objects.invExt := by
   cases s? with
@@ -742,12 +723,6 @@ theorem unlinkReplyWaiterOpt_runQueueRefined (h : st.runQueueRefined) :
     (st.unlinkReplyWaiterOpt w s?).machine = st.machine := by cases s? <;> simp [unlinkReplyWaiterOpt]
 @[simp] theorem unlinkReplyWaiterOpt_cdt :
     (st.unlinkReplyWaiterOpt w s?).cdt = st.cdt := by cases s? <;> simp [unlinkReplyWaiterOpt]
-@[simp] theorem unlinkReplyWaiterOpt_lifecycle :
-    (st.unlinkReplyWaiterOpt w s?).lifecycle = st.lifecycle := by
-  cases s? <;> simp [unlinkReplyWaiterOpt]
-@[simp] theorem unlinkReplyWaiterOpt_objectIndex :
-    (st.unlinkReplyWaiterOpt w s?).objectIndex = st.objectIndex := by
-  cases s? <;> simp [unlinkReplyWaiterOpt]
 
 end Opt
 
