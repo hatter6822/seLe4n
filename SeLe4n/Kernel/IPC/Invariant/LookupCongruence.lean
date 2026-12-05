@@ -235,11 +235,38 @@ theorem trans {s1 s2 s3 : SystemState}
    hSecond.declassificationRefusals.trans hFirst.declassificationRefusals,
    hSecond.idPools.trans hFirst.idPools⟩
 
+/-- WS-SX SX53.2 part 8: **the two states hold the same ASID pool objects**: a
+pool holds no scheduler link, so agreement off the links is agreement there. -/
+theorem asidPoolAt? {s1 s2 : SystemState} (h : OffSchedulerAgrees s1 s2) (oid : SeLe4n.ObjId) :
+    s2.asidPoolAt? oid = s1.asidPoolAt? oid := by
+  have hO := h.objects oid
+  unfold SystemState.asidPoolAt?
+  cases h2 : s2.objects[oid]? with
+  | none =>
+    rw [h2] at hO
+    cases h1 : s1.objects[oid]? with
+    | none => rfl
+    | some o => rw [h1] at hO; cases hO
+  | some a =>
+    rw [h2] at hO
+    cases h1 : s1.objects[oid]? with
+    | none => rw [h1] at hO; cases hO
+    | some b =>
+      rw [h1] at hO
+      simp only [Option.map_some, Option.some.injEq] at hO
+      cases a <;> cases b <;>
+        simp_all [KernelObject.withoutSchedulerLinks, KernelObject.withoutRunLinks,
+          KernelObject.withoutRelease]
+
 /-- The two states carry the same bookkeeping ghosts: the object index, its
-membership set and the recorded object kinds all agree. -/
+membership set and the recorded object kinds all agree, and (WS-SX SX53.2
+part 8) the pool objects, with the second table well formed where the first
+is (`hI`: agreement off the links reads keys, not the table's shape). -/
 theorem ghostsKept {s1 s2 : SystemState} (h : OffSchedulerAgrees s1 s2)
-    (hC : s1.objects.capacity ≤ s2.objects.capacity) : SystemState.ghostsKept s2 s1 :=
-  ⟨h.objectIndex, h.objectIndexSet, by rw [h.lifecycle], hC, h.idPools, h.asidPools⟩
+    (hC : s1.objects.capacity ≤ s2.objects.capacity)
+    (hI : s1.objects.invExt → s2.objects.invExt) : SystemState.ghostsKept s2 s1 :=
+  ⟨h.objectIndex, h.objectIndexSet, by rw [h.lifecycle], hC, h.idPools, h.asidPools,
+    fun h1 => ⟨hI h1, h.asidPoolAt?⟩⟩
 
 /-- WS-SM SM9.D.5: **the declassification taint agrees** — the provenance
 analogue of the trail and ledger clauses, and load-bearing for the same reason:
@@ -264,7 +291,7 @@ theorem OffSchedulerAgrees.of_runLinkStep {st st' : SystemState}
     (hD : st'.onlyObjectsSchedulerDiffer st) (hA : st'.objectsAgreeOffRunLinks st) :
     OffSchedulerAgrees st st' := by
   have hD' := hD
-  unfold SystemState.onlyObjectsSchedulerDiffer at hD'
+  replace hD' := hD'.eq
   refine ⟨.of_runLinks hA, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
     (rw [hD']; try rfl)
 
@@ -297,17 +324,13 @@ theorem removeRunnable_offSchedulerAgrees (st : SystemState) (tid : SeLe4n.Threa
 off the run-queue (and reply-waiter) links. -/
 theorem linkReplyWaiter_offSchedulerAgrees (st : SystemState) (w s : SeLe4n.ThreadId) :
     OffSchedulerAgrees st (st.linkReplyWaiter w s) :=
-  .of_runLinkStep (by
-      unfold SystemState.onlyObjectsSchedulerDiffer
-      rw [SystemState.linkReplyWaiter_eq_objects st w s])
+  .of_runLinkStep (SystemState.linkReplyWaiter_onlyObjectsSchedulerDiffer st w s)
     (SystemState.linkReplyWaiter_objectsAgreeOffRunLinks st w s)
 
 /-- WS-ZA ZA4.6: leaving a reply-waiter queue, likewise. -/
 theorem unlinkReplyWaiter_offSchedulerAgrees (st : SystemState) (w s : SeLe4n.ThreadId) :
     OffSchedulerAgrees st (st.unlinkReplyWaiter w s) :=
-  .of_runLinkStep (by
-      unfold SystemState.onlyObjectsSchedulerDiffer
-      rw [SystemState.unlinkReplyWaiter_eq_objects st w s])
+  .of_runLinkStep (SystemState.unlinkReplyWaiter_onlyObjectsSchedulerDiffer st w s)
     (SystemState.unlinkReplyWaiter_objectsAgreeOffRunLinks st w s)
 
 /-- WS-ZA ZA6.34: leaving the queue of the server a reply wait names, if it
@@ -324,7 +347,7 @@ fields off the IPC read view. -/
 theorem recordSendCap_offSchedulerAgrees (st : SystemState) (tid : SeLe4n.ThreadId)
     (badge : Option SeLe4n.Badge) (grant grantReply : Bool) :
     OffSchedulerAgrees st (recordSendCap st tid badge grant grantReply) :=
-  .of_runLinkStep (by unfold SystemState.onlyObjectsSchedulerDiffer; rfl)
+  .of_runLinkStep (.mapTcbInPlace _ _ _)
     (recordSendCap_objectsAgreeOffRunLinks st tid badge grant grantReply)
 
 /-- SM6.D: `removeRunnableOnCore` (the per-core dequeue) agrees with its
@@ -572,7 +595,7 @@ theorem endpointQueueEnqueue_offSchedulerAgrees {s1 s2 r2 : SystemState}
   | some obj =>
     cases obj with
     | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _
-    | reply _ | frame _ | pageTable _ => simp
+    | reply _ | frame _ | pageTable _ | asidPool _ => simp
     | endpoint ep =>
       rw [hRel.objects.get_endpoint_iff.mp hObj]
       simp only []

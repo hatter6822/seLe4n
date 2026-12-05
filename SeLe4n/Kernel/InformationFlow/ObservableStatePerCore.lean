@@ -256,7 +256,7 @@ structure SharedObservableFragment where
   domainSchedule : List DomainScheduleEntry
   memory : SeLe4n.PAddr → Option UInt8
   freeIds : Nat → Option (Nat × Nat × List SeLe4n.ObjId)
-  asidPools : Nat → Option (Option AsidPoolEntries)
+  asidPools : Nat → Option SeLe4n.ObjId
 
 /-- SM8.A.2: the components of an observable state that are restricted to the
 observer's core. -/
@@ -1033,10 +1033,11 @@ theorem capTargetObservable_monotone (ctx : LabelingContext) {L₁ L₂ : Securi
   -- WS-ZA ZA6.32: an interrupt-control capability names no object, constant
   -- `true`; a handler capability names its line's interrupt node.
   | irqControl _ => exact h
-  -- WS-SX SX53.2: the ASID-control capability is constant `true`; a pool
-  -- capability is its slot's label's flow test.
+  -- WS-SX SX53.2: the ASID-control capability is constant `true`, and so
+  -- (part 8) is a pool capability: it names a table slot, whose pool object
+  -- carries the label (`asidPoolObservable`).
   | asidControl _ => exact h
-  | asidPool k => exact securityFlowsTo_trans _ _ _ h hFlow
+  | asidPool _ => exact h
   | serviceRegistry _ => exact h
   | irqHandler l => exact objectObservable_monotone ctx hFlow (irqNodeId l) h
 
@@ -1666,8 +1667,12 @@ theorem onCore_label_monotone (ctx : LabelingContext) (c : CoreId) {L₁ L₂ : 
     unfold projectAsidPools at hb ⊢
     split at hb
     · next hObs =>
-      exact (if_pos (show securityFlowsTo (ctx.asidPoolLabelOf k) (IfObserver.ofLabel L₂).clearance
-        = true from securityFlowsTo_trans _ _ _ hObs hFlow)).trans hb
+      have hObs2 : asidPoolObservable ctx (IfObserver.ofLabel L₂) s k = true := by
+        unfold asidPoolObservable at hObs ⊢
+        cases hp : s.asidPools.poolAt? k with
+        | none => rw [hp] at hObs; cases hObs
+        | some oid => rw [hp] at hObs; exact objectObservable_monotone ctx hFlow oid hObs
+      exact (if_pos hObs2).trans hb
     · cases hb
 
 /-- SM8.A.5 (the `objects` component, exactly): off the CNode arm, an object

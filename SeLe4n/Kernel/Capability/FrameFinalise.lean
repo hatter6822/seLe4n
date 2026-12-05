@@ -364,6 +364,35 @@ theorem detachPageTablesState_asidPools :
     · exact detachPageTablesState_asidPools rest st
     · exact (detachPageTablesState_asidPools rest _).trans rfl
 
+/-- WS-SX SX53.2 part 8: **the table detach keeps every ASID pool object**: it
+stores each root it detaches from, as a root. -/
+theorem detachPageTablesState_poolsKeptFrom :
+    ∀ (os : List (SeLe4n.ObjId × PageTableInstall)) (st : SystemState),
+      SystemState.poolsKeptFrom (detachPageTablesState os st) st
+  | [], _ => .refl _
+  | o :: rest, st => by
+    unfold detachPageTablesState
+    split
+    · exact detachPageTablesState_poolsKeptFrom rest st
+    · next root hR =>
+      have hO := (SystemState.getVSpaceRoot?_eq_some_iff st o.2.root root).mp hR
+      exact (detachPageTablesState_poolsKeptFrom rest _).trans
+        ((SystemState.poolsKeptFrom.storeObject_of_kind (old := .vspaceRoot root)
+          (obj := .vspaceRoot (detachedRoot st o.2.root root o.2 o.1))
+          (storeObject_eq_storeObjectState _ _ _)
+          (by rw [Architecture.recordPhysicalWrites_objects]; exact hO) rfl).trans
+          (SystemState.poolsKeptFrom.of_objects_eq (Architecture.recordPhysicalWrites_objects _ _)))
+
+/-- ...so after the detach and the unmap pass every ASID binds as before. -/
+theorem unmapDetach_asidLookup (ec : Concurrency.CoreId) (ps : List MappedPage)
+    (os : List (SeLe4n.ObjId × PageTableInstall)) (st : SystemState)
+    (hInv : st.objects.invExt) :
+    (unmapLivePagesState ec ps (detachPageTablesState os st)).asidLookup = st.asidLookup :=
+  SystemState.asidLookup_congr (SystemState.asidPoolView_congr
+    ((unmapLivePagesState_asidPools ec _ _).trans (detachPageTablesState_asidPools _ _))
+    (((unmapLivePagesState_poolsKeptFrom ec ps _).trans
+      (detachPageTablesState_poolsKeptFrom os st)) hInv).2)
+
 /-- **The detach keeps the state well formed and only shrinks roots, and every
 table slot an orphan's root keeps afterwards is outside what that orphan
 covered** — its own slot and every deeper one beneath it — **and a root its
@@ -423,7 +452,12 @@ theorem detachPageTablesState_wellFormed :
             hEp (fun s hs => (hTab s hs).1))
       have hObjS : sS.objects[o.2.root]? = some (.vspaceRoot root') :=
         storeObject_objects_eq sR sS _ _ hWR.1 hStore
-      have hPoolsS : sS.asidPools = st.asidPools := by rw [storeObject_asidPools hStore]; rfl
+      have hPoolsS : sS.asidLookup = st.asidLookup :=
+        SystemState.asidLookup_congr (SystemState.asidPoolView_congr
+          (by rw [storeObject_asidPools hStore]; rfl)
+          (((SystemState.poolsKeptFrom.storeObject_of_kind hStore hObjR rfl).trans
+            (SystemState.poolsKeptFrom.of_objects_eq
+              (Architecture.recordPhysicalWrites_objects _ _))) hW.1).2)
       obtain ⟨hW2, hS2, hD2⟩ := detachPageTablesState_wellFormed rest sS hWStored
       refine ⟨hW2, hS1.trans hS2, fun o' ho' R hR => ?_⟩
       rcases List.mem_cons.mp ho' with rfl | ho'
@@ -532,8 +566,8 @@ theorem pageTablesDetached_of_teardown (ec : Concurrency.CoreId) (st : SystemSta
           have hK0 : R0.mappings.invExt := (hW.2.2.2.2.2.2.2.2 _ R0 h0).1.1
           -- the pools are the pre-state's through the detach and the unmap
           have hPoolsF : (unmapLivePagesState ec (pages ++ orphanedTableMappings st orphans)
-              (detachPageTablesState orphans st)).asidPools = st.asidPools :=
-            (unmapLivePagesState_asidPools ec _ _).trans (detachPageTablesState_asidPools _ _)
+              (detachPageTablesState orphans st)).asidLookup = st.asidLookup :=
+            unmapDetach_asidLookup ec _ _ st hW.1
           cases hRL0 : Architecture.rootAsidLive st o.2.root R0 with
           | false =>
             -- a root its ASID does not bind lost every translation beneath
@@ -563,7 +597,7 @@ theorem pageTablesDetached_of_teardown (ec : Concurrency.CoreId) (st : SystemSta
               { asid := R0.asid, vaddr := v, paddr := e.1 } = true := by
             unfold mappedPageLive
             rw [← hA0, resolveAsidRoot_of_root hWF hObjF
-              (by rw [SystemState.asidLookup_congr hPoolsF, hA0]; exact hB0)]
+              (by rw [hPoolsF, hA0]; exact hB0)]
             have hL : Rf.lookup v = some e := hGet
             simp [hL]
           rw [hDead] at hLive; cases hLive
@@ -820,7 +854,7 @@ theorem teardownWellFormed_of_linkReach {st₀ st : SystemState}
     (h : SystemState.linkReach st₀ st) (hW : teardownWellFormed st₀) : teardownWellFormed st := by
   refine teardownWellFormed_of_roots_eq (h.invExt hW.1) ?_
     (vspaceRoot_iff_of_agree (h.agree hW.1)) hW
-  rw [h.fields]
+  exact SystemState.asidLookup_congr (h.asidPoolView hW.1)
 
 /-- **The core delete keeps the teardown's state well formed**: it writes a
 CNode where a CNode stands, never an address-space root or the ASID table. -/
@@ -834,7 +868,11 @@ theorem cspaceDeleteSlotCore_preserves_teardownWellFormed {addr : CSpaceAddr}
     intro r h; subst h; simp [KernelObject.holdsSlots] at hH
   refine teardownWellFormed_of_roots_eq
     (storeObject_preserves_objects_invExt st _ _ _ hW.1 hS) ?_ (fun oid r => ?_) hW
-  · exact storeObject_asidPools hS
+  · exact storeObject_asidLookup hS hW.1
+      (SystemState.asidPoolAt?_of_kind hO (by
+        cases o <;> simp_all [KernelObject.holdsSlots, KernelObject.objectType]))
+      (by cases o <;> simp_all [KernelObject.holdsSlots, KernelObject.removeSlotCap,
+        KernelObject.objectType])
   · by_cases hK : oid = addr.cnode
     · subst hK
       rw [storeObject_objects_eq st _ _ _ hW.1 hS, hO]
@@ -1067,7 +1105,7 @@ theorem cspaceClearFrameMapping_preserves_teardownWellFormed {addr : CSpaceAddr}
   have hO := (SystemState.getCNode?_eq_some_iff st addr.cnode cn).1 hC
   refine teardownWellFormed_of_roots_eq
     (storeObject_preserves_objects_invExt st _ _ _ hW.1 hS) ?_ (fun oid r => ?_) hW
-  · exact storeObject_asidPools hS
+  · exact storeObject_asidLookup hS hW.1 (SystemState.asidPoolAt?_of_kind hO)
   · by_cases hK : oid = addr.cnode
     · subst hK
       rw [storeObject_objects_eq st _ _ _ hW.1 hS, hO]
@@ -1941,16 +1979,16 @@ theorem cspaceDeleteSlotFinalising_of_slotHolder {ec : Concurrency.CoreId} {cnod
 -- §4  The finalising revocation
 -- ============================================================================
 
-/-- A step that keeps every address-space root it leaves, and the pool table,
-shrinks the roots. -/
+/-- A step that keeps every address-space root it leaves, and every ASID's
+binding, shrinks the roots. -/
 theorem vspaceRootsShrink_of_roots {st st' : SystemState}
     (h : ∀ (oid : SeLe4n.ObjId) (r : VSpaceRoot),
       st'.objects[oid]? = some (KernelObject.vspaceRoot r) →
         st.objects[oid]? = some (KernelObject.vspaceRoot r))
-    (hA : st'.asidPools = st.asidPools) :
+    (hA : st'.asidLookup = st.asidLookup) :
     vspaceRootsShrink st st' :=
   fun oid r' h' => ⟨r', h oid r' h', rfl, fun _ _ hm => hm, fun _ _ he => he, fun _ hs => hs,
-    fun hb => by rwa [SystemState.asidLookup_congr hA] at hb⟩
+    fun hb => by rwa [hA] at hb⟩
 
 /-- **The core delete keeps every address-space root**: it writes a CNode where
 a CNode stands. -/
@@ -1958,7 +1996,12 @@ theorem cspaceDeleteSlotCore_shrinks {addr : CSpaceAddr} {st st' : SystemState}
     (hObjInv : st.objects.invExt) (hC : cspaceDeleteSlotCore addr st = .ok ((), st')) :
     vspaceRootsShrink st st' := by
   obtain ⟨o, hO, hH, hS⟩ := cspaceDeleteSlotCore_ok hC
-  refine vspaceRootsShrink_of_roots (fun oid r hR => ?_) (storeObject_asidPools hS)
+  refine vspaceRootsShrink_of_roots (fun oid r hR => ?_)
+    (storeObject_asidLookup hS hObjInv
+      (SystemState.asidPoolAt?_of_kind hO (by
+        cases o <;> simp_all [KernelObject.holdsSlots, KernelObject.objectType]))
+      (by cases o <;> simp_all [KernelObject.holdsSlots, KernelObject.removeSlotCap,
+        KernelObject.objectType]))
   by_cases hK : oid = addr.cnode
   · subst hK
     rw [storeObject_objects_eq st _ _ _ hObjInv hS] at hR
@@ -1975,7 +2018,7 @@ theorem cspaceDeleteSlot_shrinks {addr : CSpaceAddr} {st st' : SystemState}
   have hR := (spliceDeletedCdtNode_reach stC addr).agree hWC.1
   exact (cspaceDeleteSlotCore_shrinks hW.1 hC).trans
     (vspaceRootsShrink_of_roots (fun oid r h => (vspaceRoot_iff_of_agree hR oid r).1 h)
-      (SystemState.cdtSplice_asidPools _ _))
+      (SystemState.asidLookup_congr ((spliceDeletedCdtNode_reach stC addr).asidPoolView hWC.1)))
 
 /-- **The finalisation only shrinks roots**: the table detach, then the unmap
 pass. -/

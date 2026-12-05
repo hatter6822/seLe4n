@@ -204,12 +204,13 @@ theorem retireFinalObject_preserves_capabilityInvariantBundle (ec : Concurrency.
   rw [hX] at hW
   generalize retireFinalObject ec target recorder st = st' at hUn hI' hCdt hW hGone ⊢
   -- every key the retire changes holds no capability on either side, and
-  -- after it is absent or an untyped
+  -- after it is absent, an untyped or a pool
   have hKey : ∀ oid : SeLe4n.ObjId, st'.objects[oid]? = st.objects[oid]? ∨
       ((∀ o, st.objects[oid]? = some o → ∀ s, o.slotCap s = none) ∧
-        (st'.objects[oid]? = none ∨ ∃ U, st'.objects[oid]? = some (.untyped U))) := by
+        (st'.objects[oid]? = none ∨ (∃ U, st'.objects[oid]? = some (.untyped U)) ∨
+          ∃ p, st'.objects[oid]? = some (.asidPool p))) := by
     intro oid
-    rcases hW oid with e | ⟨hxo, hcp, hn⟩ | ⟨U, U', -, hU, hU', -⟩
+    rcases hW oid with e | ⟨hxo, hcp, hn⟩ | ⟨U, U', -, hU, hU', -⟩ | ⟨_, p, p', -, -, -, hP, hP', -⟩
     · exact .inl e
     · refine .inr ⟨fun o hO s => ?_, .inl hn⟩
       rcases hcp with (⟨f, hf⟩ | ⟨u, hu⟩ | ⟨r, hr⟩ | ⟨p, hp⟩) | hp
@@ -219,13 +220,16 @@ theorem retireFinalObject_preserves_capabilityInvariantBundle (ec : Concurrency.
       · rw [hp] at hO; cases hO; rfl
       · subst hxo
         exact finalRetireAdmitted.slotCap hAdm hp o hO s
-    · exact .inr ⟨fun o hO s => by rw [hU] at hO; cases hO; rfl, .inr ⟨_, hU'⟩⟩
+    · exact .inr ⟨fun o hO s => by rw [hU] at hO; cases hO; rfl, .inr (.inl ⟨_, hU'⟩)⟩
+    · exact .inr ⟨fun o hO s => by rw [hP] at hO; cases hO; rfl, .inr (.inr ⟨_, hP'⟩)⟩
   have hAfter : ∀ oid : SeLe4n.ObjId, (st'.objects[oid]? = none ∨
-      ∃ U, st'.objects[oid]? = some (.untyped U)) → ∀ o, st'.objects[oid]? = some o →
+      (∃ U, st'.objects[oid]? = some (.untyped U)) ∨
+        ∃ p, st'.objects[oid]? = some (.asidPool p)) → ∀ o, st'.objects[oid]? = some o →
       ∀ s, o.slotCap s = none := by
-    rintro oid (hn | ⟨U, hU⟩) o hO s
+    rintro oid (hn | ⟨U, hU⟩ | ⟨p, hP⟩) o hO s
     · rw [hn] at hO; cases hO
     · rw [hU] at hO; cases hO; rfl
+    · rw [hP] at hO; cases hO; rfl
   have hCap : ∀ r, st'.slotCapAt r = st.slotCapAt r := fun r => by
     rw [SystemState.slotCapAt_eq_bind, SystemState.slotCapAt_eq_bind]
     rcases hKey r.cnode with e | ⟨hb, ha⟩
@@ -242,10 +246,11 @@ theorem retireFinalObject_preserves_capabilityInvariantBundle (ec : Concurrency.
   have hCnB : ∀ (oid : SeLe4n.ObjId) (cn : CNode),
       st'.objects[oid]? = some (.cnode cn) → st.objects[oid]? = some (.cnode cn) := by
     intro oid cn hC
-    rcases hKey oid with e | ⟨-, hn | ⟨U, hU⟩⟩
+    rcases hKey oid with e | ⟨-, hn | ⟨U, hU⟩ | ⟨p, hP⟩⟩
     · rwa [← e]
     · rw [hn] at hC; cases hC
     · rw [hU] at hC; cases hC
+    · rw [hP] at hC; cases hC
   -- a slot the tree names holds a capability, so its key is unchanged
   have hNamedKey : ∀ r : SlotRef, st.cdt.mentions r → st'.objects[r.cnode]? = st.objects[r.cnode]? := by
     intro r hm
@@ -271,28 +276,31 @@ theorem retireFinalObject_preserves_capabilityInvariantBundle (ec : Concurrency.
       change st.getReply? rid ≠ none at hK
       show st'.getReply? rid ≠ none
       unfold SystemState.getReply? at hK ⊢
-      rcases hW rid.toObjId with e | ⟨hxo, -, -⟩ | ⟨U, -, -, hU, -⟩
+      rcases hW rid.toObjId with e | ⟨hxo, -, -⟩ | ⟨U, -, -, hU, -⟩ | ⟨_, _, _, -, -, -, hP, -, -⟩
       · rwa [e]
       · exact absurd ⟨cap, hS, by unfold Capability.namedObject; rw [hTg]; exact congrArg some hxo⟩ (hx ⟨oid, slot⟩)
       · rw [hU] at hK; exact absurd rfl hK
+      · rw [hP] at hK; exact absurd rfl hK
     | cnodeSlotWord w =>
       rw [hTg] at hK
       change st.getCNode? (CapTarget.wordCnode w) ≠ none at hK
       show st'.getCNode? (CapTarget.wordCnode w) ≠ none
       unfold SystemState.getCNode? at hK ⊢
-      rcases hW (CapTarget.wordCnode w) with e | ⟨hxo, -, -⟩ | ⟨U, -, -, hU, -⟩
+      rcases hW (CapTarget.wordCnode w) with e | ⟨hxo, -, -⟩ | ⟨U, -, -, hU, -⟩ | ⟨_, _, _, -, -, -, hP, -, -⟩
       · rwa [e]
       · exact absurd ⟨cap, hS, by unfold Capability.namedObject; rw [hTg]; exact congrArg some hxo⟩ (hx ⟨oid, slot⟩)
       · rw [hU] at hK; exact absurd rfl hK
+      · rw [hP] at hK; exact absurd rfl hK
     | _ => trivial
   have hL : cdtLinksAgree st' := by
     refine cdtLinksAgree_of_named h.2.2.2.2.2.2.1 hCdt (fun r f hm => ?_) (fun r f hm => ?_)
     · rw [SystemState.slotLinkAt_def, SystemState.slotLinkAt_def, hNamedKey r hm]
     · have hNone := LinksAgree.none_of_not_mentions h.2.2.2.2.2.2.1 hm f
-      rcases hKey r.cnode with e | ⟨-, hn | ⟨U, hU⟩⟩
+      rcases hKey r.cnode with e | ⟨-, hn | ⟨U, hU⟩ | ⟨p, hP⟩⟩
       · rw [SystemState.slotLinkAt_def, e, ← SystemState.slotLinkAt_def]; exact hNone
       · rw [SystemState.slotLinkAt_def, hn]
       · rw [SystemState.slotLinkAt_def, hU]; rfl
+      · rw [SystemState.slotLinkAt_def, hP]; rfl
   refine ⟨cspaceLookupSound_holds st', hComp', ?_, fun oid o' slot cap hO' hL' => by
       have hS : st.slotCapAt ⟨oid, slot⟩ = some cap := by
         rw [← hCap, SystemState.slotCapAt_of_object (r := ⟨oid, slot⟩) hO']; exact hL'
@@ -302,15 +310,19 @@ theorem retireFinalObject_preserves_capabilityInvariantBundle (ec : Concurrency.
     hI', hRCPV', hL, (hShape.retire hx (fun o hp ho => ?_) (fun u U' hu => ?_) ?_).of_readers
       hCdt hCap (fun _ hp => hp) rfl⟩
   · have hA := h.2.2.1; unfold cdtAcyclicity at hA ⊢; rw [hCdt]; exact hA
-  · rcases hW o with e | ⟨he, -, -⟩ | ⟨U, U', -, -, hU', -⟩
+  · rcases hW o with e | ⟨he, -, -⟩ | ⟨U, U', -, -, hU', -⟩ | ⟨_, _, _, -, -, -, -, hP', -⟩
     · exact ⟨by rw [e]; exact hp.1, SystemState.irqNodeIssued_of_lines (SystemState.irqSignalLines_of_cdt hCdt) o hp.2⟩
     · exact absurd he ho
     · exact ⟨by rw [hU']; exact Option.some_ne_none _, SystemState.irqNodeIssued_of_lines (SystemState.irqSignalLines_of_cdt hCdt) o hp.2⟩
+    · exact ⟨by rw [hP']; exact Option.some_ne_none _, SystemState.irqNodeIssued_of_lines (SystemState.irqSignalLines_of_cdt hCdt) o hp.2⟩
   · have hu' := (SystemState.getUntyped?_eq_some_iff st' u U').mp hu
-    rcases hW u with e | ⟨-, -, hn⟩ | ⟨U, U'', -, hU, hU', -, hSz, -, hch, -⟩
+    rcases hW u with e | ⟨-, -, hn⟩ | ⟨U, U'', -, hU, hU', -, hSz, -, hch, -⟩ |
+        ⟨_, _, _, -, -, -, -, hP', -⟩
     · refine ⟨U', (SystemState.getUntyped?_eq_some_iff st u U').mpr (e ▸ hu'), rfl,
         fun ch hc => ⟨hUn u U' hu' ch hc, .inl ⟨ch, hc, rfl⟩⟩⟩
     · rw [hn] at hu'; cases hu'
+    rotate_left
+    · rw [hP'] at hu'; cases hu'
     · have e2 : U'' = U' := by rw [hU'] at hu'; simpa using hu'
       subst e2
       have hu0 := (SystemState.getUntyped?_eq_some_iff st u U).mpr hU

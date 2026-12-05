@@ -282,9 +282,10 @@ theorem lifecyclePreRetypeCleanup_replenishQueueOnCore_ne (st st' : SystemState)
       split at h
       · exact absurd h (by simp)
       · injection h with h; subst h; rfl
-  | frame _ | pageTable _ | untyped _ | vspaceRoot _ =>
+  | frame _ | pageTable _ | untyped _ | vspaceRoot _ | asidPool _ =>
       -- WS-BP BP7.1: a frame target is refused — and since slice 4a (`v0.36.8`)
-      -- an untyped one — so there is no `.ok` step.
+      -- an untyped one, and (WS-SX SX53.2 part 8) an ASID pool — so there is no
+      -- `.ok` step.
       subst hC
       simp at h
   | _ =>

@@ -1384,7 +1384,8 @@ theorem cutHeadFrameKeepingContext_kindPreservingWrite (st : SystemState)
   · intro s _ holder _ _ ⟨h, hK⟩ _ _ _
     refine ⟨by rw [markKeyChangeFrom_objects]; exact SystemState.updateTcb_preserves_objects_invExt _ _ _ h, ?_⟩
     exact hK.trans ((SystemState.updateTcb_kindPreservingWrite s holder _ h).trans
-      (kindPreservingWrite.of_objects_eq (markKeyChangeFrom_objects _ _ _)))
+      (kindPreservingWrite.of_objects_eq (markKeyChangeFrom_objects _ _ _)
+        (markKeyChangeFrom_ghostsKept _ _ _)))
 
 /-- A context rewrite moves no object of another kind. -/
 theorem updateSchedContext_objects_backward_of_kind (s : SystemState)

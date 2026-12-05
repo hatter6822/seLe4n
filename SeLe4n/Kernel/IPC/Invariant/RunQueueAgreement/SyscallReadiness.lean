@@ -1118,7 +1118,7 @@ theorem dispatchCapabilityOnly_readyKeptStage {S : SeLe4n.ThreadId → Prop}
     cases hTgt : cap.target <;> simp only [hTgt] at hStep
     case asidControl =>
       obtain ⟨_, _, _, _, _, -, -, -, -, hA⟩ := asidControlMakePoolFromCap_ok hStep
-      exact readyKeptStage.of_stage (asidControlMakePool_runQueueStage hA)
+      exact readyKeptStage.of_stage (asidControlMakePool_runQueueStage hReady hA)
     all_goals try cases hStep
   case irqControlGet =>
     cases hTgt : cap.target <;> simp only [hTgt] at hStep

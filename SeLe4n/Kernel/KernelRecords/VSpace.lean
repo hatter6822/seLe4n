@@ -54,23 +54,32 @@ invariants are untouched. -/
 theorem teardownWellFormed_assignRoot {st st₁ st' : SystemState} {k : SeLe4n.ObjId}
     {r : VSpaceRoot} {a : SeLe4n.ASID} (hT : teardownWellFormed st)
     (hObj : st.objects[k]? = some (.vspaceRoot r)) (hUnnamed : r.asid = SeLe4n.ASID.invalid)
-    (hValid : a ≠ SeLe4n.ASID.invalid) (hO1 : st₁.objects = st.objects)
+    (hValid : a ≠ SeLe4n.ASID.invalid) (hI1 : st₁.objects.invExt)
+    (hO1 : ∀ oid : SeLe4n.ObjId, st₁.objects[oid]? = st.objects[oid]? ∨
+      ((∃ p : AsidPool, st.objects[oid]? = some (KernelObject.asidPool p)) ∧
+        (∃ p' : AsidPool, st₁.objects[oid]? = some (KernelObject.asidPool p'))))
     (hS : storeObject k (.vspaceRoot { r with asid := a }) st₁ = .ok ((), st'))
     (hLkSelf : st'.asidLookup a = some k)
     (hLkNe : ∀ b : SeLe4n.ASID, b ≠ a → st'.asidLookup b = st.asidLookup b) :
     teardownWellFormed st' := by
-  obtain ⟨hI, hB⟩ := hT
-  have hI1 : st₁.objects.invExt := hO1 ▸ hI
+  obtain ⟨-, hB⟩ := hT
   have hEq : st'.objects[k]? = some (.vspaceRoot { r with asid := a }) :=
     storeObject_objects_eq st₁ st' _ _ hI1 hS
-  have hNe : ∀ oid, oid ≠ k → st'.objects[oid]? = st.objects[oid]? :=
-    fun oid h => (storeObject_objects_ne st₁ st' k oid _ h hI1 hS).trans (by rw [hO1])
+  have hRootNe : ∀ oid q, oid ≠ k → st.objects[oid]? = some (.vspaceRoot q) →
+      st'.objects[oid]? = some (.vspaceRoot q) := fun oid q h hq => by
+    rw [storeObject_objects_ne st₁ st' k oid _ h hI1 hS]
+    rcases hO1 oid with e | ⟨⟨p, hp⟩, -⟩
+    · rw [e]; exact hq
+    · rw [hq] at hp; cases hp
   have hBack : ∀ (oid : SeLe4n.ObjId) (q : VSpaceRoot), st'.objects[oid]? = some (.vspaceRoot q) →
       (oid = k ∧ q = { r with asid := a }) ∨ (oid ≠ k ∧ st.objects[oid]? = some (.vspaceRoot q)) :=
     fun oid q h => by
       by_cases hk : oid = k
       · subst hk; rw [hEq] at h; cases h; exact .inl ⟨rfl, rfl⟩
-      · rw [hNe oid hk] at h; exact .inr ⟨hk, h⟩
+      · rw [storeObject_objects_ne st₁ st' k oid _ hk hI1 hS] at h
+        rcases hO1 oid with e | ⟨-, ⟨p', hp'⟩⟩
+        · rw [e] at h; exact .inr ⟨hk, h⟩
+        · rw [hp'] at h; cases h
   have hMapBack : ∀ (oid : SeLe4n.ObjId) (q : VSpaceRoot), st'.objects[oid]? = some (.vspaceRoot q) →
       ∃ q0 : VSpaceRoot, st.objects[oid]? = some (.vspaceRoot q0) ∧ q0.mappings = q.mappings ∧
         q0.mappingEpochs = q.mappingEpochs := fun oid q h => by
@@ -95,7 +104,7 @@ theorem teardownWellFormed_assignRoot {st st₁ st' : SystemState} {k : SeLe4n.O
       have hok : o ≠ k := fun e => by
         rw [e, hObj] at hq; cases hq
         rw [← hqa, hUnnamed, SystemState.asidLookup_invalid] at hL; cases hL
-      exact ⟨q, (hNe o hok).trans hq, hqa⟩
+      exact ⟨q, hRootNe o q hok hq, hqa⟩
   · intro o q h hv
     rcases hBack o q h with ⟨rfl, rfl⟩ | ⟨-, h0⟩
     · exact absurd hv hValid
@@ -113,25 +122,35 @@ theorem teardownWellFormed_assignRoot {st st₁ st' : SystemState} {k : SeLe4n.O
     obtain ⟨q0, h0, hm0, he0⟩ := hMapBack o q h
     rw [← hm0, ← he0]; exact c8 o q0 h0
 
-/-- A write of VSpace roots alone keeps every thread's reply view. -/
-theorem replyViews_of_vspaceRootOnlyWrite {st st' : SystemState} (h : vspaceRootOnlyWrite st st') :
-    st'.replyViews = st.replyViews := by
+/-- A write of VSpace roots and (WS-SX SX53.2 part 8) ASID pools alone keeps
+every thread's reply view. -/
+theorem replyViews_of_addressSpaceOnlyWrite {st st' : SystemState}
+    (h : addressSpaceOnlyWrite st st') : st'.replyViews = st.replyViews := by
   funext k
   unfold SystemState.replyViews SystemState.getObject?
-  rcases h k with e | ⟨⟨r, hr⟩, ⟨r', hr'⟩⟩
+  rcases h k with e | ⟨⟨r, hr⟩, ⟨r', hr'⟩⟩ | ⟨⟨p, hp⟩, ⟨p', hp'⟩⟩
   · rw [e]
   · rw [hr, hr']; rfl
+  · rw [hp, hp']; rfl
 
 namespace RecordsStage
 
-/-- **A write of VSpace roots alone carries the records** once it keeps the
-teardown's well-formedness and the machine's width. -/
-theorem of_vspaceRootOnlyWrite {st st' : SystemState} (hR : vspaceRootOnlyWrite st st')
+/-- **A write of VSpace roots and ASID pools alone carries the records** once it
+keeps the teardown's well-formedness and the machine's width. -/
+theorem of_addressSpaceOnlyWrite {st st' : SystemState} (hR : addressSpaceOnlyWrite st st')
     (hT : st.kernelRecordsSound → teardownWellFormed st')
     (hW : st'.machine.physicalAddressWidth = st.machine.physicalAddressWidth) :
     RecordsStage st st' := fun h =>
-  ⟨hT h, SystemState.replyWaitersConsistent.of_views (replyViews_of_vspaceRootOnlyWrite hR) h.2.1,
-    (FaultsStayParked.of_vspaceRootOnlyWrite hR).preserves h.2.2.1, h.2.2.2.of_eq hW⟩
+  ⟨hT h, SystemState.replyWaitersConsistent.of_views (replyViews_of_addressSpaceOnlyWrite hR)
+      h.2.1,
+    (FaultsStayParked.of_addressSpaceOnlyWrite hR).preserves h.2.2.1, h.2.2.2.of_eq hW⟩
+
+/-- **A write of VSpace roots alone carries the records** on the same terms. -/
+theorem of_vspaceRootOnlyWrite {st st' : SystemState} (hR : vspaceRootOnlyWrite st st')
+    (hT : st.kernelRecordsSound → teardownWellFormed st')
+    (hW : st'.machine.physicalAddressWidth = st.machine.physicalAddressWidth) :
+    RecordsStage st st' :=
+  of_addressSpaceOnlyWrite hR.addressSpace hT hW
 
 /-- **A root stored over a root**, its ASID kept and no translation added. -/
 theorem storeRoot {st st' : SystemState} {rid : SeLe4n.ObjId} {r r' : VSpaceRoot}
@@ -195,52 +214,23 @@ theorem pageTableMap {tableId rootId : SeLe4n.ObjId} {vaddr : SeLe4n.VAddr} {st 
     (recordPhysicalWrites st1 _ (F1.preserves hK))
 
 /-- **The assign**: an unnamed root stored back under the pool's free ASID —
-its translations and epochs kept. -/
+its translations and epochs kept — over (WS-SX SX53.2 part 8) the pool's entry
+written, a pool over a pool. -/
 theorem asidPoolAssign {slot : Nat} {rootId : SeLe4n.ObjId} {st st' : SystemState}
     (h : Architecture.asidPoolAssign slot rootId st = .ok ((), st')) : RecordsStage st st' := by
   obtain ⟨root, a, hC, hS⟩ := Architecture.asidPoolAssign_ok h
   obtain ⟨hObj, hUn, -, hFree⟩ := Architecture.asidPoolAssignChecks_ok hC
   obtain ⟨hValid, -, -⟩ := Architecture.asidPoolFreeAsid?_spec hFree
-  have hL := Architecture.asidPoolAssign_asidLookup hC hS
   intro hK
   have hI := KernelRecords.objects_invExt hK
-  exact of_vspaceRootOnlyWrite
-    (fun oid => by
-      by_cases hk : oid = rootId
-      · subst hk
-        exact Or.inr ⟨⟨root, hObj⟩,
-          ⟨_, storeObject_objects_eq (Architecture.withAsidBound st a oid) st' _ _ hI hS⟩⟩
-      · exact Or.inl
-          (storeObject_objects_ne (Architecture.withAsidBound st a rootId) st' rootId oid _ hk hI hS))
+  have hL := Architecture.asidPoolAssign_asidLookup hI hC hS
+  have hI1 : (Architecture.withAsidBound st a rootId).objects.invExt :=
+    SystemState.withAsidEntry_objects_invExt _ _ hI
+  exact of_addressSpaceOnlyWrite (Architecture.asidPoolAssign_addressSpaceOnlyWrite hI h).1
     (fun h => teardownWellFormed_assignRoot (st₁ := Architecture.withAsidBound st a rootId)
-      h.1 hObj hUn hValid rfl hS hL.1 hL.2)
-    (by rw [storeObject_machine_eq _ st' _ _ hS]; rfl) hK
-
-/-- WS-SX SX53.2 part 6: **a pool put in a free slot of the table keeps the
-records**: it binds no ASID (`AsidPoolTable.lookup_makePool`) and writes no
-object. -/
-theorem kernelRecordsSound_withAsidPoolMade {st : SystemState} {k : Nat}
-    (hF : st.asidPools.taken k = false) (h : st.kernelRecordsSound) :
-    (Architecture.withAsidPoolMade st k).kernelRecordsSound :=
-  ⟨teardownWellFormed_of_rootViews_lookup h.1.1
-    (funext fun a => AsidPoolTable.lookup_makePool st.asidPools hF a) (fun _ => rfl) h.1,
-   h.2.1, h.2.2.1, h.2.2.2⟩
-
-/-- WS-SX SX53.2 part 6: **the MakePool**: the pool capability's insert and its
-derivation edge, the untyped capability's free-index write, all records
-frames, then the pool put in a free slot of the table. -/
-theorem asidControlMakePool {parent : CSpaceAddr} {rootCap? : Option Capability}
-    {index : SeLe4n.CPtr} {depth : Nat} {st st' : SystemState}
-    (h : Architecture.asidControlMakePool parent rootCap? index depth st = .ok ((), st')) :
-    RecordsStage st st' := by
-  obtain ⟨-, -, -, dst, k, st1, -, -, -, -, -, -, -, -, -, -, hFree, hI, rfl⟩ :=
-    Architecture.asidControlMakePool_ok_decompose h
-  intro hK
-  have hInv := KernelRecords.objects_invExt hK
-  have F1 := RecordsFrame.cspaceInsertSlot hInv hI
-  have F2 := F1.trans (RecordsFrame.cdtAddChild st1 parent dst .retype F1.invExt)
-  have F3 := F2.trans (RecordsFrame.setCapFreeIndex _ parent asidPoolBytes F2.invExt)
-  exact kernelRecordsSound_withAsidPoolMade (by rw [F3.asid]; exact hFree) (F3.preserves hK)
+      h.1 hObj hUn hValid hI1 (SystemState.withAsidEntry_objects st a _) hS hL.1 hL.2)
+    (by rw [storeObject_machine_eq _ st' _ _ hS]; unfold Architecture.withAsidBound
+        rw [SystemState.withAsidEntry_eq_objects]) hK
 
 /-- **The page-table removal**: the table's record cleared and, when its root
 still holds it, the root losing the table slot. -/

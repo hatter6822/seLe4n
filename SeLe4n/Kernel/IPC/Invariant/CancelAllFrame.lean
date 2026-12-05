@@ -1368,6 +1368,16 @@ theorem roots_iff {st st' : SystemState} (h : finaliseWrite st st') (oid : SeLe4
   have hN : ¬ finaliseWritable (.vspaceRoot r) := fun hw => hw.not_vspaceRoot rfl
   exact ⟨fun hO => h.keeps' hO hN, fun hO => h.keeps hO hN⟩
 
+/-- WS-SX SX53.2 part 8: **the finalisation writes no ASID pool**: it writes
+threads, endpoints, notifications and contexts, each over its like. -/
+theorem asidPoolAt? {st st' : SystemState} (h : finaliseWrite st st') (oid : SeLe4n.ObjId) :
+    st'.asidPoolAt? oid = st.asidPoolAt? oid := by
+  rcases h oid with e | ⟨pre, post, hp, hq, ht, -, -, hw⟩
+  · unfold SystemState.asidPoolAt?; rw [e]
+  · have hK : pre.objectType ≠ .asidPool := by
+      rcases hw with h | h | h | h <;> rw [h] <;> decide
+    rw [SystemState.asidPoolAt?_of_kind hp hK, SystemState.asidPoolAt?_of_kind hq (ht ▸ hK)]
+
 /-- **A write that keeps the kinds and every object it may not write is a
 finalisation write.** -/
 theorem of_kind_keeps {st st' : SystemState} (hK : kindPreservingWrite st st')
@@ -1464,7 +1474,14 @@ theorem trans {a b c : SystemState} (h₂ : onlyObjectsSchedulerCoreHoldsDiffer 
 theorem of_onlyObjectsSchedulerDiffer {st st' : SystemState}
     (h : SystemState.onlyObjectsSchedulerDiffer st' st) : onlyObjectsSchedulerCoreHoldsDiffer st' st := by
   unfold onlyObjectsSchedulerCoreHoldsDiffer
-  unfold SystemState.onlyObjectsSchedulerDiffer at h
+  replace h := h.eq
+  rw [h]
+
+/-- A step that writes the objects and the scheduler alone. -/
+theorem of_eq {st st' : SystemState}
+    (h : st' = { st with objects := st'.objects, scheduler := st'.scheduler }) :
+    onlyObjectsSchedulerCoreHoldsDiffer st' st := by
+  unfold onlyObjectsSchedulerCoreHoldsDiffer
   rw [h]
 
 theorem cdt {st st' : SystemState} (h : onlyObjectsSchedulerCoreHoldsDiffer st' st) :
@@ -1645,6 +1662,16 @@ theorem of_insert {st st' : SystemState} {k : SeLe4n.ObjId} {o o' : KernelObject
   · subst e; exact Or.inr ⟨o, o', hPre, hAt, hT, hS, hW⟩
   · exact Or.inl (hNe oid e)
 
+/-- WS-SX SX53.2 part 8: **a finalisation write keeps every ASID pool object**:
+it rewrites no pool, and writes no object into one. -/
+theorem asidPoolAt? {st st' : SystemState} (h : finaliseWriteAny st st') (oid : SeLe4n.ObjId) :
+    st'.asidPoolAt? oid = st.asidPoolAt? oid := by
+  rcases h oid with e | ⟨pre, post, hp, hq, ht, -, hw⟩
+  · unfold SystemState.asidPoolAt?; rw [e]
+  · have hNP : pre.objectType ≠ .asidPool := by
+      rcases hw with (h | h | h | h) | h <;> rw [h] <;> decide
+    rw [SystemState.asidPoolAt?_of_kind hq (ht ▸ hNP), SystemState.asidPoolAt?_of_kind hp hNP]
+
 end finaliseWriteAny
 
 /-- **What a finalisation's step leaves once it lets go of reply links**: the
@@ -1662,7 +1689,8 @@ structure FinaliseFrameAny (st st' : SystemState) : Prop where
 theorem FinaliseFrame.any {st st' : SystemState} (h : FinaliseFrame st st') :
     FinaliseFrameAny st st' :=
   ⟨h.cdt, h.asidPools, h.invExt, .of_write h.write, ⟨by rw [h.rest], by rw [h.rest], by rw [h.rest],
-    h.capacity, by rw [h.rest], h.asidPools⟩⟩
+    h.capacity, by rw [h.rest], h.asidPools,
+    fun _ => ⟨h.invExt, (finaliseWriteAny.of_write h.write).asidPoolAt?⟩⟩⟩
 
 /-- WS-ZA ZA6.3: a write of the contexts' release-queue fields alone is a
 finalisation write — a context stays a context with its reply-stack head. -/
@@ -1690,7 +1718,7 @@ objects agreeing off the release fields) is a finalisation step. -/
 theorem FinaliseFrame.of_releaseOnlyWrite {st st' : SystemState}
     (hW : st'.releaseOnlyWrite st) (hA : st'.objectsAgreeOffReleaseLinks st)
     (hI : st'.objects.invExt) : FinaliseFrame st st' :=
-  ⟨.of_onlyObjectsSchedulerDiffer hW.1, hI, .of_agreeOffReleaseLinks hA,
+  ⟨.of_eq hW.1, hI, .of_agreeOffReleaseLinks hA,
     .of_agreeOffReleaseLinks hA, hW.objectsCapacity⟩
 
 namespace FinaliseFrameAny
@@ -1706,13 +1734,23 @@ theorem trans {a b c : SystemState} (h₁ : FinaliseFrameAny a b) (h₂ : Finali
 theorem kind {st st' : SystemState} (h : FinaliseFrameAny st st') : kindPreservingWriteUpToBindings st st' :=
   h.write.kind
 
+/-- WS-SX SX53.2 part 8: a finalisation step keeps the ASID pool view. -/
+theorem asidPoolView {st st' : SystemState} (h : FinaliseFrameAny st st') :
+    st'.asidPoolView = st.asidPoolView :=
+  SystemState.asidPoolView_congr h.asidPools h.write.asidPoolAt?
+
+/-- ...so it binds alike. -/
+theorem asidLookup {st st' : SystemState} (h : FinaliseFrameAny st st') :
+    st'.asidLookup = st.asidLookup :=
+  SystemState.asidLookup_congr h.asidPoolView
+
 theorem preserves_teardownWellFormed {st st' : SystemState} (h : FinaliseFrameAny st st')
     (hW : teardownWellFormed st) :
     teardownWellFormed st' ∧ vspaceRootsShrink st st' := by
-  refine ⟨teardownWellFormed_of_roots_eq h.invExt h.asidPools
+  refine ⟨teardownWellFormed_of_roots_eq h.invExt h.asidLookup
     (h.write.roots_iff) hW, fun oid r' hR => ⟨r', (h.write.roots_iff oid r').1 hR, rfl,
       fun _ _ hm => hm, fun _ _ he => he, fun _ hs => hs, fun hb => by
-        rwa [SystemState.asidLookup_congr h.asidPools] at hb⟩⟩
+        rwa [h.asidLookup] at hb⟩⟩
 
 theorem slotCapAt {st st' : SystemState} (h : FinaliseFrameAny st st') (r : SlotRef) :
     st'.slotCapAt r = st.slotCapAt r := by
@@ -1746,7 +1784,8 @@ theorem storeObject {st st' : SystemState} {k : SeLe4n.ObjId} {o o' : KernelObje
     storeObject_preserves_objects_invExt st st' k o' hInv h,
     finaliseWriteAny.of_insert hPre hW hT hS (storeObject_objects_eq st st' k o' hInv h)
       (fun oid hne => storeObject_objects_ne st st' k oid o' hne hInv h),
-    .storeObject_sameKind h hPre hT.symm⟩
+    .storeObject_sameKind h hPre hT.symm (by
+      rw [hT]; rcases hW with (e | e | e | e) | e <;> rw [e] <;> decide)⟩
 
 end FinaliseFrameAny
 
@@ -1972,6 +2011,16 @@ theorem storeEndpointBlockedCancelled (st : SystemState) (endpointId : SeLe4n.Ob
   have h1 := storeQueueRemove st endpointId isReceiveQ tid ep tcb hInv
   exact h1.trans (updateTcb _ tid cancelledEndpointWaiterTcb h1.invExt)
 
+/-- The notification dequeue: the waiter's links and the notification's queue
+ends, each over its like. -/
+theorem removeFromNotificationWaitQueue (st : SystemState) (t : SeLe4n.ThreadId)
+    (hInv : st.objects.invExt) :
+    FinaliseFrame st (SeLe4n.Kernel.removeFromNotificationWaitQueue st t) := by
+  have hR := removeFromNotificationWaitQueue_reach st t hInv
+  obtain ⟨objs, e⟩ := removeFromNotificationWaitQueue_eq_objects st t
+  exact ⟨by rw [e]; rfl, hR.1, finaliseWrite.of_ntfnUnlinkReach hR, loanWrite.of_ntfnUnlinkReach hR,
+    by capacity_kept⟩
+
 /-- A notification waiter's cancel: it leaves the notification's queue and is
 restored, set to restart. -/
 theorem notificationCancel (st : SystemState) (t : SeLe4n.ThreadId) (tcb : TCB)
@@ -1979,14 +2028,11 @@ theorem notificationCancel (st : SystemState) (t : SeLe4n.ThreadId) (tcb : TCB)
     (hB : tcb.ipcState = .blockedOnNotification n) :
     FinaliseFrame st (Lifecycle.Suspend.cancelIpcBlocking st t tcb) := by
   have hEq : Lifecycle.Suspend.cancelIpcBlocking st t tcb =
-      Lifecycle.Suspend.restoreToReadyCancelled (removeFromNotificationWaitQueue st t) t := by
+      Lifecycle.Suspend.restoreToReadyCancelled
+        (SeLe4n.Kernel.removeFromNotificationWaitQueue st t) t := by
     unfold Lifecycle.Suspend.cancelIpcBlocking; rw [hB]
   rw [hEq]
-  have hR := removeFromNotificationWaitQueue_reach st t hInv
-  have h1 : FinaliseFrame st (removeFromNotificationWaitQueue st t) := by
-    obtain ⟨objs, e⟩ := removeFromNotificationWaitQueue_eq_objects st t
-    exact ⟨by rw [e]; rfl, hR.1, finaliseWrite.of_ntfnUnlinkReach hR, loanWrite.of_ntfnUnlinkReach hR,
-      by capacity_kept⟩
+  have h1 := removeFromNotificationWaitQueue st t hInv
   exact h1.trans (updateTcb _ _ _ h1.invExt)
 
 /-- The unbind, each side in its slot. -/
@@ -2027,9 +2073,10 @@ theorem updateSchedContext (st : SystemState) (scId : SeLe4n.SchedContextId)
 theorem markKeyChangeFrom (pre st : SystemState) (tid : SeLe4n.ThreadId)
     (hInv : st.objects.invExt) : FinaliseFrame st (SeLe4n.Kernel.markKeyChangeFrom pre st tid) :=
   let post := SeLe4n.Kernel.markKeyChangeFrom pre st tid
-  of_objects_eq (markKeyChangeFrom_extract_frame
+  of_objects_eq ⟨markKeyChangeFrom_extract_frame
     (fun s : SystemState => ({ s with objects := post.objects, scheduler := post.scheduler } :
-      SystemState)) pre st tid (fun _ _ => rfl))
+      SystemState)) pre st tid (fun _ _ => rfl),
+      .of_objects_eq (markKeyChangeFrom_objects pre st tid)⟩
     (markKeyChangeFrom_objects pre st tid) hInv
 
 /-- **The reservation unbind**: the context's binding cleared, its replenishment
@@ -2191,6 +2238,73 @@ theorem unbindSchedContextNotification (st : SystemState) (s : SeLe4n.SchedConte
           exact Or.inr ⟨rfl, rfl, rfl, Or.inr (Or.inr (Or.inl rfl)), by simp [KernelObject.objectType]⟩
         | _ => exact Or.inl rfl
       · exact h1
+
+/-- One queue neighbour's links patched in its slot. -/
+theorem queueNeighbourPatch (st : SystemState) (nid? : Option SeLe4n.ThreadId)
+    (upd : TCB → TCB) (hInv : st.objects.invExt)
+    (hU : ∀ t, (upd t).spaceCells = t.spaceCells ∧ (upd t).spaceLinks = t.spaceLinks)
+    (hL : ∀ t, TCB.loanKept (upd t) t) :
+    FinaliseFrame st { st with objects := SeLe4n.Kernel.queueNeighbourPatch st.objects nid? upd } := by
+  cases nid? with
+  | none => exact .refl hInv
+  | some nid =>
+    have hKeep : SeLe4n.Kernel.queueNeighbourPatch st.objects (some nid) upd = st.objects →
+        FinaliseFrame st
+          { st with objects := SeLe4n.Kernel.queueNeighbourPatch st.objects (some nid) upd } :=
+      fun e => by rw [e]; exact .refl hInv
+    cases h : st.objects[nid.toObjId]? with
+    | none => exact hKeep (by simp only [SeLe4n.Kernel.queueNeighbourPatch, h])
+    | some o =>
+      cases o
+      case tcb t =>
+        have hG : st.getTcb? nid = some t := (SystemState.getTcb?_eq_some_iff st nid t).mpr h
+        have e : { st with objects := SeLe4n.Kernel.queueNeighbourPatch st.objects (some nid) upd }
+            = st.updateTcb nid upd := by
+          rw [SystemState.updateTcb_eq_of_some hG]
+          simp only [SeLe4n.Kernel.queueNeighbourPatch, h]
+        rw [e]
+        exact updateTcb st nid upd hInv hU hL
+      all_goals exact hKeep (by simp only [SeLe4n.Kernel.queueNeighbourPatch, h])
+
+/-- The mid-queue splice: the removed thread's two neighbours' links patched. -/
+theorem spliceOutMidQueueNode (st : SystemState) (tid : SeLe4n.ThreadId)
+    (hInv : st.objects.invExt) :
+    FinaliseFrame st (SeLe4n.Kernel.spliceOutMidQueueNode st tid) := by
+  rw [spliceOutMidQueueNode_eq_patches]
+  split
+  · exact .refl hInv
+  · rename_i tcb _
+    have h1 := queueNeighbourPatch st tcb.queuePrev (queueUnlinkPredecessor tcb) hInv
+      (fun _ => ⟨rfl, rfl⟩) (fun _ => ⟨rfl, fun _ _ h => h⟩)
+    exact h1.trans (queueNeighbourPatch _ tcb.queueNext (queueUnlinkSuccessor tcb) h1.invExt
+      (fun _ => ⟨rfl, rfl⟩) (fun _ => ⟨rfl, fun _ _ h => h⟩))
+
+/-- An endpoint rewritten in its slot. -/
+theorem rewriteEndpoint (s : SystemState) (e : SeLe4n.ObjId) (ep ep' : Endpoint)
+    (hInv : s.objects.invExt) (hE : s.objects[e]? = some (.endpoint ep))
+    (hA : s.rewriteAdmissible e (.endpoint ep')) :
+    FinaliseFrame s (s.rewriteObject e (.endpoint ep') hA) := by
+  have hEq : s.rewriteObject e (.endpoint ep') hA
+      = s.modifyObject e (fun o => match o with | .endpoint _ => .endpoint ep' | o => o) := by
+    unfold SystemState.rewriteObject SystemState.modifyObject
+    rw [RobinHood.RHTable.modify_of_get? (by rw [← RHTable_getElem?_eq_get?]; exact hE)]
+  rw [hEq]
+  exact modifyObject s e _ hInv (fun o => by
+    cases o with
+    | endpoint _ =>
+      exact Or.inr ⟨rfl, rfl, rfl, Or.inr (Or.inl rfl), by simp [KernelObject.objectType]⟩
+    | _ => exact Or.inl rfl)
+
+/-- The targeted dequeue (seL4's `tcbEPDequeue`): the splice, then the one
+endpoint whose queue ends name the thread rewritten in its slot. -/
+theorem removeFromBlockingEndpoint (st : SystemState) (tid : SeLe4n.ThreadId)
+    (e : SeLe4n.ObjId) (hInv : st.objects.invExt) :
+    FinaliseFrame st (SeLe4n.Kernel.removeFromBlockingEndpoint st tid e) := by
+  have h1 := spliceOutMidQueueNode st tid hInv
+  rcases removeFromBlockingEndpoint_cases st tid e with hc | ⟨ep, hA, hE, hc⟩ <;> rw [hc]
+  · exact h1
+  · exact h1.trans (rewriteEndpoint _ e ep _ h1.invExt hE hA)
+
 end FinaliseFrame
 
 /-! ### The finalisation steps' binding shrink (WS-SX SX15.1)
@@ -2697,7 +2811,10 @@ theorem unlinkReplyWaiterOpt (st : SystemState) (w : SeLe4n.ThreadId)
   exact ⟨by rw [e], by rw [e],
     SystemState.unlinkReplyWaiterOpt_objects_invExt st w s? hInv,
     .of_write (.of_agreeOffRunLinks (SystemState.unlinkReplyWaiterOpt_objectsAgreeOffRunLinks st w s?)),
-    .of_objectsOnly e (by capacity_kept)⟩
+    .of_objectsOnly e (by capacity_kept) (fun _ =>
+      ⟨SystemState.unlinkReplyWaiterOpt_objects_invExt st w s? hInv,
+        (finaliseWriteAny.of_write (.of_agreeOffRunLinks
+          (SystemState.unlinkReplyWaiterOpt_objectsAgreeOffRunLinks st w s?))).asidPoolAt?⟩)⟩
 
 /-- **The pop's two reply stores**: the head's links cleared, then the frame
 below re-headed. -/
@@ -2736,7 +2853,7 @@ theorem returnDonatedSchedContext {st st' : SystemState} {serverTid : SeLe4n.Thr
   have eA : st'.asidPools = s4.asidPools := by rw [hEq]
   exact ⟨eC.trans f4.cdt, eA.trans f4.asidPools, eO ▸ f4.invExt,
     fun k => by rw [eO]; exact f4.write k,
-    SystemState.ghostsKept.trans (by rw [hEq]; exact ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl⟩) f4.ghosts⟩
+    SystemState.ghostsKept.trans (by rw [hEq]; exact ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl, fun h => ⟨h, fun _ => rfl⟩⟩) f4.ghosts⟩
 
 /-- **The pop of a context no thread holds**: the context's store, the pop's
 two reply stores, then the recipient's binding rewrite. -/
@@ -2869,7 +2986,14 @@ theorem unstack {s s1 : SystemState} {x : SeLe4n.ObjId}
         (by dsimp only; rw [RHTable_getElem?_eq_get?]
             exact RobinHood.RHTable.get_after_insert_eq s1.objects _ _ hI)
         (fun oid hne => RobinHood.RHTable.get_after_insert_ne s1.objects _ oid _
-          (fun h => hne (eq_of_beq h).symm) hI), ⟨rfl, rfl, rfl, RobinHood.RHTable.capacity_le_insert _ _ _, rfl, rfl⟩⟩
+          (fun h => hne (eq_of_beq h).symm) hI), ⟨rfl, rfl, rfl, RobinHood.RHTable.capacity_le_insert _ _ _, rfl, rfl,
+          fun _ => ⟨RobinHood.RHTable.insert_preserves_invExt _ _ _ hI,
+            SystemState.asidPoolAt?_of_pointwise (o' := .schedContext { y with scReply := none })
+              ((SystemState.getSchedContext?_eq_some_iff _ _ _).mp hG)
+              (by dsimp only; rw [RHTable_getElem?_eq_get?]
+                  exact RobinHood.RHTable.get_after_insert_eq s1.objects _ _ hI)
+              (fun oid hne => RobinHood.RHTable.get_after_insert_ne s1.objects _ oid _
+                (fun h => hne (eq_of_beq h).symm) hI)⟩⟩⟩
 
 /-- **A thread's owner code cleared names no loan**: its binding is its own
 context, or none. -/
@@ -2903,7 +3027,14 @@ theorem cutUnstack {s s1 : SystemState} {scId : SeLe4n.SchedContextId}
         (by dsimp only; rw [RHTable_getElem?_eq_get?]
             exact RobinHood.RHTable.get_after_insert_eq s1.objects _ _ hI)
         (fun oid hne => RobinHood.RHTable.get_after_insert_ne s1.objects _ oid _
-          (fun h => hne (eq_of_beq h).symm) hI), ⟨rfl, rfl, rfl, RobinHood.RHTable.capacity_le_insert _ _ _, rfl, rfl⟩⟩
+          (fun h => hne (eq_of_beq h).symm) hI), ⟨rfl, rfl, rfl, RobinHood.RHTable.capacity_le_insert _ _ _, rfl, rfl,
+          fun _ => ⟨RobinHood.RHTable.insert_preserves_invExt _ _ _ hI,
+            SystemState.asidPoolAt?_of_pointwise (o' := .schedContext { y with scReply := none })
+              ((SystemState.getSchedContext?_eq_some_iff _ _ _).mp hG)
+              (by dsimp only; rw [RHTable_getElem?_eq_get?]
+                  exact RobinHood.RHTable.get_after_insert_eq s1.objects _ _ hI)
+              (fun oid hne => RobinHood.RHTable.get_after_insert_ne s1.objects _ oid _
+                (fun h => hne (eq_of_beq h).symm) hI)⟩⟩⟩
 
 /-- The thread-side cut (seL4-MCS `reply_remove_tcb`): the unstack, then a
 holder's owner code cleared (a write that lends nothing), then the key hook. -/
@@ -3174,13 +3305,13 @@ theorem finaliseFinalObject_frame (target : Nat) (st : SystemState) (hInv : st.o
 theorem finaliseFinalObject_cdt (target : Nat) (st : SystemState) :
     (finaliseFinalObject target st).cdt = st.cdt := by
   have hU : ∀ (s : SystemState) (t : SeLe4n.ThreadId) (f : TCB → TCB),
-      SystemState.onlyObjectsSchedulerDiffer (s.updateTcb t f) s := by
+      onlyObjectsSchedulerCoreHoldsDiffer (s.updateTcb t f) s := by
     intro s t f; unfold SystemState.updateTcb; split <;> rfl
   have hM : ∀ (s : SystemState) (k : SeLe4n.ObjId) (f : KernelObject → KernelObject),
-      SystemState.onlyObjectsSchedulerDiffer (s.modifyObject k f) s := fun _ _ _ => rfl
+      onlyObjectsSchedulerCoreHoldsDiffer (s.modifyObject k f) s := fun _ _ _ => rfl
   have hP : ∀ (s : SystemState) (e : SeLe4n.ObjId) (q : Bool) (h : SeLe4n.ThreadId)
       (n : Option SeLe4n.ThreadId),
-      SystemState.onlyObjectsSchedulerDiffer (SeLe4n.Kernel.storePopHead s e q h n) s := by
+      onlyObjectsSchedulerCoreHoldsDiffer (SeLe4n.Kernel.storePopHead s e q h n) s := by
     intro s e q h n
     cases n with
     | none => simp only [SeLe4n.Kernel.storePopHead]; exact (hU _ _ _).trans (hM _ _ _)
@@ -3188,29 +3319,32 @@ theorem finaliseFinalObject_cdt (target : Nat) (st : SystemState) :
       simp only [SeLe4n.Kernel.storePopHead]
       exact (hU _ _ _).trans ((hU _ _ _).trans (hM _ _ _))
   have hS : ∀ (s : SystemState) (k : SeLe4n.SchedContextId) (f : SchedContext → SchedContext),
-      SystemState.onlyObjectsSchedulerDiffer (s.updateSchedContext k f) s := by
+      onlyObjectsSchedulerCoreHoldsDiffer (s.updateSchedContext k f) s := by
     intro s k f; unfold SystemState.updateSchedContext; split <;> rfl
   have hK : ∀ (pre s : SystemState) (t : SeLe4n.ThreadId),
-      SystemState.onlyObjectsSchedulerDiffer (markKeyChangeFrom pre s t) s := by
+      onlyObjectsSchedulerCoreHoldsDiffer (markKeyChangeFrom pre s t) s := by
     intro pre s t
     let post := markKeyChangeFrom pre s t
     exact markKeyChangeFrom_extract_frame
-      (fun x : SystemState => ({ x with objects := post.objects, scheduler := post.scheduler } :
-        SystemState)) pre s t (fun _ _ => rfl)
+      (fun x : SystemState =>
+        ({ x with objects := post.objects, scheduler := post.scheduler,
+                  machine := { x.machine with fpOwnerCode := post.machine.fpOwnerCode,
+                                              residentCode := post.machine.residentCode } } :
+          SystemState)) pre s t (fun _ _ => rfl)
   have hNc : ∀ (s : SystemState) (t : SeLe4n.ThreadId) (tcb : TCB) (n : SeLe4n.ObjId),
       tcb.ipcState = .blockedOnNotification n →
-      SystemState.onlyObjectsSchedulerDiffer (Lifecycle.Suspend.cancelIpcBlocking s t tcb) s := by
+      onlyObjectsSchedulerCoreHoldsDiffer (Lifecycle.Suspend.cancelIpcBlocking s t tcb) s := by
     intro s t tcb n hB
     have hEq : Lifecycle.Suspend.cancelIpcBlocking s t tcb =
         Lifecycle.Suspend.restoreToReadyCancelled (removeFromNotificationWaitQueue s t) t := by
       unfold Lifecycle.Suspend.cancelIpcBlocking; rw [hB]
     rw [hEq]
     obtain ⟨objs, e⟩ := removeFromNotificationWaitQueue_eq_objects s t
-    have hR : SystemState.onlyObjectsSchedulerDiffer (removeFromNotificationWaitQueue s t) s := by
+    have hR : onlyObjectsSchedulerCoreHoldsDiffer (removeFromNotificationWaitQueue s t) s := by
       rw [e]; rfl
     exact (hU _ _ _).trans hR
   have hQR : ∀ (s : SystemState) (e : SeLe4n.ObjId) (q : Bool) (t : SeLe4n.ThreadId)
-      (ep : Endpoint) (tcb : TCB), SystemState.onlyObjectsSchedulerDiffer
+      (ep : Endpoint) (tcb : TCB), onlyObjectsSchedulerCoreHoldsDiffer
         (SeLe4n.Kernel.storeEndpointBlockedCancelled s e q t ep tcb) s := by
     intro s e q t ep tcb
     unfold SeLe4n.Kernel.storeEndpointBlockedCancelled SeLe4n.Kernel.storeQueueRemove
@@ -3225,20 +3359,20 @@ theorem finaliseFinalObject_cdt (target : Nat) (st : SystemState) :
       · exact hM _ _ _
       · exact hU _ _ _
       · rfl
-  have hC : ∀ {a b : SystemState}, SystemState.onlyObjectsSchedulerDiffer a b → a.cdt = b.cdt := by
-    intro a b e; unfold SystemState.onlyObjectsSchedulerDiffer at e; rw [e]
+  have hC : ∀ {a b : SystemState}, onlyObjectsSchedulerCoreHoldsDiffer a b → a.cdt = b.cdt := by
+    intro a b e; unfold onlyObjectsSchedulerCoreHoldsDiffer at e; rw [e]
   have hSt : ∀ {a b : SystemState} {k : SeLe4n.ObjId} {o : KernelObject},
       SeLe4n.Model.storeObject k o a = .ok ((), b) → b.cdt = a.cdt :=
     fun e => storeObject_cdt_eq _ _ _ _ e
   refine finaliseFinalObject_closed (fun s => s.cdt = st.cdt)
     (fun _ _ s _ t _ h _ _ _ _ => ?_) (fun _ s _ t tcb h _ _ _ hC' => ?_)
     (fun _ s _ t h _ _ _ _ => ?_)
-    (fun s t _ h _ _ _ _ => (hC (descheduleAtPlacement_onlyObjectsSchedulerDiffer s t)).trans h)
+    (fun s t _ h _ _ _ _ => (hC (onlyObjectsSchedulerCoreHoldsDiffer.of_onlyObjectsSchedulerDiffer (descheduleAtPlacement_onlyObjectsSchedulerDiffer s t))).trans h)
     (fun s s' t tcb _ x h _ _ _ _ hOk => ?_)
     (fun s n t tcb _ h _ hI _ _ => (hC (hNc s t tcb n hI)).trans h)
     (fun s e q t ep tcb h _ _ _ => (hC (hQR s e q t ep tcb)).trans h)
     (fun s t _ h _ _ _ _ _ => (hC ((hU _ t _).trans
-      (descheduleAtPlacement_onlyObjectsSchedulerDiffer s t))).trans h)
+      (onlyObjectsSchedulerCoreHoldsDiffer.of_onlyObjectsSchedulerDiffer (descheduleAtPlacement_onlyObjectsSchedulerDiffer s t)))).trans h)
     (fun s t h => (onlyObjectsSchedulerCoreHoldsDiffer.releaseCores s t).cdt.trans h)
     (fun s s1 x _ _ _ h _ _ _ _ hSt1 _ _ _ _ => ?_)
     (fun s x r c t h hX hCc _ hG => ?_) (fun s _ _ tid _ h _ _ e => e ▸ (hC (hU s tid _)).trans h)
@@ -3284,7 +3418,7 @@ theorem finaliseFinalObject_cdt (target : Nat) (st : SystemState) :
     · unfold storeEndpointWaiterFaulted
       exact (hC ((hU _ _ _).trans (hP _ _ _ _ _))).trans h
     · unfold storeEndpointWaiterRestarted wakeCancelledWaiter
-      exact (hC ((enqueueRunnableOnCore_onlyObjectsSchedulerDiffer _ _ _).trans
+      exact (hC ((onlyObjectsSchedulerCoreHoldsDiffer.of_onlyObjectsSchedulerDiffer (enqueueRunnableOnCore_onlyObjectsSchedulerDiffer _ _ _)).trans
         ((hU _ _ _).trans (hP _ _ _ _ _)))).trans h
   · have hEq : Lifecycle.Suspend.cancelIpcBlocking s t tcb =
         Lifecycle.Suspend.restoreToReadyCancelled (removeFromNotificationWaitQueue s t) t := by
@@ -3292,9 +3426,9 @@ theorem finaliseFinalObject_cdt (target : Nat) (st : SystemState) :
     unfold wakeCancelledWaiter
     rw [hEq]
     obtain ⟨objs, e⟩ := removeFromNotificationWaitQueue_eq_objects s t
-    have hR : SystemState.onlyObjectsSchedulerDiffer (removeFromNotificationWaitQueue s t) s := by
+    have hR : onlyObjectsSchedulerCoreHoldsDiffer (removeFromNotificationWaitQueue s t) s := by
       rw [e]; rfl
-    exact (hC ((enqueueRunnableOnCore_onlyObjectsSchedulerDiffer _ _ _).trans
+    exact (hC ((onlyObjectsSchedulerCoreHoldsDiffer.of_onlyObjectsSchedulerDiffer (enqueueRunnableOnCore_onlyObjectsSchedulerDiffer _ _ _)).trans
       ((hU _ _ _).trans hR))).trans h
   · unfold SeLe4n.Kernel.storeUnbindNotification
     exact (hC ((hM _ _ _).trans (hU _ _ _))).trans h
@@ -3305,10 +3439,10 @@ theorem finaliseFinalObject_cdt (target : Nat) (st : SystemState) :
       have h1 := hS s scId
         (fun sc => { sc with boundThreadCode := 0, isActive := false })
       generalize s.updateSchedContext scId _ = s1 at h1 ⊢
-      have h2 : SystemState.onlyObjectsSchedulerDiffer
+      have h2 : onlyObjectsSchedulerCoreHoldsDiffer
           (SchedContextOps.purgeReplenishment s1 scId) s :=
-        SystemState.onlyObjectsSchedulerDiffer.trans
-          (SchedContextOps.purgeReplenishment_releaseOnlyWrite s1 scId).1 h1
+        onlyObjectsSchedulerCoreHoldsDiffer.trans
+          (onlyObjectsSchedulerCoreHoldsDiffer.of_eq (SchedContextOps.purgeReplenishment_releaseOnlyWrite s1 scId).1) h1
       exact (hC ((hK _ _ _).trans ((hU _ _ _).trans h2))).trans h
     · cases hOk
   · exact (hC (hS s1 _ _)).trans ((hSt hSt1).trans h)
@@ -3321,7 +3455,7 @@ theorem finaliseFinalObject_cdt (target : Nat) (st : SystemState) :
     have hRecl : (cancelIpcBlockingReclaimed c t s).cdt =
         (Lifecycle.Suspend.cancelIpcBlocking s c t).cdt := by
       unfold cancelIpcBlockingReclaimed
-      refine (hC (descheduleUnboundHolder_onlyObjectsSchedulerDiffer _ _ _ _)).trans ?_
+      refine (hC (onlyObjectsSchedulerCoreHoldsDiffer.of_onlyObjectsSchedulerDiffer (descheduleUnboundHolder_onlyObjectsSchedulerDiffer _ _ _ _))).trans ?_
       rcases cancelIpcBlockingMigrated_cases c t s with h | ⟨_, _, _, _, h⟩ <;> rw [h]
       exact SchedContextOps.settleReturnedContext_cdt _ _ _
     have hRet : (Lifecycle.Suspend.returnDonationToCancelledCaller s c t).cdt = s.cdt := by
@@ -3386,11 +3520,13 @@ theorem revokeService_finaliseFrameAny {sid : ServiceId} {st st' : SystemState}
     (h : revokeService sid st = .ok ((), st')) (hInv : st.objects.invExt) :
     FinaliseFrameAny st st' := by
   have hRw := revokeService_serviceRecordRewrite h
+  have hW : finaliseWriteAny st st' := fun oid => by
+    rcases hRw.lookup hInv oid with e | ⟨ep, c, hE, hE'⟩
+    · exact Or.inl e
+    · exact Or.inr ⟨_, _, hE, hE', rfl, rfl, Or.inl (Or.inr (Or.inl rfl))⟩
   obtain ⟨_, _, _, rfl⟩ := revokeService_ok h
-  refine ⟨rfl, rfl, hRw.invExt hInv, fun oid => ?_, ⟨rfl, rfl, rfl, by capacity_kept, rfl, rfl⟩⟩
-  rcases hRw.lookup hInv oid with e | ⟨ep, c, hE, hE'⟩
-  · exact Or.inl e
-  · exact Or.inr ⟨_, _, hE, hE', rfl, rfl, Or.inl (Or.inr (Or.inl rfl))⟩
+  exact ⟨rfl, rfl, hRw.invExt hInv, hW,
+    ⟨rfl, rfl, rfl, by capacity_kept, rfl, rfl, fun _ => ⟨hRw.invExt hInv, hW.asidPoolAt?⟩⟩⟩
 
 /-- **What a revocation keeps**: every object but an endpoint, read either way. -/
 theorem revokeService_back {sid : ServiceId} {st st' : SystemState}

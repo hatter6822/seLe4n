@@ -648,6 +648,14 @@ theorem linkBootCapabilities_agree (config : PlatformConfig) (ist : Intermediate
     SystemState.objectsAgreeOffDerivationLinks (linkBootCapabilities config ist).state ist.state :=
   (linkBootSlots_reach _ _).agree ist.hAllTables.objects.1
 
+/-- WS-SX SX53.2 part 8: **the linking binds as before**: it writes derivation
+links alone, so the table and every pool object are kept. -/
+theorem linkBootCapabilities_asidLookup (config : PlatformConfig) (ist : IntermediateState) :
+    (linkBootCapabilities config ist).state.asidLookup = ist.state.asidLookup :=
+  SystemState.asidLookup_congr
+    ((linkBootSlots_reach ist.state (bootLinkOrder config ist.state)).asidPoolView
+      ist.hAllTables.objects.1)
+
 theorem linkBootCapabilities_scheduler (config : PlatformConfig) (ist : IntermediateState) :
     (linkBootCapabilities config ist).state.scheduler = ist.state.scheduler := by
   rw [linkBootCapabilities_fields]
@@ -732,7 +740,7 @@ theorem linkBootCapabilities_bootLinkedShape (config : PlatformConfig) (ist : In
       rw [h0] at e
       exact bootObjectShapeOffLinks_of_withoutLinks (Option.some.inj e) (hShape oid o h0).1
   · rw [hFl]; exact hF
-  · rw [hFl] at hT
+  · rw [linkBootCapabilities_asidLookup] at hT
     obtain ⟨root, hRoot, hAs⟩ := hA1 asid oid hT
     exact ⟨root, (hVs oid root).mpr hRoot, hAs⟩
   · rw [hSch'] at hMem ⊢

@@ -204,6 +204,19 @@ theorem descheduleReturnedHolder_preserves_objects_invExt (keepCurrent : Bool) (
   descheduleReturnedHolder_congr_field (·.machine) keepCurrent c st holder
     (descheduleAtPlacement_machine_eq st holder)
 
+/-- WS-SX SX53.2 part 8: **the holder deschedule moves no ghost**: it rewrites
+threads' run links alone, so the indices, the tables and every ASID pool object
+read as they did. -/
+theorem descheduleReturnedHolder_ghostsKept (keepCurrent : Bool) (c : CoreId)
+    (st : SystemState) (holder : SeLe4n.ThreadId) :
+    SystemState.ghostsKept (descheduleReturnedHolder keepCurrent c st holder) st :=
+  ⟨descheduleReturnedHolder_objectIndex .., descheduleReturnedHolder_objectIndexSet ..,
+    by rw [descheduleReturnedHolder_lifecycle],
+    by rw [descheduleReturnedHolder_objects_capacity]; exact Nat.le_refl _,
+    descheduleReturnedHolder_idPools .., descheduleReturnedHolder_asidPools ..,
+    fun hI => ⟨descheduleReturnedHolder_preserves_objects_invExt _ _ _ _ hI,
+      (descheduleReturnedHolder_objectsAgreeOffRunLinks _ _ _ _).asidPoolAt?⟩⟩
+
 @[simp] theorem descheduleReturnedHolder_releaseSlots (keepCurrent : Bool) (c : CoreId)
     (st : SystemState) (holder : SeLe4n.ThreadId) :
     (descheduleReturnedHolder keepCurrent c st holder).scheduler.releaseSlots = st.scheduler.releaseSlots :=

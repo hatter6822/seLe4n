@@ -210,32 +210,50 @@ theorem mappingRootsShrink.trans {s1 s2 s3 : SystemState} (hFirst : mappingRoots
 
 /-- **A step that binds no ASID its pre-state did not bind** (seL4's ASID
 table written only by `ASIDPool_Assign` and cleared by `deleteASID` and
-`deleteASIDPool`): every binding after it was a binding before it.  Every step
-but the assign is one, and an assign binds a root that records no mapping.  The
-label-free half of `asidBindingsLabelled`'s preservation, and what carries the
-mapping records (`liveMappingsWitnessed` reads bound roots). -/
+`deleteASIDPool`): every binding after it was a binding before it, and
+(WS-SX SX53.2 part 8) the table names the same pool object for its slot.
+Every step but the assign is one, and an assign binds a root that records no
+mapping.  The label-free half of `asidBindingsLabelled`'s preservation (a
+pool's label is its object's), and what carries the mapping records
+(`liveMappingsWitnessed` reads bound roots). -/
 def asidBindingsSub (st st' : SystemState) : Prop :=
-  ∀ (a : SeLe4n.ASID) (rid : SeLe4n.ObjId), st'.asidLookup a = some rid → st.asidLookup a = some rid
+  ∀ (a : SeLe4n.ASID) (rid : SeLe4n.ObjId), st'.asidLookup a = some rid →
+    st.asidLookup a = some rid ∧ st'.asidPools.poolAt? a.poolSlot = st.asidPools.poolAt? a.poolSlot
 
 theorem asidBindingsSub.refl (st : SystemState) : asidBindingsSub st st :=
-  fun _ _ h => h
+  fun _ _ h => ⟨h, rfl⟩
 
 theorem asidBindingsSub.trans {s1 s2 s3 : SystemState} (hFirst : asidBindingsSub s1 s2)
     (hSecond : asidBindingsSub s2 s3) : asidBindingsSub s1 s3 :=
-  fun a r h => hFirst a r (hSecond a r h)
+  fun a r h => by
+    obtain ⟨h2, e2⟩ := hSecond a r h
+    obtain ⟨h1, e1⟩ := hFirst a r h2
+    exact ⟨h1, e2.trans e1⟩
 
-/-- A step that keeps the pool table binds what it bound. -/
-theorem asidBindingsSub.of_pools_eq {st st' : SystemState} (h : st'.asidPools = st.asidPools) :
+/-- **A binding after the step was one before it.** -/
+theorem asidBindingsSub.lookup {st st' : SystemState} (h : asidBindingsSub st st')
+    {a : SeLe4n.ASID} {rid : SeLe4n.ObjId} (hL : st'.asidLookup a = some rid) :
+    st.asidLookup a = some rid :=
+  (h a rid hL).1
+
+/-- A step that keeps the pool table and the pool view binds what it bound. -/
+theorem asidBindingsSub.of_pools_eq {st st' : SystemState}
+    (hA : st'.asidPools = st.asidPools) (h : st'.asidPoolView = st.asidPoolView) :
     asidBindingsSub st st' :=
-  fun a r hL => by rw [SystemState.asidLookup_congr h] at hL; exact hL
+  fun a r hL => ⟨by rw [SystemState.asidLookup_congr h] at hL; exact hL, by rw [hA]⟩
 
-/-- A write of derivation links keeps the pool table. -/
-theorem linkReach.asidPools {st₀ st : SystemState} (hR : linkReach st₀ st) :
-    st.asidPools = st₀.asidPools := by
-  induction hR with
-  | refl => rfl
-  | step _ o s f c w ih =>
-    rw [← ih]; unfold setSlotLinkWords; split <;> rfl
+/-- A step that keeps the pool table and the objects binds what it bound. -/
+theorem asidBindingsSub.of_objects_eq {st st' : SystemState}
+    (hA : st'.asidPools = st.asidPools) (hO : st'.objects = st.objects) :
+    asidBindingsSub st st' :=
+  .of_pools_eq hA (SystemState.asidPoolView_of_objects_eq hA hO)
+
+/-- A step that keeps the pool table and binds within every pool binds what
+it bound. -/
+theorem asidBindingsSub.of_poolsBindWithin {st st' : SystemState}
+    (hA : st'.asidPools = st.asidPools) (h : SystemState.poolsBindWithin st st') :
+    asidBindingsSub st st' :=
+  fun _ _ hL => ⟨SystemState.asidLookup_of_poolsBindWithin hA h hL, by rw [hA]⟩
 
 /-- **A step keeps every record**: each mapping a slot records before it, a slot
 records after it, to a frame with the same base whose mode admits the same
@@ -261,7 +279,7 @@ theorem liveMappingsWitnessed.of_shrink {st st' : SystemState} (hS : mappingRoot
   intro rid r' v p perms e hR hB hM hE
   obtain ⟨r, hr, ha, hm, he⟩ := hS rid r' hR
   rw [ha] at hB ⊢
-  exact hK _ _ _ _ _ (h rid r v p perms e hr (hL _ _ hB) (hm v _ hM) (he v e hE))
+  exact hK _ _ _ _ _ (h rid r v p perms e hr (hL _ _ hB).1 (hm v _ hM) (he v e hE))
 
 /-- **A step whose roots only shrink, which keeps every record and draws every
 thread slot from the pre-state, keeps the mappings recorded.** -/
@@ -301,7 +319,7 @@ theorem liveMappingsRecorded.of_objects_eq {st st' : SystemState} (hO : st'.obje
     rw [slotCapAt_eq_bind, slotCapAt_eq_bind, hO]
   refine ⟨fun rid root v p perms e hR hB hM hE => ?_, fun tid t s cap hT hc => ?_⟩
   · rw [hO] at hR
-    obtain ⟨r, cap, fid, f, hc, ht, hf, hb, hq, hm⟩ := h.1 rid root v p perms e hR (hL _ _ hB) hM hE
+    obtain ⟨r, cap, fid, f, hc, ht, hf, hb, hq, hm⟩ := h.1 rid root v p perms e hR (hL _ _ hB).1 hM hE
     exact ⟨r, cap, fid, f, (hC r).trans hc, ht, hO ▸ hf, hb, hq, hm⟩
   · rw [hO] at hT; exact h.2 tid t s cap hT hc
 
@@ -340,7 +358,7 @@ theorem liveMappingsRecorded.of_linkReach {st₀ st : SystemState} (hR : linkRea
   refine liveMappingsRecorded.of_slotWrite (fun k => ?_)
     (fun r cap hc _ => ⟨r, cap, (hF.slotCapAt r).trans hc, rfl, rfl⟩)
     (threadSlotsDrawnFrom.of_agreeOffLinks (hR.agree hInv))
-    (asidBindingsSub.of_pools_eq hR.asidPools) h
+    (asidBindingsSub.of_pools_eq hR.asidPools (hR.asidPoolView hInv)) h
   rcases hR.agree hInv k with e | ⟨cn, cn', h1, h2, -⟩ | ⟨t, t', h1, h2, -⟩
   · exact .inl e
   · exact .inr ⟨_, _, h1, h2, rfl, rfl⟩
@@ -404,7 +422,7 @@ theorem liveMappingsRecorded.of_step {st st' : SystemState} (s : SlotRef)
   refine ⟨fun rid r' v p perms e hR hB hM hE => ?_, h.2.of_drawnFrom hThreads⟩
   rcases hRoots rid r' v p perms e hR hB hM hE with ⟨ha, hv, hp, hq, he⟩ | ⟨r, hr, ha, hm, hep⟩
   · subst ha hv hp hq he; exact hNew
-  · have hB0 : st.asidLookup r.asid = some rid := by rw [ha]; exact hL _ _ hB
+  · have hB0 : st.asidLookup r.asid = some rid := by rw [ha]; exact (hL _ _ hB).1
     obtain ⟨w, cap, fid, f, hc, ht, hf, hb, hq, hmap⟩ := h.1 rid r v p perms e hr hB0 hm hep
     by_cases hw : w = s
     · subst hw
@@ -555,10 +573,10 @@ theorem SystemState.liveMappingsRecorded.of_mappingFactsKept {st st' : SystemSta
 /-- **A kind-preserving write keeps the mappings recorded**
 (`kindPreservingWrite.mappingFactsKept`).  Every IPC and scheduler step is one. -/
 theorem SystemState.liveMappingsRecorded.of_kindPreservingWrite {st st' : SystemState}
-    (hK : kindPreservingWrite st st')
+    (hK : kindPreservingWrite st st') (hI : st.objects.invExt)
     (h : st.liveMappingsRecorded) : st'.liveMappingsRecorded :=
   SystemState.liveMappingsRecorded.of_mappingFactsKept hK.mappingFactsKept
-    (.of_pools_eq hK.ghosts.asidPools) h
+    (.of_pools_eq hK.ghosts.asidPools (hK.ghosts.asidPoolView hI)) h
 
 /-- **An object stored at a key no object held keeps the mappings recorded**,
 when it is no address space holding a mapping epoch and no thread whose space
@@ -583,7 +601,7 @@ theorem SystemState.liveMappingsRecorded.of_freshObject {st st' : SystemState} {
   by_cases hr : rid = k
   · subst hr; rw [hK] at hR; cases hR; exact absurd hE (fun hE => hNoEpoch root rfl v e hE)
   · rw [hNe rid hr] at hR
-    obtain ⟨r, cap, fid, f, hc, ht, hf, hb, hq, hm⟩ := h.1 rid root v p perms e hR (hL _ _ hB) hM hE
+    obtain ⟨r, cap, fid, f, hc, ht, hf, hb, hq, hm⟩ := h.1 rid root v p perms e hR (hL _ _ hB).1 hM hE
     have hcK : r.cnode ≠ k := by
       intro hx; rw [SystemState.slotCapAt_eq_bind, hx, hFresh] at hc; cases hc
     have hfK : fid ≠ k := by intro hx; rw [hx, hFresh] at hf; cases hf
@@ -699,4 +717,5 @@ macro "asid_bindings_kept" : tactic => `(tactic| first
   | exact SeLe4n.Model.SystemState.asidBindingsSub.refl _
   | assumption
   | exact SeLe4n.Model.SystemState.asidBindingsSub.of_pools_eq (by asid_pools_kept)
-  | (subst_vars; exact SeLe4n.Model.SystemState.asidBindingsSub.of_pools_eq rfl))
+      (by asid_view_kept)
+  | (subst_vars; exact SeLe4n.Model.SystemState.asidBindingsSub.of_pools_eq rfl rfl))

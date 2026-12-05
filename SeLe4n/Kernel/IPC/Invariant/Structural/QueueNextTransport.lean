@@ -84,7 +84,7 @@ theorem dualQueueEndpointWellFormed_non_endpoint
   | none => trivial
   | some obj => cases obj with
     | endpoint ep => exact absurd hObj (hNoEp ep)
-    | tcb _ | cnode _ | vspaceRoot _ | notification _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ => trivial
+    | tcb _ | cnode _ | vspaceRoot _ | notification _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ => trivial
 
 -- ---- A-23 / A-24 closure ----
 
@@ -918,7 +918,7 @@ theorem storeTcbIpcState_preserves_dualQueueSystemInvariant
               | none => simp [h] at hLookup
               | some obj => cases obj with
                 | tcb t => simp only [h, Option.some.injEq] at hLookup; cases hLookup; rfl
-                | endpoint _ | cnode _ | vspaceRoot _ | notification _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ =>
+                | endpoint _ | cnode _ | vspaceRoot _ | notification _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ =>
                     simp [h] at hLookup
           have hPrev : ((tcb.setIpcState ipc) : TCB).queuePrev = tcb.queuePrev := rfl
           have hNext : ((tcb.setIpcState ipc) : TCB).queueNext = tcb.queueNext := rfl
@@ -1012,7 +1012,7 @@ theorem storeTcbIpcStateAndMessage_preserves_dualQueueSystemInvariant
               | none => simp [h] at hLookup
               | some obj => cases obj with
                 | tcb t => simp only [h, Option.some.injEq] at hLookup; cases hLookup; rfl
-                | endpoint _ | cnode _ | vspaceRoot _ | notification _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ =>
+                | endpoint _ | cnode _ | vspaceRoot _ | notification _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ =>
                     simp [h] at hLookup
           have hPrev : ((TCB.setIpcState { tcb with pendingMessage := msg } ipc) : TCB).queuePrev = tcb.queuePrev := rfl
           have hNext : ((TCB.setIpcState { tcb with pendingMessage := msg } ipc) : TCB).queueNext = tcb.queueNext := rfl
@@ -1065,7 +1065,7 @@ theorem storeTcbSignalWoken_preserves_dualQueueSystemInvariant
               | none => simp [h] at hLookup
               | some obj => cases obj with
                 | tcb t => simp only [h, Option.some.injEq] at hLookup; cases hLookup; rfl
-                | endpoint _ | cnode _ | vspaceRoot _ | notification _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ =>
+                | endpoint _ | cnode _ | vspaceRoot _ | notification _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ =>
                     simp [h] at hLookup
           have hPrev : ((TCB.signalWoken badge tcb) : TCB).queuePrev = tcb.queuePrev := rfl
           have hNext : ((TCB.signalWoken badge tcb) : TCB).queueNext = tcb.queueNext := rfl
@@ -1121,7 +1121,7 @@ theorem storeTcbReceiveComplete_preserves_dualQueueSystemInvariant
               | none => simp [h] at hLookup
               | some obj => cases obj with
                 | tcb t => simp only [h, Option.some.injEq] at hLookup; cases hLookup; rfl
-                | endpoint _ | cnode _ | vspaceRoot _ | notification _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ =>
+                | endpoint _ | cnode _ | vspaceRoot _ | notification _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ =>
                     simp [h] at hLookup
           have hPrev : ((TCB.setIpcState { tcb with pendingMessage := msg, pendingReceiveReplyCode := 0 } .ready) : TCB).queuePrev = tcb.queuePrev := rfl
           have hNext : ((TCB.setIpcState { tcb with pendingMessage := msg, pendingReceiveReplyCode := 0 } .ready) : TCB).queueNext = tcb.queueNext := rfl
@@ -1174,7 +1174,7 @@ theorem storeTcbSignalBoundWoken_preserves_dualQueueSystemInvariant
               | none => simp [h] at hLookup
               | some obj => cases obj with
                 | tcb t => simp only [h, Option.some.injEq] at hLookup; cases hLookup; rfl
-                | endpoint _ | cnode _ | vspaceRoot _ | notification _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ =>
+                | endpoint _ | cnode _ | vspaceRoot _ | notification _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ =>
                     simp [h] at hLookup
           have hPrev : ((TCB.signalBoundWoken badge tcb) : TCB).queuePrev = tcb.queuePrev := rfl
           have hNext : ((TCB.signalBoundWoken badge tcb) : TCB).queueNext = tcb.queueNext := rfl
@@ -1225,7 +1225,7 @@ theorem storeTcbPendingMessage_preserves_dualQueueSystemInvariant
               | none => simp [h] at hLookup
               | some obj => cases obj with
                 | tcb t => simp only [h, Option.some.injEq] at hLookup; cases hLookup; rfl
-                | endpoint _ | cnode _ | vspaceRoot _ | notification _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ =>
+                | endpoint _ | cnode _ | vspaceRoot _ | notification _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ =>
                     simp [h] at hLookup
           have hPrev : ({ tcb with pendingMessage := msg } : TCB).queuePrev = tcb.queuePrev := rfl
           have hNext : ({ tcb with pendingMessage := msg } : TCB).queueNext = tcb.queueNext := rfl
@@ -1841,7 +1841,7 @@ theorem endpointQueuePopHead_preserves_dualQueueSystemInvariant
   | some obj =>
     simp only [hObj] at hStep
     cases obj with
-    | tcb _ | cnode _ | vspaceRoot _ | notification _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ => simp at hStep
+    | tcb _ | cnode _ | vspaceRoot _ | notification _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ => simp at hStep
     | endpoint ep =>
       cases hHead : (if isReceiveQ then ep.receiveQ else ep.sendQ).head with
       | none => simp [hHead] at hStep
@@ -2305,7 +2305,7 @@ theorem endpointQueueEnqueue_preserves_dualQueueSystemInvariant
   | some obj =>
     simp only [hObj] at hStep
     cases obj with
-    | tcb _ | cnode _ | vspaceRoot _ | notification _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ => simp at hStep
+    | tcb _ | cnode _ | vspaceRoot _ | notification _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ => simp at hStep
     | endpoint ep =>
       cases hLookup : lookupTcb st enqueueTid with
       | none => simp [hLookup] at hStep

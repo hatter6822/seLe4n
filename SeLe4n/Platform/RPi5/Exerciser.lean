@@ -59,9 +59,6 @@ instance rpi5ExerciserPlatformBinding : PlatformBinding RPi5ExerciserPlatform :=
     rootServerFor := fun board => Exerciser.rootServer (rpi5BootRamExtensions (rpi5VariantFor board))
     labelingConstant := confinedObjIdRanges_labelingConstant
       (b := Exerciser.upperDomainBase) (fun _ => rfl) (fun _ => rfl) (by decide) (by decide)
-    bootAsidPools := Exerciser.bootAsidPools
-    bootAsidPoolLabels := Exerciser.bootAsidPoolLabels
-    bootAsidPoolLabelsAgree := by decide
     witnessesOffBootVSpaceRoot := by decide }
 
 /-- The exerciser's labeling partitions at the shipped boundary with the
@@ -84,8 +81,6 @@ def rpi5ExerciserBoundPlatformConfigAt (v : BCM2712Config) : PlatformConfig :=
     initialInterfaces := PlatformBinding.serviceInterfaces (platform := RPi5ExerciserPlatform)
     objIdRanges := PlatformBinding.objIdRanges (platform := RPi5ExerciserPlatform)
     memoryPartitions := confinedMemoryPartitions (untypedExtentsOf (rpi5BootRamExtensions v))
-    bootAsidPools := PlatformBinding.bootAsidPools (platform := RPi5ExerciserPlatform)
-    bootAsidPoolLabels := PlatformBinding.bootAsidPoolLabels (platform := RPi5ExerciserPlatform)
     rootServer := Exerciser.rootServer (rpi5BootRamExtensions v) }
 
 /-- **The configuration the exerciser measures on**: rpi5_machine's `raspi5b`
@@ -195,8 +190,15 @@ theorem rpi5ExerciserMeasured_rootTaskUntyped_below_rootServer :
 set_option maxRecDepth 8192 in
 theorem rpi5ExerciserMeasured_wellFormed :
     (rpi5ExerciserBoundPlatformConfigAt rpi5ExerciserMeasuredVariant).wellFormed = true := by
-  unfold PlatformConfig.wellFormed
-  rw [objectIdsUnique_eq_transparent]
+  -- WS-SX SX53.2 part 8: the boot pools' arrays are read through their
+  -- construction, not evaluated.
+  have hB : bootPoolsBound
+      (rpi5ExerciserBoundPlatformConfigAt rpi5ExerciserMeasuredVariant).initialObjects = true :=
+    bootPoolsBound_withBootAsidPools _ _ (by decide)
+  unfold PlatformConfig.wellFormed bootAsidsPooled
+  rw [objectIdsUnique_eq_transparent, hB,
+    idleSlotsReserved_withBootAsidPools
+      (config := rpi5ExerciserBoundPlatformConfigAt rpi5ExerciserMeasuredVariant) rfl]
   decide
 
 set_option maxRecDepth 8192 in

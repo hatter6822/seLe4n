@@ -202,7 +202,8 @@ theorem storeEndpointBlockedCancelled (s : SystemState) (e : SeLe4n.ObjId) (q : 
     (t : SeLe4n.ThreadId) (ep : Endpoint) (tcb : TCB) (hInv : s.objects.invExt) :
     RecordsStep s (SeLe4n.Kernel.storeEndpointBlockedCancelled s e q t ep tcb) := by
   have F := FinaliseFrame.storeEndpointBlockedCancelled s e q t ep tcb hInv
-  refine ⟨rootViews_of_roots_iff F.any.write.roots_iff, F.asidPools, F.invExt, ?_, by rw [F.rest]⟩
+  refine ⟨rootViews_of_roots_iff F.any.write.roots_iff, F.asidPools, F.any.write.asidPoolAt?,
+    F.invExt, ?_, by rw [F.rest]⟩
   obtain ⟨X, i, k, hEq⟩ := tcbProjKept.storeEndpointBlockedCancelled_split (g := faultFields)
     s e q t ep tcb hInv (fun _ _ => rfl) (fun _ _ => rfl)
   rw [hEq] at F ⊢

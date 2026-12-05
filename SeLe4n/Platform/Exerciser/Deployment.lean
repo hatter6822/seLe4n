@@ -266,19 +266,18 @@ def asidPoolSlot : Nat := 53
     would copy (`AsidPoolTable.freshPool`), and the heap gate reads it. -/
 def emptyBootAsidPool : Nat := 1
 
-/-- The pools the exerciser's boot takes: each label's first pool, which holds
-    that label's boot address space's ASID, and `emptyBootAsidPool`, which
-    holds none. -/
-def bootAsidPools : List Nat :=
-  [0, emptyBootAsidPool, SeLe4n.Platform.confinedUpperAsidPool]
-
-/-- **WS-SX SX53.2 part 6: the label each boot pool carries**: pools 0 and
-    `emptyBootAsidPool` the trusted label's (its first id), the upper pool the
-    untrusted label's, which the boot checks against its address spaces
-    (`bootRootsAsidLabelled`). -/
-def bootAsidPoolLabels : List (Nat × Nat) :=
-  [(0, lowerWitnessIndex), (emptyBootAsidPool, lowerWitnessIndex),
-   (SeLe4n.Platform.confinedUpperAsidPool, upperDomainBase)]
+/-- **WS-SX SX53.2 part 8: the exerciser's boot ASID pool objects**,
+    `(slot, id)`: each label's first pool, which binds that label's boot
+    address space's ASID, and `emptyBootAsidPool`, which binds none; pools 0 and
+    `emptyBootAsidPool` at the top of the trusted label's id range, the upper
+    pool at the top of the untrusted label's
+    (`SeLe4n.Platform.confinedBootAsidPoolId`), so each carries the label of the
+    address spaces it binds (`bootRootsAsidLabelled`). -/
+def bootAsidPools : List (Nat × SeLe4n.ObjId) :=
+  [(0, SeLe4n.Platform.confinedBootAsidPoolId lowerWitnessIndex 0),
+   (emptyBootAsidPool, SeLe4n.Platform.confinedBootAsidPoolId lowerWitnessIndex 1),
+   (SeLe4n.Platform.confinedUpperAsidPool,
+    SeLe4n.Platform.confinedBootAsidPoolId upperDomainBase 0)]
 
 /-- The root CNode slot of the root task's capability to `emptyBootAsidPool`,
     a retype window's slot no earlier scenario names, deleted with
@@ -476,10 +475,11 @@ def untrustedThread : TCB :=
   { rpi5InitialThread untrustedTcbId untrustedCNodeId untrustedVSpaceId with
     cpuAffinity := some untrustedCore }
 
-/-- **The exerciser's initial objects on a board**: whose boot table pool
-    starts at `tablePage` and whose boot maps `extensions` outside the
-    kernel's extent (`Platform.FFI.extendBootRamMap`'s argument). -/
-def initialObjects (tablePage : Nat → SeLe4n.PAddr) (extensions : List (Nat × Nat)) :
+/-- **The exerciser's objects on a board beside its boot ASID pools**: whose
+    boot table pool starts at `tablePage` and whose boot maps `extensions`
+    outside the kernel's extent (`Platform.FFI.extendBootRamMap`'s
+    argument). -/
+def configuredObjects (tablePage : Nat → SeLe4n.PAddr) (extensions : List (Nat × Nat)) :
     List ObjectEntry :=
   [ tcbEntry rootTaskTcbId (rootThread rootTaskTcbId)
   , cnodeEntry rootTaskCNodeId (rootTaskCNode extensions.tail.length)
@@ -495,6 +495,13 @@ def initialObjects (tablePage : Nat → SeLe4n.PAddr) (extensions : List (Nat ×
   , vspaceEntry tablePage untrustedVSpaceId SeLe4n.Platform.confinedUpperBootAsid 1
   , untypedEntry upperUntypedId (upperUntyped extensions) ] ++
   (extraUntypeds extensions).map fun u => untypedEntry u.1 u.2
+
+/-- **The exerciser's initial objects on a board**: its objects and its boot
+    ASID pools, each binding the address spaces of its slot
+    (`withBootAsidPools`). -/
+def initialObjects (tablePage : Nat → SeLe4n.PAddr) (extensions : List (Nat × Nat)) :
+    List ObjectEntry :=
+  withBootAsidPools (configuredObjects tablePage extensions) bootAsidPools
 
 /-- On a board whose boot maps one extension, the root task's two untypeds run
     from the extension's base to the root server's reservation, which ends at

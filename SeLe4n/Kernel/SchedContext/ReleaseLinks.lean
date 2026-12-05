@@ -2218,21 +2218,26 @@ structure releaseOnlyWrite (st' st : SystemState) : Prop where
   fields : st' = { st with objects := st'.objects, scheduler := st'.scheduler }
   sched : st'.scheduler.releaseOnly st.scheduler
   objectsCapacity : st.objects.capacity ≤ st'.objects.capacity
+  /-- WS-SX SX53.2 part 8: and every ASID pool object reads as it did. -/
+  asidPoolObjects : SystemState.poolsKeptFrom st' st
 
 namespace releaseOnlyWrite
 
-theorem refl (st : SystemState) : releaseOnlyWrite st st := ⟨rfl, rfl, Nat.le_refl _⟩
+theorem refl (st : SystemState) : releaseOnlyWrite st st :=
+  ⟨rfl, rfl, Nat.le_refl _, .refl st⟩
 
 theorem trans {a b d : SystemState} (h₂ : releaseOnlyWrite d b) (h₁ : releaseOnlyWrite b a) :
     releaseOnlyWrite d a := by
   refine ⟨?_, SchedulerState.releaseOnly.trans h₂.2 h₁.2,
-    Nat.le_trans h₁.objectsCapacity h₂.objectsCapacity⟩
+    Nat.le_trans h₁.objectsCapacity h₂.objectsCapacity,
+    h₂.asidPoolObjects.trans h₁.asidPoolObjects⟩
   calc d = { b with objects := d.objects, scheduler := d.scheduler } := h₂.1
     _ = _ := by rw [h₁.1]
 
 /-- WS-UC UC2: a release-only write moves no bookkeeping ghost. -/
 theorem ghostsKept {st' st : SystemState} (h : releaseOnlyWrite st' st) : ghostsKept st' st :=
-  ⟨by rw [h.1], by rw [h.1], by rw [h.1], h.objectsCapacity, by rw [h.1], by rw [h.1]⟩
+  ⟨by rw [h.1], by rw [h.1], by rw [h.1], h.objectsCapacity, by rw [h.1], by rw [h.1],
+    h.asidPoolObjects⟩
 
 /-- WS-ZA ZA6.4: a release-only write leaves every core's run queue, current
 thread and domain state. -/
@@ -2257,11 +2262,20 @@ theorem domainScheduleIndexOnCore {st' st : SystemState} (h : releaseOnlyWrite s
 
 theorem mapSchedContextInPlace (st : SystemState) (s : SeLe4n.SchedContextId)
     (g : SchedContext → SchedContext) : releaseOnlyWrite (st.mapSchedContextInPlace s g) st :=
-  ⟨rfl, rfl, Nat.le_of_eq (RHTable.mapValueAt_capacity _ _ _).symm⟩
+  ⟨rfl, rfl, Nat.le_of_eq (RHTable.mapValueAt_capacity _ _ _).symm, fun hI =>
+    ⟨RHTable.mapValueAt_invExt _ _ _ hI, fun o => by
+    unfold SystemState.asidPoolAt?
+    rw [objects_mapSchedContextInPlace]
+    by_cases hk : (s.toObjId == o) = true
+    · rw [if_pos hk]
+      cases st.objects[o]? with
+      | none => rfl
+      | some x => cases x <;> rfl
+    · rw [if_neg hk]⟩⟩
 
 theorem withScheduler {a b : SystemState} (h : releaseOnlyWrite b a) {sch : SchedulerState}
     (hs : sch.releaseOnly b.scheduler) : releaseOnlyWrite { b with scheduler := sch } a := by
-  refine ⟨?_, SchedulerState.releaseOnly.trans hs h.2, h.objectsCapacity⟩
+  refine ⟨?_, SchedulerState.releaseOnly.trans hs h.2, h.objectsCapacity, h.asidPoolObjects⟩
   show { b with scheduler := sch } = _
   conv => lhs; rw [h.1]
 

@@ -203,7 +203,7 @@ theorem startInitialThreadOnCore_onlyObjectsSchedulerDiffer (st : SystemState)
   refine (enqueueRunnableOnCore_onlyObjectsSchedulerDiffer _ _ tid).trans ?_
   cases hT : st.getTcb? tid with
   | none => rw [SystemState.updateTcb_eq_self_of_none hT]; exact .refl _
-  | some tcb => rw [SystemState.updateTcb_eq_of_some hT]; rfl
+  | some tcb => exact .updateTcb _ _ _
 
 /-- WS-UC UC3: the start never shrinks the object store. -/
 @[simp] theorem le_startInitialThreadOnCore_objects_capacity {n : Nat} (st : SystemState)
@@ -476,12 +476,44 @@ theorem startInitialThreadOnCore_frame (st : SystemState) (tid : SeLe4n.ThreadId
     startInitialThreadOnCore st tid =
       { st with objects := (startInitialThreadOnCore st tid).objects,
                 scheduler := (startInitialThreadOnCore st tid).scheduler } :=
-  startInitialThreadOnCore_onlyObjectsSchedulerDiffer st tid
+  (startInitialThreadOnCore_onlyObjectsSchedulerDiffer st tid).eq
 
 /-- WS-UC UC3: the start leaves the ASID table alone. -/
 @[simp] theorem startInitialThreadOnCore_asidPools (st : SystemState) (tid : SeLe4n.ThreadId) :
     (startInitialThreadOnCore st tid).asidPools = st.asidPools :=
-  (congrArg SystemState.asidPools (startInitialThreadOnCore_onlyObjectsSchedulerDiffer st tid) :)
+  (congrArg SystemState.asidPools (startInitialThreadOnCore_onlyObjectsSchedulerDiffer st tid).eq :)
+
+/-- WS-SX SX53.2 part 8: **the start keeps every ASID pool object**: it rewrites
+one thread. -/
+theorem startInitialThreadOnCore_asidPoolAt? (st : SystemState) (tid : SeLe4n.ThreadId)
+    (hInv : st.objects.invExt) (oid : SeLe4n.ObjId) :
+    (startInitialThreadOnCore st tid).asidPoolAt? oid = st.asidPoolAt? oid := by
+  unfold SystemState.asidPoolAt?
+  cases hO : st.objects[oid]? with
+  | some o =>
+    cases o with
+    | tcb t =>
+      cases hO' : (startInitialThreadOnCore st tid).objects[oid]? with
+      | none => rfl
+      | some o' =>
+        rcases startInitialThreadOnCore_objects_cases st tid hInv oid o' hO' with
+          h | ⟨_, _, -, rfl, -⟩
+        · rw [hO] at h; cases h; rfl
+        · rfl
+    | _ => rw [startInitialThreadOnCore_objects_of_nonTcb st tid hInv oid _ (fun _ h => by cases h) hO]
+  | none =>
+    cases hO' : (startInitialThreadOnCore st tid).objects[oid]? with
+    | none => rfl
+    | some o' =>
+      rcases startInitialThreadOnCore_objects_cases st tid hInv oid o' hO' with
+        h | ⟨_, _, h, -, -⟩ <;> rw [hO] at h <;> cases h
+
+/-- WS-SX SX53.2 part 8: **the start binds as before.** -/
+theorem startInitialThreadOnCore_asidLookup (st : SystemState) (tid : SeLe4n.ThreadId)
+    (hInv : st.objects.invExt) :
+    (startInitialThreadOnCore st tid).asidLookup = st.asidLookup :=
+  SystemState.asidLookup_congr (SystemState.asidPoolView_congr
+    (startInitialThreadOnCore_asidPools st tid) (startInitialThreadOnCore_asidPoolAt? st tid hInv))
 
 /-- **WS-BP BP7.11**: the start preserves the object store's `invExt`. -/
 theorem startInitialThreadOnCore_preserves_objects_invExt (st : SystemState)

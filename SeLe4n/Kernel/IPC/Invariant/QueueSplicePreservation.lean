@@ -199,7 +199,7 @@ theorem endpointQueueRemoveDual_shape
   cases hObj : st.objects[endpointId]? with
   | none => simp
   | some obj => cases obj with
-    | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ => simp
+    | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ => simp
     | endpoint ep =>
       simp only []
       cases hLookup : lookupTcb st tid with

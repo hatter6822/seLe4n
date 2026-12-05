@@ -481,7 +481,7 @@ theorem of_releaseOnlyWrite {st' st : SystemState} (hW : SystemState.releaseOnly
     (hA : SystemState.objectsAgreeOffReleaseLinks st' st)
     (hSl : admissionSlotView st'.objects = admissionSlotView st.objects) :
     ConfigureAdmissionFrame st' st :=
-  of_schedulerLinks hW.1 (.of_releaseLinks hA) hSl
+  of_schedulerLinks ⟨hW.1, hW.asidPoolObjects⟩ (.of_releaseLinks hA) hSl
 
 /-- A thread rewritten in its slot, found where it stands, stays a thread, and
 every other slot is left. -/
@@ -489,7 +489,7 @@ theorem updateTcb_of_findsInPlace {st : SystemState} {tid : SeLe4n.ThreadId} {t 
     (f : TCB → TCB) (hT : st.getTcb? tid = some t)
     (hF : st.objects.findsInPlace tid.toObjId = true) :
     ConfigureAdmissionFrame (st.updateTcb tid f) st := by
-  refine ⟨by rw [SystemState.updateTcb_eq_of_some hT f]; rfl, fun x => ?view, ?slots⟩
+  refine ⟨.updateTcb _ _ _, fun x => ?view, ?slots⟩
   case slots =>
     rw [SystemState.updateTcb_eq_of_some hT f]
     show admissionSlotView (st.objects.insert tid.toObjId (.tcb (f t))) = _

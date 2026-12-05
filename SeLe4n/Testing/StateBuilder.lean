@@ -99,24 +99,50 @@ def withLifecycleObjectType
     (objTy : KernelObjectType) : BootstrapBuilder :=
   { builder with lifecycleObjectTypes := (oid, objTy) :: builder.lifecycleObjectTypes }
 
-/-- The pool table a test state starts from: a pool in the slot of every
-VSpaceRoot's ASID, and each root's ASID bound in it (WS-SX SX53.2 part 4). -/
-def builderAsidPools (objects : List (SeLe4n.ObjId × KernelObject)) : AsidPoolTable :=
-  let roots := objects.filterMap fun (oid, obj) =>
+/-- **The id a test state gives slot `k`'s ASID pool object** (WS-SX SX53.2
+part 8): far above every fixture's ids. -/
+def builderAsidPoolId (k : Nat) : SeLe4n.ObjId := SeLe4n.ObjId.ofNat (0x7000_0000 + k)
+
+/-- Every VSpaceRoot's valid ASID among the objects, with the root's id. -/
+private def builderRootAsids (objects : List (SeLe4n.ObjId × KernelObject)) :
+    List (SeLe4n.ASID × SeLe4n.ObjId) :=
+  objects.filterMap fun (oid, obj) =>
     match obj with
     | .vspaceRoot root => if root.asid = SeLe4n.ASID.invalid then none else some (root.asid, oid)
     | _ => none
-  roots.foldl (fun t (a, oid) => t.bind a oid)
-    (AsidPoolTable.withPools (roots.map (·.1.poolSlot)))
 
-/-- **A fixture's pool table with a pool in each slot `slots` lists**: a slot
-that already holds a pool keeps it, with its bindings; an empty slot gets a
-pool with every entry empty. -/
-def withAsidPoolSlots (t : AsidPoolTable) (slots : List Nat) : AsidPoolTable :=
-  Vector.ofFn fun k =>
-    match t[k] with
-    | some e => some e
-    | none => if slots.contains k.val then some (Vector.replicate asidPoolSize 0) else none
+/-- **The pool objects a test state starts with** (WS-SX SX53.2 part 4,
+part 8): one in the slot of every VSpaceRoot's ASID, at `builderAsidPoolId`,
+binding each root of its slot in its ASID's entry. -/
+def builderAsidPoolObjects (objects : List (SeLe4n.ObjId × KernelObject)) :
+    List (SeLe4n.ObjId × KernelObject) :=
+  let roots := builderRootAsids objects
+  (roots.map (·.1.poolSlot)).eraseDups.map fun k =>
+    (builderAsidPoolId k, .asidPool
+      { slot := k
+        entries := roots.foldl (fun e (a, oid) =>
+            if a.poolSlot = k then e.write a (asidEntryWord oid) else e)
+          (AsidPoolTable.freshPool asidPoolSize) })
+
+/-- The pool table naming each pool object among the objects in its slot. -/
+def builderAsidPools (objects : List (SeLe4n.ObjId × KernelObject)) : AsidPoolTable :=
+  AsidPoolTable.withPools (objects.filterMap fun (oid, obj) =>
+    match obj with
+    | .asidPool p => some (p.slot, oid)
+    | _ => none)
+
+/-- **A fixture state with a pool in each slot `slots` lists** (WS-SX SX53.2
+part 8): a slot that already holds a pool keeps it, with its bindings; an empty
+slot gets an empty pool object, stored at `builderAsidPoolId` by the kernel's
+own store, and the table names it. -/
+def withAsidPoolSlots (st : SystemState) (slots : List Nat) : SystemState :=
+  slots.foldl (fun st k =>
+    if (st.asidPools.poolAt? k).isSome || asidPoolCount ≤ k then st else
+      let oid := builderAsidPoolId k
+      match storeObject oid (.asidPool { slot := k, entries := AsidPoolTable.freshPool asidPoolSize })
+          st with
+      | .ok ((), st') => { st' with asidPools := st'.asidPools.makePool k oid }
+      | .error _ => st) st
 
 /-- **Put thread `tid`'s IPC buffer in a frame of its own**: frame `frameId`
 at `base` (page-aligned) joins the objects, and a read-write capability to it
@@ -219,7 +245,8 @@ run queue is filled by the kernel's own enqueue (`runEnqueueOnCore`), so each
 runnable thread's TCB carries the run-queue links the selector walks (WS-ZA
 ZA4.5), and each reply-blocked thread is linked under its server (ZA4.6). -/
 def build (builder0 : BootstrapBuilder) : SystemState :=
-  let builder := { builder0 with objects := withRootGuards builder0.objects }
+  let builder := { builder0 with
+    objects := withRootGuards builder0.objects ++ builderAsidPoolObjects builder0.objects }
   builder.runnable.foldl (fun st tid =>
       st.runEnqueueOnCore SeLe4n.Kernel.Concurrency.bootCoreId tid
         (lookupThreadPriority builder.objects tid))

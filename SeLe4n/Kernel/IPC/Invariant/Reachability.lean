@@ -867,8 +867,8 @@ theorem retireFinalObject_preserves_donationChainWellFormed (ec : Concurrency.Co
     donationChainWellFormed (retireFinalObject ec target recorder st) := by
   have back : ∀ {o : SeLe4n.ObjId} {obj : KernelObject},
       (retireFinalObject ec target recorder st).objects[o]? = some obj →
-      (∀ U, obj ≠ .untyped U) → st.objects[o]? = some obj :=
-    fun hp hn => retireFinalObject_back ec target recorder st hObjInv hp hn
+      (∀ U, obj ≠ .untyped U) → (∀ p, obj ≠ .asidPool p) → st.objects[o]? = some obj :=
+    fun hp hn hq => retireFinalObject_back ec target recorder st hObjInv hp hn hq
   have keepReply : ∀ {o : SeLe4n.ObjId} {r : Reply}, st.objects[o]? = some (.reply r) →
       r.prev.isSome = true ∨ r.next.isSome = true →
       (retireFinalObject ec target recorder st).objects[o]? = some (.reply r) :=
@@ -878,19 +878,19 @@ theorem retireFinalObject_preserves_donationChainWellFormed (ec : Concurrency.Co
       exact hR
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro rid r hR
-    exact h.replyWellFormed rid r (back hR (fun _ e => by cases e))
+    exact h.replyWellFormed rid r (back hR (fun _ e => by cases e) (fun _ e => by cases e))
   · intro scId sc hSc rid hr
-    obtain ⟨r, hR, hN⟩ := h.headLinkReciprocal scId sc (back hSc (fun _ e => by cases e)) rid hr
+    obtain ⟨r, hR, hN⟩ := h.headLinkReciprocal scId sc (back hSc (fun _ e => by cases e) (fun _ e => by cases e)) rid hr
     exact ⟨r, keepReply hR (.inr (by rw [hN]; rfl)), hN⟩
   · intro rid r scId hR hN
-    obtain ⟨sc, hSc, hS⟩ := h.headLinkResolves rid r scId (back hR (fun _ e => by cases e)) hN
+    obtain ⟨sc, hSc, hS⟩ := h.headLinkResolves rid r scId (back hR (fun _ e => by cases e) (fun _ e => by cases e)) hN
     exact ⟨sc, retireFinalObject_schedContext ec target recorder st hObjInv hSc
       (schedContextRetirable_false_of_scReply hSc hS), hS⟩
   · intro rid r below hR hP
-    obtain ⟨b, hB, hBN⟩ := h.prevLinkReciprocal rid r below (back hR (fun _ e => by cases e)) hP
+    obtain ⟨b, hB, hBN⟩ := h.prevLinkReciprocal rid r below (back hR (fun _ e => by cases e) (fun _ e => by cases e)) hP
     exact ⟨b, keepReply hB (.inr (by rw [hBN]; rfl)), hBN⟩
   · intro scId sc hSc
-    obtain ⟨fuel, chain, hC⟩ := h.headTerminates scId sc (back hSc (fun _ e => by cases e))
+    obtain ⟨fuel, chain, hC⟩ := h.headTerminates scId sc (back hSc (fun _ e => by cases e) (fun _ e => by cases e))
     refine ⟨fuel, chain, ?_⟩
     unfold donationChainFrom at hC ⊢
     refine donationChainWalk_congr_on_chain fuel _ _ chain hC (fun m hm => ?_)
@@ -898,7 +898,7 @@ theorem retireFinalObject_preserves_donationChainWellFormed (ec : Concurrency.Co
     unfold replyStackLinksAt? SystemState.getObject?
     rw [keepReply hR (.inr hNs), hR]
   · intro rid r above hR hN
-    obtain ⟨a, hA, hAP⟩ := h.nextLinkReciprocal rid r above (back hR (fun _ e => by cases e)) hN
+    obtain ⟨a, hA, hAP⟩ := h.nextLinkReciprocal rid r above (back hR (fun _ e => by cases e) (fun _ e => by cases e)) hN
     exact ⟨a, keepReply hA (.inl (by rw [hAP]; rfl)), hAP⟩
 
 /-- **The retire keeps every thread's reply view but a quiescent thread's**:
@@ -910,7 +910,8 @@ theorem retireFinalObject_replyViews (ec : Concurrency.CoreId) (target recorder 
       ((retireFinalObject ec target recorder st).replyViews k = none ∧
         ∃ v, st.replyViews k = some v ∧ v.server = none ∧ v.headCode = 0) := by
   unfold SystemState.replyViews SystemState.getObject?
-  rcases retireFinalObject_key ec target recorder st hObjInv k with e | ⟨-, hNT, hn | ⟨U, hU⟩⟩
+  rcases retireFinalObject_key ec target recorder st hObjInv k with
+    e | ⟨-, hNT, hn | ⟨U, hU⟩ | ⟨p, hp⟩⟩
   · rw [e]; exact .inl rfl
   · cases hk : st.objects[k]? with
     | none => rw [hn]; exact .inl rfl
@@ -929,10 +930,24 @@ theorem retireFinalObject_replyViews (ec : Concurrency.CoreId) (target recorder 
       | tcb t =>
         exfalso
         rcases (retireFinalObject_frame ec target recorder st hObjInv).2.2.2.2 k with
-          e | ⟨-, -, hn'⟩ | ⟨U', -, -, hU0, -, -⟩
+          e | ⟨-, -, hn'⟩ | ⟨U', -, -, hU0, -, -⟩ | ⟨_, _, _, _, _, _, _, hP', _⟩
         · rw [e, hk] at hU; cases hU
         · rw [hn'] at hU; cases hU
         · rw [hk] at hU0; cases hU0
+        · rw [hP'] at hU; cases hU
+      | _ => exact .inl rfl
+  · rw [hp]
+    cases hk : st.objects[k]? with
+    | none => exact .inl rfl
+    | some o => cases o with
+      | tcb t =>
+        exfalso
+        rcases (retireFinalObject_frame ec target recorder st hObjInv).2.2.2.2 k with
+          e | ⟨-, -, hn'⟩ | ⟨-, U', -, -, hU', -⟩ | ⟨_, _, _, _, _, _, hP0, _, _⟩
+        · rw [e, hk] at hp; cases hp
+        · rw [hn'] at hp; cases hp
+        · rw [hU'] at hp; cases hp
+        · rw [hk] at hP0; cases hP0
       | _ => exact .inl rfl
 
 /-- **The final-delete retire keeps the reachable state** (`ipcReachable`): the

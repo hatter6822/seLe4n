@@ -1005,6 +1005,51 @@ theorem rootServerObjects_cases (r : RootServerReservation) (t : TCB) (cn : CNod
   · exact .inr (.inr (.inr (.inr ht)))
   exact .inl (rootServerObjects_other old hk hv hc ht)
 
+/-- WS-SX SX53.2 part 8: the stage stores no ASID pool: each id holds the
+state's object or one of the stage's own. -/
+theorem rootServerObjects_noPool (r : RootServerReservation) (t : TCB) (cn : CNode) (vs : VSpaceRoot)
+    (old : SeLe4n.ObjId → Option KernelObject) (k : SeLe4n.ObjId) :
+    rootServerObjects r t cn vs old k = old k ∨
+      ∃ o, rootServerObjects r t cn vs old k = some o ∧ o.objectType ≠ .asidPool := by
+  unfold rootServerObjects
+  repeat' split
+  all_goals first | exact .inl rfl | exact .inr ⟨_, rfl, by simp [KernelObject.objectType]⟩
+
+/-- WS-SX SX53.2 part 8: **the stage keeps every ASID pool object**: the ids it
+writes hold its thread, CNode and root, or nothing. -/
+theorem installRootServer_asidPoolAt? (config : PlatformConfig) (ist : IntermediateState)
+    (oid : SeLe4n.ObjId) :
+    (installRootServer config ist).state.asidPoolAt? oid = ist.state.asidPoolAt? oid := by
+  rcases installRootServer_installed config ist with e | ⟨r, t, cn, vs, -, hT, hC, hV, hI, hO⟩
+  · rw [e]
+  obtain ⟨-, hS, -⟩ := rootServerInstallable_spec hI
+  unfold SystemState.asidPoolAt?
+  rw [hO]
+  rcases rootServerObjects_noPool r t cn vs (fun k => ist.state.objects[k]?) oid with e | ⟨o, e, hNP⟩
+  · rw [e]
+  rw [e]
+  have hOld : ∀ p, ist.state.objects[oid]? ≠ some (.asidPool p) := by
+    intro p hp
+    rcases rootServerObjects_cases r t cn vs (fun k => ist.state.objects[k]?) oid with
+      e2 | ⟨i, hi, rfl⟩ | rfl | rfl | rfl
+    · have h := e2.symm.trans e
+      simp only [hp, Option.some.injEq] at h
+      subst h; exact hNP rfl
+    · rw [(hS i hi).2.2] at hp; cases hp
+    · rw [hV] at hp; cases hp
+    · rw [hC] at hp; cases hp
+    · rw [hT] at hp; cases hp
+  cases o <;> (try exact absurd rfl hNP) <;>
+    (cases h : ist.state.objects[oid]? with
+      | none => rfl
+      | some o' => cases o' <;> first | rfl | exact absurd h (hOld _))
+
+/-- WS-SX SX53.2 part 8: **the stage binds as before.** -/
+theorem installRootServer_asidLookup (config : PlatformConfig) (ist : IntermediateState) :
+    (installRootServer config ist).state.asidLookup = ist.state.asidLookup :=
+  SystemState.asidLookup_congr (SystemState.asidPoolView_congr (installRootServer_asidPools config ist)
+    (installRootServer_asidPoolAt? config ist))
+
 /-- The stage's objects have the boot shape. -/
 theorem installRootServer_objectShape {config : PlatformConfig} {ist : IntermediateState}
     {r : RootServerReservation} {t : TCB} {cn : CNode} {vs : VSpaceRoot}
@@ -1110,7 +1155,7 @@ theorem installRootServer_liveMappingsRecorded {config : PlatformConfig} {ist : 
         · exact hf), rfl, FrameObject.modeLe_refl _⟩)
   refine ⟨?_, ?_⟩
   · intro rid root v p perms ep hR hA hM hE
-    rw [SystemState.asidLookup_congr (installRootServer_asidPools config ist)] at hA
+    rw [installRootServer_asidLookup config ist] at hA
     rw [hO] at hR; unfold rootServerObjects at hR
     split at hR
     · rename_i h0; cases hR
@@ -1191,7 +1236,7 @@ theorem installRootServer_bootStartShape (config : PlatformConfig) (ist : Interm
     ⟨by rw [hsch]; exact hNodup, fun tid hm => ?_⟩, fun k => ?_, ⟨?_, ?_⟩⟩
   · exact installRootServer_objectShape hT hC hV hI hO hShape oid obj hObj
   · -- every registered ASID names a root with that ASID
-    rw [SystemState.asidLookup_congr (installRootServer_asidPools config ist)] at hA
+    rw [installRootServer_asidLookup config ist] at hA
     obtain ⟨root, hr', ha⟩ := hAsid asid oid hA
     rcases rootServerObjects_cases r t cn vs (fun k => ist.state.objects[k]?) oid with
       e | ⟨i, hi, e⟩ | e | e | e
@@ -1639,7 +1684,7 @@ theorem proofLayerInvariantBundle_drainBootPhysicalWrites (ist : IntermediateSta
          crossSubsystemInvariant_clearPhysicalWrites bCross,
          bTlb, bSchedExt, (notificationWaiterConsistent_of_objects_eq (st := ist.state) rfl bNtfn),
          bPending, bPerCoreTlb, bIcache, bAck, bAudit, bRun, bMap, bRel, bRefill, bYield,
-         bBook.of_objects_ghosts rfl ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl⟩, bNtfnLinks⟩
+         bBook.of_objects_ghosts rfl ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl, fun h => ⟨h, fun _ => rfl⟩⟩, bNtfnLinks⟩
 
 /-- An object the stage neither adds nor rewrites — no thread, CNode or
     address space — is where it was. -/

@@ -124,9 +124,9 @@ theorem idleFallbackOnCore_ghostsKept (st : SystemState) (c : CoreId) :
   split
   · exact SystemState.ghostsKept.trans
       (st' := restoreIncomingContextOnCore (st.runRemoveOnCore c (idleThreadId c)) c (idleThreadId c))
-      ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl⟩ ((restoreIncomingContextOnCore_ghostsKept _ _ _).trans
+      ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl, fun h => ⟨h, fun _ => rfl⟩⟩ ((restoreIncomingContextOnCore_ghostsKept _ _ _).trans
         (SystemState.runRemoveOnCore_onlyObjectsSchedulerDiffer _ _ _).ghostsKept)
-  · exact ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl⟩
+  · exact ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl, fun h => ⟨h, fun _ => rfl⟩⟩
 
 /-- **A finalisation-shaped write keeps the mappings recorded**
 (`FinaliseFrameAny.liveMappingsRecorded`): it keeps every root, every frame and
@@ -726,7 +726,7 @@ theorem setThreadCpuAffinityWithMigration_mappingStage {st st' : SystemState}
     MappingStage.of_objectsAgreeOffRunLinks
       (fun hI => by rw [vacateForAffinityChange_objects]; exact hI)
       (vacateForAffinityChange_objectsAgreeOffRunLinks _ _ _ _)
-      (by unfold vacateForAffinityChange; split <;> exact ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl⟩)
+      (by unfold vacateForAffinityChange; split <;> exact ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl, fun h => ⟨h, fun _ => rfl⟩⟩)
   have hS1 : MappingStage (vacateForAffinityChange st tid
       (determineTargetCore st tid) (affinity.getD Concurrency.bootCoreId)) stSet := by
     unfold setThreadCpuAffinity at hSet
@@ -775,7 +775,7 @@ theorem pipBoostWrite_ghostsKept (st : SystemState) (tid : SeLe4n.ThreadId) :
   · dsimp only
     split
     · exact .refl _
-    · exact ⟨rfl, rfl, rfl, by capacity_kept, rfl, rfl⟩
+    · exact ⟨rfl, rfl, rfl, by capacity_kept, rfl, rfl, .rewriteObject _ _ _ _⟩
   · exact .refl _
 
 /-- The boost's write: one thread rewritten in place. -/
@@ -801,7 +801,9 @@ theorem updatePipBoostOnCore_mappingStage (st : SystemState) (c : CoreId) (tid :
        ⟨h1.index.trans h2.index.symm, h1.indexSet.trans h2.indexSet.symm,
          h1.types.trans h2.types.symm,
          PriorityInheritance.pipBoostWrite_capacity_le_updatePipBoostOnCore st c tid,
-         h1.pools.trans h2.pools.symm, h1.asidPools.trans h2.asidPools.symm⟩))
+         h1.pools.trans h2.pools.symm, h1.asidPools.trans h2.asidPools.symm,
+         fun _ => ⟨PriorityInheritance.updatePipBoostOnCore_preserves_objects_invExt st c tid hI,
+           fun oid => ((h1.asidPoolObjects hI).2 oid).trans ((h2.asidPoolObjects hI).2 oid).symm⟩⟩))
 
 /-- The chain revert: one boost per link. -/
 theorem revertPriorityInheritance_mappingStage (st : SystemState) (tid : SeLe4n.ThreadId)
@@ -829,7 +831,7 @@ theorem endpointQueueRemove_objects_eq {endpointId : SeLe4n.ObjId} {isReceiveQ :
   | none => simp [hObj] at h
   | some obj => cases obj with
     | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _
-    | pageTable _ => simp [hObj] at h
+    | pageTable _ | asidPool _ => simp [hObj] at h
     | endpoint ep =>
       simp only [hObj] at h
       cases hTcb : lookupTcb st tid with
@@ -1021,7 +1023,7 @@ theorem scheduleEffectiveOnCore_mappingStage {st st' : SystemState} {c : CoreId}
           (MappingStage.of_objects_eq (restoreIncomingContextOnCore_objects _ _ _)
             (SystemState.ghostsKept.trans
               (st' := restoreIncomingContextOnCore ((saveOutgoingContextOnCore st c).runRemoveOnCore c tid)
-                c tid) ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl⟩ (restoreIncomingContextOnCore_ghostsKept _ _ _)))
+                c tid) ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl, fun h => ⟨h, fun _ => rfl⟩⟩ (restoreIncomingContextOnCore_ghostsKept _ _ _)))
       · cases h
     · cases h
 
@@ -1062,7 +1064,9 @@ theorem processOneReplenishmentOnCore_mappingStage (st : SystemState) (c : CoreI
   have hRefill : MappingStage st (refillSchedContext st scId now) := by
     unfold refillSchedContext; exact updateSchedContext_mappingStage _ _ _
   unfold processOneReplenishmentOnCore
-  refine MappingStage.trans ?_ (MappingStage.of_objects_eq (markRefillKeyChange_objects _ _ _))
+  refine MappingStage.trans ?_ (MappingStage.of_objects_eq (markRefillKeyChange_objects _ _ _)
+    (by refine ⟨?_, ?_, ?_, ?_, ?_, ?_, .of_objects_eq (markRefillKeyChange_objects _ _ _)⟩ <;>
+      ghost_field_kept))
   unfold refillWakeOnCore
   dsimp only
   split

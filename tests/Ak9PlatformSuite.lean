@@ -3030,22 +3030,22 @@ def boot_untypeds_are_labelled : IO Unit := do
   IO.println "every deployment's boot untypeds are labelled: PASS"
 
 /-- **WS-SX SX53.2: every deployment's boot takes one ASID pool per label.**  On
-`virt`, the `virt` exerciser and every RPi5 variant the started boot's high
-ASID table has exactly slots `0` and `64` taken (`bootAsidPools`) — and on the
-exerciser slot `1` too, the pool it takes empty to assign into — the trusted
-label's address space has a nonzero ASID in pool 0 and the untrusted label's
-one in pool 64, the configuration pairs each boot pool with an id of the
-label it carries and the boot's check accepts the pairing
-(`bootRootsAsidLabelled`), each boot address space's pool slot carries its own
-label under the binding's labelling, and on `virt` and RPi5 the root CNode
-holds the
-ASID-control capability and pool 0's capability at their slots.  NEGATIVE,
-each relation broken with every token kept: the boot's pools moved to slot 1
-(the roots' ASIDs now lie in no pool the boot takes) and to slot 128 (past the
-table), and no pool configured (the roots' ASIDs in no pool at all, part 4:
-every bound ASID lies in a taken pool), each refused by `bootAsidsPooled`; and
-the upper pool paired with the lower label's id (the untrusted address space's
-pool now labelled as the other label), refused by `bootRootsAsidLabelled`. -/
+`virt`, the `virt` exerciser and every RPi5 variant the started boot's ASID
+table names a pool object in exactly slots `0` and `64` (part 8: the boot's
+pool objects, `bootPoolPairs`) — and on the exerciser slot `1` too, the pool it
+takes empty to assign into — and each slot names the configured pool object
+of that slot; the trusted label's address space has a nonzero ASID in pool 0
+and the untrusted label's one in pool 64; the boot's check accepts the pool
+objects' labels (`bootRootsAsidLabelled`), and each boot address space's pool
+object carries its own label under the binding's labelling; and on `virt` and
+RPi5 the root CNode holds the ASID-control capability and pool 0's capability
+at their slots.  NEGATIVE, each relation broken with every token kept: the
+boot's pool objects made for the next slots (the roots' ASIDs now lie in no
+pool the boot makes) and for a slot past the table, and no pool object
+configured (the roots' ASIDs in no pool at all), each refused by
+`bootAsidsPooled`; and the upper pool object moved to an id of the lower
+label's range (the untrusted address space's pool now labelled as the other
+label), refused by `bootRootsAsidLabelled`. -/
 def boot_takes_one_asid_pool_per_label : IO Unit := do
   let upper := SeLe4n.Platform.confinedUpperAsidPool
   let deployments : List (String × List SeLe4n.Kernel.Concurrency.CoreId × PlatformConfig ×
@@ -3067,18 +3067,28 @@ def boot_takes_one_asid_pool_per_label : IO Unit := do
         rpi5BoundPlatformConfigAt v, [0, upper], some (rpi5RootTaskCNodeId, rpi5AsidControlSlot, rpi5AsidPoolSlot),
         PlatformBinding.deploymentLabeling (platform := RPi5Platform))
   let taken (st : SystemState) : List Nat :=
-    (List.range SeLe4n.asidPoolCount).filter fun k => st.asidPools.taken k
+    (List.range SeLe4n.asidPoolCount).filter fun k => (st.asidPools.poolAt? k).isSome
   let rootSlots (config : PlatformConfig) : List Nat :=
     config.initialObjects.filterMap fun e =>
       match e.obj with
       | .vspaceRoot r => if r.asid != SeLe4n.ASID.invalid then some r.asid.poolSlot else none
       | _ => none
+  -- The configuration's objects without its pool objects, and the configuration
+  -- rebuilt over them with other pool objects (`withBootAsidPools`).
+  let configured (config : PlatformConfig) : List ObjectEntry :=
+    config.initialObjects.filter fun e => (bootEntryPool? e).isNone
+  let withPools (config : PlatformConfig) (pairs : List (Nat × SeLe4n.ObjId)) : PlatformConfig :=
+    { config with initialObjects := withBootAsidPools (configured config) pairs }
   for (name, cores, config, pools, caps?, d) in deployments do
+    let pairs := bootPoolPairs config.initialObjects
     match bootFromPlatformCheckedStartedFor cores config with
     | .error e => throw <| IO.userError s!"{name}: the boot refused: {e}"
     | .ok ist =>
       expect s!"SX53.2 {name}: the boot takes ASID pools {pools} and no other"
-        (upper == 64 && taken ist.state == pools && config.bootAsidPools == pools)
+        (upper == 64 && taken ist.state == pools && pairs.map (·.1) == pools)
+      expect s!"SX53.2 {name}: each taken slot names its configured pool object"
+        (pairs.all fun p => ist.state.asidPools.poolAt? p.1 == some p.2 &&
+          (ist.state.asidPoolAt? p.2).any (·.slot == p.1))
       expect s!"SX53.2 {name}: every boot address space's ASID is nonzero and pooled"
         (bootAsidsPooled config && config.initialObjects.all fun e =>
           match e.obj with
@@ -3087,35 +3097,37 @@ def boot_takes_one_asid_pool_per_label : IO Unit := do
       expect s!"SX53.2 {name}: the two labels' address spaces sit in pools 0 and 64"
         ((rootSlots config).contains 0 && (rootSlots config).contains upper &&
           (rootSlots config).all fun k => k == 0 || k == upper)
-      expect s!"SX53.2 {name}: the boot checks each boot pool's paired label"
-        (bootRootsAsidLabelled config && !config.bootAsidPoolLabels.isEmpty)
-      expect s!"SX53.2 {name}: every boot address space's pool slot carries its label"
+      expect s!"SX53.2 {name}: the boot checks each boot pool object's label"
+        (bootRootsAsidLabelled config && !config.objIdRanges.isEmpty)
+      expect s!"SX53.2 {name}: every boot address space's pool object carries its label"
         (config.initialObjects.all fun e =>
           match e.obj with
-          | .vspaceRoot r => decide (d.asidPoolLabelOf r.asid.poolSlot = d.entityLabelOf e.id.val)
+          | .vspaceRoot r =>
+            match pairs.lookup r.asid.poolSlot with
+            | some pool => decide (d.entityLabelOf pool.val = d.entityLabelOf e.id.val)
+            | none => false
           | _ => true)
       if let some (cnode, ctl, pool) := caps? then
         expect s!"SX53.2 {name}: the root CNode holds the ASID-control capability"
           (ist.state.slotCapAt ⟨cnode, SeLe4n.Slot.ofNat ctl⟩ == some Capability.asidControl)
         expect s!"SX53.2 {name}: the root CNode holds pool 0's capability"
           (ist.state.slotCapAt ⟨cnode, SeLe4n.Slot.ofNat pool⟩ == some (Capability.asidPoolOf 0))
-    let refused (pools : List Nat) : Bool :=
-      match bootFromPlatformCheckedStartedFor cores { config with bootAsidPools := pools } with
-      | .error e => e == bootAsidPoolBootError
+    let refusedAs (c : PlatformConfig) (err : String) : Bool :=
+      match bootFromPlatformCheckedStartedFor cores c with
+      | .error e => e == err
       | .ok _ => false
-    expect s!"SX53.2 NEGATIVE {name}: the roots' ASIDs in no pool the boot takes are refused"
-      (refused [1])
-    expect s!"SX53.2 NEGATIVE {name}: a pool past the table is refused" (refused [SeLe4n.asidPoolCount])
-    expect s!"SX53.2 NEGATIVE {name}: address spaces with no pool configured are refused"
-      (refused [])
-    let lowerId := (config.bootAsidPoolLabels.find? (·.1 == 0)).map (·.2) |>.getD 0
-    let relabelled := config.bootAsidPoolLabels.map fun p =>
-      if p.1 == upper then (p.1, lowerId) else p
-    expect s!"SX53.2 NEGATIVE {name}: the untrusted address space's pool labelled as the other label is refused"
-      (relabelled != config.bootAsidPoolLabels &&
-        match bootFromPlatformCheckedStartedFor cores { config with bootAsidPoolLabels := relabelled } with
-        | .error e => e == bootRootAsidLabelBootError
-        | .ok _ => false)
+    expect s!"SX53.2 NEGATIVE {name}: the roots' ASIDs in no pool the boot makes are refused"
+      (refusedAs (withPools config (pairs.map fun p => (p.1 + 1, p.2))) bootAsidPoolBootError)
+    expect s!"SX53.2 NEGATIVE {name}: a pool object past the table is refused"
+      (refusedAs (withPools config (pairs.map fun p =>
+        (if p.1 == 0 then SeLe4n.asidPoolCount else p.1, p.2))) bootAsidPoolBootError)
+    expect s!"SX53.2 NEGATIVE {name}: address spaces with no pool object configured are refused"
+      (refusedAs (withPools config []) bootAsidPoolBootError)
+    let lowerId := (pairs.lookup 0).getD (SeLe4n.ObjId.ofNat 0)
+    let relabelled := pairs.map fun p =>
+      if p.1 == upper then (p.1, SeLe4n.ObjId.ofNat (lowerId.val - 2)) else p
+    expect s!"SX53.2 NEGATIVE {name}: the untrusted address space's pool object in the other label's range is refused"
+      (relabelled != pairs && refusedAs (withPools config relabelled) bootRootAsidLabelBootError)
   IO.println "every deployment's boot takes one ASID pool per label: PASS"
 
 end SeLe4n.Testing.Ak9PlatformSuite

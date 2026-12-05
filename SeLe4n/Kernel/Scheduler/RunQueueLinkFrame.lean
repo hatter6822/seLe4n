@@ -235,6 +235,18 @@ theorem of_getElem_eq {st st' : SystemState}
     (h : ∀ x : SeLe4n.ObjId, st'.objects[x]? = st.objects[x]?) :
     objectsAgreeOffRunLinks st' st := fun x => by rw [h x]
 
+/-- WS-SX SX53.2 part 8: **the run-link agreement keeps every ASID pool
+object** — the clearing rewrites threads alone. -/
+theorem asidPoolAt? {st st' : SystemState} (h : objectsAgreeOffRunLinks st' st)
+    (x : SeLe4n.ObjId) : st'.asidPoolAt? x = st.asidPoolAt? x := by
+  have hx := h x
+  unfold SystemState.asidPoolAt?
+  cases h1 : st'.objects[x]? <;> cases h2 : st.objects[x]? <;> rw [h1, h2] at hx <;>
+    simp only [Option.map_none, Option.map_some, Option.some.injEq, reduceCtorEq] at hx
+  all_goals first
+    | rfl
+    | (rename_i a b; cases a <;> cases b <;> simp_all [KernelObject.withoutRunLinks])
+
 /-- **The run-link agreement keeps every slot's binding words** (WS-SX SX15.1):
 the sibling of the relation, which reads the objects up to run-queue fields a
 thread's binding words are not among. -/
@@ -671,27 +683,56 @@ theorem TableReferenceFrame.of_agreeOffRunLinks {st st' : SystemState}
 -- ============================================================================
 
 /-- `st'` is `st` with at most its object store and scheduler rewritten: every
-other component is `st`'s. -/
-def onlyObjectsSchedulerDiffer (st' st : SystemState) : Prop :=
-  st' = { st with objects := st'.objects, scheduler := st'.scheduler }
+other component is `st`'s.  WS-SX SX53.2 part 8: and every ASID pool object
+reads as it did — the object store's rewrites touch threads and contexts. -/
+structure onlyObjectsSchedulerDiffer (st' st : SystemState) : Prop where
+  eq : st' = { st with objects := st'.objects, scheduler := st'.scheduler }
+  asidPoolObjects : SystemState.poolsKeptFrom st' st
 
 namespace onlyObjectsSchedulerDiffer
 
-theorem refl (st : SystemState) : onlyObjectsSchedulerDiffer st st := rfl
+theorem refl (st : SystemState) : onlyObjectsSchedulerDiffer st st := ⟨rfl, .refl st⟩
+
+/-- A step that writes the scheduler alone, its objects kept. -/
+theorem of_objects_eq {st st' : SystemState}
+    (h : st' = { st with objects := st'.objects, scheduler := st'.scheduler })
+    (hO : st'.objects = st.objects) : onlyObjectsSchedulerDiffer st' st :=
+  ⟨h, .of_objects_eq hO⟩
 
 theorem trans {a b c : SystemState} (h₂ : onlyObjectsSchedulerDiffer c b)
-    (h₁ : onlyObjectsSchedulerDiffer b a) : onlyObjectsSchedulerDiffer c a := by
-  unfold onlyObjectsSchedulerDiffer at *
-  calc c = { b with objects := c.objects, scheduler := c.scheduler } := h₂
-    _ = _ := by rw [h₁]
+    (h₁ : onlyObjectsSchedulerDiffer b a) : onlyObjectsSchedulerDiffer c a :=
+  ⟨calc c = { b with objects := c.objects, scheduler := c.scheduler } := h₂.eq
+      _ = _ := by rw [h₁.eq],
+    h₂.asidPoolObjects.trans h₁.asidPoolObjects⟩
 
 theorem withScheduler {a b : SystemState} (h : onlyObjectsSchedulerDiffer b a)
-    (s : SchedulerState) : onlyObjectsSchedulerDiffer { b with scheduler := s } a := by
-  unfold onlyObjectsSchedulerDiffer at *
-  conv => lhs; rw [h]
+    (s : SchedulerState) : onlyObjectsSchedulerDiffer { b with scheduler := s } a :=
+  ⟨by conv => lhs; rw [h.eq], h.asidPoolObjects⟩
 
 theorem mapTcbInPlace (st : SystemState) (tid : SeLe4n.ThreadId) (g : TCB → TCB) :
-    onlyObjectsSchedulerDiffer (st.mapTcbInPlace tid g) st := rfl
+    onlyObjectsSchedulerDiffer (st.mapTcbInPlace tid g) st :=
+  ⟨rfl, fun hI => ⟨RHTable.mapValueAt_invExt _ _ _ hI, mapTcbInPlace_asidPoolAt? st tid g⟩⟩
+
+/-- An in-place rewrite of a neutral object: no pool is rewritten. -/
+theorem rewriteObject (st : SystemState) (id : SeLe4n.ObjId) (new : KernelObject)
+    (h : st.rewriteAdmissible id new) :
+    onlyObjectsSchedulerDiffer (st.rewriteObject id new h) st :=
+  ⟨rfl, .rewriteObject st id new h⟩
+
+/-- A thread's rewrite in its slot: no pool is rewritten. -/
+theorem updateTcb (st : SystemState) (tid : SeLe4n.ThreadId) (f : TCB → TCB) :
+    onlyObjectsSchedulerDiffer (st.updateTcb tid f) st := by
+  unfold SystemState.updateTcb; split
+  · exact .rewriteObject _ _ _ _
+  · exact .refl _
+
+/-- A step whose record update writes the objects and the scheduler alone, and
+the objects only off the run-queue links. -/
+theorem of_runLinks {a b : SystemState}
+    (h : b = { a with objects := b.objects, scheduler := b.scheduler })
+    (hA : objectsAgreeOffRunLinks b a) (hI : a.objects.invExt → b.objects.invExt) :
+    onlyObjectsSchedulerDiffer b a :=
+  ⟨h, fun h' => ⟨hI h', hA.asidPoolAt?⟩⟩
 
 theorem updateTcbAtCode (st : SystemState) (k : Nat) (g : TCB → TCB) :
     onlyObjectsSchedulerDiffer (st.updateTcbAtCode k g) st := by
@@ -705,13 +746,13 @@ UC3), closed by `capacity_kept` from the writes' capacity lemmas. -/
 theorem ghostsKept {a b : SystemState} (h : onlyObjectsSchedulerDiffer b a)
     (hC : a.objects.capacity ≤ b.objects.capacity := by capacity_kept) :
     SystemState.ghostsKept b a :=
-  ⟨by rw [h], by rw [h], by rw [h], hC, by rw [h], by rw [h]⟩
+  ⟨by rw [h.eq], by rw [h.eq], by rw [h.eq], hC, by rw [h.eq], by rw [h.eq], h.asidPoolObjects⟩
 
 /-- Every table but the object store is `st`'s, so the kernel-level table
 invariant needs only the object store's. -/
 theorem allTablesInvExtK {a b : SystemState} (h : onlyObjectsSchedulerDiffer b a)
     (hK : b.objects.invExtK) (hA : a.allTablesInvExtK) : b.allTablesInvExtK := by
-  unfold onlyObjectsSchedulerDiffer at h
+  replace h := h.eq
   rw [h]
   exact ⟨hK, hA.2⟩
 
@@ -730,6 +771,13 @@ theorem runEnqueueAdmitted_onlyObjectsSchedulerDiffer (st : SystemState) (c : Co
   · exact .withScheduler (.refl _) _
   · exact .withScheduler (.withScheduler (runAppendLinks_onlyObjectsSchedulerDiffer _ _ _ _) _) _
 
+/-- WS-SX SX53.2 part 8: the admitted enqueue is a kind-preserving write. -/
+theorem runEnqueueAdmitted_kindPreservingWrite (st : SystemState) (c : CoreId)
+    (t : SeLe4n.ThreadId) (p : SeLe4n.Priority) :
+    SeLe4n.Model.kindPreservingWrite st (st.runEnqueueAdmitted c t p) :=
+  (runEnqueueAdmitted_objectsAgreeOffRunLinks st c t p).kindPreserving
+    (runEnqueueAdmitted_onlyObjectsSchedulerDiffer st c t p).ghostsKept
+
 theorem runEnqueueOnCore_onlyObjectsSchedulerDiffer (st : SystemState) (c : CoreId)
     (t : SeLe4n.ThreadId) (p : SeLe4n.Priority) :
     onlyObjectsSchedulerDiffer (st.runEnqueueOnCore c t p) st := by
@@ -740,7 +788,7 @@ theorem runEnqueueOnCore_onlyObjectsSchedulerDiffer (st : SystemState) (c : Core
 /-- WS-UC UC3: the enqueue writes no ASID table. -/
 @[simp] theorem runEnqueueOnCore_asidPools (st : SystemState) (c : CoreId)
     (t : SeLe4n.ThreadId) (p : SeLe4n.Priority) : (st.runEnqueueOnCore c t p).asidPools = st.asidPools := by
-  rw [runEnqueueOnCore_onlyObjectsSchedulerDiffer st c t p]
+  rw [(runEnqueueOnCore_onlyObjectsSchedulerDiffer st c t p).eq]
 
 theorem runUnlinkLinks_onlyObjectsSchedulerDiffer (st : SystemState) (t : SeLe4n.ThreadId)
     (pv nx bpv bnx : Nat) : onlyObjectsSchedulerDiffer (st.runUnlinkLinks t pv nx bpv bnx) st := by
@@ -758,17 +806,17 @@ theorem runRemoveOnCore_onlyObjectsSchedulerDiffer (st : SystemState) (c : CoreI
 @[simp] theorem runEnqueueAdmitted_machine (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId)
     (p : SeLe4n.Priority) : (st.runEnqueueAdmitted c t p).machine = st.machine := by
   have h := runEnqueueAdmitted_onlyObjectsSchedulerDiffer st c t p
-  unfold onlyObjectsSchedulerDiffer at h; rw [h]
+  replace h := h.eq; rw [h]
 
 @[simp] theorem runEnqueueOnCore_machine (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId)
     (p : SeLe4n.Priority) : (st.runEnqueueOnCore c t p).machine = st.machine := by
   have h := runEnqueueOnCore_onlyObjectsSchedulerDiffer st c t p
-  unfold onlyObjectsSchedulerDiffer at h; rw [h]
+  replace h := h.eq; rw [h]
 
 @[simp] theorem runRemoveOnCore_machine (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId) :
     (st.runRemoveOnCore c t).machine = st.machine := by
   have h := runRemoveOnCore_onlyObjectsSchedulerDiffer st c t
-  unfold onlyObjectsSchedulerDiffer at h; rw [h]
+  replace h := h.eq; rw [h]
 
 /-- The run-queue writes set no core's resident thread (`resident_frame`). -/
 macro_rules | `(tactic| resident_frame) => `(tactic|
@@ -1060,7 +1108,7 @@ theorem runRequeueOnCore_objects_invExt (st : SystemState) (c : CoreId) (t : SeL
 @[simp] theorem runRequeueOnCore_machine (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId)
     (p : SeLe4n.Priority) : (st.runRequeueOnCore c t p).machine = st.machine := by
   have h := runRequeueOnCore_onlyObjectsSchedulerDiffer st c t p
-  unfold onlyObjectsSchedulerDiffer at h; rw [h]
+  replace h := h.eq; rw [h]
 
 /-- The re-key sets no core's resident thread (`resident_frame`). -/
 macro_rules | `(tactic| resident_frame) => `(tactic|
@@ -1225,7 +1273,7 @@ theorem onlyObjectsSchedulerDiffer.objectTypeMetadataConsistent {a b : SystemSta
     (hC : SystemState.objectTypeMetadataConsistent a) :
     SystemState.objectTypeMetadataConsistent b := by
   intro oid
-  have hL : b.lifecycle = a.lifecycle := by rw [h]
+  have hL : b.lifecycle = a.lifecycle := by rw [h.eq]
   have e := congrArg (Option.map KernelObject.objectType) (hA oid)
   simp only [Option.map_map, Function.comp_def, KernelObject.objectType_withoutRunLinks] at e
   unfold lookupObjectTypeMeta at *

@@ -56,6 +56,52 @@ theorem CarveRequest.object_threadSlotsEmpty (untypedId childId : SeLe4n.ObjId)
     rcases this with h | h | h | h <;> simp [carvedTcb, h] at hc
   · cases hc
 
+/-- WS-SX SX53.2 part 8: **a carved object binds nothing**: a carved pool
+object's entries are all empty (`AsidPoolTable.freshPool`), as seL4's
+`createObject` zeroes a new pool. -/
+theorem CarveRequest.object_poolBindsNothing (untypedId childId : SeLe4n.ObjId)
+    (ut : UntypedObject) (idx : Nat) (req : CarveRequest) :
+    ∀ p, req.object untypedId childId ut idx = .asidPool p →
+      ∀ a, p.entries.root? a = none := by
+  intro p hP a
+  cases req <;> simp only [CarveRequest.object] at hP <;> try cases hP
+  simp [AsidPoolEntries.root?, asidEntryRoot?]
+
+/-- WS-SX SX53.2 part 8: **a store at a fresh id of an object binding nothing
+binds no new ASID**: the table is kept, every other object is kept, and a pool
+object stored there has no entry, so a slot naming the fresh id binds nothing
+after the store either. -/
+theorem asidBindingsSub_of_freshStore {st st' : SystemState} {id : SeLe4n.ObjId}
+    {obj : KernelObject} (hA : st'.asidPools = st.asidPools)
+    (hNew : st'.objects[id]? = some obj)
+    (hNe : ∀ j, j ≠ id → st'.objects[j]? = st.objects[j]?)
+    (hEmpty : ∀ p, obj = .asidPool p → ∀ a, p.entries.root? a = none) :
+    SystemState.asidBindingsSub st st' := by
+  intro a r hL
+  refine ⟨?_, by rw [hA]⟩
+  unfold SystemState.asidLookup SystemState.asidPoolView SystemState.asidPoolAt? at hL ⊢
+  split at hL
+  · cases hL
+  rename_i hV
+  rw [if_neg hV]
+  rw [hA] at hL
+  cases hK : st.asidPools.poolAt? a.poolSlot with
+  | none => rw [hK] at hL; cases hL
+  | some oid =>
+    rw [hK] at hL
+    dsimp only at hL ⊢
+    by_cases hId : oid = id
+    · subst hId
+      rw [hNew] at hL
+      cases obj with
+      | asidPool p =>
+        dsimp only at hL
+        by_cases hs : p.slot = a.poolSlot
+        · rw [if_pos hs] at hL; dsimp only at hL; rw [hEmpty p rfl a] at hL; cases hL
+        · rw [if_neg hs] at hL; cases hL
+      | _ => cases hL
+    · rw [hNe oid hId] at hL; exact hL
+
 /-- **What a window's carve keeps**: the store's table invariant, the mappings
 recorded, and the bookkeeping's agreement with the table.  Not the pools'
 freshness nor the object count: the carve stores its object at an id its pool
@@ -115,7 +161,10 @@ theorem untypedRetypeObject_carveStage {src dst : CSpaceAddr} {childId : SeLe4n.
         (fun j hj => storeObject_objects_ne _ _ _ _ _ hj hInvUt hStCh)
         (CarveRequest.object_noMappingEpoch _ _ _ _ req)
         (CarveRequest.object_threadSlotsEmpty _ _ _ _ req)
-        (.of_pools_eq (storeObject_asidPools hStCh)),
+        (asidBindingsSub_of_freshStore (storeObject_asidPools hStCh)
+          (storeObject_objects_eq _ _ _ _ hInvUt hStCh)
+          (fun j hj => storeObject_objects_ne _ _ _ _ _ hj hInvUt hStCh)
+          (CarveRequest.object_poolBindsNothing _ _ _ _ req)),
       fun hB => storeObject_preserves_bookkeepingAgreesUnbounded _ _ _ _ hB hInvUt hStCh⟩
   rw [← CNode.setFreeIndex_of_lookup hLk, setCapFreeIndex_eq_storeObject hOCh] at hStIdx
   cases hStIdx

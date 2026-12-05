@@ -275,8 +275,8 @@ theorem dispatchCapabilityOnly_bankAgree {decoded : SyscallDecodeResult}
     | exact hF (irqHandlerAck_savedRegsKept h) (irqHandlerAck_stepCovers (e := e') hInv h)
     | exact hF (asidPoolAssignFromCap_savedRegsKept hInv h)
         (asidPoolAssignFromCap_stepCovers (e := e') hInv h)
-    | exact hF (asidControlMakePoolFromCap_savedRegsKept hInv h)
-        (asidControlMakePoolFromCap_stepCovers (e := e') hInv h)
+    | exact hF (asidControlMakePoolFromCap_savedRegsKept hInv P.ready h)
+        (asidControlMakePoolFromCap_stepCovers e' hInv hBi hPlaced P.ready h)
     | exact hO (cspaceDeleteSlotZombie_stepCovers _ _ _ _ _ hB (irqHandlerClear_ok h).2).1
         (cspaceDeleteSlotZombie_savedRegsKeptOffCore B hB (irqHandlerClear_ok h).2)
     | exact hF (irqControlGet_savedRegsKept hInv

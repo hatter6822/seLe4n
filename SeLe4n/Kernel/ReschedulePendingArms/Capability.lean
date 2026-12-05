@@ -563,9 +563,18 @@ theorem asidPoolAssign_keyFrame (slot : Nat) (rootId : SeLe4n.ObjId) (st st' : S
     (hStep : Architecture.asidPoolAssign slot rootId st = .ok ((), st')) :
     capabilityKeyFrame st st' := by
   obtain ⟨root, a, hC, hS⟩ := Architecture.asidPoolAssign_ok hStep
-  exact (capabilityKeyFrame_of_objects_scheduler_eq (st' := Architecture.withAsidBound st a rootId)
-    hObjInv rfl rfl).trans (storeObject_inert_keyFrame hObjInv hS
-    (by rw [Architecture.withAsidBound_objects, (Architecture.asidPoolAssignChecks_ok hC).1]; rfl) rfl)
+  have hB : capabilityKeyFrame st (Architecture.withAsidBound st a rootId) := by
+    refine ⟨fun oid => ?_, ?_, SystemState.withAsidEntry_objects_invExt _ _ hObjInv⟩
+    · rcases SystemState.withAsidEntry_objects st a (asidEntryWord rootId) oid with
+        e | ⟨⟨p, hp⟩, ⟨p', hp'⟩⟩
+      · exact congrArg keyInputsOf e
+      · show keyInputsOf (st.withAsidEntry a _).objects[oid]? = keyInputsOf st.objects[oid]?
+        rw [hp, hp']; rfl
+    · show (st.withAsidEntry a _).scheduler = st.scheduler
+      rw [SystemState.withAsidEntry_eq_objects]
+  exact hB.trans (storeObject_inert_keyFrame hB.2.2 hS
+    (by rw [Architecture.withAsidBound_objects_of_kind a rootId
+      (Architecture.asidPoolAssignChecks_ok hC).1]; rfl) rfl)
 
 theorem pageTableUnmap_keyFrame (tableId : SeLe4n.ObjId) (st st' : SystemState)
     (hObjInv : st.objects.invExt)

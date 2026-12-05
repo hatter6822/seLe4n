@@ -80,7 +80,7 @@ theorem updatePipBoost_eq_updatePipBoostOnCore_bootCore (st : SystemState) (tid 
 theorem updatePipBoostOnCore_preserves_objectIndex (st : SystemState) (c : CoreId)
     (tid : ThreadId) :
     (updatePipBoostOnCore st c tid).objectIndex = st.objectIndex :=
-  congrArg (·.objectIndex) (updatePipBoostOnCore_onlyObjectsSchedulerDiffer st c tid)
+  congrArg (·.objectIndex) (updatePipBoostOnCore_onlyObjectsSchedulerDiffer st c tid).eq
 
 /-- WS-SM SM5.F.2 (PIP graph invariant): `updatePipBoostOnCore` preserves
 `blockingServer` for every thread.  The blocking graph (which reads only

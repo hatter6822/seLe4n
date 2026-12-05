@@ -44,7 +44,7 @@ theorem erasure_links (o o' : KernelObject) (h : o.withoutLinks = o'.withoutLink
   cases o <;> cases o' <;>
     simp only [KernelObject.withoutLinks, reduceCtorEq, KernelObject.tcb.injEq,
       KernelObject.vspaceRoot.injEq, KernelObject.cnode.injEq, KernelObject.notification.injEq,
-      KernelObject.endpoint.injEq] at h ⊢ <;>
+      KernelObject.endpoint.injEq, KernelObject.asidPool.injEq] at h ⊢ <;>
     first | rfl | (subst h; rfl) | skip
   rename_i t t'
   show some (Sum.inl t.recordView) = some (Sum.inl t'.recordView)

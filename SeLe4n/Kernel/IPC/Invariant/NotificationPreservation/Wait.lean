@@ -393,7 +393,7 @@ theorem notificationSignal_preserves_notificationWaiterConsistent
   | none => simp [hObj] at hStep
   | some obj => cases obj with
     | tcb _ | cnode _ | endpoint _ | vspaceRoot _ | untyped _ | schedContext _ | reply _
-    | frame _ | pageTable _ => simp [hObj] at hStep
+    | frame _ | pageTable _ | asidPool _ => simp [hObj] at hStep
     | notification ntfn =>
       simp only [hObj] at hStep
       cases hWaiters : ntfn.waitHead with

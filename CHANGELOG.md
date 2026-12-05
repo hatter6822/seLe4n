@@ -1,3 +1,119 @@
+## v0.37.112 — ASID pools, part 8: pools are objects (WS-SX SX53.2)
+
+The eighth part of SX53.2. In seL4 an ASID pool is an object of its own: a
+4 KiB frame that MakePool carves from an untyped, and that the ASID table names
+by its address. Until this part seLe4n kept each pool's binding array in the
+table slot itself. This part makes pools objects, as in seL4. By the owner's
+ruling (2026-12-05) the rest of SX53.2 is split again:
+
+- part 8 (v0.37.112) adds the object and its storage;
+- part 9 (v0.37.113) moves the labels and the pool capability onto the object;
+- part 10 (v0.37.114) wires `deleteASIDPool` into the finalising delete paths;
+- part 11 (v0.37.115) re-pins the fixtures and pins.
+
+The plan row is updated to match.
+
+- **The pool object.** `KernelObject.asidPool` holds the pool's table slot and
+  its binding array (`AsidPool`, `AsidPoolEntries`, one word per low ASID).
+  Its object type is the eleventh (`variants_count_exactly_eleven`).
+- **The table names the pool by object id.** `AsidPoolTable` is a `Vector` of
+  `asidPoolCount` words. Each word is 0 for a free slot, or the pool object's
+  id plus 1 (`poolAt?`, `makePool`). `asidLookup` reads the slot, then the
+  pool object, and that object must carry the same slot. `asidPoolView` is the
+  one reader. `AsidPoolTable`'s binding operations (`taken`, `lookup`, `bind`,
+  `unbind`, `writeEntry` and their lemmas) are removed.
+- **MakePool carves the pool object.** The pool is a window carve of the 4 KiB
+  untyped, at the id its label's id pool gives
+  (`asidControlPoolObjId`, `withAsidPoolMade`). The table write then names it.
+  The carve is the one allocation, and it allocates only the pool object's own
+  cells. `carveRequestOf?` refuses `.asidPool` as a retype type
+  (`invalidTypeTag`), because MakePool is the only way to make a pool.
+- **Entry writes happen in place.** The assign, and the retire's release of a
+  bound root's ASID, write one entry of the pool object's array
+  (`SystemState.withAsidEntry`, `storeAsidPoolWith`, `RHTable.mapValueAt`).
+  The compiled forms are joined to the specification by `@[csimp]`
+  (`asidPoolAssign_eq_impl`, the retire's `withAsidCleared`). Every heap-gate
+  reading stays 0, apart from MakePool's carve, which counts the pool object's
+  own cells.
+- **The boot makes its pool objects.** A deployment lists its boot pools as
+  objects of its configuration (`withBootAsidPools`, `bootAsidPoolEntry`).
+  Each pool's array binds the configured address spaces of its slot
+  (`bootPoolEntries`). The well-formedness check `bootPoolsBound` holds each
+  pool to that binding, and `bootRootsAsidLabelled` is still discharged at
+  boot. `PlatformConfig.bootAsidPools` and `bootAsidPoolLabels` are removed.
+  The deployments' well-formedness proofs read the pools through their
+  construction (`bootPoolsBound_withBootAsidPools`,
+  `idleSlotsReserved_withBootAsidPools`), so that no 512-word array is
+  evaluated by the kernel.
+- **A pool's label is its object's label.** `asidPoolLabelOf st k` is the
+  object label of the pool object that slot `k` names. `asidControlConfined`
+  is stated over object labels. MakePool's projection theorem takes the
+  retype's premises, so the untyped is hidden. The projection shows an
+  observable slot's pool id (`ObservableState.asidPools : Nat → Option ObjId`),
+  and the pool's bindings are seen through its object.
+- **A pool cannot be retyped in place.** `lifecyclePreRetypeCleanup` refuses a
+  pool target with `revocationRequired`, as it refuses every other
+  memory-backed kind.
+- **Not yet wired.** `deleteASIDPool` is wired into no delete path. The pool
+  capability still names its slot and is non-retiring: no delete clears the
+  table's slot. Parts 9 and 10 change this.
+
+**D76: theorems restated or removed by this part.** For every row, seL4's
+reason is the same: an ASID pool is an object (`ASIDPool` in
+`ArchObject_H`), the table names it, and `findMapForASID` reads the binding
+from the pool object.
+
+| Theorem | Old statement | New statement |
+|---|---|---|
+| `SystemState.onlyObjectsSchedulerDiffer` | An equation of states | A structure: the equation (`eq`) and the pool objects kept (`asidPoolObjects`) |
+| `enqueueRunnableOnCore_onlyObjectsSchedulerDiffer`, `onlyObjectsSchedulerDiffer.of_runLinks` | No premise | Premise `objects.invExt` |
+| `storeObject_asidLookup` | No premise | Premises `objects.invExt`, no pool at the key, and no pool stored |
+| `teardownWellFormed_of_roots_eq`, `rootAsidLive_congr`, `asidShape_of_rootsKept` | Premise: the table kept | Premise: the lookup kept |
+| `asidLookup_congr` | Premise: the table kept | Premise: the pool view kept |
+| `asidBindingsSub.of_pools_eq`, `asidBindingsLabelled.of_eq` | Premise: the table kept | Premises: the table and the pool view kept |
+| `asidPoolAssign_vspaceRootOnlyWrite` | The assign writes address spaces only | `asidPoolAssign_addressSpaceOnlyWrite`: it writes address spaces and one pool object |
+| `asidPoolAssign_asidLookup`, `asidPoolAssign_preserves_asidBindingsLabelled`, `asidPoolAssignLabelGate_preserves_asidBindingsLabelled`, `retireFinalObject_asidLookup_sub` | No premise | Premise `objects.invExt` (the pool objects are read through the object table) |
+| `withAsidBound_objects` | The objects are kept | `withAsidBound_objects_of_kind`: every object but a pool is kept |
+| `ghostsKept`, `releaseOnlyWrite`, `RecordsStep` | Six fields; no pool field | A field keeping every pool object |
+| `RecordsStage.storeFresh` | No pool premise | Premise: a stored pool binds no ASID (`SystemState.asidLookup_of_emptyPoolStored`) |
+| `QueueLabelsFrame.storeObject_noWait`, `QueueLabelsFrame.storeObject_other` | No pool premise | Premise: a stored pool binds no ASID (default by `cases`; `storeObject_asidBindingsSub`) |
+| `RecordsStepOff` | No pool field | A field keeping every pool object |
+| `RecordsStep.of_kept` | Premise: the table kept | Plus every pool object kept |
+| `QueueLabelsFrame.of_ipcKept` | Premise: the table kept | Premise `asidBindingsSub` (the bindings only shrink) |
+| `FinaliseFrame.queueNeighbourPatch`, `spliceOutMidQueueNode`, `rewriteEndpoint`, `removeFromBlockingEndpoint` | In `ReplyHolderCancelFrame` | Moved unchanged to `CancelAllFrame`, so the records step reads the dequeue's pool frame |
+| `ghostsKept.of_objectsOnly`, `ghostsKept.storeObject_sameKind`, `storeObjectState_ghostsKept`, `MappingStage.storeObject`, `MappingStage.insert` | No pool premise | Premise: no pool written (default `not_asid_pool`) |
+| `ghostsKept.asidPoolView`, `ghostsKept.asidLookup`, `liveMappingsRecorded.of_kindPreservingWrite` | No premise | Premise `objects.invExt` |
+| `liveMappingsRecorded_of_epochlessRootStore` | Every other key kept | Every other key kept, or a pool rewritten as a pool |
+| `teardownWellFormed_of_rootViews` | Premises: roots and lookup | Plus every pool object kept |
+| `RecordView`, `recordViewOf`, `recordCoreViewOf` | No pool summand | A pool's record view is the pool |
+| `releasedAsid_congr` | Premise: the table kept | Premise: the lookup kept |
+| `retireCarvedObject` (specification) | Unbinds the released ASID in the table | Clears the released entry in its pool object before the erase; `withAsidUnbound` removed, `withAsidReleased` records the invalidation only |
+| `retireCarvedObject_frame`, `retireCarvedObject_objects_ne`, `finalRetireWrite` | Per key: kept, erased, or an untyped step | Plus `releasedPoolWrite`: the released root's pool, rewritten to one that binds within it |
+| `finalRetireWrite.objects_of_excluded`, `retireFinalObject_objects_of_excluded` | No pool premise | Premise: the predicate excludes the released pool |
+| `finalRetireWrite.of_passive` | No table premise | Premise: the table kept |
+| `retireFinalObject_asidPools_cases` | The table kept or unbound | Removed: `retireFinalObject_asidPools` (the table kept) and the `releasedPoolWrite` case |
+| `retireFinalObject_key` | Kept, erased, or an untyped | Plus a pool |
+| `retireFinalObject_back` | Premise: not an untyped | Plus: not a pool (default by `cases`) |
+| `retireFinalObject_kept_of_unretirable` | No pool premise | Premise: no pool at the key |
+| `memoryKindOrAbsent` | Untyped, frame, table, root | Plus a pool |
+| `projectAsidPools`, `ObservableState.asidPools`, `SharedObservableFragment.asidPools` | Each observable slot's bindings | Each observable slot's pool id |
+| `projectAsidPools_eq_of_asidPools_eq`, `projectAsidPools_low` | Premises over the bindings | Premise: the table kept |
+| `projectAsidPools_writeEntry_hidden` | A hidden entry write | Removed: an entry write keeps the table |
+| `projectAsidPools_makePool_hidden` | Premises over the new bindings | The new pool's id at a hidden slot |
+| `retiredRootPoolHidden`, `asidPoolAssign_preserves_projection`, `asidPoolAssign_rootHidden_of_poolHidden` | The pool's label is high | `asidPoolObservable … = false` |
+| `asidControlMakePool_preserves_projection` | Premises: holder and destination hidden, `asidControlConfined` | Moved to `RetypeNonInterference`; the retype's premises (`retypeReady`, `idPoolsLabelled`, `untypedRetypeWindowHidden`) |
+| `asidPoolAssignLabelAdmits` | Reads the slot's label | Takes the state; reads the label of the pool object the slot names |
+| `installBootVSpaceRoot_asidLookup` | No premise | Premise: the root's slot is free |
+| `bootFromPlatformChecked_ok_asidPoolTaken`, `bootFromPlatformCheckedWithIdleThreadsFor_asidPoolTaken` | The configured slots taken | `_asidPools`: the table is `withPools (bootPoolPairs …)` |
+| `bootFromPlatformCheckedStartedFor_asidsPooled`, `bootFromPlatformCheckedStartedFor_asidBindingsLabelled` | Over the configuration's pool list | Over the configuration's pool objects |
+| `storeIdleThread_preserves_asidBindingsConsistent` | One store | `foldl_storeIdleThread_preserves_asidBindingsConsistent`, premise: the idle ids fresh |
+| `createBootObject_preserves_asidBindingsConsistent`, `createBootObject_taken`, `foldObjects_*`, `bootFromPlatform_asidLookup_configured`, `kernelRecordsSound_withAsidPoolMade`, `asidControlMakePool_keyFrame`, `replyViews_of_vspaceRootOnlyWrite`, `SystemState.asidLookup_of_pools_unbind` | — | Removed: their subject (the table's bindings, or a write that changed only the table) no longer exists |
+| `PlatformConfig.bootAsidPools`, `bootAsidPoolLabels`, `bootAsidPoolLabelsAgree`, `bootEntryAsidPools`, `asidUpperSlotBase` | — | Removed: the boot pools are configured objects |
+| `bootSafeObjectCheck` | Refuses a pool | Admits a pool (`bootPoolsBound` checks it) |
+| `carveRequestOf?` | — | Refuses `.asidPool` (`invalidTypeTag`) |
+| `lifecyclePreRetypeCleanup` | — | Refuses a pool target (`revocationRequired`) |
+| `KernelObjectType.variants_count_exactly_ten` | Ten kinds | `variants_count_exactly_eleven` |
+
 ## v0.37.111 — ASID pools, part 7: stale roots (WS-SX SX53.2)
 
 The seventh part of SX53.2. seL4's `deleteASIDPool` clears a pool's table slot

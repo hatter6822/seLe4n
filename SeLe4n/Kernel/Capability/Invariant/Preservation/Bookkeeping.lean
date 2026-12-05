@@ -54,7 +54,7 @@ theorem cdtAddChild_preserves_bookkeepingAgrees {st : SystemState} {p c : SlotRe
     {op : DerivationOp} (hInv : st.objects.invExt) (hB : st.bookkeepingAgrees) :
     (st.cdtAddChild p c op).bookkeepingAgrees :=
   (SystemState.cdtAddChild_reach st p c op).bookkeepingAgrees hInv
-    (hB.of_objects_ghosts rfl ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl⟩)
+    (hB.of_objects_ghosts rfl ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl, fun h => ⟨h, fun _ => rfl⟩⟩)
 
 /-! ### The writes of a carve, before its window draws its id
 
@@ -93,7 +93,7 @@ theorem cdtMove_preserves_bookkeepingAgrees {st : SystemState} {old new : SlotRe
     (hInv : st.objects.invExt) (hB : st.bookkeepingAgrees) :
     (st.cdtMove old new).bookkeepingAgrees :=
   (SystemState.cdtMove_reach st old new).bookkeepingAgrees hInv
-    (hB.of_objects_ghosts rfl ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl⟩)
+    (hB.of_objects_ghosts rfl ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl, fun h => ⟨h, fun _ => rfl⟩⟩)
 
 theorem cspaceDeleteSlotCore_preserves_bookkeepingAgrees {addr : CSpaceAddr}
     {st st' : SystemState} (hInv : st.objects.invExt) (hB : st.bookkeepingAgrees)
@@ -112,7 +112,7 @@ theorem cspaceDeleteSlot_preserves_bookkeepingAgrees {addr : CSpaceAddr}
   exact ⟨(spliceDeletedCdtNode_reach stC addr).invExt hIC,
     (spliceDeletedCdtNode_reach stC addr).bookkeepingAgrees hIC
       ((cspaceDeleteSlotCore_preserves_bookkeepingAgrees hInv hB hC).of_objects_ghosts rfl
-        ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl⟩)⟩
+        ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl, fun h => ⟨h, fun _ => rfl⟩⟩)⟩
 
 theorem cspaceCopy_preserves_bookkeepingAgrees {src dst : CSpaceAddr} {mask : AccessRightSet} {st st' : SystemState}
     (hInv : st.objects.invExt) (hB : st.bookkeepingAgrees)
@@ -229,11 +229,23 @@ theorem _root_.SeLe4n.Model.SystemState.bookkeepingAgrees.of_vspaceRootOnlyWrite
     · rw [e]
     · rw [hr, hr']; rfl, hG.objectsCapacity, hG.pools⟩
 
+/-- WS-SX SX53.2 part 8: **an ASID entry write moves no bookkeeping**: it
+rewrites at most one pool object, as a pool. -/
+theorem withAsidEntry_bookkeepingKept (st : SystemState) (a : SeLe4n.ASID) (w : Nat) :
+    SystemState.BookkeepingKept (st.withAsidEntry a w) st := by
+  have hE := SystemState.withAsidEntry_eq_objects st a w
+  refine ⟨by rw [hE], by rw [hE], by rw [hE], fun x => ?_,
+    by rw [SystemState.withAsidEntry_objects_capacity]; exact Nat.le_refl _, by rw [hE]⟩
+  rcases SystemState.withAsidEntry_objects st a w x with e | ⟨⟨p, hp⟩, ⟨p', hp'⟩⟩
+  · rw [e]
+  · rw [hp, hp']; rfl
+
 /-- A store over an object of the same kind moves no ghost. -/
 theorem storeObjectState_ghostsKept {id : SeLe4n.ObjId} {obj old : KernelObject}
-    {st : SystemState} (hOld : st.objects[id]? = some old) (hK : old.objectType = obj.objectType) :
+    {st : SystemState} (hOld : st.objects[id]? = some old) (hK : old.objectType = obj.objectType)
+    (hNP : obj.objectType ≠ .asidPool := by not_asid_pool) :
     SystemState.ghostsKept (storeObjectState id obj st) st :=
-  .storeObject_sameKind (storeObject_eq_storeObjectState id obj st) hOld hK
+  .storeObject_sameKind (storeObject_eq_storeObjectState id obj st) hOld hK hNP
 
 /-- One page's unmap writes the root the ASID resolves to, as a root. -/
 theorem unmapPageState_ghostsKept (ec : Concurrency.CoreId) (asid : SeLe4n.ASID)
@@ -252,9 +264,10 @@ theorem unmapPageState_ghostsKept (ec : Concurrency.CoreId) (asid : SeLe4n.ASID)
           st :=
         (storeObjectState_ghostsKept (old := .vspaceRoot root) (obj := .vspaceRoot root')
           (st := Architecture.recordPhysicalWrites st (Architecture.mappingStore? st root' vaddr).toList)
-          (by rw [Architecture.recordPhysicalWrites_objects]; exact hO) rfl).trans ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl⟩
+          (by rw [Architecture.recordPhysicalWrites_objects]; exact hO) rfl).trans ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl, fun h => ⟨h, fun _ => rfl⟩⟩
       dsimp only
-      split <;> exact ⟨hG.index, hG.indexSet, hG.types, hG.objectsCapacity, hG.pools, hG.asidPools⟩
+      split <;> exact ⟨hG.index, hG.indexSet, hG.types, hG.objectsCapacity, hG.pools, hG.asidPools,
+        hG.asidPoolObjects⟩
 
 theorem unmapLivePagesState_ghostsKept (ec : Concurrency.CoreId) :
     ∀ (ps : List MappedPage) (st : SystemState),
@@ -280,7 +293,7 @@ theorem detachPageTablesState_ghostsKept :
         ((storeObjectState_ghostsKept (old := .vspaceRoot root)
           (obj := .vspaceRoot (detachedRoot st o.2.root root o.2 o.1))
           (st := Architecture.recordPhysicalWrites st (Architecture.detachWrites st root o.2 o.1))
-          (by rw [Architecture.recordPhysicalWrites_objects]; exact hO) rfl).trans ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl⟩)
+          (by rw [Architecture.recordPhysicalWrites_objects]; exact hO) rfl).trans ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl, fun h => ⟨h, fun _ => rfl⟩⟩)
 
 /-- **The teardown keeps the agreement**: it writes roots as roots and no ghost. -/
 theorem finaliseDestroyedCapabilities_preserves_bookkeepingAgrees (ec : Concurrency.CoreId)
@@ -366,16 +379,43 @@ theorem retireUnrecord_preserves_bookkeepingAgrees (recorder : Nat) (x : SeLe4n.
 theorem retireCarvedObject_preserves_bookkeepingAgrees (st : SystemState) (id : SeLe4n.ObjId)
     (hInv : st.objects.invExt) (hSz : st.objects.size < st.objects.capacity)
     (hB : st.bookkeepingAgrees) : (retireCarvedObject st id).bookkeepingAgrees := by
-  unfold retireCarvedObject
-  split
-  · next hG =>
-    have hPres : st.objects[id]? ≠ none := by
+  by_cases hG : ((st.getFrame? id).isSome || (st.getUntyped? id).isSome ||
+      (st.getVSpaceRoot? id).isSome || (st.getPageTable? id).isSome) = true
+  · have hPres : st.objects[id]? ≠ none := by
       intro hN
       simp [SystemState.getFrame?, SystemState.getUntyped?, SystemState.getVSpaceRoot?,
         SystemState.getPageTable?, hN] at hG
-    exact (withObjectErased_preserves_bookkeepingAgrees st id hB hInv hSz hPres).of_kept
-      (.of_objects_eq rfl rfl rfl rfl rfl)
-  · exact hB
+    cases hR : st.getVSpaceRoot? id with
+    | none =>
+      rw [retireCarvedObject_of_nonRoot hG hR]
+      exact withObjectErased_preserves_bookkeepingAgrees st id hB hInv hSz hPres
+    | some root =>
+      -- WS-SX SX53.2 part 8: the released entry cleared in its pool, a pool
+      -- over a pool, then the root erased and its invalidation recorded.
+      rw [retireCarvedObject_of_root hR]
+      have hO := (SystemState.getVSpaceRoot?_eq_some_iff st id root).mp hR
+      have hB1 : (withAsidCleared st (releasedAsid st id root)).bookkeepingAgrees :=
+        hB.of_kept (withAsidEntry_bookkeepingKept st _ 0)
+      have hPres1 : (withAsidCleared st (releasedAsid st id root)).objects[id]? ≠ none := by
+        rcases SystemState.withAsidEntry_objects st (releasedAsid st id root) 0 id with
+          e | ⟨⟨p, hp⟩, -⟩
+        · show (SystemState.withAsidEntry st _ 0).objects[id]? ≠ none
+          rw [e, hO]; simp
+        · rw [hO] at hp; cases hp
+      have hB2 := withObjectErased_preserves_bookkeepingAgrees _ id hB1
+        (SystemState.withAsidEntry_objects_invExt _ 0 hInv)
+        (by show (SystemState.withAsidEntry st _ 0).objects.size <
+              (SystemState.withAsidEntry st _ 0).objects.capacity
+            rw [SystemState.withAsidEntry_objects_size, SystemState.withAsidEntry_objects_capacity]
+            exact hSz) hPres1
+      unfold withAsidReleased
+      split
+      · exact hB2
+      · exact hB2.of_objects_ghosts rfl
+          ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl, fun h => ⟨h, fun _ => rfl⟩⟩
+  · unfold retireCarvedObject
+    rw [if_neg hG]
+    exact hB
 
 theorem retireRecordedObject_preserves_bookkeepingAgrees (ec : Concurrency.CoreId)
     (recorder : Nat) (x : SeLe4n.ObjId) (st : SystemState) (hInv : st.objects.invExt)
@@ -389,7 +429,7 @@ theorem retireRecordedObject_preserves_bookkeepingAgrees (ec : Concurrency.CoreI
   split
   · obtain ⟨_, _, _, hR⟩ := asidReleaseRound_eq_with ec _ (retireCarvedObject _ x)
     rw [hR]
-    exact hB2.of_objects_ghosts rfl ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl⟩
+    exact hB2.of_objects_ghosts rfl ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl, fun h => ⟨h, fun _ => rfl⟩⟩
   · exact hB2
 
 theorem retireFinalObject_preserves_bookkeepingAgrees (ec : Concurrency.CoreId)
@@ -427,7 +467,8 @@ theorem cspaceDeleteSlotFinalising_preserves_bookkeepingAgrees (ec : Concurrency
       (slotRetireRecorder st addr.cnode addr.slot) st2 with ⟨-, hR⟩ | ⟨-, hR⟩
   · rw [hR]
     refine ⟨by rw [retireIrqNode_objects]; exact hI2,
-      hB2.of_objects_ghosts (retireIrqNode_objects _ _) ⟨?_, ?_, ?_, ?_, ?_, ?_⟩⟩
+      hB2.of_objects_ghosts (retireIrqNode_objects _ _) ⟨?_, ?_, ?_, ?_, ?_, ?_,
+        .of_objects_eq (retireIrqNode_objects _ _)⟩⟩
     · exact Architecture.setIrqLineSignal_objectIndex _ _ _
     · exact Architecture.setIrqLineSignal_objectIndexSet _ _ _
     · exact congrArg (·.objectTypes) (Architecture.setIrqLineSignal_lifecycle _ _ _)
@@ -479,7 +520,7 @@ theorem threadSlotCopied_preserves_bookkeepingAgrees {st : SystemState} {tid : S
     ((SystemState.getTcb?_eq_some_iff st tid t).mp hT)
   have hR := spliceDeletedCdtNode_reach (threadSlotCleared tid.toObjId slot st)
     { cnode := tid.toObjId, slot := slot }
-  have hBD := hR.bookkeepingAgrees hInvC (hBC.of_objects_ghosts rfl ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl⟩)
+  have hBD := hR.bookkeepingAgrees hInvC (hBC.of_objects_ghosts rfl ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl, fun h => ⟨h, fun _ => rfl⟩⟩)
   have hID := hR.invExt hInvC
   rcases threadSlotCopied_cases st tid slot srcCNode srcSlot rights data with ⟨-, e⟩ | ⟨cap, -, e⟩
   · rw [e]; exact hBD

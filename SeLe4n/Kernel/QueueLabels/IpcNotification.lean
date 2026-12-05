@@ -254,7 +254,11 @@ theorem notificationWaitOnCore {nid : SeLe4n.ObjId} {waiter : SeLe4n.ThreadId} {
                     hInv hS).trans ((EndpointQueueLabelsKept.storeObject_tcb F1.invExt hO1 hSt
                     (by tcb_endpoint_links_kept)).trans ((EndpointQueueLabelsKept.linkNtfnWaiter I2
                     hLink).trans (.of_frame F4)))), F4.invExt,
-                    .of_pools_eq (by rw [F4.asid, F3.asid, SeLe4n.Model.storeObject_asidPools hSt, F1.asid])⟩
+                    F1.bindingsSub.trans ((SystemState.asidBindingsSub.of_pools_eq
+                      (SeLe4n.Model.storeObject_asidPools hSt)
+                      (SeLe4n.Model.storeObject_asidPoolView hSt F1.invExt
+                        (SystemState.asidPoolAt?_of_kind hO1))).trans
+                      (F3.bindingsSub.trans F4.bindingsSub))⟩
                   · exact ((EndpointWaitersShrink.of_coreFrame F1).trans
                       (EndpointWaitersShrink.storeObject_tcb F1.invExt hO1 hSt
                         (TcbWaitsKept.of_noWait (by simp)))).trans

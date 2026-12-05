@@ -3087,14 +3087,15 @@ private def probeLabeling : LabelingContext :=
       -- WS-ZA ZA6.32: the high line's interrupt node carries the line's label,
       -- as seL4 labels an `irq_node` slot by its IRQ's label.
       else if oid = irqNodeId highIrq.toNat then highLabel
+      -- WS-SX SX53.2 part 8: the pool object of ASID slot 64 carries the high
+      -- label, so the slot does.
+      else if oid = SeLe4n.Testing.BootstrapBuilder.builderAsidPoolId 64 then highLabel
       else lowLabel
     threadLabelOf := fun tid =>
       if tid = highCurrent then highLabel
       else if tid = highQueued then highLabel
       else lowLabel
-    endpointLabelOf := fun oid => if oid = highEndpoint then highLabel else lowLabel
-    -- WS-SX SX53.2: ASID pool slot 64 carries the high label.
-    asidPoolLabelOf := fun k => if k = 64 then highLabel else lowLabel }
+    endpointLabelOf := fun oid => if oid = highEndpoint then highLabel else lowLabel }
 
 /-- `probeLabeling` **with a memory-ownership model configured**.
 
@@ -3771,39 +3772,48 @@ private def runCNodeRedactionChecks : IO Unit := do
     (decide (capTargetObservable probeLabeling lowObserver
         (.replyCap ⟨lowEndpoint.toNat⟩) = true ∧
       capTargetObservable probeLabeling lowObserver (.replyCap ⟨highEndpoint.toNat⟩) = false))
-  assertBool "capTargetObservable gates .asidPool by the pool slot's label"
+  assertBool "capTargetObservable shows a pool capability's slot to every observer (part 8)"
     (decide (capTargetObservable probeLabeling lowObserver (.asidPool 0) = true ∧
-      capTargetObservable probeLabeling lowObserver (.asidPool 64) = false ∧
-      capTargetObservable probeLabeling highObserver (.asidPool 64) = true))
-  -- WS-SX SX53.2: the ASID pool table's slots, taken at 0 and 64.  Each
-  -- view is read as its slots' entry lists (part 5: a visible pool's bindings).
-  let poolState : SystemState :=
-    { probeState with asidPools := SeLe4n.Model.AsidPoolTable.withPools [0, 64] }
-  let view : IfObserver → SystemState → Nat → Option (Option (List Nat)) :=
-    fun o s k => (projectAsidPools probeLabeling o s k).map (·.map (·.toList))
+      capTargetObservable probeLabeling lowObserver (.asidPool 64) = true))
+  -- WS-SX SX53.2: the ASID pool table's slots, taken at 0 and 64 by pool
+  -- objects (part 8), each slot labelled by its pool object.
+  let poolState : SystemState := SeLe4n.Testing.BootstrapBuilder.withAsidPoolSlots probeState [0, 64]
+  let view : IfObserver → SystemState → Nat → Option SeLe4n.ObjId :=
+    fun o s k => projectAsidPools probeLabeling o s k
   assertBool "projectAsidPools shows the low observer its own taken slot"
-    ((view lowObserver poolState 0).map Option.isSome == some true &&
-      view lowObserver poolState 1 == some none)
+    ((view lowObserver poolState 0).isSome && view lowObserver poolState 1 == none)
   assertBool "projectAsidPools hides the high slot from the low observer"
     (view lowObserver poolState 64 == none)
   assertBool "…and shows it to the high observer (the hiding is not vacuous)"
-    ((view highObserver poolState 64).map Option.isSome == some true)
-  assertBool "the low view does not change when the high slot 64 is freed"
+    ((view highObserver poolState 64).isSome)
+  assertBool "the low view does not change when the high slot 64 is free"
     (List.range asidPoolCount |>.all fun k =>
       view lowObserver poolState k ==
-        view lowObserver { probeState with asidPools := SeLe4n.Model.AsidPoolTable.withPools [0] } k)
-  -- Part 5: a binding in a pool is visible exactly where its pool is.
-  let highBound : SystemState :=
-    { poolState with asidPools :=
-        poolState.asidPools.bind (SeLe4n.ASID.ofNat (64 * asidPoolSize + 1)) lowEndpoint }
-  let lowBound : SystemState :=
-    { poolState with asidPools := poolState.asidPools.bind (SeLe4n.ASID.ofNat 1) lowEndpoint }
+        view lowObserver (SeLe4n.Testing.BootstrapBuilder.withAsidPoolSlots probeState [0]) k)
+  -- Part 5, part 8: a binding is written in its pool object, seen exactly
+  -- where the pool object is.
+  let bindIn (s : SystemState) (a : SeLe4n.ASID) : SystemState :=
+    match s.asidPools.poolAt? a.poolSlot with
+    | some oid =>
+      match s.asidPoolAt? oid with
+      | some p =>
+        match storeObject oid (.asidPool { p with entries := p.entries.write a (asidEntryWord lowEndpoint) }) s with
+        | .ok ((), s') => s'
+        | .error _ => s
+      | none => s
+    | none => s
+  let objView (o : IfObserver) (s : SystemState) (k : Nat) : Option KernelObject :=
+    (s.asidPools.poolAt? k).bind (projectObjects probeLabeling o s)
+  let highBound := bindIn poolState (SeLe4n.ASID.ofNat (64 * asidPoolSize + 1))
+  let lowBound := bindIn poolState (SeLe4n.ASID.ofNat 1)
   assertBool "a binding in the high pool leaves the low view unchanged"
-    (List.range asidPoolCount |>.all fun k => view lowObserver highBound k == view lowObserver poolState k)
+    (List.range asidPoolCount |>.all fun k =>
+      view lowObserver highBound k == view lowObserver poolState k &&
+        objView lowObserver highBound k == objView lowObserver poolState k)
   assertBool "…and changes the high view (the hiding is not vacuous)"
-    (view highObserver highBound 64 != view highObserver poolState 64)
+    (objView highObserver highBound 64 != objView highObserver poolState 64)
   assertBool "a binding in the low pool changes the low view"
-    (view lowObserver lowBound 0 != view lowObserver poolState 0)
+    (objView lowObserver lowBound 0 != objView lowObserver poolState 0)
   assertBool "capTargetObservable_monotone applies on all three arms"
     (have _a : capTargetObservable probeLabeling highObserver (.object lowEndpoint) = true :=
       capTargetObservable_monotone probeLabeling lowLabel_flowsTo_highLabel _ (by decide)

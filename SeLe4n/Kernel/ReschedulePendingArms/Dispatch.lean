@@ -476,38 +476,12 @@ theorem asidPoolAssignFromCap_stepCovers {e : CoreId} {st st' : SystemState}
     stepCovers e st st' ∧ st'.objects.invExt := by
   obtain ⟨_, _, _, _, _, hA⟩ := asidPoolAssignFromCap_ok h
   have hM : st'.machine = st.machine := by
-    obtain ⟨_, _, -, hS⟩ := Architecture.asidPoolAssign_ok hA
-    exact (storeObject_machine_eq _ _ _ _ hS :)
+    obtain ⟨_, a, -, hS⟩ := Architecture.asidPoolAssign_ok hA
+    rw [storeObject_machine_eq _ _ _ _ hS]
+    show (st.withAsidEntry a _).machine = st.machine
+    rw [SystemState.withAsidEntry_eq_objects]
   exact (asidPoolAssign_keyFrame _ _ _ _ hObjInv hA).stepCoversInv
     (hRes := by rw [hM]) (hBank := banksKeptOffCore_of_eq (by rw [hM]))
-
-/-- **WS-SX SX53.2 part 6: the MakePool** inserts a pool capability with its
-derivation edge, rewrites the untyped capability's free index and writes the
-ASID table, which keeps every scheduling key. -/
-theorem asidControlMakePool_keyFrame {parent : CSpaceAddr} {rootCap? : Option Capability}
-    {index : SeLe4n.CPtr} {depth : Nat} {st st' : SystemState} (hObjInv : st.objects.invExt)
-    (h : Architecture.asidControlMakePool parent rootCap? index depth st = .ok ((), st')) :
-    capabilityKeyFrame st st' ∧ st'.machine = st.machine := by
-  obtain ⟨-, -, -, dst, k, st1, -, -, -, -, -, -, -, -, -, -, -, hI, rfl⟩ :=
-    Architecture.asidControlMakePool_ok_decompose h
-  have k1 := cspaceInsertSlot_keyFrame _ st1 dst _ hObjInv hI
-  have k2 := k1.trans (cdtRecord_keyFrame st1 parent dst .retype k1.2.2)
-  have k3 := k2.trans (setCapFreeIndex_keyFrame _ parent asidPoolBytes k2.2.2)
-  refine ⟨k3.trans (capabilityKeyFrame_of_objects_scheduler_eq k3.2.2 rfl rfl), ?_⟩
-  show (setCapFreeIndex (st1.cdtAddChild parent dst .retype) parent asidPoolBytes).machine = _
-  rw [setCapFreeIndex_machine, SystemState.cdtAddChild_machine,
-    cspaceInsertSlot_preserves_machine _ _ _ _ hI]
-
-/-- **WS-SX SX53.2 part 6: the MakePool covers** (`asidControlMakePool_keyFrame`). -/
-theorem asidControlMakePoolFromCap_stepCovers {e : CoreId} {st st' : SystemState}
-    {tid : SeLe4n.ThreadId} {untyped? root? : Option SeLe4n.CPtr}
-    {args? : Except KernelError AsidControlMakePoolArgs}
-    (hObjInv : st.objects.invExt)
-    (h : asidControlMakePoolFromCap tid untyped? root? args? st = .ok ((), st')) :
-    stepCovers e st st' ∧ st'.objects.invExt := by
-  obtain ⟨_, _, _, _, _, -, -, -, -, hA⟩ := asidControlMakePoolFromCap_ok h
-  obtain ⟨hK, hM⟩ := asidControlMakePool_keyFrame hObjInv hA
-  exact hK.stepCoversInv (hRes := by rw [hM]) (hBank := banksKeptOffCore_of_eq (by rw [hM]))
 
 /-- The `Call`-gated reply write keeps the capability key frame: it is a
 return-frame write or the identity (`Architecture.writeCallReturnWord_of_frame`). -/
@@ -990,6 +964,38 @@ theorem untypedRetypeFromCap_stepCovers (e : CoreId) {tid : SeLe4n.ThreadId}
       (fun hP hF hC => (untypedRetypeObject_stepCovers e hP.1 hP.2.1 hP.2.2 hF hC).1)
       (fun {s} _ _ => { stepCovers_refl e s with }) hP0,
     (hChain.preserves hKeep (fun _ hP => hP) hP0).1⟩
+
+/-- **WS-SX SX53.2 part 6, part 8: the MakePool covers**: its carve of the pool
+object is a retype window's, each carve of which covers, as the `.untypedRetype`
+arm's do (`untypedRetypeFromCap_stepCovers`), and its table write keeps every
+scheduling key (`capabilityKeyFrame_of_objects_scheduler_eq`). -/
+theorem asidControlMakePoolFromCap_stepCovers (e : CoreId) {st st' : SystemState}
+    {tid : SeLe4n.ThreadId} {untyped? root? : Option SeLe4n.CPtr}
+    {args? : Except KernelError AsidControlMakePoolArgs}
+    (hInv : st.objects.invExt) (hBi : schedContextBindingBidirectional st)
+    (hPlaced : placedThreadsHaveTcbs st) (hReady : st.retypeReady)
+    (h : asidControlMakePoolFromCap tid untyped? root? args? st = .ok ((), st')) :
+    stepCovers e st st' ∧ st'.objects.invExt := by
+  obtain ⟨_, _, _, _, _, -, -, -, -, hA⟩ := asidControlMakePoolFromCap_ok h
+  obtain ⟨s, k, oid, hChain, rfl⟩ := Architecture.asidControlMakePool_chain hReady hA
+  have hKeep : ∀ {src dst : CSpaceAddr} {childId : SeLe4n.ObjId} {req : CarveRequest}
+      {s s1 : SystemState},
+      (s.objects.invExt ∧ boundSchedContextsPresent s ∧ placedThreadsHaveTcbs s) →
+      carveIdFresh s src childId →
+      untypedRetypeObject src childId dst req s = .ok ((), s1) →
+      (s1.objects.invExt ∧ boundSchedContextsPresent s1 ∧ placedThreadsHaveTcbs s1) :=
+    fun hP hF hC => ⟨untypedRetypeObject_preserves_objects_invExt hP.1 hF hC,
+      untypedRetypeObject_preserves_boundSchedContextsPresent hP.1 hP.2.1 hF hC,
+      untypedRetypeObject_preserves_placedThreadsHaveTcbs hP.1 hP.2.2 hF hC⟩
+  have hP0 : st.objects.invExt ∧ boundSchedContextsPresent st ∧ placedThreadsHaveTcbs st :=
+    ⟨hInv, hBi.boundSchedContextsPresent, hPlaced⟩
+  have hI := (hChain.preserves hKeep (fun _ hP => hP) hP0).1
+  exact stepCoversInv_trans
+    (hChain.rel (stepCovers_refl e) stepCovers_trans hKeep
+      (fun hP hF hC => (untypedRetypeObject_stepCovers e hP.1 hP.2.1 hP.2.2 hF hC).1)
+      (fun {s} _ _ => { stepCovers_refl e s with }) hP0)
+    ((capabilityKeyFrame_of_objects_scheduler_eq (st' := Architecture.withAsidPoolMade s k oid)
+      hI rfl rfl).stepCoversInv (hRes := rfl) (hBank := banksKeptOffCore_of_eq rfl))
 
 /-! ### The finalising destroyers -/
 
@@ -1608,7 +1614,7 @@ theorem dispatchCapabilityOnly_stepCovers {decoded : SyscallDecodeResult} {cap :
     | exact (vspaceMapOrRemapFromFrameCap_keyFrame _ _ _ _ _ hInv h).stepCoversInv
     | exact (vspaceUnmapFrameCap_keyFrame _ _ _ _ hInv h).stepCoversInv
     | exact asidPoolAssignFromCap_stepCovers hInv h
-    | exact asidControlMakePoolFromCap_stepCovers hInv h
+    | exact asidControlMakePoolFromCap_stepCovers ec hInv hBi hPlaced hReady h
     | exact (capabilityKeyFrame_of_objects_scheduler_eq hInv
         (Architecture.vspaceUnifyInstructionPage_frame h).1
         (Architecture.vspaceUnifyInstructionPage_frame h).2.2.1).stepCoversInv

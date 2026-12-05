@@ -73,7 +73,7 @@ theorem ipcBufferReadsAgree_storePopHead (st : SystemState) (endpointId : SeLe4n
 theorem ipcBufferReadsAgree_of_onlyObjectsScheduler {X X' : SystemState}
     (hO : SystemState.objectsAgreeOffRunLinks X' X)
     (hS : SystemState.onlyObjectsSchedulerDiffer X' X) : ipcBufferReadsAgree X' X :=
-  ipcBufferReadsAgree_of_offRunLinks hO (by rw [hS])
+  ipcBufferReadsAgree_of_offRunLinks hO (by rw [hS.eq])
 
 /-- A dequeue keeps every read: it writes run-queue links and the scheduler. -/
 theorem ipcBufferReadsAgree_removeRunnableOnCore (st : SystemState) (t : SeLe4n.ThreadId)
@@ -105,7 +105,7 @@ theorem ipcBufferReadsAgree_runRequeueOnCore (st : SystemState) (c : Concurrency
     ipcBufferReadsAgree (st.runRequeueOnCore c t p) st := by
   have hR := SystemState.runRemoveOnCore_onlyObjectsSchedulerDiffer st c t
   have a1 := ipcBufferReadsAgree_of_offRunLinks
-    (SystemState.runRemoveOnCore_objectsAgreeOffRunLinks st c t) (by rw [hR])
+    (SystemState.runRemoveOnCore_objectsAgreeOffRunLinks st c t) (by rw [hR.eq])
   have a2 := ipcBufferReadsAgree_of_offRunLinks
     (SystemState.runEnqueueAdmitted_objectsAgreeOffRunLinks (st.runRemoveOnCore c t) c t p)
     (SystemState.runEnqueueAdmitted_machine _ c t p)

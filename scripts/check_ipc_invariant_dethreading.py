@@ -304,6 +304,13 @@ MACHINERY_PINS = {
     # `Model/MappingRecords.lean` (pinned below), beside the
     # `SystemState.asidBindingsSub` relation it discharges.
     ("SeLe4n/Kernel/QueueLabels/Stage.lean", "macro"): 2,
+    # WS-SX SX53.2 part 8: one more `asid_view_kept` rule, for the thread
+    # writes `updateTcb` and `mapTcbInPlace`, which write no pool object.
+    ("SeLe4n/Kernel/QueueLabels/Stage.lean", "macro_rules"): 1,
+    # WS-SX SX53.2 part 8: the `ghosts_kept_given_pools` tactic, which
+    # discharges `ghostsKept` from a pool-keeping premise; a tactic macro
+    # mints no declaration.
+    ("SeLe4n/Kernel/MappingRecordStage/Basic.lean", "macro"): 1,
     # WS-SX SX53.2 part 7: the `asid_bindings_kept` tactic, which discharges
     # "this step binds no new ASID" (`SystemState.asidBindingsSub`) from the
     # step's keeping the pool table; a tactic macro mints no declaration.
@@ -312,12 +319,18 @@ MACHINERY_PINS = {
     # bookkeeping ghost" (`SystemState.ghostsKept`), and (WS-UC UC3) the
     # `capacity_kept` tactic it calls, which discharges "this step shrinks no
     # table"; a tactic macro mints no declaration.
-    ("SeLe4n/Model/State.lean", "macro"): 2,
+    # WS-SX SX53.2 part 8: and the `ghost_field_kept` tactic `ghosts_kept`
+    # calls per field, and the `not_asid_pool` tactic, which discharges "this
+    # store writes no pool object".
+    ("SeLe4n/Model/State.lean", "macro"): 4,
     # WS-SX SX53.2 part 4: the `asid_pools_kept` tactic (one `syntax`, four
     # `macro_rules` alternatives), which discharges "this step keeps the ASID
     # pool table"; a tactic macro mints no declaration.
-    ("SeLe4n/Model/State.lean", "syntax"): 1,
-    ("SeLe4n/Model/State.lean", "macro_rules"): 4,
+    # WS-SX SX53.2 part 8: and the `asid_view_kept` tactic (one `syntax`,
+    # four `macro_rules` alternatives), which discharges "this step keeps the
+    # ASID pool view".
+    ("SeLe4n/Model/State.lean", "syntax"): 2,
+    ("SeLe4n/Model/State.lean", "macro_rules"): 8,
     # WS-ZA ZA4.5: the `run_queue_stage` tactic and its step rules -- each
     # `macro_rules` adds one tactic-category alternative (a step's stage) and
     # `macro` declares the driver tactics; none mints a declaration.

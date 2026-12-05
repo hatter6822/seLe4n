@@ -369,10 +369,31 @@ witness provides the `invExt` precondition for each field's RHTable. -/
 theorem freeze_irqSignalLines (ist : IntermediateState) :
     (freeze ist).irqSignalLines = ist.state.irqSignalLines := rfl
 
+/-- WS-SX SX53.2 part 8: every pool object is preserved by freeze. -/
+theorem asidPoolAt?_freeze (ist : IntermediateState) (oid : SeLe4n.ObjId) :
+    ist.state.asidPoolAt? oid = (freeze ist).asidPoolAt? oid := by
+  unfold SystemState.asidPoolAt? FrozenSystemState.asidPoolAt?
+  rw [← lookup_freeze_objects, RHTable_getElem?_eq_get?]
+  cases ist.state.objects.get? oid with
+  | none => rfl
+  | some o => cases o <;> rfl
+
 /-- Q6-A: ASID lookup preserved by freeze (WS-SX SX53.2 part 4: the pool table
-is copied, so the two lookups are one). -/
+is copied; part 8: and so is every pool object, so the two lookups are one). -/
 theorem lookup_freeze_asidPools (ist : IntermediateState) (k : SeLe4n.ASID) :
-    ist.state.asidLookup k = (freeze ist).asidLookup k := rfl
+    ist.state.asidLookup k = (freeze ist).asidLookup k := by
+  unfold SystemState.asidLookup FrozenSystemState.asidLookup SystemState.asidPoolView
+  have hT : (freeze ist).asidPools = ist.state.asidPools := rfl
+  rw [hT]
+  split
+  · rfl
+  · cases ist.state.asidPools.poolAt? k.poolSlot with
+    | none => rfl
+    | some oid =>
+      simp only [← asidPoolAt?_freeze]
+      cases ist.state.asidPoolAt? oid with
+      | none => rfl
+      | some p => by_cases h : p.slot = k.poolSlot <;> simp [h]
 
 /-- Q6-A: interfaceRegistry lookup preserved by freeze. -/
 theorem lookup_freeze_interfaceRegistry (ist : IntermediateState) (k : SeLe4n.InterfaceId) :

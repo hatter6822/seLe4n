@@ -250,8 +250,8 @@ theorem storeAndQueueWrite.runEnqueueOnCore (st : SystemState) (c : CoreId)
     storeAndQueueWrite st (st.runEnqueueOnCore c t p) := by
   have hD := SystemState.runEnqueueOnCore_onlyObjectsSchedulerDiffer st c t p
   have hS := SystemState.runEnqueueOnCore_scheduler st c t p
-  refine ⟨by rw [hD], by rw [hD], by rw [hD], ?_, ?_, ?_, ?_, ?_, fun _ => by rw [hD], by rw [hD],
-    by rw [hD]⟩
+  refine ⟨by rw [hD.eq], by rw [hD.eq], by rw [hD.eq], ?_, ?_, ?_, ?_, ?_, fun _ => by rw [hD.eq], by rw [hD.eq],
+    by rw [hD.eq]⟩
   all_goals first
     | (intro c'; rw [hS]; split <;> rfl)
     | (rw [hS]; split <;> rfl)

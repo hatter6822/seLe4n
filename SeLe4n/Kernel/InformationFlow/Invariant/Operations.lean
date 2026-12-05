@@ -639,7 +639,7 @@ private theorem restoreIncomingContext_preserves_projection
       | cnode _ => simp_all
       | vspaceRoot _ => simp_all
       | untyped _ => simp_all
-      | schedContext _ | reply _ | frame _ | pageTable _ => simp_all
+      | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ => simp_all
 
 /-- WS-H12c: projectObjects depends only on the objects field. -/
 theorem projectObjects_ext_objects
@@ -1399,7 +1399,7 @@ theorem endpointQueuePopHead_preserves_projection
   cases hObj : st.objects[endpointId]? with
   | none => simp [hObj] at hStep
   | some obj => cases obj with
-    | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ => simp [hObj] at hStep
+    | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ => simp [hObj] at hStep
     | endpoint ep =>
       simp only [hObj] at hStep; revert hStep
       cases hHead : (if isReceiveQ then ep.receiveQ else ep.sendQ).head with
@@ -1474,7 +1474,7 @@ theorem endpointQueueEnqueue_preserves_projection
   cases hObj : st.objects[endpointId]? with
   | none => simp [hObj] at hStep
   | some obj => cases obj with
-    | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ => simp [hObj] at hStep
+    | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ => simp [hObj] at hStep
     | endpoint ep =>
       simp only [hObj] at hStep
       cases hLookup : lookupTcb st tid with
@@ -1567,7 +1567,7 @@ theorem endpointSendDual_preserves_projection
   cases hObj : st.objects[endpointId]? with
   | none => simp [hObj] at hStep
   | some obj => cases obj with
-    | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ => simp [hObj] at hStep
+    | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ => simp [hObj] at hStep
     | endpoint ep =>
       simp only [hObj] at hStep
       cases hRecvHead : ep.receiveQ.head with
@@ -1921,7 +1921,7 @@ theorem endpointQueuePopHead_preserves_objectIndexSetComplete_and_invExt
   cases hObj : st.objects[endpointId]? with
   | none => simp [hObj] at hStep
   | some obj => cases obj with
-    | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ =>
+    | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ =>
         simp [hObj] at hStep
     | endpoint ep =>
       simp only [hObj] at hStep
@@ -2078,7 +2078,7 @@ theorem endpointReceiveDual_preserves_projection
   cases hObj : st.objects[endpointId]? with
   | none => simp [hObj] at hStep
   | some obj => cases obj with
-    | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ => simp [hObj] at hStep
+    | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ => simp [hObj] at hStep
     | endpoint ep =>
       simp only [hObj] at hStep
       cases hSendHead : ep.sendQ.head with
@@ -2517,7 +2517,7 @@ theorem endpointCall_preserves_projection
   cases hObj : st.objects[endpointId]? with
   | none => simp [hObj] at hStep
   | some obj => cases obj with
-    | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ => simp [hObj] at hStep
+    | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _ | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ => simp [hObj] at hStep
     | endpoint ep =>
       simp only [hObj] at hStep
       cases hRecvHead : ep.receiveQ.head with
@@ -3671,7 +3671,7 @@ theorem queueNeighbourPatch_preserves_projection_high
           exact objects_insert_preserves_projection_high ctx observer
             { st with objects := objs } nid.toObjId (.tcb (upd t)) (hHigh nid hN) hInv
       | cnode _ | endpoint _ | notification _ | vspaceRoot _ | untyped _
-      | schedContext _ | reply _ | frame _ | pageTable _ => rfl
+      | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ => rfl
 
 /-- **WS-RR RR8.8 (`v0.35.193`)**: `endpointSpliceHigh` names the predecessor
 through `queuePPrev`; the single removal reads `queuePrev`.  Under RR8.3's
@@ -4233,7 +4233,7 @@ theorem runRequeueOnCore_preserves_projection
   have hObj := projectObjects_of_objectsAgreeOffRunLinks ctx observer
     (SystemState.runRequeueOnCore_objectsAgreeOffRunLinks st c tid p)
   have hD := SystemState.runRequeueOnCore_onlyObjectsSchedulerDiffer st c tid p
-  unfold SystemState.onlyObjectsSchedulerDiffer at hD
+  replace hD := hD.eq
   rw [hD] at hObj ⊢
   simp only [projectState, projectCurrent, projectActiveDomain,
     projectDomainTimeRemaining, projectDomainScheduleIndex, projectMachineRegs,
@@ -4526,7 +4526,7 @@ theorem migrateRunQueueOnAffinityChange_preserves_projection
         have hObj := projectObjects_of_objectsAgreeOffRunLinks ctx observer hA
         have hD := ((SystemState.runEnqueueAdmitted_onlyObjectsSchedulerDiffer _ toCore tid
           tcb.boostedPriority).trans (SystemState.runRemoveOnCore_onlyObjectsSchedulerDiffer st fromCore tid))
-        unfold SystemState.onlyObjectsSchedulerDiffer at hD
+        replace hD := hD.eq
         dsimp only
         rw [hD] at hObj ⊢
         simp only [projectState, projectCurrent, projectActiveDomain,
@@ -4625,7 +4625,7 @@ theorem requeueVacatedOnNewHome_preserves_projection
       have hObj := projectObjects_of_objectsAgreeOffRunLinks ctx observer hA
       have hD := SystemState.runEnqueueAdmitted_onlyObjectsSchedulerDiffer st newCore tid
         tcb.boostedPriority
-      unfold SystemState.onlyObjectsSchedulerDiffer at hD
+      replace hD := hD.eq
       dsimp only
       rw [hD] at hObj ⊢
       simp only [projectState, projectCurrent, projectActiveDomain,
@@ -5334,17 +5334,19 @@ theorem threadSlotCopied_preserves_projection (ctx : LabelingContext) (observer 
       objects_insert_preserves_projection_high ctx observer _ _ _ hHigh hI]
     exact hD
 
-/-- WS-SX SX53.2 part 5: **the pool of the root a retire erases is hidden**:
-if `x` holds a VSpace root its ASID binds, the observer does not see that ASID's
-pool.  The retire unbinds only such an ASID (`releasedAsid`): a stale root, one
-whose ASID a pool delete unbound, releases nothing.
-`retiredRootPoolHidden_of_bindings` derives it from the root's being hidden
-and the bindings' labels (`asidBindingsLabelled`). -/
+/-- WS-SX SX53.2 part 5, part 8: **the pool of the root a retire erases is
+hidden**: if `x` holds a VSpace root its ASID binds, the observer does not see
+that ASID's pool (`asidPoolObservable`: the slot's pool object, whose label is
+the slot's, is hidden).  The retire unbinds only such an ASID (`releasedAsid`),
+clearing its entry in that pool object: a stale root, one whose ASID a pool
+delete unbound, releases nothing.  `retiredRootPoolHidden_of_bindings` derives
+it from the root's being hidden and the bindings' labels
+(`asidBindingsLabelled`). -/
 def retiredRootPoolHidden (ctx : LabelingContext) (observer : IfObserver) (st : SystemState)
     (x : SeLe4n.ObjId) : Prop :=
   ∀ root : VSpaceRoot, st.objects[x]? = some (.vspaceRoot root) →
     st.asidLookup root.asid = some x →
-    securityFlowsTo (ctx.asidPoolLabelOf root.asid.poolSlot) observer.clearance = false
+    asidPoolObservable ctx observer st root.asid.poolSlot = false
 
 /-- **A hidden root's pool is hidden**: a binding's pool is labelled as its
 root. -/
@@ -5353,8 +5355,15 @@ theorem retiredRootPoolHidden_of_bindings {ctx : LabelingContext} {observer : If
     (hx : objectObservable ctx observer x = false) :
     retiredRootPoolHidden ctx observer st x := by
   intro root _ hB
-  rw [hL _ _ hB]
-  exact hx
+  cases hO : asidPoolObservable ctx observer st root.asid.poolSlot with
+  | false => rfl
+  | true =>
+    obtain ⟨l, hl, hf⟩ := (asidPoolObservable_eq_true ctx observer st _).mp hO
+    rw [hL _ _ hB] at hl
+    cases hl
+    unfold objectObservable at hx
+    rw [hx] at hf
+    cases hf
 
 /-- **A step that keeps the object at `x` and binds nothing new keeps the
 hypothesis.** -/
@@ -5363,7 +5372,8 @@ theorem retiredRootPoolHidden.of_root_back {ctx : LabelingContext} {observer : I
     (hB : ∀ r, st'.objects[x]? = some (.vspaceRoot r) → st.objects[x]? = some (.vspaceRoot r))
     (hA : SystemState.asidBindingsSub st st' := by asid_bindings_kept) :
     retiredRootPoolHidden ctx observer st' x :=
-  fun root hR hL => h root (hB root hR) (hA _ _ hL)
+  fun root hR hL => (asidPoolObservable_of_poolAt ctx observer (hA _ _ hL).2).trans
+    (h root (hB root hR) (hA _ _ hL).1)
 
 /-- **A final-delete retire is invisible to an observer it hides the target,
 every untyped recording it and every child it records from**:
@@ -5387,29 +5397,18 @@ theorem retireFinalObject_preserves_projection (ctx : LabelingContext) (observer
   obtain ⟨-, hS, hM⟩ := retireFinalObject_fields ec target recorder st
   obtain ⟨hIrq, hIdx⟩ := retireFinalObject_tables ec target recorder st hObjInv _ hx hK
   have hO := retireFinalObject_objects_of_excluded ec target recorder st hObjInv _ hx hU hK
+    (fun ht root k hR hB hk => by
+      have h := hAsid ht root hR hB
+      unfold asidPoolObservable at h
+      rwa [hk] at h)
   have hF : projectFreeIds ctx observer (retireFinalObject ec target recorder st) =
       projectFreeIds ctx observer st :=
     (projectFreeIds_eq_of_idPools_eq ctx observer rfl).trans
       (retireFinalObject_idPools_of_return ec target recorder st (freeIdsKept ctx observer st)
         ⟨hLabelled, rfl⟩ (fun ht _ h => freeIdsKept_returnObjId (hx ht) h)).2
   have hA : projectAsidPools ctx observer (retireFinalObject ec target recorder st) =
-      projectAsidPools ctx observer st := by
-    by_cases ht : target = 0
-    · subst ht; rw [retireFinalObject_zero]
-    rcases retireFinalObject_asidPools_cases ec target recorder st hObjInv with e | ⟨root, hR, e⟩
-    · exact projectAsidPools_eq_of_asidPools_eq ctx observer e
-    · rcases releasedAsid_cases st (SeLe4n.ObjId.ofNat (target - 1)) root with hRel | hRel <;>
-        rw [hRel] at e
-      · by_cases hV : root.asid = SeLe4n.ASID.invalid
-        · refine projectAsidPools_eq_of_asidPools_eq ctx observer ?_
-          rw [e, hV]; unfold AsidPoolTable.unbind AsidPoolTable.writeEntry; simp
-        · have hRel' : releasedAsid st (SeLe4n.ObjId.ofNat (target - 1)) root ≠
-              SeLe4n.ASID.invalid := by rw [hRel]; exact hV
-          have hB := asidLookup_of_releasedAsid hRel'
-          rw [hRel] at hB
-          exact projectAsidPools_writeEntry_hidden ctx observer (hAsid ht root hR hB) e
-      · refine projectAsidPools_eq_of_asidPools_eq ctx observer ?_
-        rw [e]; unfold AsidPoolTable.unbind AsidPoolTable.writeEntry; simp
+      projectAsidPools ctx observer st :=
+    projectAsidPools_eq_of_asidPools_eq ctx observer (retireFinalObject_asidPools ec target recorder st)
   generalize retireFinalObject ec target recorder st = s at hS hM hIrq hIdx hO hF hA
   have hPO : projectObjects ctx observer s = projectObjects ctx observer st := by
     funext o
@@ -5523,7 +5522,7 @@ theorem threadSlotSet_preserves_projection (ctx : LabelingContext) (observer : I
       obtain ⟨c, hc, hn, -⟩ := slotRetireTarget_names h0
       exact (hRoot c _ hc hn).of_root_back
         (fun r hr => threadSlotCopied_vspaceRoot_back hObjInv hT slot srcCNode srcSlot rights data hr)
-        (.of_pools_eq (threadSlotCopied_asidPools st tid slot srcCNode srcSlot rights data)))]
+        (threadSlotCopied_asidBindingsSub hObjInv hT slot srcCNode srcSlot rights data))]
   exact threadSlotCopied_preserves_projection ctx observer hHigh hObjInv hT _ _ _ _ _
 
 /-- **WS-SX SX6.6: a hidden thread's buffer change is invisible when what it
@@ -5643,8 +5642,9 @@ theorem threadSlotSet_keepsRootPoolHidden (ctx : LabelingContext) (observer : If
     if_neg (fun h => absurd h.2 hne)] at hc'
   exact (hB c o hc' hn).of_root_back
     (fun r hr => threadSlotSet_vspaceRoot_back ec hObjInv hT slot srcCNode srcSlot rights data hr)
-    (.trans (.of_pools_eq (threadSlotCopied_asidPools st tid slot srcCNode srcSlot rights data))
-      (fun a r hL => retireFinalObject_asidLookup_sub ec _ _ _ a r hL))
+    (.trans (threadSlotCopied_asidBindingsSub hObjInv hT slot srcCNode srcSlot rights data)
+      (.of_poolsBindWithin (retireFinalObject_asidPools ec _ _ _)
+        (retireFinalObject_frame ec _ _ _ hI1).2.2.2.2.poolsBindWithin))
 
 /-- **Setting a hidden thread's space is invisible when what it retires is
 hidden**: each of its three slot sets is (`threadSlotSet_preserves_projection`),

@@ -1451,7 +1451,7 @@ theorem donateSchedContext_kindPreservingWrite
     storeObject_kindPreservingWrite hInv3 hS4 (lookupTcb_some_objects s3 serverTid serverTcb hL2)
       rfl (by simp [KernelObject.objectType])
   have hLast : kindPreservingWrite s4 st' :=
-    kindPreservingWrite.of_objects_eq (by rw [hEq]) (by rw [hEq]; exact ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl⟩)
+    kindPreservingWrite.of_objects_eq (by rw [hEq]) (by rw [hEq]; exact ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl, fun h => ⟨h, fun _ => rfl⟩⟩)
   exact ((((hW1.trans hW2).trans hW3).trans hW4).trans hLast)
 
 /-- WS-ZA ZA6.3: the donation push holds the release queues — its context
@@ -1747,8 +1747,9 @@ theorem applyCallDonationOnCore_kindPreservingWrite
   have hW1 := applyCallDonation_kindPreservingWrite st st1 callerVtid receiverVtid hObjInv hDon
   rcases harm with ⟨_, hEq⟩ | ⟨scId, _, hEq⟩ <;> subst hEq
   · exact hW1
-  · exact hW1.trans (SystemState.objectsAgreeOffSchedulerLinks.of_releaseLinks
+  · exact hW1.trans ((SystemState.objectsAgreeOffSchedulerLinks.of_releaseLinks
       (migrateSchedContextReplenishment_agree _ _ _ _)).kindPreserving
+      (migrateSchedContextReplenishment_releaseOnlyWrite _ _ _ _).ghostsKept)
 
 /-- **WS-RR RR8.16** (`v0.35.200`): ...and neither CDT table. -/
 theorem applyCallDonationOnCore_cdt_eq

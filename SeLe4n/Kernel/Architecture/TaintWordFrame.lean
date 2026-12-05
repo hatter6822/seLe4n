@@ -600,6 +600,13 @@ theorem registryInvariant_of_objectsAgreeOffTaint
   obtain ⟨ep, hT, hP⟩ := h.1 sid reg (by rw [← e]; exact hR)
   exact ⟨ep, hT, (objectsAgreeOffTaint.present_iff hA ep).mpr hP⟩
 
+/-- WS-SX SX53.2 part 8: a word write keeps every ASID binding: a pool holds no
+taint word, so every pool object reads as before. -/
+theorem asidPoolView_of_objectsAgreeOffTaint
+    (hA : st.objectsAgreeOffTaint { st with objects := O }) :
+    SystemState.asidPoolView { st with objects := O } = st.asidPoolView :=
+  SystemState.asidPoolView_congr rfl (objectsAgreeOffTaint.asidPoolAt? hA)
+
 theorem vspaceInvariantBundle_of_objectsAgreeOffTaint
     (hA : st.objectsAgreeOffTaint { st with objects := O }) (h : vspaceInvariantBundle st) :
     vspaceInvariantBundle { st with objects := O } := by
@@ -615,7 +622,8 @@ theorem vspaceInvariantBundle_of_objectsAgreeOffTaint
     Architecture.vspaceCrossAsidIsolation_holds _,
     fun o r v p q a => h7 o r v p q ((hV _ _).mp a),
     fun o r a => h8 o r ((hV _ _).mp a)⟩
-  obtain ⟨r, hr, ha⟩ := h3.1 asid oid hT
+  obtain ⟨r, hr, ha⟩ := h3.1 asid oid
+    (by rw [SystemState.asidLookup_congr (asidPoolView_of_objectsAgreeOffTaint hA)] at hT; exact hT)
   exact ⟨r, (hV _ _).mpr hr, ha⟩
 
 /-! ### The notification wait queues -/
@@ -673,7 +681,8 @@ theorem resolveAsidRoot_of_objectsAgreeOffTaint
     (hA : st.objectsAgreeOffTaint { st with objects := O }) (asid : SeLe4n.ASID) :
     resolveAsidRoot { st with objects := O } asid = resolveAsidRoot st asid := by
   unfold resolveAsidRoot
-  simp only [objectsAgreeOffTaint.getVSpaceRoot?_eq hA, SystemState.asidLookup]
+  simp only [objectsAgreeOffTaint.getVSpaceRoot?_eq hA,
+    SystemState.asidLookup_congr (asidPoolView_of_objectsAgreeOffTaint hA)]
 
 theorem tlbConsistent_of_objectsAgreeOffTaint
     (hA : st.objectsAgreeOffTaint { st with objects := O }) (h : tlbConsistent st st.tlb) :
@@ -766,7 +775,8 @@ theorem liveMappingsRecorded_of_objectsAgreeOffTaint
     (hA : st.objectsAgreeOffTaint { st with objects := O }) (h : st.liveMappingsRecorded) :
     SystemState.liveMappingsRecorded { st with objects := O } :=
   SystemState.liveMappingsRecorded.of_mappingFactsKept
-    (SystemState.mappingFactsKept.of_objectsAgreeOffTaint hA) (.of_pools_eq rfl) h
+    (SystemState.mappingFactsKept.of_objectsAgreeOffTaint hA)
+    (.of_pools_eq rfl (asidPoolView_of_objectsAgreeOffTaint hA)) h
 
 /-- WS-ZA ZA6.6: a word write keeps every yield-link code — neither a thread's
 `yieldToCode` nor a context's `yieldFromCode` is a taint word — so the two link

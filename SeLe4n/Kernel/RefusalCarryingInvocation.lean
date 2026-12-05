@@ -1207,12 +1207,12 @@ refusal is read where it is, never rebuilt. -/
           (fun e => .error (e, st)))
         (fun _ rootId =>
           RefusalCarrying.ofCheckedThen
-            (asidPoolAssignLabelAdmits ctx slot rootId &&
+            (asidPoolAssignLabelAdmits ctx st slot rootId &&
               Architecture.asidPoolAssignAdmitted slot rootId st)
             (fun st => Architecture.asidPoolAssignPerform slot rootId st)
             (fun st => Architecture.asidPoolAssignChecks slot rootId st)
             (fun p =>
-              if asidPoolAssignLabelAdmits ctx slot rootId then
+              if asidPoolAssignLabelAdmits ctx st slot rootId then
                 storeObject rootId (.vspaceRoot { p.1 with asid := p.2 })
                   (Architecture.withAsidBound st p.2 rootId)
               else .error .flowDenied) st)
@@ -2109,7 +2109,7 @@ theorem dispatchInvocationByR_eq (ctx : LabelingContext) (sid : SyscallId)
         obtain ⟨_, rootId⟩ := pr
         dsimp only
         unfold RefusalCarrying.ofCheckedThen
-        by_cases hAd : (asidPoolAssignLabelAdmits ctx slot rootId &&
+        by_cases hAd : (asidPoolAssignLabelAdmits ctx st slot rootId &&
             Architecture.asidPoolAssignAdmitted slot rootId st) = true
         · rw [if_pos hAd]
           simp only [Bool.and_eq_true] at hAd
@@ -2125,7 +2125,7 @@ theorem dispatchInvocationByR_eq (ctx : LabelingContext) (sid : SyscallId)
         | ok p =>
           obtain ⟨root, a⟩ := p
           dsimp only
-          cases hL : asidPoolAssignLabelAdmits ctx slot rootId with
+          cases hL : asidPoolAssignLabelAdmits ctx st slot rootId with
           | false =>
             simp [RefusalCarrying.ofKernel, dispatchInvocationBy, asidPoolAssignLabelGate, hX,
               hRs, hC, hL]
