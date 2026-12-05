@@ -10676,21 +10676,9 @@ theorem removeRunnable_onlyObjectsSchedulerDiffer (st : SystemState) (tid : SeLe
     (removeRunnable st tid).objects.capacity = st.objects.capacity :=
   SystemState.runDescheduleOnCore_objects_capacity st bootCoreId tid
 
-@[simp] theorem removeRunnable_lifecycle (st : SystemState) (tid : SeLe4n.ThreadId) :
-    (removeRunnable st tid).lifecycle = st.lifecycle :=
-  (congrArg SystemState.lifecycle (removeRunnable_onlyObjectsSchedulerDiffer st tid).eq :)
-@[simp] theorem removeRunnable_objectIndex (st : SystemState) (tid : SeLe4n.ThreadId) :
-    (removeRunnable st tid).objectIndex = st.objectIndex :=
-  (congrArg SystemState.objectIndex (removeRunnable_onlyObjectsSchedulerDiffer st tid).eq :)
-@[simp] theorem removeRunnable_objectIndexSet (st : SystemState) (tid : SeLe4n.ThreadId) :
-    (removeRunnable st tid).objectIndexSet = st.objectIndexSet :=
-  (congrArg SystemState.objectIndexSet (removeRunnable_onlyObjectsSchedulerDiffer st tid).eq :)
 @[simp] theorem removeRunnable_idPools (st : SystemState) (tid : SeLe4n.ThreadId) :
     (removeRunnable st tid).idPools = st.idPools :=
   (congrArg SystemState.idPools (removeRunnable_onlyObjectsSchedulerDiffer st tid).eq :)
-@[simp] theorem removeRunnable_asidPools (st : SystemState) (tid : SeLe4n.ThreadId) :
-    (removeRunnable st tid).asidPools = st.asidPools :=
-  (congrArg SystemState.asidPools (removeRunnable_onlyObjectsSchedulerDiffer st tid).eq :)
 /-- WS-ZA ZA4.5: `removeRunnable` changes no object off the run-queue links
 (was `removeRunnable_preserves_objects` while the links lived in the
 scheduler). -/
@@ -10744,18 +10732,9 @@ theorem ensureRunnable_onlyObjectsSchedulerDiffer (st : SystemState) (tid : SeLe
       · rfl
     · rfl
 
-@[simp] theorem ensureRunnable_lifecycle (st : SystemState) (tid : SeLe4n.ThreadId) :
-    (ensureRunnable st tid).lifecycle = st.lifecycle :=
-  (congrArg SystemState.lifecycle (ensureRunnable_onlyObjectsSchedulerDiffer st tid).eq :)
 @[simp] theorem ensureRunnable_objectIndex (st : SystemState) (tid : SeLe4n.ThreadId) :
     (ensureRunnable st tid).objectIndex = st.objectIndex :=
   (congrArg SystemState.objectIndex (ensureRunnable_onlyObjectsSchedulerDiffer st tid).eq :)
-@[simp] theorem ensureRunnable_idPools (st : SystemState) (tid : SeLe4n.ThreadId) :
-    (ensureRunnable st tid).idPools = st.idPools :=
-  (congrArg SystemState.idPools (ensureRunnable_onlyObjectsSchedulerDiffer st tid).eq :)
-@[simp] theorem ensureRunnable_asidPools (st : SystemState) (tid : SeLe4n.ThreadId) :
-    (ensureRunnable st tid).asidPools = st.asidPools :=
-  (congrArg SystemState.asidPools (ensureRunnable_onlyObjectsSchedulerDiffer st tid).eq :)
 /-- WS-ZA ZA4.5: `ensureRunnable` changes no object off the run-queue links
 (was `ensureRunnable_preserves_objects` while the links lived in the scheduler). -/
 theorem ensureRunnable_objectsAgreeOffRunLinks (st : SystemState) (tid : SeLe4n.ThreadId) :

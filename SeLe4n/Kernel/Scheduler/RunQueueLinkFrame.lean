@@ -693,12 +693,6 @@ namespace onlyObjectsSchedulerDiffer
 
 theorem refl (st : SystemState) : onlyObjectsSchedulerDiffer st st := ⟨rfl, .refl st⟩
 
-/-- A step that writes the scheduler alone, its objects kept. -/
-theorem of_objects_eq {st st' : SystemState}
-    (h : st' = { st with objects := st'.objects, scheduler := st'.scheduler })
-    (hO : st'.objects = st.objects) : onlyObjectsSchedulerDiffer st' st :=
-  ⟨h, .of_objects_eq hO⟩
-
 theorem trans {a b c : SystemState} (h₂ : onlyObjectsSchedulerDiffer c b)
     (h₁ : onlyObjectsSchedulerDiffer b a) : onlyObjectsSchedulerDiffer c a :=
   ⟨calc c = { b with objects := c.objects, scheduler := c.scheduler } := h₂.eq
@@ -725,14 +719,6 @@ theorem updateTcb (st : SystemState) (tid : SeLe4n.ThreadId) (f : TCB → TCB) :
   unfold SystemState.updateTcb; split
   · exact .rewriteObject _ _ _ _
   · exact .refl _
-
-/-- A step whose record update writes the objects and the scheduler alone, and
-the objects only off the run-queue links. -/
-theorem of_runLinks {a b : SystemState}
-    (h : b = { a with objects := b.objects, scheduler := b.scheduler })
-    (hA : objectsAgreeOffRunLinks b a) (hI : a.objects.invExt → b.objects.invExt) :
-    onlyObjectsSchedulerDiffer b a :=
-  ⟨h, fun h' => ⟨hI h', hA.asidPoolAt?⟩⟩
 
 theorem updateTcbAtCode (st : SystemState) (k : Nat) (g : TCB → TCB) :
     onlyObjectsSchedulerDiffer (st.updateTcbAtCode k g) st := by

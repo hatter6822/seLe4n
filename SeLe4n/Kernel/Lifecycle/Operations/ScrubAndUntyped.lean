@@ -963,11 +963,6 @@ theorem CarveRequest.capability_eq (childId : SeLe4n.ObjId) (req : CarveRequest)
     req.capability childId = { target := req.target childId, rights := req.rights } := by
   cases req <;> rfl
 
-/-- Every request but a pool's hands back a capability to the carved object. -/
-theorem CarveRequest.target_eq_object (childId : SeLe4n.ObjId) {req : CarveRequest}
-    (h : ∀ k, req ≠ .asidPool k) : req.target childId = .object childId := by
-  cases req <;> first | rfl | exact absurd rfl (h _)
-
 /-- A request's capability names the carved object or a pool-table slot. -/
 theorem CarveRequest.target_cases (childId : SeLe4n.ObjId) (req : CarveRequest) :
     req.target childId = .object childId ∨ ∃ k, req.target childId = .asidPool k := by
