@@ -7,6 +7,7 @@
   under certain conditions. See: https://github.com/hatter6822/seLe4n/blob/main/LICENSE
 -/
 import SeLe4n.Kernel.Architecture.TableReferences
+import SeLe4n.Kernel.Architecture.VSpace
 
 /-!
 # Every mapping has its tables
@@ -228,5 +229,137 @@ theorem pageTableUnmap_preserves_mappingsCovered {tableId : SeLe4n.ObjId}
       exact hInv r rt hr
   · rw [if_neg hC] at h
     exact mappingsCovered_storeTable hInv hObjInv (recordPhysicalWrites_objects _ _) h
+
+/-- **A map onto a complete walk keeps the root's fact**: the new translation's
+walk is complete and every other translation is as it was. -/
+theorem mapPage_mappingsCovered {root root' : VSpaceRoot} {vaddr : SeLe4n.VAddr}
+    {paddr : SeLe4n.PAddr} {perms : PagePermissions} (hExt : root.mappings.invExt)
+    (hReady : root.walkComplete vaddr = true) (h : root.mappingsCovered)
+    (hMap : root.mapPage vaddr paddr perms = some root') : root'.mappingsCovered := by
+  have hShape : root'.tables = root.tables ∧ root'.tableBase = root.tableBase := by
+    unfold VSpaceRoot.mapPage at hMap
+    split at hMap
+    · cases hMap
+    · split at hMap
+      · cases hMap
+      · split at hMap
+        · cases hMap
+        · cases hMap; exact ⟨rfl, rfl⟩
+  have hWalk : ∀ v, root'.walkComplete v = root.walkComplete v := by
+    intro v; unfold VSpaceRoot.walkComplete VSpaceRoot.slotAt?; rw [hShape.1]
+  intro hBase v e hv
+  rw [hWalk]
+  by_cases hEq : vaddr = v
+  · subst hEq; exact hReady
+  · have hOld := VSpaceRoot.lookup_mapPage_ne root root' vaddr v paddr perms hEq hExt hMap
+    simp only [VSpaceRoot.lookup] at hOld
+    rw [hOld] at hv
+    exact h (hShape.2 ▸ hBase) v e hv
+
+/-- **An unmap keeps the root's fact**: it removes a translation and no slot. -/
+theorem unmapPage_mappingsCovered {root root' : VSpaceRoot} {vaddr : SeLe4n.VAddr}
+    (hK : root.mappings.invExtK) (h : root.mappingsCovered)
+    (hUnmap : root.unmapPage vaddr = some root') : root'.mappingsCovered := by
+  obtain ⟨e0, hHad⟩ : ∃ e0, root.mappings[vaddr]? = some e0 := by
+    unfold VSpaceRoot.unmapPage at hUnmap
+    cases hL : root.mappings[vaddr]? with
+    | none => rw [hL] at hUnmap; cases hUnmap
+    | some e0 => exact ⟨e0, rfl⟩
+  have hShape : root'.tables = root.tables ∧ root'.tableBase = root.tableBase := by
+    unfold VSpaceRoot.unmapPage at hUnmap
+    rw [hHad] at hUnmap
+    cases hUnmap; exact ⟨rfl, rfl⟩
+  have hWalk : ∀ v, root'.walkComplete v = root.walkComplete v := by
+    intro v; unfold VSpaceRoot.walkComplete VSpaceRoot.slotAt?; rw [hShape.1]
+  intro hBase v e hv
+  have hBase0 := hShape.2 ▸ hBase
+  rw [hWalk]
+  by_cases hEq : vaddr = v
+  · subst hEq; exact h hBase0 vaddr e0 hHad
+  · have hOld := VSpaceRoot.lookup_unmapPage_ne root root' vaddr v hEq hK hUnmap
+    simp only [VSpaceRoot.lookup] at hOld
+    rw [hOld] at hv
+    exact h hBase0 v e hv
+
+/-- Storing an address space that keeps the fact keeps it. -/
+theorem mappingsCovered_storeRoot {st st0 st' : SystemState} {rootId : SeLe4n.ObjId}
+    {root' : VSpaceRoot} (hInv : mappingsCovered st) (hObjInv : st.objects.invExt)
+    (h0 : st0.objects = st.objects) (hRoot : root'.mappingsCovered)
+    (hStore : storeObject rootId (.vspaceRoot root') st0 = .ok ((), st')) : mappingsCovered st' := by
+  have hInv0 : st0.objects.invExt := h0 ▸ hObjInv
+  intro r rt hr
+  by_cases hEq : r = rootId
+  · subst hEq
+    rw [storeObject_objects_eq _ _ _ _ hInv0 hStore] at hr
+    cases hr; exact hRoot
+  · rw [storeObject_objects_ne _ _ _ _ _ hEq hInv0 hStore, h0] at hr
+    exact hInv r rt hr
+
+/-- **The map keeps the fact** where the address space's walk to the address is
+complete, which the live map checks first (`asidTranslationReady`, seL4's
+`lookupPTSlot` finding the leaf table). -/
+theorem vspaceMapPage_preserves_mappingsCovered {asid : SeLe4n.ASID} {vaddr : SeLe4n.VAddr}
+    {paddr : SeLe4n.PAddr} {perms : PagePermissions} {st st' : SystemState}
+    (hObjInv : st.objects.invExt) (hInv : mappingsCovered st)
+    (hExt : ∀ (oid : SeLe4n.ObjId) (root : VSpaceRoot),
+      st.objects[oid]? = some (.vspaceRoot root) → root.mappings.invExt)
+    (hReady : asidTranslationReady st asid vaddr = true)
+    (h : vspaceMapPage asid vaddr paddr perms st = .ok ((), st')) : mappingsCovered st' := by
+  unfold vspaceMapPage at h
+  cases hRes : resolveAsidRoot st asid with
+  | none => rw [hRes] at h; cases h
+  | some p =>
+  obtain ⟨rootId, root⟩ := p
+  rw [hRes] at h
+  simp only at h
+  obtain ⟨-, hObj, -⟩ := resolveAsidRoot_some_implies_obj st asid rootId root hRes
+  have hWalk : root.walkComplete vaddr = true := by
+    simp only [asidTranslationReady, hRes, VSpaceRoot.translationReady, Bool.and_eq_true] at hReady
+    exact hReady.2
+  split at h
+  · cases h
+  · split at h
+    · cases h
+    · cases hM : root.mapPage vaddr paddr perms with
+      | none => rw [hM] at h; cases h
+      | some root' =>
+        rw [hM] at h
+        exact mappingsCovered_storeRoot hInv hObjInv (recordPhysicalWrites_objects _ _)
+          (mapPage_mappingsCovered (hExt _ _ hObj) hWalk (hInv _ _ hObj) hM) h
+
+/-- **The unmap keeps the fact.** -/
+theorem vspaceUnmapPage_preserves_mappingsCovered {asid : SeLe4n.ASID} {vaddr : SeLe4n.VAddr}
+    {st st' : SystemState} (hObjInv : st.objects.invExt) (hInv : mappingsCovered st)
+    (hWF : ∀ (oid : SeLe4n.ObjId) (root : VSpaceRoot),
+      st.objects[oid]? = some (.vspaceRoot root) → root.mappings.invExtK)
+    (h : vspaceUnmapPage asid vaddr st = .ok ((), st')) : mappingsCovered st' := by
+  unfold vspaceUnmapPage at h
+  cases hRes : resolveAsidRoot st asid with
+  | none => rw [hRes] at h; cases h
+  | some p =>
+  obtain ⟨rootId, root⟩ := p
+  rw [hRes] at h
+  simp only at h
+  obtain ⟨-, hObj, -⟩ := resolveAsidRoot_some_implies_obj st asid rootId root hRes
+  cases hU : root.unmapPage vaddr with
+  | none => rw [hU] at h; cases h
+  | some root' =>
+    rw [hU] at h
+    exact mappingsCovered_storeRoot hInv hObjInv (recordPhysicalWrites_objects _ _)
+      (unmapPage_mappingsCovered (hWF _ _ hObj) (hInv _ _ hObj) hU) h
+
+/-- **A store keeps the fact** when what it stores, if an address space, keeps
+it. -/
+theorem mappingsCovered_store {st st' : SystemState} {oid : SeLe4n.ObjId} {obj : KernelObject}
+    (hInv : mappingsCovered st) (hObjInv : st.objects.invExt)
+    (hObj : ∀ r, obj = .vspaceRoot r → r.mappingsCovered)
+    (hStore : storeObject oid obj st = .ok ((), st')) : mappingsCovered st' := by
+  intro r rt hr
+  by_cases hEq : r = oid
+  · subst hEq
+    rw [storeObject_objects_eq _ _ _ _ hObjInv hStore] at hr
+    exact hObj rt (Option.some.inj hr)
+  · rw [storeObject_objects_ne _ _ _ _ _ hEq hObjInv hStore] at hr
+    exact hInv r rt hr
 
 end SeLe4n.Kernel.Architecture
