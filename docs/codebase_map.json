@@ -5,9 +5,9 @@
     "url": "https://github.com/hatter6822/seLe4n",
     "head": {
       "branch": "table-entries-in-place",
-      "commit_sha": "fee80dbda3277b43856e3051f51e2042dcdef507",
-      "tree_sha": "bce0f6f1ae980c6463f5ce0e172957529904553a",
-      "committed_at_utc": "2026-12-06T16:52:08+00:00"
+      "commit_sha": "d6ebdb660d3f4cc801549a71f8e790af9f056542",
+      "tree_sha": "441c726a0c9b0385c0e7c1473523ec0e7cdfe7fe",
+      "committed_at_utc": "2026-12-06T17:35:17+00:00"
     }
   },
   "source_sync": {
@@ -17,20 +17,20 @@
       "tests/**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "2be435220a664a6b9ba845718b1c6b44b1f8d181556ca788d5f3ffc06d3c8394"
+    "source_digest": "78b59a058ee3d50d60106d43e86f271c742d8e43bb2cbd66c0534d57b281a6fd"
   },
   "summary": {
     "module_count": 827,
-    "declaration_count": 41829
+    "declaration_count": 41815
   },
   "readme_sync": {
     "version": "0.37.117",
     "lean_toolchain": "v4.28.0",
     "production_files": 753,
-    "production_loc": 739643,
+    "production_loc": 739585,
     "test_files": 74,
     "test_loc": 97022,
-    "proved_theorem_lemma_decls": 27765,
+    "proved_theorem_lemma_decls": 27754,
     "hardware_target": "Raspberry Pi 5 (BCM2712 / ARM Cortex-A76 / ARMv8-A)"
   },
   "modules": [
@@ -19741,7 +19741,7 @@
     {
       "module": "SeLe4n.Kernel.Architecture.PageTeardown",
       "path": "SeLe4n/Kernel/Architecture/PageTeardown.lean",
-      "declaration_count": 50,
+      "declaration_count": 49,
       "declarations": [
         {
           "kind": "def",
@@ -19791,26 +19791,17 @@
           "called": []
         },
         {
-          "kind": "theorem",
-          "name": "frameMapEpochBound_eq",
-          "full_name": "SeLe4n.Kernel.frameMapEpochBound_eq",
-          "line": 116,
-          "called": [
-            "SeLe4n.Kernel.frameMapEpochBound"
-          ]
-        },
-        {
           "kind": "def",
           "name": "mapEpochRoomFor",
           "full_name": "SeLe4n.Kernel.mapEpochRoomFor",
-          "line": 122,
+          "line": 120,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "mapEpochRoomFor_iff",
           "full_name": "SeLe4n.Kernel.mapEpochRoomFor_iff",
-          "line": 124,
+          "line": 122,
           "called": [
             "SeLe4n.Kernel.frameMapEpochBound",
             "SeLe4n.Kernel.mapEpochRoomFor"
@@ -19820,7 +19811,7 @@
           "kind": "def",
           "name": "tagFrameMapping",
           "full_name": "SeLe4n.Kernel.tagFrameMapping",
-          "line": 155,
+          "line": 153,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.resolveAsidRoot",
@@ -19836,7 +19827,7 @@
           "kind": "theorem",
           "name": "tagFrameMapping_ok",
           "full_name": "SeLe4n.Kernel.tagFrameMapping_ok",
-          "line": 175,
+          "line": 173,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.resolveAsidRoot",
@@ -19857,7 +19848,7 @@
           "kind": "theorem",
           "name": "tagFrameMapping_room",
           "full_name": "SeLe4n.Kernel.tagFrameMapping_room",
-          "line": 221,
+          "line": 219,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.mapEpochRoomFor",
@@ -19874,7 +19865,7 @@
           "kind": "theorem",
           "name": "tagFrameMapping_epoch_lt",
           "full_name": "SeLe4n.Kernel.tagFrameMapping_epoch_lt",
-          "line": 239,
+          "line": 237,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.frameMapEpochBound",
@@ -19891,7 +19882,7 @@
           "kind": "theorem",
           "name": "tagFrameMapping_word_fresh",
           "full_name": "SeLe4n.Kernel.tagFrameMapping_word_fresh",
-          "line": 253,
+          "line": 251,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.frameMapEpochBound",
@@ -19907,7 +19898,7 @@
           "kind": "theorem",
           "name": "tagFrameMapping_scheduler_machine",
           "full_name": "SeLe4n.Kernel.tagFrameMapping_scheduler_machine",
-          "line": 263,
+          "line": 261,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.tagFrameMapping",
@@ -19924,7 +19915,7 @@
           "kind": "theorem",
           "name": "tagFrameMapping_ok_frame",
           "full_name": "SeLe4n.Kernel.tagFrameMapping_ok_frame",
-          "line": 275,
+          "line": 273,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.resolveAsidRoot_some_implies_obj",
@@ -19947,7 +19938,7 @@
           "kind": "def",
           "name": "unmapLivePages",
           "full_name": "SeLe4n.Kernel.unmapLivePages",
-          "line": 311,
+          "line": 309,
           "called": [
             "SeLe4n.Kernel.Architecture.vspaceUnmapPageWithShootdownAndIcacheBroadcast",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -19960,7 +19951,7 @@
           "kind": "def",
           "name": "storeObjectState",
           "full_name": "SeLe4n.Kernel.storeObjectState",
-          "line": 324,
+          "line": 322,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.SystemState",
@@ -19972,7 +19963,7 @@
           "kind": "theorem",
           "name": "storeObject_eq_storeObjectState",
           "full_name": "SeLe4n.Kernel.storeObject_eq_storeObjectState",
-          "line": 330,
+          "line": 328,
           "called": [
             "SeLe4n.Kernel.storeObjectState",
             "SeLe4n.Model.KernelObject",
@@ -19985,7 +19976,7 @@
           "kind": "def",
           "name": "unmapPageState",
           "full_name": "SeLe4n.Kernel.unmapPageState",
-          "line": 340,
+          "line": 338,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.drainInitiatorPerCoreView",
@@ -20010,7 +20001,7 @@
           "kind": "theorem",
           "name": "vspaceUnmap_eq_unmapPageState",
           "full_name": "SeLe4n.Kernel.vspaceUnmap_eq_unmapPageState",
-          "line": 364,
+          "line": 362,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.resolveAsidRoot",
@@ -20036,7 +20027,7 @@
           "kind": "def",
           "name": "unmapPageStateInPlace",
           "full_name": "SeLe4n.Kernel.unmapPageStateInPlace",
-          "line": 383,
+          "line": 381,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.resolveAsidRoot",
@@ -20052,7 +20043,7 @@
           "kind": "theorem",
           "name": "unmapPageState_eq_inPlace",
           "full_name": "SeLe4n.Kernel.unmapPageState_eq_inPlace",
-          "line": 392,
+          "line": 390,
           "called": [
             "SeLe4n.Kernel.Architecture.resolveAsidRoot",
             "SeLe4n.Kernel.Architecture.resolveAsidRoot_some_implies_obj",
@@ -20071,7 +20062,7 @@
           "kind": "theorem",
           "name": "mappedPageLive_unmapPage",
           "full_name": "SeLe4n.Kernel.mappedPageLive_unmapPage",
-          "line": 421,
+          "line": 419,
           "called": [
             "SeLe4n.Kernel.Architecture.resolveAsidRoot",
             "SeLe4n.Kernel.RobinHood.RHTable.erase",
@@ -20087,7 +20078,7 @@
           "kind": "def",
           "name": "unmapLivePagesState",
           "full_name": "SeLe4n.Kernel.unmapLivePagesState",
-          "line": 445,
+          "line": 443,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.mappedPageLive",
@@ -20100,7 +20091,7 @@
           "kind": "theorem",
           "name": "unmapLivePages_eq_ok_state",
           "full_name": "SeLe4n.Kernel.unmapLivePages_eq_ok_state",
-          "line": 453,
+          "line": 451,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.mappedPageLive_unmapPage",
@@ -20115,7 +20106,7 @@
           "kind": "def",
           "name": "unmapLivePagesImpl",
           "full_name": "SeLe4n.Kernel.unmapLivePagesImpl",
-          "line": 467,
+          "line": 465,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.unmapLivePagesState",
@@ -20127,7 +20118,7 @@
           "kind": "theorem",
           "name": "unmapLivePages_eq_impl",
           "full_name": "SeLe4n.Kernel.unmapLivePages_eq_impl",
-          "line": 471,
+          "line": 469,
           "called": [
             "SeLe4n.Kernel.unmapLivePages",
             "SeLe4n.Kernel.unmapLivePagesImpl",
@@ -20138,7 +20129,7 @@
           "kind": "def",
           "name": "vspaceRootOnlyWrite",
           "full_name": "SeLe4n.Kernel.vspaceRootOnlyWrite",
-          "line": 482,
+          "line": 480,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.ObjId"
@@ -20148,7 +20139,7 @@
           "kind": "theorem",
           "name": "vspaceRootOnlyWrite.refl",
           "full_name": "SeLe4n.Kernel.vspaceRootOnlyWrite.refl",
-          "line": 487,
+          "line": 485,
           "called": [
             "SeLe4n.Kernel.vspaceRootOnlyWrite",
             "SeLe4n.Model.SystemState"
@@ -20158,7 +20149,7 @@
           "kind": "theorem",
           "name": "vspaceRootOnlyWrite.trans",
           "full_name": "SeLe4n.Kernel.vspaceRootOnlyWrite.trans",
-          "line": 490,
+          "line": 488,
           "called": [
             "SeLe4n.Kernel.vspaceRootOnlyWrite",
             "SeLe4n.Model.SystemState"
@@ -20168,7 +20159,7 @@
           "kind": "theorem",
           "name": "vspaceRootOnlyWrite.objBindingWords",
           "full_name": "SeLe4n.Kernel.vspaceRootOnlyWrite.objBindingWords",
-          "line": 503,
+          "line": 501,
           "called": [
             "SeLe4n.Kernel.vspaceRootOnlyWrite",
             "SeLe4n.Model.SystemState",
@@ -20179,7 +20170,7 @@
           "kind": "theorem",
           "name": "vspaceRootOnlyWrite.eq_of_not_root",
           "full_name": "SeLe4n.Kernel.vspaceRootOnlyWrite.eq_of_not_root",
-          "line": 512,
+          "line": 510,
           "called": [
             "SeLe4n.Kernel.vspaceRootOnlyWrite",
             "SeLe4n.Model.SystemState",
@@ -20190,7 +20181,7 @@
           "kind": "theorem",
           "name": "vspaceRootOnlyWrite.eq_of_not_root'",
           "full_name": "SeLe4n.Kernel.vspaceRootOnlyWrite.eq_of_not_root'",
-          "line": 521,
+          "line": 519,
           "called": [
             "SeLe4n.Kernel.vspaceRootOnlyWrite",
             "SeLe4n.Model.SystemState",
@@ -20201,7 +20192,7 @@
           "kind": "def",
           "name": "addressSpaceOnlyWrite",
           "full_name": "SeLe4n.Kernel.addressSpaceOnlyWrite",
-          "line": 533,
+          "line": 531,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.ObjId"
@@ -20211,7 +20202,7 @@
           "kind": "theorem",
           "name": "vspaceRootOnlyWrite.addressSpace",
           "full_name": "SeLe4n.Kernel.vspaceRootOnlyWrite.addressSpace",
-          "line": 540,
+          "line": 538,
           "called": [
             "SeLe4n.Kernel.addressSpaceOnlyWrite",
             "SeLe4n.Kernel.vspaceRootOnlyWrite",
@@ -20222,7 +20213,7 @@
           "kind": "theorem",
           "name": "vspaceRootOnlyWrite.asidPoolAt?",
           "full_name": "SeLe4n.Kernel.vspaceRootOnlyWrite.asidPoolAt?",
-          "line": 547,
+          "line": 545,
           "called": [
             "SeLe4n.Kernel.vspaceRootOnlyWrite",
             "SeLe4n.Model.SystemState",
@@ -20234,7 +20225,7 @@
           "kind": "theorem",
           "name": "vspaceRootOnlyWrite.asidPoolView",
           "full_name": "SeLe4n.Kernel.vspaceRootOnlyWrite.asidPoolView",
-          "line": 555,
+          "line": 553,
           "called": [
             "SeLe4n.Kernel.vspaceRootOnlyWrite",
             "SeLe4n.Model.SystemState",
@@ -20247,7 +20238,7 @@
           "kind": "theorem",
           "name": "vspaceUnmapPage_ok_frame",
           "full_name": "SeLe4n.Kernel.vspaceUnmapPage_ok_frame",
-          "line": 561,
+          "line": 559,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.recordPhysicalWrites",
@@ -20268,7 +20259,7 @@
           "kind": "theorem",
           "name": "vspaceUnmapPageWithShootdownAndIcacheBroadcast_ok_frame",
           "full_name": "SeLe4n.Kernel.vspaceUnmapPageWithShootdownAndIcacheBroadcast_ok_frame",
-          "line": 591,
+          "line": 589,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.vspaceUnmapPage",
@@ -20291,7 +20282,7 @@
           "kind": "theorem",
           "name": "vspaceMapPage_ok_frame",
           "full_name": "SeLe4n.Kernel.vspaceMapPage_ok_frame",
-          "line": 639,
+          "line": 637,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.recordPhysicalWrites",
@@ -20314,7 +20305,7 @@
           "kind": "theorem",
           "name": "vspaceMapPageCheckedWithShootdownFromStatePerCore_ok_frame",
           "full_name": "SeLe4n.Kernel.vspaceMapPageCheckedWithShootdownFromStatePerCore_ok_frame",
-          "line": 674,
+          "line": 672,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.drainInitiatorPerCoreView",
@@ -20341,7 +20332,7 @@
           "kind": "theorem",
           "name": "unmapLivePages_ok_frame",
           "full_name": "SeLe4n.Kernel.unmapLivePages_ok_frame",
-          "line": 738,
+          "line": 736,
           "called": [
             "SeLe4n.Kernel.Architecture.vspaceUnmapPageWithShootdownAndIcacheBroadcast",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -20358,7 +20349,7 @@
           "kind": "theorem",
           "name": "unmapPageState_asidPools",
           "full_name": "SeLe4n.Kernel.unmapPageState_asidPools",
-          "line": 764,
+          "line": 762,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -20371,7 +20362,7 @@
           "kind": "theorem",
           "name": "unmapPageState_poolsKeptFrom",
           "full_name": "SeLe4n.Kernel.unmapPageState_poolsKeptFrom",
-          "line": 776,
+          "line": 774,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.mappingStore?",
@@ -20393,7 +20384,7 @@
           "kind": "theorem",
           "name": "unmapLivePagesState_poolsKeptFrom",
           "full_name": "SeLe4n.Kernel.unmapLivePagesState_poolsKeptFrom",
-          "line": 799,
+          "line": 797,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.unmapLivePagesState",
@@ -20407,7 +20398,7 @@
           "kind": "theorem",
           "name": "unmapLivePagesState_asidPools",
           "full_name": "SeLe4n.Kernel.unmapLivePagesState_asidPools",
-          "line": 811,
+          "line": 809,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.unmapLivePagesState",
@@ -20420,7 +20411,7 @@
           "kind": "theorem",
           "name": "vspaceMapPage_asidPools",
           "full_name": "SeLe4n.Kernel.vspaceMapPage_asidPools",
-          "line": 823,
+          "line": 821,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.vspaceMapPage",
@@ -20435,7 +20426,7 @@
           "kind": "theorem",
           "name": "vspaceUnmapPage_asidPools",
           "full_name": "SeLe4n.Kernel.vspaceUnmapPage_asidPools",
-          "line": 834,
+          "line": 832,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.vspaceUnmapPage",
@@ -20448,7 +20439,7 @@
           "kind": "theorem",
           "name": "vspaceMapPageCheckedWithShootdownFromStatePerCore_asidPools",
           "full_name": "SeLe4n.Kernel.vspaceMapPageCheckedWithShootdownFromStatePerCore_asidPools",
-          "line": 845,
+          "line": 843,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.tlbFillOnCore",
@@ -20470,7 +20461,7 @@
           "kind": "theorem",
           "name": "unmapLivePages_ok_asidPools",
           "full_name": "SeLe4n.Kernel.unmapLivePages_ok_asidPools",
-          "line": 895,
+          "line": 893,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.unmapLivePages",
@@ -20484,7 +20475,7 @@
           "kind": "theorem",
           "name": "vspaceUnmapPageWithShootdownAndIcacheBroadcast_ok_asidPools",
           "full_name": "SeLe4n.Kernel.vspaceUnmapPageWithShootdownAndIcacheBroadcast_ok_asidPools",
-          "line": 904,
+          "line": 902,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.vspaceUnmapPage",
@@ -534621,7 +534612,7 @@
     {
       "module": "SeLe4n.Model.Object.Structures",
       "path": "SeLe4n/Model/Object/Structures.lean",
-      "declaration_count": 350,
+      "declaration_count": 349,
       "declarations": [
         {
           "kind": "structure",
@@ -535569,19 +535560,10 @@
           ]
         },
         {
-          "kind": "theorem",
-          "name": "tableEntryArrayBytes_eq",
-          "full_name": "SeLe4n.Model.tableEntryArrayBytes_eq",
-          "line": 891,
-          "called": [
-            "SeLe4n.Model.tableEntryArrayBytes"
-          ]
-        },
-        {
           "kind": "structure",
           "name": "AsidPool",
           "full_name": "SeLe4n.Model.AsidPool",
-          "line": 901,
+          "line": 899,
           "called": [
             "SeLe4n.Model.AsidPoolEntries"
           ]
@@ -535590,7 +535572,7 @@
           "kind": "def",
           "name": "installedIn",
           "full_name": "SeLe4n.Model.PageTableObject.installedIn",
-          "line": 909,
+          "line": 907,
           "called": [
             "SeLe4n.Model.PageTableInstall",
             "SeLe4n.Model.PageTableObject"
@@ -535600,7 +535582,7 @@
           "kind": "def",
           "name": "uninstalled",
           "full_name": "SeLe4n.Model.PageTableObject.uninstalled",
-          "line": 915,
+          "line": 913,
           "called": [
             "SeLe4n.Model.PageTableObject"
           ]
@@ -535609,7 +535591,7 @@
           "kind": "theorem",
           "name": "installedIn_uninstalled",
           "full_name": "SeLe4n.Model.PageTableObject.installedIn_uninstalled",
-          "line": 918,
+          "line": 916,
           "called": [
             "SeLe4n.Model.PageTableObject",
             "SeLe4n.Model.PageTableObject.installedIn",
@@ -535620,7 +535602,7 @@
           "kind": "theorem",
           "name": "with_slotCell",
           "full_name": "SeLe4n.Model.PageTableObject.with_slotCell",
-          "line": 922,
+          "line": 920,
           "called": [
             "SeLe4n.Model.PageTableObject",
             "SeLe4n.Model.TableSlotCell"
@@ -535630,7 +535612,7 @@
           "kind": "theorem",
           "name": "base_uninstalled",
           "full_name": "SeLe4n.Model.PageTableObject.base_uninstalled",
-          "line": 928,
+          "line": 926,
           "called": [
             "SeLe4n.Model.PageTableObject",
             "SeLe4n.Model.PageTableObject.uninstalled"
@@ -535640,7 +535622,7 @@
           "kind": "def",
           "name": "wellFormed",
           "full_name": "SeLe4n.Model.PageTableObject.wellFormed",
-          "line": 932,
+          "line": 930,
           "called": [
             "SeLe4n.Model.PageTableObject",
             "SeLe4n.PAddr.toNat",
@@ -535651,14 +535633,14 @@
           "kind": "instance",
           "name": "",
           "full_name": null,
-          "line": 935,
+          "line": 933,
           "called": []
         },
         {
           "kind": "instance",
           "name": "instBEqVSpaceRoot",
           "full_name": "SeLe4n.Model.instBEqVSpaceRoot",
-          "line": 944,
+          "line": 942,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable",
             "SeLe4n.Kernel.RobinHood.RHTable.fold",
@@ -535669,7 +535651,7 @@
           "kind": "theorem",
           "name": "VSpaceRoot.beq_sound",
           "full_name": "SeLe4n.Model.VSpaceRoot.beq_sound",
-          "line": 963,
+          "line": 961,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable",
             "SeLe4n.Model.VSpaceRoot"
@@ -535679,7 +535661,7 @@
           "kind": "theorem",
           "name": "VSpaceRoot.beq_refl",
           "full_name": "SeLe4n.Model.VSpaceRoot.beq_refl",
-          "line": 1003,
+          "line": 1001,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable",
             "SeLe4n.Kernel.RobinHood.RHTable.fold",
@@ -535694,7 +535676,7 @@
           "kind": "def",
           "name": "empty",
           "full_name": "SeLe4n.Model.CNode.empty",
-          "line": 1029,
+          "line": 1027,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.CNode.ofSlots",
@@ -535705,7 +535687,7 @@
           "kind": "def",
           "name": "mk'",
           "full_name": "SeLe4n.Model.CNode.mk'",
-          "line": 1038,
+          "line": 1036,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.CNode.ofSlots",
@@ -535716,7 +535698,7 @@
           "kind": "def",
           "name": "slotCount",
           "full_name": "SeLe4n.Model.CNode.slotCount",
-          "line": 1042,
+          "line": 1040,
           "called": [
             "SeLe4n.Model.CNode"
           ]
@@ -535725,7 +535707,7 @@
           "kind": "def",
           "name": "lookup",
           "full_name": "SeLe4n.Model.CNode.lookup",
-          "line": 1047,
+          "line": 1045,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.CNode.slots",
@@ -535738,7 +535720,7 @@
           "kind": "def",
           "name": "lookupCells",
           "full_name": "SeLe4n.Model.CNode.lookupCells",
-          "line": 1052,
+          "line": 1050,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.Capability",
@@ -535750,7 +535732,7 @@
           "kind": "theorem",
           "name": "lookup_eq_lookupCells",
           "full_name": "SeLe4n.Model.CNode.lookup_eq_lookupCells",
-          "line": 1057,
+          "line": 1055,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.CNode.lookup",
@@ -535761,7 +535743,7 @@
           "kind": "theorem",
           "name": "lookup_ofNat_eq_cells",
           "full_name": "SeLe4n.Model.CNode.lookup_ofNat_eq_cells",
-          "line": 1061,
+          "line": 1059,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.CNode.lookup",
@@ -535776,7 +535758,7 @@
           "kind": "def",
           "name": "foldCellsGo",
           "full_name": "SeLe4n.Model.CNode.foldCellsGo",
-          "line": 1070,
+          "line": 1068,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.Capability",
@@ -535788,7 +535770,7 @@
           "kind": "def",
           "name": "foldCells",
           "full_name": "SeLe4n.Model.CNode.foldCells",
-          "line": 1081,
+          "line": 1079,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.CNode.foldCellsGo",
@@ -535800,7 +535782,7 @@
           "kind": "theorem",
           "name": "foldCells_go_preserves",
           "full_name": "SeLe4n.Model.CNode.foldCells_go_preserves",
-          "line": 1085,
+          "line": 1083,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.CNode.foldCellsGo",
@@ -535814,7 +535796,7 @@
           "kind": "theorem",
           "name": "foldCells_preserves",
           "full_name": "SeLe4n.Model.CNode.foldCells_preserves",
-          "line": 1106,
+          "line": 1104,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.CNode.foldCells",
@@ -535828,7 +535810,7 @@
           "kind": "theorem",
           "name": "foldCells_go_visited",
           "full_name": "SeLe4n.Model.CNode.foldCells_go_visited",
-          "line": 1112,
+          "line": 1110,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.CNode.foldCellsGo",
@@ -535843,7 +535825,7 @@
           "kind": "theorem",
           "name": "foldCells_preserves_visited",
           "full_name": "SeLe4n.Model.CNode.foldCells_preserves_visited",
-          "line": 1156,
+          "line": 1154,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.CNode.foldCells",
@@ -535863,7 +535845,7 @@
           "kind": "theorem",
           "name": "foldCells_go_and",
           "full_name": "SeLe4n.Model.CNode.foldCells_go_and",
-          "line": 1177,
+          "line": 1175,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.CNode.foldCellsGo",
@@ -535876,7 +535858,7 @@
           "kind": "theorem",
           "name": "foldCells_and_eq_true_iff",
           "full_name": "SeLe4n.Model.CNode.foldCells_and_eq_true_iff",
-          "line": 1220,
+          "line": 1218,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.CNode.foldCells",
@@ -535896,7 +535878,7 @@
           "kind": "theorem",
           "name": "slots_fold_and_eq_true_iff",
           "full_name": "SeLe4n.Model.CNode.slots_fold_and_eq_true_iff",
-          "line": 1240,
+          "line": 1238,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.fold_and_true_of_get?",
             "SeLe4n.Kernel.RobinHood.RHTable.fold_preserves_of_lookup",
@@ -535910,7 +535892,7 @@
           "kind": "abbrev",
           "name": "allSlots",
           "full_name": "SeLe4n.Model.CNode.allSlots",
-          "line": 1253,
+          "line": 1251,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.CNode.slots",
@@ -535923,7 +535905,7 @@
           "kind": "def",
           "name": "allCells",
           "full_name": "SeLe4n.Model.CNode.allCells",
-          "line": 1257,
+          "line": 1255,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.CNode.foldCells",
@@ -535935,7 +535917,7 @@
           "kind": "theorem",
           "name": "allSlots_eq_allCells",
           "full_name": "SeLe4n.Model.CNode.allSlots_eq_allCells",
-          "line": 1260,
+          "line": 1258,
           "called": [
             "SeLe4n.Model.CNode.allCells",
             "SeLe4n.Model.CNode.allSlots",
@@ -535947,7 +535929,7 @@
           "kind": "def",
           "name": "occupiedCount",
           "full_name": "SeLe4n.Model.CNode.occupiedCount",
-          "line": 1266,
+          "line": 1264,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.CNode.foldCells"
@@ -535957,7 +535939,7 @@
           "kind": "def",
           "name": "occupiedSlots",
           "full_name": "SeLe4n.Model.CNode.occupiedSlots",
-          "line": 1272,
+          "line": 1270,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.CNode.foldCells",
@@ -535969,7 +535951,7 @@
           "kind": "theorem",
           "name": "mem_occupiedSlots_of_lookup",
           "full_name": "SeLe4n.Model.CNode.mem_occupiedSlots_of_lookup",
-          "line": 1276,
+          "line": 1274,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.CNode.foldCells_preserves_visited",
@@ -535983,7 +535965,7 @@
           "kind": "def",
           "name": "fillOcc",
           "full_name": "SeLe4n.Model.CNode.fillOcc",
-          "line": 1291,
+          "line": 1289,
           "called": [
             "SeLe4n.Model.Capability",
             "SeLe4n.Model.SlotOccupancy.linkWords",
@@ -535994,7 +535976,7 @@
           "kind": "def",
           "name": "fillHead",
           "full_name": "SeLe4n.Model.CNode.fillHead",
-          "line": 1296,
+          "line": 1294,
           "called": [
             "SeLe4n.Model.Capability",
             "SeLe4n.Model.SlotOccupancy.occupied"
@@ -536004,7 +535986,7 @@
           "kind": "def",
           "name": "emptyOcc",
           "full_name": "SeLe4n.Model.CNode.emptyOcc",
-          "line": 1302,
+          "line": 1300,
           "called": [
             "SeLe4n.Model.Capability",
             "SeLe4n.Model.SlotOccupancy.occupied",
@@ -536015,7 +535997,7 @@
           "kind": "def",
           "name": "emptyHead",
           "full_name": "SeLe4n.Model.CNode.emptyHead",
-          "line": 1307,
+          "line": 1305,
           "called": [
             "SeLe4n.Model.Capability",
             "SeLe4n.Model.SlotOccupancy.occupied",
@@ -536026,7 +536008,7 @@
           "kind": "def",
           "name": "occupiedAt",
           "full_name": "SeLe4n.Model.CNode.occupiedAt",
-          "line": 1314,
+          "line": 1312,
           "called": [
             "SeLe4n.Model.Capability",
             "SeLe4n.Model.SlotOccupancy.occupied"
@@ -536036,7 +536018,7 @@
           "kind": "def",
           "name": "fillOccOf",
           "full_name": "SeLe4n.Model.CNode.fillOccOf",
-          "line": 1319,
+          "line": 1317,
           "called": [
             "SeLe4n.Model.SlotOccupancy.linkWords"
           ]
@@ -536045,14 +536027,14 @@
           "kind": "def",
           "name": "fillHeadOf",
           "full_name": "SeLe4n.Model.CNode.fillHeadOf",
-          "line": 1322,
+          "line": 1320,
           "called": []
         },
         {
           "kind": "def",
           "name": "emptyOccOf",
           "full_name": "SeLe4n.Model.CNode.emptyOccOf",
-          "line": 1327,
+          "line": 1325,
           "called": [
             "SeLe4n.Model.SlotOccupancy.unlinkWords"
           ]
@@ -536061,7 +536043,7 @@
           "kind": "def",
           "name": "emptyHeadOf",
           "full_name": "SeLe4n.Model.CNode.emptyHeadOf",
-          "line": 1330,
+          "line": 1328,
           "called": [
             "SeLe4n.Model.SlotOccupancy.unlinkHead"
           ]
@@ -536070,7 +536052,7 @@
           "kind": "theorem",
           "name": "size_fillOcc",
           "full_name": "SeLe4n.Model.CNode.size_fillOcc",
-          "line": 1333,
+          "line": 1331,
           "called": [
             "SeLe4n.Model.CNode.fillOcc",
             "SeLe4n.Model.Capability",
@@ -536081,7 +536063,7 @@
           "kind": "theorem",
           "name": "size_emptyOcc",
           "full_name": "SeLe4n.Model.CNode.size_emptyOcc",
-          "line": 1339,
+          "line": 1337,
           "called": [
             "SeLe4n.Model.CNode.emptyOcc",
             "SeLe4n.Model.Capability",
@@ -536092,7 +536074,7 @@
           "kind": "theorem",
           "name": "occupied_set",
           "full_name": "SeLe4n.Model.CNode.occupied_set",
-          "line": 1345,
+          "line": 1343,
           "called": [
             "SeLe4n.Model.Capability",
             "SeLe4n.Model.SlotOccupancy.occupied"
@@ -536102,7 +536084,7 @@
           "kind": "theorem",
           "name": "occupied_setIfInBounds",
           "full_name": "SeLe4n.Model.CNode.occupied_setIfInBounds",
-          "line": 1355,
+          "line": 1353,
           "called": [
             "SeLe4n.Model.Capability",
             "SeLe4n.Model.SlotOccupancy.occupied"
@@ -536112,7 +536094,7 @@
           "kind": "theorem",
           "name": "occ_agree_fill",
           "full_name": "SeLe4n.Model.CNode.occ_agree_fill",
-          "line": 1369,
+          "line": 1367,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.CNode.fillHead",
@@ -536126,7 +536108,7 @@
           "kind": "theorem",
           "name": "occ_agree_empty",
           "full_name": "SeLe4n.Model.CNode.occ_agree_empty",
-          "line": 1387,
+          "line": 1385,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.CNode.emptyHead",
@@ -536140,7 +536122,7 @@
           "kind": "def",
           "name": "insert",
           "full_name": "SeLe4n.Model.CNode.insert",
-          "line": 1412,
+          "line": 1410,
           "called": [
             "SeLe4n.Erased.out_map",
             "SeLe4n.Model.CNode",
@@ -536160,7 +536142,7 @@
           "kind": "theorem",
           "name": "ext_of_fields",
           "full_name": "SeLe4n.Model.CNode.ext_of_fields",
-          "line": 1433,
+          "line": 1431,
           "called": [
             "SeLe4n.Model.CNode"
           ]
@@ -536169,7 +536151,7 @@
           "kind": "theorem",
           "name": "insert_slots_agree",
           "full_name": "SeLe4n.Model.CNode.insert_slots_agree",
-          "line": 1442,
+          "line": 1440,
           "called": [
             "SeLe4n.Erased.out_map",
             "SeLe4n.Model.CNode",
@@ -536187,7 +536169,7 @@
           "kind": "def",
           "name": "insertCellWith",
           "full_name": "SeLe4n.Model.CNode.insertCellWith",
-          "line": 1459,
+          "line": 1457,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.CNode.fillHeadOf",
@@ -536206,7 +536188,7 @@
           "kind": "theorem",
           "name": "insertCellWith_eq",
           "full_name": "SeLe4n.Model.CNode.insertCellWith_eq",
-          "line": 1505,
+          "line": 1503,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.CNode.ext_of_fields",
@@ -536221,7 +536203,7 @@
           "kind": "def",
           "name": "insertCellFrom",
           "full_name": "SeLe4n.Model.CNode.insertCellFrom",
-          "line": 1521,
+          "line": 1519,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.CNode.insertCellWith",
@@ -536238,7 +536220,7 @@
           "kind": "theorem",
           "name": "insertCellFrom_eq",
           "full_name": "SeLe4n.Model.CNode.insertCellFrom_eq",
-          "line": 1534,
+          "line": 1532,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.CNode.insert",
@@ -536253,7 +536235,7 @@
           "kind": "def",
           "name": "insertCell",
           "full_name": "SeLe4n.Model.CNode.insertCell",
-          "line": 1543,
+          "line": 1541,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.CNode.insertCellFrom",
@@ -536267,7 +536249,7 @@
           "kind": "theorem",
           "name": "insertCell_eq_insert",
           "full_name": "SeLe4n.Model.CNode.insertCell_eq_insert",
-          "line": 1549,
+          "line": 1547,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.CNode.insert",
@@ -536281,7 +536263,7 @@
           "kind": "def",
           "name": "unchanged",
           "full_name": "SeLe4n.Model.CNode.unchanged",
-          "line": 1561,
+          "line": 1559,
           "called": [
             "SeLe4n.Model.CNode"
           ]
@@ -536290,7 +536272,7 @@
           "kind": "def",
           "name": "insertObjectCap",
           "full_name": "SeLe4n.Model.CNode.insertObjectCap",
-          "line": 1567,
+          "line": 1565,
           "called": [
             "SeLe4n.Badge.zero",
             "SeLe4n.Model.AccessRightSet",
@@ -536309,7 +536291,7 @@
           "kind": "theorem",
           "name": "insertObjectCap_eq_insert",
           "full_name": "SeLe4n.Model.CNode.insertObjectCap_eq_insert",
-          "line": 1578,
+          "line": 1576,
           "called": [
             "SeLe4n.Badge.zero",
             "SeLe4n.Model.AccessRightSet",
@@ -536326,7 +536308,7 @@
           "kind": "def",
           "name": "insertIrqHandlerCap",
           "full_name": "SeLe4n.Model.CNode.insertIrqHandlerCap",
-          "line": 1593,
+          "line": 1591,
           "called": [
             "SeLe4n.Badge.zero",
             "SeLe4n.Model.AccessRightSet",
@@ -536344,7 +536326,7 @@
           "kind": "theorem",
           "name": "insertIrqHandlerCap_eq_insert",
           "full_name": "SeLe4n.Model.CNode.insertIrqHandlerCap_eq_insert",
-          "line": 1604,
+          "line": 1602,
           "called": [
             "SeLe4n.Badge.zero",
             "SeLe4n.Model.AccessRightSet",
@@ -536360,7 +536342,7 @@
           "kind": "def",
           "name": "insertAsidPoolCap",
           "full_name": "SeLe4n.Model.CNode.insertAsidPoolCap",
-          "line": 1620,
+          "line": 1618,
           "called": [
             "SeLe4n.Badge.zero",
             "SeLe4n.Model.AccessRightSet",
@@ -536379,7 +536361,7 @@
           "kind": "theorem",
           "name": "insertAsidPoolCap_eq_insert",
           "full_name": "SeLe4n.Model.CNode.insertAsidPoolCap_eq_insert",
-          "line": 1631,
+          "line": 1629,
           "called": [
             "SeLe4n.Badge.zero",
             "SeLe4n.Model.AccessRightSet",
@@ -536396,7 +536378,7 @@
           "kind": "def",
           "name": "insertImpl",
           "full_name": "SeLe4n.Model.CNode.insertImpl",
-          "line": 1644,
+          "line": 1642,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.CNode.insertCell",
@@ -536408,7 +536390,7 @@
           "kind": "theorem",
           "name": "insert_eq_impl",
           "full_name": "SeLe4n.Model.CNode.insert_eq_impl",
-          "line": 1647,
+          "line": 1645,
           "called": [
             "SeLe4n.Model.CNode.insert",
             "SeLe4n.Model.CNode.insertCell_eq_insert",
@@ -536419,7 +536401,7 @@
           "kind": "def",
           "name": "insertFields",
           "full_name": "SeLe4n.Model.CNode.insertFields",
-          "line": 1655,
+          "line": 1653,
           "called": [
             "SeLe4n.Badge",
             "SeLe4n.Model.AccessRightSet",
@@ -536433,7 +536415,7 @@
           "kind": "theorem",
           "name": "insertFields_eq_insert",
           "full_name": "SeLe4n.Model.CNode.insertFields_eq_insert",
-          "line": 1660,
+          "line": 1658,
           "called": [
             "SeLe4n.Badge",
             "SeLe4n.Model.AccessRightSet",
@@ -536452,7 +536434,7 @@
           "kind": "theorem",
           "name": "slotArrayGet_modify",
           "full_name": "SeLe4n.Model.CNode.slotArrayGet_modify",
-          "line": 1670,
+          "line": 1668,
           "called": [
             "SeLe4n.Model.Capability",
             "SeLe4n.Model.slotArrayGet",
@@ -536464,7 +536446,7 @@
           "kind": "theorem",
           "name": "occupied_modify",
           "full_name": "SeLe4n.Model.CNode.occupied_modify",
-          "line": 1681,
+          "line": 1679,
           "called": [
             "SeLe4n.Model.Capability",
             "SeLe4n.Model.SlotOccupancy.occupied"
@@ -536474,7 +536456,7 @@
           "kind": "def",
           "name": "recordMapping",
           "full_name": "SeLe4n.Model.CNode.recordMapping",
-          "line": 1693,
+          "line": 1691,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.CNode.insert",
@@ -536487,7 +536469,7 @@
           "kind": "def",
           "name": "cellWithMapping",
           "full_name": "SeLe4n.Model.CNode.cellWithMapping",
-          "line": 1699,
+          "line": 1697,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Model.Capability",
@@ -536499,7 +536481,7 @@
           "kind": "def",
           "name": "slotsWithMapping",
           "full_name": "SeLe4n.Model.CNode.slotsWithMapping",
-          "line": 1705,
+          "line": 1703,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Model.Capability",
@@ -536514,7 +536496,7 @@
           "kind": "def",
           "name": "recordMappingCells",
           "full_name": "SeLe4n.Model.CNode.recordMappingCells",
-          "line": 1714,
+          "line": 1712,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Erased.out_map",
@@ -536533,7 +536515,7 @@
           "kind": "theorem",
           "name": "recordMappingCells_eq",
           "full_name": "SeLe4n.Model.CNode.recordMappingCells_eq",
-          "line": 1739,
+          "line": 1737,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Erased.ext",
@@ -536559,7 +536541,7 @@
           "kind": "def",
           "name": "clearMapping",
           "full_name": "SeLe4n.Model.CNode.clearMapping",
-          "line": 1793,
+          "line": 1791,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.CNode.insert",
@@ -536571,7 +536553,7 @@
           "kind": "def",
           "name": "cellWithoutMapping",
           "full_name": "SeLe4n.Model.CNode.cellWithoutMapping",
-          "line": 1799,
+          "line": 1797,
           "called": [
             "SeLe4n.Model.Capability",
             "SeLe4n.Model.Capability.withMapping"
@@ -536581,7 +536563,7 @@
           "kind": "def",
           "name": "slotsWithoutMapping",
           "full_name": "SeLe4n.Model.CNode.slotsWithoutMapping",
-          "line": 1804,
+          "line": 1802,
           "called": [
             "SeLe4n.Model.Capability",
             "SeLe4n.Model.Capability.withMapping",
@@ -536594,7 +536576,7 @@
           "kind": "def",
           "name": "clearMappingCells",
           "full_name": "SeLe4n.Model.CNode.clearMappingCells",
-          "line": 1813,
+          "line": 1811,
           "called": [
             "SeLe4n.Erased.out_map",
             "SeLe4n.Model.CNode",
@@ -536611,7 +536593,7 @@
           "kind": "theorem",
           "name": "clearMappingCells_eq",
           "full_name": "SeLe4n.Model.CNode.clearMappingCells_eq",
-          "line": 1837,
+          "line": 1835,
           "called": [
             "SeLe4n.Erased.ext",
             "SeLe4n.Erased.out_map",
@@ -536635,7 +536617,7 @@
           "kind": "def",
           "name": "setFreeIndex",
           "full_name": "SeLe4n.Model.CNode.setFreeIndex",
-          "line": 1890,
+          "line": 1888,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.CNode.insert",
@@ -536647,7 +536629,7 @@
           "kind": "def",
           "name": "cellWithFreeIndex",
           "full_name": "SeLe4n.Model.CNode.cellWithFreeIndex",
-          "line": 1896,
+          "line": 1894,
           "called": [
             "SeLe4n.Model.Capability",
             "SeLe4n.Model.Capability.withFreeIndex"
@@ -536657,7 +536639,7 @@
           "kind": "def",
           "name": "slotsWithFreeIndex",
           "full_name": "SeLe4n.Model.CNode.slotsWithFreeIndex",
-          "line": 1901,
+          "line": 1899,
           "called": [
             "SeLe4n.Model.Capability",
             "SeLe4n.Model.Capability.withFreeIndex",
@@ -536670,7 +536652,7 @@
           "kind": "def",
           "name": "setFreeIndexCells",
           "full_name": "SeLe4n.Model.CNode.setFreeIndexCells",
-          "line": 1910,
+          "line": 1908,
           "called": [
             "SeLe4n.Erased.out_map",
             "SeLe4n.Model.CNode",
@@ -536687,7 +536669,7 @@
           "kind": "theorem",
           "name": "setFreeIndexCells_eq",
           "full_name": "SeLe4n.Model.CNode.setFreeIndexCells_eq",
-          "line": 1934,
+          "line": 1932,
           "called": [
             "SeLe4n.Erased.ext",
             "SeLe4n.Erased.out_map",
@@ -536711,7 +536693,7 @@
           "kind": "def",
           "name": "ofList",
           "full_name": "SeLe4n.Model.CNode.ofList",
-          "line": 1986,
+          "line": 1984,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.CNode.insert",
@@ -536724,7 +536706,7 @@
           "kind": "def",
           "name": "remove",
           "full_name": "SeLe4n.Model.CNode.remove",
-          "line": 1991,
+          "line": 1989,
           "called": [
             "SeLe4n.Erased.out_map",
             "SeLe4n.Model.CNode",
@@ -536743,7 +536725,7 @@
           "kind": "def",
           "name": "removeImpl",
           "full_name": "SeLe4n.Model.CNode.removeImpl",
-          "line": 2011,
+          "line": 2009,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.CNode.emptyHeadOf",
@@ -536760,7 +536742,7 @@
           "kind": "theorem",
           "name": "remove_eq_impl",
           "full_name": "SeLe4n.Model.CNode.remove_eq_impl",
-          "line": 2030,
+          "line": 2028,
           "called": [
             "SeLe4n.Model.CNode.ext_of_fields",
             "SeLe4n.Model.CNode.remove",
@@ -536771,7 +536753,7 @@
           "kind": "theorem",
           "name": "slots_remove",
           "full_name": "SeLe4n.Model.CNode.slots_remove",
-          "line": 2039,
+          "line": 2037,
           "called": [
             "SeLe4n.Erased.out_map",
             "SeLe4n.Model.CNode",
@@ -536785,7 +536767,7 @@
           "kind": "def",
           "name": "holdsFrameMappingRecord",
           "full_name": "SeLe4n.Model.CNode.holdsFrameMappingRecord",
-          "line": 2048,
+          "line": 2046,
           "called": [
             "SeLe4n.Model.CNode"
           ]
@@ -536794,7 +536776,7 @@
           "kind": "abbrev",
           "name": "revokeTargetLocalKeeps",
           "full_name": "SeLe4n.Model.CNode.revokeTargetLocalKeeps",
-          "line": 2054,
+          "line": 2052,
           "called": [
             "SeLe4n.Model.CapTarget",
             "SeLe4n.Model.Capability",
@@ -536805,7 +536787,7 @@
           "kind": "def",
           "name": "filterSlots",
           "full_name": "SeLe4n.Model.CNode.filterSlots",
-          "line": 2061,
+          "line": 2059,
           "called": [
             "SeLe4n.Erased.out_map",
             "SeLe4n.Model.CNode",
@@ -536828,7 +536810,7 @@
           "kind": "def",
           "name": "withoutLinks",
           "full_name": "SeLe4n.Model.CNode.withoutLinks",
-          "line": 2087,
+          "line": 2085,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.slotLinkWords"
@@ -536838,7 +536820,7 @@
           "kind": "theorem",
           "name": "slots_withoutLinks",
           "full_name": "SeLe4n.Model.CNode.slots_withoutLinks",
-          "line": 2092,
+          "line": 2090,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.CNode.slots",
@@ -536849,7 +536831,7 @@
           "kind": "theorem",
           "name": "insert_links",
           "full_name": "SeLe4n.Model.CNode.insert_links",
-          "line": 2096,
+          "line": 2094,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.CNode.insert",
@@ -536861,7 +536843,7 @@
           "kind": "theorem",
           "name": "remove_links",
           "full_name": "SeLe4n.Model.CNode.remove_links",
-          "line": 2100,
+          "line": 2098,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.CNode.remove",
@@ -536872,7 +536854,7 @@
           "kind": "theorem",
           "name": "filterSlots_links",
           "full_name": "SeLe4n.Model.CNode.filterSlots_links",
-          "line": 2103,
+          "line": 2101,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.CNode.filterSlots",
@@ -536884,7 +536866,7 @@
           "kind": "theorem",
           "name": "cells_withoutLinks",
           "full_name": "SeLe4n.Model.CNode.cells_withoutLinks",
-          "line": 2105,
+          "line": 2103,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.CNode.withoutLinks"
@@ -536894,7 +536876,7 @@
           "kind": "theorem",
           "name": "radixWidth_withoutLinks",
           "full_name": "SeLe4n.Model.CNode.radixWidth_withoutLinks",
-          "line": 2106,
+          "line": 2104,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.CNode.withoutLinks"
@@ -536904,7 +536886,7 @@
           "kind": "theorem",
           "name": "lookup_withoutLinks",
           "full_name": "SeLe4n.Model.CNode.lookup_withoutLinks",
-          "line": 2108,
+          "line": 2106,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.CNode.lookup",
@@ -536916,7 +536898,7 @@
           "kind": "theorem",
           "name": "slots_filterSlots",
           "full_name": "SeLe4n.Model.CNode.slots_filterSlots",
-          "line": 2112,
+          "line": 2110,
           "called": [
             "SeLe4n.Erased.out_map",
             "SeLe4n.Model.CNode",
@@ -536931,7 +536913,7 @@
           "kind": "def",
           "name": "revokeTargetLocal",
           "full_name": "SeLe4n.Model.CNode.revokeTargetLocal",
-          "line": 2130,
+          "line": 2128,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.CNode.filterSlots",
@@ -536944,7 +536926,7 @@
           "kind": "def",
           "name": "slotsUnique",
           "full_name": "SeLe4n.Model.CNode.slotsUnique",
-          "line": 2149,
+          "line": 2147,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExtK",
             "SeLe4n.Model.CNode",
@@ -536956,7 +536938,7 @@
           "kind": "theorem",
           "name": "slotsUnique_holds",
           "full_name": "SeLe4n.Model.CNode.slotsUnique_holds",
-          "line": 2153,
+          "line": 2151,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.CNode.slots",
@@ -536968,7 +536950,7 @@
           "kind": "theorem",
           "name": "lookup_remove_eq_none",
           "full_name": "SeLe4n.Model.CNode.lookup_remove_eq_none",
-          "line": 2159,
+          "line": 2157,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.get_after_erase_eq",
             "SeLe4n.Model.CNode",
@@ -536985,7 +536967,7 @@
           "kind": "theorem",
           "name": "lookup_mem_of_some",
           "full_name": "SeLe4n.Model.CNode.lookup_mem_of_some",
-          "line": 2165,
+          "line": 2163,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.mem_iff_isSome_getElem?",
             "SeLe4n.Model.CNode",
@@ -536999,7 +536981,7 @@
           "kind": "theorem",
           "name": "lookup_revokeTargetLocal_source_eq_lookup",
           "full_name": "SeLe4n.Model.CNode.lookup_revokeTargetLocal_source_eq_lookup",
-          "line": 2170,
+          "line": 2168,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.filter_preserves_key",
             "SeLe4n.Model.CNode",
@@ -537017,7 +536999,7 @@
           "kind": "theorem",
           "name": "lookup_revokeTargetLocal_sub",
           "full_name": "SeLe4n.Model.CNode.lookup_revokeTargetLocal_sub",
-          "line": 2185,
+          "line": 2183,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.filter_get_subset",
             "SeLe4n.Model.CNode",
@@ -537036,7 +537018,7 @@
           "kind": "theorem",
           "name": "lookup_revokeTargetLocal_of_not_keeps",
           "full_name": "SeLe4n.Model.CNode.lookup_revokeTargetLocal_of_not_keeps",
-          "line": 2199,
+          "line": 2197,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.filter_getElem?_iff",
             "SeLe4n.Model.CNode",
@@ -537057,7 +537039,7 @@
           "kind": "theorem",
           "name": "lookup_revokeTargetLocal_of_keeps",
           "full_name": "SeLe4n.Model.CNode.lookup_revokeTargetLocal_of_keeps",
-          "line": 2216,
+          "line": 2214,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.filter_getElem?_of_pred",
             "SeLe4n.Model.CNode",
@@ -537077,7 +537059,7 @@
           "kind": "theorem",
           "name": "empty_slotsUnique",
           "full_name": "SeLe4n.Model.CNode.empty_slotsUnique",
-          "line": 2228,
+          "line": 2226,
           "called": [
             "SeLe4n.Model.CNode.empty",
             "SeLe4n.Model.CNode.slots",
@@ -537089,7 +537071,7 @@
           "kind": "theorem",
           "name": "insert_slotsUnique",
           "full_name": "SeLe4n.Model.CNode.insert_slotsUnique",
-          "line": 2234,
+          "line": 2232,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.CNode.insert",
@@ -537104,7 +537086,7 @@
           "kind": "theorem",
           "name": "remove_slotsUnique",
           "full_name": "SeLe4n.Model.CNode.remove_slotsUnique",
-          "line": 2240,
+          "line": 2238,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.CNode.remove",
@@ -537118,7 +537100,7 @@
           "kind": "theorem",
           "name": "revokeTargetLocal_slotsUnique",
           "full_name": "SeLe4n.Model.CNode.revokeTargetLocal_slotsUnique",
-          "line": 2246,
+          "line": 2244,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.CNode.revokeTargetLocal",
@@ -537133,7 +537115,7 @@
           "kind": "def",
           "name": "slotCountBounded",
           "full_name": "SeLe4n.Model.CNode.slotCountBounded",
-          "line": 2263,
+          "line": 2261,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.CNode.slotCount",
@@ -537145,7 +537127,7 @@
           "kind": "theorem",
           "name": "slots_get?_bounded",
           "full_name": "SeLe4n.Model.CNode.slots_get?_bounded",
-          "line": 2268,
+          "line": 2266,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.get?",
             "SeLe4n.Model.CNode",
@@ -537160,7 +537142,7 @@
           "kind": "theorem",
           "name": "slotCountBounded_holds",
           "full_name": "SeLe4n.Model.CNode.slotCountBounded_holds",
-          "line": 2282,
+          "line": 2280,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.size_le_length_of_keys_mem",
             "SeLe4n.Model.CNode",
@@ -537177,7 +537159,7 @@
           "kind": "def",
           "name": "slotAddressable",
           "full_name": "SeLe4n.Model.CNode.slotAddressable",
-          "line": 2300,
+          "line": 2298,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.CNode.slotCount",
@@ -537189,7 +537171,7 @@
           "kind": "theorem",
           "name": "slotAddressable_iff_lt_cells",
           "full_name": "SeLe4n.Model.CNode.slotAddressable_iff_lt_cells",
-          "line": 2305,
+          "line": 2303,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.CNode.slotAddressable",
@@ -537202,7 +537184,7 @@
           "kind": "theorem",
           "name": "slotAddressable_of_lookup",
           "full_name": "SeLe4n.Model.CNode.slotAddressable_of_lookup",
-          "line": 2311,
+          "line": 2309,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.CNode.lookup",
@@ -537219,7 +537201,7 @@
           "kind": "theorem",
           "name": "slotAddressable_of_lookup_insert",
           "full_name": "SeLe4n.Model.CNode.slotAddressable_of_lookup_insert",
-          "line": 2322,
+          "line": 2320,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.CNode.insert",
@@ -537235,7 +537217,7 @@
           "kind": "theorem",
           "name": "insert_slots_of_addressable",
           "full_name": "SeLe4n.Model.CNode.insert_slots_of_addressable",
-          "line": 2329,
+          "line": 2327,
           "called": [
             "SeLe4n.Erased.out_map",
             "SeLe4n.Model.CNode",
@@ -537252,7 +537234,7 @@
           "kind": "theorem",
           "name": "insert_eq_self_of_not_addressable",
           "full_name": "SeLe4n.Model.CNode.insert_eq_self_of_not_addressable",
-          "line": 2335,
+          "line": 2333,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.CNode.insert",
@@ -537266,7 +537248,7 @@
           "kind": "theorem",
           "name": "insert_radixWidth",
           "full_name": "SeLe4n.Model.CNode.insert_radixWidth",
-          "line": 2339,
+          "line": 2337,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.CNode.insert",
@@ -537278,7 +537260,7 @@
           "kind": "theorem",
           "name": "mem_lookup_of_slotsUnique",
           "full_name": "SeLe4n.Model.CNode.mem_lookup_of_slotsUnique",
-          "line": 2343,
+          "line": 2341,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.mem_iff_isSome_getElem?",
             "SeLe4n.Model.CNode",
@@ -537291,7 +537273,7 @@
           "kind": "theorem",
           "name": "lookup_insert_eq",
           "full_name": "SeLe4n.Model.CNode.lookup_insert_eq",
-          "line": 2353,
+          "line": 2351,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq",
             "SeLe4n.Model.CNode",
@@ -537307,7 +537289,7 @@
           "kind": "theorem",
           "name": "lookup_insert_ne",
           "full_name": "SeLe4n.Model.CNode.lookup_insert_ne",
-          "line": 2363,
+          "line": 2361,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_ne",
             "SeLe4n.Model.CNode",
@@ -537324,7 +537306,7 @@
           "kind": "theorem",
           "name": "lookup_remove_ne",
           "full_name": "SeLe4n.Model.CNode.lookup_remove_ne",
-          "line": 2377,
+          "line": 2375,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.getElem?_erase_ne_K",
             "SeLe4n.Model.CNode",
@@ -537339,7 +537321,7 @@
           "kind": "theorem",
           "name": "lookup_insert_ne_none",
           "full_name": "SeLe4n.Model.CNode.lookup_insert_ne_none",
-          "line": 2389,
+          "line": 2387,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.CNode.insert",
@@ -537357,7 +537339,7 @@
           "kind": "instance",
           "name": "instBEqCNode",
           "full_name": "SeLe4n.Model.instBEqCNode",
-          "line": 2405,
+          "line": 2403,
           "called": [
             "SeLe4n.Model.CNode"
           ]
@@ -537366,7 +537348,7 @@
           "kind": "theorem",
           "name": "CNode.beq_sound",
           "full_name": "SeLe4n.Model.CNode.beq_sound",
-          "line": 2416,
+          "line": 2414,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.CNode.lookup",
@@ -537378,14 +537360,14 @@
           "kind": "inductive",
           "name": "DerivationOp",
           "full_name": "SeLe4n.Model.DerivationOp",
-          "line": 2429,
+          "line": 2427,
           "called": []
         },
         {
           "kind": "structure",
           "name": "CapDerivationEdge",
           "full_name": "SeLe4n.Model.CapDerivationEdge",
-          "line": 2449,
+          "line": 2447,
           "called": [
             "SeLe4n.Model.DerivationOp",
             "SeLe4n.Model.SlotRef"
@@ -537395,7 +537377,7 @@
           "kind": "def",
           "name": "isChildOf",
           "full_name": "SeLe4n.Model.CapDerivationEdge.isChildOf",
-          "line": 2457,
+          "line": 2455,
           "called": [
             "SeLe4n.Model.CapDerivationEdge",
             "SeLe4n.Model.SlotRef"
@@ -537405,7 +537387,7 @@
           "kind": "def",
           "name": "isParentOf",
           "full_name": "SeLe4n.Model.CapDerivationEdge.isParentOf",
-          "line": 2460,
+          "line": 2458,
           "called": [
             "SeLe4n.Model.CapDerivationEdge",
             "SeLe4n.Model.SlotRef"
@@ -537415,7 +537397,7 @@
           "kind": "structure",
           "name": "CapDerivationTree",
           "full_name": "SeLe4n.Model.CapDerivationTree",
-          "line": 2479,
+          "line": 2477,
           "called": [
             "SeLe4n.Erased",
             "SeLe4n.InterruptLineSet",
@@ -537427,7 +537409,7 @@
           "kind": "def",
           "name": "edges",
           "full_name": "SeLe4n.Model.CapDerivationTree.edges",
-          "line": 2508,
+          "line": 2506,
           "called": [
             "SeLe4n.Model.CapDerivationEdge",
             "SeLe4n.Model.CapDerivationTree"
@@ -537437,7 +537419,7 @@
           "kind": "theorem",
           "name": "edges_length_le",
           "full_name": "SeLe4n.Model.CapDerivationTree.edges_length_le",
-          "line": 2511,
+          "line": 2509,
           "called": [
             "SeLe4n.Model.CapDerivationTree",
             "SeLe4n.Model.CapDerivationTree.edges"
@@ -537447,7 +537429,7 @@
           "kind": "def",
           "name": "rootChains",
           "full_name": "SeLe4n.Model.CapDerivationTree.rootChains",
-          "line": 2517,
+          "line": 2515,
           "called": [
             "SeLe4n.Model.CapDerivationTree",
             "SeLe4n.Model.SlotRef"
@@ -537457,7 +537439,7 @@
           "kind": "theorem",
           "name": "ext",
           "full_name": "SeLe4n.Model.CapDerivationTree.ext",
-          "line": 2521,
+          "line": 2519,
           "called": [
             "SeLe4n.Erased.ext",
             "SeLe4n.Model.CapDerivationTree",
@@ -537469,7 +537451,7 @@
           "kind": "def",
           "name": "empty",
           "full_name": "SeLe4n.Model.CapDerivationTree.empty",
-          "line": 2531,
+          "line": 2529,
           "called": [
             "SeLe4n.Erased.mk",
             "SeLe4n.Model.CapDerivationTree"
@@ -537479,7 +537461,7 @@
           "kind": "theorem",
           "name": "empty_edges",
           "full_name": "SeLe4n.Model.CapDerivationTree.empty_edges",
-          "line": 2534,
+          "line": 2532,
           "called": [
             "SeLe4n.Model.CapDerivationTree.edges",
             "SeLe4n.Model.CapDerivationTree.empty"
@@ -537489,7 +537471,7 @@
           "kind": "def",
           "name": "withIrqLineIssued",
           "full_name": "SeLe4n.Model.CapDerivationTree.withIrqLineIssued",
-          "line": 2539,
+          "line": 2537,
           "called": [
             "SeLe4n.InterruptLineSet.set",
             "SeLe4n.Model.CapDerivationTree"
@@ -537499,7 +537481,7 @@
           "kind": "theorem",
           "name": "withIrqLineIssued_edges",
           "full_name": "SeLe4n.Model.CapDerivationTree.withIrqLineIssued_edges",
-          "line": 2544,
+          "line": 2542,
           "called": [
             "SeLe4n.Model.CapDerivationTree",
             "SeLe4n.Model.CapDerivationTree.edges",
@@ -537510,7 +537492,7 @@
           "kind": "theorem",
           "name": "withIrqLineIssued_edgesGhost",
           "full_name": "SeLe4n.Model.CapDerivationTree.withIrqLineIssued_edgesGhost",
-          "line": 2547,
+          "line": 2545,
           "called": [
             "SeLe4n.Model.CapDerivationTree",
             "SeLe4n.Model.CapDerivationTree.withIrqLineIssued"
@@ -537520,7 +537502,7 @@
           "kind": "theorem",
           "name": "withIrqLineIssued_rootChainsGhost",
           "full_name": "SeLe4n.Model.CapDerivationTree.withIrqLineIssued_rootChainsGhost",
-          "line": 2550,
+          "line": 2548,
           "called": [
             "SeLe4n.Model.CapDerivationTree",
             "SeLe4n.Model.CapDerivationTree.withIrqLineIssued"
@@ -537530,7 +537512,7 @@
           "kind": "theorem",
           "name": "withIrqLineIssued_edgeBound",
           "full_name": "SeLe4n.Model.CapDerivationTree.withIrqLineIssued_edgeBound",
-          "line": 2553,
+          "line": 2551,
           "called": [
             "SeLe4n.Model.CapDerivationTree",
             "SeLe4n.Model.CapDerivationTree.withIrqLineIssued"
@@ -537540,7 +537522,7 @@
           "kind": "theorem",
           "name": "withIrqLineIssued_issuedIrqLines",
           "full_name": "SeLe4n.Model.CapDerivationTree.withIrqLineIssued_issuedIrqLines",
-          "line": 2556,
+          "line": 2554,
           "called": [
             "SeLe4n.InterruptLineSet.set",
             "SeLe4n.Model.CapDerivationTree",
@@ -537551,7 +537533,7 @@
           "kind": "def",
           "name": "withFreshIrqLines",
           "full_name": "SeLe4n.Model.CapDerivationTree.withFreshIrqLines",
-          "line": 2563,
+          "line": 2561,
           "called": [
             "SeLe4n.InterruptLineSet.fresh",
             "SeLe4n.Model.CapDerivationTree"
@@ -537561,7 +537543,7 @@
           "kind": "theorem",
           "name": "withFreshIrqLines_eq",
           "full_name": "SeLe4n.Model.CapDerivationTree.withFreshIrqLines_eq",
-          "line": 2567,
+          "line": 2565,
           "called": [
             "SeLe4n.InterruptLineSet.fresh_eq",
             "SeLe4n.Model.CapDerivationTree",
@@ -537572,7 +537554,7 @@
           "kind": "theorem",
           "name": "empty_rootChains",
           "full_name": "SeLe4n.Model.CapDerivationTree.empty_rootChains",
-          "line": 2570,
+          "line": 2568,
           "called": [
             "SeLe4n.Model.CapDerivationTree.empty",
             "SeLe4n.Model.CapDerivationTree.rootChains"
@@ -537582,7 +537564,7 @@
           "kind": "def",
           "name": "addEdge",
           "full_name": "SeLe4n.Model.CapDerivationTree.addEdge",
-          "line": 2577,
+          "line": 2575,
           "called": [
             "SeLe4n.Erased.out_map",
             "SeLe4n.Model.CapDerivationTree",
@@ -537594,7 +537576,7 @@
           "kind": "theorem",
           "name": "addEdge_edges",
           "full_name": "SeLe4n.Model.CapDerivationTree.addEdge_edges",
-          "line": 2583,
+          "line": 2581,
           "called": [
             "SeLe4n.Erased.out_map",
             "SeLe4n.Model.CapDerivationTree",
@@ -537608,7 +537590,7 @@
           "kind": "theorem",
           "name": "addEdge_rootChains",
           "full_name": "SeLe4n.Model.CapDerivationTree.addEdge_rootChains",
-          "line": 2588,
+          "line": 2586,
           "called": [
             "SeLe4n.Model.CapDerivationTree",
             "SeLe4n.Model.CapDerivationTree.addEdge",
@@ -537621,7 +537603,7 @@
           "kind": "theorem",
           "name": "addEdge_edgeBound",
           "full_name": "SeLe4n.Model.CapDerivationTree.addEdge_edgeBound",
-          "line": 2591,
+          "line": 2589,
           "called": [
             "SeLe4n.Model.CapDerivationTree",
             "SeLe4n.Model.CapDerivationTree.addEdge",
@@ -537633,7 +537615,7 @@
           "kind": "theorem",
           "name": "addEdge_issuedIrqLines",
           "full_name": "SeLe4n.Model.CapDerivationTree.addEdge_issuedIrqLines",
-          "line": 2594,
+          "line": 2592,
           "called": [
             "SeLe4n.Model.CapDerivationTree",
             "SeLe4n.Model.CapDerivationTree.addEdge",
@@ -537645,7 +537627,7 @@
           "kind": "def",
           "name": "appendRoot",
           "full_name": "SeLe4n.Model.CapDerivationTree.appendRoot",
-          "line": 2601,
+          "line": 2599,
           "called": [
             "SeLe4n.Model.CapDerivationTree",
             "SeLe4n.Model.SlotRef"
@@ -537655,7 +537637,7 @@
           "kind": "theorem",
           "name": "appendRoot_edges",
           "full_name": "SeLe4n.Model.CapDerivationTree.appendRoot_edges",
-          "line": 2608,
+          "line": 2606,
           "called": [
             "SeLe4n.Model.CapDerivationTree",
             "SeLe4n.Model.CapDerivationTree.appendRoot",
@@ -537667,7 +537649,7 @@
           "kind": "theorem",
           "name": "appendRoot_issuedIrqLines",
           "full_name": "SeLe4n.Model.CapDerivationTree.appendRoot_issuedIrqLines",
-          "line": 2611,
+          "line": 2609,
           "called": [
             "SeLe4n.Model.CapDerivationTree",
             "SeLe4n.Model.CapDerivationTree.appendRoot",
@@ -537678,7 +537660,7 @@
           "kind": "theorem",
           "name": "appendRoot_edgeBound",
           "full_name": "SeLe4n.Model.CapDerivationTree.appendRoot_edgeBound",
-          "line": 2614,
+          "line": 2612,
           "called": [
             "SeLe4n.Model.CapDerivationTree",
             "SeLe4n.Model.CapDerivationTree.appendRoot",
@@ -537689,7 +537671,7 @@
           "kind": "theorem",
           "name": "appendRoot_rootChains",
           "full_name": "SeLe4n.Model.CapDerivationTree.appendRoot_rootChains",
-          "line": 2617,
+          "line": 2615,
           "called": [
             "SeLe4n.Erased.out_map",
             "SeLe4n.Model.CapDerivationTree",
@@ -537702,7 +537684,7 @@
           "kind": "def",
           "name": "mentions",
           "full_name": "SeLe4n.Model.CapDerivationTree.mentions",
-          "line": 2626,
+          "line": 2624,
           "called": [
             "SeLe4n.Model.CapDerivationTree",
             "SeLe4n.Model.CapDerivationTree.edges",
@@ -537714,7 +537696,7 @@
           "kind": "theorem",
           "name": "mentions_of_edge",
           "full_name": "SeLe4n.Model.CapDerivationTree.mentions_of_edge",
-          "line": 2630,
+          "line": 2628,
           "called": [
             "SeLe4n.Model.CapDerivationEdge",
             "SeLe4n.Model.CapDerivationTree",
@@ -537727,7 +537709,7 @@
           "kind": "theorem",
           "name": "not_edge_of_not_mentions",
           "full_name": "SeLe4n.Model.CapDerivationTree.not_edge_of_not_mentions",
-          "line": 2635,
+          "line": 2633,
           "called": [
             "SeLe4n.Model.CapDerivationTree",
             "SeLe4n.Model.CapDerivationTree.edges",
@@ -537739,7 +537721,7 @@
           "kind": "theorem",
           "name": "not_root_of_not_mentions",
           "full_name": "SeLe4n.Model.CapDerivationTree.not_root_of_not_mentions",
-          "line": 2640,
+          "line": 2638,
           "called": [
             "SeLe4n.Model.CapDerivationTree",
             "SeLe4n.Model.CapDerivationTree.mentions",
@@ -537751,7 +537733,7 @@
           "kind": "def",
           "name": "childrenOf",
           "full_name": "SeLe4n.Model.CapDerivationTree.childrenOf",
-          "line": 2646,
+          "line": 2644,
           "called": [
             "SeLe4n.Model.CapDerivationTree",
             "SeLe4n.Model.CapDerivationTree.edges",
@@ -537762,7 +537744,7 @@
           "kind": "def",
           "name": "parentOf",
           "full_name": "SeLe4n.Model.CapDerivationTree.parentOf",
-          "line": 2651,
+          "line": 2649,
           "called": [
             "SeLe4n.Model.CapDerivationTree",
             "SeLe4n.Model.CapDerivationTree.edges",
@@ -537773,7 +537755,7 @@
           "kind": "def",
           "name": "descendantsOf",
           "full_name": "SeLe4n.Model.CapDerivationTree.descendantsOf",
-          "line": 2673,
+          "line": 2671,
           "called": [
             "SeLe4n.Model.CapDerivationTree",
             "SeLe4n.Model.CapDerivationTree.childrenOf",
@@ -537784,7 +537766,7 @@
           "kind": "def",
           "name": "descendantsOf.go",
           "full_name": "SeLe4n.Model.CapDerivationTree.descendantsOf.go",
-          "line": 2677,
+          "line": 2675,
           "called": [
             "SeLe4n.Model.SlotRef"
           ]
@@ -537793,7 +537775,7 @@
           "kind": "def",
           "name": "acyclic",
           "full_name": "SeLe4n.Model.CapDerivationTree.acyclic",
-          "line": 2687,
+          "line": 2685,
           "called": [
             "SeLe4n.Model.CapDerivationTree",
             "SeLe4n.Model.CapDerivationTree.descendantsOf",
@@ -537804,7 +537786,7 @@
           "kind": "theorem",
           "name": "empty_acyclic",
           "full_name": "SeLe4n.Model.CapDerivationTree.empty_acyclic",
-          "line": 2690,
+          "line": 2688,
           "called": [
             "SeLe4n.Model.CapDerivationTree.acyclic",
             "SeLe4n.Model.CapDerivationTree.empty",
@@ -537815,7 +537797,7 @@
           "kind": "theorem",
           "name": "empty_not_mentions",
           "full_name": "SeLe4n.Model.CapDerivationTree.empty_not_mentions",
-          "line": 2695,
+          "line": 2693,
           "called": [
             "SeLe4n.Model.CapDerivationTree.empty",
             "SeLe4n.Model.CapDerivationTree.empty_edges",
@@ -537828,7 +537810,7 @@
           "kind": "def",
           "name": "edgeWellFounded",
           "full_name": "SeLe4n.Model.CapDerivationTree.edgeWellFounded",
-          "line": 2708,
+          "line": 2706,
           "called": [
             "SeLe4n.Model.CapDerivationTree",
             "SeLe4n.Model.CapDerivationTree.edges",
@@ -537839,7 +537821,7 @@
           "kind": "theorem",
           "name": "empty_edgeWellFounded",
           "full_name": "SeLe4n.Model.CapDerivationTree.empty_edgeWellFounded",
-          "line": 2718,
+          "line": 2716,
           "called": [
             "SeLe4n.Model.CapDerivationTree.edgeWellFounded",
             "SeLe4n.Model.CapDerivationTree.empty",
@@ -537850,7 +537832,7 @@
           "kind": "theorem",
           "name": "edgeWellFounded_sub",
           "full_name": "SeLe4n.Model.CapDerivationTree.edgeWellFounded_sub",
-          "line": 2727,
+          "line": 2725,
           "called": [
             "SeLe4n.Model.CapDerivationTree",
             "SeLe4n.Model.CapDerivationTree.edgeWellFounded",
@@ -537861,7 +537843,7 @@
           "kind": "theorem",
           "name": "addEdge_preserves_edgeWellFounded_fresh",
           "full_name": "SeLe4n.Model.CapDerivationTree.addEdge_preserves_edgeWellFounded_fresh",
-          "line": 2743,
+          "line": 2741,
           "called": [
             "SeLe4n.Model.CapDerivationEdge",
             "SeLe4n.Model.CapDerivationTree",
@@ -537877,7 +537859,7 @@
           "kind": "def",
           "name": "cdtReachable",
           "full_name": "SeLe4n.Model.CapDerivationTree.cdtReachable",
-          "line": 2810,
+          "line": 2808,
           "called": [
             "SeLe4n.Model.CapDerivationTree",
             "SeLe4n.Model.CapDerivationTree.edges",
@@ -537888,7 +537870,7 @@
           "kind": "theorem",
           "name": "freshChild_not_reachable",
           "full_name": "SeLe4n.Model.CapDerivationTree.freshChild_not_reachable",
-          "line": 2821,
+          "line": 2819,
           "called": [
             "SeLe4n.Model.CapDerivationTree",
             "SeLe4n.Model.CapDerivationTree.cdtReachable",
@@ -537900,7 +537882,7 @@
           "kind": "theorem",
           "name": "addEdge_preserves_edgeWellFounded_noParent",
           "full_name": "SeLe4n.Model.CapDerivationTree.addEdge_preserves_edgeWellFounded_noParent",
-          "line": 2853,
+          "line": 2851,
           "called": [
             "SeLe4n.Model.CapDerivationEdge",
             "SeLe4n.Model.CapDerivationTree",
@@ -537916,28 +537898,28 @@
           "kind": "theorem",
           "name": "transGen_of_steps",
           "full_name": "SeLe4n.Model.CapDerivationTree.transGen_of_steps",
-          "line": 2988,
+          "line": 2986,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "steps_of_transGen",
           "full_name": "SeLe4n.Model.CapDerivationTree.steps_of_transGen",
-          "line": 3007,
+          "line": 3005,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "transGen_lift",
           "full_name": "SeLe4n.Model.CapDerivationTree.transGen_lift",
-          "line": 3035,
+          "line": 3033,
           "called": []
         },
         {
           "kind": "def",
           "name": "edgeStep",
           "full_name": "SeLe4n.Model.CapDerivationTree.edgeStep",
-          "line": 3043,
+          "line": 3041,
           "called": [
             "SeLe4n.Model.CapDerivationTree",
             "SeLe4n.Model.CapDerivationTree.edges",
@@ -537948,7 +537930,7 @@
           "kind": "theorem",
           "name": "edgeWellFounded_of_edges_transGen",
           "full_name": "SeLe4n.Model.CapDerivationTree.edgeWellFounded_of_edges_transGen",
-          "line": 3049,
+          "line": 3047,
           "called": [
             "SeLe4n.Model.CapDerivationTree",
             "SeLe4n.Model.CapDerivationTree.edgeStep",
@@ -537963,7 +537945,7 @@
           "kind": "def",
           "name": "withoutNodeEdges",
           "full_name": "SeLe4n.Model.CapDerivationTree.withoutNodeEdges",
-          "line": 3061,
+          "line": 3059,
           "called": [
             "SeLe4n.Model.CapDerivationEdge",
             "SeLe4n.Model.CapDerivationEdge.isChildOf",
@@ -537975,7 +537957,7 @@
           "kind": "def",
           "name": "reparentEdges",
           "full_name": "SeLe4n.Model.CapDerivationTree.reparentEdges",
-          "line": 3065,
+          "line": 3063,
           "called": [
             "SeLe4n.Model.CapDerivationEdge",
             "SeLe4n.Model.SlotRef"
@@ -537985,7 +537967,7 @@
           "kind": "theorem",
           "name": "reparentEdges_length",
           "full_name": "SeLe4n.Model.CapDerivationTree.reparentEdges_length",
-          "line": 3068,
+          "line": 3066,
           "called": [
             "SeLe4n.Model.CapDerivationEdge",
             "SeLe4n.Model.CapDerivationTree.reparentEdges",
@@ -537996,14 +537978,14 @@
           "kind": "theorem",
           "name": "filter_not_and_length_add",
           "full_name": "SeLe4n.Model.CapDerivationTree.filter_not_and_length_add",
-          "line": 3071,
+          "line": 3069,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "withoutNodeEdges_length_add",
           "full_name": "SeLe4n.Model.CapDerivationTree.withoutNodeEdges_length_add",
-          "line": 3080,
+          "line": 3078,
           "called": [
             "SeLe4n.Model.CapDerivationEdge",
             "SeLe4n.Model.CapDerivationEdge.isParentOf",
@@ -538016,7 +537998,7 @@
           "kind": "def",
           "name": "replaceSlot",
           "full_name": "SeLe4n.Model.CapDerivationTree.replaceSlot",
-          "line": 3085,
+          "line": 3083,
           "called": [
             "SeLe4n.Model.SlotRef"
           ]
@@ -538025,7 +538007,7 @@
           "kind": "theorem",
           "name": "replaceSlot_of_not_mem",
           "full_name": "SeLe4n.Model.CapDerivationTree.replaceSlot_of_not_mem",
-          "line": 3088,
+          "line": 3086,
           "called": [
             "SeLe4n.Model.CapDerivationTree.replaceSlot",
             "SeLe4n.Model.SlotRef"
@@ -538035,7 +538017,7 @@
           "kind": "theorem",
           "name": "replaceSlot_append",
           "full_name": "SeLe4n.Model.CapDerivationTree.replaceSlot_append",
-          "line": 3096,
+          "line": 3094,
           "called": [
             "SeLe4n.Model.CapDerivationTree.replaceSlot",
             "SeLe4n.Model.SlotRef"
@@ -538045,7 +538027,7 @@
           "kind": "theorem",
           "name": "replaceSlot_cons_self",
           "full_name": "SeLe4n.Model.CapDerivationTree.replaceSlot_cons_self",
-          "line": 3100,
+          "line": 3098,
           "called": [
             "SeLe4n.Model.CapDerivationTree.replaceSlot",
             "SeLe4n.Model.SlotRef"
@@ -538055,7 +538037,7 @@
           "kind": "theorem",
           "name": "mem_replaceSlot",
           "full_name": "SeLe4n.Model.CapDerivationTree.mem_replaceSlot",
-          "line": 3104,
+          "line": 3102,
           "called": [
             "SeLe4n.Model.CapDerivationTree.replaceSlot",
             "SeLe4n.Model.SlotRef"
@@ -538065,7 +538047,7 @@
           "kind": "def",
           "name": "spliceEdgesFrom",
           "full_name": "SeLe4n.Model.CapDerivationTree.spliceEdgesFrom",
-          "line": 3120,
+          "line": 3118,
           "called": [
             "SeLe4n.Model.CapDerivationEdge",
             "SeLe4n.Model.CapDerivationTree.reparentEdges",
@@ -538077,7 +538059,7 @@
           "kind": "def",
           "name": "spliceEdges",
           "full_name": "SeLe4n.Model.CapDerivationTree.spliceEdges",
-          "line": 3132,
+          "line": 3130,
           "called": [
             "SeLe4n.Model.CapDerivationEdge",
             "SeLe4n.Model.CapDerivationEdge.isParentOf",
@@ -538089,7 +538071,7 @@
           "kind": "theorem",
           "name": "spliceEdgesFrom_length_add",
           "full_name": "SeLe4n.Model.CapDerivationTree.spliceEdgesFrom_length_add",
-          "line": 3135,
+          "line": 3133,
           "called": [
             "SeLe4n.Model.CapDerivationEdge",
             "SeLe4n.Model.CapDerivationEdge.isParentOf",
@@ -538103,7 +538085,7 @@
           "kind": "theorem",
           "name": "spliceEdges_length_le",
           "full_name": "SeLe4n.Model.CapDerivationTree.spliceEdges_length_le",
-          "line": 3154,
+          "line": 3152,
           "called": [
             "SeLe4n.Model.CapDerivationEdge",
             "SeLe4n.Model.CapDerivationEdge.isParentOf",
@@ -538116,7 +538098,7 @@
           "kind": "theorem",
           "name": "spliceEdgesFrom_of_no_parent",
           "full_name": "SeLe4n.Model.CapDerivationTree.spliceEdgesFrom_of_no_parent",
-          "line": 3160,
+          "line": 3158,
           "called": [
             "SeLe4n.Model.CapDerivationEdge",
             "SeLe4n.Model.CapDerivationEdge.isChildOf",
@@ -538130,7 +538112,7 @@
           "kind": "theorem",
           "name": "spliceEdgesFrom_split",
           "full_name": "SeLe4n.Model.CapDerivationTree.spliceEdgesFrom_split",
-          "line": 3178,
+          "line": 3176,
           "called": [
             "SeLe4n.Model.CapDerivationEdge",
             "SeLe4n.Model.CapDerivationEdge.isChildOf",
@@ -538145,7 +538127,7 @@
           "kind": "theorem",
           "name": "mem_spliceEdgesFrom",
           "full_name": "SeLe4n.Model.CapDerivationTree.mem_spliceEdgesFrom",
-          "line": 3200,
+          "line": 3198,
           "called": [
             "SeLe4n.Model.CapDerivationEdge",
             "SeLe4n.Model.CapDerivationEdge.isChildOf",
@@ -538159,7 +538141,7 @@
           "kind": "def",
           "name": "spliceRootChains",
           "full_name": "SeLe4n.Model.CapDerivationTree.spliceRootChains",
-          "line": 3233,
+          "line": 3231,
           "called": [
             "SeLe4n.Model.CapDerivationTree.replaceSlot",
             "SeLe4n.Model.SlotRef"
@@ -538169,7 +538151,7 @@
           "kind": "theorem",
           "name": "mem_flatten_spliceRootChains",
           "full_name": "SeLe4n.Model.CapDerivationTree.mem_flatten_spliceRootChains",
-          "line": 3240,
+          "line": 3238,
           "called": [
             "SeLe4n.Model.CapDerivationTree.mem_replaceSlot",
             "SeLe4n.Model.CapDerivationTree.spliceRootChains",
@@ -538180,7 +538162,7 @@
           "kind": "theorem",
           "name": "mem_flatten_map_replaceSlot_nil",
           "full_name": "SeLe4n.Model.CapDerivationTree.mem_flatten_map_replaceSlot_nil",
-          "line": 3260,
+          "line": 3258,
           "called": [
             "SeLe4n.Model.CapDerivationTree.mem_replaceSlot",
             "SeLe4n.Model.CapDerivationTree.replaceSlot",
@@ -538191,7 +538173,7 @@
           "kind": "def",
           "name": "hasParentEdge",
           "full_name": "SeLe4n.Model.CapDerivationTree.hasParentEdge",
-          "line": 3269,
+          "line": 3267,
           "called": [
             "SeLe4n.Model.CapDerivationEdge",
             "SeLe4n.Model.CapDerivationEdge.isChildOf",
@@ -538202,7 +538184,7 @@
           "kind": "theorem",
           "name": "hasParentEdge_eq_false_iff",
           "full_name": "SeLe4n.Model.CapDerivationTree.hasParentEdge_eq_false_iff",
-          "line": 3272,
+          "line": 3270,
           "called": [
             "SeLe4n.Model.CapDerivationEdge",
             "SeLe4n.Model.CapDerivationEdge.isChildOf",
@@ -538214,7 +538196,7 @@
           "kind": "def",
           "name": "spliceNode",
           "full_name": "SeLe4n.Model.CapDerivationTree.spliceNode",
-          "line": 3285,
+          "line": 3283,
           "called": [
             "SeLe4n.Erased.mk",
             "SeLe4n.Erased.out_map",
@@ -538234,7 +538216,7 @@
           "kind": "theorem",
           "name": "spliceNode_issuedIrqLines",
           "full_name": "SeLe4n.Model.CapDerivationTree.spliceNode_issuedIrqLines",
-          "line": 3293,
+          "line": 3291,
           "called": [
             "SeLe4n.Model.CapDerivationTree",
             "SeLe4n.Model.CapDerivationTree.spliceNode",
@@ -538245,7 +538227,7 @@
           "kind": "theorem",
           "name": "spliceNode_edges_eq",
           "full_name": "SeLe4n.Model.CapDerivationTree.spliceNode_edges_eq",
-          "line": 3296,
+          "line": 3294,
           "called": [
             "SeLe4n.Erased.out_map",
             "SeLe4n.Model.CapDerivationTree",
@@ -538259,7 +538241,7 @@
           "kind": "theorem",
           "name": "spliceNode_rootChains",
           "full_name": "SeLe4n.Model.CapDerivationTree.spliceNode_rootChains",
-          "line": 3300,
+          "line": 3298,
           "called": [
             "SeLe4n.Erased.out_mk",
             "SeLe4n.Model.CapDerivationTree",
@@ -538277,7 +538259,7 @@
           "kind": "theorem",
           "name": "spliceNode_edgeBound",
           "full_name": "SeLe4n.Model.CapDerivationTree.spliceNode_edgeBound",
-          "line": 3306,
+          "line": 3304,
           "called": [
             "SeLe4n.Model.CapDerivationTree",
             "SeLe4n.Model.CapDerivationTree.spliceNode",
@@ -538288,7 +538270,7 @@
           "kind": "def",
           "name": "renameSlot",
           "full_name": "SeLe4n.Model.CapDerivationTree.renameSlot",
-          "line": 3310,
+          "line": 3308,
           "called": [
             "SeLe4n.Model.SlotRef"
           ]
@@ -538297,7 +538279,7 @@
           "kind": "def",
           "name": "renameEdge",
           "full_name": "SeLe4n.Model.CapDerivationTree.renameEdge",
-          "line": 3313,
+          "line": 3311,
           "called": [
             "SeLe4n.Model.CapDerivationEdge",
             "SeLe4n.Model.CapDerivationTree.renameSlot",
@@ -538308,7 +538290,7 @@
           "kind": "def",
           "name": "moveEdges",
           "full_name": "SeLe4n.Model.CapDerivationTree.moveEdges",
-          "line": 3318,
+          "line": 3316,
           "called": [
             "SeLe4n.Model.CapDerivationEdge",
             "SeLe4n.Model.CapDerivationTree.renameEdge",
@@ -538319,7 +538301,7 @@
           "kind": "def",
           "name": "moveNode",
           "full_name": "SeLe4n.Model.CapDerivationTree.moveNode",
-          "line": 3329,
+          "line": 3327,
           "called": [
             "SeLe4n.Erased.out_map",
             "SeLe4n.Model.CapDerivationTree",
@@ -538332,7 +538314,7 @@
           "kind": "theorem",
           "name": "moveNode_issuedIrqLines",
           "full_name": "SeLe4n.Model.CapDerivationTree.moveNode_issuedIrqLines",
-          "line": 3334,
+          "line": 3332,
           "called": [
             "SeLe4n.Model.CapDerivationTree",
             "SeLe4n.Model.CapDerivationTree.moveNode",
@@ -538343,7 +538325,7 @@
           "kind": "theorem",
           "name": "moveNode_edges_eq",
           "full_name": "SeLe4n.Model.CapDerivationTree.moveNode_edges_eq",
-          "line": 3337,
+          "line": 3335,
           "called": [
             "SeLe4n.Erased.out_map",
             "SeLe4n.Model.CapDerivationTree",
@@ -538357,7 +538339,7 @@
           "kind": "theorem",
           "name": "moveNode_rootChains",
           "full_name": "SeLe4n.Model.CapDerivationTree.moveNode_rootChains",
-          "line": 3341,
+          "line": 3339,
           "called": [
             "SeLe4n.Erased.out_map",
             "SeLe4n.Model.CapDerivationTree",
@@ -538371,7 +538353,7 @@
           "kind": "theorem",
           "name": "moveNode_edgeBound",
           "full_name": "SeLe4n.Model.CapDerivationTree.moveNode_edgeBound",
-          "line": 3345,
+          "line": 3343,
           "called": [
             "SeLe4n.Model.CapDerivationTree",
             "SeLe4n.Model.CapDerivationTree.moveNode",
@@ -538382,7 +538364,7 @@
           "kind": "theorem",
           "name": "spliceNode_edges",
           "full_name": "SeLe4n.Model.CapDerivationTree.spliceNode_edges",
-          "line": 3350,
+          "line": 3348,
           "called": [
             "SeLe4n.Model.CapDerivationEdge",
             "SeLe4n.Model.CapDerivationEdge.isParentOf",
@@ -538397,7 +538379,7 @@
           "kind": "theorem",
           "name": "spliceNode_edgeWellFounded",
           "full_name": "SeLe4n.Model.CapDerivationTree.spliceNode_edgeWellFounded",
-          "line": 3363,
+          "line": 3361,
           "called": [
             "SeLe4n.Model.CapDerivationTree",
             "SeLe4n.Model.CapDerivationTree.edgeWellFounded",
@@ -538410,7 +538392,7 @@
           "kind": "theorem",
           "name": "spliceNode_rootChains_mem",
           "full_name": "SeLe4n.Model.CapDerivationTree.spliceNode_rootChains_mem",
-          "line": 3371,
+          "line": 3369,
           "called": [
             "SeLe4n.Model.CapDerivationTree",
             "SeLe4n.Model.CapDerivationTree.childrenOf",
@@ -538427,7 +538409,7 @@
           "kind": "theorem",
           "name": "spliceNode_mentions",
           "full_name": "SeLe4n.Model.CapDerivationTree.spliceNode_mentions",
-          "line": 3381,
+          "line": 3379,
           "called": [
             "SeLe4n.Model.CapDerivationTree",
             "SeLe4n.Model.CapDerivationTree.childrenOf",
@@ -538440,7 +538422,7 @@
           "kind": "theorem",
           "name": "edgeWellFounded_no_self_edge",
           "full_name": "SeLe4n.Model.CapDerivationTree.edgeWellFounded_no_self_edge",
-          "line": 3396,
+          "line": 3394,
           "called": [
             "SeLe4n.Model.CapDerivationEdge",
             "SeLe4n.Model.CapDerivationTree",
@@ -538452,7 +538434,7 @@
           "kind": "theorem",
           "name": "spliceNode_not_mentions_self",
           "full_name": "SeLe4n.Model.CapDerivationTree.spliceNode_not_mentions_self",
-          "line": 3408,
+          "line": 3406,
           "called": [
             "SeLe4n.Model.CapDerivationEdge.isParentOf",
             "SeLe4n.Model.CapDerivationTree",
@@ -538468,7 +538450,7 @@
           "kind": "theorem",
           "name": "edgeWellFounded_of_map",
           "full_name": "SeLe4n.Model.CapDerivationTree.edgeWellFounded_of_map",
-          "line": 3427,
+          "line": 3425,
           "called": [
             "SeLe4n.Model.CapDerivationTree",
             "SeLe4n.Model.CapDerivationTree.edgeWellFounded",
@@ -538480,7 +538462,7 @@
           "kind": "theorem",
           "name": "renameSlot_back",
           "full_name": "SeLe4n.Model.CapDerivationTree.renameSlot_back",
-          "line": 3441,
+          "line": 3439,
           "called": [
             "SeLe4n.Model.CapDerivationTree.renameSlot",
             "SeLe4n.Model.SlotRef"
@@ -538490,7 +538472,7 @@
           "kind": "theorem",
           "name": "moveNode_edgeWellFounded",
           "full_name": "SeLe4n.Model.CapDerivationTree.moveNode_edgeWellFounded",
-          "line": 3450,
+          "line": 3448,
           "called": [
             "SeLe4n.Model.CapDerivationTree",
             "SeLe4n.Model.CapDerivationTree.edgeWellFounded",
@@ -538508,7 +538490,7 @@
           "kind": "theorem",
           "name": "moveNode_mentions",
           "full_name": "SeLe4n.Model.CapDerivationTree.moveNode_mentions",
-          "line": 3461,
+          "line": 3459,
           "called": [
             "SeLe4n.Model.CapDerivationTree",
             "SeLe4n.Model.CapDerivationTree.mentions",
@@ -538523,7 +538505,7 @@
           "kind": "theorem",
           "name": "foldl_insert_contains",
           "full_name": "SeLe4n.Model.CapDerivationTree.foldl_insert_contains",
-          "line": 3497,
+          "line": 3495,
           "called": [
             "SeLe4n.HashSet_contains_insert_iff",
             "SeLe4n.HashSet_contains_insert_self",
@@ -538534,7 +538516,7 @@
           "kind": "theorem",
           "name": "sync_after_extend",
           "full_name": "SeLe4n.Model.CapDerivationTree.sync_after_extend",
-          "line": 3520,
+          "line": 3518,
           "called": [
             "SeLe4n.Model.CapDerivationTree.foldl_insert_contains",
             "SeLe4n.Model.SlotRef"
@@ -538544,7 +538526,7 @@
           "kind": "inductive",
           "name": "CdtChildReachable",
           "full_name": "SeLe4n.Model.CapDerivationTree.CdtChildReachable",
-          "line": 3536,
+          "line": 3534,
           "called": [
             "SeLe4n.Model.CapDerivationTree",
             "SeLe4n.Model.CapDerivationTree.childrenOf",
@@ -538555,7 +538537,7 @@
           "kind": "theorem",
           "name": "descendantsOf_go_cons",
           "full_name": "SeLe4n.Model.CapDerivationTree.descendantsOf_go_cons",
-          "line": 3542,
+          "line": 3540,
           "called": [
             "SeLe4n.Model.CapDerivationTree",
             "SeLe4n.Model.CapDerivationTree.childrenOf",
@@ -538567,7 +538549,7 @@
           "kind": "theorem",
           "name": "descendantsOf_go_nil",
           "full_name": "SeLe4n.Model.CapDerivationTree.descendantsOf_go_nil",
-          "line": 3554,
+          "line": 3552,
           "called": [
             "SeLe4n.Model.CapDerivationTree",
             "SeLe4n.Model.CapDerivationTree.descendantsOf.go",
@@ -538578,7 +538560,7 @@
           "kind": "theorem",
           "name": "descendantsOf_go_acc_subset",
           "full_name": "SeLe4n.Model.CapDerivationTree.descendantsOf_go_acc_subset",
-          "line": 3561,
+          "line": 3559,
           "called": [
             "SeLe4n.Model.CapDerivationTree",
             "SeLe4n.Model.CapDerivationTree.childrenOf",
@@ -538592,7 +538574,7 @@
           "kind": "theorem",
           "name": "descendantsOf_go_children_found",
           "full_name": "SeLe4n.Model.CapDerivationTree.descendantsOf_go_children_found",
-          "line": 3580,
+          "line": 3578,
           "called": [
             "SeLe4n.Model.CapDerivationTree",
             "SeLe4n.Model.CapDerivationTree.childrenOf",
@@ -538606,7 +538588,7 @@
           "kind": "theorem",
           "name": "descendantsOf_children_subset",
           "full_name": "SeLe4n.Model.CapDerivationTree.descendantsOf_children_subset",
-          "line": 3602,
+          "line": 3600,
           "called": [
             "SeLe4n.Model.CapDerivationTree",
             "SeLe4n.Model.CapDerivationTree.childrenOf",
@@ -538621,7 +538603,7 @@
           "kind": "theorem",
           "name": "descendantsOf_go_fuel_mono",
           "full_name": "SeLe4n.Model.CapDerivationTree.descendantsOf_go_fuel_mono",
-          "line": 3616,
+          "line": 3614,
           "called": [
             "SeLe4n.Model.CapDerivationTree",
             "SeLe4n.Model.CapDerivationTree.descendantsOf.go",
@@ -538635,7 +538617,7 @@
           "kind": "theorem",
           "name": "descendantsOf_go_head_children_found",
           "full_name": "SeLe4n.Model.CapDerivationTree.descendantsOf_go_head_children_found",
-          "line": 3643,
+          "line": 3641,
           "called": [
             "SeLe4n.Model.CapDerivationTree",
             "SeLe4n.Model.CapDerivationTree.childrenOf",
@@ -538649,7 +538631,7 @@
           "kind": "theorem",
           "name": "descendantsOf_fuel_bound",
           "full_name": "SeLe4n.Model.CapDerivationTree.descendantsOf_fuel_bound",
-          "line": 3667,
+          "line": 3665,
           "called": [
             "SeLe4n.Model.CapDerivationTree",
             "SeLe4n.Model.CapDerivationTree.childrenOf",
@@ -538662,7 +538644,7 @@
           "kind": "theorem",
           "name": "descendantsOf_go_queue_pos_children_found",
           "full_name": "SeLe4n.Model.CapDerivationTree.descendantsOf_go_queue_pos_children_found",
-          "line": 3686,
+          "line": 3684,
           "called": [
             "SeLe4n.Model.CapDerivationTree",
             "SeLe4n.Model.CapDerivationTree.childrenOf",
@@ -538677,7 +538659,7 @@
           "kind": "theorem",
           "name": "list_mem_split",
           "full_name": "SeLe4n.Model.CapDerivationTree.list_mem_split",
-          "line": 3713,
+          "line": 3711,
           "called": [],
           "private": true
         },
@@ -538685,7 +538667,7 @@
           "kind": "theorem",
           "name": "descendantsOf_go_mem_children_found",
           "full_name": "SeLe4n.Model.CapDerivationTree.descendantsOf_go_mem_children_found",
-          "line": 3728,
+          "line": 3726,
           "called": [
             "SeLe4n.Model.CapDerivationTree",
             "SeLe4n.Model.CapDerivationTree.childrenOf",
@@ -538699,7 +538681,7 @@
           "kind": "theorem",
           "name": "childrenOf_to_edge",
           "full_name": "SeLe4n.Model.CapDerivationTree.childrenOf_to_edge",
-          "line": 3746,
+          "line": 3744,
           "called": [
             "SeLe4n.Model.CapDerivationEdge",
             "SeLe4n.Model.CapDerivationEdge.isParentOf",
@@ -538713,7 +538695,7 @@
           "kind": "theorem",
           "name": "mem_childrenOf",
           "full_name": "SeLe4n.Model.CapDerivationTree.mem_childrenOf",
-          "line": 3755,
+          "line": 3753,
           "called": [
             "SeLe4n.Model.CapDerivationEdge",
             "SeLe4n.Model.CapDerivationEdge.isParentOf",
@@ -538728,7 +538710,7 @@
           "kind": "theorem",
           "name": "CdtChildReachable_implies_cdtReachable",
           "full_name": "SeLe4n.Model.CapDerivationTree.CdtChildReachable_implies_cdtReachable",
-          "line": 3766,
+          "line": 3764,
           "called": [
             "SeLe4n.Model.CapDerivationTree",
             "SeLe4n.Model.CapDerivationTree.CdtChildReachable",
@@ -538741,7 +538723,7 @@
           "kind": "inductive",
           "name": "KernelObject",
           "full_name": "SeLe4n.Model.KernelObject",
-          "line": 3833,
+          "line": 3831,
           "called": [
             "SeLe4n.Kernel.Reply",
             "SeLe4n.Kernel.SchedContext",
@@ -538760,7 +538742,7 @@
           "kind": "instance",
           "name": "instBEqKernelObject",
           "full_name": "SeLe4n.Model.instBEqKernelObject",
-          "line": 3853,
+          "line": 3851,
           "called": [
             "SeLe4n.Model.KernelObject"
           ]
@@ -538769,14 +538751,14 @@
           "kind": "inductive",
           "name": "KernelObjectType",
           "full_name": "SeLe4n.Model.KernelObjectType",
-          "line": 3868,
+          "line": 3866,
           "called": []
         },
         {
           "kind": "def",
           "name": "toNat",
           "full_name": "SeLe4n.Model.KernelObjectType.toNat",
-          "line": 3886,
+          "line": 3884,
           "called": [
             "SeLe4n.Model.KernelObjectType"
           ]
@@ -538785,7 +538767,7 @@
           "kind": "def",
           "name": "ofNat?",
           "full_name": "SeLe4n.Model.KernelObjectType.ofNat?",
-          "line": 3904,
+          "line": 3902,
           "called": [
             "SeLe4n.Model.KernelObjectType"
           ]
@@ -538794,7 +538776,7 @@
           "kind": "theorem",
           "name": "ofNat_toNat",
           "full_name": "SeLe4n.Model.KernelObjectType.ofNat_toNat",
-          "line": 3919,
+          "line": 3917,
           "called": [
             "SeLe4n.Model.KernelObjectType",
             "SeLe4n.Model.KernelObjectType.ofNat?",
@@ -538805,7 +538787,7 @@
           "kind": "theorem",
           "name": "toNat_injective",
           "full_name": "SeLe4n.Model.KernelObjectType.toNat_injective",
-          "line": 3923,
+          "line": 3921,
           "called": [
             "SeLe4n.Model.KernelObjectType",
             "SeLe4n.Model.KernelObjectType.toNat"
@@ -538815,7 +538797,7 @@
           "kind": "def",
           "name": "deviceBackable",
           "full_name": "SeLe4n.Model.KernelObjectType.deviceBackable",
-          "line": 3940,
+          "line": 3938,
           "called": [
             "SeLe4n.Model.KernelObjectType"
           ]
@@ -538824,7 +538806,7 @@
           "kind": "def",
           "name": "objectType",
           "full_name": "SeLe4n.Model.KernelObject.objectType",
-          "line": 3959,
+          "line": 3957,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.KernelObjectType"
@@ -538834,7 +538816,7 @@
           "kind": "theorem",
           "name": "variants_count_exactly_eleven",
           "full_name": "SeLe4n.Model.KernelObjectType.variants_count_exactly_eleven",
-          "line": 3989,
+          "line": 3987,
           "called": [
             "SeLe4n.Model.KernelObjectType"
           ]
@@ -538843,7 +538825,7 @@
           "kind": "theorem",
           "name": "variants_total",
           "full_name": "SeLe4n.Model.KernelObjectType.variants_total",
-          "line": 4005,
+          "line": 4003,
           "called": [
             "SeLe4n.Model.KernelObjectType"
           ]
@@ -538852,7 +538834,7 @@
           "kind": "def",
           "name": "wellFormed",
           "full_name": "SeLe4n.Model.KernelObject.wellFormed",
-          "line": 4032,
+          "line": 4030,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable",
             "SeLe4n.Model.KernelObject",
@@ -538863,7 +538845,7 @@
           "kind": "def",
           "name": "embeddedIdentityMatches",
           "full_name": "SeLe4n.Model.KernelObject.embeddedIdentityMatches",
-          "line": 4077,
+          "line": 4075,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.ObjId"
@@ -538873,21 +538855,21 @@
           "kind": "instance",
           "name": "",
           "full_name": null,
-          "line": 4092,
+          "line": 4090,
           "called": []
         },
         {
           "kind": "def",
           "name": "maxCdtDepth",
           "full_name": "SeLe4n.Model.maxCdtDepth",
-          "line": 4149,
+          "line": 4147,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "addEdge_edges_length",
           "full_name": "SeLe4n.Model.addEdge_edges_length",
-          "line": 4159,
+          "line": 4157,
           "called": [
             "SeLe4n.Model.CapDerivationTree",
             "SeLe4n.Model.CapDerivationTree.addEdge",
@@ -538901,7 +538883,7 @@
           "kind": "theorem",
           "name": "addEdge_maintains_depth_bound",
           "full_name": "SeLe4n.Model.addEdge_maintains_depth_bound",
-          "line": 4171,
+          "line": 4169,
           "called": [
             "SeLe4n.Model.CapDerivationTree",
             "SeLe4n.Model.CapDerivationTree.addEdge",
@@ -565599,20 +565581,20 @@
     {
       "module": "SeLe4n.Model.TableEntries",
       "path": "SeLe4n/Model/TableEntries.lean",
-      "declaration_count": 33,
+      "declaration_count": 21,
       "declarations": [
         {
           "kind": "structure",
           "name": "TableEntries",
           "full_name": "SeLe4n.Model.TableEntries",
-          "line": 32,
+          "line": 33,
           "called": []
         },
         {
           "kind": "instance",
           "name": "instDecidableEq",
           "full_name": "SeLe4n.Model.TableEntries.instDecidableEq",
-          "line": 38,
+          "line": 39,
           "called": [
             "SeLe4n.Model.TableEntries"
           ]
@@ -565621,7 +565603,7 @@
           "kind": "instance",
           "name": "instRepr",
           "full_name": "SeLe4n.Model.TableEntries.instRepr",
-          "line": 45,
+          "line": 46,
           "called": [
             "SeLe4n.Model.TableEntries"
           ]
@@ -565630,14 +565612,14 @@
           "kind": "def",
           "name": "zeroFill",
           "full_name": "SeLe4n.Model.TableEntries.zeroFill",
-          "line": 48,
+          "line": 49,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "zeroFill_data",
           "full_name": "SeLe4n.Model.TableEntries.zeroFill_data",
-          "line": 52,
+          "line": 53,
           "called": [
             "SeLe4n.Model.TableEntries.zeroFill"
           ]
@@ -565646,7 +565628,7 @@
           "kind": "theorem",
           "name": "zeroFill_empty_size",
           "full_name": "SeLe4n.Model.TableEntries.zeroFill_empty_size",
-          "line": 61,
+          "line": 62,
           "called": [
             "SeLe4n.Model.TableEntries.zeroFill",
             "SeLe4n.Model.TableEntries.zeroFill_data"
@@ -565656,7 +565638,7 @@
           "kind": "def",
           "name": "zeroBytes",
           "full_name": "SeLe4n.Model.TableEntries.zeroBytes",
-          "line": 68,
+          "line": 69,
           "called": [
             "SeLe4n.Model.TableEntries.zeroFill"
           ]
@@ -565665,7 +565647,7 @@
           "kind": "def",
           "name": "fresh",
           "full_name": "SeLe4n.Model.TableEntries.fresh",
-          "line": 74,
+          "line": 75,
           "called": [
             "SeLe4n.Model.TableEntries",
             "SeLe4n.Model.TableEntries.zeroBytes",
@@ -565676,7 +565658,7 @@
           "kind": "theorem",
           "name": "fresh_bytes",
           "full_name": "SeLe4n.Model.TableEntries.fresh_bytes",
-          "line": 77,
+          "line": 78,
           "called": [
             "SeLe4n.Model.TableEntries",
             "SeLe4n.Model.TableEntries.fresh",
@@ -565686,18 +565668,9 @@
         },
         {
           "kind": "theorem",
-          "name": "fresh_eq",
-          "full_name": "SeLe4n.Model.TableEntries.fresh_eq",
-          "line": 86,
-          "called": [
-            "SeLe4n.Model.TableEntries.fresh"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "bytes_set_get",
           "full_name": "SeLe4n.Model.TableEntries.bytes_set_get",
-          "line": 88,
+          "line": 85,
           "called": [
             "SeLe4n.Model.TableEntries"
           ]
@@ -565706,7 +565679,7 @@
           "kind": "def",
           "name": "unshare",
           "full_name": "SeLe4n.Model.TableEntries.unshare",
-          "line": 98,
+          "line": 95,
           "called": [
             "SeLe4n.Model.TableEntries"
           ]
@@ -565715,7 +565688,7 @@
           "kind": "def",
           "name": "unshareImpl",
           "full_name": "SeLe4n.Model.TableEntries.unshareImpl",
-          "line": 102,
+          "line": 99,
           "called": [
             "SeLe4n.Model.TableEntries",
             "SeLe4n.Model.TableEntries.bytes_set_get"
@@ -565725,7 +565698,7 @@
           "kind": "theorem",
           "name": "unshare_eq_impl",
           "full_name": "SeLe4n.Model.TableEntries.unshare_eq_impl",
-          "line": 105,
+          "line": 102,
           "called": [
             "SeLe4n.Model.TableEntries.bytes_set_get",
             "SeLe4n.Model.TableEntries.unshare",
@@ -565733,100 +565706,17 @@
           ]
         },
         {
-          "kind": "theorem",
-          "name": "size_set!",
-          "full_name": "SeLe4n.Model.TableEntries.size_set!",
-          "line": 110,
-          "called": []
-        },
-        {
-          "kind": "theorem",
-          "name": "get!_set!_self",
-          "full_name": "SeLe4n.Model.TableEntries.get!_set!_self",
-          "line": 113,
-          "called": [
-            "SeLe4n.Model.TableEntries"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "get!_set!_ne",
-          "full_name": "SeLe4n.Model.TableEntries.get!_set!_ne",
-          "line": 120,
-          "called": [
-            "SeLe4n.Model.TableEntries"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "wordByte",
-          "full_name": "SeLe4n.Model.TableEntries.wordByte",
-          "line": 130,
-          "called": []
-        },
-        {
-          "kind": "theorem",
-          "name": "wordByte_zero",
-          "full_name": "SeLe4n.Model.TableEntries.wordByte_zero",
-          "line": 132,
-          "called": [
-            "SeLe4n.Model.TableEntries.wordByte"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "writeWord",
-          "full_name": "SeLe4n.Model.TableEntries.writeWord",
-          "line": 137,
-          "called": [
-            "SeLe4n.Model.TableEntries.wordByte"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "size_writeWord",
-          "full_name": "SeLe4n.Model.TableEntries.size_writeWord",
-          "line": 142,
-          "called": [
-            "SeLe4n.Model.TableEntries.size_set!",
-            "SeLe4n.Model.TableEntries.writeWord"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "get!_writeWord_out",
-          "full_name": "SeLe4n.Model.TableEntries.get!_writeWord_out",
-          "line": 146,
-          "called": [
-            "SeLe4n.Model.TableEntries.get!_set!_ne",
-            "SeLe4n.Model.TableEntries.writeWord"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "get!_writeWord_in",
-          "full_name": "SeLe4n.Model.TableEntries.get!_writeWord_in",
-          "line": 150,
-          "called": [
-            "SeLe4n.Model.TableEntries.get!_set!_ne",
-            "SeLe4n.Model.TableEntries.get!_set!_self",
-            "SeLe4n.Model.TableEntries.size_set!",
-            "SeLe4n.Model.TableEntries.wordByte",
-            "SeLe4n.Model.TableEntries.writeWord"
-          ]
-        },
-        {
           "kind": "def",
           "name": "entryOffset",
           "full_name": "SeLe4n.Model.TableEntries.entryOffset",
-          "line": 159,
+          "line": 112,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "entryOffset_bound",
           "full_name": "SeLe4n.Model.TableEntries.entryOffset_bound",
-          "line": 161,
+          "line": 114,
           "called": [
             "SeLe4n.Model.TableEntries.entryOffset"
           ]
@@ -565835,96 +565725,82 @@
           "kind": "def",
           "name": "entryIs",
           "full_name": "SeLe4n.Model.TableEntries.entryIs",
-          "line": 166,
+          "line": 119,
           "called": [
+            "SeLe4n.Kernel.Architecture.le64At",
             "SeLe4n.Model.TableEntries",
-            "SeLe4n.Model.TableEntries.entryOffset",
-            "SeLe4n.Model.TableEntries.wordByte"
+            "SeLe4n.Model.TableEntries.entryOffset"
           ]
-        },
-        {
-          "kind": "instance",
-          "name": "",
-          "full_name": null,
-          "line": 170,
-          "called": []
         },
         {
           "kind": "def",
           "name": "writeEntry",
           "full_name": "SeLe4n.Model.TableEntries.writeEntry",
-          "line": 175,
+          "line": 124,
           "called": [
+            "SeLe4n.Kernel.Architecture.setLe64",
+            "SeLe4n.Kernel.Architecture.size_setLe64",
             "SeLe4n.Model.TableEntries",
-            "SeLe4n.Model.TableEntries.entryOffset",
-            "SeLe4n.Model.TableEntries.size_writeWord",
-            "SeLe4n.Model.TableEntries.writeWord"
+            "SeLe4n.Model.TableEntries.entryOffset"
           ]
         },
         {
           "kind": "theorem",
           "name": "writeEntry_entryIs_self",
           "full_name": "SeLe4n.Model.TableEntries.writeEntry_entryIs_self",
-          "line": 179,
+          "line": 128,
           "called": [
+            "SeLe4n.Kernel.Architecture.le64At",
+            "SeLe4n.Kernel.Architecture.le64At_setLe64_of_disjoint",
+            "SeLe4n.Kernel.Architecture.le64At_setLe64_same",
+            "SeLe4n.Kernel.Architecture.setLe64",
+            "SeLe4n.Kernel.Architecture.size_setLe64",
             "SeLe4n.Model.TableEntries",
             "SeLe4n.Model.TableEntries.entryIs",
             "SeLe4n.Model.TableEntries.entryOffset_bound",
-            "SeLe4n.Model.TableEntries.get!_writeWord_in",
-            "SeLe4n.Model.TableEntries.get!_writeWord_out",
-            "SeLe4n.Model.TableEntries.size_writeWord",
-            "SeLe4n.Model.TableEntries.writeEntry",
-            "SeLe4n.Model.TableEntries.writeWord"
+            "SeLe4n.Model.TableEntries.writeEntry"
           ]
         },
         {
           "kind": "theorem",
-          "name": "writeEntry_get!_out",
-          "full_name": "SeLe4n.Model.TableEntries.writeEntry_get!_out",
-          "line": 190,
+          "name": "le64At_writeEntry_of_disjoint",
+          "full_name": "SeLe4n.Model.TableEntries.le64At_writeEntry_of_disjoint",
+          "line": 140,
           "called": [
+            "SeLe4n.Kernel.Architecture.le64At",
+            "SeLe4n.Kernel.Architecture.le64At_setLe64_of_disjoint",
+            "SeLe4n.Kernel.Architecture.setLe64",
             "SeLe4n.Model.TableEntries",
             "SeLe4n.Model.TableEntries.entryOffset",
-            "SeLe4n.Model.TableEntries.get!_writeWord_out",
-            "SeLe4n.Model.TableEntries.writeEntry",
-            "SeLe4n.Model.TableEntries.writeWord"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "entryOffset_disjoint",
-          "full_name": "SeLe4n.Model.TableEntries.entryOffset_disjoint",
-          "line": 196,
-          "called": [
-            "SeLe4n.Model.TableEntries.entryOffset"
+            "SeLe4n.Model.TableEntries.writeEntry"
           ]
         },
         {
           "kind": "theorem",
           "name": "entryIs_writeEntry_ne",
           "full_name": "SeLe4n.Model.TableEntries.entryIs_writeEntry_ne",
-          "line": 201,
+          "line": 148,
           "called": [
             "SeLe4n.Model.TableEntries",
             "SeLe4n.Model.TableEntries.entryIs",
             "SeLe4n.Model.TableEntries.entryOffset",
-            "SeLe4n.Model.TableEntries.entryOffset_disjoint",
-            "SeLe4n.Model.TableEntries.writeEntry",
-            "SeLe4n.Model.TableEntries.writeEntry_get!_out"
+            "SeLe4n.Model.TableEntries.le64At_writeEntry_of_disjoint",
+            "SeLe4n.Model.TableEntries.writeEntry"
           ]
         },
         {
           "kind": "theorem",
           "name": "fresh_entryIs",
           "full_name": "SeLe4n.Model.TableEntries.fresh_entryIs",
-          "line": 223,
+          "line": 158,
           "called": [
+            "SeLe4n.Kernel.Architecture.le64At",
             "SeLe4n.Model.TableEntries",
             "SeLe4n.Model.TableEntries.entryIs",
+            "SeLe4n.Model.TableEntries.entryOffset",
             "SeLe4n.Model.TableEntries.entryOffset_bound",
             "SeLe4n.Model.TableEntries.fresh",
-            "SeLe4n.Model.TableEntries.fresh_bytes",
-            "SeLe4n.Model.TableEntries.wordByte_zero"
+            "SeLe4n.Model.TableEntries.fresh_bytes"
           ]
         }
       ]
