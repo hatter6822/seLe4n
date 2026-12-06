@@ -10,39 +10,26 @@
 import SeLe4n.Kernel.Capability.Invariant.Preservation.Revoke
 
 /-!
-# The zombie loop's passes end
+# The delete loop's claims
 
-WS-ZA ZA5.4 part 35.  A final delete of a capability whose object still holds
-capabilities runs the zombie loop's passes on its slot (`zombiePasses`, seL4's
-`finaliseSlot` loop) at most `zombieFuel` times, one more than the store holds.
-This module proves that bound enough on every state the capability invariants
-hold in: the passes end with the slot naming nothing that holds a capability
-(`zombiePasses_end`), so the slot's own delete then retires a leaf.
+WS-ZA ZA5.4 part 35, restated over the delete loop by WS-SX SX53.3 part 2 (D76).
+A final delete of a capability whose object still holds capabilities, a
+revocation, and a thread's space change run the delete loop (`deleteLoopK`,
+seL4's `cteRevoke` and `finaliseSlot` loops, with their preemption points).
+This module proves what the loop does on every state the capability invariants
+hold in:
 
-The measure is **the objects the passes can still reach that hold a capability**
-(`zombieLive`): the object the loop's slot names, and every object a slot of a
-reached object names, the loop's own slot passed over (`ZombieReach`), each
-object counted once, over the store's keys at the start (`objectKeys`).  It
-assumes nothing about the shape of the graph below the slot: a CNode may hold a
-capability to itself or to one above it, the cycle seL4's Zombie capability
-breaks.
-
-* Every step of a pass only empties slots (`SlotsShrink`): a finalising delete
-  empties its own slot and keeps every other (`zombieDeleteSlot_slots`), and a
-  finalisation writes no slot.  So nothing the passes cannot reach becomes
-  reachable and no object comes to hold a capability, and the measure never
-  rises (`zombieLive_le`).
-* Each pass lowers it (`zombieDescend_live`).  A pass ends when the object it
-  stands on holds no capability, which it held before; or with the slot naming a
-  refused thread, or an object past the way down's bound, deleted — that slot's
-  capability was final, so after it no slot names the object and it is out of
-  reach (`not_zombieReach_of_final_deleted`).  The object a pass stands on stays
-  reachable while the pass empties it, since a shortest way to it uses none of
-  its own slots (`zombieReach_of_own_deleted`), and the pass empties at most its
-  occupied slots there, within the budget it is given (`zombieOccupied`).
-* The measure is at most the number of keys, the store's size
-  (`objectKeys_length`), so `zombieFuel` passes suffice.
-* A pass never reaches the way down's bound (`zombieDescend_depth_never_binds`):
+* Every step only empties slots (`SlotsShrink`): a finalising delete empties its
+  own slot and keeps every other (`cspaceDeleteSlotFinalising_slots`), and a
+  finalisation writes no slot, so the loop keeps the invariants and only empties
+  slots at whichever exit it ends (`deleteLoop_slotsShrink`).
+* The loop never takes its illegal exit (`deleteLoopK_legal`): a pass stands
+  only on a slot of nonzero class, which holds a capability, and looks next only
+  at a slot the object it stands on holds; a revoked child the source still names
+  holds a capability.  So a delete it does not stop has emptied its slot
+  (`zombieDelete_legal`) and a revocation it does not stop leaves its source
+  childless (`cspaceRevokeCdtFinalising_ok_childless`).
+* A pass never reaches the way down's bound (`deleteLoopK_depth_never_binds`):
   it goes down only through a final capability, so the slot naming each object
   it reaches is the one it came through and no object is visited twice
   (`zombiePath_fresh`), and the bound is one more than the store holds.
@@ -765,192 +752,6 @@ theorem zombieLive_lt_of_final_deleted {root : SeLe4n.ObjId} {rootSlot : SeLe4n.
   zombieLive_lt (hSt.trans hTr) hK hR hH
     (fun h => not_zombieReach_of_final_deleted hf hn (hSt.trans hTr) h0 h.1)
 
-/-- **What a pass leaves**: the capability invariants, slots only emptied, and,
-when it started on a nonzero class, the measure lowered. -/
-def ZombieDone (root : SeLe4n.ObjId) (rootSlot : SeLe4n.Slot) (K : List SeLe4n.ObjId)
-    (st r : SystemState) (cls : Nat) : Prop :=
-  capabilityInvariantBundle r ∧ SlotsShrink st r ∧
-    (cls ≠ 0 → zombieLive root rootSlot K r < zombieLive root rootSlot K st)
-
-/-- **Each pass lowers the measure** (`zombieDescend`): from a standing with a
-nonzero class, whatever the depth and budget, the pass ends with the measure
-lower, slots only emptied and the capability invariants kept. -/
-theorem zombieDescend_live (ec : Concurrency.CoreId) (root : SeLe4n.ObjId)
-    (rootSlot : SeLe4n.Slot) (K : List SeLe4n.ObjId) :
-    ∀ (depth budget : Nat) (cnode : SeLe4n.ObjId) (slot : SeLe4n.Slot) (cls : Nat)
-      (st : SystemState), capabilityInvariantBundle st →
-      (∀ y, zombieHolds root rootSlot st y → y ∈ K) →
-      ZombieStand root rootSlot st cnode slot cls budget →
-      ZombieDone root rootSlot K st
-        (zombieDescend ec root rootSlot depth budget cnode slot cls st) cls
-  | 0, _, cnode, slot, cls, st, hB, hK, hS => by
-    rw [zombieDescend]
-    obtain ⟨hB', h0, -⟩ := zombieDeleteSlot_slots ec cnode slot hB
-    have hSh := zombieDeleteSlot_shrink ec cnode slot hB
-    refine ⟨hB', hSh, fun hc => ?_⟩
-    obtain ⟨x, -, hn, hf, hR, hH, -⟩ := hS.target hB hc
-    exact zombieLive_lt_of_final_deleted (.refl _) hSh hf hn h0 hR hH (hK x hH)
-  | _ + 1, 0, cnode, slot, cls, st, hB, _, hS => by
-    rw [zombieDescend]
-    refine ⟨hB, .refl st, fun hc => ?_⟩
-    obtain ⟨x, -, -, -, -, hH, M, hM, hO⟩ := hS.target hB hc
-    have := zombieOccupied_pos hH hM
-    omega
-  | depth + 1, budget + 1, cnode, slot, cls, st, hB, hK, hS => by
-    rw [zombieDescend]
-    dsimp only
-    by_cases hc : cls = 0
-    · rw [if_pos hc]; exact ⟨hB, .refl st, fun h => absurd hc h⟩
-    rw [if_neg hc]
-    obtain ⟨x, -, hn, hf, hR, hH, M, hM, hOcc⟩ := hS.target hB hc
-    have hst1 : capabilityInvariantBundle
-          (if cls = 1 then finaliseFinalObject (slotRetireTarget st cnode slot) st else st) ∧
-        ∀ r, (if cls = 1 then finaliseFinalObject (slotRetireTarget st cnode slot) st
-          else st).slotCapAt r = st.slotCapAt r := by
-      split
-      · exact finaliseFinalObject_slots _ hB
-      · exact ⟨hB, fun _ => rfl⟩
-    have hc1 : (if cls = 1 then zombieSlotClass
-          (if cls = 1 then finaliseFinalObject (slotRetireTarget st cnode slot) st else st)
-          root rootSlot cnode slot else cls) =
-        zombieSlotClass
-          (if cls = 1 then finaliseFinalObject (slotRetireTarget st cnode slot) st else st)
-          root rootSlot cnode slot := by
-      split
-      · rfl
-      · next h1 => exact hS.1
-    rw [hc1]
-    generalize (if cls = 1 then finaliseFinalObject (slotRetireTarget st cnode slot) st
-      else st) = st1 at hst1 ⊢
-    obtain ⟨hB1, hE1⟩ := hst1
-    have hSh1 : SlotsShrink st st1 := SlotsShrink.of_eq hE1
-    have hSh1' : SlotsShrink st1 st := SlotsShrink.of_eq fun r => (hE1 r).symm
-    have hR1 : ZombieReach root rootSlot st1 x := hR.of_shrink hSh1'
-    have hn1 : SystemState.namesAt st1.slotCapAt ⟨cnode, slot⟩ x :=
-      (SystemState.namesAt_of_eq (hE1 _)).2 hn
-    split
-    · obtain ⟨hB', h0, -⟩ := zombieDeleteSlot_slots ec cnode slot hB1
-      have hSh := zombieDeleteSlot_shrink ec cnode slot hB1
-      exact ⟨hB', hSh1.trans hSh,
-        fun _ => zombieLive_lt_of_final_deleted hSh1 hSh hf hn h0 hR hH (hK x hH)⟩
-    · next hlt =>
-      have hne1 : zombieSlotClass st1 root rootSlot cnode slot ≠ 0 := by omega
-      obtain ⟨x1, o1, hT1, hnx1, -, hO1, hN1, hcl1⟩ := zombieSlotClass_ne_zero hB1 hne1
-      have e : x1 = x := namesAt_unique hnx1 hn1
-      subst e
-      rw [hT1, Nat.add_sub_cancel, objId_ofNat_val]
-      rcases zombieNextSlot_spec o1 (zombieSkip root rootSlot x1) with ⟨h0, -⟩ | ⟨k, hk, hs, hkne⟩
-      · exact absurd h0 hN1
-      have hk2 : zombieSlotClass st1 root rootSlot cnode slot - 2 = k := by
-        rw [hcl1 (by omega), hk]; omega
-      rw [hk2]
-      have hs1 : st1.slotCapAt ⟨x1, SeLe4n.Slot.ofNat k⟩ ≠ none := by
-        unfold SystemState.slotCapAt; rw [hO1]; exact hs
-      have hneR : (⟨x1, SeLe4n.Slot.ofNat k⟩ : SlotRef) ≠ ⟨root, rootSlot⟩ :=
-        fun e => hkne ((zombieSkip_eq_iff root rootSlot x1 _).2 e)
-      have hK1 : ∀ y, zombieHolds root rootSlot st1 y → y ∈ K :=
-        fun y h => hK y (h.of_shrink hSh1)
-      split
-      · next hj =>
-        have hneC : (⟨cnode, slot⟩ : SlotRef) ≠ ⟨x1, SeLe4n.Slot.ofNat k⟩ := by
-          intro e
-          apply hne1
-          have h1 : cnode = x1 := congrArg SlotRef.cnode e
-          have h2 : slot = SeLe4n.Slot.ofNat k := congrArg SlotRef.slot e
-          rw [h1, h2]; exact hj
-        obtain ⟨hB2, hEmpty2, hE2⟩ := zombieDeleteSlot_slots ec x1 (SeLe4n.Slot.ofNat k) hB1
-        have hSh2 := zombieDeleteSlot_shrink ec x1 (SeLe4n.Slot.ofNat k) hB1
-        generalize zombieDeleteSlot ec x1 (SeLe4n.Slot.ofNat k) st1 = st2 at hB2 hEmpty2 hE2 hSh2 ⊢
-        have hSh12 := hSh1.trans hSh2
-        have hnx2 : SystemState.namesAt st2.slotCapAt ⟨cnode, slot⟩ x1 :=
-          (SystemState.namesAt_of_eq (hE2 _ hneC)).2 hn1
-        have hkM : k < M := hM _ (hSh1.occupied hs1)
-        have hOcc2 : zombieOccupied root rootSlot st2 x1 M ≤ budget := by
-          have := zombieOccupied_lt hSh2 hkM hneR hs1 hEmpty2
-          have := zombieOccupied_le_of_shrink (root := root) (rootSlot := rootSlot) hSh1 x1 M
-          omega
-        have hS2 : ZombieStand root rootSlot st2 cnode slot
-            (zombieSlotClass st2 root rootSlot cnode slot) budget := by
-          refine ⟨rfl, fun hc2 => ?_⟩
-          obtain ⟨x2, -, hT2, hn2, -⟩ := zombieSlotClass_ne_zero hB2 hc2
-          have e : x2 = x1 := namesAt_unique hn2 hnx2
-          subst e
-          exact ⟨x2, hT2, zombieReach_of_own_deleted hneR hE2 hR1, M,
-            fun i hi => hM i (hSh12.occupied hi), hOcc2⟩
-        obtain ⟨hBr, hShr, hlt2⟩ := zombieDescend_live ec root rootSlot K (depth + 1) budget
-          cnode slot _ st2 hB2 (fun y h => hK y (h.of_shrink hSh12)) hS2
-        refine ⟨hBr, hSh12.trans hShr, fun _ => ?_⟩
-        by_cases hc2 : zombieSlotClass st2 root rootSlot cnode slot = 0
-        · have hL := zombieLive_lt (K := K) hSh12 (hK x1 hH) hR hH
-            (fun h => zombieSlotClass_ne_zero_of hB2 hnx2 (hSh12.capFinal hf) h.2 hc2)
-          have := zombieLive_le (root := root) (rootSlot := rootSlot) (K := K) hShr
-          omega
-        · have := hlt2 hc2
-          have := zombieLive_le (root := root) (rootSlot := rootSlot) (K := K) hSh12
-          omega
-      · next hj =>
-        obtain ⟨y, o2, hT2, hn2, -⟩ := zombieSlotClass_ne_zero hB1 hj
-        rw [hT2, Nat.add_sub_cancel, objId_ofNat_val]
-        obtain ⟨hBr, hShr, hlt2⟩ := zombieDescend_live ec root rootSlot K depth
-          (zombieObjectSlots st1 y) x1 (SeLe4n.Slot.ofNat k) _ st1 hB1 hK1
-          ⟨rfl, fun _ => ⟨y, hT2, .through _ hR1 hneR hn2, _, zombieObjectSlots_bound st1 y,
-            zombieOccupied_le _ _ _ _ _⟩⟩
-        refine ⟨hBr, hSh1.trans hShr, fun _ => ?_⟩
-        have := hlt2 hj
-        have := zombieLive_le (root := root) (rootSlot := rootSlot) (K := K) hSh1
-        omega
-  termination_by depth budget => (depth, budget)
-
--- ============================================================================
--- §10  The passes end within the fuel
--- ============================================================================
-
-/-- **Passes beyond the measure end the loop**: with more passes than the
-measure counts, they end with the loop's slot of class `0`, naming nothing that
-holds a capability, slots only emptied and the capability invariants kept. -/
-theorem zombiePasses_live (ec : Concurrency.CoreId) (root : SeLe4n.ObjId)
-    (rootSlot : SeLe4n.Slot) (K : List SeLe4n.ObjId) :
-    ∀ (n : Nat) (st : SystemState), capabilityInvariantBundle st →
-      (∀ y, zombieHolds root rootSlot st y → y ∈ K) → zombieLive root rootSlot K st < n →
-      capabilityInvariantBundle (zombiePasses ec root rootSlot n st) ∧
-        SlotsShrink st (zombiePasses ec root rootSlot n st) ∧
-        zombieSlotClass (zombiePasses ec root rootSlot n st) root rootSlot root rootSlot = 0
-  | 0, _, _, _, h => absurd h (Nat.not_lt_zero _)
-  | n + 1, st, hB, hK, hL => by
-    rw [zombiePasses]
-    by_cases hc : zombieSlotClass st root rootSlot root rootSlot = 0
-    · rw [if_pos hc]; exact ⟨hB, .refl st, hc⟩
-    rw [if_neg hc]
-    have hS : ZombieStand root rootSlot st root rootSlot
-        (zombieSlotClass st root rootSlot root rootSlot)
-        (zombieObjectSlots st (SeLe4n.ObjId.ofNat (slotRetireTarget st root rootSlot - 1))) := by
-      refine ⟨rfl, fun _ => ?_⟩
-      obtain ⟨x, o, hT, hn, -⟩ := zombieSlotClass_ne_zero hB hc
-      rw [hT, Nat.add_sub_cancel, objId_ofNat_val]
-      exact ⟨x, rfl, .named hn, _, zombieObjectSlots_bound st x, zombieOccupied_le _ _ _ _ _⟩
-    obtain ⟨hB1, hSh1, hlt⟩ := zombieDescend_live ec root rootSlot K (zombieDepth st) _ root
-      rootSlot _ st hB hK hS
-    obtain ⟨hB2, hSh2, h0⟩ := zombiePasses_live ec root rootSlot K n _ hB1
-      (fun y h => hK y (h.of_shrink hSh1)) (by have := hlt hc; omega)
-    exact ⟨hB2, hSh1.trans hSh2, h0⟩
-
-/-- **The zombie fuel always suffices** (`zombieFuel`, one more than the store
-holds): on every state the capability invariants hold in, the passes the zombie
-delete gives the slot end with it naming nothing that holds a capability, so
-the slot's own delete then retires a leaf. -/
-theorem zombiePasses_end (ec : Concurrency.CoreId) (root : SeLe4n.ObjId)
-    (rootSlot : SeLe4n.Slot) {st : SystemState} (hB : capabilityInvariantBundle st) :
-    capabilityInvariantBundle (zombiePasses ec root rootSlot (zombieFuel st) st) ∧
-      SlotsShrink st (zombiePasses ec root rootSlot (zombieFuel st) st) ∧
-      zombieSlotClass (zombiePasses ec root rootSlot (zombieFuel st) st)
-        root rootSlot root rootSlot = 0 := by
-  refine zombiePasses_live ec root rootSlot (objectKeys st) _ st hB
-    (fun _ h => mem_objectKeys_of_holds h) ?_
-  have h1 := zombieLive_le_length root rootSlot (objectKeys st) st
-  rw [objectKeys_length hB.2.2.2.2.1] at h1
-  unfold zombieFuel
-  omega
-
 -- ============================================================================
 -- §11  The way down's bound never binds
 -- ============================================================================
@@ -1019,104 +820,121 @@ theorem zombiePath_fresh {root : SeLe4n.ObjId} {rootSlot : SeLe4n.Slot} {s : Sys
     · exact hx h
   · exact hf y hn w e hw
 
-/-- **A pass ends the same with any deeper bound**: from a way down that has
-visited no object twice, the pass never reaches the bound, since each object it
-goes down to is named by a final slot and so is not one it came through, and
-the store holds fewer objects than the bound leaves room for. -/
-theorem zombieDescend_depth_free (ec : Concurrency.CoreId) (root : SeLe4n.ObjId)
-    (rootSlot : SeLe4n.Slot) (K : List SeLe4n.ObjId) :
-    ∀ (depth budget : Nat) (cnode : SeLe4n.ObjId) (slot : SeLe4n.Slot) (cls : Nat)
+/-- WS-SX SX53.3 part 2: **a pass of the delete loop runs the same with any
+deeper bound**: from a way down that has visited no object twice, the pass never
+reaches the bound, since each object it goes down to is named by a final slot and
+so is not one it came through, and the store holds fewer objects than the bound
+leaves room for.  The loop's every exit and unit count are the same either way. -/
+theorem deleteLoopK_depth_free {α : Type} (done stopped illegal : SystemState → α)
+    (ec : Concurrency.CoreId) (src : SeLe4n.ObjId) (srcSlot : SeLe4n.Slot) (revoking : Bool)
+    (zc : SeLe4n.ObjId) (zs : SeLe4n.Slot) (K : List SeLe4n.ObjId) :
+    ∀ (units depth budget : Nat) (cnode : SeLe4n.ObjId) (slot : SeLe4n.Slot) (cls : Nat)
       (st : SystemState) (x : SeLe4n.ObjId) (rest : List SeLe4n.ObjId) (m : Nat),
-      capabilityInvariantBundle st → (∀ y, zombieHolds root rootSlot st y → y ∈ K) →
-      depth + rest.length = K.length + 1 → cls = zombieSlotClass st root rootSlot cnode slot →
-      ZombiePath root rootSlot K st cnode slot cls x rest →
-      zombieDescend ec root rootSlot depth budget cnode slot cls st =
-        zombieDescend ec root rootSlot (depth + m) budget cnode slot cls st
-  | 0, _, _, _, _, _, x, rest, _, _, _, hLen, _, hP => by
-    have := nodup_length_le hP.1 hP.2.1
+      capabilityInvariantBundle st → (∀ y, zombieHolds zc zs st y → y ∈ K) →
+      depth + rest.length = K.length + 1 → cls = zombieSlotClass st zc zs cnode slot →
+      ZombiePath zc zs K st cnode slot cls x rest →
+      deleteLoopK done stopped illegal ec src srcSlot revoking zc zs units 1 depth budget cnode
+          slot cls st =
+        deleteLoopK done stopped illegal ec src srcSlot revoking zc zs units 1 (depth + m) budget
+          cnode slot cls st := by
+  intro units depth budget cnode slot cls st x rest m hB hK hLen hcls hP
+  conv => lhs; rw [deleteLoopK.eq_def]
+  conv => rhs; rw [deleteLoopK.eq_def]
+  by_cases hU : deleteWorkUnitLimit ≤ units
+  · simp only [dif_pos hU]
+  simp only [dif_neg hU]
+  obtain _ | depth := depth
+  · have := nodup_length_le hP.1 hP.2.1
     simp only [List.length_cons] at this
     omega
-  | depth + 1, 0, cnode, slot, cls, st, _, _, m, _, _, _, _, _ => by
-    rw [show depth + 1 + m = (depth + m) + 1 by omega, zombieDescend, zombieDescend]
-  | depth + 1, budget + 1, cnode, slot, cls, st, x, rest, m, hB, hK, hLen, hcls, hP => by
-    rw [show depth + 1 + m = (depth + m) + 1 by omega, zombieDescend, zombieDescend]
-    dsimp only
-    by_cases hc : cls = 0
-    · rw [if_pos hc, if_pos hc]
-    rw [if_neg hc, if_neg hc]
-    obtain ⟨hNd, hKs, hCur, hW⟩ := hP
-    have hnx := hCur hc
-    have hx : x ∉ rest := (List.nodup_cons.1 hNd).1
-    have hst1 : capabilityInvariantBundle
-          (if cls = 1 then finaliseFinalObject (slotRetireTarget st cnode slot) st else st) ∧
-        ∀ r, (if cls = 1 then finaliseFinalObject (slotRetireTarget st cnode slot) st
-          else st).slotCapAt r = st.slotCapAt r := by
-      split
-      · exact finaliseFinalObject_slots _ hB
-      · exact ⟨hB, fun _ => rfl⟩
-    have hc1 : (if cls = 1 then zombieSlotClass
-          (if cls = 1 then finaliseFinalObject (slotRetireTarget st cnode slot) st else st)
-          root rootSlot cnode slot else cls) =
-        zombieSlotClass
-          (if cls = 1 then finaliseFinalObject (slotRetireTarget st cnode slot) st else st)
-          root rootSlot cnode slot := by
-      split
-      · rfl
-      · exact hcls
-    rw [hc1]
-    generalize (if cls = 1 then finaliseFinalObject (slotRetireTarget st cnode slot) st
-      else st) = st1 at hst1 ⊢
-    obtain ⟨hB1, hE1⟩ := hst1
-    have hSh1 : SlotsShrink st st1 := SlotsShrink.of_eq hE1
-    have hn1 : SystemState.namesAt st1.slotCapAt ⟨cnode, slot⟩ x :=
-      (SystemState.namesAt_of_eq (hE1 _)).2 hnx
-    have hW1 : ∀ o ∈ x :: rest, ∃ w : SlotRef, SystemState.namesAt st1.slotCapAt w o ∧
-        (w = ⟨root, rootSlot⟩ ∨ w.cnode ∈ rest) := fun o ho =>
-      let ⟨w, hw, hwc⟩ := hW o ho; ⟨w, (SystemState.namesAt_of_eq (hE1 _)).2 hw, hwc⟩
-    by_cases hlt : zombieSlotClass st1 root rootSlot cnode slot < 2
-    · rw [if_pos hlt, if_pos hlt]
-    rw [if_neg hlt, if_neg hlt]
-    have hne1 : zombieSlotClass st1 root rootSlot cnode slot ≠ 0 := by omega
-    obtain ⟨x1, o1, hT1, hnx1, -, hO1, hN1, hcl1⟩ := zombieSlotClass_ne_zero hB1 hne1
-    have e : x1 = x := namesAt_unique hnx1 hn1
-    subst e
-    rw [hT1, Nat.add_sub_cancel, objId_ofNat_val]
-    rcases zombieNextSlot_spec o1 (zombieSkip root rootSlot x1) with ⟨h0, -⟩ | ⟨k, hk, -, hkne⟩
-    · exact absurd h0 hN1
-    have hk2 : zombieSlotClass st1 root rootSlot cnode slot - 2 = k := by
-      rw [hcl1 (by omega), hk]; omega
-    rw [hk2]
-    have hneR : (⟨x1, SeLe4n.Slot.ofNat k⟩ : SlotRef) ≠ ⟨root, rootSlot⟩ :=
-      fun e => hkne ((zombieSkip_eq_iff root rootSlot x1 _).2 e)
-    have hK1 : ∀ y, zombieHolds root rootSlot st1 y → y ∈ K :=
-      fun y h => hK y (h.of_shrink hSh1)
-    by_cases hj : zombieSlotClass st1 root rootSlot x1 (SeLe4n.Slot.ofNat k) = 0
-    · rw [if_pos hj, if_pos hj]
-      have hneC : (⟨cnode, slot⟩ : SlotRef) ≠ ⟨x1, SeLe4n.Slot.ofNat k⟩ := by
-        intro e
-        apply hne1
-        have h1 : cnode = x1 := congrArg SlotRef.cnode e
-        have h2 : slot = SeLe4n.Slot.ofNat k := congrArg SlotRef.slot e
-        rw [h1, h2]; exact hj
-      obtain ⟨hB2, -, hE2⟩ := zombieDeleteSlot_slots ec x1 (SeLe4n.Slot.ofNat k) hB1
-      have hSh2 := zombieDeleteSlot_shrink ec x1 (SeLe4n.Slot.ofNat k) hB1
-      generalize zombieDeleteSlot ec x1 (SeLe4n.Slot.ofNat k) st1 = st2 at hB2 hE2 hSh2 ⊢
-      have hP2 : ZombiePath root rootSlot K st2 cnode slot
-          (zombieSlotClass st2 root rootSlot cnode slot) x1 rest :=
-        ⟨hNd, hKs, fun _ => (SystemState.namesAt_of_eq (hE2 _ hneC)).2 hn1,
-          zombiePath_witness_keep hneR rfl hx hE2 hW1⟩
-      have := zombieDescend_depth_free ec root rootSlot K (depth + 1) budget cnode slot _ st2
-        x1 rest m hB2 (fun y h => hK1 y (h.of_shrink hSh2)) hLen rfl hP2
-      rwa [show depth + 1 + m = depth + m + 1 by omega] at this
-    · rw [if_neg hj, if_neg hj]
-      obtain ⟨y, o2, hT2, hn2, hf2, hO2, hN2, -⟩ := zombieSlotClass_ne_zero hB1 hj
-      rw [hT2, Nat.add_sub_cancel, objId_ofNat_val]
-      have hH2 : zombieHolds root rootSlot st1 y :=
-        (zombieHolds_iff root rootSlot st1 y).2 ⟨o2, hO2, hN2⟩
-      have hy := zombiePath_fresh hn2 hf2 hneR hx hW1
-      refine zombieDescend_depth_free ec root rootSlot K depth _ x1 (SeLe4n.Slot.ofNat k) _ st1
-        y (x1 :: rest) m hB1 hK1 (by simp only [List.length_cons]; omega) rfl
-        ⟨List.nodup_cons.2 ⟨hy, hNd⟩, ?_, fun _ => hn2, ?_⟩
+  rw [show depth + 1 + m = (depth + m) + 1 by omega]
+  obtain _ | budget := budget
+  · rfl
+  dsimp only
+  by_cases hc : cls = 0
+  · simp only [hc, if_true]
+  simp only [hc, if_false]
+  obtain ⟨hNd, hKs, hCur, hW⟩ := hP
+  have hnx := hCur hc
+  have hx : x ∉ rest := (List.nodup_cons.1 hNd).1
+  have hst1 : capabilityInvariantBundle
+        (if cls = 1 then finaliseFinalObject (slotRetireTarget st cnode slot) st else st) ∧
+      ∀ r, (if cls = 1 then finaliseFinalObject (slotRetireTarget st cnode slot) st
+        else st).slotCapAt r = st.slotCapAt r := by
+    split
+    · exact finaliseFinalObject_slots _ hB
+    · exact ⟨hB, fun _ => rfl⟩
+  have hc1 : (if cls = 1 then zombieSlotClass
+        (if cls = 1 then finaliseFinalObject (slotRetireTarget st cnode slot) st else st)
+        zc zs cnode slot else cls) =
+      zombieSlotClass
+        (if cls = 1 then finaliseFinalObject (slotRetireTarget st cnode slot) st else st)
+        zc zs cnode slot := by
+    split
+    · rfl
+    · exact hcls
+  rw [hc1]
+  generalize hS1 : (if cls = 1 then finaliseFinalObject (slotRetireTarget st cnode slot) st
+    else st) = st1 at hst1 ⊢
+  obtain ⟨hB1, hE1⟩ := hst1
+  have hSh1 : SlotsShrink st st1 := SlotsShrink.of_eq hE1
+  have hn1 : SystemState.namesAt st1.slotCapAt ⟨cnode, slot⟩ x :=
+    (SystemState.namesAt_of_eq (hE1 _)).2 hnx
+  have hW1 : ∀ o ∈ x :: rest, ∃ w : SlotRef, SystemState.namesAt st1.slotCapAt w o ∧
+      (w = ⟨zc, zs⟩ ∨ w.cnode ∈ rest) := fun o ho =>
+    let ⟨w, hw, hwc⟩ := hW o ho; ⟨w, (SystemState.namesAt_of_eq (hE1 _)).2 hw, hwc⟩
+  by_cases hlt : zombieSlotClass st1 zc zs cnode slot < 2
+  · simp only [hlt, if_true]
+  simp only [hlt, if_false]
+  have hne1 : zombieSlotClass st1 zc zs cnode slot ≠ 0 := by omega
+  obtain ⟨x1, o1, hT1, hnx1, -, hO1, hN1, hcl1⟩ := zombieSlotClass_ne_zero hB1 hne1
+  have e : x1 = x := namesAt_unique hnx1 hn1
+  subst e
+  rw [hT1, Nat.add_sub_cancel, objId_ofNat_val]
+  rcases zombieNextSlot_spec o1 (zombieSkip zc zs x1) with ⟨h0, -⟩ | ⟨k, hk, -, hkne⟩
+  · exact absurd h0 hN1
+  have hk2 : zombieSlotClass st1 zc zs cnode slot - 2 = k := by
+    rw [hcl1 (by omega), hk]; omega
+  rw [hk2]
+  have hneR : (⟨x1, SeLe4n.Slot.ofNat k⟩ : SlotRef) ≠ ⟨zc, zs⟩ :=
+    fun e => hkne ((zombieSkip_eq_iff zc zs x1 _).2 e)
+  have hK1 : ∀ y, zombieHolds zc zs st1 y → y ∈ K :=
+    fun y h => hK y (h.of_shrink hSh1)
+  by_cases hj : zombieSlotClass st1 zc zs x1 (SeLe4n.Slot.ofNat k) = 0
+  · simp only [hj, if_true]
+    by_cases hA : cspaceDeleteFinalisingAdmitted ⟨x1, SeLe4n.Slot.ofNat k⟩ st1 = false
+    · simp only [hA, if_true]
+    simp only [hA]
+    have hneC : (⟨cnode, slot⟩ : SlotRef) ≠ ⟨x1, SeLe4n.Slot.ofNat k⟩ := by
+      intro e
+      apply hne1
+      have h1 : cnode = x1 := congrArg SlotRef.cnode e
+      have h2 : slot = SeLe4n.Slot.ofNat k := congrArg SlotRef.slot e
+      rw [h1, h2]; exact hj
+    obtain ⟨hB2, -, hE2⟩ := zombieDeleteSlot_slots ec x1 (SeLe4n.Slot.ofNat k) hB1
+    have hSh2 := zombieDeleteSlot_shrink ec x1 (SeLe4n.Slot.ofNat k) hB1
+    generalize zombieDeleteSlot ec x1 (SeLe4n.Slot.ofNat k) st1 = st2 at hB2 hE2 hSh2 ⊢
+    by_cases hS : deletePreemptAfter (units + 1) st2 = true
+    · simp only [hS, if_true]
+    simp only [hS, Bool.false_eq_true, if_false]
+    by_cases hc2 : zombieSlotClass st2 zc zs cnode slot = 0
+    · simp only [hc2, if_true]
+    simp only [hc2, if_false]
+    have hP2 : ZombiePath zc zs K st2 cnode slot (zombieSlotClass st2 zc zs cnode slot) x1 rest :=
+      ⟨hNd, hKs, fun _ => (SystemState.namesAt_of_eq (hE2 _ hneC)).2 hn1,
+        zombiePath_witness_keep hneR rfl hx hE2 hW1⟩
+    have := deleteLoopK_depth_free done stopped illegal ec src srcSlot revoking zc zs K (units + 1)
+      (depth + 1) budget cnode slot _ st2 x1 rest m hB2 (fun y h => hK1 y (h.of_shrink hSh2))
+      hLen rfl hP2
+    rwa [show depth + 1 + m = depth + m + 1 by omega] at this
+  · simp only [hj, if_false]
+    obtain ⟨y, o2, hT2, hn2, hf2, hO2, hN2, -⟩ := zombieSlotClass_ne_zero hB1 hj
+    rw [hT2, Nat.add_sub_cancel, objId_ofNat_val]
+    have hH2 : zombieHolds zc zs st1 y := (zombieHolds_iff zc zs st1 y).2 ⟨o2, hO2, hN2⟩
+    have hy := zombiePath_fresh hn2 hf2 hneR hx hW1
+    have hP2 : ZombiePath zc zs K st1 x1 (SeLe4n.Slot.ofNat k)
+        (zombieSlotClass st1 zc zs x1 (SeLe4n.Slot.ofNat k)) y (x1 :: rest) := by
+      refine ⟨List.nodup_cons.2 ⟨hy, hNd⟩, ?_, fun _ => hn2, ?_⟩
       · intro o ho
         rcases List.mem_cons.1 ho with rfl | ho
         · exact hK1 _ hH2
@@ -1126,30 +944,42 @@ theorem zombieDescend_depth_free (ec : Concurrency.CoreId) (root : SeLe4n.ObjId)
         · exact ⟨_, hn2, .inr List.mem_cons_self⟩
         · obtain ⟨w, hw, hwc⟩ := hW1 o ho
           exact ⟨w, hw, hwc.imp id (List.mem_cons_of_mem _)⟩
-  termination_by depth budget => (depth, budget)
+    have hLen2 : depth + (x1 :: rest).length = K.length + 1 := by
+      simp only [List.length_cons]; omega
+    by_cases h1 : cls = 1
+    · simp only [h1, if_true]
+      by_cases hS : deletePreemptAfter (units + 1) st1 = true
+      · simp only [hS, if_true]
+      simp only [hS, Bool.false_eq_true, if_false]
+      exact deleteLoopK_depth_free done stopped illegal ec src srcSlot revoking zc zs K (units + 1)
+        depth _ x1 (SeLe4n.Slot.ofNat k) _ st1 y (x1 :: rest) m hB1 hK1 hLen2 rfl hP2
+    · simp only [h1, if_false]
+      exact deleteLoopK_depth_free done stopped illegal ec src srcSlot revoking zc zs K units
+        depth _ x1 (SeLe4n.Slot.ofNat k) _ st1 y (x1 :: rest) m hB1 hK1 hLen2 rfl hP2
+termination_by units depth budget => (deleteWorkUnitLimit - units, depth, budget)
+decreasing_by
+  all_goals simp_wf
+  all_goals first
+    | (apply Prod.Lex.left; omega)
+    | (apply Prod.Lex.right; apply Prod.Lex.left; omega)
 
-/-- **The way down's bound never binds** (`zombieDepth`): a pass from the
-loop's own slot ends the same with any deeper bound, so it never reaches the
-bound, and the delete the bound's branch makes of a slot whose object still
-holds capabilities never runs on a state the capability invariants hold in. -/
-theorem zombieDescend_depth_never_binds (ec : Concurrency.CoreId) (root : SeLe4n.ObjId)
-    (rootSlot : SeLe4n.Slot) {st : SystemState} (hB : capabilityInvariantBundle st)
-    (budget m : Nat) :
-    zombieDescend ec root rootSlot (zombieDepth st) budget root rootSlot
-        (zombieSlotClass st root rootSlot root rootSlot) st =
-      zombieDescend ec root rootSlot (zombieDepth st + m) budget root rootSlot
-        (zombieSlotClass st root rootSlot root rootSlot) st := by
-  by_cases hc : zombieSlotClass st root rootSlot root rootSlot = 0
-  · rw [hc]
-    unfold zombieDepth
-    rw [show st.objects.size + 1 + m = (st.objects.size + m) + 1 by omega]
-    cases budget with
-    | zero => rw [zombieDescend, zombieDescend]
-    | succ b => rw [zombieDescend, zombieDescend]; simp
+/-- WS-SX SX53.3 part 2: **the delete loop's way down never binds**
+(`zombieDepth`): a pass from the loop's own slot runs the same with any deeper
+bound, so it never reaches the bound, and the delete the bound's branch makes of
+a slot whose object still holds capabilities never runs on a state the
+capability invariants hold in. -/
+theorem deleteLoopK_depth_never_binds {α : Type} (done stopped illegal : SystemState → α)
+    (ec : Concurrency.CoreId) (src : SeLe4n.ObjId) (srcSlot : SeLe4n.Slot) (revoking : Bool)
+    (zc : SeLe4n.ObjId) (zs : SeLe4n.Slot) {st : SystemState} (hB : capabilityInvariantBundle st)
+    (hc : zombieSlotClass st zc zs zc zs ≠ 0) (units budget m : Nat) :
+    deleteLoopK done stopped illegal ec src srcSlot revoking zc zs units 1 (zombieDepth st) budget
+        zc zs (zombieSlotClass st zc zs zc zs) st =
+      deleteLoopK done stopped illegal ec src srcSlot revoking zc zs units 1 (zombieDepth st + m)
+        budget zc zs (zombieSlotClass st zc zs zc zs) st := by
   obtain ⟨x, o, -, hn, -, hO, hN, -⟩ := zombieSlotClass_ne_zero hB hc
-  have hH : zombieHolds root rootSlot st x := (zombieHolds_iff root rootSlot st x).2 ⟨o, hO, hN⟩
-  refine zombieDescend_depth_free ec root rootSlot (objectKeys st) _ budget root rootSlot _ st
-    x [] m hB (fun _ h => mem_objectKeys_of_holds h) ?_ rfl
+  have hH : zombieHolds zc zs st x := (zombieHolds_iff zc zs st x).2 ⟨o, hO, hN⟩
+  refine deleteLoopK_depth_free done stopped illegal ec src srcSlot revoking zc zs (objectKeys st)
+    units _ budget zc zs _ st x [] m hB (fun _ h => mem_objectKeys_of_holds h) ?_ rfl
     ⟨List.nodup_cons.2 ⟨List.not_mem_nil, List.nodup_nil⟩, ?_, fun _ => hn, ?_⟩
   · rw [objectKeys_length hB.2.2.2.2.1]; rfl
   · intro o ho
@@ -1199,21 +1029,27 @@ theorem slotCapAt_ne_none_of_next {root : SeLe4n.ObjId} {rootSlot : SeLe4n.Slot}
   rw [hk2]
   unfold SystemState.slotCapAt; rw [hO]; exact hs
 
-/-- **A child the source's first-child link names has its holder**, on a state
-the capability invariants hold in: the link is the head of the source's
-children (`cdtLinksAgree`), and a slot the tree names holds a capability. -/
-theorem cspaceDeleteFinalisingAdmitted_of_firstChild {st : SystemState}
+/-- **A child the source's first-child link names holds a capability**, on a
+state the capability invariants hold in: the link is the head of the source's
+children (`cdtLinksAgree`), and a slot the tree names holds a capability
+(`cdtCompleteness`). -/
+theorem slotCapAt_ne_none_of_firstChild {st : SystemState}
     {src : SeLe4n.ObjId} {srcSlot : SeLe4n.Slot} {zc : SeLe4n.ObjId} {zs : SeLe4n.Slot}
     (hB : capabilityInvariantBundle st)
     (h : st.slotLinkNodeWord src srcSlot .firstChild ≠ 0 ∧
       SeLe4n.ObjId.ofNat (st.slotLinkNodeWord src srcSlot .firstChild - 1) = zc ∧
       SeLe4n.Slot.ofNat (st.slotLinkSlotWord src srcSlot .firstChild - 1) = zs) :
-    cspaceDeleteFinalisingAdmitted ⟨zc, zs⟩ st = true := by
+    st.slotCapAt ⟨zc, zs⟩ ≠ none := by
   have hHead := hB.linksAgree.firstChild ⟨src, srcSlot⟩
   rw [slotLinkAt_eq_decodeLink] at hHead
   obtain ⟨h0, h1, h2⟩ := h
   simp only [decodeLink, h0, if_false, h1, h2] at hHead
-  exact cspaceDeleteFinalisingAdmitted_of_child hB (List.mem_of_mem_head? hHead.symm)
+  have hm := List.mem_of_mem_head? hHead.symm
+  have hMent : st.cdt.mentions ⟨zc, zs⟩ := by
+    obtain ⟨e, he, -, hc⟩ := (CapDerivationTree.mem_childrenOf _ _ _).1 hm
+    exact .inl ⟨e, he, .inr hc⟩
+  obtain ⟨o, hO, hL⟩ := hB.2.1 _ hMent
+  rw [SystemState.slotCapAt_of_object hO]; exact hL
 
 /-- **Past phase `3` the loop is at its final delete**, as at phase `0`. -/
 theorem deleteLoopK_phase_past {α : Type} (done stopped illegal : SystemState → α)
@@ -1268,7 +1104,7 @@ theorem deleteLoopK_legal (ec : Concurrency.CoreId) (src : SeLe4n.ObjId) (srcSlo
       · next hR =>
         try dsimp only
         split
-        · next hC => exact absurd (cspaceDeleteFinalisingAdmitted_of_firstChild hB hC) hA
+        · next hC => exact absurd (slotCapAt_ne_none_of_firstChild hB hC) (by simpa using hA)
         · split
           · trivial
           · exact deleteLoopK_legal ec src srcSlot revoking Z _ _ _ 3 0 0 cnode slot 0 st hB hZ
@@ -1276,7 +1112,7 @@ theorem deleteLoopK_legal (ec : Concurrency.CoreId) (src : SeLe4n.ObjId) (srcSlo
       · next hR =>
         intro h
         rw [← hZ h]
-        exact slotCapAt_none_of_not_admitted (addr := ⟨zc, zs⟩) (by simpa using hA)
+        simpa using hA
   · -- inside a pass
     rw [hph, deleteLoopK.eq_def, dif_neg hU]
     obtain ⟨hc, hcls⟩ := h1 hph
@@ -1454,6 +1290,35 @@ theorem cspaceRevoke_not_illegal (ec : Concurrency.CoreId) (cnode : SeLe4n.ObjId
     deleteLoopIllegal ec cnode slot true cnode slot 0 3 0 0 cnode slot 0 st = false :=
   (deleteLoop_legal ec cnode slot true cnode slot 0 3 0 0 cnode slot 0 hB
     (fun h => by cases h) (fun h => by cases h)).1
+
+/-- WS-SX SX53.3 part 2: **a revocation the loop does not stop is complete**: on
+a state the capability invariants hold in, a successful revocation whose loop
+ends at its goal rather than at a preemption point (`deleteLoopStops`) or at a
+unit it cannot run (`deleteLoopIllegal`, never taken there:
+`cspaceRevoke_not_illegal`) leaves its source with no children, as seL4's `cteRevoke` does.  The loop's goal is the
+source reading no first child (`deleteLoop_revoke_goal`), and the invariants the
+revocation keeps make that link the head of the source's children
+(`cdtLinksAgree`). -/
+theorem cspaceRevokeCdtFinalising_ok_childless (ec : Concurrency.CoreId) (addr : CSpaceAddr)
+    (st st' : SystemState) (hInv : capabilityInvariantBundle st)
+    (hRun : deleteLoopStops ec addr.cnode addr.slot true addr.cnode addr.slot 0 3 0 0
+      addr.cnode addr.slot 0 st = false)
+    (h : cspaceRevokeCdtFinalising ec addr st = .ok ((), st')) :
+    st'.cdt.childrenOf addr = [] := by
+  have hB := cspaceRevokeCdtFinalising_preserves_capabilityInvariantBundle ec addr st st' hInv h
+  unfold cspaceRevokeCdtFinalising at h
+  split at h
+  · simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at h
+    subst h
+    have h0 := deleteLoop_revoke_goal ec addr.cnode addr.slot true addr.cnode addr.slot 0 3 0 0
+      addr.cnode addr.slot 0 st hRun
+      (cspaceRevoke_not_illegal ec addr.cnode addr.slot hInv) rfl
+    have hHead := hB.linksAgree.firstChild ⟨addr.cnode, addr.slot⟩
+    rw [slotLinkAt_eq_decodeLink] at hHead
+    unfold cspaceRevokePerformAt at hHead
+    rw [h0] at hHead
+    exact List.head?_eq_none_iff.1 (by simpa [decodeLink] using hHead.symm)
+  · split at h <;> cases h
 
 /-- WS-SX SX53.3 part 2: **a zombie delete never meets a unit it cannot run** on
 a state the capability invariants hold in, and one it does not stop leaves its

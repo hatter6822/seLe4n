@@ -2616,8 +2616,9 @@ def capabilityGuarantees : List Name := [
   ``SeLe4n.Kernel.storeTcbIpcState_cdt_eq,
   ``SeLe4n.Kernel.threadRetirable_currentNowhere,
   ``SeLe4n.Kernel.untypedSourceSetFull_cases,
-  ``SeLe4n.Kernel.zombieDescend_depth_never_binds,
-  ``SeLe4n.Kernel.zombiePasses_end,
+  ``SeLe4n.Kernel.deleteLoopK_depth_never_binds,
+  ``SeLe4n.Kernel.zombieDelete_legal,
+  ``SeLe4n.Kernel.cspaceRevoke_not_illegal,
   ``SeLe4n.Kernel.untypedStage_preserves_capabilityInvariantBundle]
 
 /-- Lifecycle: retype, cleanup and suspension. -/

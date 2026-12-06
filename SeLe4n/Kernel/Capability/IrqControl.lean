@@ -507,7 +507,10 @@ theorem zombieDeleteRun_of_notificationCap (ec : Concurrency.CoreId) {st : Syste
       · simp
     rw [show (irqNodeAddr line).cnode = irqNodeId line from rfl,
       show (irqNodeAddr line).slot = irqNodeSlot from rfl,
-      deleteLoop_pass_class_zero (by decide) hCls, deleteLoop_final_delete (by decide)]
+      deleteLoop_pass_class_zero (by decide) hCls, deleteLoop_final_delete (by decide)
+        (slotCapAt_isSome_of_not_deleteAdmitted
+          (cspaceDeleteFinalisingAdmitted_of_cnodeInvoked (addr := ⟨irqNodeId line, irqNodeSlot⟩) hC)
+          (by simpa using hD))]
     unfold zombieDeleteSlot
     rw [if_pos (cspaceDeleteFinalisingAdmitted_of_cnodeInvoked
       (addr := ⟨irqNodeId line, irqNodeSlot⟩) hC)]
