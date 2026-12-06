@@ -80,6 +80,17 @@ preemption points, and the thread re-issues the syscall.
   (`rewindCurrentCallerToSvc`) and the arm's hold on `deleteLoopReported`,
   and drop five holds the old loop's arm had; the confinement command is a
   pinned census command like its siblings.
+- **Part 2's guarantees are census entries.** The kernel-guarantee census
+  lists the restarts' progress (`cspaceRevokeRunR_preempted_lower`,
+  `zombieDeleteRunR_preempted_lower`), `deleteLoop_slotsShrink`,
+  `finaliseThread_keepsFinalised`, the final delete's steps keeping the
+  derivation tree (`finaliseFinalObject_cdt`, `releaseFinalRegistration_cdt`,
+  `retireFinalObject_cdt`), the audit reads answering no internal code, the
+  refusal frame's ABI error (`errorRefusalWords_frame_abi`) and
+  `tagWord_restarts_ne`, so the theorem-liveness gate reaches every lemma
+  under them. Five helpers the old loops used are deleted
+  (`holdsSlots_of_zombieNextSlot`, `hasSlot_holdsSlots`, `SlotsShrink.names`,
+  `SlotsShrink.capFinal`, `quiescentKeptOff.mono`).
 - **The loop stops only while work remains (D99).** A preemption point whose
   unit reached the goal answers that the run finished, not a restart
   (`deletePreemptionExit`, `deleteGoalReached`), as seL4 checks for

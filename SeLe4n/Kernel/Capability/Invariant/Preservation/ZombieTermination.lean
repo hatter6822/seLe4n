@@ -61,23 +61,11 @@ theorem trans {a b c : SystemState} (h₁ : SlotsShrink a b) (h₂ : SlotsShrink
   | .inl e => (h₁ r).imp e.trans e.trans
   | .inr e => .inr e
 
-theorem names {a b : SystemState} (h : SlotsShrink a b) {r : SlotRef} {o : SeLe4n.ObjId}
-    (hn : SystemState.namesAt b.slotCapAt r o) : SystemState.namesAt a.slotCapAt r o := by
-  obtain ⟨c, hc, ho⟩ := hn
-  rcases h r with e | e
-  · exact ⟨c, e ▸ hc, ho⟩
-  · rw [e] at hc; cases hc
-
 theorem occupied {a b : SystemState} (h : SlotsShrink a b) {r : SlotRef}
     (hr : b.slotCapAt r ≠ none) : a.slotCapAt r ≠ none := by
   rcases h r with e | e
   · exact e ▸ hr
   · exact absurd e hr
-
-/-- Finality only grows as slots are emptied. -/
-theorem capFinal {a b : SystemState} (h : SlotsShrink a b) {r : SlotRef}
-    (hf : a.capFinalSpec r) : b.capFinalSpec r :=
-  fun o hn r' hne hn' => hf o (h.names hn) r' hne (h.names hn')
 
 end SlotsShrink
 

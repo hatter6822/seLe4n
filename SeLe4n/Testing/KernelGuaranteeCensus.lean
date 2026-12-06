@@ -2212,6 +2212,7 @@ def architectureGuarantees : List Name := [
   ``SeLe4n.Kernel.Architecture.SyscallOutcome.tagWord_blocks_ne_returns,
   ``SeLe4n.Kernel.Architecture.SyscallOutcome.tagWord_faulted_ne_returns,
   ``SeLe4n.Kernel.Architecture.SyscallOutcome.tagWord_resumes_ne,
+  ``SeLe4n.Kernel.Architecture.SyscallOutcome.tagWord_restarts_ne,
   ``SeLe4n.Kernel.Architecture.SyscallReturnFrame.decodeReturnFrame_encodeReturnFrame,
   ``SeLe4n.Kernel.Architecture.TimerInterruptBinding.handleTimerInterrupt_advancesComparator,
   ``SeLe4n.Kernel.Architecture.TimerInterruptBinding.handleTimerInterrupt_incrementsTickCount,
@@ -2619,6 +2620,13 @@ def capabilityGuarantees : List Name := [
   ``SeLe4n.Kernel.deleteLoopK_depth_never_binds,
   ``SeLe4n.Kernel.zombieDelete_legal,
   ``SeLe4n.Kernel.cspaceRevokeRunR_not_stuck,
+  ``SeLe4n.Kernel.cspaceRevokeRunR_preempted_lower,
+  ``SeLe4n.Kernel.zombieDeleteRunR_preempted_lower,
+  ``SeLe4n.Kernel.deleteLoop_slotsShrink,
+  ``SeLe4n.Kernel.finaliseThread_keepsFinalised,
+  ``SeLe4n.Kernel.finaliseFinalObject_cdt,
+  ``SeLe4n.Kernel.releaseFinalRegistration_cdt,
+  ``SeLe4n.Kernel.retireFinalObject_cdt,
   ``SeLe4n.Kernel.untypedStage_preserves_capabilityInvariantBundle]
 
 /-- Lifecycle: retype, cleanup and suspension. -/
@@ -2757,6 +2765,8 @@ def serviceGuarantees : List Name := [
 
 /-- Syscall entry and dispatch, and the cross-subsystem invariant. -/
 def dispatchGuarantees : List Name := [
+  ``SeLe4n.Kernel.auditReadFastRefusal_not_internal,
+  ``SeLe4n.Kernel.auditReadWord_error_not_internal,
   ``SeLe4n.Kernel.SecurityDomain.ext,
   ``SeLe4n.Kernel.SecurityDomain.ofNat_toNat,
   ``SeLe4n.Kernel.SecurityDomain.toNat_ofNat,
@@ -2934,6 +2944,7 @@ def recordsGuarantees : List Name := [
 
 /-- Platform: boot, device tree and MMIO. -/
 def platformGuarantees : List Name := [
+  ``SeLe4n.Platform.FFI.errorRefusalWords_frame_abi,
   ``SeLe4n.Platform.Boot.PlatformConfig.fromDeviceTree_deployment,
   ``SeLe4n.Platform.Boot.PlatformConfig.wellFormed_bootInterfacesWellFormed,
   ``SeLe4n.Platform.Boot.PlatformConfig.wellFormed_bootIssuesNoInterruptHandler,

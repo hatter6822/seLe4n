@@ -2128,11 +2128,6 @@ thread, card, 2026-10-25: "list order"). -/
     else if t.spaceCells[3].isSome && skip != 4 then 4 else 0
   | _ => 0
 
-/-- An object with a slot left to empty holds slots. -/
-theorem holdsSlots_of_zombieNextSlot {o : KernelObject} {skip : Nat}
-    (h : zombieNextSlot o skip ≠ 0) : o.holdsSlots = true := by
-  cases o <;> first | rfl | exact absurd rfl h
-
 /-- **Whether a thread the loop reaches is finalised**: its own record quiescent
 but for its space slots (`threadLinksQuiescent`) and held by no core, so its
 space slots are what is left to delete. -/

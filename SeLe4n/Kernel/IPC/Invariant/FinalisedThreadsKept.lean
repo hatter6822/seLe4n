@@ -73,9 +73,6 @@ theorem refl (s : SystemState) : quiescentKeptOff E s s := fun _ _ => rfl
 theorem trans {a b c : SystemState} (h₁ : quiescentKeptOff E a b) (h₂ : quiescentKeptOff E b c) :
     quiescentKeptOff E a c := fun y hy => (h₂ y hy).trans (h₁ y hy)
 
-theorem mono {E' : SeLe4n.ThreadId → Prop} {a b : SystemState} (h : quiescentKeptOff E a b)
-    (hE : ∀ y, E y → E' y) : quiescentKeptOff E' a b := fun y hy => h y (fun e => hy (hE y e))
-
 /-- A step keeping the view of every thread keeps it off any set. -/
 theorem of_proj {a b : SystemState} (h : tcbProjKept TCB.quiescentView b a) :
     quiescentKeptOff E a b := fun y _ => h y
