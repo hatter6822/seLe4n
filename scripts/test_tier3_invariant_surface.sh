@@ -5931,7 +5931,7 @@ run_check "INVARIANT" rg -n '^theorem startInitialThreads_untypedNamed ' SeLe4n/
 # delete, whatever its capability names; since v0.36.139 through the zombie
 # loop, which empties what the capability destroys first.
 run_check "INVARIANT" rg -n -U '        RefusalCarrying\.ofCheckedRun \(cnodeInvoked addr\.cnode st\)\n          \(fun st => zombieDeleteRunR executingCore cnodeId args\.targetSlot st\)' SeLe4n/Kernel/RefusalCarryingInvocation.lean
-run_check "INVARIANT" rg -n -U '        RefusalCarrying\.ofChecked \(cspaceRevokeAdmitted addr st\)\n          \(fun st => cspaceRevokePerformAt executingCore cnodeId args\.targetSlot st\)' SeLe4n/Kernel/RefusalCarryingInvocation.lean
+run_check "INVARIANT" rg -n -U '        RefusalCarrying\.ofCheckedRun \(cspaceRevokeAdmitted addr st\)\n          \(fun st => cspaceRevokeRunR executingCore cnodeId args\.targetSlot st\)' SeLe4n/Kernel/RefusalCarryingInvocation.lean
 # A CNode invocation is decoded only on a CNode capability, as seL4's
 # decodeCNodeInvocation is reached only through a cap_cnode_cap: the user delete
 # and revoke ask the one guard before they act, so neither reaches a thread's

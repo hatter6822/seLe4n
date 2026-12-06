@@ -1134,10 +1134,11 @@ theorem SystemState.runQueueRefined.neighbour_queued {st : SystemState} (h : st.
     · exact e
     · rw [if_neg e] at hzq; cases hzq
 
-/-- **No object names a retirable thread by id** (`objectNamesThread`), under
-the reachable invariants and the scheduling-context binding pair: so the retire
-reads the thread's own links alone.  Each reference is answered on the thread's
-side, where its quiescent record holds nothing: an endpoint-queue neighbour by
+/-- **No object names a thread quiescent on its links by id**
+(`objectNamesThread`), under the reachable invariants and the scheduling-context
+binding pair, whatever its space slots hold: a finalised thread, which the
+zombie loop reaches, as well as one the retire admits.  Each reference is
+answered on the thread's side, where its quiescent record holds nothing: an endpoint-queue neighbour by
 its own link (`tcbQueueLinkIntegrity`, `queuePPrevAgreesWithPrev`); a queue end,
 a notification waiter or a donation owner by its state, which is ready
 (`queueHeadBlockedConsistent`, `endpointQueueTailBlockedConsistent`,
@@ -1147,16 +1148,16 @@ waiter or a server's queue head by its reply view (`replyWaitersConsistent`); a
 notification's binding by its own (`notificationBindingReciprocal`); a reply's
 caller by its state (`replyCallerLinkage`); a context bound to it by its own
 binding (`schedContextBindingConsistent`). -/
-theorem threadRetirable.namedByNone {st : SystemState} (h : ipcReachable st)
-    (hBind : schedContextBindingConsistent st) {x : SeLe4n.ObjId}
-    (hRet : threadRetirable st x = true) {k : SeLe4n.ObjId} {o : KernelObject}
+theorem threadLinksQuiescent.namedByNone {st : SystemState} (h : ipcReachable st)
+    (hBind : schedContextBindingConsistent st) {x : SeLe4n.ObjId} {t : TCB}
+    (hTx : st.objects[x]? = some (.tcb t)) (hQ : threadLinksQuiescent t = true)
+    {k : SeLe4n.ObjId} {o : KernelObject}
     (hK : st.objects[k]? = some o) : objectNamesThread o (x.val + 1) = false := by
   have hI := h.ipcInvariantFull
-  obtain ⟨t, hTx, -, -, hQ, -⟩ := threadRetirable_parts hRet
   obtain ⟨-, -, -, -, hQN, hQP, -, -, -, hRC, -, -, hRWH, hSC, hSO, hBN, -⟩ :=
-    threadQuiescent_codes hQ
-  have hReady := threadQuiescent_ipcState hQ
-  have hServ := threadQuiescent_blockingServer hQ
+    threadLinksQuiescent_codes hQ
+  have hReady := threadLinksQuiescent_ipcState hQ
+  have hServ := threadLinksQuiescent_blockingServer hQ
   have hX : st.objects[(SeLe4n.ThreadId.ofObjId x).toObjId]? = some (.tcb t) := hTx
   have isT : ∀ {tt : TCB}, st.objects[(SeLe4n.ThreadId.ofObjId x).toObjId]? = some (.tcb tt) →
       tt = t := fun e => by rw [hX] at e; cases e; rfl
@@ -1342,6 +1343,16 @@ theorem threadRetirable.namedByNone {st : SystemState} (h : ipcReachable st)
       rcases hb with hb | ⟨_, hb⟩ <;> cases hb
     simp only [objectNamesThread, g]
   | _ => rfl
+
+/-- **No object names a retirable thread by id**: a retirable thread is
+quiescent on its links (`threadLinksQuiescent.namedByNone`), so the retire reads
+the thread's own links alone. -/
+theorem threadRetirable.namedByNone {st : SystemState} (h : ipcReachable st)
+    (hBind : schedContextBindingConsistent st) {x : SeLe4n.ObjId}
+    (hRet : threadRetirable st x = true) {k : SeLe4n.ObjId} {o : KernelObject}
+    (hK : st.objects[k]? = some o) : objectNamesThread o (x.val + 1) = false := by
+  obtain ⟨t, hTx, -, -, hQ, -⟩ := threadRetirable_parts hRet
+  exact threadLinksQuiescent.namedByNone h hBind hTx (threadLinksQuiescent_of_quiescent hQ) hK
 
 /-- **No object names a scheduling context the retire admits**
 (`objectNamesSchedContext`), under the reachable invariants and the binding
