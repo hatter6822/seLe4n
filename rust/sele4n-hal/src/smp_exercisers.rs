@@ -2368,7 +2368,7 @@ const VSPACE_SLOT: u64 = 3;
 #[cfg(feature = "hw_target")]
 const UNTYPED_SLOT: u64 = 5;
 /// The root task's untrusted-domain untyped (`Exerciser.upperUntypedSlot`):
-/// the root CNode's top slot, past the retype windows' (37 to 62).  Its id and
+/// the root CNode's top slot, past every root slot a scenario names.  Its id and
 /// its memory are the upper domain's, so a retype from it draws an upper-domain
 /// id (WS-SX SX53.1, D87).
 #[cfg(feature = "hw_target")]
@@ -2413,9 +2413,10 @@ const IRQ_CONTROL_SLOT: u64 = 20;
 #[cfg(feature = "hw_target")]
 const SERVICE_REGISTRY_SLOT: u64 = 36;
 /// The root task's capability to ASID pool 0 (`Exerciser.asidPoolSlot`, WS-SX
-/// SX53.2 part 3): a retype window's slot past the empty slots the refusal and
-/// walk scenarios name, deleted ([`DELETE_ASID_POOL`]) after the lifecycle
-/// scenario assigns its carved roots and before the windows run.
+/// SX53.2 part 3): kept for the whole run, as a root task keeps its own
+/// pool's capability (the full window carves into a CNode of its own since
+/// part 10, so it needs no root slot past 37), and deleted last
+/// ([`DELETE_ASID_POOL`]), which retires pool 0.
 #[cfg(feature = "hw_target")]
 const ASID_POOL_SLOT: u64 = 53;
 /// The root task's capability to the pool its boot takes and binds nothing in
@@ -3253,8 +3254,7 @@ const fn cnode_refusal(
     }
 }
 
-/// A root slot no scenario leaves filled (the full retype window fills and
-/// empties it, [`WINDOW_FULL_SCENARIO`]): the empty source a Copy is refused
+/// A root slot no scenario leaves filled: the empty source a Copy is refused
 /// from.
 #[cfg(feature = "hw_target")]
 const EMPTY_SOURCE_SLOT: u64 = 48;
@@ -3621,11 +3621,13 @@ const PARTNER_PRIORITY: u64 = 255;
 
 /// The retype windows' root slots: the windows start at the first root slot
 /// no boot object holds past the service registry's
-/// (`SERVICE_REGISTRY_SLOT`); the kernel draws their objects' ids.  A
-/// full window ([`RETYPE_FAN_OUT_LIMIT`] objects) fills root slots 37 to 62,
-/// past the empty slots the refusal and walk scenarios name (48 to 52) and the
-/// read-only audit slot (60, deleted before these scenarios run); each window
-/// deletes every capability it wrote, so it leaves those slots empty again.
+/// (`SERVICE_REGISTRY_SLOT`); the kernel draws their objects' ids.  The
+/// three-object window fills root slots 37 to 39; a full window
+/// ([`RETYPE_FAN_OUT_LIMIT`] objects) fills a CNode of its own carved into
+/// slot 37 (WS-SX SX53.2 part 10, [`WINDOW_FULL_SCENARIO`]), so the root
+/// slots past it keep what they hold, pool 0's capability among them; each
+/// window deletes every capability it wrote, so it leaves its slots empty
+/// again.
 #[cfg(feature = "hw_target")]
 const WINDOW_FIRST_SLOT: u64 = 37;
 
@@ -3718,37 +3720,98 @@ const WINDOW_FULL_DELETE_NAMES: [&str; RETYPE_FAN_OUT_LIMIT as usize] = [
     "window-full-delete-25",
 ];
 
-/// **A full retype window** (WS-SX SX6.5): [`RETYPE_FAN_OUT_LIMIT`] endpoints
-/// carved into root slots 37 to 62 in one call, read as that many endpoints'
-/// cells; each capability deleted, which retires its endpoint and leaves the
-/// untyped childless for the next run's carve to reset.
+/// The full window's CNode type word: a CNode of radix 5, 32 slots, room for
+/// a whole [`RETYPE_FAN_OUT_LIMIT`] window.
 #[cfg(feature = "hw_target")]
-static WINDOW_FULL_SCENARIO: [RoundTrip; RETYPE_FAN_OUT_LIMIT as usize + 1] =
+const WINDOW_CNODE_TYPE: u64 = 3 + (5 << 8);
+/// The root slot of the full window's carved CNode, the windows' first slot.
+#[cfg(feature = "hw_target")]
+const WINDOW_CNODE_SLOT: u64 = WINDOW_FIRST_SLOT;
+/// [`WINDOW_CNODE_SLOT`]'s capability address, the full window's destination
+/// named as a node of the root CNode at [`ROOT_DEPTH`].
+#[cfg(feature = "hw_target")]
+const WINDOW_CNODE_CAP: u64 = cap_address(WINDOW_CNODE_SLOT);
+
+/// **A retype window into a node of the root**: [`retype_window`] with seL4's
+/// `node_index` and `node_depth` set, so the destination is the CNode whose
+/// capability the root resolves at `index` to `depth` bits, and the objects'
+/// capabilities go to its slots from `offset`.
+#[cfg(feature = "hw_target")]
+const fn retype_window_in_node(
+    name: &'static str,
+    untyped: u64,
+    kind: u64,
+    root: u64,
+    node: [u64; 2],
+    offset: u64,
+    count: u64,
+    buffer: u64,
+) -> RoundTrip {
+    RoundTrip {
+        msg_len: ONE_EXTRA_CAP | 6,
+        caps_or_badges: Some((buffer, [root, 0, 0], None)),
+        overflow: Some((buffer, [offset, count, 0])),
+        ..invocation(
+            name,
+            UNTYPED_RETYPE,
+            untyped,
+            [kind & 0xff, kind >> 8, node[0], node[1]],
+        )
+    }
+}
+
+/// **A full retype window** (WS-SX SX6.5): [`RETYPE_FAN_OUT_LIMIT`] endpoints
+/// carved in one call, read as that many endpoints' cells; each capability
+/// deleted, which retires its endpoint and leaves the untyped childless for
+/// the next run's carve to reset.  WS-SX SX53.2 part 10: the window goes into
+/// a CNode of radix 5 carved into the root's [`WINDOW_CNODE_SLOT`], named
+/// through seL4's `node_index` and `node_depth` (the root resolving
+/// [`WINDOW_CNODE_CAP`] at [`ROOT_DEPTH`]), and the CNode deleted after its
+/// slots.  A whole window no longer needs 26 empty root slots, so pool 0's
+/// capability stays in [`ASID_POOL_SLOT`] for the whole run, as a root task
+/// keeps its own pool's capability.
+#[cfg(feature = "hw_target")]
+static WINDOW_FULL_SCENARIO: [RoundTrip; RETYPE_FAN_OUT_LIMIT as usize + 3] =
     window_full_scenario();
 
-/// Builds [`WINDOW_FULL_SCENARIO`]: the carve, then a delete of each slot it
-/// filled, in order.
+/// Builds [`WINDOW_FULL_SCENARIO`]: the CNode's carve, the window's carve into
+/// it, a delete of each slot the window filled, in order, then the CNode's.
 #[cfg(feature = "hw_target")]
-const fn window_full_scenario() -> [RoundTrip; RETYPE_FAN_OUT_LIMIT as usize + 1] {
+const fn window_full_scenario() -> [RoundTrip; RETYPE_FAN_OUT_LIMIT as usize + 3] {
     let mut steps = [const {
-        retype_window(
+        retype_window_in_node(
             "untyped-retype-window-full",
             UNTYPED_CAP,
-            [ENDPOINT_TYPE, CNODE_CAP, WINDOW_FIRST_SLOT],
+            ENDPOINT_TYPE,
+            CNODE_CAP,
+            [WINDOW_CNODE_CAP, ROOT_DEPTH],
+            0,
             RETYPE_FAN_OUT_LIMIT,
             ROOT_IPC_BUFFER,
         )
-    }; RETYPE_FAN_OUT_LIMIT as usize + 1];
+    }; RETYPE_FAN_OUT_LIMIT as usize + 3];
+    steps[0] = retype(
+        "untyped-retype-window-cnode",
+        UNTYPED_CAP,
+        [WINDOW_CNODE_TYPE, CNODE_CAP, WINDOW_CNODE_SLOT],
+        ROOT_IPC_BUFFER,
+    );
     let mut i = 0;
     while i < RETYPE_FAN_OUT_LIMIT as usize {
-        steps[i + 1] = invocation(
+        steps[i + 2] = invocation(
             WINDOW_FULL_DELETE_NAMES[i],
             CSPACE_DELETE,
-            CNODE_CAP,
-            [WINDOW_FIRST_SLOT + i as u64, 0, 0, 0],
+            WINDOW_CNODE_CAP,
+            [i as u64, 0, 0, 0],
         );
         i += 1;
     }
+    steps[RETYPE_FAN_OUT_LIMIT as usize + 2] = invocation(
+        "window-cnode-delete",
+        CSPACE_DELETE,
+        CNODE_CAP,
+        [WINDOW_CNODE_SLOT, 0, 0, 0],
+    );
     steps
 }
 
@@ -18861,23 +18924,97 @@ const ASID_POOL_ASSIGN_SCENARIO: [RoundTrip; 2] = [
         )
     },
 ];
-/// **The pool capability's delete**, measured, after the lifecycle scenario
-/// (whose carved roots it assigns) and before the windows: it must succeed (an
-/// empty frame), so the slot the windows carve into is empty again; a pool
-/// capability retires nothing (`capabilityRetiresNothing`).  Like every
-/// measured round trip it runs twice: the first call deletes the capability,
-/// the second deletes the slot it left empty, which seL4 also answers with
-/// success.
+/// **Pool 0's capability deleted, last** (WS-SX SX53.2 part 10): the root
+/// task's own pool's last capability, so its delete is seL4's
+/// `deleteASIDPool` and retires pool 0 (every bound ASID invalidated, the
+/// table's slot freed, the pool object erased, no root written).  Measured
+/// and run twice: the first call retires the pool, the second deletes the
+/// slot it left empty, which seL4 also answers with success.
 #[cfg(feature = "hw_target")]
 const DELETE_ASID_POOL: RoundTrip = RoundTrip {
     returns: Some((0, [None; 4])),
     ..invocation(
-        "delete-asid-pool-capability",
+        "boot-asid-pool-delete",
         CSPACE_DELETE,
         CNODE_CAP,
         [ASID_POOL_SLOT, 0, 0, 0],
     )
 };
+/// `KernelError.asidNotBound`'s discriminant (`sele4n-types`), seL4's
+/// `FailedLookup` from `findVSpaceForASID` for an ASID whose pool is gone.
+#[cfg(feature = "hw_target")]
+const ASID_NOT_BOUND: u64 = 9;
+/// The stale-root scenario's page table, carved unmeasured into the windows'
+/// first slot, which no scenario holds at the end of the run.
+#[cfg(feature = "hw_target")]
+const STALE_ROOT_TABLE_CARVE: RoundTrip = retype(
+    "stale-root-retype-page-table",
+    UNTYPED_CAP,
+    [PAGE_TABLE_TYPE, CNODE_CAP, WINDOW_FIRST_SLOT],
+    ROOT_IPC_BUFFER,
+);
+/// **A table map into the stale root**, measured: refused `asidNotBound`
+/// with no payload (seL4's `findVSpaceForASID` check: the root keeps its ASID,
+/// which binds nothing once its pool is gone), and nothing written.
+#[cfg(feature = "hw_target")]
+const STALE_ROOT_TABLE_MAP: RoundTrip = RoundTrip {
+    returns: refused_with(ASID_NOT_BOUND, 0, [None; 4]),
+    ..page_table_map(
+        "stale-root-page-table-map",
+        cap_address(WINDOW_FIRST_SLOT),
+        VSPACE_CAP,
+        ROOT_IPC_BUFFER,
+    )
+};
+/// **The refused table's capability deleted**, measured: the table was never
+/// installed, so the delete succeeds and retires it.
+#[cfg(feature = "hw_target")]
+const STALE_ROOT_TABLE_DELETE: RoundTrip = RoundTrip {
+    returns: Some((0, [None; 4])),
+    ..invocation(
+        "stale-root-page-table-delete",
+        CSPACE_DELETE,
+        CNODE_CAP,
+        [WINDOW_FIRST_SLOT, 0, 0, 0],
+    )
+};
+
+/// **WS-SX SX53.2 part 10: seL4's stale root, on the hardware**, the last
+/// scenario, after everything that maps into the root task's address space:
+/// pool 0's capability deleted ([`DELETE_ASID_POOL`]), which retires pool 0,
+/// so the root task's address space keeps its ASID and is stale; a page table
+/// carved, its map into that root refused `asidNotBound`
+/// ([`STALE_ROOT_TABLE_MAP`]), and the table's capability deleted.  Each
+/// measured trip runs twice, first call and steady state, and each reading
+/// must be 0.
+#[cfg(feature = "hw_target")]
+fn stale_root_after_pool_delete() -> bool {
+    for first in [true, false] {
+        let which = if first { " (first call)" } else { "" };
+        if heap_allocations_round_trip(&DELETE_ASID_POOL, which) != Some(true) {
+            return false;
+        }
+    }
+    if !unmeasured(
+        &STALE_ROOT_TABLE_CARVE,
+        "the stale root's page table could not be carved",
+    ) {
+        return false;
+    }
+    for first in [true, false] {
+        let which = if first { " (first call)" } else { "" };
+        if heap_allocations_round_trip(&STALE_ROOT_TABLE_MAP, which) != Some(true) {
+            return false;
+        }
+    }
+    for first in [true, false] {
+        let which = if first { " (first call)" } else { "" };
+        if heap_allocations_round_trip(&STALE_ROOT_TABLE_DELETE, which) != Some(true) {
+            return false;
+        }
+    }
+    true
+}
 /// **The empty pool's capability delete**, measured, beside
 /// [`DELETE_ASID_POOL`] and for the same reason: the windows carve into its
 /// slot.
@@ -20699,15 +20836,11 @@ fn heap_allocations_per_syscall() -> Option<bool> {
             }
         }
         // WS-SX SX53.2 part 4: the lifecycle scenario's carved roots are
-        // assigned through the pool capability; once it has run, the
-        // capability is deleted so its slot is a retype window's again.
+        // assigned through pool capabilities; once it has run, the empty
+        // pool's and the ASID-control capabilities are deleted.  Pool 0's
+        // capability stays (part 10): its delete retires pool 0, so it runs
+        // last ([`stale_root_after_pool_delete`]).
         if scenario.as_ptr() == LIFECYCLE_SCENARIO.as_ptr() {
-            for first in [true, false] {
-                let which = if first { " (first call)" } else { "" };
-                if heap_allocations_round_trip(&DELETE_ASID_POOL, which) != Some(true) {
-                    return Some(false);
-                }
-            }
             for first in [true, false] {
                 let which = if first { " (first call)" } else { "" };
                 if heap_allocations_round_trip(&DELETE_EMPTY_ASID_POOL, which) != Some(true) {
@@ -20803,6 +20936,11 @@ fn heap_allocations_per_syscall() -> Option<bool> {
         if !heap_refused_retype(which) {
             return Some(false);
         }
+    }
+    // WS-SX SX53.2 part 10: pool 0 retired, last, and its root's stale-root
+    // refusal read on the hardware.
+    if !stale_root_after_pool_delete() {
+        return Some(false);
     }
     Some(true)
 }
@@ -27002,6 +27140,12 @@ fn heap_allocations_round_trip_at(
                 (trip.syscall, trip.overflow, trip.caps_or_badges)
             {
                 if regs[1] >> 12 < crate::svc_dispatch::ERROR_LABEL_BASE {
+                    // A window into a node of the root (a nonzero node depth,
+                    // [`retype_window_in_node`]) names its destination by the
+                    // node index, which the root resolves to the whole
+                    // capability address at [`ROOT_DEPTH`]: that address is
+                    // the destination's own, read as a root at depth 0.
+                    let root = if trip.msg[3] != 0 { trip.msg[2] } else { root };
                     let child = lean_retyped_object_id_word(trip.cptr, root, offset);
                     if child == RETYPED_OBJECT_ID_REFUSED {
                         crate::kprintln!(
