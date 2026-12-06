@@ -2295,7 +2295,11 @@ call has run `deleteWorkUnitLimit` units or the ledger is short
 (`deletePreemptAfter`), as seL4's `preemptionPoint` returns
 `EXCEPTION_PREEMPTED` (D91, D92).  The count is the loop's own, from `0` at each
 call, and no fuel bounds the loop: every move runs a unit or goes to a lower
-phase, so the count bounds it. -/
+phase, so the count bounds it.  A revoked child whose holder is gone by its
+final delete has left the source's children (its passes deleted its slot), so
+the loop goes back to the revocation's head, counting the move as a unit; only a
+child the source still names with no holder, which no state the capability
+invariants hold in has, is the loop's illegal exit. -/
 @[specialize] def deleteLoopK {α : Type} (done stopped illegal : SystemState → α) (ec : Concurrency.CoreId) (src : SeLe4n.ObjId) (srcSlot : SeLe4n.Slot)
     (revoking : Bool) (zc : SeLe4n.ObjId) (zs : SeLe4n.Slot) (units ph depth budget : Nat)
     (cnode : SeLe4n.ObjId) (slot : SeLe4n.Slot) (cls : Nat) (st : SystemState) : α :=
@@ -2370,7 +2374,12 @@ phase, so the count bounds it. -/
       let st1 := zombieDeleteSlot ec zc zs st
       if deletePreemptAfter (units + 1) st1 then stopped st1
       else deleteLoopK done stopped illegal ec src srcSlot revoking zc zs (units + 1) 3 0 0 cnode slot 0 st1
-    else if revoking then illegal st
+    else if revoking then
+      let fc := st.slotLinkNodeWord src srcSlot .firstChild
+      if fc ≠ 0 ∧ SeLe4n.ObjId.ofNat (fc - 1) = zc ∧
+          SeLe4n.Slot.ofNat (st.slotLinkSlotWord src srcSlot .firstChild - 1) = zs then illegal st
+      else if deletePreemptAfter (units + 1) st then stopped st
+      else deleteLoopK done stopped illegal ec src srcSlot revoking zc zs (units + 1) 3 0 0 cnode slot 0 st
     else done st
   termination_by (deleteWorkUnitLimit - units, deletePhaseRank ph, depth, budget)
   decreasing_by

@@ -164,6 +164,55 @@ theorem zombieDeleteSlot_shrink (ec : Concurrency.CoreId) (cnode : SeLe4n.ObjId)
   · subst hr; exact .inr h0
   · exact .inl (h1 r hr)
 
+/-- **A finalising delete empties its own slot and keeps every other**, and keeps
+the capability invariants: the delete itself, the teardown (which writes no
+slot) and the retire (which erases an object holding no capability). -/
+theorem cspaceDeleteSlotFinalising_slots (ec : Concurrency.CoreId) (addr : CSpaceAddr)
+    {st st' : SystemState} (hB : capabilityInvariantBundle st)
+    (hD : cspaceDeleteSlotFinalising ec addr st = .ok ((), st')) :
+    capabilityInvariantBundle st' ∧ st'.slotCapAt ⟨addr.cnode, addr.slot⟩ = none ∧
+      ∀ r, r ≠ ⟨addr.cnode, addr.slot⟩ → st'.slotCapAt r = st.slotCapAt r := by
+  refine ⟨cspaceDeleteSlotFinalising_preserves_capabilityInvariantBundle ec _ st _ hB hD, ?_⟩
+  obtain ⟨st1, st2, h1, h2, e⟩ := cspaceDeleteSlotFinalising_ok ec _ st _ hD
+  have hB1 := cspaceDeleteSlot_preserves_capabilityInvariantBundle st st1 _ hB h1
+  obtain ⟨hC1n, hC1, -⟩ := cspaceDeleteSlot_slots hB.2.2.2.2.1 h1
+  obtain ⟨hI2, -, hC2, -, -⟩ := finaliseDestroyedCapabilities_slots ec _ _ st1 st2
+    hB1.2.2.2.2.1 h2
+  have hLast : ∀ r, st'.slotCapAt r = st2.slotCapAt r := by
+    intro r
+    rw [e]
+    rcases retireFinalisedObject_cases ec (slotRetireTarget st addr.cnode addr.slot)
+        (slotRetireRecorder st addr.cnode addr.slot) st2 with ⟨-, hR⟩ | ⟨-, hR⟩
+    · rw [hR, retireIrqNode_slotCapAt]
+    rw [hR, retireFinalObject_slotCapAt ec _ _ _
+        (finaliseReleased_frame _ st2 hI2).invExt r,
+      (finaliseReleased_frame _ st2 hI2).slotCapAt r]
+  refine ⟨by rw [hLast, hC2]; exact hC1n, fun r hr => ?_⟩
+  rw [hLast, hC2, hC1 r hr]
+
+/-- **A finalising delete only empties slots.** -/
+theorem cspaceDeleteSlotFinalising_shrink (ec : Concurrency.CoreId) (addr : CSpaceAddr)
+    {st st' : SystemState} (hB : capabilityInvariantBundle st)
+    (hD : cspaceDeleteSlotFinalising ec addr st = .ok ((), st')) : SlotsShrink st st' := by
+  obtain ⟨-, h0, h1⟩ := cspaceDeleteSlotFinalising_slots ec addr hB hD
+  intro r
+  by_cases hr : r = ⟨addr.cnode, addr.slot⟩
+  · subst hr; exact .inr h0
+  · exact .inl (h1 r hr)
+
+/-- WS-SX SX53.3 part 2: **a chain of finalising deletes and finalisations keeps
+the capability invariants and only empties slots**: every step does
+(`cspaceDeleteSlotFinalising_shrink`, `finaliseFinalObject_slots`). -/
+theorem FinalisingDeleteChain.slotsShrink {ec : Concurrency.CoreId} {st st' : SystemState}
+    (hC : FinalisingDeleteChain ec st st') (hB : capabilityInvariantBundle st) :
+    capabilityInvariantBundle st' ∧ SlotsShrink st st' :=
+  hC.closed (fun s => capabilityInvariantBundle s ∧ SlotsShrink st s)
+    (fun c _ _ hs hD => ⟨cspaceDeleteSlotFinalising_preserves_capabilityInvariantBundle ec c _ _
+        hs.1 hD, hs.2.trans (cspaceDeleteSlotFinalising_shrink ec c hs.1 hD)⟩)
+    (fun d _ hs => let h := finaliseFinalObject_slots d hs.1
+      ⟨h.1, hs.2.trans (SlotsShrink.of_eq h.2)⟩)
+    ⟨hB, .refl st⟩
+
 -- ============================================================================
 -- §3  What the loop's codes say about the slots
 -- ============================================================================
@@ -1111,5 +1160,317 @@ theorem zombieDescend_depth_never_binds (ec : Concurrency.CoreId) (root : SeLe4n
     rcases List.mem_cons.1 ho with rfl | ho
     · exact ⟨_, hn, .inl rfl⟩
     · exact absurd ho List.not_mem_nil
+
+-- ============================================================================
+-- §12  The delete loop never meets a unit it cannot run
+-- ============================================================================
+
+/-- **A slot holding a capability has its holder**, so its finalising delete is
+admitted. -/
+theorem cspaceDeleteFinalisingAdmitted_of_occupied {st : SystemState} {addr : CSpaceAddr}
+    (h : st.slotCapAt ⟨addr.cnode, addr.slot⟩ ≠ none) :
+    cspaceDeleteFinalisingAdmitted addr st = true := by
+  cases hA : cspaceDeleteFinalisingAdmitted addr st
+  · exact absurd (slotCapAt_none_of_not_admitted hA) h
+  · rfl
+
+/-- **A slot of nonzero class holds a capability.** -/
+theorem slotCapAt_ne_none_of_class {root : SeLe4n.ObjId} {rootSlot : SeLe4n.Slot}
+    {st : SystemState} {cnode : SeLe4n.ObjId} {slot : SeLe4n.Slot}
+    (hB : capabilityInvariantBundle st) (h : zombieSlotClass st root rootSlot cnode slot ≠ 0) :
+    st.slotCapAt ⟨cnode, slot⟩ ≠ none := by
+  obtain ⟨_, _, -, ⟨c, hc, -⟩, -⟩ := zombieSlotClass_ne_zero hB h
+  rw [hc]; exact Option.some_ne_none c
+
+/-- **The slot a pass looks at next holds a capability**: the slot of the
+object a slot of class at least `2` names, at that class's code. -/
+theorem slotCapAt_ne_none_of_next {root : SeLe4n.ObjId} {rootSlot : SeLe4n.Slot}
+    {st : SystemState} {cnode : SeLe4n.ObjId} {slot : SeLe4n.Slot}
+    (hB : capabilityInvariantBundle st) (h2 : ¬ zombieSlotClass st root rootSlot cnode slot < 2) :
+    st.slotCapAt ⟨SeLe4n.ObjId.ofNat (slotRetireTarget st cnode slot - 1),
+      SeLe4n.Slot.ofNat (zombieSlotClass st root rootSlot cnode slot - 2)⟩ ≠ none := by
+  have hne : zombieSlotClass st root rootSlot cnode slot ≠ 0 := by omega
+  obtain ⟨x, o, hT, -, -, hO, hN, hcl⟩ := zombieSlotClass_ne_zero hB hne
+  rw [hT, Nat.add_sub_cancel, objId_ofNat_val]
+  rcases zombieNextSlot_spec o (zombieSkip root rootSlot x) with ⟨h0, -⟩ | ⟨k, hk, hs, -⟩
+  · exact absurd h0 hN
+  have hk2 : zombieSlotClass st root rootSlot cnode slot - 2 = k := by
+    rw [hcl (by omega), hk]; omega
+  rw [hk2]
+  unfold SystemState.slotCapAt; rw [hO]; exact hs
+
+/-- **A child the source's first-child link names has its holder**, on a state
+the capability invariants hold in: the link is the head of the source's
+children (`cdtLinksAgree`), and a slot the tree names holds a capability. -/
+theorem cspaceDeleteFinalisingAdmitted_of_firstChild {st : SystemState}
+    {src : SeLe4n.ObjId} {srcSlot : SeLe4n.Slot} {zc : SeLe4n.ObjId} {zs : SeLe4n.Slot}
+    (hB : capabilityInvariantBundle st)
+    (h : st.slotLinkNodeWord src srcSlot .firstChild ≠ 0 ∧
+      SeLe4n.ObjId.ofNat (st.slotLinkNodeWord src srcSlot .firstChild - 1) = zc ∧
+      SeLe4n.Slot.ofNat (st.slotLinkSlotWord src srcSlot .firstChild - 1) = zs) :
+    cspaceDeleteFinalisingAdmitted ⟨zc, zs⟩ st = true := by
+  have hHead := hB.linksAgree.firstChild ⟨src, srcSlot⟩
+  rw [slotLinkAt_eq_decodeLink] at hHead
+  obtain ⟨h0, h1, h2⟩ := h
+  simp only [decodeLink, h0, if_false, h1, h2] at hHead
+  exact cspaceDeleteFinalisingAdmitted_of_child hB (List.mem_of_mem_head? hHead.symm)
+
+/-- **Past phase `3` the loop is at its final delete**, as at phase `0`. -/
+theorem deleteLoopK_phase_past {α : Type} (done stopped illegal : SystemState → α)
+    (ec : Concurrency.CoreId) (src : SeLe4n.ObjId) (srcSlot : SeLe4n.Slot) (revoking : Bool)
+    (zc : SeLe4n.ObjId) (zs : SeLe4n.Slot) (units ph depth budget : Nat) (cnode : SeLe4n.ObjId)
+    (slot : SeLe4n.Slot) (cls : Nat) (st : SystemState) :
+    deleteLoopK done stopped illegal ec src srcSlot revoking zc zs units (ph + 4)
+        depth budget cnode slot cls st =
+      deleteLoopK done stopped illegal ec src srcSlot revoking zc zs units 0 depth budget cnode
+        slot cls st := by
+  conv => lhs; rw [deleteLoopK.eq_def]
+  conv => rhs; rw [deleteLoopK.eq_def]
+  by_cases hU : deleteWorkUnitLimit ≤ units
+  · simp only [dif_pos hU]
+  · simp only [dif_neg hU]
+
+/-- WS-SX SX53.3 part 2: **the delete loop never takes its illegal exit on a
+state the capability invariants hold in, and a delete it does not stop leaves
+its slot empty.**  Every unit the loop runs is admitted there: a pass stands only
+on a slot of nonzero class, which holds a capability, and looks next only at a
+slot the object it stands on holds (`slotCapAt_ne_none_of_next`); a finalisation
+writes no slot; a revoked child the source still names has its holder
+(`cspaceDeleteFinalisingAdmitted_of_firstChild`); and every unit keeps the
+invariants (`FinalisingDeleteChain.slotsShrink`).  So the loop ends at its goal
+or at a preemption point; a delete's goal is its slot's own delete, after which
+the slot holds nothing. -/
+theorem deleteLoopK_legal (ec : Concurrency.CoreId) (src : SeLe4n.ObjId) (srcSlot : SeLe4n.Slot)
+    (revoking : Bool) (Z : SlotRef) :
+    ∀ (zc : SeLe4n.ObjId) (zs : SeLe4n.Slot) (units ph depth budget : Nat) (cnode : SeLe4n.ObjId) (slot : SeLe4n.Slot) (cls : Nat)
+      (st : SystemState), capabilityInvariantBundle st →
+      (revoking = false → (⟨zc, zs⟩ : SlotRef) = Z) →
+      (revoking = false → ph = 3 → st.slotCapAt Z = none) →
+      (ph = 1 → cls ≠ 0 ∧ cls = zombieSlotClass st zc zs cnode slot) →
+      deleteLoopK (fun s => revoking = false → s.slotCapAt Z = none) (fun _ => True)
+        (fun _ => False) ec src srcSlot revoking zc zs units ph depth budget cnode slot cls st := by
+  intro zc zs units ph depth budget cnode slot cls st hB hZ h3 h1
+  by_cases hU : deleteWorkUnitLimit ≤ units
+  · rw [deleteLoopK.eq_def, dif_pos hU]; trivial
+  obtain hph | hph | hph | hph | hph : ph = 0 ∨ ph = 1 ∨ ph = 2 ∨ ph = 3 ∨ 4 ≤ ph := by omega
+  · -- the slot's own final delete
+    rw [hph, deleteLoopK.eq_def, dif_neg hU]
+    try dsimp only
+    split
+    · next hA =>
+      obtain ⟨hB1, hEmpty, -⟩ := zombieDeleteSlot_slots ec zc zs hB
+      split
+      · trivial
+      · exact deleteLoopK_legal ec src srcSlot revoking Z _ _ _ 3 0 0 cnode slot 0 _ hB1 hZ
+          (fun h _ => (hZ h) ▸ hEmpty) (fun h => by cases h)
+    · next hA =>
+      split
+      · next hR =>
+        try dsimp only
+        split
+        · next hC => exact absurd (cspaceDeleteFinalisingAdmitted_of_firstChild hB hC) hA
+        · split
+          · trivial
+          · exact deleteLoopK_legal ec src srcSlot revoking Z _ _ _ 3 0 0 cnode slot 0 st hB hZ
+              (fun h => by simp [h] at hR) (fun h => by cases h)
+      · next hR =>
+        intro h
+        rw [← hZ h]
+        exact slotCapAt_none_of_not_admitted (addr := ⟨zc, zs⟩) (by simpa using hA)
+  · -- inside a pass
+    rw [hph, deleteLoopK.eq_def, dif_neg hU]
+    obtain ⟨hc, hcls⟩ := h1 hph
+    try dsimp only
+    split
+    · split
+      · next hA =>
+        have hB1 := (zombieDeleteSlot_slots ec cnode slot hB).1
+        try dsimp only
+        split
+        · trivial
+        · exact deleteLoopK_legal ec src srcSlot revoking Z _ _ _ 2 0 0 _ _ 0 _ hB1 hZ
+            (fun _ h => by cases h) (fun h => by cases h)
+      · next hA =>
+        exact absurd (cspaceDeleteFinalisingAdmitted_of_occupied
+          (slotCapAt_ne_none_of_class hB (hcls ▸ hc))) hA
+    · split
+      · trivial
+      · exact deleteLoopK_legal ec src srcSlot revoking Z _ _ _ 2 0 0 _ _ 0 st hB hZ
+          (fun _ h => by cases h) (fun h => by cases h)
+    · split
+      · next h0 => exact absurd h0 hc
+      · try dsimp only
+        have hst1 : capabilityInvariantBundle
+              (if cls = 1 then finaliseFinalObject (slotRetireTarget st cnode slot) st else st) ∧
+            ∀ r, (if cls = 1 then finaliseFinalObject (slotRetireTarget st cnode slot) st
+              else st).slotCapAt r = st.slotCapAt r := by
+          split
+          · exact finaliseFinalObject_slots _ hB
+          · exact ⟨hB, fun _ => rfl⟩
+        have hc1 : (if cls = 1 then zombieSlotClass
+              (if cls = 1 then finaliseFinalObject (slotRetireTarget st cnode slot) st else st)
+              zc zs cnode slot else cls) =
+            zombieSlotClass
+              (if cls = 1 then finaliseFinalObject (slotRetireTarget st cnode slot) st else st)
+              zc zs cnode slot := by
+          split
+          · rfl
+          · next h1' => exact hcls
+        rw [hc1]
+        generalize (if cls = 1 then finaliseFinalObject (slotRetireTarget st cnode slot) st
+          else st) = st1 at hst1 ⊢
+        obtain ⟨hB1, hE1⟩ := hst1
+        split
+        · split
+          · have hB2 := (zombieDeleteSlot_slots ec cnode slot hB1).1
+            split
+            · trivial
+            · exact deleteLoopK_legal ec src srcSlot revoking Z _ _ _ 2 0 0 _ _ 0 _ hB2 hZ
+                (fun _ h => by cases h) (fun h => by cases h)
+          · next hA =>
+            refine absurd (cspaceDeleteFinalisingAdmitted_of_occupied ?_) hA
+            show st1.slotCapAt ⟨cnode, slot⟩ ≠ none
+            rw [hE1]; exact slotCapAt_ne_none_of_class hB (hcls ▸ hc)
+        · next hlt =>
+          split
+          · split
+            · next hA =>
+              have hO := slotCapAt_ne_none_of_next (root := zc) (rootSlot := zs) hB1 hlt
+              have hT := cspaceDeleteFinalisingAdmitted_of_occupied
+                (addr := ⟨SeLe4n.ObjId.ofNat (slotRetireTarget st1 cnode slot - 1),
+                  SeLe4n.Slot.ofNat (zombieSlotClass st1 zc zs cnode slot - 2)⟩) hO
+              rw [hA] at hT
+              cases hT
+            · have hB2 := (zombieDeleteSlot_slots ec
+                (SeLe4n.ObjId.ofNat (slotRetireTarget st1 cnode slot - 1))
+                (SeLe4n.Slot.ofNat (zombieSlotClass st1 zc zs cnode slot - 2)) hB1).1
+              split
+              · trivial
+              · split
+                · exact deleteLoopK_legal ec src srcSlot revoking Z _ _ _ 2 0 0 _ _ 0 _ hB2 hZ
+                    (fun _ h => by cases h) (fun h => by cases h)
+                · next hc2 =>
+                  exact deleteLoopK_legal ec src srcSlot revoking Z _ _ _ 1 _ _ _ _ _ _ hB2 hZ
+                    (fun _ h => by cases h) (fun _ => ⟨hc2, rfl⟩)
+          · next hj =>
+            split
+            · split
+              · trivial
+              · exact deleteLoopK_legal ec src srcSlot revoking Z _ _ _ 1 _ _ _ _ _ _ hB1 hZ
+                  (fun _ h => by cases h) (fun _ => ⟨hj, rfl⟩)
+            · exact deleteLoopK_legal ec src srcSlot revoking Z _ _ _ 1 _ _ _ _ _ _ hB1 hZ
+                (fun _ h => by cases h) (fun _ => ⟨hj, rfl⟩)
+  · -- a pass's head
+    rw [hph, deleteLoopK.eq_def, dif_neg hU]
+    try dsimp only
+    split
+    · exact deleteLoopK_legal ec src srcSlot revoking Z _ _ _ 0 0 0 _ _ 0 st hB hZ
+        (fun _ h => by cases h) (fun h => by cases h)
+    · next hc =>
+      exact deleteLoopK_legal ec src srcSlot revoking Z _ _ _ 1 _ _ _ _ _ st hB hZ
+        (fun _ h => by cases h) (fun _ => ⟨hc, rfl⟩)
+  · -- the revocation's head
+    rw [hph, deleteLoopK.eq_def, dif_neg hU]
+    try dsimp only
+    split
+    · next hR =>
+      split
+      · intro h; simp [h] at hR
+      · split
+        · next hD =>
+          have hB1 := ((cspaceDeletePerformAt_chain ec hD).slotsShrink hB).1
+          split
+          · trivial
+          · exact deleteLoopK_legal ec src srcSlot revoking Z _ _ _ 3 0 0 cnode slot 0 _ hB1 hZ
+              (fun h => by simp [h] at hR) (fun h => by cases h)
+        · exact deleteLoopK_legal ec src srcSlot revoking Z _ _ _ 2 0 0 _ _ 0 st hB (fun h => by simp [h] at hR)
+            (fun _ h => by cases h) (fun h => by cases h)
+    · next hR => intro _; exact h3 (by simpa using hR) hph
+  · -- past the phases: the slot's own final delete, as at phase `0`
+    rw [show ph = (ph - 4) + 4 by omega, deleteLoopK_phase_past]
+    exact deleteLoopK_legal ec src srcSlot revoking Z _ _ _ 0 depth budget cnode slot cls st hB hZ
+      (fun _ h => by cases h) (fun h => by cases h)
+termination_by _ _ units ph depth budget => (deleteWorkUnitLimit - units, deletePhaseRank ph, depth, budget)
+decreasing_by
+  all_goals simp_wf
+  all_goals first
+    | (apply Prod.Lex.left; omega)
+    | (apply Prod.Lex.right; apply Prod.Lex.right; apply Prod.Lex.left; omega)
+    | (apply Prod.Lex.right; apply Prod.Lex.left; simp [deletePhaseRank]; done)
+    | (apply Prod.Lex.right; apply Prod.Lex.left; unfold deletePhaseRank; split <;> split <;> omega)
+    | (subst_vars; apply Prod.Lex.right; apply Prod.Lex.right; apply Prod.Lex.left; omega)
+
+/-- WS-SX SX53.3 part 2: **the delete loop's illegal exit is unreachable on a
+state the capability invariants hold in**, from any of its entry points (the
+revocation's head, a delete's pass head, or anywhere it stands), and a delete it
+does not stop has emptied its slot (`deleteLoopK_legal`). -/
+theorem deleteLoop_legal (ec : Concurrency.CoreId) (src : SeLe4n.ObjId) (srcSlot : SeLe4n.Slot)
+    (revoking : Bool) (zc : SeLe4n.ObjId) (zs : SeLe4n.Slot) (units ph depth budget : Nat)
+    (cnode : SeLe4n.ObjId) (slot : SeLe4n.Slot) (cls : Nat) {st : SystemState}
+    (hB : capabilityInvariantBundle st)
+    (h3 : revoking = false → ph = 3 → st.slotCapAt ⟨zc, zs⟩ = none)
+    (h1 : ph = 1 → cls ≠ 0 ∧ cls = zombieSlotClass st zc zs cnode slot) :
+    deleteLoopIllegal ec src srcSlot revoking zc zs units ph depth budget cnode slot cls st = false ∧
+      (deleteLoopStops ec src srcSlot revoking zc zs units ph depth budget cnode slot cls st = false →
+        revoking = false →
+        (deleteLoop ec src srcSlot revoking zc zs units ph depth budget cnode slot cls st).slotCapAt
+          ⟨zc, zs⟩ = none) := by
+  have hK := deleteLoopK_legal ec src srcSlot revoking ⟨zc, zs⟩ zc zs units ph depth budget cnode
+    slot cls st hB (fun _ => rfl) h3 h1
+  rw [deleteLoopK_eq] at hK
+  by_cases hS : deleteLoopStops ec src srcSlot revoking zc zs units ph depth budget cnode slot cls
+      st = true
+  · refine ⟨?_, fun h => absurd h (by rw [hS]; decide)⟩
+    -- a stopped run takes no other exit
+    have e := deleteLoopK_eq (fun _ => false) (fun _ => false) (fun _ => true) ec src srcSlot
+      revoking zc zs units ph depth budget cnode slot cls st
+    unfold deleteLoopIllegal
+    rw [e, if_pos hS]
+  · rw [if_neg hS] at hK
+    by_cases hI : deleteLoopIllegal ec src srcSlot revoking zc zs units ph depth budget cnode slot
+        cls st = true
+    · rw [if_pos hI] at hK; exact hK.elim
+    · rw [if_neg hI] at hK
+      exact ⟨by simpa using hI, fun _ h => hK h⟩
+
+/-- WS-SX SX53.3 part 2: **the delete loop keeps the capability invariants and
+only empties slots**, at whichever exit it ends (`deleteLoop_chain`). -/
+theorem deleteLoop_slotsShrink (ec : Concurrency.CoreId) (src : SeLe4n.ObjId)
+    (srcSlot : SeLe4n.Slot) (revoking : Bool) (zc : SeLe4n.ObjId) (zs : SeLe4n.Slot)
+    (units ph depth budget : Nat) (cnode : SeLe4n.ObjId) (slot : SeLe4n.Slot) (cls : Nat)
+    {st : SystemState} (hB : capabilityInvariantBundle st) :
+    capabilityInvariantBundle
+        (deleteLoop ec src srcSlot revoking zc zs units ph depth budget cnode slot cls st) ∧
+      SlotsShrink st
+        (deleteLoop ec src srcSlot revoking zc zs units ph depth budget cnode slot cls st) :=
+  (deleteLoop_chain ec src srcSlot revoking zc zs units ph depth budget cnode slot cls st).slotsShrink
+    hB
+
+/-- WS-SX SX53.3 part 2: **a revocation never meets a unit it cannot run** on a
+state the capability invariants hold in, so its arm never answers `deleteStuck`
+there. -/
+theorem cspaceRevoke_not_illegal (ec : Concurrency.CoreId) (cnode : SeLe4n.ObjId)
+    (slot : SeLe4n.Slot) {st : SystemState} (hB : capabilityInvariantBundle st) :
+    deleteLoopIllegal ec cnode slot true cnode slot 0 3 0 0 cnode slot 0 st = false :=
+  (deleteLoop_legal ec cnode slot true cnode slot 0 3 0 0 cnode slot 0 hB
+    (fun h => by cases h) (fun h => by cases h)).1
+
+/-- WS-SX SX53.3 part 2: **a zombie delete never meets a unit it cannot run** on
+a state the capability invariants hold in, and one it does not stop leaves its
+slot empty, as seL4's `cteDelete` does. -/
+theorem zombieDelete_legal (ec : Concurrency.CoreId) (cnode : SeLe4n.ObjId)
+    (slot : SeLe4n.Slot) {st : SystemState} (hB : capabilityInvariantBundle st) :
+    zombieDeleteIllegal ec cnode slot st = false ∧
+      (zombieDeleteStops ec cnode slot st = false →
+        (zombieDeleteRun ec cnode slot st).slotCapAt ⟨cnode, slot⟩ = none) := by
+  unfold zombieDeleteIllegal zombieDeleteStops zombieDeleteRunK zombieDeleteRun
+  split
+  · next hD =>
+    refine ⟨rfl, fun _ => ?_⟩
+    exact (cspaceDeleteSlotFinalising_slots ec ⟨cnode, slot⟩ hB
+      (cspaceDeleteSlotFinalising_of_admitted (ec := ec) hD)).2.1
+  · obtain ⟨hI, hG⟩ := deleteLoop_legal ec cnode slot false cnode slot 0 2 0 0 cnode slot 0 hB
+      (fun _ h => by cases h) (fun h => by cases h)
+    exact ⟨hI, fun hS => hG hS rfl⟩
 
 end SeLe4n.Kernel
