@@ -37,8 +37,9 @@
 - Neither fact is yet part of a whole-kernel invariant bundle.
 - **The claim-subject census reads instances from Lean's instance table.** It
   refused as a subject any constant with a name component starting `inst`, so
-  the boot's `install*` stages could never be one; it now refuses only an
-  instance registered under Lean's generated `inst…` name. Six ledger rows
+  the boot's `install*` stages could never be one; it now refuses an instance
+  registered under an `inst…` name, and any name of Lean's generated form
+  (`inst` then a capital) the table does not record. Six ledger rows
   leave the ledger. `mem_pageTablesOrphaned` moves beside `pageTablesOrphaned`
   (`FrameFinalise.lean`), keeping the coverage proofs off the staged closure.
 

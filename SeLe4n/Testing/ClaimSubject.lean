@@ -47,10 +47,15 @@ def namePrefixes : Name → List Name
 /-- Is `p` an instance under the name Lean generates for an anonymous one
 (`instReprFoo`)?  A named instance is a definition of the project's own, and
 a definition whose name only begins with `inst` (`installRootServer`) is no
-instance. -/
+instance.  A name of the generated form (`inst` then a capital) is refused
+even where the instance table does not record it (a `local` or `scoped`
+instance of another module): what cannot be classified is refused. -/
 def generatedInstance (env : Environment) (p : Name) : Bool :=
-  (match p with | .str _ s => s.startsWith "inst" | _ => false) &&
-    Meta.isInstanceCore env p
+  match p with
+  | .str _ s =>
+    s.startsWith "inst" &&
+      (((s.toList.drop 4).head?.any Char.isUpper) || Meta.isInstanceCore env p)
+  | _ => false
 
 /-- Can `n` be a claim's subject: one of the project's own definitions,
 inductives, constructors or opaques, not a theorem and not generated
