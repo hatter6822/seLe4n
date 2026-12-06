@@ -7,7 +7,7 @@
   under certain conditions. See: https://github.com/hatter6822/seLe4n/blob/main/LICENSE
 -/
 import SeLe4n.Kernel.MappingCoveragePreservation
-import SeLe4n.Kernel.InformationFlow.FinalisingDeleteNonInterference
+import SeLe4n.Kernel.Capability.FrameFinalise
 
 /-!
 # The retype and the delete keep every mapping's tables

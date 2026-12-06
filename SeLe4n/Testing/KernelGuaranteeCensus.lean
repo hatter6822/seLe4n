@@ -2983,6 +2983,9 @@ def recordsGuarantees : List Name := [
 /-- Platform: boot, device tree and MMIO. -/
 def platformGuarantees : List Name := [
   ``SeLe4n.Platform.FFI.errorRefusalWords_frame_abi,
+  ``SeLe4n.Platform.Boot.installRootServer_preserves_mappingsCovered,
+  ``SeLe4n.Platform.Boot.installRootServer_preserves_tableRefsRecorded,
+  ``SeLe4n.Platform.Boot.rootServerVSpace_walkComplete,
   ``SeLe4n.Platform.Boot.PlatformConfig.fromDeviceTree_deployment,
   ``SeLe4n.Platform.Boot.PlatformConfig.wellFormed_bootInterfacesWellFormed,
   ``SeLe4n.Platform.Boot.PlatformConfig.wellFormed_bootIssuesNoInterruptHandler,
