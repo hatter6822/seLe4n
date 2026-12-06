@@ -811,7 +811,7 @@ the callers waiting on it for a reply are no reason to refuse it: each is left
 waiting on its reply with no server (`finaliseThreadOrphanWaiters`), whatever
 stack its reply sits on;
 its space slots may hold capabilities, which the zombie loop deletes after
-the finalisation, by the finalising delete (`zombiePasses`); a bound
+the finalisation, by the finalising delete (`deleteLoopK`); a bound
 notification and a bound scheduling context are bound back to it, and a thread
 naming no context names no lender either (its binding codes read as the binding
 they encode).  The admission is carried across the finalisation's own steps

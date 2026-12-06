@@ -1203,27 +1203,6 @@ def nonExecutedTransitionsPlain : List Name :=
   -- (`faultEntryCommitted_eq`, `unknownSyscallEntryCommitted_eq`,
   -- `fpAccessEntryCommitted_eq`).
   , `SeLe4n.Kernel.faultEntryStep
-  -- WS-ZA ZA6.31: the routed syscall entry's refusal-carrying specification,
-  -- which the compiled entry no longer runs: it runs the continuation form
-  -- (`syscallEntryCheckedK`, `dispatchOperandCheckedK`) proven to hand on what
-  -- each of these returns (`syscallEntryCheckedK_spec`,
-  -- `dispatchOperandCheckedK_spec`, `syscallEntryCheckedK_outcome_eq`).
-  , `SeLe4n.Kernel.syscallEntryCheckedR
-  , `SeLe4n.Kernel.dispatchSendCheckedR
-  , `SeLe4n.Kernel.dispatchCallCheckedR
-  , `SeLe4n.Kernel.dispatchReplyCheckedR
-  , `SeLe4n.Kernel.dispatchReplyRecvCheckedR
-  -- WS-SX SX36: the reply-receive's specification route in seL4's order,
-  -- which `dispatchReplyRecvCheckedR` runs; the compiled entry runs the
-  -- continuation form (`replyRecvRoutedK`), proven to hand on what it returns
-  -- (`replyRecvRoutedR_eq`).
-  , `SeLe4n.Kernel.replyRecvRoutedR
-  -- The reply-receive's operand arms with their taint steps, which the routed
-  -- arms run in continuation form, every refusal told apart in one decoder
-  -- (`replyRecvRoutedArmK_eq`, `replyRecvLongRoutedArmK_eq`,
-  -- `replyRecvRoutedRefusal_eq`).
-  , `SeLe4n.Kernel.replyRecvOperandArmThenTaintR
-  , `SeLe4n.Kernel.replyRecvLongOperandArmThenTaintR
   -- WS-SX SX38: the entry's reports of an operand arm's result and of its
   -- lookup refusals, which the routed arms and the after-reply route push as
   -- words (`liftReport_entryReportResolved`, `replyRecvAfterReplyOutcomeW_eq`,
@@ -1231,26 +1210,6 @@ def nonExecutedTransitionsPlain : List Name :=
   , `SeLe4n.Kernel.entryReportResolved
   , `SeLe4n.Kernel.entryReportLookupFor
   , `SeLe4n.Kernel.entryReportLookupAt
-  -- The signal's, wait's, receive's, invocation's, audited call's and
-  -- five-word invocations' route specifications and their operand dispatch,
-  -- which the compiled entry runs as the routed arms and the operand's
-  -- continuation form (`syscallEntryCheckedK_eq_routed`,
-  -- `dispatchOperandCheckedK_spec`).  A long message on a syscall that reads
-  -- no overflow word takes its short route (`syscallReadsOverflow`), so the
-  -- overflowed dispatch holds only the five-word invocations and the retype
-  -- (`dispatchOverflowedCheckedR_eq_operand`, run as `overflowedRoutedArm`).
-  , `SeLe4n.Kernel.dispatchSignalCheckedR
-  , `SeLe4n.Kernel.dispatchWaitCheckedR
-  , `SeLe4n.Kernel.dispatchReceiveCheckedR
-  , `SeLe4n.Kernel.dispatchInvocationCheckedR
-  , `SeLe4n.Kernel.dispatchAuditedCheckedR
-  , `SeLe4n.Kernel.dispatchConfigureCheckedR
-  , `SeLe4n.Kernel.dispatchServiceRegisterCheckedR
-  , `SeLe4n.Kernel.dispatchCopyCheckedR
-  , `SeLe4n.Kernel.dispatchMintCheckedR
-  , `SeLe4n.Kernel.dispatchRetypeCheckedR
-  , `SeLe4n.Kernel.dispatchOverflowedCheckedR
-  , `SeLe4n.Kernel.dispatchOperandCheckedR
   -- The long call's, reply's and reply-receive's and the capability-carrying
   -- send's and call's route specifications, which the compiled entry runs as
   -- the routed arms proven equal to them (`dispatchCallLongCheckedR_eq`,
@@ -1258,10 +1217,6 @@ def nonExecutedTransitionsPlain : List Name :=
   -- `dispatchTransferringCheckedR_eq`, `syscallEntryCheckedK_eq_routed`), and
   -- the long reply-receive's general arm, the form its checked arm is proven
   -- equal to (`endpointReplyRecvLongCheckedArmR_eq_general`).
-  , `SeLe4n.Kernel.dispatchCallLongCheckedR
-  , `SeLe4n.Kernel.dispatchReplyLongCheckedR
-  , `SeLe4n.Kernel.dispatchReplyRecvLongCheckedR
-  , `SeLe4n.Kernel.dispatchTransferringCheckedR
   , `SeLe4n.Kernel.endpointReplyRecvLongGeneralR
   -- The reply-receive's general arm and its register-read instance, the forms
   -- the compiled checked arm is proven equal to
@@ -1271,13 +1226,6 @@ def nonExecutedTransitionsPlain : List Name :=
   -- calls them.
   , `SeLe4n.Kernel.endpointReplyRecvCheckedArmGeneralR
   , `SeLe4n.Kernel.endpointReplyRecvCheckedArmRegsR
-  -- The short-argument route's specification, which the compiled entry
-  -- runs as the arm proven equal to it (`shortArgsRoutedArm`).
-  , `SeLe4n.Kernel.dispatchShortArgsCheckedR
-  -- The one-overflow-word route's dispatch, which the compiled entry runs as
-  -- the operand dispatch proven equal to it
-  -- (`dispatchOverflowOneCheckedR_eq_operand`).
-  , `SeLe4n.Kernel.dispatchOverflowOneCheckedR
   -- WS-SX SX1: the five-word invocations' arm as the continuation entry's
   -- specification names it, which the compiled entry runs as
   -- `overflowedRoutedArm` (`overflowedRoutedArm_eq`), now that the ABI entry
@@ -1448,14 +1396,6 @@ def nonExecutedTransitionsPlain : List Name :=
   , `SeLe4n.Kernel.withObjects
   , `SeLe4n.Model.Builder.markRunnable
   , `SeLe4n.Model.Builder.withTaint
-  -- The refusal-carrying form of a whole `Kernel` step: the specification
-  -- every in-place routed and dispatched arm is proven equal to
-  -- (`syscallEntryRoutedWith_eq`, `dispatchOperandCheckedR_eq`, the
-  -- `RefusalCarryingInvocation` arm lemmas).  The decoded route's runtime arm
-  -- was its last executed caller; that arm is discharged by
-  -- `registerRoutedSyscall_viaDecode` and compiles nothing, so only proofs
-  -- and the suites' refusal checks run it.
-  , `SeLe4n.Model.RefusalCarrying.ofKernel
   -- Its reporting twin, whose refusal reports the state the receive's busy
   -- reply cancel committed (`endpointReceiveCheckedArmR`,
   -- `dispatchOperandCheckedR`): a specification form the compiled arms are

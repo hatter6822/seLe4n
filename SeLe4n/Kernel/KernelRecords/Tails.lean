@@ -82,6 +82,19 @@ theorem stageCallerReturnFor (caller? : Option SeLe4n.ThreadId) (st : SystemStat
       split
       · exact h.trans (withMachine _ _ h.invExt)
       · exact h
+  | restarts =>
+    cases caller? with
+    | none => exact refl hInv
+    | some tid =>
+      simp only [Architecture.stageCallerReturnFor]
+      split
+      · unfold Architecture.rewindCurrentCallerToSvc
+        have h := updateTcb st tid hInv
+          (f := fun t => { t with registerContext := Architecture.restartAtSvc (Architecture.stageReturnWords t.registerContext (st.machine.regsOnCore c).x0 (st.machine.regsOnCore c).x1 (st.machine.regsOnCore c).x2 (st.machine.regsOnCore c).x3 (st.machine.regsOnCore c).x4 (st.machine.regsOnCore c).x5) })
+          fun _ => rfl
+        exact h.trans (withMachine _ _ h.invExt)
+      · unfold Architecture.rewindCallerToSvc
+        exact updateTcb st tid hInv fun _ => rfl
 
 theorem saveTrapFrameOnCore (st : SystemState) (c : CoreId) (rf : SeLe4n.RegisterFile)
     (hInv : st.objects.invExt) : RecordsFrame st (Architecture.saveTrapFrameOnCore st c rf) := by

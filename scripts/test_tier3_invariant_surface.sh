@@ -5685,7 +5685,7 @@ run_check "INVARIANT" rg -n -U 'def backshiftLoopImpl[^\n]*(\n([ \t][^\n]*)?){0,
 run_check "INVARIANT" rg -n -U 'def cspaceRevokeCdtFinalising[^\n]*\n[^\n]*\n  fun st =>\n    match SystemState\.lookupSlotCap st addr with\n    \| some _ => \.ok \(\(\), cspaceRevokePerformAt executingCore addr\.cnode addr\.slot st\)' SeLe4n/Kernel/Capability/FrameFinalise.lean
 # v0.36.111: every revoke is seL4's cteRevoke, a run of finalising deletes; the
 # general revocation's batch teardown is gone.
-run_check "INVARIANT" rg -n -U '      let cs := SeLe4n\.Slot\.ofNat \(st\.slotLinkSlotWord cnode slot \.firstChild - 1\)\n      revokeFirstChildLoop executingCore cnode slot n \(zombieDeleteAt executingCore cc cs st\)\n' SeLe4n/Kernel/Capability/FrameFinalise.lean
+run_check "INVARIANT" rg -n -U '        let cs := SeLe4n\.Slot\.ofNat \(st\.slotLinkSlotWord src srcSlot \.firstChild - 1\)\n        if cspaceDeleteAdmitted ⟨cc, cs⟩ st then' SeLe4n/Kernel/Capability/FrameFinalise.lean
 # The loop checks nothing per child, as seL4's cteRevoke: no admission test
 # stands between the first-child read and the zombie delete.
 run_negative_check "INVARIANT" rg -n -U '      if cspaceDeleteFinalisingAdmitted \{ cnode := cc, slot := cs \} st then' SeLe4n/Kernel/Capability/FrameFinalise.lean
@@ -5694,25 +5694,47 @@ run_negative_check "INVARIANT" rg -n -U '      if cspaceDeleteFinalisingAdmitted
 run_check "INVARIANT" rg -n -U '  let i := slot\.toNat\n  let w := occupiedAt node\.cells i\n  if ha : i < a\.size then' SeLe4n/Model/Object/Structures.lean
 run_check "INVARIANT" rg -n -U '    let w := occupiedAt node\.cells slot\.toNat\n    let head := emptyHeadOf w node\.occ node\.occHead slot\.toNat' SeLe4n/Model/Object/Structures.lean
 run_check "INVARIANT" rg -n '^@\[noinline\] def occupiedAt \(cells : Array \(Option Capability\)\) \(i : Nat\) : Bool :=$' SeLe4n/Model/Object/Structures.lean
-# v0.36.139: the zombie loop's bound, stated in its theorem, and its one
-# choice of the next slot, which every pass reads.
-run_check "INVARIANT" rg -n -U '    ∃ n, n ≤ zombieFuel st \+ 1 ∧ ZombieRun ec n st \(zombieDeleteAt ec cnode slot st\)' SeLe4n/Kernel/Capability/FrameFinalise.lean
-run_check "INVARIANT" rg -n '^@\[inline\] def zombieFuel \(st : SystemState\) : Nat := st\.objects\.size \+ 1$' SeLe4n/Kernel/Capability/FrameFinalise.lean
-# v0.36.148: the fuel suffices on every state the capability invariants hold
-# in, so the zombie delete always deletes its slot: no out-of-fuel branch is
-# left in the delete, the revoke loop or set-space.
-run_check "INVARIANT" rg -n -U '  if cspaceDeleteAdmitted ⟨cnode, slot⟩ st then cspaceDeletePerformAt cnode slot st\n  else\n    zombieDeleteSlot executingCore cnode slot\n      \(zombiePasses executingCore cnode slot \(zombieFuel st\) st\)$' SeLe4n/Kernel/Capability/FrameFinalise.lean
-run_check "INVARIANT" rg -n -U '^theorem zombiePasses_end [^\n]*(\n[^\n]*){0,6}\n      zombieSlotClass \(zombiePasses ec root rootSlot \(zombieFuel st\) st\)\n        root rootSlot root rootSlot = 0 := by' SeLe4n/Kernel/Capability/Invariant/Preservation/ZombieTermination.lean
-run_check "INVARIANT" rg -n '^theorem zombieDescend_live ' SeLe4n/Kernel/Capability/Invariant/Preservation/ZombieTermination.lean
-run_check "INVARIANT" rg -n '^theorem zombiePasses_live ' SeLe4n/Kernel/Capability/Invariant/Preservation/ZombieTermination.lean
-run_check "INVARIANT" rg -n -U '^theorem zombieDescend_depth_never_binds [^\n]*(\n[^\n]*){0,2}\n    zombieDescend ec root rootSlot \(zombieDepth st\) budget root rootSlot\n        \(zombieSlotClass st root rootSlot root rootSlot\) st =\n      zombieDescend ec root rootSlot \(zombieDepth st \+ m\) budget root rootSlot' SeLe4n/Kernel/Capability/Invariant/Preservation/ZombieTermination.lean
+# v0.37.116: the delete loop never takes its illegal exit on a state the
+# capability invariants hold in (no fuel bounds it; its unit count does).
+run_check "INVARIANT" rg -n '^theorem deleteLoopK_legal ' SeLe4n/Kernel/Capability/Invariant/Preservation/ZombieTermination.lean
+run_check "INVARIANT" rg -n '^theorem deleteLoop_legal ' SeLe4n/Kernel/Capability/Invariant/Preservation/ZombieTermination.lean
+# v0.37.116: a zombie delete the loop does not stop deletes its slot, and its
+# pass's way down never binds; the next-slot choice every pass reads.
+run_check "INVARIANT" rg -n -U '  if cspaceDeleteAdmitted ⟨cnode, slot⟩ st then cspaceDeletePerformAt cnode slot st\n  else deleteLoop executingCore cnode slot false cnode slot 0 2 0 0 cnode slot 0 st$' SeLe4n/Kernel/Capability/FrameFinalise.lean
+run_check "INVARIANT" rg -n -U '^theorem zombieDelete_legal [^\n]*(\n[^\n]*){0,2}\n    zombieDeleteIllegal ec cnode slot st = false ∧' SeLe4n/Kernel/Capability/Invariant/Preservation/ZombieTermination.lean
+run_check "INVARIANT" rg -n '^theorem cspaceRevokeRunR_not_stuck ' SeLe4n/Kernel/Capability/Invariant/Preservation/ZombieTermination.lean
+run_check "INVARIANT" rg -n '^theorem deleteLoop_slotsShrink ' SeLe4n/Kernel/Capability/Invariant/Preservation/ZombieTermination.lean
+run_check "INVARIANT" rg -n -U '^theorem deleteLoopK_depth_never_binds [^\n]*(\n[^\n]*){0,4}\n    deleteLoopK done stopped illegal ec src srcSlot revoking zc zs units 1 \(zombieDepth st\) budget\n        zc zs \(zombieSlotClass st zc zs zc zs\) st =\n      deleteLoopK done stopped illegal ec src srcSlot revoking zc zs units 1 \(zombieDepth st \+ m\)' SeLe4n/Kernel/Capability/Invariant/Preservation/ZombieTermination.lean
 run_check "INVARIANT" rg -n '^theorem zombiePath_fresh ' SeLe4n/Kernel/Capability/Invariant/Preservation/ZombieTermination.lean
-run_check "INVARIANT" rg -n '^theorem not_zombieReach_of_final_deleted ' SeLe4n/Kernel/Capability/Invariant/Preservation/ZombieTermination.lean
-run_check "INVARIANT" rg -n '^theorem zombieReach_of_own_deleted ' SeLe4n/Kernel/Capability/Invariant/Preservation/ZombieTermination.lean
 run_check "INVARIANT" rg -n '^import SeLe4n\.Kernel\.Capability\.Invariant\.Preservation\.ZombieTermination$' SeLe4n/Kernel/Capability/Invariant/Preservation.lean
+# v0.37.116: the delete loop's restarts end: every stopped run commits a state
+# below the one it was handed, in a well-founded order (slots holding a
+# capability, then threads not yet finalised), over the finalisation's frame.
+run_check "INVARIANT" rg -n -U '^theorem finaliseThread_keepsFinalised [^\n]*(\n[^\n]*){0,1}\n    quiescentThreadsKept st \(finaliseThread x st\) ∧ threadHoldsShrink st \(finaliseThread x st\) :=' SeLe4n/Kernel/IPC/Invariant/FinalisedThreadsKept.lean
+run_check "INVARIANT" rg -n -U '^def deleteProgressCarrier \(st : SystemState\) : Prop :=\n  capabilityInvariantBundle st ∧ reachableDeleteBundle st$' SeLe4n/Kernel/Capability/Invariant/Preservation/DeleteProgress.lean
+run_check "INVARIANT" rg -n -U '^theorem deleteMeasureLt_wellFounded :\n    WellFounded \(fun b a : SystemState => deleteMeasureLt a b\) :=' SeLe4n/Kernel/Capability/Invariant/Preservation/DeleteProgress.lean
+run_check "INVARIANT" rg -n -U '^theorem deleteLoopK_progress [^\n]*(\n[^\n]*){0,10}\n      deleteLoopK \(fun _ => True\) \(fun s => deleteMeasureLt s0 s\) \(fun _ => True\) ec src srcSlot$' SeLe4n/Kernel/Capability/Invariant/Preservation/DeleteProgress.lean
+run_check "INVARIANT" rg -n -U '^theorem zombieDeleteRunR_preempted_lower [^\n]*(\n[^\n]*){0,1}\n    \(h : zombieDeleteRunR ec cnode slot st = \.error \(\.preempted, s.\)\) :\n    deleteMeasureLt st s. :=' SeLe4n/Kernel/Capability/Invariant/Preservation/DeleteProgress.lean
+run_check "INVARIANT" rg -n -U '^theorem cspaceRevokeRunR_preempted_lower [^\n]*(\n[^\n]*){0,1}\n    \(h : cspaceRevokeRunR ec cnode slot st = \.error \(\.preempted, s.\)\) :\n    deleteMeasureLt st s. :=' SeLe4n/Kernel/Capability/Invariant/Preservation/DeleteProgress.lean
+# WS-SX SX53.3 part 2 (D99): the delete loop's exits pushed onto the report word and popped in
+# the arm, joined to the specification by csimp; a preemption point at the goal finishes.
+run_check "INVARIANT" rg -n -U '^@\[inline\] def deleteExitReported \(code : Nat\) \(s : SystemState\) : SystemState :=\n  s\.pushEntryReport code 0 0 0 0 0$' SeLe4n/Kernel/Capability/FrameFinalise.lean
+run_check "INVARIANT" rg -n '^noncomputable def deleteWorkUnitLimit : Nat := 100$' SeLe4n/Kernel/Capability/FrameFinalise.lean
+run_check "INVARIANT" rg -n '^  decidable_of_iff \(100 ≤ units\) \(by rw \[deleteWorkUnitLimit_eq\]\)$' SeLe4n/Kernel/Capability/FrameFinalise.lean
+run_check "INVARIANT" rg -n -U '^  decidable_of_iff \(1024 < n \+ 512\)\n    \(by rw \[deleteLedgerCapacity_eq, deleteUnitLedgerMargin_eq\]\)$' SeLe4n/Kernel/Capability/FrameFinalise.lean
+run_check "INVARIANT" rg -n '^@\[csimp\] theorem cspaceRevokeRunR_eq_reported : @cspaceRevokeRunR = @cspaceRevokeRunReported :=' SeLe4n/Kernel/Capability/FrameFinalise.lean
+run_check "INVARIANT" rg -n '^@\[csimp\] theorem zombieDeleteRunR_eq_reported : @zombieDeleteRunR = @zombieDeleteRunReported :=' SeLe4n/Kernel/Capability/FrameFinalise.lean
+run_check "INVARIANT" rg -n '^theorem deleteRunOfReport_preempted($|[ ({:\[\]])' SeLe4n/Kernel/Capability/FrameFinalise.lean
+run_check "INVARIANT" rg -n -U '^  if deleteGoalReached revoking src srcSlot zc zs st then done st else stopped st$' SeLe4n/Kernel/Capability/FrameFinalise.lean
+run_negative_check "INVARIANT" rg -n 'then stopped st[0-9]?$' SeLe4n/Kernel/Capability/FrameFinalise.lean
+run_check "INVARIANT" rg -n '^import SeLe4n\.Kernel\.Capability\.Invariant\.Preservation\.DeleteProgress$' SeLe4n/Platform/Staged.lean
+run_negative_check "INVARIANT" rg -n '^import SeLe4n\.Kernel\.Capability\.Invariant\.Preservation\.DeleteProgress$' SeLe4n.lean
 run_negative_check "INVARIANT" rg -n 'zombieDeleteAtFuel|zombieFinaliseAt|zombieEmptyObject' SeLe4n tests
+# v0.37.116: the old composition is retired: the delete loop, with no fuel, is
+# the one implementation every delete, revoke and set-space runs.
+run_negative_check "INVARIANT" rg -n -w 'zombieFuel|zombiePasses|zombieDescend|zombieDeleteAt|revokeFirstChildLoop|ZombieRun' SeLe4n tests
 run_check "INVARIANT" rg -n '^      let k := zombieNextSlot o \(zombieSkip root rootSlot x\)$' SeLe4n/Kernel/Capability/FrameFinalise.lean
-run_check "INVARIANT" rg -n '^theorem revokeFirstChildLoop_chain($|[ ({:\[\]])' SeLe4n/Kernel/Capability/FrameFinalise.lean
+run_check "INVARIANT" rg -n '^theorem deleteLoop_chain($|[ ({:\[\]])' SeLe4n/Kernel/Capability/FrameFinalise.lean
 run_check "INVARIANT" rg -n '^theorem FinalisingDeleteChain\.unmapped($|[ ({:\[\]])' SeLe4n/Kernel/Capability/FrameFinalise.lean
 run_negative_check "INVARIANT" rg -n 'cspaceRevokeThenFinalise|revokedPageTables|linkSubtreeDeletable' SeLe4n
 # The general revocation it replaced, with its scaffold, per-node step and
@@ -5794,7 +5816,7 @@ run_check "INVARIANT" rg -n '^theorem copyThreadSpacesZombie_preserves_capabilit
 run_check "INVARIANT" rg -n '^theorem copyThreadSpacesZombie_cases ' SeLe4n/Kernel/Capability/FrameFinalise.lean
 run_check "INVARIANT" rg -n '^theorem copyThreadSpacesZombie_closed ' SeLe4n/Kernel/Capability/FrameFinalise.lean
 run_check "INVARIANT" rg -n -U '^def copyThreadSpacesZombie [^\n]*\n[^\n]*\n[^\n]*\n  if copyThreadSpacesAdmitted st vtid cnSrc vrSrc cnData fhSrc then\n    \.ok \(copyThreadSpacesZombiePerform ' SeLe4n/Kernel/Capability/FrameFinalise.lean
-run_check "INVARIANT" rg -n -U '  let s := zombiePasses executingCore vtid\.val\.toObjId TCB\.cspaceRootSlot \(zombieFuel st\) st\n  if copyThreadSpacesAdmitted s vtid ⟨cnCNode, cnSlot⟩ ⟨vrCNode, vrSlot⟩ cnData ⟨fhCNode, fhSlot⟩ then\n    copyThreadSpacesPerform executingCore s ' SeLe4n/Kernel/Capability/FrameFinalise.lean
+run_check "INVARIANT" rg -n -U '    zombieDeleteRunK\n      \(fun s => deleteRunDone \(copyThreadSpacesAfterDelete executingCore vtid cnCNode cnSlot vrCNode\n        vrSlot cnData fhCNode fhSlot s\)\)\n      deleteRunPreempted deleteRunStuck executingCore vtid\.val\.toObjId TCB\.cspaceRootSlot st' SeLe4n/Kernel/Capability/FrameFinalise.lean
 run_check "INVARIANT" rg -n '^theorem retireFinalObject_preserves_projection ' SeLe4n/Kernel/InformationFlow/Invariant/Operations.lean
 run_check "INVARIANT" rg -n '^theorem threadSlotSet_preserves_projection ' SeLe4n/Kernel/InformationFlow/Invariant/Operations.lean
 run_check "INVARIANT" rg -n -U 'theorem copyThreadSpaces_preserves_projection [^\n]*(\n([ \t][^\n]*)?){0,4}\n    \(hHid : ∀ s ∈ \[TCB\.cspaceRootSlot, TCB\.vspaceRootSlot, TCB\.faultHandlerSlot\],\n      threadSlotHidden ctx observer st vtid\.val s\)' SeLe4n/Kernel/InformationFlow/Invariant/Operations.lean
@@ -5938,8 +5960,8 @@ run_check "INVARIANT" rg -n '^theorem startInitialThreads_untypedNamed ' SeLe4n/
 # performed in place, as seL4's first-child loop; since v0.36.110 so is every
 # delete, whatever its capability names; since v0.36.139 through the zombie
 # loop, which empties what the capability destroys first.
-run_check "INVARIANT" rg -n -U '        RefusalCarrying\.ofChecked \(cnodeInvoked addr\.cnode st\)\n          \(fun st => zombieDeleteAt executingCore cnodeId args\.targetSlot st\)' SeLe4n/Kernel/RefusalCarryingInvocation.lean
-run_check "INVARIANT" rg -n -U '        RefusalCarrying\.ofChecked \(cspaceRevokeAdmitted addr st\)\n          \(fun st => cspaceRevokePerformAt executingCore cnodeId args\.targetSlot st\)' SeLe4n/Kernel/RefusalCarryingInvocation.lean
+run_check "INVARIANT" rg -n -U '        RefusalCarrying\.ofCheckedRun \(cnodeInvoked addr\.cnode st\)\n          \(fun st => zombieDeleteRunR executingCore cnodeId args\.targetSlot st\)' SeLe4n/Kernel/RefusalCarryingInvocation.lean
+run_check "INVARIANT" rg -n -U '        RefusalCarrying\.ofCheckedRun \(cspaceRevokeAdmitted addr st\)\n          \(fun st => cspaceRevokeRunR executingCore cnodeId args\.targetSlot st\)' SeLe4n/Kernel/RefusalCarryingInvocation.lean
 # A CNode invocation is decoded only on a CNode capability, as seL4's
 # decodeCNodeInvocation is reached only through a cap_cnode_cap: the user delete
 # and revoke ask the one guard before they act, so neither reaches a thread's
@@ -6462,7 +6484,7 @@ run_check "INVARIANT" rg -n '^theorem syscallDispatchFromAbiWords_eq($|[ ({:\[\]
 # words and the owned state whose result is the state with its report pushed.
 run_check "INVARIANT" rg -n '^@\[csimp\] theorem syscallEntryCheckedK_eq_routed($|[ ({:\[\]])' SeLe4n/Kernel/RoutedArms/Dispatch.lean
 run_check "INVARIANT" rg -n '^noncomputable def syscallEntryCheckedK($|[ ({:\[\]])' SeLe4n/Kernel/RefusalCarryingEntry.lean
-run_check "INVARIANT" rg -n '^theorem _root_\.SeLe4n\.Model\.SystemState\.popEntryReport_pushEntryReport($|[ ({:\[\]])' SeLe4n/Kernel/RoutedArms/Report.lean
+run_check "INVARIANT" rg -n '^theorem _root_\.SeLe4n\.Model\.SystemState\.popEntryReport_pushEntryReport($|[ ({:\[\]])' SeLe4n/Kernel/EntryReportStack.lean
 run_check "INVARIANT" rg -n '^@\[noinline\] def signalRoutedArm($|[ ({:\[\]])' SeLe4n/Kernel/RoutedArms/Signal.lean
 # A signal's badge is its capability's (seL4's `sendSignal(ntfn, capNtfnBadge)`):
 # the routed arm takes no badge word, every arm ORs in `cap.signalBadge`, and the
@@ -10777,7 +10799,7 @@ run_negative_check "INVARIANT" rg -n '\|\s*_\s*=>' SeLe4n/Kernel/InformationFlow
 
 # SM9.B.9: the write itself, and the three security theorems.
 run_check "INVARIANT" rg -n '^noncomputable def recordSyscallRefusal($|[ ({:\[\]])' SeLe4n/Platform/FFI.lean
-run_check "INVARIANT" rg -n -U 'recordSyscallRefusal ctx executingCore \(seamOperationCode stRegs tid\) tid ke x0\n\s*\(Architecture\.recordErrorOverflow stR tid ke\)' SeLe4n/Platform/FFI.lean
+run_check "INVARIANT" rg -n -U 'recordSyscallRefusal ctx executingCore \(seamOperationCode stRegs tid\) tid ke x0\n\s*\(Architecture\.recordErrorOverflow stR tid ke\.abi\)\)' SeLe4n/Platform/FFI.lean
 run_check "INVARIANT" rg -n '^theorem refusalWrite_declassificationAuditLog_eq($|[ ({:\[\]])' SeLe4n/Platform/FFI.lean
 run_check "INVARIANT" rg -n '^theorem refusalWrite_cannot_exhaust_trail($|[ ({:\[\]])' SeLe4n/Platform/FFI.lean
 run_check "INVARIANT" rg -n '^theorem refusalLedger_write_is_caller_invisible($|[ ({:\[\]])' SeLe4n/Platform/FFI.lean
@@ -12072,6 +12094,26 @@ run_check "INVARIANT" rg -n '^theorem declassifyStoreOnCore_state_log_independen
 run_check "INVARIANT" rg -n '^theorem donation_perCore_consistent \(st st. : SystemState\)' SeLe4n/Kernel/IPC/CrossCore/EndpointReplyRecvInvariant.lean
 run_check "INVARIANT" rg -n '^theorem lockSet_endpointReply_size_le \(a : ThreadId\) \(b : ObjId\) \(c : ThreadId\)' SeLe4n/Kernel/Concurrency/Locks/Deadlock.lean
 run_check "INVARIANT" rg -n '^theorem toDiscriminant_lt \(e : KernelError\) : toDiscriminant e < kernelErrorEncodingBound' SeLe4n/Model/KernelErrorWords.lean
+# WS-SX SX53.3 part 2 (D94, D96): the ABI carries the discriminants below
+# `kernelErrorAbiBound`; the internal mark is read off that bound, the label
+# decoder refuses at and past it, Rust has no variant for either internal code,
+# and the suites' label loops stop at the ABI bound.
+run_check "INVARIANT" rg -n '^noncomputable def kernelErrorAbiBound : Nat := 61$' SeLe4n/Model/KernelErrorWords.lean
+run_check "INVARIANT" rg -n '^theorem kernelErrorAbiBound_eq : kernelErrorAbiBound = 61 := rfl$' SeLe4n/Model/KernelErrorWords.lean
+run_check "INVARIANT" rg -n '^  decidable_of_iff \(61 ≤ d\) \(by rw \[kernelErrorAbiBound_eq\]\)$' SeLe4n/Model/KernelErrorWords.lean
+run_check "INVARIANT" rg -n -U '^theorem kernelErrorAbiBoundRead_eq :\n    kernelErrorAbiBoundRead \(\) = SeLe4n\.Model\.KernelError\.kernelErrorAbiBound := rfl$' SeLe4n/Testing/Helpers.lean
+run_check "INVARIANT" rg -n -U '^@\[inline\] def isInternal \(e : KernelError\) : Bool :=\n  decide \(kernelErrorAbiBound ≤ e\.toDiscriminant\)$' SeLe4n/Model/KernelErrorWords.lean
+run_check "INVARIANT" rg -n -U '^theorem isInternal_iff \(e : KernelError\) :\n    e\.isInternal = true ↔ e = \.preempted ∨ e = \.deleteStuck :=' SeLe4n/Model/KernelErrorWords.lean
+run_check "INVARIANT" rg -n '^theorem kernelErrorAbiBound_tight :$' SeLe4n/Model/KernelErrorWords.lean
+run_check "INVARIANT" rg -n -U '^def ofErrorLabel\? \(label : Nat\) : Option KernelError :=\n  if errorLabelBase ≤ label then\n    if label - errorLabelBase < KernelError\.kernelErrorAbiBound then' SeLe4n/Kernel/Architecture/SyscallReturn.lean
+run_check "INVARIANT" rg -n -U '^@\[inline\] def abi \(e : KernelError\) : KernelError :=\n  if e\.isInternal then \.illegalState else e$' SeLe4n/Model/KernelErrorWords.lean
+run_negative_check "INVARIANT" rg -n '= 6[12],' rust/sele4n-types/src/error.rs
+run_check "INVARIANT" rg -n -U '^fn internal_kernel_codes_have_no_variant\(\) \{\n    use sele4n_abi::decode_response;\n    for d in \[61u32, 62\] \{' rust/sele4n-abi/tests/conformance.rs
+run_check "INVARIANT" rg -n '^  for disc in \[0:\(SeLe4n\.Testing\.kernelErrorAbiBoundRead \(\)\)\] do$' tests/SyscallDispatchSuite.lean
+run_check "INVARIANT" rg -n '^    \(List\.range \(SeLe4n\.Testing\.kernelErrorAbiBoundRead \(\)\)\)\.all fun d =>$' tests/SyscallReturnAbiSuite.lean
+run_negative_check "INVARIANT" rg -n '\[0:SeLe4n\.Model\.KernelError\.kernelErrorEncodingBound\]|List\.range SeLe4n\.Model\.KernelError\.kernelErrorEncodingBound' tests
+run_check "INVARIANT" rg -n '^private def runDeleteStuckOnBrokenTreeChecks : IO Unit := do$' tests/NegativeStateSuite.lean
+run_check "INVARIANT" rg -n '^  runDeleteStuckOnBrokenTreeChecks ' tests/NegativeStateSuite.lean
 # The payoff: read-set disjoint from write-set means the operation cannot
 # disturb the predicate.  It consumes BOTH families, which is what makes an
 # under-declared write-set a soundness problem rather than stale documentation.
@@ -12399,8 +12441,7 @@ run_check "INVARIANT" rg -n 'match cdtNodeIsRevocable st srcNode with' SeLe4n/Ke
 # finalising `cteRevoke` loop.
 run_check "INVARIANT" rg -n '^theorem cspaceDeleteSlotFinalising_preserves_capabilityInvariantBundle($|[ ({:\[\]])' SeLe4n/Kernel/Capability/Invariant/Preservation/Revoke.lean
 run_check "INVARIANT" rg -n '^theorem cspaceRevokeCdtFinalising_preserves_capabilityInvariantBundle($|[ ({:\[\]])' SeLe4n/Kernel/Capability/Invariant/Preservation/Revoke.lean
-run_check "INVARIANT" rg -n '^theorem cspaceRevokeCdtFinalising_ok_childless($|[ ({:\[\]])' SeLe4n/Kernel/Capability/Invariant/Preservation/Revoke.lean
-run_check "INVARIANT" rg -n '^theorem revokeFirstChildLoop_childless($|[ ({:\[\]])' SeLe4n/Kernel/Capability/Invariant/Preservation/Revoke.lean
+run_check "INVARIANT" rg -n '^theorem cspaceRevokeCdtFinalising_ok_childless($|[ ({:\[\]])' SeLe4n/Kernel/Capability/Invariant/Preservation/ZombieTermination.lean
 run_check "INVARIANT" bash -lc 'rg -U -n "^theorem cdtNodeIsRevocable_false_revoke_refuses[^\n]*(\n([ \t][^\n]*)?)*cspaceRevokeCdtFinalising ec node st" SeLe4n/Kernel/Capability/FrameFinalise.lean'
 # The mapping-only test must not come back at the install site.
 run_negative_check "INVARIANT" rg -n 'match SystemState.lookupCdtSlotOfNode st srcNode with' SeLe4n/Kernel/Capability/Operations.lean
@@ -12935,7 +12976,7 @@ run_check "INVARIANT" rg -n '^def getKernelLabelingContext($|[ ({:\[\]])' SeLe4n
 run_check "INVARIANT" rg -n '^def bootAndInitialiseFromPlatform($|[ ({:\[\]])' SeLe4n/Platform/FFI.lean
 run_check "INVARIANT" rg -n '^noncomputable def writeFfiRegistersToTcb($|[ ({:\[\]])' SeLe4n/Platform/FFI.lean
 run_check "INVARIANT" rg -n '^def readReturnValue($|[ ({:\[\]])' SeLe4n/Platform/FFI.lean
-run_check "INVARIANT" rg -n '^def syscallDispatchFromAbi($|[ ({:\[\]])' SeLe4n/Platform/FFI.lean
+run_check "INVARIANT" rg -n '^noncomputable def syscallDispatchFromAbi($|[ ({:\[\]])' SeLe4n/Platform/FFI.lean
 # WS-RR RR5.1/RR5.2 (audit round, revised in the review round): the platform
 # binding carries the deployment labeling's source (a `DeploymentLabeling`), so
 # admission and full validity are theorems of every binding rather than fields;
@@ -13387,6 +13428,16 @@ run_negative_check "INVARIANT" rg -n 'min_inline_args' rust/sele4n-hal/src
 run_check "INVARIANT" rg -n 'TruncatedMessage = 58' rust/sele4n-types/src/error.rs
 run_check "INVARIANT" rg -n '^#assert_decoder_arities ' SeLe4n/Testing/DecoderArityCheck.lean
 run_check "INVARIANT" rg -n '^tier1_targets\+=\(SeLe4n\.Testing\.DecoderArityCheck\)$' scripts/test_tier1_build.sh
+# WS-SX SX53.3 (D95): the internal codes are confined by a check over the
+# environment, not a theorem.  The invocation names both internal codes, the
+# decoders, the loop's two exits and the predicate the arm list is pinned to;
+# the two audit reads are trusted only through these statements.
+run_check "INVARIANT" rg -n -U '^#assert_internal_codes_confined\n  entries \[SeLe4n\.Kernel\.syscallEntryChecked, SeLe4n\.Kernel\.syscallEntryCheckedR,\n    SeLe4n\.Kernel\.syscallEntryRoutedWith\]\n  internal \[SeLe4n\.Model\.KernelError\.preempted, SeLe4n\.Model\.KernelError\.deleteStuck\]\n  mark SeLe4n\.Model\.KernelError\.isInternal\n  decoders \[SeLe4n\.Model\.KernelError\.ofDiscriminant\?, SeLe4n\.Model\.KernelError\.ofPayloadWords,\n    SeLe4n\.Kernel\.Architecture\.ofErrorLabel\?\]' SeLe4n/Testing/InternalCodeConfinement.lean
+run_check "INVARIANT" rg -n -U '^  exits \[SeLe4n\.Kernel\.deleteRunPreempted, SeLe4n\.Kernel\.deleteRunStuck\]\n  loops \[SeLe4n\.Kernel\.deleteLoopK, SeLe4n\.Kernel\.zombieDeleteRunK\]$' SeLe4n/Testing/InternalCodeConfinement.lean
+run_check "INVARIANT" rg -n '^  preemptible SeLe4n\.Kernel\.invocationPreemptible$' SeLe4n/Testing/InternalCodeConfinement.lean
+run_check "INVARIANT" rg -n '^tier1_targets\+=\(SeLe4n\.Testing\.InternalCodeConfinement\)$' scripts/test_tier1_build.sh
+run_check "INVARIANT" rg -n -U '^theorem auditReadFastRefusal_not_internal [^\n]*\n[^\n]*\n    \(auditReadFastRefusal ctx reader st opcode index chunk\)\.isInternal = false :=' SeLe4n/Kernel/RefusalCarryingDeclassification.lean
+run_check "INVARIANT" rg -n -U '^    \(h : auditReadWord ctx monitorClearance reader st op = \.error e\) : e\.isInternal = false :=' SeLe4n/Kernel/InformationFlow/AuditRead.lean
 run_negative_check "INVARIANT" rg -n '^import SeLe4n\.Kernel\.Architecture\.DecoderArity$' SeLe4n/Kernel SeLe4n/Platform SeLe4n/Model SeLe4n.lean
 run_check "INVARIANT" rg -n 'pub fn endpoint_call\(dest: CPtr, msg: &IpcMessage\) -> KernelResult<\(Badge, SyscallResponse\)>' rust/sele4n-sys/src/ipc.rs
 # PR #866 round-3: the three wrappers the ABI documented but never had —
@@ -20773,7 +20824,7 @@ run_check "INVARIANT" rg -n '^theorem spliceNode \(h : LinksAgree L cdt\) \(n : 
 # v0.36.106: the capability bundle carries the slot links' agreement with the
 # tree; since v0.36.111 the revoke reads the source's first-child link.
 run_check "INVARIANT" rg -n -U '    cnodeCapGeometry st ∧ st\.objects\.invExt ∧ capTargetKindBacked st ∧\n    cdtLinksAgree st ∧ SystemState\.CapTreeShape st$' SeLe4n/Kernel/Capability/Invariant/Defs.lean
-run_check "INVARIANT" rg -n '^    let fc := st\.slotLinkNodeWord cnode slot \.firstChild$' SeLe4n/Kernel/Capability/FrameFinalise.lean
+run_check "INVARIANT" rg -n -U '^  \| 3 =>\n    if revoking then\n      let fc := st\.slotLinkNodeWord src srcSlot \.firstChild$' SeLe4n/Kernel/Capability/FrameFinalise.lean
 run_check "INVARIANT" rg -n '^theorem linkDescendantsOf_eq($|[ ({:\[\]])' SeLe4n/Model/SlotLinks.lean
 run_check "INVARIANT" rg -n '^@\[inline\] def spliceDeletedCdtNode($|[ ({:\[\]])' SeLe4n/Kernel/Capability/Operations.lean
 run_check "INVARIANT" rg -n -U '    \| \.ok \(\(\), st.\) => \.ok \(\(\), spliceDeletedCdtNode st. addr\)' SeLe4n/Kernel/Capability/Operations.lean

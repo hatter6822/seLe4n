@@ -248,14 +248,26 @@ theorem syscallDispatchFromAbi_stagedContextMatches {ctx : LabelingContext} {e :
       (by rw [hEq]; exact yieldLinkedNotResident_updateTcb hInv (fun _ => rfl) hYN)
       hPl hC0 hE (bankAgree_of_match hSp)
     refine contextMatchesCurrentOnCore_stageCallerReturnFor_of_bankAgree _ hDInv hA ?_
-    intro hNot hCurT
+    intro hNot hNotR hCurT
     -- A thread current on the core is runnable (`currentDequeuedUnique`), and a
     -- runnable caller is answered with a frame, so an unanswered one is current
-    -- on the core no longer.
-    obtain ⟨x, hx, hr⟩ := hDU.runnable hCurT
-    obtain ⟨f, hf⟩ := Platform.FFI.syscallSuccessOutcome_returns_of_runnable
-      syscallId _ st' tid x hx ((Architecture.isRunnable_eq_true_iff x).mpr hr)
-    exact hNot f hf
+    -- on the core no longer.  An arm that answered an internal code is answered
+    -- with a frame or restarts (`syscallOkOutcome`).
+    unfold Platform.FFI.syscallOkOutcome at hNot hNotR
+    split at hNot
+    · obtain ⟨x, hx, hr⟩ := hDU.runnable hCurT
+      obtain ⟨f, hf⟩ := Platform.FFI.syscallSuccessOutcome_returns_of_runnable
+        syscallId _ st' tid x hx ((Architecture.isRunnable_eq_true_iff x).mpr hr)
+      exact hNot f hf
+    · next c heq =>
+      rw [heq] at hNotR
+      dsimp only at hNotR
+      unfold Architecture.SyscallOutcome.ofRefusal at hNot hNotR
+      by_cases hP : c.toDiscriminant = KernelError.preempted.toDiscriminant
+      · rw [if_pos hP] at hNotR
+        exact hNotR rfl
+      · rw [if_neg hP] at hNot
+        exact hNot _ rfl
 
 /-- **The local scheduling point keeps the executing core's bank match**: it is
 the reschedule handler or nothing. -/

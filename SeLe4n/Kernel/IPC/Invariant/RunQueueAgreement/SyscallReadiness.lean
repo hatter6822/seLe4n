@@ -2344,8 +2344,7 @@ theorem syscallDispatchFromAbi_readyKeptStage {ctx : LabelingContext} {e : CoreI
           (by rw [Platform.FFI.recordSyscallRefusal_scheduler_eq, Architecture.recordErrorOverflow_scheduler])
           (hS := by rw [Platform.FFI.recordSyscallRefusal_scheduler_eq, Architecture.recordErrorOverflow_scheduler])
           (hRes := by
-            unfold Platform.FFI.recordSyscallRefusal Architecture.recordErrorOverflow
-            split <;> (try split) <;> (try split) <;> rfl)))
+            rw [Platform.FFI.recordSyscallRefusal_machine_eq, Architecture.recordErrorOverflow_machine])))
       · cases h
         exact readyKeptStage.trans hL hKW (.of_stage (SystemState.RunQueueStage.of_frame
           (Platform.FFI.recordSyscallRefusal_objects_eq _ _ _ _ _ _ _)
@@ -2353,9 +2352,7 @@ theorem syscallDispatchFromAbi_readyKeptStage {ctx : LabelingContext} {e : CoreI
           (by rw [Platform.FFI.recordSyscallRefusal_scheduler_eq])
           (by rw [Platform.FFI.recordSyscallRefusal_scheduler_eq])
           (hS := by rw [Platform.FFI.recordSyscallRefusal_scheduler_eq])
-          (hRes := by
-            unfold Platform.FFI.recordSyscallRefusal
-            split <;> (try split) <;> rfl)))
+          (hRes := by rw [Platform.FFI.recordSyscallRefusal_machine_eq])))
   · rename_i hE
     cases h
     refine readyKeptStage.trans hW.entry.1 (.of_stage hW)

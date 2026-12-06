@@ -8106,7 +8106,7 @@ post-receive donation in their refusal-carrying forms and the reply's transfer
 as its result; a refusal of the receive's endpoint (`recvEp`), of the receive
 leg or of the post-receive donation reports the nothing-received outcome
 (`replyRecvNothingReceived`) on the state that step was handed or returned. -/
-@[noinline] def endpointReplyRecvAnsweringBodyThenR
+@[noinline] noncomputable def endpointReplyRecvAnsweringBodyThenR
     (answer : Option Architecture.FaultReplyOutcome)
     (recvEp : SystemState → Except KernelError SeLe4n.ObjId) (tid : SeLe4n.ThreadId)
     (rid : SeLe4n.ReplyId) (prevCaller : SeLe4n.ThreadId) (msg : IpcMessage)
@@ -8192,7 +8192,7 @@ theorem endpointReplyRecvAnsweringBodyThenR_eq (answer : Option Architecture.Fau
 step stopped in**: `replyRecvTransferThen` over the refusal-carrying composite.
 A refused pop admission carries the state handed in, since it precedes every
 write. -/
-def replyRecvTransferThenR (recvEp : SystemState → Except KernelError SeLe4n.ObjId)
+noncomputable def replyRecvTransferThenR (recvEp : SystemState → Except KernelError SeLe4n.ObjId)
     (tid : SeLe4n.ThreadId) (rid : SeLe4n.ReplyId) (prevCaller : SeLe4n.ThreadId) (label : Nat)
     (msg : IpcMessage) (grant : Bool) (executingCore : Concurrency.CoreId) :
     RefusalCarrying CapTransferSummary := fun st =>
@@ -8223,7 +8223,7 @@ refusal after it (the receive's endpoint, or the completion of the bound
 notification) carries the state the reply left, which is already the
 nothing-received outcome (the transition's pop deschedules the holder and its
 tail reverts the recorded server's priority inheritance). -/
-def replyRecvCompletesSignalArmThenR (ctx : LabelingContext)
+noncomputable def replyRecvCompletesSignalArmThenR (ctx : LabelingContext)
     (recvEp : SystemState → Except KernelError SeLe4n.ObjId) (tid prevCaller : SeLe4n.ThreadId)
     (label : Nat) (msg : IpcMessage) (grant : Bool) (executingCore : Concurrency.CoreId) :
     RefusalCarrying Unit := fun st =>
@@ -8267,7 +8267,7 @@ theorem replyRecvCompletesSignalArmThenR_eq (ctx : LabelingContext)
 /-- **An answering reply-receive in seL4's order, each refusal carrying the
 state its step stopped in**: `replyRecvAnsweringThen` over the refusal-carrying
 signal arm and transition. -/
-def replyRecvAnsweringThenR (ctx : LabelingContext)
+noncomputable def replyRecvAnsweringThenR (ctx : LabelingContext)
     (recvEp : SystemState → Except KernelError SeLe4n.ObjId) (decoded : SyscallDecodeResult)
     (tid : SeLe4n.ThreadId) (executingCore : Concurrency.CoreId) (rid : SeLe4n.ReplyId)
     (prevCaller : SeLe4n.ThreadId) (replyBadge : Option SeLe4n.Badge) (replyGrant : Bool) :
@@ -8383,7 +8383,7 @@ arm's transition where the receive completes a signal
 (`replyRecvCompletesSignalArmThen`), otherwise the reply leg, the pop, the
 reply's capability transfer and the caller's answer
 (`replyRecvAnsweringReplyLegR`) -- and none where it refuses. -/
-def replyRecvAnsweringReadState? (ctx : LabelingContext) (decoded : SyscallDecodeResult)
+noncomputable def replyRecvAnsweringReadState? (ctx : LabelingContext) (decoded : SyscallDecodeResult)
     (tid : SeLe4n.ThreadId) (executingCore : Concurrency.CoreId) (rid : SeLe4n.ReplyId)
     (prevCaller : SeLe4n.ThreadId) (replyBadge : Option SeLe4n.Badge) (replyGrant : Bool)
     (st : SystemState) : Option SystemState :=
@@ -8411,7 +8411,7 @@ the endpoint read there, then the reply leg's edge (`replyRecvReplyLegPlan`)
 from the entry state.  The receive leg is read where the receive runs, since
 its endpoint exists only there (the reply's capability transfer installed it);
 its flow sources are read on that state too. -/
-def replyRecvAfterReplyTaint (ctx : LabelingContext) (decoded : SyscallDecodeResult)
+noncomputable def replyRecvAfterReplyTaint (ctx : LabelingContext) (decoded : SyscallDecodeResult)
     (tid : SeLe4n.ThreadId) (executingCore : Concurrency.CoreId) (gate : SyscallGate)
     (rid : SeLe4n.ReplyId) (prevCaller : SeLe4n.ThreadId) (replyBadge : Option SeLe4n.Badge)
     (replyGrant : Bool) (st stPost : SystemState) : SystemState :=
@@ -8439,7 +8439,7 @@ state, since the server's message reached the caller whatever the receive leg
 then did; the state as it is where the reply step itself refused, which
 delivered nothing (every such refusal carries a state on which the caller
 still waits).  One rule for every route of the reply-receive. -/
-def replyRecvRefusalTaint (st : SystemState) (tid prevCaller : SeLe4n.ThreadId)
+noncomputable def replyRecvRefusalTaint (st : SystemState) (tid prevCaller : SeLe4n.ThreadId)
     (s : SystemState) : SystemState :=
   if replyRecvCallerAwaitsReply s prevCaller then s
   else applySyscallTaint (replyRecvAnsweredPlan prevCaller tid) st s
@@ -8534,7 +8534,7 @@ stopped waiting had its message copied, and no refusal delivers a bound
 notification's word, so its edge is never part of a refusal's flow.  The
 receive leg's form of the rule `replyRecvRefusalTaint` states for the reply
 leg. -/
-def replyRecvReceiveLegRefusalTaint (sA : SystemState) (tid : SeLe4n.ThreadId)
+noncomputable def replyRecvReceiveLegRefusalTaint (sA : SystemState) (tid : SeLe4n.ThreadId)
     (epId : SeLe4n.ObjId) (s : SystemState) : SystemState :=
   match (sA.getEndpoint? epId).bind (·.sendQ.head) with
   | some sender =>
@@ -8558,7 +8558,7 @@ capability read after the reply** (WS-SX SX36): the receive leg's flow where
 the receive copied a sender's message (`replyRecvReceiveLegRefusalTaint`, on the state the
 receive capability is read on and the endpoint read there), then the reply
 leg's where the reply was delivered (`replyRecvRefusalTaint`). -/
-def replyRecvAfterReplyRefusalTaint (ctx : LabelingContext) (decoded : SyscallDecodeResult)
+noncomputable def replyRecvAfterReplyRefusalTaint (ctx : LabelingContext) (decoded : SyscallDecodeResult)
     (tid : SeLe4n.ThreadId) (executingCore : Concurrency.CoreId) (gate : SyscallGate)
     (rid : SeLe4n.ReplyId) (prevCaller : SeLe4n.ThreadId) (replyBadge : Option SeLe4n.Badge)
     (replyGrant : Bool) (st s : SystemState) : SystemState :=
@@ -8873,7 +8873,7 @@ theorem replyRecvAfterReplyRunR_eq {ctx : LabelingContext} {gate : SyscallGate}
 the syscall on the entry state (`syscallTaintPlan`), except for a reply-receive
 whose reply answers and whose receive capability the entry refuses, whose
 receive capability is read after the reply (`replyRecvAfterReplyTaint`). -/
-def checkedArmTaint (ctx : LabelingContext) (decoded : SyscallDecodeResult)
+noncomputable def checkedArmTaint (ctx : LabelingContext) (decoded : SyscallDecodeResult)
     (tid : SeLe4n.ThreadId) (executingCore : Concurrency.CoreId) (gate : SyscallGate)
     (st stPost : SystemState) : SystemState :=
   if decoded.syscallId = .replyRecv then

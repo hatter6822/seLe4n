@@ -2306,7 +2306,7 @@ theorem declassificationRefusals_are_counted_and_attributed
     (ke : KernelError) (x0 : UInt64) (st : SystemState) (sid : SeLe4n.Model.SyscallId)
     (e : DeclassificationEvent)
     (hDecode : SeLe4n.Model.SyscallId.ofNat? syscallId.toNat = some sid)
-    (hRecords : refusalSeamClass sid = .records) :
+    (hRecords : refusalSeamClass sid = .records) (hKe : ke.isInternal = false) :
     (SeLe4n.Platform.FFI.recordSyscallRefusal ctx c syscallId tid ke x0
         st).declassificationRefusals.recent.get st.declassificationRefusals.nextSlot
       = some { originatingCore := c
@@ -2326,7 +2326,7 @@ theorem declassificationRefusals_are_counted_and_attributed
         e).isSome
       = (recordDeclassificationChecked st.declassificationAudit e).isSome := by
   have hLedger := SeLe4n.Platform.FFI.recordSyscallRefusal_records ctx c syscallId tid ke x0 st
-    sid hDecode hRecords
+    sid hDecode hRecords hKe
   refine ⟨?_, ?_, ?_, ?_⟩
   · rw [hLedger]; exact recordRefusal_writes_selected_slot _ _
   · rw [hLedger, refusalLedger_version_advances_on_record]; omega
@@ -2691,6 +2691,7 @@ def DeclassificationRuleId.evidenceProp : DeclassificationRuleId → Prop
         (e : DeclassificationEvent),
         SeLe4n.Model.SyscallId.ofNat? syscallId.toNat = some sid →
         refusalSeamClass sid = .records →
+        ke.isInternal = false →
         (SeLe4n.Platform.FFI.recordSyscallRefusal ctx c syscallId tid ke x0
             st).declassificationRefusals.recent.get st.declassificationRefusals.nextSlot
           = some { originatingCore := c
@@ -2758,9 +2759,9 @@ def declassificationRuleEvidence : (id : DeclassificationRuleId) → id.evidence
            causalChain_residual_over_approximation
          exact ⟨bp, dp, e₁, e₂, hSat, hTags, hLaunders⟩⟩
   | .refusalsAreCountedAndAttributed =>
-      fun ctx c syscallId tid ke x0 st sid e hDecode hRecords =>
+      fun ctx c syscallId tid ke x0 st sid e hDecode hRecords hKe =>
         declassificationRefusals_are_counted_and_attributed ctx c syscallId tid ke x0 st sid e
-          hDecode hRecords
+          hDecode hRecords hKe
   | .liveDeclassificationWritesOnlyTheTrail =>
       fun ctx declPolicy c actor srcDomain dstDomain targetId st st' hStep =>
         authorizeDeclassificationOnCore_frame ctx declPolicy c actor srcDomain dstDomain targetId
@@ -3360,6 +3361,7 @@ theorem refusalLedger_occupancy_is_not_a_covert_channel
       syscallEntryChecked ctx SeLe4n.arm64DefaultLayout executingCore 32
           (SeLe4n.Platform.FFI.writeFfiRegistersToTcb st tid syscallId x0 x1 x2 x3 x4 x5 x6)
         = Except.error ke)
+    (hKe : ke.isInternal = false)
     -- PR #887 review round 3: the refusal is not a failed capability lookup
     -- the seam delivers as a fault.  Every declassifying syscall discharges
     -- this by `syscallCapFaultAt_none_of_no_fault_phase`: `capFaultReceivePhase?`
@@ -3403,7 +3405,7 @@ theorem refusalLedger_occupancy_is_not_a_covert_channel
   refine ⟨recordRefusal_never_refuses L r trail e hFullTrail, ?_, ?_, ?_, ?_⟩
   · exact SeLe4n.Platform.FFI.refusalLedger_write_is_caller_invisible ctx executingCore
       syscallId x0 x1 x2 x3 x4 x5 x6 elr spsr spEl0 x30 st tid ke hCur hNI
-      hSyscall hNoCapFault hCall
+      hSyscall hKe hNoCapFault hCall
   · obtain ⟨L', hEq⟩ :=
       SeLe4n.Platform.FFI.recordSyscallRefusal_frame ctx executingCore syscallId tid ke x0 st
     rw [hEq]

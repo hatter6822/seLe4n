@@ -84,7 +84,25 @@ def kernelError : Sel4Error → KernelError
   | .revokeFirst => .revocationRequired
   | .notEnoughMemory => .untypedRegionExhausted 1
 
+/-- No seL4 code is answered with an internal code: every row's error is
+inside the ABI (`KernelError.isInternal`). -/
+theorem kernelError_not_internal (e : Sel4Error) : (kernelError e).isInternal = false := by
+  cases e <;> rfl
+
 end Sel4Error
+
+/-- **The internal codes**, classified by the structural mark
+(`KernelError.isInternal`) and listed as seL4's counterpart for each: none is
+an `seL4_Error`.  `preempted` is seL4's `EXCEPTION_PREEMPTED`, which
+`handleInvocation` answers by leaving the thread `Restart`; `deleteStuck` is
+seL4's unreachable `fail` in `finaliseSlot`, which seLe4n answers with
+`illegalState`.  Neither reaches a frame (D94). -/
+def internalErrors : List KernelError := [.preempted, .deleteStuck]
+
+/-- The list is exactly the marked codes. -/
+theorem internalErrors_exact (e : KernelError) :
+    e.isInternal = true ↔ e ∈ internalErrors := by
+  rw [KernelError.isInternal_iff]; simp [internalErrors]
 
 /-- A function of the seL4 source: its name, file (under the tree's root) and
 line in release 17.0.0. -/

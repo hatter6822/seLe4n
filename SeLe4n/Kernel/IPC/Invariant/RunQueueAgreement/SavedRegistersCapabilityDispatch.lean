@@ -1578,7 +1578,7 @@ theorem copyThreadSpacesZombie_savedRegsKeptOffCore {e ec : CoreId} {st st' : Sy
     {vtid : SeLe4n.ValidThreadId} {cnSrc vrSrc : CSpaceAddr} {cnData : UInt64} {fhSrc : CSpaceAddr} (B : FinaliseCensusBase st)
     (hB : finalisingDeleteBundle st) (h : copyThreadSpacesZombie ec st vtid cnSrc vrSrc cnData fhSrc = .ok st') :
     savedRegsKeptOffCore e st st' := by
-  rcases copyThreadSpacesZombie_cases h with h1 | ⟨n, s, hR, rfl | h2⟩
+  rcases copyThreadSpacesZombie_cases h with h1 | ⟨s, hR, rfl | h2⟩
   · intro d hd t ht
     rcases copyThreadSpaces_savedRegs (e := e) B.objInv h1 t with w | w
     · exact w
@@ -1586,9 +1586,9 @@ theorem copyThreadSpacesZombie_savedRegsKeptOffCore {e ec : CoreId} {st st' : Sy
       rcases ht with x | x
       · exact (w d hd).1 x
       · exact (w d hd).2 x
-  · exact (hR.chain.closed (finaliseCensusChain e st) (fun _ _ _ hQ hD => hQ.delete B hD)
+  · exact (hR.closed (finaliseCensusChain e st) (fun _ _ _ hQ hD => hQ.delete B hD)
       (fun d _ hQ => hQ.finalise B d) (.start hB)).2.2
-  · have Q := hR.chain.closed (finaliseCensusChain e st) (fun _ _ _ hQ hD => hQ.delete B hD)
+  · have Q := hR.closed (finaliseCensusChain e st) (fun _ _ _ hQ hD => hQ.delete B hD)
       (fun d _ hQ => hQ.finalise B d) (.start hB)
     have C := (copyThreadSpaces_stepCovers e ec s st' vtid cnSrc vrSrc cnData fhSrc Q.1.2.1.2.1
       Q.1.2.1.1 Q.1.2.2 h2).1

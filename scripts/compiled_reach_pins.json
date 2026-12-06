@@ -317,6 +317,7 @@
   "SeLe4n.Kernel.Architecture.SyscallOutcome.ctorElim",
   "SeLe4n.Kernel.Architecture.SyscallOutcome.ctorIdx",
   "SeLe4n.Kernel.Architecture.SyscallOutcome.faulted.elim",
+  "SeLe4n.Kernel.Architecture.SyscallOutcome.restarts.elim",
   "SeLe4n.Kernel.Architecture.SyscallOutcome.resumes.elim",
   "SeLe4n.Kernel.Architecture.SyscallOutcome.returns.elim",
   "SeLe4n.Kernel.Architecture.SyscallReturnFrame.ofRegs",
@@ -1179,7 +1180,6 @@
   "SeLe4n.Kernel.chainObjectsKept.modifyTcb._auto_1",
   "SeLe4n.Kernel.chainObjectsKept.storeObject_other._auto_1",
   "SeLe4n.Kernel.chainObjectsKept.updateTcb._auto_1",
-  "SeLe4n.Kernel.checkedArmTaint",
   "SeLe4n.Kernel.checkedDispatchEnforcementCoverage",
   "SeLe4n.Kernel.childrenNameNone",
   "SeLe4n.Kernel.chooseBestInBucket",
@@ -1461,7 +1461,6 @@
   "SeLe4n.Kernel.releaseSchedContextBindingReplenishCores",
   "SeLe4n.Kernel.replyFrameOnLiveStack",
   "SeLe4n.Kernel.replyRecvAfterReplyOutcome",
-  "SeLe4n.Kernel.replyRecvAfterReplyTaint",
   "SeLe4n.Kernel.replyRecvDecodeNorm",
   "SeLe4n.Kernel.replyRecvPopCommits",
   "SeLe4n.Kernel.replyRecvPoppedDonation",
@@ -1555,7 +1554,6 @@
   "SeLe4n.Kernel.vacateCurrent_runQueueDispatchStage._auto_1",
   "SeLe4n.Kernel.vacateCurrent_runQueueDispatchStage._auto_3",
   "SeLe4n.Kernel.withObjects",
-  "SeLe4n.Kernel.zombieOccupied",
   "SeLe4n.KernelM.bind",
   "SeLe4n.KernelM.instMonad",
   "SeLe4n.KernelM.pure",
@@ -1662,6 +1660,7 @@
   "SeLe4n.Model.KernelError.ctorElim",
   "SeLe4n.Model.KernelError.cyclicDependency.elim",
   "SeLe4n.Model.KernelError.declassificationDenied.elim",
+  "SeLe4n.Model.KernelError.deleteStuck.elim",
   "SeLe4n.Model.KernelError.dependencyViolation.elim",
   "SeLe4n.Model.KernelError.endpointQueueEmpty.elim",
   "SeLe4n.Model.KernelError.endpointStateMismatch.elim",
@@ -1691,6 +1690,7 @@
   "SeLe4n.Model.KernelError.objectStoreCapacityExceeded.elim",
   "SeLe4n.Model.KernelError.partialResolution.elim",
   "SeLe4n.Model.KernelError.policyDenied.elim",
+  "SeLe4n.Model.KernelError.preempted.elim",
   "SeLe4n.Model.KernelError.rangeError.elim",
   "SeLe4n.Model.KernelError.replyCapInvalid.elim",
   "SeLe4n.Model.KernelError.resourceExhausted.elim",
@@ -7907,15 +7907,15 @@
    "reason": "a library function specialised into kernel code that only a suite, the harness or a probe calls; KERNEL_IMAGE_PLAN.md moves the caller out of the image"
   },
   {
-   "constant": "Std.DHashMap.Internal.Raw₀.contains",
+   "constant": "Std.DHashMap.Internal.Raw\u2080.contains",
    "reason": "a library function specialised into kernel code that only a suite, the harness or a probe calls; KERNEL_IMAGE_PLAN.md moves the caller out of the image"
   },
   {
-   "constant": "Std.DHashMap.Internal.Raw₀.expand",
+   "constant": "Std.DHashMap.Internal.Raw\u2080.expand",
    "reason": "a library function specialised into kernel code that only a suite, the harness or a probe calls; KERNEL_IMAGE_PLAN.md moves the caller out of the image"
   },
   {
-   "constant": "Std.DHashMap.Internal.Raw₀.insertIfNew",
+   "constant": "Std.DHashMap.Internal.Raw\u2080.insertIfNew",
    "reason": "a library function specialised into kernel code that only a suite, the harness or a probe calls; KERNEL_IMAGE_PLAN.md moves the caller out of the image"
   },
   {
@@ -7971,7 +7971,7 @@
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
   {
-   "constant": "_private.Std.Data.DHashMap.Internal.Defs.0.Std.DHashMap.Internal.Raw₀.expand.go",
+   "constant": "_private.Std.Data.DHashMap.Internal.Defs.0.Std.DHashMap.Internal.Raw\u2080.expand.go",
    "reason": "a library function specialised into kernel code that only a suite, the harness or a probe calls; KERNEL_IMAGE_PLAN.md moves the caller out of the image"
   },
   {

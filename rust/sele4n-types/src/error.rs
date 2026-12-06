@@ -580,7 +580,8 @@ mod tests {
     #[test]
     fn lean_rust_correspondence() {
         // 61 discriminants (0-60, 11, 24, 25, 35, 37, 56 and 57 retired) — verify the range matches
-        // Lean's `kernelErrorEncodingBound` (FailedLookup at 60).
+        // Lean's `kernelErrorAbiBound` (FailedLookup at 60; the internal codes
+        // 61 and 62 never cross the ABI).
         let max_valid = 60u32;
         assert!(KernelError::from_u32(max_valid).is_some());
         assert!(KernelError::from_u32(max_valid + 1).is_none());

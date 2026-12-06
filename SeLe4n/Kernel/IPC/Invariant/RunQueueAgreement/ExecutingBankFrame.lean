@@ -401,6 +401,65 @@ theorem contextMatchesCurrentOnCore_stageReturns {e : CoreId} {c0 : SeLe4n.Threa
       exact hM
     · trivial
 
+/-- **A bank's return window staged over a file that agrees with it off the
+window is the bank.** -/
+theorem _root_.SeLe4n.RegisterFile.stageReturnWords_of_offFrame {r b : SeLe4n.RegisterFile}
+    (h : b.offFrame = r.offFrame) :
+    Architecture.stageReturnWords r b.x0 b.x1 b.x2 b.x3 b.x4 b.x5 = b := by
+  cases r; cases b
+  simp only [SeLe4n.RegisterFile.offFrame, SeLe4n.RegisterFile.mk.injEq] at h
+  simp_all [Architecture.stageReturnWords]
+
+/-- WS-SX SX53.3 part 2: **the commit's staging of a restarting caller makes the
+agreement the match**: a caller still current takes the bank's return window
+into its context, and both holders are rewound alike; otherwise the core's
+current thread is another, which agreed outright, and the rewind writes the
+caller alone. -/
+theorem contextMatchesCurrentOnCore_stageRestarts {e : CoreId} {c0 : SeLe4n.ThreadId}
+    {post : SystemState} (hInv : post.objects.invExt) (hA : bankAgree e c0 post) :
+    contextMatchesCurrentOnCore
+      (Architecture.stageCallerReturnFor (some c0) post e .restarts) e := by
+  unfold Architecture.stageCallerReturnFor
+  dsimp only
+  split
+  · rename_i hCur
+    rw [Architecture.rewindCurrentCallerToSvc_eq]
+    have hKey : ∀ (s : SystemState) (m : MachineState), ({ s with machine := m } : SystemState).getTcb?
+        = s.getTcb? := fun _ _ => rfl
+    cases hT : post.getTcb? c0 with
+    | none =>
+      rw [SystemState.updateTcb_eq_self_of_none hT]
+      unfold contextMatchesCurrentOnCore
+      dsimp only
+      rw [hCur]
+      show (match post.getTcb? c0 with
+        | some tcb => ((post.machine.setRegsOnCore e
+            (Architecture.restartAtSvc (post.machine.regsOnCore e))).regsOnCore e == tcb.registerContext) = true
+        | none => True)
+      rw [hT]; trivial
+    | some tcb =>
+      have hE := hA c0 hCur tcb.registerContext (by unfold SystemState.savedRegs; rw [hT]; rfl)
+      simp only [maskRegs, if_true] at hE
+      refine contextMatchesCurrentOnCore_of_parts (t := c0)
+        (tcb := Architecture.restartTcbFrom (post.machine.regsOnCore e) tcb) ?_ ?_ ?_
+      · simp only [SystemState.updateTcb_scheduler, hCur]
+      · rw [hKey, SystemState.updateTcb_getTcb?_self _ _ _ hInv, hT]; rfl
+      · simp only [MachineState.regsOnCore_setRegsOnCore_self, Architecture.restartTcbFrom]
+        rw [SeLe4n.RegisterFile.stageReturnWords_of_offFrame hE]
+  · rename_i hCur
+    have hM := contextMatchesCurrentOnCore_of_bankAgree hA hCur
+    unfold contextMatchesCurrentOnCore at hM ⊢
+    unfold Architecture.rewindCallerToSvc
+    simp only [SystemState.updateTcb_scheduler, SystemState.updateTcb_machine]
+    split
+    · rename_i t ht
+      rw [ht] at hM
+      have hNe : t ≠ c0 := fun e => hCur (e ▸ ht)
+      rw [SystemState.updateTcb_getTcb?_ne _ _ _ hInv _
+        (fun h => hNe (SeLe4n.ThreadId.toObjId_injective _ _ h).symm)]
+      exact hM
+    · trivial
+
 /-- **Every outcome's staging keeps a match**: a returning frame is staged into
 both holders or into a thread not current, and a blocked, faulted or resumed
 outcome stages nothing. -/
@@ -417,22 +476,24 @@ theorem contextMatchesCurrentOnCore_stageCallerReturnFor {e : CoreId} {post : Sy
     | blocks => exact h
     | faulted => exact h
     | resumes => exact h
+    | restarts => exact contextMatchesCurrentOnCore_stageRestarts hInv (bankAgree_of_match h)
 
 /-- **The commit's staging turns the agreement into the match**, when an
 outcome that stages nothing leaves the caller current no longer. -/
 theorem contextMatchesCurrentOnCore_stageCallerReturnFor_of_bankAgree {e : CoreId}
     {c0 : SeLe4n.ThreadId} {post : SystemState} (o : Architecture.SyscallOutcome)
     (hInv : post.objects.invExt) (hA : bankAgree e c0 post)
-    (hNR : (∀ f, o ≠ .returns f) → post.scheduler.currentOnCore e ≠ some c0) :
+    (hNR : (∀ f, o ≠ .returns f) → o ≠ .restarts → post.scheduler.currentOnCore e ≠ some c0) :
     contextMatchesCurrentOnCore (Architecture.stageCallerReturnFor (some c0) post e o) e := by
   cases o with
   | returns f => exact contextMatchesCurrentOnCore_stageReturns f hInv hA
   | blocks =>
-    exact contextMatchesCurrentOnCore_of_bankAgree hA (hNR fun _ h => by cases h)
+    exact contextMatchesCurrentOnCore_of_bankAgree hA (hNR (fun _ h => by cases h) (by intro h; cases h))
   | faulted =>
-    exact contextMatchesCurrentOnCore_of_bankAgree hA (hNR fun _ h => by cases h)
+    exact contextMatchesCurrentOnCore_of_bankAgree hA (hNR (fun _ h => by cases h) (by intro h; cases h))
   | resumes =>
-    exact contextMatchesCurrentOnCore_of_bankAgree hA (hNR fun _ h => by cases h)
+    exact contextMatchesCurrentOnCore_of_bankAgree hA (hNR (fun _ h => by cases h) (by intro h; cases h))
+  | restarts => exact contextMatchesCurrentOnCore_stageRestarts hInv hA
 
 /-- WS-ZA ZA6.28: **a scheduling arm keeps the agreement**: its prefix writes no
 thread current on the core (each thread it writes was free of every core at

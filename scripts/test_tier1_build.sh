@@ -163,6 +163,16 @@ tier1_targets+=(SeLe4n.Testing.KernelTransitionReachabilityCensus)
 # so it runs outside the kernel's import closure.
 tier1_targets+=(SeLe4n.Testing.DecoderArityCheck)
 
+# WS-SX SX53.3 (D95): the delete-internal error codes (`preempted`,
+# `deleteStuck`) and every number-to-KernelError decoder are confined.
+# `#assert_internal_codes_confined` walks the constant closure of the syscall
+# entries, stopping at the three delete runs, and fails if an internal
+# constructor or a decoder is reachable; inside the runs, the two exits stand
+# only as `deleteLoopK` / `zombieDeleteRunK` continuations, and the runs are
+# named only in the delete arms of the dispatcher.  A check, not a theorem: see
+# D95 in the ABI fidelity plan.
+tier1_targets+=(SeLe4n.Testing.InternalCodeConfinement)
+
 # WS-ZA ZA5.12: no compiled path reads the specification's taint map.  The
 # stored table is gone; `SystemState.declassificationTaint` decodes the thread
 # and notification words at a key and is what the theorems are stated over.

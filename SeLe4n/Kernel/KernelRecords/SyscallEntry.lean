@@ -558,15 +558,14 @@ theorem syscallDispatchFromAbi_recordsStage {ctx : LabelingContext} {e : CoreId}
           ((Platform.FFI.recordSyscallRefusal_objects_eq _ _ _ _ _ _ _).trans
             (Architecture.recordErrorOverflow_objects _ _ _))
           (by
-            unfold Platform.FFI.recordSyscallRefusal Architecture.recordErrorOverflow
-            split <;> (try split) <;> (try split) <;> rfl)
+            rw [Platform.FFI.recordSyscallRefusal_asidPools]
+            unfold Architecture.recordErrorOverflow
+            split <;> rfl)
           (by rw [Platform.FFI.recordSyscallRefusal_machine_eq, Architecture.recordErrorOverflow_machine]))
       · cases h
         exact (hW.trans hS).trans (RecordsStage.of_frameK fun hI => RecordsFrame.of_objects_eq hI
           (Platform.FFI.recordSyscallRefusal_objects_eq _ _ _ _ _ _ _)
-          (by
-            unfold Platform.FFI.recordSyscallRefusal
-            split <;> (try split) <;> rfl)
+          (Platform.FFI.recordSyscallRefusal_asidPools _ _ _ _ _ _ _)
           (by rw [Platform.FFI.recordSyscallRefusal_machine_eq]))
   · rename_i hE
     cases h

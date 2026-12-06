@@ -403,7 +403,8 @@ theorem syscallDispatchFromAbi_mappingStage {ctx : LabelingContext} {e : CoreId}
       (Platform.FFI.recordSyscallRefusal_objects_eq _ _ _ _ _ _ _)
       (by unfold Platform.FFI.recordSyscallRefusal; split
           · exact ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl, fun h => ⟨h, fun _ => rfl⟩⟩
-          · split <;> exact ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl, fun h => ⟨h, fun _ => rfl⟩⟩)
+          · split <;> (try split) <;>
+              exact ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl, fun h => ⟨h, fun _ => rfl⟩⟩)
   have hDrop : ∀ (s : SystemState) (op : UInt32) (f : Fault),
       MappingStage s (Platform.FFI.recordDroppedFault ctx e op tid x0 f s) := fun s op f => by
     cases f with
@@ -453,6 +454,15 @@ theorem stageCallerReturnFor_mappingStage (caller? : Option SeLe4n.ThreadId)
   | blocks => exact MappingStage.refl _
   | faulted => exact MappingStage.refl _
   | resumes => exact MappingStage.refl _
+  | restarts =>
+    cases caller? with
+    | none => exact MappingStage.refl _
+    | some tid =>
+      unfold Architecture.stageCallerReturnFor
+      dsimp only
+      split
+      · exact (updateTcb_mappingStage post tid _).trans (MappingStage.of_objects_eq rfl)
+      · exact updateTcb_mappingStage post tid _
 
 /-- The scheduling point's drop of a caller whose lent context went back
 (WS-SX SX36.2) is a run-queue removal on the executing core. -/

@@ -321,6 +321,12 @@ for driver in drivers:
             "bound-sched-context-delete", "bound-tcb-delete", "busy-endpoint-delete",
             "busy-notification-delete", "busy-reply-cap-delete", "busy-reply-delete", "call",
             "child-untyped-delete",
+            # WS-SX SX53.3 part 2: a revoke and a zombie delete of 220 units,
+            # each stopped twice at a preemption point and finished on its
+            # third call, every call a reading.
+            "preempted-revoke-restart-0", "preempted-revoke-restart-1", "preempted-revoke",
+            "preempted-cnode-delete-restart-0", "preempted-cnode-delete-restart-1",
+            "preempted-cnode-delete",
             "call-to-carved-reply", "call-to-reply-receiver", "cap-fault-delivered",
             "cap-fault-delivered-to-reply", "cap-fault-plain-reply",
             "cap-fault-reply", "cap-fault-resume", "cap-fault-suspends", "chain-bind-partner",

@@ -49,11 +49,11 @@ enforcement, and scheduling.
 
 | Attribute | Value |
 |-----------|-------|
-| **Package version** | `0.37.115` (`lakefile.toml`) |
+| **Package version** | `0.37.116` (`lakefile.toml`) |
 | **Lean toolchain** | `v4.28.0` (`lean-toolchain`) |
-| **Production LoC** | 735,154 across 747 Lean files |
-| **Test LoC** | 96,901 across 74 Lean test suites |
-| **Proved declarations** | 27,578 theorem/lemma declarations (zero sorry/axiom) |
+| **Production LoC** | 738,933 across 751 Lean files |
+| **Test LoC** | 96,986 across 74 Lean test suites |
+| **Proved declarations** | 27,729 theorem/lemma declarations (zero sorry/axiom) |
 | **Target hardware** | Raspberry Pi 5 (BCM2712 / ARM Cortex-A76 / ARMv8-A) |
 | **Latest audit** | pre-SM10 completeness audit at `v0.34.3` — [`UNFINISHED_SMP_WORK.md`](../planning/UNFINISHED_SMP_WORK.md), 171 confirmed findings. Prior baselines in [`docs/audits/`](../audits) |
 | **Active workstream** | **WS-BP (the bare-metal boot path)** — SM10.1's content, unblocked at v0.35.203; **BP0 (cross-implementation agreement) landed at v0.36.2** (§6.2.2), and **BP1 (aarch64 Lean object code) at v0.36.2** (§6.2.3), **BP2.1 (the Lean heap)** at v0.36.2 (§6.2.4), **BP2.2 (the kernel's Lean runtime, in Rust)** at v0.36.2 (§6.2.5), **BP2.3/BP2.4 (the library initializer, failing closed)** at v0.36.2 (§6.2.6), **BP2.6 (the boot map built from constants)** at v0.36.2 (§6.2.7), and **BP3 (the RPi5 deployment, which boots, and the proof-layer bundle of the state it installs)** at v0.36.2 (§6.2.8, §8.14.2), and **BP4.1/BP4.2 (the `lean_kernel_main` entry, and the install ordered before the secondaries by a type)** at v0.36.2 (§6.2.9), and **BP4.3/BP4.4 (the firmware's device tree reaching Lean, and the entry booting the deployment on the variant it describes)** at v0.36.2 (§6.2.10), and **BP4.5 (the image's loaded bytes cleaned to the Point of Unification before any thread can fetch)** at v0.36.2 (§6.2.11), and **BP4.6 (the verified board's RAM outside the kernel's extent mapped, and the boot map sealed before any secondary is released)** and **BP4.7 (that RAM handed to the root task as untypeds)** at v0.36.2 (§6.2.12), and **BP5.1 (the kernel image, a bare-metal binary entered at `_start` under `link.ld`)** and **BP5.2 (the Lean kernel linked into it, under `--gc-sections` from the archive lane's roots)** and **BP5.3 (the firmware's boot files, `kernel8.img` and `config.txt`, cut from that image and checked against it)** and **BP5.4 (its size and section map published with every CI run)** at v0.36.2 (§6.2.13), and **BP5.5 (the firmware's EL2 entry dropped to EL1, with the PSCI conduit following the entry level)** at v0.36.2 (§6.2.15), and **BP6 (every PE marks itself ready after its own per-PE runtime handshake and before it unmasks IRQs, and the boot halts unless every declared PE serves the kernel)** at v0.36.2 (§6.2.16), and **BP7.10 (the first gigabyte's RAM read off the firmware's account, and the constant boot map shrunk to the kernel's reserved extent)** at v0.36.3 (§6.2.17), and **BP7.1 slices 1–3 (frame capabilities, the untyped carve that mints them, and the untyped reset that returns their memory)** at v0.36.4, v0.36.5 and v0.36.6, slice 4a (child untypeds and subtree resets) at v0.36.8, the in-place VSpace-root refusal at v0.36.9, and slice 4b's VSpace-root carve at v0.36.10, `.tcbSetSpace` (a thread runs in a carved address space) at v0.36.11, intermediate page tables at v0.36.12, and every configured address space owning a table page at v0.36.13, which completes BP7.1 (§8.10.2a); BP7.2's user window and 16-bit hardware ASIDs at v0.36.14 and its physical-write ledger and translation install at v0.36.15; BP7.3–BP7.9 at v0.36.16–v0.36.22 (the whole trap frame saved, per-core restore staging, unblock-frame delivery, the live context restore, the delivered declassified badge, overflow message registers, lazily switched FP/SIMD state); and BP7.11 (the boot starts both initial threads, one per domain) at v0.36.23, which completes BP7; BP8.1's first slice (the image built for QEMU's `virt` — its device map from `src/board.rs`, its link script derived from `link.ld`, an arm64 Image header on `_start` — booted there at EL1 and at EL2 by `scripts/test_qemu.sh`) at v0.36.24, and its second (the Lean `virt` binding `SeLe4n/Platform/QemuVirt/` — its board check the RPi5 bridge's own coverage predicates, the RPi5 deployment's layout on it with every boot gate decided, and its own boot entry `lean_kernel_main_qemu_virt`, held by the boot-entry contract's table to its own approved call) at v0.36.25, and its third (the Lean-linked image booted by `scripts/test_qemu.sh --lean-kernel` on four PEs at EL1 and EL2 to every core's first idle dispatch, on every PR — §6.2.18) at v0.36.26, completing BP8.1, and BP8.2 (the four-PE bring-up gate, executed on every PR — §6.2.18) at v0.36.27. **WS-RR (SMP release readiness)** is complete (v0.34.26 → v0.35.203, RR0–RR8). SM10 (release closure → v1.0.0) follows WS-BP. See [`REGISTERED_DEBT.md`](../REGISTERED_DEBT.md) |
@@ -6302,45 +6302,49 @@ reply's (`head-reply-delete`), a server's with a caller waiting
 
 **The zombie loop and the thread's space-slot deletes** (`v0.36.139`).  A final
 delete of a capability whose object still holds capabilities empties that
-object first, as seL4's `finaliseSlot` loop does: `zombieDeleteAt`
-(`Capability/FrameFinalise.lean`), which the delete syscall
-(`cspaceDeleteSlotZombie`) and every revoke child (`revokeFirstChildLoop`) run.
-A delete that finalises and retires nothing keeps the in-place fast path.
-Otherwise the loop runs passes (`zombiePasses`), each starting again from the
-slot (`zombieDescend`, `zombieSlotClass`): a pass finalises a thread it stands
-on that is not yet finalised (`finaliseFinalObject`, seL4's `finaliseCap`),
-deletes the object's next slot through the finalising delete when that slot is
-a leaf and looks at the object again, and goes down when the slot's capability
-names an object that still holds capabilities.  A pass ends when the object it
-stands on holds none, or with a thread the finalisation refuses deleted from
-the slot it stands on.  The way down is bounded by one more than the store
-holds (`zombieDepth`), and the bound never binds on a state the capability
-bundle holds in (`zombieDescend_depth_never_binds`): a pass goes down only
-through a final capability, so the slot naming each object it reaches is the
-one it came through and it visits no object twice (`zombiePath_fresh`).  The
-slot keeps
-its capability while the passes run, as seL4's Zombie does, and nothing is
-carried from one pass to the next, so a preemption point fits between passes;
-the slot is deleted last.  **The bound:** `zombieDeleteAt_run` states at most
-`zombieFuel st + 1` passes, where `zombieFuel st = objects.size + 1`, each pass
-a `FinalisingDeleteChain`, which gains a `finalise` step.  **The fuel
-suffices** (`v0.36.148`, plan row 35): on every state the capability bundle
-holds in, the passes end with the slot naming nothing that holds a capability
-(`zombiePasses_end`, `Capability/Invariant/Preservation/ZombieTermination.lean`).
-The measure is the number of objects the passes can still reach that hold a
-capability (`zombieLive`): the object the slot names and every object a slot of
-a reached object names, the loop's own slot passed over (`ZombieReach`), each
-counted once over the store's keys, so a CNode holding a capability to itself or
-to one above it needs no acyclicity premise.  Every step only empties slots
-(`SlotsShrink`), so the measure never rises; each pass lowers it
-(`zombieDescend_live`): it ends on an object that held a capability and holds
-none, or deletes the slot of a final capability, after which no slot names its
-object (`not_zombieReach_of_final_deleted`).  An object stays reachable while
-its own slots are emptied (`zombieReach_of_own_deleted`), and a pass empties at
-most the occupied slots of the object it stands on (`zombieOccupied`).  The
-measure is at most the store's size (`objectKeys_length`), so the root delete
-always deletes the slot: the out-of-fuel branch is gone from the delete, the
-revoke loop and set-space.  **The order:** a CNode
+object first, as seL4's `finaliseSlot` loop does.  Since `v0.37.116` (WS-SX
+SX53.3 part 2) the delete, every revoke child and set-space's delete of an old
+root run as one tail-recursive loop, `deleteLoopK` (`Capability/FrameFinalise.lean`),
+whose exits (finished, stopped at a preemption point, stuck) are continuations;
+the delete syscall (`cspaceDeleteSlotZombie`) and the revoke
+(`cspaceRevokePerformAt`) are the loop at fixed exits (`deleteLoop`,
+`deleteLoopK_eq`).  A delete that finalises and retires nothing keeps the
+in-place fast path.  Otherwise the loop runs passes, each starting again from
+the slot (`zombieSlotClass`): a pass finalises a thread it stands on that is
+not yet finalised (`finaliseFinalObject`, seL4's `finaliseCap`), deletes the
+object's next slot through the finalising delete when that slot is a leaf and
+looks at the object again, and goes down when the slot's capability names an
+object that still holds capabilities.  A pass ends when the object it stands on
+holds none, or with a thread the finalisation refuses deleted from the slot it
+stands on.  The way down is bounded by one more than the store holds
+(`zombieDepth`), and the bound never binds on a state the capability bundle
+holds in (`deleteLoopK_depth_never_binds`): a pass goes down only through a
+final capability, so the slot naming each object it reaches is the one it came
+through and it visits no object twice (`zombiePath_fresh`).  The slot keeps its
+capability while the passes run, as seL4's Zombie does, and nothing is carried
+from one pass to the next, so the preemption point sits between units; the slot
+is deleted last.  **The bound:** a unit is one write step (a revoke child's
+plain delete, a leaf's delete, a finalisation or a slot's final delete); the
+loop counts them from 0 at each call and stops, its writes committed, after 100
+units or when the next unit could overrun the per-syscall ledger
+(`deletePreemptAfter`), unless that unit reached the goal (a revoke's source
+has no child, a delete's slot is empty), as seL4 checks for preemption only
+while work remains (`deletePreemptionExit`); the arm answers the internal code
+`preempted`, the seam answers `.restarts`, and the thread re-issues the
+syscall.  The loop's exits push a code onto the state's report word and the arm
+pops it (`deleteExitReported`, `deleteRunOfReport`, joined to the loop at fixed
+exits by `@[csimp]`), so no exit builds a result on the heap.  No fuel bounds the
+loop: every move runs a unit or goes to a lower phase.  **Progress:** every
+unit only empties slots (`deleteLoop_slotsShrink`, each step a
+`FinalisingDeleteChain`, which gains a `finalise` step), and a run that spends
+a unit lowers the pair of occupied capability slots and unfinalised threads
+(`deleteMeasureLt`, well-founded; `deleteLoopK_progress`,
+`Capability/Invariant/Preservation/DeleteProgress.lean`), so a preempted run is
+below its start (`zombieDeleteRunR_preempted_lower`,
+`cspaceRevokeRunR_preempted_lower`) and restarts end.  On every state the
+capability bundle holds in the loop never takes its stuck exit
+(`deleteLoopK_legal`), so the delete always deletes the slot and the revoke
+always ends with the source childless (`cspaceRevokeCdtFinalising_ok_childless`).  **The order:** a CNode
 carries occupancy links (`SlotOccupancy`: `CNode.occ`, `occHead`, `occ_agree`),
 so the next slot is read off the head rather than scanned for, and the loop
 deletes a CNode's slots most recently filled first.  seL4 goes from the
@@ -6351,10 +6355,7 @@ no longer asks that the space slots are empty: the thread is finalised and the
 loop then deletes them, so the executing thread's delete of its own last
 capability runs end to end.  The quiescence test splits accordingly
 (`threadQuiescent` is `threadLinksQuiescent` and both space slots empty), and a
-CNode's quiescence reads its occupancy head.  Revoke still ends childless:
-each zombie delete of a child either strictly shrinks the derivation edges or
-leaves the source named by no edge (`RevokeProgress`,
-`zombieDeleteAt_revokeProgress`).  The capability bundle, the IPC bundle, the
+CNode's quiescence reads its occupancy head.  The capability bundle, the IPC bundle, the
 run-queue entry stage, reschedule coverage, slot confinement, the sched-lock
 write cover and cross-core non-interference are proven for the zombie delete
 (`cspaceDeleteSlotZombie_preserves_capabilityInvariantBundle`,
@@ -6445,10 +6446,15 @@ admission reads, reads no guard of its own: the notification unbind (the
 admission reads `notificationUnbindAdmitted`) and the context deschedule, which
 reads only whether the holder is ready.  The other steps keep their guards,
 which the reply finalisation's steps share or on which a compiled `@[csimp]`
-form rests, and none refuses on an admitted state.  **The zombie fuel proven**
-(`v0.36.148`, plan row 35): the passes always end within `zombieFuel`, as
+form rests, and none refuses on an admitted state.  **The loop always
+finishes** (since `v0.37.116` with no fuel): on every state the capability
+bundle holds in the loop never takes its stuck exit (`deleteLoopK_legal`), as
 described above, so the revocation's completeness theorems state the source
-childless with no kept-child case.
+childless with no kept-child case.  Exerciser (`v0.37.116`): a revoke and a
+zombie delete of 220 units (`preempted-revoke`, `preempted-cnode-delete`) each
+stop twice at a preemption point, hand the caller back the registers it trapped
+with and its program counter on the `SVC`, and finish on their third call, and
+every call reads 0 heap cells.
 Exerciser: `populated-cnode-delete`, `space-cnode-cap-delete`,
 `spaced-tcb-delete`, `tcb-set-space` and `set-carved-tcb-space` read 0 heap
 cells: a thread's space-slot delete keeps the slot's cell as its spare record
@@ -8159,7 +8165,7 @@ seL4's memory-as-authority kind: `FrameObject` (`base : PAddr`, `isDevice`,
   CNode exists is its writes (`cspaceDeleteFinalisingPerformAt`), run through
   `RefusalCarrying.ofChecked`.  Since `v0.36.111` the revocation is seL4's
   `cteRevoke`: a loop of those finalising deletes over the source's first
-  child (`revokeFirstChildLoop`), so each destroyed capability's page is
+  child (`deleteLoopK`'s revoke phase, since `v0.37.116`), so each destroyed capability's page is
   removed by its own delete and there is no batch teardown after a traversal.
   Payoffs, on a well-formed state: `cspaceDeleteSlotFinalising_ok_unmapped`,
   `cspaceRevokeCdtFinalising_ok_unmapped`, `finaliseDestroyedCapabilities_ok_tables`.  A stale record — its address
@@ -9477,15 +9483,16 @@ witnesses.
 
 **How it destroys them: `cteRevoke`'s loop (`v0.36.111`, WS-ZA ZA5.3 part 8).**
 The source slot's capability is checked before any write
-(`cspaceRevokeAdmitted`); then `revokeFirstChildLoop` reads the source's
-first-child link, and while there is one, runs the finalising delete on that
-child (its own admission check, then `cspaceDeleteFinalisingPerformAt`).  Each
-delete splices the child out of the tree, its own children moving up to the
-source, so the loop reaches every descendant; its fuel is the tree's edge bound
-plus one.  Every step is a finalising delete, so each destroyed frame
-capability's mapping goes with it, and the chain theorem
-(`revokeFirstChildLoop_chain`, `FinalisingDeleteChain`) carries every
-invariant a single delete preserves.  The general revocation this replaced (a
+(`cspaceRevokeAdmitted`); then the revoke phase of the delete loop
+(`deleteLoopK`, since `v0.37.116`) reads the source's first-child link, and
+while there is one, deletes that child: its plain delete when the child
+finalises nothing, otherwise its zombie passes and final delete.  Each delete
+splices the child out of the tree, its own children moving up to the source, so
+the loop reaches every descendant; the loop has no fuel and stops at a
+preemption point after 100 units (WS-SX SX53.3 part 2).  Every step is a
+finalising delete, so each destroyed frame capability's mapping goes with it,
+and the chain theorem (`deleteLoop_slotsShrink`, `FinalisingDeleteChain`)
+carries every invariant a single delete preserves.  The general revocation this replaced (a
 materialized descendant walk with a batch teardown afterwards) and its strict,
 streaming and transactional variants were removed with it.
 
@@ -9603,7 +9610,7 @@ that write and splice followed by the teardown, which cannot refuse
 (`cspaceDeleteFinalisingPerformAt`).  A revoke is admitted when its source slot
 holds a capability (`cspaceRevokeAdmitted`) and runs seL4's `cteRevoke` loop,
 deleting and finalising the source's first child until it has none
-(`cspaceRevokePerformAt`, `revokeFirstChildLoop`); each delete splices the
+(`cspaceRevokePerformAt`, the delete loop's revoke phase); each delete splices the
 child's children under the source, so no descendant list is built, and every
 property the finalising deletes keep the revoke keeps
 (`cspaceRevokeCdtFinalising_closed`).  The dispatcher runs both through
@@ -9714,7 +9721,7 @@ never exhausted first.  Three things that chain records:
   (`TCB.pendingCapsDropped`: every other field equal, registers kept,
   capability array shorter), which both conjuncts survive.
 - The loop's induction is **predicate-free and lives beside its definition**
-  (`revokeFirstChildLoop_chain`, `FinalisingDeleteChain`), so the capability
+  (`deleteLoop_slotsShrink`, `FinalisingDeleteChain`), so the capability
   bundle's argument, the IPC bundle's and the teardown's are one answer rather
   than three: each discharges its property for one finalising delete.
 - The arm declares **no static lock footprint**, and that is a decision: the
