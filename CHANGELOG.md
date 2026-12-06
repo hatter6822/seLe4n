@@ -1,3 +1,19 @@
+## v0.37.118 — seL4's bounded delete, part 3.2: every mapping has its tables (WS-SX SX53.3)
+
+- **A final delete retires only the kind its capability names.** A final
+  delete's retire target (`slotRetireTarget`) now follows seL4's `finaliseCap`,
+  which dispatches on the capability's type: a reply capability retires only a
+  reply, a CNode-slot capability only a CNode, an ASID pool capability only an
+  ASID pool (`retirableAs`), and an interrupt handler capability only its
+  line's node in the board's reserved range (`retirableIrqNode`), whose retire
+  clears the handler and writes no object. A page table, a frame or a root is
+  retired only through its own `.object` capability (`slotRetireTarget_kind`,
+  `slotRetireTarget_pageTable`). The old dispatch read the kind off the store
+  alone, so it could, in principle, retire a page table through an ASID pool or
+  interrupt handler capability without detaching it. No known path reaches
+  that: pool ids are made only by MakePool and never retired, and interrupt
+  node ids are reserved. This change makes it impossible by construction.
+
 ## v0.37.117 — seL4's bounded delete, part 3.1: table entries, the epoch bound and unique table references (WS-SX SX53.3)
 
 The first sub-part of SX53.3 part 3 (D93, D101). Each page table, and each
