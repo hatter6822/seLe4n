@@ -1080,7 +1080,7 @@ every CNode holding one is the label of every pool object the table names
 predicate over capabilities, not a property of the policy: no boot check or
 policy well-formedness conjunct states it, since at boot the root task, the
 trusted initialiser, holds the capability beside capabilities of every label
-(D86).  It is part of `pasRefined`'s obligation (WS-SX SX53.5), which folds it in
+(D86).  It is part of `pasRefined`'s obligation (WS-SX SX53.7), which folds it in
 and proves it preserved by every transition that creates or moves a
 capability; a MakePool's projection theorem takes it as a premise
 (`asidControlMakePool_preserves_projection`). -/

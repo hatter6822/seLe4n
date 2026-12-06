@@ -17365,14 +17365,33 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
             ROOT_IPC_BUFFER,
         ),
         // WS-SX SX42.1: the first table unmapped with the two below it, so
-        // the unmap of the third below finds its record stale.  The second
-        // is then installed again, at level 1 now that the first is out: the
-        // subtree's unmap handed it back the slot cell it held in the root, so
-        // the install builds nothing.
+        // the unmap of the third below finds its record stale.  WS-SX SX53.3
+        // part 1: as in seL4, the unmap writes nothing beneath the first
+        // table, so the second keeps its page and its record, now stale, and
+        // a map of it is refused `InvalidCapability 0` (seL4's
+        // `capPTIsMapped`) until its own unmap zeroes its page and clears the
+        // record.  It is then installed again, at level 1 now that the first
+        // is out: the subtree's unmap handed it back the slot cell it held in
+        // the root, so the install builds nothing.
         invocation(
             "page-table-unmap-subtree",
             PAGE_TABLE_UNMAP,
             PAGE_TABLE_CAPS[0],
+            [0; 4],
+        ),
+        RoundTrip {
+            returns: refused_with(INVALID_CAPABILITY, 1, [Some(0), None, None, None]),
+            ..page_table_map(
+                "page-table-map-2-stale-refused",
+                PAGE_TABLE_CAPS[1],
+                VSPACE_CAP,
+                ROOT_IPC_BUFFER,
+            )
+        },
+        invocation(
+            "page-table-unmap-2-stale",
+            PAGE_TABLE_UNMAP,
+            PAGE_TABLE_CAPS[1],
             [0; 4],
         ),
         page_table_map(
@@ -17907,7 +17926,7 @@ fn carved_cnode_retire(which: &str) -> Option<bool> {
 /// measured; the last rewinds the boot untyped, so the steady-state run
 /// starts where the first did.
 #[cfg(feature = "hw_target")]
-static LIFECYCLE_SCENARIO: [RoundTrip; 92] = [
+static LIFECYCLE_SCENARIO: [RoundTrip; 94] = [
     // A child untyped carved, and an endpoint carved from it (its recorder a
     // carved untyped, not the boot one); its revoke, which deletes
     // that capability, the endpoint's last, so finalises and retires it; a
@@ -18341,7 +18360,26 @@ static LIFECYCLE_SCENARIO: [RoundTrip; 92] = [
     // WS-SX SX42.1: the second table, taken out with the first's subtree by the
     // finalisation's detach, installed again at level 1: the detach handed it
     // back its slot cell, so the install builds nothing; the unmap below then
-    // takes it out again.
+    // takes it out again.  WS-SX SX53.3 part 1: the detach wrote nothing
+    // beneath the first table, so the second keeps its page and its stale
+    // record: its map is refused `InvalidCapability 0` (seL4's
+    // `capPTIsMapped`) until its own unmap zeroes the page and clears the
+    // record.
+    RoundTrip {
+        returns: refused_with(INVALID_CAPABILITY, 1, [Some(0), None, None, None]),
+        ..page_table_map(
+            "stale-table-map-2-refused",
+            PAGE_TABLE_CAPS[1],
+            VSPACE_CAP,
+            ROOT_IPC_BUFFER,
+        )
+    },
+    invocation(
+        "stale-table-unmap-2-stale",
+        PAGE_TABLE_UNMAP,
+        PAGE_TABLE_CAPS[1],
+        [0, 0, 0, 0],
+    ),
     page_table_map(
         "stale-table-map-2",
         PAGE_TABLE_CAPS[1],

@@ -132,7 +132,9 @@ theorem pageTableUnmap_preserves_projection {st st' : SystemState} {tableId : Se
       cases hR : st.getVSpaceRoot? inst.root with
       | none =>
         rw [hR] at hStep
-        exact storeObject_preserves_projection ctx observer st st' _ _ hTableHigh hObjInv hStep
+        rw [storeObject_preserves_projection ctx observer _ st' _ _ hTableHigh
+          (by rw [Architecture.recordPhysicalWrites_objects]; exact hObjInv) hStep]
+        rfl
       | some root =>
         rw [hR] at hStep
         simp only at hStep
@@ -151,7 +153,9 @@ theorem pageTableUnmap_preserves_projection {st st' : SystemState} {tableId : Se
             rw [storeObject_preserves_projection ctx observer _ st' inst.root _
               (hRootHigh table inst hT hI) hInvD hStep,
               performDetachWrites_preserves_projection, h1]
-        · exact storeObject_preserves_projection ctx observer st st' _ _ hTableHigh hObjInv hStep
+        · rw [storeObject_preserves_projection ctx observer _ st' _ _ hTableHigh
+            (by rw [Architecture.recordPhysicalWrites_objects]; exact hObjInv) hStep]
+          rfl
 
 /-- **`.mintReplyCap` is invisible** when the destination CNode is hidden: the
 mint reads the source slot, inserts the reply capability at the destination,

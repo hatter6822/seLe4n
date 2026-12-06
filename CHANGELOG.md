@@ -1,3 +1,65 @@
+## v0.37.114 — seL4's bounded delete, part 1: the one-table detach (WS-SX SX53.3)
+
+The first part of SX53.3, a new row (D90). The review of the ASID pool delete
+found that the per-syscall physical-write ledger reserves 128 entries and grows
+past them inside the kernel entry (`roomFor`, `growZeros`), so a delete that
+records more than 128 writes allocates, against the zero-allocation rule. The
+growth predates the pool delete. A table's detach zeroed every table beneath
+it, and the revoke and zombie loops run every unit of work in one call. The
+fix takes seL4's shape in three parts: the one-table detach (this part),
+preemption points with restart (part 2), and a ledger fixed at boot with a
+proved per-unit bound (part 3). The pool delete, formerly SX53.2 parts 10 and
+11, becomes SX53.4, behind it.
+
+- **The detach writes at most three entries.** As seL4's `unmapPageTable`
+  does, a table's detach records the parent slot's store, the table's own page
+  zero and the ASID invalidation, whatever sits beneath it (`detachWrites`,
+  `tablePageZero?`, `detachWrites_length_le`). The compiled detach records the
+  one page zero (`recordTablePageZero`, joined to the specification by
+  `recordTablePageZero_eq`). The model still erases the translations and
+  epochs beneath, so the mapping-record and TLB invariants are unchanged.
+- **A table beneath keeps its record.** As in seL4, where a page table beneath
+  an unmapped one keeps `capPTIsMapped`, a table beneath the detached one keeps
+  its install record. The record reads as stale, since the root no longer holds
+  the table (`pageTableInstallLive`).
+- **The map refuses a recorded table.** `pageTableMap` refuses a table with an
+  install record, live or stale, with `invalidCapability 0`
+  (`pageTableMap_of_recorded`); the compiled admission reads the same record
+  (`pageTableRecordedAt`), and the routed arm answers the refusal in place,
+  before the general form, so it builds no error and allocates nothing
+  (`pageTableMapRecordedAt`, `pageTableMap_of_recordedAt`). So a refused map
+  is the only way back to a table
+  whose page was not zeroed, and no translation through a detached subtree is
+  live.
+- **A stale record's unmap zeroes the page.** `pageTableUnmap` on a table whose
+  record is stale (its root gone, or the root not holding it) zeroes the
+  table's page and clears the record (`pageTableUnmap_of_stale`), as seL4's
+  unmap of an unattached table clears its memory. After that the map admits it.
+- **QEMU.** The two exerciser flows that re-map a table detached beneath
+  another are now refused first (`page-table-map-2-stale-refused`,
+  `stale-table-map-2-refused`), then unmapped
+  (`page-table-unmap-2-stale`, `stale-table-unmap-2-stale`), then mapped.
+- **The plan.** SX53.2 ends at part 9. The new SX53.3 is seL4's bounded
+  delete and the new SX53.4 the pool delete with its fixtures and pins; SX53.3
+  to SX53.8 became SX53.5 to SX53.10, live citations moving with them. D90
+  records the finding and the ruling as a session-lead ruling the owner may
+  overrule.
+
+**D76: theorems and definitions restated or removed by this part.** For every
+row, seL4's reason is the same: `unmapPageTable` zeroes only the table it
+unmaps, and a page table whose cap is still mapped (`capPTIsMapped`) is refused
+by `decodeARMPageTableInvocation`'s map.
+
+| Theorem or definition | Old statement | New statement |
+|---|---|---|
+| `detachWrites` | The slot store, a page zero for every table beneath, the ASID invalidation | The slot store, the table's own page zero, the ASID invalidation |
+| `recordRemovedZeroPages`, `recordRemovedZeroPages_eq` | Record a page zero for every table removed beneath | Removed; replaced by `recordTablePageZero`, `recordTablePageZero_eq` |
+| `detachKeepsSlot_removed` | The tables removed beneath keep their slot | Removed with its one consumer, `recordRemovedZeroPages` |
+| `pageTableMap` | Refuses a table installed live (`pageTableInstallLive`) | Refuses a table with any install record (`table.installed`) |
+| `pageTableMap_ok` | The table was not installed live | The table had no install record |
+| `pageTableMapAdmittedAt`, `pageTableMapPastUserTopAt` | Read `pageTableInstallLive` | Read the record (`pageTableRecordedAt`) |
+| `pageTableUnmap`, `pageTableUnmapPerformAt`, `pageTableUnmapPerformCells` | A stale record is cleared with no write | A stale record's unmap zeroes the table's page, then clears it |
+
 ## v0.37.113 — ASID pools, part 9: the pool capability names the pool object (WS-SX SX53.2)
 
 The ninth part of SX53.2. In seL4 an `ASIDPoolCap` names its pool object

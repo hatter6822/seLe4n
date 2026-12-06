@@ -2095,7 +2095,9 @@ def lifecyclePreRetypeCleanup (st : SystemState) (target : SeLe4n.ObjId)
     -- ASID and replaced the object while every page table installed under it
     -- kept its page — live leaf descriptors included — and its install record,
     -- which then read as stale (`pageTableInstallLive`).  `pageTableMap`
-    -- reinstalls a stale table without zeroing it, so a holder of a `.retype`
+    -- then reinstalled a stale table without zeroing it (since WS-SX SX53.3
+    -- part 1 it refuses a recorded table, as seL4's `capPTIsMapped` does),
+    -- so a holder of a `.retype`
     -- right on a root could retype it, let the frames its tables still
     -- translate be reset and recarved to another thread, carve a new root and
     -- reinstall the old table: a hardware walk to that thread's page, writable,

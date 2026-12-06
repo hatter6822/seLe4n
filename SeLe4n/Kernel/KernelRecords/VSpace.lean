@@ -246,13 +246,21 @@ theorem pageTableUnmap {tableId : SeLe4n.ObjId} {st st' : SystemState}
     have Ft : ∀ {s : SystemState}, storeObject tableId (.pageTable table.uninstalled) st =
         .ok ((), s) → RecordsFrame st s :=
       fun hS => RecordsFrame.storeObject hI hS (by rw [hTo]; rfl)
+    -- WS-SX SX53.3 part 1: a stale record's unmap records the table's zeroing
+    -- first, which is no record.
+    have Fz : ∀ {s : SystemState}, storeObject tableId (.pageTable table.uninstalled)
+        (Architecture.recordPhysicalWrites st [.zeroPage table.base]) = .ok ((), s) →
+        s.kernelRecordsSound := fun hS =>
+      have hK0 := recordPhysicalWrites st _ hK
+      (RecordsFrame.storeObject (KernelRecords.objects_invExt hK0) hS
+        (by rw [Architecture.recordPhysicalWrites_objects, hTo]; rfl)).preserves hK0
     rw [hT] at h
     simp only at h
     split at h
     · cases h; exact hK
     · next inst _ =>
       split at h
-      · exact (Ft h).preserves hK
+      · exact Fz h
       · next root hR =>
         have hRo := (SystemState.getVSpaceRoot?_eq_some_iff _ _ _).1 hR
         have hNe : inst.root ≠ tableId := fun e => by rw [e, hTo] at hRo; cases hRo
@@ -275,7 +283,7 @@ theorem pageTableUnmap {tableId : SeLe4n.ObjId} {st st' : SystemState}
               (fun _ => ⟨fun _ _ he => Architecture.withoutSubtree_mappingEpochs_sub hWF.2 he,
                 fun s hs => Architecture.withoutSubtree_tables_sub hs⟩)
               (performDetachWrites st1 root inst tableId ((Ft hS1).preserves hK))
-        · exact (Ft h).preserves hK
+        · exact Fz h
 
 /-- **The unmap**: the root without the page, then the flush, the shootdown
 round, the drain and the instruction-cache broadcast — none a record. -/

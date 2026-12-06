@@ -1150,9 +1150,13 @@ refusal is read where it is, never rebuilt. -/
         resolveCallerCapObjectK tid rootCPtr (some .write) st
           (KernelError.argumentCapRefusal Architecture.pageTableMapRootCapNumber (fun e => .error (e, st)))
           (fun _ rootId =>
+            -- seL4's `capPTIsMapped` refusal, read in place
+            -- (`pageTableMapRecordedAt`), so a recorded table builds no error.
+            if pageTableMapRecordedAt st objId rootId then
+              .error (.invalidCapability 0, st)
             -- seL4's `vaddr > USER_TOP` refusal, read in place
             -- (`pageTableMapPastUserTopAt`), so the wide address builds no error.
-            if pageTableMapPastUserTopAt st objId rootId args.vaddr then
+            else if pageTableMapPastUserTopAt st objId rootId args.vaddr then
               .error (.invalidArgument 0, st)
             else
             RefusalCarrying.ofChecked (pageTableMapAdmittedAt st objId rootId args.vaddr)
@@ -2038,6 +2042,10 @@ theorem dispatchInvocationByR_eq (ctx : LabelingContext) (sid : SyscallId)
         | ok pr =>
           obtain ⟨_, rootId⟩ := pr
           dsimp only
+          split
+          · next hP =>
+            simp [RefusalCarrying.ofKernel, dispatchInvocationBy, hD, hX, hRs,
+              pageTableMap_of_recordedAt (vaddr := args.vaddr) hP]
           split
           · next hP =>
             simp [RefusalCarrying.ofKernel, dispatchInvocationBy, hD, hX, hRs,

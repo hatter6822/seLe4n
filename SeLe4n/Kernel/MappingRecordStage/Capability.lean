@@ -364,7 +364,8 @@ theorem pageTableUnmap_objects_invExt {tableId : SeLe4n.ObjId} {st st' : SystemS
     split at h
     · cases h; exact hI
     · split at h
-      · exact storeObject_preserves_objects_invExt _ _ _ _ hI h
+      · exact storeObject_preserves_objects_invExt _ _ _ _
+          (by rw [Architecture.recordPhysicalWrites_objects]; exact hI) h
       · split at h
         · cases hS1 : storeObject tableId (.pageTable table.uninstalled) st with
           | error e => rw [hS1] at h; cases h
@@ -374,7 +375,8 @@ theorem pageTableUnmap_objects_invExt {tableId : SeLe4n.ObjId} {st st' : SystemS
             have hI1 := storeObject_preserves_objects_invExt _ _ _ _ hI hS1
             exact storeObject_preserves_objects_invExt _ _ _ _
               (by rw [Architecture.performDetachWrites_objects]; exact hI1) h
-        · exact storeObject_preserves_objects_invExt _ _ _ _ hI h
+        · exact storeObject_preserves_objects_invExt _ _ _ _
+            (by rw [Architecture.recordPhysicalWrites_objects]; exact hI) h
 
 theorem pageTableMap_mappingStage {tableId rootId : SeLe4n.ObjId} {vaddr : SeLe4n.VAddr}
     {st st' : SystemState} (h : Architecture.pageTableMap tableId rootId vaddr st = .ok ((), st')) :
@@ -454,12 +456,24 @@ theorem pageTableUnmap_mappingStage {tableId : SeLe4n.ObjId} {st st' : SystemSta
         (fun hI => storeObject_preserves_objects_invExt _ _ _ _ hI hS)
         (fun hI => storeObject_kindPreservingWrite hI hS hTo rfl
           (by simp [KernelObject.objectType]))
+    -- WS-SX SX53.3 part 1: a stale record's unmap records the table's
+    -- zeroing first, which writes the ledger only.
+    have hTabZ : ∀ {s'}, storeObject tableId (.pageTable table.uninstalled)
+        (Architecture.recordPhysicalWrites st [.zeroPage table.base]) = .ok ((), s') →
+        MappingStage st s' := fun hS =>
+      (MappingStage.of_objects_eq (Architecture.recordPhysicalWrites_objects _ _)
+        (by ghosts_kept)).trans
+      (MappingStage.of_kindPreservingWrite
+        (fun hI => storeObject_preserves_objects_invExt _ _ _ _ hI hS)
+        (fun hI => storeObject_kindPreservingWrite (pre := .pageTable table) hI hS
+          (by rw [Architecture.recordPhysicalWrites_objects]; exact hTo) rfl
+          (by simp [KernelObject.objectType])))
     simp only at h
     split at h
     · cases h; exact MappingStage.refl _
     · next inst _ =>
       split at h
-      · exact hTab h
+      · exact hTabZ h
       · next root hR =>
         have hRo := (SystemState.getVSpaceRoot?_eq_some_iff _ _ _).1 hR
         split at h
@@ -496,7 +510,7 @@ theorem pageTableUnmap_mappingStage {tableId : SeLe4n.ObjId} {st st' : SystemSta
                   ((SystemState.poolsKeptFrom.storeObject_of_kind (old := .vspaceRoot root) h
                     hR1' rfl).asidPoolView (storeObject_asidPools h) hI1)),
               fun hB => storeObject_preserves_bookkeepingAgrees_of_some hB hI1 h hR1'⟩
-        · exact hTab h
+        · exact hTabZ h
 
 /-! ### The delete chains and the thread-space set -/
 

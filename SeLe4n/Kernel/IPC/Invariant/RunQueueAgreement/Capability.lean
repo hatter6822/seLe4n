@@ -1291,7 +1291,12 @@ theorem pageTableUnmap_runQueueStage {tableId : SeLe4n.ObjId} {st st' : SystemSt
       rw [hI] at h
       simp only at h
       cases hR : st.getVSpaceRoot? inst.root with
-      | none => rw [hR] at h; exact storeObject_inert_runQueueStage h hT' (fun _ h => KernelObject.noConfusion h) (fun _ h => KernelObject.noConfusion h)
+      | none =>
+        rw [hR] at h
+        exact (recordPhysicalWrites_runQueueStage _ _).trans
+          (storeObject_inert_runQueueStage h
+            (by rw [Architecture.recordPhysicalWrites_objects]; exact hT')
+            (fun _ h => KernelObject.noConfusion h) (fun _ h => KernelObject.noConfusion h))
       | some root =>
         rw [hR] at h
         have hR' := (SystemState.getVSpaceRoot?_eq_some_iff st inst.root root).mp hR
@@ -1319,7 +1324,10 @@ theorem pageTableUnmap_runQueueStage {tableId : SeLe4n.ObjId} {st st' : SystemSt
             exact ((storeObject_inert_runQueueStage hS1 hT' (fun _ h => KernelObject.noConfusion h) (fun _ h => KernelObject.noConfusion h)).trans
               hP).trans
               (storeObject_inert_runQueueStage h hR1 (fun _ h => KernelObject.noConfusion h) (fun _ h => KernelObject.noConfusion h))
-        · exact storeObject_inert_runQueueStage h hT' (fun _ h => KernelObject.noConfusion h) (fun _ h => KernelObject.noConfusion h)
+        · exact (recordPhysicalWrites_runQueueStage _ _).trans
+            (storeObject_inert_runQueueStage h
+              (by rw [Architecture.recordPhysicalWrites_objects]; exact hT')
+              (fun _ h => KernelObject.noConfusion h) (fun _ h => KernelObject.noConfusion h))
 
 theorem untypedRetypeObject_runQueueStage {src dst : CSpaceAddr} {childId : SeLe4n.ObjId}
     {req : CarveRequest} {st st' : SystemState}

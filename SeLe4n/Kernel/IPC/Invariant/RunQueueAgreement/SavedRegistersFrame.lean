@@ -408,7 +408,9 @@ theorem pageTableUnmap_savedRegsKept {tableId : SeLe4n.ObjId} {st st' : SystemSt
       cases hR : st.getVSpaceRoot? inst.root with
       | none =>
         rw [hR] at hStep
-        exact savedRegsKept.storeObject hInv hStep hNT
+        exact (savedRegsKept.of_objects_eq (Architecture.recordPhysicalWrites_objects _ _)).trans
+          (savedRegsKept.storeObject (by rw [Architecture.recordPhysicalWrites_objects]; exact hInv)
+            hStep (by rw [Architecture.recordPhysicalWrites_objects]; exact hNT))
       | some root =>
         rw [hR] at hStep
         have hR' := (SystemState.getVSpaceRoot?_eq_some_iff st inst.root root).mp hR
@@ -432,7 +434,9 @@ theorem pageTableUnmap_savedRegsKept {tableId : SeLe4n.ObjId} {st st' : SystemSt
               (savedRegsKept.storeObject (by rw [hO2]; exact hInv1) hStep
                 fun x hx => by
                   simp only [hO2, hR1] at hx; cases hx)
-        · exact savedRegsKept.storeObject hInv hStep hNT
+        · exact (savedRegsKept.of_objects_eq (Architecture.recordPhysicalWrites_objects _ _)).trans
+            (savedRegsKept.storeObject (by rw [Architecture.recordPhysicalWrites_objects]; exact hInv)
+              hStep (by rw [Architecture.recordPhysicalWrites_objects]; exact hNT))
 
 /-! ### The service arms -/
 

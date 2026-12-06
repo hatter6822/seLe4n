@@ -597,7 +597,10 @@ theorem pageTableUnmap_keyFrame (tableId : SeLe4n.ObjId) (st st' : SystemState)
       cases hR : st.getVSpaceRoot? inst.root with
       | none =>
         rw [hR] at hStep
-        exact storeObject_inert_keyFrame hObjInv hStep (by rw [hT']; rfl) rfl
+        have k0 : capabilityKeyFrame st (Architecture.recordPhysicalWrites st [.zeroPage table.base]) :=
+          capabilityKeyFrame_of_objects_scheduler_eq hObjInv rfl rfl
+        exact k0.trans (storeObject_inert_keyFrame k0.2.2 hStep (by
+          rw [Architecture.recordPhysicalWrites_objects, hT']; rfl) rfl)
       | some root =>
         rw [hR] at hStep
         have hR' := (SystemState.getVSpaceRoot?_eq_some_iff st inst.root root).mp hR
@@ -617,7 +620,10 @@ theorem pageTableUnmap_keyFrame (tableId : SeLe4n.ObjId) (st st' : SystemState)
             exact (k1.trans k3).trans
               (storeObject_inert_keyFrame k3.2.2 hStep
               (by simp only [Architecture.performDetachWrites_objects, hR1]; rfl) rfl)
-        · exact storeObject_inert_keyFrame hObjInv hStep (by rw [hT']; rfl) rfl
+        · have k0 : capabilityKeyFrame st (Architecture.recordPhysicalWrites st [.zeroPage table.base]) :=
+            capabilityKeyFrame_of_objects_scheduler_eq hObjInv rfl rfl
+          exact k0.trans (storeObject_inert_keyFrame k0.2.2 hStep (by
+            rw [Architecture.recordPhysicalWrites_objects, hT']; rfl) rfl)
 
 
 /-- The bind writes no machine state. -/
