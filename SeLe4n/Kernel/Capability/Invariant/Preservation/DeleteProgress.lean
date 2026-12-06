@@ -75,7 +75,7 @@ theorem objectKeys_nodup {st : SystemState} (hInv : st.objects.invExt) :
 
 /-- **The slots holding a capability**, each once: every slot of every object
 in the store below its slot count (`zombieObjectSlots`) that holds one. -/
-def occupiedSlots (st : SystemState) : List SlotRef :=
+noncomputable def occupiedSlots (st : SystemState) : List SlotRef :=
   (objectKeys st).flatMap fun x =>
     ((List.range (zombieObjectSlots st x)).filter fun k =>
       (st.slotCapAt ⟨x, SeLe4n.Slot.ofNat k⟩).isSome).map
@@ -119,7 +119,7 @@ theorem occupiedSlots_nodup {st : SystemState} (hInv : st.objects.invExt) :
 
 /-- **The threads not yet finalised**: every thread in the store whose record is
 not quiescent or which a core still holds (`zombieThreadFinalised`). -/
-def unfinalisedThreads (st : SystemState) : List SeLe4n.ObjId :=
+noncomputable def unfinalisedThreads (st : SystemState) : List SeLe4n.ObjId :=
   (objectKeys st).filter fun y =>
     match st.getObject? y with
     | some (.tcb t) => !zombieThreadFinalised st t

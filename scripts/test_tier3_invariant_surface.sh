@@ -5696,9 +5696,17 @@ run_check "INVARIANT" rg -n '^theorem cspaceRevoke_not_illegal ' SeLe4n/Kernel/C
 run_check "INVARIANT" rg -n '^theorem deleteLoop_slotsShrink ' SeLe4n/Kernel/Capability/Invariant/Preservation/ZombieTermination.lean
 run_check "INVARIANT" rg -n -U '^theorem deleteLoopK_depth_never_binds [^\n]*(\n[^\n]*){0,4}\n    deleteLoopK done stopped illegal ec src srcSlot revoking zc zs units 1 \(zombieDepth st\) budget\n        zc zs \(zombieSlotClass st zc zs zc zs\) st =\n      deleteLoopK done stopped illegal ec src srcSlot revoking zc zs units 1 \(zombieDepth st \+ m\)' SeLe4n/Kernel/Capability/Invariant/Preservation/ZombieTermination.lean
 run_check "INVARIANT" rg -n '^theorem zombiePath_fresh ' SeLe4n/Kernel/Capability/Invariant/Preservation/ZombieTermination.lean
-run_check "INVARIANT" rg -n '^theorem not_zombieReach_of_final_deleted ' SeLe4n/Kernel/Capability/Invariant/Preservation/ZombieTermination.lean
-run_check "INVARIANT" rg -n '^theorem zombieReach_of_own_deleted ' SeLe4n/Kernel/Capability/Invariant/Preservation/ZombieTermination.lean
 run_check "INVARIANT" rg -n '^import SeLe4n\.Kernel\.Capability\.Invariant\.Preservation\.ZombieTermination$' SeLe4n/Kernel/Capability/Invariant/Preservation.lean
+# v0.37.115: the delete loop's restarts end: every stopped run commits a state
+# below the one it was handed, in a well-founded order (slots holding a
+# capability, then threads not yet finalised), over the finalisation's frame.
+run_check "INVARIANT" rg -n -U '^theorem finaliseThread_keepsFinalised [^\n]*(\n[^\n]*){0,1}\n    quiescentThreadsKept st \(finaliseThread x st\) ∧ threadHoldsShrink st \(finaliseThread x st\) :=' SeLe4n/Kernel/IPC/Invariant/FinalisedThreadsKept.lean
+run_check "INVARIANT" rg -n -U '^def deleteProgressCarrier \(st : SystemState\) : Prop :=\n  capabilityInvariantBundle st ∧ reachableDeleteBundle st$' SeLe4n/Kernel/Capability/Invariant/Preservation/DeleteProgress.lean
+run_check "INVARIANT" rg -n -U '^theorem deleteMeasureLt_wellFounded :\n    WellFounded \(fun b a : SystemState => deleteMeasureLt a b\) :=' SeLe4n/Kernel/Capability/Invariant/Preservation/DeleteProgress.lean
+run_check "INVARIANT" rg -n -U '^theorem deleteLoopK_progress [^\n]*(\n[^\n]*){0,10}\n      deleteLoopK \(fun _ => True\) \(fun s => deleteMeasureLt s0 s\) \(fun _ => True\) ec src srcSlot$' SeLe4n/Kernel/Capability/Invariant/Preservation/DeleteProgress.lean
+run_check "INVARIANT" rg -n -U '^theorem zombieDeleteRunR_preempted_lower [^\n]*(\n[^\n]*){0,1}\n    \(h : zombieDeleteRunR ec cnode slot st = \.error \(\.preempted, s.\)\) :\n    deleteMeasureLt st s. :=' SeLe4n/Kernel/Capability/Invariant/Preservation/DeleteProgress.lean
+run_check "INVARIANT" rg -n -U '^theorem cspaceRevokeRunR_preempted_lower [^\n]*(\n[^\n]*){0,1}\n    \(h : cspaceRevokeRunR ec cnode slot st = \.error \(\.preempted, s.\)\) :\n    deleteMeasureLt st s. :=' SeLe4n/Kernel/Capability/Invariant/Preservation/DeleteProgress.lean
+run_check "INVARIANT" rg -n '^import SeLe4n\.Kernel\.Capability\.Invariant\.Preservation\.DeleteProgress$' SeLe4n.lean
 run_negative_check "INVARIANT" rg -n 'zombieDeleteAtFuel|zombieFinaliseAt|zombieEmptyObject' SeLe4n tests
 # v0.37.115: the old composition is retired: the delete loop, with no fuel, is
 # the one implementation every delete, revoke and set-space runs.

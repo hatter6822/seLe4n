@@ -325,20 +325,8 @@ theorem zombieNextSlot_spec (o : KernelObject) (skip : Nat) :
   | _ => exact .inl ⟨rfl, fun _ h => absurd rfl h⟩
 
 -- ============================================================================
--- §4  What the passes can still reach
+-- §4  What an object holds
 -- ============================================================================
-
-/-- **The objects the zombie loop on slot `rootSlot` of `root` can still
-reach**: the object that slot's capability names, and every object a slot of a
-reached object names, the loop's own slot passed over.  Every capability
-counts, final or not, since a capability that is not final now may be later. -/
-inductive ZombieReach (root : SeLe4n.ObjId) (rootSlot : SeLe4n.Slot) (st : SystemState) :
-    SeLe4n.ObjId → Prop
-  | named {y : SeLe4n.ObjId} : SystemState.namesAt st.slotCapAt ⟨root, rootSlot⟩ y →
-      ZombieReach root rootSlot st y
-  | through {x y : SeLe4n.ObjId} (s : SeLe4n.Slot) : ZombieReach root rootSlot st x →
-      (⟨x, s⟩ : SlotRef) ≠ ⟨root, rootSlot⟩ → SystemState.namesAt st.slotCapAt ⟨x, s⟩ y →
-      ZombieReach root rootSlot st y
 
 /-- **The object at `x` holds a capability the loop may delete**: in a slot
 other than the loop's own. -/
@@ -346,59 +334,14 @@ def zombieHolds (root : SeLe4n.ObjId) (rootSlot : SeLe4n.Slot) (st : SystemState
     (x : SeLe4n.ObjId) : Prop :=
   ∃ s : SeLe4n.Slot, (⟨x, s⟩ : SlotRef) ≠ ⟨root, rootSlot⟩ ∧ st.slotCapAt ⟨x, s⟩ ≠ none
 
-/-- Nothing becomes reachable as slots are emptied. -/
-theorem ZombieReach.of_shrink {root : SeLe4n.ObjId} {rootSlot : SeLe4n.Slot}
-    {st st' : SystemState} (h : SlotsShrink st st') {y : SeLe4n.ObjId}
-    (hy : ZombieReach root rootSlot st' y) : ZombieReach root rootSlot st y := by
-  induction hy with
-  | named hn => exact .named (h.names hn)
-  | through s _ hne hn ih => exact .through s ih hne (h.names hn)
-
 /-- No object comes to hold a capability as slots are emptied. -/
 theorem zombieHolds.of_shrink {root : SeLe4n.ObjId} {rootSlot : SeLe4n.Slot}
     {st st' : SystemState} (h : SlotsShrink st st') {x : SeLe4n.ObjId}
     (hx : zombieHolds root rootSlot st' x) : zombieHolds root rootSlot st x :=
   let ⟨s, hne, hs⟩ := hx; ⟨s, hne, h.occupied hs⟩
 
-/-- **An object stays reachable when one of its own slots is emptied**: a
-shortest way to it uses none of its own slots. -/
-theorem zombieReach_of_own_deleted {root : SeLe4n.ObjId} {rootSlot : SeLe4n.Slot}
-    {st st' : SystemState} {x : SeLe4n.ObjId} {s0 : SeLe4n.Slot}
-    (hne : (⟨x, s0⟩ : SlotRef) ≠ ⟨root, rootSlot⟩)
-    (hS : ∀ r, r ≠ ⟨x, s0⟩ → st'.slotCapAt r = st.slotCapAt r)
-    (hx : ZombieReach root rootSlot st x) : ZombieReach root rootSlot st' x := by
-  have key : ∀ y, ZombieReach root rootSlot st y →
-      ZombieReach root rootSlot st' y ∨ ZombieReach root rootSlot st' x := by
-    intro y hy
-    induction hy with
-    | named hn =>
-      exact .inl (.named ((SystemState.namesAt_of_eq (hS _ (Ne.symm hne))).2 hn))
-    | @through u v s hu hne' hn ih =>
-      rcases ih with hu' | hx'
-      · by_cases e : (⟨u, s⟩ : SlotRef) = ⟨x, s0⟩
-        · cases e; exact .inr hu'
-        · exact .inl (.through s hu' hne' ((SystemState.namesAt_of_eq (hS _ e)).2 hn))
-      · exact .inr hx'
-  exact (key x hx).elim id id
-
-/-- **An object whose final capability was emptied is out of reach**: no other
-slot named it, and slots are only emptied. -/
-theorem not_zombieReach_of_final_deleted {root : SeLe4n.ObjId} {rootSlot : SeLe4n.Slot}
-    {st st' : SystemState} {r : SlotRef} {y : SeLe4n.ObjId} (hf : st.capFinalSpec r)
-    (hn : SystemState.namesAt st.slotCapAt r y) (hS : SlotsShrink st st')
-    (h0 : st'.slotCapAt r = none) : ¬ ZombieReach root rootSlot st' y := by
-  have gone : ∀ q, SystemState.namesAt st'.slotCapAt q y → False := by
-    intro q hq
-    by_cases e : q = r
-    · subst e; obtain ⟨c, hc, -⟩ := hq; rw [h0] at hc; cases hc
-    · exact hf y hn q e (hS.names hq)
-  intro h
-  cases h with
-  | named hq => exact gone _ hq
-  | through s _ _ hq => exact gone _ hq
-
 -- ============================================================================
--- §5  The loop's codes, read as reach and holding
+-- §5  The loop's codes, read
 -- ============================================================================
 
 /-- The passed-over code names exactly the loop's own slot. -/
@@ -482,163 +425,9 @@ theorem zombieSlotClass_ne_zero {root : SeLe4n.ObjId} {rootSlot : SeLe4n.Slot}
         · next hF => rw [if_neg hF] at h2; omega
       | _ => rfl
 
-/-- **A final capability names its retire target**: when the object it names is
-of a retirable kind. -/
-theorem slotRetireTarget_of_final {st : SystemState} {cnode : SeLe4n.ObjId}
-    {slot : SeLe4n.Slot} {x : SeLe4n.ObjId} (hB : capabilityInvariantBundle st)
-    (hn : SystemState.namesAt st.slotCapAt ⟨cnode, slot⟩ x)
-    (hf : st.capFinalSpec ⟨cnode, slot⟩) (hK : retirableKind st x = true) :
-    slotRetireTarget st cnode slot = x.val + 1 := by
-  obtain ⟨c, hc, ho⟩ := hn
-  have hF : st.capIsFinal cnode slot = true := (capIsFinal_iff_capFinalSpec hB ⟨cnode, slot⟩).2 hf
-  unfold slotRetireTarget
-  rw [hc]
-  dsimp only
-  unfold Capability.namedObject at ho
-  cases ht : c.target with
-  | object y => rw [ht] at ho; cases ho; simp [hK, hF]
-  | replyCap r => rw [ht] at ho; cases ho; simp [hK, hF]
-  | cnodeSlotWord _ => rw [ht] at ho; cases ho; simp [hK, hF]
-  | auditTrail _ => rw [ht] at ho; cases ho
-  | schedControl _ => rw [ht] at ho; cases ho
-  | irqControl _ => rw [ht] at ho; cases ho
-  | asidControl _ => rw [ht] at ho; cases ho
-  | asidPool _ => rw [ht] at ho; cases ho; simp [hK, hF]
-  | serviceRegistry _ => rw [ht] at ho; cases ho
-  | irqHandler _ => rw [ht] at ho; cases ho; simp [hK, hF]
-
-/-- An object holding a capability is of a retirable kind. -/
-theorem retirableKind_of_zombieHolds {root : SeLe4n.ObjId} {rootSlot : SeLe4n.Slot}
-    {st : SystemState} {x : SeLe4n.ObjId} (h : zombieHolds root rootSlot st x) :
-    retirableKind st x = true := by
-  obtain ⟨o, hO, hN⟩ := (zombieHolds_iff root rootSlot st x).1 h
-  have hH := holdsSlots_of_zombieNextSlot hN
-  unfold retirableKind SystemState.getObjectType?
-  unfold SystemState.getObject? at hO
-  rw [hO]
-  cases o <;> simp_all [KernelObject.holdsSlots, KernelObject.objectType]
-
-/-- **A final capability naming an object that holds a capability has a nonzero
-class.** -/
-theorem zombieSlotClass_ne_zero_of {root : SeLe4n.ObjId} {rootSlot : SeLe4n.Slot}
-    {st : SystemState} {cnode : SeLe4n.ObjId} {slot : SeLe4n.Slot} {x : SeLe4n.ObjId}
-    (hB : capabilityInvariantBundle st) (hn : SystemState.namesAt st.slotCapAt ⟨cnode, slot⟩ x)
-    (hf : st.capFinalSpec ⟨cnode, slot⟩) (hH : zombieHolds root rootSlot st x) :
-    zombieSlotClass st root rootSlot cnode slot ≠ 0 := by
-  have hT := slotRetireTarget_of_final hB hn hf (retirableKind_of_zombieHolds hH)
-  obtain ⟨o, hO, hN⟩ := (zombieHolds_iff root rootSlot st x).1 hH
-  unfold zombieSlotClass
-  simp only [hT, Nat.add_one_ne_zero, ↓reduceIte, Nat.add_sub_cancel, objId_ofNat_val, hO]
-  rw [if_neg hN]
-  cases o with
-  | tcb t => dsimp only; split <;> omega
-  | _ => dsimp only; omega
-
 -- ============================================================================
--- §6  The measure
+-- §6  A slot count bounds each object's slots
 -- ============================================================================
-
-/-- A count that loses a counted element and gains none is smaller. -/
-theorem countP_lt_of_lost {α : Type} {p q : α → Bool} :
-    ∀ {l : List α}, (∀ x ∈ l, q x = true → p x = true) → ∀ {y : α}, y ∈ l →
-      p y = true → q y = false → l.countP q < l.countP p
-  | [], _, _, hy, _, _ => absurd hy List.not_mem_nil
-  | a :: l, hM, y, hy, hp, hq => by
-    rw [List.countP_cons, List.countP_cons]
-    have hM' : ∀ x ∈ l, q x = true → p x = true := fun x hx => hM x (List.mem_cons_of_mem a hx)
-    have hHead : (if q a = true then 1 else 0) ≤ (if p a = true then 1 else 0) := by
-      by_cases hqa : q a = true
-      · rw [if_pos hqa, if_pos (hM a List.mem_cons_self hqa)]; exact Nat.le_refl 1
-      · rw [if_neg hqa]; exact Nat.zero_le _
-    rcases List.mem_cons.1 hy with rfl | hy'
-    · have := List.countP_mono_left hM'
-      rw [hq, hp]; simp only [Bool.false_eq_true, ↓reduceIte]; omega
-    · have := countP_lt_of_lost hM' hy' hp hq
-      omega
-
-open Classical in
-/-- **The objects the passes can still reach that hold a capability**, counted
-over the keys `K`, each once: the zombie loop's measure. -/
-noncomputable def zombieLive (root : SeLe4n.ObjId) (rootSlot : SeLe4n.Slot)
-    (K : List SeLe4n.ObjId) (st : SystemState) : Nat :=
-  K.countP fun y => decide (ZombieReach root rootSlot st y ∧ zombieHolds root rootSlot st y)
-
-/-- The measure never rises as slots are emptied. -/
-theorem zombieLive_le {root : SeLe4n.ObjId} {rootSlot : SeLe4n.Slot} {K : List SeLe4n.ObjId}
-    {st st' : SystemState} (h : SlotsShrink st st') :
-    zombieLive root rootSlot K st' ≤ zombieLive root rootSlot K st := by
-  unfold zombieLive
-  refine List.countP_mono_left fun y _ hy => ?_
-  simp only [decide_eq_true_eq] at hy ⊢
-  exact ⟨hy.1.of_shrink h, hy.2.of_shrink h⟩
-
-/-- **The measure falls** when a key it counted is out of reach or holds no
-capability after the slots are emptied. -/
-theorem zombieLive_lt {root : SeLe4n.ObjId} {rootSlot : SeLe4n.Slot} {K : List SeLe4n.ObjId}
-    {st st' : SystemState} (h : SlotsShrink st st') {y : SeLe4n.ObjId} (hy : y ∈ K)
-    (hR : ZombieReach root rootSlot st y) (hH : zombieHolds root rootSlot st y)
-    (hn : ¬ (ZombieReach root rootSlot st' y ∧ zombieHolds root rootSlot st' y)) :
-    zombieLive root rootSlot K st' < zombieLive root rootSlot K st := by
-  unfold zombieLive
-  refine countP_lt_of_lost (fun x _ hx => ?_) hy (by simpa using ⟨hR, hH⟩) (by simpa using hn)
-  simp only [decide_eq_true_eq] at hx ⊢
-  exact ⟨hx.1.of_shrink h, hx.2.of_shrink h⟩
-
-/-- The measure is at most the number of keys. -/
-theorem zombieLive_le_length (root : SeLe4n.ObjId) (rootSlot : SeLe4n.Slot)
-    (K : List SeLe4n.ObjId) (st : SystemState) : zombieLive root rootSlot K st ≤ K.length :=
-  List.countP_le_length
-
--- ============================================================================
--- §7  The slots a pass may empty where it stands
--- ============================================================================
-
-/-- **The slots of the object at `x` below `M` that hold a capability the loop
-may delete**: what a pass standing there still has to empty. -/
-def zombieOccupied (root : SeLe4n.ObjId) (rootSlot : SeLe4n.Slot) (st : SystemState)
-    (x : SeLe4n.ObjId) (M : Nat) : Nat :=
-  (List.range M).countP fun i =>
-    decide ((⟨x, SeLe4n.Slot.ofNat i⟩ : SlotRef) ≠ ⟨root, rootSlot⟩) &&
-      (st.slotCapAt ⟨x, SeLe4n.Slot.ofNat i⟩).isSome
-
-theorem zombieOccupied_le (root : SeLe4n.ObjId) (rootSlot : SeLe4n.Slot) (st : SystemState)
-    (x : SeLe4n.ObjId) (M : Nat) : zombieOccupied root rootSlot st x M ≤ M := by
-  unfold zombieOccupied
-  exact Nat.le_trans List.countP_le_length (Nat.le_of_eq List.length_range)
-
-theorem zombieOccupied_le_of_shrink {root : SeLe4n.ObjId} {rootSlot : SeLe4n.Slot}
-    {st st' : SystemState} (h : SlotsShrink st st') (x : SeLe4n.ObjId) (M : Nat) :
-    zombieOccupied root rootSlot st' x M ≤ zombieOccupied root rootSlot st x M := by
-  unfold zombieOccupied
-  refine List.countP_mono_left fun i _ hi => ?_
-  simp only [Bool.and_eq_true, decide_eq_true_eq, Option.isSome_iff_ne_none] at hi ⊢
-  exact ⟨hi.1, h.occupied hi.2⟩
-
-/-- **Emptying a counted slot lowers the count.** -/
-theorem zombieOccupied_lt {root : SeLe4n.ObjId} {rootSlot : SeLe4n.Slot}
-    {st st' : SystemState} (h : SlotsShrink st st') {x : SeLe4n.ObjId} {M k : Nat}
-    (hk : k < M) (hne : (⟨x, SeLe4n.Slot.ofNat k⟩ : SlotRef) ≠ ⟨root, rootSlot⟩)
-    (hs : st.slotCapAt ⟨x, SeLe4n.Slot.ofNat k⟩ ≠ none)
-    (h0 : st'.slotCapAt ⟨x, SeLe4n.Slot.ofNat k⟩ = none) :
-    zombieOccupied root rootSlot st' x M < zombieOccupied root rootSlot st x M := by
-  unfold zombieOccupied
-  refine countP_lt_of_lost (fun i _ hi => ?_) (List.mem_range.2 hk) ?_ ?_
-  · simp only [Bool.and_eq_true, decide_eq_true_eq, Option.isSome_iff_ne_none] at hi ⊢
-    exact ⟨hi.1, h.occupied hi.2⟩
-  · simp only [Bool.and_eq_true, decide_eq_true_eq, Option.isSome_iff_ne_none]
-    exact ⟨hne, hs⟩
-  · simp [h0]
-
-/-- **An object holding a capability below `M` has one to empty.** -/
-theorem zombieOccupied_pos {root : SeLe4n.ObjId} {rootSlot : SeLe4n.Slot} {st : SystemState}
-    {x : SeLe4n.ObjId} {M : Nat} (hH : zombieHolds root rootSlot st x)
-    (hM : ∀ i : SeLe4n.Slot, st.slotCapAt ⟨x, i⟩ ≠ none → i.toNat < M) :
-    0 < zombieOccupied root rootSlot st x M := by
-  obtain ⟨s, hne, hs⟩ := hH
-  unfold zombieOccupied
-  refine List.countP_pos_iff.2 ⟨s.toNat, List.mem_range.2 (hM s hs), ?_⟩
-  simp only [Bool.and_eq_true, decide_eq_true_eq, Option.isSome_iff_ne_none]
-  exact ⟨hne, hs⟩
 
 /-- **Every slot holding a capability lies below the object's slot count**
 (`zombieObjectSlots`): a CNode's cells, a thread's four slots. -/
@@ -665,7 +454,7 @@ theorem zombieObjectSlots_bound (st : SystemState) (x : SeLe4n.ObjId) :
     | _ => exact absurd rfl hi
 
 -- ============================================================================
--- §8  The store's keys
+-- §7  The store's keys
 -- ============================================================================
 
 /-- **The store's keys**, one per occupied entry of its table. -/
@@ -699,10 +488,6 @@ theorem mem_objectKeys_of_holds {root : SeLe4n.ObjId} {rootSlot : SeLe4n.Slot}
   let ⟨_, hO, _⟩ := (zombieHolds_iff root rootSlot st x).1 h
   mem_objectKeys hO
 
--- ============================================================================
--- §9  Each pass lowers the measure
--- ============================================================================
-
 /-- A slot names at most one object. -/
 theorem namesAt_unique {cap : SlotRef → Option Capability} {r : SlotRef} {a b : SeLe4n.ObjId}
     (ha : SystemState.namesAt cap r a) (hb : SystemState.namesAt cap r b) : a = b := by
@@ -711,49 +496,8 @@ theorem namesAt_unique {cap : SlotRef → Option Capability} {r : SlotRef} {a b 
   rw [hc] at hc'; cases hc'
   rw [hca] at hcb; cases hcb; rfl
 
-/-- **Where a pass stands**: at slot `slot` of `cnode`, whose class is `cls`;
-when that is not `0`, the object the slot names is reachable, and at most
-`budget` of its slots below some bound `M` past all it holds are occupied. -/
-def ZombieStand (root : SeLe4n.ObjId) (rootSlot : SeLe4n.Slot) (st : SystemState)
-    (cnode : SeLe4n.ObjId) (slot : SeLe4n.Slot) (cls budget : Nat) : Prop :=
-  cls = zombieSlotClass st root rootSlot cnode slot ∧
-    (cls ≠ 0 → ∃ x : SeLe4n.ObjId, slotRetireTarget st cnode slot = x.val + 1 ∧
-      ZombieReach root rootSlot st x ∧
-      ∃ M, (∀ i : SeLe4n.Slot, st.slotCapAt ⟨x, i⟩ ≠ none → i.toNat < M) ∧
-        zombieOccupied root rootSlot st x M ≤ budget)
-
-/-- **A pass's standing, read**: the object the slot names, its final
-capability, the object's next-slot code, its reach, its occupied slots, and that
-it holds a capability. -/
-theorem ZombieStand.target {root : SeLe4n.ObjId} {rootSlot : SeLe4n.Slot} {st : SystemState}
-    {cnode : SeLe4n.ObjId} {slot : SeLe4n.Slot} {cls budget : Nat}
-    (hB : capabilityInvariantBundle st) (hc : cls ≠ 0)
-    (hS : ZombieStand root rootSlot st cnode slot cls budget) :
-    ∃ x : SeLe4n.ObjId, slotRetireTarget st cnode slot = x.val + 1 ∧
-      SystemState.namesAt st.slotCapAt ⟨cnode, slot⟩ x ∧ st.capFinalSpec ⟨cnode, slot⟩ ∧
-      ZombieReach root rootSlot st x ∧ zombieHolds root rootSlot st x ∧
-      ∃ M, (∀ i : SeLe4n.Slot, st.slotCapAt ⟨x, i⟩ ≠ none → i.toNat < M) ∧
-        zombieOccupied root rootSlot st x M ≤ budget := by
-  obtain ⟨hcls, hR⟩ := hS
-  obtain ⟨x, hT, hRx, hM⟩ := hR hc
-  obtain ⟨x', o, hT', hn, hf, hO, hN, -⟩ := zombieSlotClass_ne_zero hB (hcls ▸ hc)
-  have e : x' = x := SeLe4n.ObjId.ext (by omega)
-  subst e
-  exact ⟨x', hT, hn, hf, hRx, (zombieHolds_iff root rootSlot st x').2 ⟨o, hO, hN⟩, hM⟩
-
-/-- **Deleting the slot of a final capability whose object is counted lowers
-the measure.** -/
-theorem zombieLive_lt_of_final_deleted {root : SeLe4n.ObjId} {rootSlot : SeLe4n.Slot}
-    {K : List SeLe4n.ObjId} {s t r : SystemState} {ref : SlotRef} {x : SeLe4n.ObjId}
-    (hSt : SlotsShrink s t) (hTr : SlotsShrink t r) (hf : s.capFinalSpec ref)
-    (hn : SystemState.namesAt s.slotCapAt ref x) (h0 : r.slotCapAt ref = none)
-    (hR : ZombieReach root rootSlot s x) (hH : zombieHolds root rootSlot s x) (hK : x ∈ K) :
-    zombieLive root rootSlot K r < zombieLive root rootSlot K s :=
-  zombieLive_lt (hSt.trans hTr) hK hR hH
-    (fun h => not_zombieReach_of_final_deleted hf hn (hSt.trans hTr) h0 h.1)
-
 -- ============================================================================
--- §11  The way down's bound never binds
+-- §8  The way down's bound never binds
 -- ============================================================================
 
 /-- A list without repeats inside another is no longer than it. -/
@@ -992,7 +736,7 @@ theorem deleteLoopK_depth_never_binds {α : Type} (done stopped illegal : System
     · exact absurd ho List.not_mem_nil
 
 -- ============================================================================
--- §12  The delete loop never meets a unit it cannot run
+-- §9  The delete loop never meets a unit it cannot run
 -- ============================================================================
 
 /-- **A slot holding a capability has its holder**, so its finalising delete is

@@ -1555,7 +1555,6 @@
   "SeLe4n.Kernel.vacateCurrent_runQueueDispatchStage._auto_1",
   "SeLe4n.Kernel.vacateCurrent_runQueueDispatchStage._auto_3",
   "SeLe4n.Kernel.withObjects",
-  "SeLe4n.Kernel.zombieOccupied",
   "SeLe4n.KernelM.bind",
   "SeLe4n.KernelM.instMonad",
   "SeLe4n.KernelM.pure",
