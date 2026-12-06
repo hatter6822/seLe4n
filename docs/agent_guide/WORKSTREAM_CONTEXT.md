@@ -544,6 +544,20 @@ path records a bounded number of physical writes per unit of work, never one
 per object reachable beneath it; a new table install reads the table's
 record (`table.installed`), never only whether the root holds it.
 
+SX53.3 part 2 (`v0.37.115`) gives the revoke, the zombie delete and
+`TCB_SetSpace`'s old-root delete seL4's preemption points: one loop
+(`deleteLoopK`) whose exits are continuations, stopping after 100 units or
+when the ledger is short, the arm answering the internal code `preempted` and
+the seam `.restarts` (D91, D92, D94); its restarts end (`DeleteProgress`, D98),
+its stuck exit answers `illegalState` and is unreachable on invariant states
+(D96), and a Tier 1 check confines the internal codes to the loop's exits
+(`InternalCodeConfinement`, D95). **Standing constraints for new code:** a new
+delete path runs `deleteLoopK`, never a loop of its own; an arm produces
+`preempted` or `deleteStuck` only through a delete run's exits, and no code
+outside the delete runs builds a `KernelError` from a number without a theorem
+the confinement check reads; a new syscall arm that runs a delete run is
+marked by `invocationPreemptible`.
+
 ### WS-PK The reachable pack across a trace — PLANNED (registered v0.37.36 by WS-SX SX8, owner decision D29; opens right after WS-SX closes, before any other workstream)
 
 `ipcReachable` (the IPC bundle, `objects.invExt`, the donation-chain facts,
@@ -1807,7 +1821,7 @@ survives and no orphaned table stays in its root, as theorems, and a delete
 whose CNode exists runs through `ofChecked`.  New code that consumes a payoff
 carries `teardownWellFormed`; carrying it across every transition is a
 registered debt row.  Since `v0.36.111` the revocation is seL4's `cteRevoke`
-loop of those finalising deletes (`revokeFirstChildLoop`), so each destroyed
+loop of those finalising deletes (now `deleteLoopK`'s revoke phase), so each destroyed
 capability's page goes with its own delete and there is no batch teardown; the
 general revocation (`cspaceRevokeCdt` and its variants) is deleted.  A new
 property of the revoke is proven for one finalising delete and lifted through
@@ -3525,7 +3539,7 @@ code may assume:
   (1) **It dispatches seL4's `cteRevoke`, and that is its whole security
   content.**  Since `v0.36.111` (WS-ZA ZA5.3 part 8) the arm runs
   `cspaceRevokeCdtFinalising`: the source's first derivation child is deleted
-  and finalised until it has none (`revokeFirstChildLoop`), across every CNode
+  and finalised until it has none (`deleteLoopK`'s revoke phase), across every CNode
   the tree reaches, so a derived capability copied into another CSpace does not
   survive it, and on a state the capability bundle holds in the source ends
   childless (`cspaceRevokeCdtFinalising_ok_childless`).  The local
@@ -3558,7 +3572,7 @@ code may assume:
 
   (4) **The loop's induction is predicate-free and lives beside its
   definition.**  A run of the loop is a chain of finalising deletes
-  (`revokeFirstChildLoop_chain`, `FinalisingDeleteChain`), so the capability
+  (`deleteLoop_slotsShrink`, `FinalisingDeleteChain`), so the capability
   bundle's argument, the IPC bundle's and the teardown's are one answer: a new
   property of the revoke is proven for one finalising delete and lifted through
   `cspaceRevokeCdtFinalising_closed`.

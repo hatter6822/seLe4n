@@ -17918,6 +17918,191 @@ fn carved_cnode_retire(which: &str) -> Option<bool> {
     Some(true)
 }
 
+/// **WS-SX SX53.3 part 2: deletes of more than 100 units, completed across
+/// restarts** (seL4's `preemptionPoint` in `cteRevoke` and `finaliseSlot`).
+/// A radix-8 CNode carved into the frame slot and a one-page untyped into the
+/// move slot, and [`PREEMPTED_DELETE_ENDPOINTS`] endpoints carved from the
+/// untyped into the CNode, [`PREEMPTED_DELETE_WINDOW`] to a window.  The
+/// revoke of the untyped's capability deletes every endpoint's capability,
+/// and once they are carved again the delete of the CNode's only capability
+/// empties it slot by slot (the zombie loop); each finalises one endpoint per
+/// unit, so each stops twice at 100 units and finishes on its third call.
+/// The untyped's capability is deleted last, so the boot untyped is childless
+/// again and the steady-state run carves where the first did.
+#[cfg(feature = "hw_target")]
+const WIDE_CNODE_TYPE: u64 = 3 + (8 << 8);
+/// The endpoints each preempted delete finalises.
+#[cfg(feature = "hw_target")]
+const PREEMPTED_DELETE_ENDPOINTS: u64 = 220;
+/// The endpoints one carve window of [`PREEMPTED_DELETE_CARVES`] makes, within
+/// the fan-out limit.
+#[cfg(feature = "hw_target")]
+const PREEMPTED_DELETE_WINDOW: u64 = 22;
+
+/// The CNode and the untyped the preempted deletes run over.
+#[cfg(feature = "hw_target")]
+const PREEMPTED_DELETE_SETUP: [RoundTrip; 2] = [
+    retype(
+        "preempted-delete-wide-cnode",
+        UNTYPED_CAP,
+        [WIDE_CNODE_TYPE, CNODE_CAP, FRAME_SLOT],
+        ROOT_IPC_BUFFER,
+    ),
+    retype(
+        "preempted-delete-untyped",
+        UNTYPED_CAP,
+        [UNTYPED_TYPE, CNODE_CAP, MOVE_SLOT],
+        ROOT_IPC_BUFFER,
+    ),
+];
+
+/// Window `i` of the endpoints, carved from the untyped into the CNode.
+#[cfg(feature = "hw_target")]
+const fn preempted_delete_carve(i: u64) -> RoundTrip {
+    retype_window(
+        "preempted-delete-endpoints",
+        MOVE_CAP,
+        [ENDPOINT_TYPE, FRAME_CAP, i * PREEMPTED_DELETE_WINDOW],
+        PREEMPTED_DELETE_WINDOW,
+        ROOT_IPC_BUFFER,
+    )
+}
+
+/// The untyped's capability deleted once the CNode is gone.
+#[cfg(feature = "hw_target")]
+const PREEMPTED_DELETE_TEARDOWN: RoundTrip = invocation(
+    "preempted-delete-untyped-delete",
+    CSPACE_DELETE,
+    CNODE_CAP,
+    [MOVE_SLOT, 0, 0, 0],
+);
+
+/// The revoke of the untyped's capability, one step per call: the two
+/// that stop at a preemption point, then the one that finishes.
+#[cfg(feature = "hw_target")]
+const PREEMPTED_REVOKE: [RoundTrip; 3] = [
+    invocation("preempted-revoke-restart-0", CSPACE_REVOKE, CNODE_CAP, [MOVE_SLOT, 0, 0, 0]),
+    invocation("preempted-revoke-restart-1", CSPACE_REVOKE, CNODE_CAP, [MOVE_SLOT, 0, 0, 0]),
+    invocation("preempted-revoke", CSPACE_REVOKE, CNODE_CAP, [MOVE_SLOT, 0, 0, 0]),
+];
+
+/// The delete of the CNode's only capability, one step per call.
+#[cfg(feature = "hw_target")]
+const PREEMPTED_CNODE_DELETE: [RoundTrip; 3] = [
+    invocation("preempted-cnode-delete-restart-0", CSPACE_DELETE, CNODE_CAP, [FRAME_SLOT, 0, 0, 0]),
+    invocation("preempted-cnode-delete-restart-1", CSPACE_DELETE, CNODE_CAP, [FRAME_SLOT, 0, 0, 0]),
+    invocation("preempted-cnode-delete", CSPACE_DELETE, CNODE_CAP, [FRAME_SLOT, 0, 0, 0]),
+];
+
+/// The return address a preempted delete's round trip traps from: the
+/// instruction after an `SVC`, so the restart's rewind lands on the `SVC`.
+#[cfg(feature = "hw_target")]
+const RESTART_TRAP_PC: u64 = 0x40_0004;
+
+/// Carve the endpoints into the CNode, unmeasured.
+#[cfg(feature = "hw_target")]
+fn preempted_delete_carves() -> bool {
+    (0..PREEMPTED_DELETE_ENDPOINTS / PREEMPTED_DELETE_WINDOW)
+        .all(|i| unmeasured(&preempted_delete_carve(i), "the endpoints were not carved"))
+}
+
+/// One delete issued as a thread re-issues it until it finishes: every step
+/// but the last must stop at a preemption point (`SvcOutcome::Restarted`) and
+/// hand the caller back the registers it trapped with, its program counter on
+/// the `SVC` ([`crate::svc_dispatch::restart_at_svc`]), and the last must
+/// return the success frame.  Each call is its own measured reading, so the
+/// heap gate holds every one, restarts included, to allocating nothing.
+#[cfg(feature = "hw_target")]
+fn heap_allocations_restarted(steps: &[RoundTrip], which: &str) -> Option<bool> {
+    let core = crate::per_cpu::current_core_id_from_tpidr() as usize;
+    let Some((last, restarts)) = steps.split_last() else {
+        return Some(false);
+    };
+    for step in restarts {
+        let name = step.name;
+        let (outcome, before, after, resumed) = dispatch_round_trip_at(step, RESTART_TRAP_PC);
+        let (Some(before), Some(after)) = (before, after) else {
+            crate::kprintln!(
+                "[smp-test] FAIL: heap-allocations-per-syscall: {name}: the heap counter could not be read"
+            );
+            return Some(false);
+        };
+        if !matches!(outcome, Dispatched::Restarted) {
+            crate::kprintln!(
+                "[smp-test] FAIL: heap-allocations-per-syscall: {name}: did not stop at a preemption point"
+            );
+            return Some(false);
+        }
+        let (_, msg_info) = frame_words(step);
+        let trapped = [step.cptr, msg_info, step.msg[0], step.msg[1], step.msg[2], step.msg[3]];
+        let svc = crate::svc_dispatch::restart_at_svc(RESTART_TRAP_PC);
+        if resumed.regs != trapped || resumed.pc != svc {
+            crate::kprintln!(
+                "[smp-test] FAIL: heap-allocations-per-syscall: {name}: restarted with x0..x5={:#x?} pc={:#x}, expected {trapped:#x?} pc={svc:#x}",
+                resumed.regs,
+                resumed.pc
+            );
+            return Some(false);
+        }
+        if after < before {
+            crate::kprintln!(
+                "[smp-test] FAIL: heap-allocations-per-syscall: {name}: the counter went back ({before} -> {after})"
+            );
+            return Some(false);
+        }
+        crate::kprintln!(
+            "[smp-test] heap-allocations-per-syscall: {name}: core {core}{which}: resumed with its trapped registers"
+        );
+        print_reading(name, core, which, before, after, window_start());
+    }
+    let name = last.name;
+    let (outcome, before, after, _) = dispatch_round_trip_at(last, RESTART_TRAP_PC);
+    let (Some(before), Some(after)) = (before, after) else {
+        crate::kprintln!(
+            "[smp-test] FAIL: heap-allocations-per-syscall: {name}: the heap counter could not be read"
+        );
+        return Some(false);
+    };
+    let Dispatched::Returned(regs) = outcome else {
+        crate::kprintln!(
+            "[smp-test] FAIL: heap-allocations-per-syscall: {name}: did not finish on its last call"
+        );
+        return Some(false);
+    };
+    if after < before {
+        crate::kprintln!(
+            "[smp-test] FAIL: heap-allocations-per-syscall: {name}: the counter went back ({before} -> {after})"
+        );
+        return Some(false);
+    }
+    print_routed(last, core, which, &Dispatched::Returned(regs));
+    crate::kprintln!(
+        "[smp-test] heap-allocations-per-syscall: {name}: core {core}{which}: returned x0={:#x} x1={:#x}",
+        regs[0],
+        regs[1]
+    );
+    print_reading(name, core, which, before, after, window_start());
+    Some(true)
+}
+
+/// The revoke and the zombie delete of [`PREEMPTED_REVOKE`] and
+/// [`PREEMPTED_CNODE_DELETE`], over their setup, the timer masked across the
+/// whole run.
+#[cfg(feature = "hw_target")]
+fn preempted_deletes(which: &str) -> Option<bool> {
+    let saved = crate::interrupts::disable_interrupts();
+    let ok = PREEMPTED_DELETE_SETUP
+        .iter()
+        .all(|step| unmeasured(step, "the preempted deletes' setup failed"))
+        && preempted_delete_carves()
+        && heap_allocations_restarted(&PREEMPTED_REVOKE, which) == Some(true)
+        && preempted_delete_carves()
+        && heap_allocations_restarted(&PREEMPTED_CNODE_DELETE, which) == Some(true)
+        && unmeasured(&PREEMPTED_DELETE_TEARDOWN, "the untyped was not deleted");
+    crate::interrupts::restore_interrupts(saved);
+    Some(ok)
+}
+
 /// **The lifecycle branches no other scenario reaches**: the final deletes,
 /// retires and refusals of untypeds, moved parents, bound threads, threads'
 /// space slots, page tables, mapped frames and used VSpace roots, run as the
@@ -20340,6 +20525,9 @@ enum Dispatched {
     /// The caller resumed with the registers it trapped with
     /// (`SvcOutcome::Resumed`): a non-`Call` invocation's refusal.
     Resumed,
+    /// The caller re-issues its syscall (`SvcOutcome::Restarted`): a delete
+    /// loop stopped at a preemption point (WS-SX SX53.3 part 2).
+    Restarted,
     /// Anything else (printed where it was found).
     Failed,
 }
@@ -20361,7 +20549,7 @@ fn unmeasured(trip: &RoundTrip, why: &str) -> bool {
         Dispatched::Returned(_) => !trip.blocks && !trip.resumes,
         Dispatched::Blocked => trip.blocks,
         Dispatched::Resumed => trip.resumes,
-        Dispatched::Failed => false,
+        Dispatched::Restarted | Dispatched::Failed => false,
     };
     if !ok {
         crate::kprintln!(
@@ -20832,6 +21020,14 @@ fn heap_allocations_per_syscall() -> Option<bool> {
     for first in [true, false] {
         let which = if first { " (first call)" } else { "" };
         if carved_cnode_retire(which) != Some(true) {
+            return Some(false);
+        }
+    }
+    // WS-SX SX53.3 part 2: a revoke and a zombie delete of more than 100
+    // units, each finished across restarts with the caller's registers kept.
+    for first in [true, false] {
+        let which = if first { " (first call)" } else { "" };
+        if preempted_deletes(which) != Some(true) {
             return Some(false);
         }
     }
@@ -25993,6 +26189,7 @@ fn dispatch_round_trip_at(
         }
         Ok(crate::svc_dispatch::SvcOutcome::Blocked) => Dispatched::Blocked,
         Ok(crate::svc_dispatch::SvcOutcome::Resumed) => Dispatched::Resumed,
+        Ok(crate::svc_dispatch::SvcOutcome::Restarted) => Dispatched::Restarted,
         Ok(other) => {
             crate::kprintln!(
                 "[smp-test] FAIL: heap-allocations-per-syscall: {name}: did not return: {other:?}"
@@ -26970,7 +27167,7 @@ fn heap_allocations_yield_to_linked(which: &str) -> Option<bool> {
             );
             return Some(false);
         }
-        Dispatched::Resumed => {
+        Dispatched::Resumed | Dispatched::Restarted => {
             crate::kprintln!(
                 "[smp-test] FAIL: heap-allocations-per-syscall: {name}: the yieldTo was refused"
             );
@@ -27172,6 +27369,12 @@ fn heap_allocations_round_trip_at(
         Dispatched::Resumed => {
             crate::kprintln!(
                 "[smp-test] FAIL: heap-allocations-per-syscall: {name}: resumed with no frame"
+            );
+            return Some(false);
+        }
+        Dispatched::Restarted => {
+            crate::kprintln!(
+                "[smp-test] FAIL: heap-allocations-per-syscall: {name}: restarted where it should finish"
             );
             return Some(false);
         }

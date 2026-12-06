@@ -343,8 +343,3 @@ import SeLe4n.Kernel.MappingRecordPreservation
 -- arm's steps, the dispatchers and the kernel entries keep the mappings
 -- recorded.  The entries' module imports every other stage module.
 import SeLe4n.Kernel.MappingRecordStage.Entry
--- **The delete loop's restarts end** (WS-SX SX53.3 part 2): every stopped run
--- of the delete loop commits a state below the one it was handed, in a
--- well-founded order, over the finalisation's frame
--- (`IPC.Invariant.FinalisedThreadsKept`), which no kernel module imports.
-import SeLe4n.Kernel.Capability.Invariant.Preservation.DeleteProgress

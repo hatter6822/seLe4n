@@ -144,9 +144,10 @@ it holds and leaves every caller waiting on it blocked with no server
 (`finaliseThreadOrphanWaiters`; WS-ZA ZA6.34), answered later by a reply-cap
 holder or ended by its reply's delete; since `v0.36.139` an object that still holds
 capabilities — a populated CNode, a thread with space-slot capabilities — is
-emptied first by seL4's zombie loop (`zombieDeleteAt`, bounded by
-`zombieDeleteAt_run`, its fuel proven to suffice since `v0.36.148`,
-`zombiePasses_end`), so a thread's delete of its own last capability runs end
+emptied first by seL4's zombie loop (since `v0.37.115` one loop with the
+revoke, `deleteLoopK`, with no fuel and a preemption point after 100 units; its
+stuck exit unreachable on invariant states, `deleteLoopK_legal`, and its
+restarts ending, `deleteLoopK_progress`), so a thread's delete of its own last capability runs end
 to end, set-space deletes each old root through the same loop, and an untyped
 with children is spliced out of the derivation tree, its recorder adopting
 them (`retireUnrecord`, kept by `TreeShapeOver.retire`); since `v0.36.141` the
