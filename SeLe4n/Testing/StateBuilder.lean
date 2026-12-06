@@ -432,22 +432,54 @@ def frozenStateOf (objs : List (SeLe4n.ObjId × FrozenKernelObject))
 def fixtureUserVAddr (offset : Nat) : SeLe4n.VAddr :=
   SeLe4n.VAddr.ofNat (SeLe4n.VAddr.userWindowBase + offset)
 
+/-- **The reservation a fixture address space's tables come from**: the
+boot's root-server reservation shape (`Platform.Boot.RootServerReservation`),
+its buffer at `fixtureUserVAddr 0`, so its three tables lie on the walk to the
+user window's first 2 MiB.  Each table page and table id is drawn from the
+root's own table page, so two fixture roots never share a table: the table ids
+`0xF_0000 + 4n + l` and the pages `0x4000_0000 + 0x4000 n + 0x1000 l`, for `n`
+the root's page number and `l` from 1 to 3.  Its frame and slot fields are
+unused: a fixture installs the tables alone. -/
+def fixtureTableReservation (tableBase : SeLe4n.PAddr) : SeLe4n.Platform.RootServerReservation :=
+  { thread := SeLe4n.ThreadId.ofNat 0
+    base := SeLe4n.PAddr.ofNat (0x4000_0000 + 0x4000 * (tableBase.toNat / SeLe4n.pageBytes))
+    bufferVAddr := fixtureUserVAddr 0
+    firstObjId := SeLe4n.ObjId.ofNat (0xF_0000 + 4 * (tableBase.toNat / SeLe4n.pageBytes))
+    frameSlot := SeLe4n.Slot.ofNat 0
+    ramExtensions := [] }
+
 /-- **WS-BP BP7.1 (`v0.36.13`)**: a fixture address space a frame can be mapped
 into directly — a table page, and table slots at all three levels for the first
 2 MiB of the user window (WS-BP BP7.2: every level's index is the one the walk
 to `VAddr.userWindowBase` takes), so `VSpaceRoot.translationReady` holds at
 every `fixtureUserVAddr offset` with `offset < 0x200000`.  Since `v0.36.13` a
 root with no table page maps nothing, so a fixture that means to exercise a map
-rather than the walk starts from this.  The slots name table ids the fixture
-does not install: the walk's *presence* is what the map arm reads, and a
-scenario about the tables themselves builds them through `.pageTableMap`
-instead (`tests/VSpaceCapabilityBindingSuite.lean` §5k). -/
+rather than the walk starts from this.  WS-SX SX53.3 part 3.2: its slots are
+the boot's (`Platform.Boot.rootServerTableSlot`) and name the tables
+`withMappableRoot` installs beside it, each recorded at its slot
+(`Platform.Boot.rootServerTable`), as the boot's root-server stage installs
+them; a fixture stores the root through `withMappableRoot`, never alone. -/
 def fixtureMappableRoot (asid : SeLe4n.ASID)
     (tableBase : SeLe4n.PAddr := SeLe4n.PAddr.ofNat 0x7F000) : VSpaceRoot :=
   { asid := asid, mappings := {}, tableBase := some tableBase,
-    tables := [1, 2, 3].map fun l =>
-      { level := l, index := PageTableSlot.indexOf l (fixtureUserVAddr 0),
-        table := SeLe4n.ObjId.ofNat (0xF_0000 + l) } }
+    tables := [1, 2, 3].map (SeLe4n.Platform.Boot.rootServerTableSlot (fixtureTableReservation tableBase)) }
+
+/-- **A fixture address space with its tables**: `fixtureMappableRoot` at
+`rootId`, and the level-1 to level-3 tables its slots name, each built by the
+boot's builder (`Platform.Boot.rootServerTable`) and recorded at its slot. -/
+def fixtureMappableRootObjects (rootId : SeLe4n.ObjId) (asid : SeLe4n.ASID)
+    (tableBase : SeLe4n.PAddr := SeLe4n.PAddr.ofNat 0x7F000) :
+    List (SeLe4n.ObjId × KernelObject) :=
+  let r := fixtureTableReservation tableBase
+  (rootId, .vspaceRoot (fixtureMappableRoot asid tableBase)) ::
+    [1, 2, 3].map fun l => (r.objId l, .pageTable (SeLe4n.Platform.Boot.rootServerTable r rootId l))
+
+/-- **A fixture address space stored with its tables installed**
+(`fixtureMappableRootObjects`). -/
+def BootstrapBuilder.withMappableRoot (builder : BootstrapBuilder) (rootId : SeLe4n.ObjId)
+    (asid : SeLe4n.ASID) (tableBase : SeLe4n.PAddr := SeLe4n.PAddr.ofNat 0x7F000) :
+    BootstrapBuilder :=
+  (fixtureMappableRootObjects rootId asid tableBase).foldl (fun b o => b.withObject o.1 o.2) builder
 
 /-- Install `tid` as the thread current on `core`.  The dispatcher refuses a
 caller that is not current on the executing core
