@@ -24,7 +24,7 @@ the yield dispatches a `RefusalCarrying` form proven equal to
 `RefusalCarrying.ofKernel` of the specification: their refusals carry exactly
 the state they were handed, so the caller reads that state off the refusal.
 `RefusalCarryingEndpoint` does the same for the endpoint syscalls, and
-`RefusalCarryingEntry` routes the entry to them (`syscallEntryCheckedR_eq`).
+`RefusalCarryingEntry` routes the entry to them (`syscallEntryCheckedR_agrees`).
 
 A path refuses in the state it was handed without keeping it only when it
 checks everything before its first write.  The notification signal does, on
@@ -52,6 +52,86 @@ def RefusalCarrying.ofKernelReporting (report : SystemState → SystemState) (k 
 
 @[simp] theorem RefusalCarrying.ofKernelReporting_id (k : Kernel α) :
     RefusalCarrying.ofKernelReporting id k = RefusalCarrying.ofKernel k := rfl
+
+/-- WS-SX SX53.3 part 2 (D94): **a refusal-carrying result agrees with its
+`Kernel` specification**: it is the specification's result with each refusal
+reporting `rep`, or it is an internal code (`KernelError.isInternal`) carrying
+the state the specification commits.  A delete arm stopped at a preemption point
+answers `preempted` where the specification answers its committed state, so the
+arm tells the seam its stop bit and the specification keeps no flag. -/
+def RefusalCarrying.Agrees (rep : SystemState)
+    (r : Except (KernelError × SystemState) (Unit × SystemState))
+    (k : Except KernelError (Unit × SystemState)) : Prop :=
+  r = (match k with
+       | .error e => .error (e, rep)
+       | .ok v => .ok v) ∨
+    ∃ c s, c.isInternal = true ∧ r = .error (c, s) ∧ k = .ok ((), s)
+
+/-- An equality with the reporting form is an agreement. -/
+theorem RefusalCarrying.agrees_of_eq_reporting {report : SystemState → SystemState}
+    {r : RefusalCarrying Unit} {k : Kernel Unit} {st : SystemState}
+    (h : r st = RefusalCarrying.ofKernelReporting report k st) :
+    RefusalCarrying.Agrees (report st) (r st) (k st) := by
+  left; rw [h]; unfold RefusalCarrying.ofKernelReporting; cases k st <;> rfl
+
+/-- An equality with `ofKernel` is an agreement reporting the state handed. -/
+theorem RefusalCarrying.agrees_of_eq {r : RefusalCarrying Unit} {k : Kernel Unit}
+    {st : SystemState} (h : r st = RefusalCarrying.ofKernel k st) :
+    RefusalCarrying.Agrees st (r st) (k st) := by
+  left; rw [h]; unfold RefusalCarrying.ofKernel; cases k st <;> rfl
+
+/-- A refusal that is not internal agrees only as the specification's refusal. -/
+theorem RefusalCarrying.Agrees.error_of_not_internal {rep : SystemState}
+    {r : Except (KernelError × SystemState) (Unit × SystemState)}
+    {k : Except KernelError (Unit × SystemState)} (h : RefusalCarrying.Agrees rep r k)
+    {e : KernelError} {s : SystemState} (hr : r = .error (e, s)) (he : e.isInternal = false) :
+    k = .error e ∧ s = rep := by
+  rcases h with h | ⟨c, s', hc, h, -⟩
+  · rw [hr] at h
+    cases k with
+    | error e' => cases h; exact ⟨rfl, rfl⟩
+    | ok v => cases h
+  · rw [hr] at h; cases h; rw [hc] at he; cases he
+
+/-- A committed result agrees only with the specification's commit. -/
+theorem RefusalCarrying.Agrees.ok_of_ok {rep : SystemState}
+    {r : Except (KernelError × SystemState) (Unit × SystemState)}
+    {k : Except KernelError (Unit × SystemState)} (h : RefusalCarrying.Agrees rep r k)
+    {s : SystemState} (hr : r = .ok ((), s)) : k = .ok ((), s) := by
+  rcases h with h | ⟨c, s', -, h, -⟩
+  · rw [hr] at h
+    cases k with
+    | error e' => cases h
+    | ok v => cases h; rfl
+  · rw [hr] at h; cases h
+
+/-- WS-SX SX53.3 part 2: **`ofChecked` whose admitted write may answer an
+internal code**: the checks read before any write; when they pass, `run`, whose
+result is the committed state or an internal code with the committed state (a
+delete arm's preemption point); otherwise `ofKernel k`. -/
+@[inline] def RefusalCarrying.ofCheckedRun (admitted : Bool)
+    (run : SystemState → Except (KernelError × SystemState) (Unit × SystemState))
+    (k : Kernel Unit) : RefusalCarrying Unit :=
+  fun st =>
+    if admitted then run st
+    else
+      match k st with
+      | .error e => .error (e, st)
+      | .ok r => .ok r
+
+/-- `ofCheckedRun` agrees with `k` when an admitted `run` does. -/
+theorem RefusalCarrying.ofCheckedRun_agrees (admitted : Bool)
+    (run : SystemState → Except (KernelError × SystemState) (Unit × SystemState))
+    (k : Kernel Unit) (st : SystemState)
+    (h : admitted = true → RefusalCarrying.Agrees st (run st) (k st)) :
+    RefusalCarrying.Agrees st (RefusalCarrying.ofCheckedRun admitted run k st) (k st) := by
+  unfold RefusalCarrying.ofCheckedRun
+  cases admitted with
+  | true => exact h rfl
+  | false =>
+    left
+    simp only [Bool.false_eq_true, ↓reduceIte]
+    try (cases k st <;> rfl)
 
 /-- At a state `report` leaves as it is, the reporting form is `ofKernel`. -/
 theorem RefusalCarrying.ofKernelReporting_of_fixed {report : SystemState → SystemState}
@@ -998,6 +1078,97 @@ theorem dispatchOperandCheckedR_eq (ctx : LabelingContext)
   funext st
   exact dispatchOperandCheckedR_eq_at ctx decoded tid executingCore arm hNotYield st
     (hArm st) hNR
+
+/-- **Two arms behind one operand check**: the dispatch answers alike for both,
+or it reaches the arm, on the capability the operand resolves to, for both. -/
+theorem dispatchOperandCheckedR_arm_cases (capAddr : SeLe4n.CPtr) (tid : SeLe4n.ThreadId)
+    (executingCore : Concurrency.CoreId) (xc : Nat)
+    (arm arm' : Option Capability → RefusalCarrying Unit) (st : SystemState) :
+    dispatchOperandCheckedR capAddr tid executingCore xc arm st =
+        dispatchOperandCheckedR capAddr tid executingCore xc arm' st ∨
+      ∃ tcb ref, st.getObject? tid.toObjId = some (.tcb tcb) ∧ lookupSlot tcb capAddr st = .ok ref ∧
+        dispatchOperandCheckedR capAddr tid executingCore xc arm st =
+          arm (SystemState.lookupSlotCap st ref) st ∧
+        dispatchOperandCheckedR capAddr tid executingCore xc arm' st =
+          arm' (SystemState.lookupSlotCap st ref) st := by
+  simp only [dispatchOperandCheckedR, lookupSlotK_eq]
+  split
+  · exact .inl rfl
+  split
+  · next tcb hT =>
+    cases hR : lookupSlot tcb capAddr st with
+    | error f => exact .inl rfl
+    | ok ref =>
+      dsimp only
+      split
+      · exact .inl rfl
+      split
+      · exact .inl rfl
+      · exact .inr ⟨tcb, ref, hT, hR, rfl, rfl⟩
+  · exact .inl rfl
+  · exact .inl rfl
+
+/-- WS-SX SX53.3 part 2 (D94): **the operand check keeps an arm's agreement**:
+`dispatchOperandCheckedR_eq_at` for an arm that agrees with the specification's
+arm, so may answer an internal code with the state the specification commits;
+the dispatch then agrees with `dispatchSyscallChecked`. -/
+theorem dispatchOperandCheckedR_agrees_at (ctx : LabelingContext)
+    (decoded : SyscallDecodeResult) (tid : SeLe4n.ThreadId)
+    (executingCore : Concurrency.CoreId)
+    (arm : Option Capability → RefusalCarrying Unit)
+    (hNotYield : decoded.syscallId ≠ .yield)
+    (st : SystemState)
+    (hArm : ∀ (tcb : TCB) (ref : CSpaceAddr),
+      st.getObject? tid.toObjId = some (.tcb tcb) →
+      lookupSlot tcb decoded.capAddr st = .ok ref →
+      RefusalCarrying.Agrees st (arm (SystemState.lookupSlotCap st ref) st)
+        (dispatchCheckedArmThenTaint ctx decoded tid executingCore
+          { callerId := tid, cspaceRootCap := tcb.spaceCells[0], capAddr := decoded.capAddr, requiredRight := syscallRequiredRight decoded.syscallId } none
+          (syscallTaintPlan st tid decoded) st.declassificationAuditEpoch
+          st.declassificationAudit.length st.declassificationTaint st))
+    (hNR : decoded.syscallId ≠ .replyRecv) :
+    RefusalCarrying.Agrees st
+      (dispatchOperandCheckedR decoded.capAddr tid executingCore
+        (syscallExtraCapCount decoded.syscallId decoded.msgInfo.extraCaps) arm st)
+      (dispatchSyscallChecked ctx decoded tid executingCore st) := by
+  by_cases hAll : ∀ (tcb : TCB) (ref : CSpaceAddr),
+      st.getObject? tid.toObjId = some (.tcb tcb) →
+      lookupSlot tcb decoded.capAddr st = .ok ref →
+      arm (SystemState.lookupSlotCap st ref) st =
+        RefusalCarrying.ofKernel (dispatchCheckedArmThenTaint ctx decoded tid executingCore
+          { callerId := tid, cspaceRootCap := tcb.spaceCells[0], capAddr := decoded.capAddr, requiredRight := syscallRequiredRight decoded.syscallId } none
+          (syscallTaintPlan st tid decoded) st.declassificationAuditEpoch
+          st.declassificationAudit.length st.declassificationTaint) st
+  · exact RefusalCarrying.agrees_of_eq
+      (dispatchOperandCheckedR_eq_at ctx decoded tid executingCore arm hNotYield st hAll hNR)
+  · simp only [Classical.not_forall] at hAll
+    obtain ⟨tcb, ref, hT, hR, hNe⟩ := hAll
+    rcases hArm tcb ref hT hR with hL | ⟨c, s, hc, hArmR, hSpec⟩
+    · exact absurd (by rw [hL]; unfold RefusalCarrying.ofKernel; split <;> simp_all) hNe
+    -- the constant arm answering the committed state is the specification's arm here
+    have hConst := dispatchOperandCheckedR_eq_at ctx decoded tid executingCore
+      (fun _ _ => .ok ((), s)) hNotYield st (by
+        intro tcb' ref' hT' hR'
+        rw [hT] at hT'
+        cases hT'
+        rw [hR] at hR'
+        cases hR'
+        simp only [RefusalCarrying.ofKernel, hSpec]) hNR
+    rcases dispatchOperandCheckedR_arm_cases decoded.capAddr tid executingCore
+        (syscallExtraCapCount decoded.syscallId decoded.msgInfo.extraCaps) arm
+        (fun _ _ => .ok ((), s)) st with hEq | ⟨tcb', ref', hT', hR', h1, h2⟩
+    · exact RefusalCarrying.agrees_of_eq (hEq.trans hConst)
+    · rw [hT] at hT'
+      cases hT'
+      rw [hR] at hR'
+      cases hR'
+      right
+      refine ⟨c, s, hc, h1.trans hArmR, ?_⟩
+      have h3 := h2.symm.trans hConst
+      unfold RefusalCarrying.ofKernel at h3
+      split at h3
+      · cases h3
+      · next v hv => cases h3; exact hv
 
 /-- The operand a dispatch resolves is the one the taint plan reads. -/
 theorem syscallOperandCap?_of_resolved (st : SystemState) (tid : SeLe4n.ThreadId)

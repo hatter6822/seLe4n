@@ -1560,6 +1560,15 @@ pub extern "C" fn handle_synchronous_exception(frame: &mut TrapFrame) {
                 // the trapped `x0`-`x5` (`handleInvocation` replies only
                 // `if (isCall)`).
                 Ok(crate::svc_dispatch::SvcOutcome::Resumed) => {}
+                // WS-SX SX53.3 part 2: a delete loop stopped at a preemption
+                // point; the caller re-issues the syscall with the registers
+                // it trapped with, so the `eret` lands on the `SVC` itself.
+                // Reached only when the dispatch installed no context (a
+                // restore carries the model's rewound program counter and
+                // returns above, so the rewind is never applied twice).
+                Ok(crate::svc_dispatch::SvcOutcome::Restarted) => {
+                    frame.set_elr_el1(crate::svc_dispatch::restart_at_svc(frame.elr_el1));
+                }
                 // PR #887 review round 5: the caller took a fault at the
                 // seam (a failed capability lookup delivered to its handler,
                 // or the fail-closed suspend).  No frame exists, and the

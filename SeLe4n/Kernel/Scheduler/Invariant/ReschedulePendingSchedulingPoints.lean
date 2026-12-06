@@ -358,6 +358,25 @@ theorem stageCallerReturnFor_stepCovers (e : CoreId) (caller? : Option SeLe4n.Th
           (banksKeptOffCore_of_eq
             (by simp [Architecture.writeReturnFrameToTcb, SystemState.updateTcb_machine])),
           hWInv tid f⟩
+  | restarts =>
+    cases caller? with
+    | none => simp only [Architecture.stageCallerReturnFor]; exact ⟨stepCovers_refl e post, hInv⟩
+    | some tid =>
+      simp only [Architecture.stageCallerReturnFor]
+      split
+      · unfold Architecture.rewindCurrentCallerToSvc
+        simp only [MachineState.modifyRegsOnCore_eq]
+        exact ⟨stepCovers_of_scheduler_eq (keyInputsEq_updateTcb hInv fun _ => rfl)
+          (by simp [SystemState.updateTcb_scheduler])
+          (by simp [SystemState.updateTcb_machine])
+          (banksKeptOffCore_of_setRegsOnCore (by simp only [SystemState.updateTcb_machine]; rfl)),
+          SystemState.updateTcb_preserves_objects_invExt _ _ _ hInv⟩
+      · unfold Architecture.rewindCallerToSvc
+        exact ⟨stepCovers_of_scheduler_eq (keyInputsEq_updateTcb hInv fun _ => rfl)
+          (by simp [SystemState.updateTcb_scheduler])
+          (by simp [SystemState.updateTcb_machine])
+          (banksKeptOffCore_of_eq (by simp [SystemState.updateTcb_machine])),
+          SystemState.updateTcb_preserves_objects_invExt _ _ _ hInv⟩
 
 /-- A queue removal keeps every TCB a TCB. -/
 theorem tcbsKept_removeRunnableOnCore (st : SystemState) (tid : SeLe4n.ThreadId) (c : CoreId) :

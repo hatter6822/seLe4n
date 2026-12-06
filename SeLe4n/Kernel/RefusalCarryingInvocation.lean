@@ -21,8 +21,8 @@ arguments from the caller's register file (`msgRegOfFile`) instead of a decode
 record's message-register array.  `dispatchInvocationBy` is
 `dispatchWithCapChecked` reading the register file
 (`dispatchWithCapChecked_eq_invocationBy`), and `dispatchInvocationCheckedR`
-runs it behind the shared operand check (`dispatchOperandCheckedR`), equal to
-`dispatchSyscallChecked` (`dispatchInvocationCheckedR_eq`).
+runs it behind the shared operand check (`dispatchOperandCheckedR`), agreeing
+with `dispatchSyscallChecked` (`dispatchInvocationCheckedR_agrees`).
 
 Every routed invocation is inert and records no declassification, so its taint
 step leaves the state as the arm left it (`applySyscallTaintAfter_inert`), and
@@ -595,7 +595,7 @@ write has been split into its checks and its in-slot write
 (`RefusalCarrying.ofChecked`) reading the checks first and handing the state to
 the write alone.  An arm whose checks refuse, and every arm not yet split, is
 `ofKernel` of `dispatchInvocationBy`, whose refusal precedes any write
-(`dispatchInvocationByR_eq`).  Where that arm of `dispatchInvocationBy` hands
+(`dispatchInvocationByR_agrees`).  Where that arm of `dispatchInvocationBy` hands
 an operation's refusal on as a refusal of another type, the refused path runs
 the operation itself (`RefusalCarrying.ofCheckedThen`), so the operation's
 refusal is read where it is, never rebuilt. -/
@@ -745,10 +745,10 @@ refusal is read where it is, never rebuilt. -/
         | .error e => .error (e, st)
         | .ok vtid =>
           resolveSetSpaceK st tid xc args (fun e => .error (e, st)) (fun cnC cnS vrC vrS fhC fhS =>
-            RefusalCarrying.ofChecked
+            RefusalCarrying.ofCheckedRun
               (copyThreadSpacesAdmitted st vtid { cnode := cnC, slot := cnS } { cnode := vrC, slot := vrS }
                 args.cspaceRootData { cnode := fhC, slot := fhS })
-              (fun st => copyThreadSpacesZombiePerform executingCore st vtid cnC cnS vrC vrS
+              (fun st => copyThreadSpacesZombieRunR executingCore st vtid cnC cnS vrC vrS
                 args.cspaceRootData fhC fhS)
               (dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap) st)
     | _ => .error (.invalidCapability 0, st)
@@ -956,8 +956,8 @@ refusal is read where it is, never rebuilt. -/
   | .irqHandlerClear =>
     match cap.target with
     | .irqHandler line =>
-        RefusalCarrying.ofChecked (cnodeInvoked (irqNodeAddr line).cnode st)
-          (fun st => zombieDeleteRun executingCore (irqNodeAddr line).cnode (irqNodeAddr line).slot st)
+        RefusalCarrying.ofCheckedRun (cnodeInvoked (irqNodeAddr line).cnode st)
+          (fun st => zombieDeleteRunR executingCore (irqNodeAddr line).cnode (irqNodeAddr line).slot st)
           (dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap) st
     | _ => .error (.invalidCapability 0, st)
   | .tcbBindNotification =>
@@ -1032,8 +1032,8 @@ refusal is read where it is, never rebuilt. -/
       | .error e => .error (e, st)
       | .ok args =>
         let addr : CSpaceAddr := { cnode := cnodeId, slot := args.targetSlot }
-        RefusalCarrying.ofChecked (cnodeInvoked addr.cnode st)
-          (fun st => zombieDeleteRun executingCore cnodeId args.targetSlot st)
+        RefusalCarrying.ofCheckedRun (cnodeInvoked addr.cnode st)
+          (fun st => zombieDeleteRunR executingCore cnodeId args.targetSlot st)
           (dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap) st
     | _ => .error (.invalidCapability 0, st)
   | .cspaceRevoke =>
@@ -1043,8 +1043,8 @@ refusal is read where it is, never rebuilt. -/
       | .error e => .error (e, st)
       | .ok args =>
         let addr : CSpaceAddr := { cnode := cnodeId, slot := args.targetSlot }
-        RefusalCarrying.ofChecked (cspaceRevokeAdmitted addr st)
-          (fun st => cspaceRevokePerformAt executingCore cnodeId args.targetSlot st)
+        RefusalCarrying.ofCheckedRun (cspaceRevokeAdmitted addr st)
+          (fun st => cspaceRevokeRunR executingCore cnodeId args.targetSlot st)
           (dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap) st
     | _ => .error (.invalidCapability 0, st)
   | .mintReplyCap =>
@@ -1252,10 +1252,52 @@ refusal is read where it is, never rebuilt. -/
     | .error e => .error (e, st)
     | .ok r => .ok r
 
-theorem dispatchInvocationByR_eq (ctx : LabelingContext) (sid : SyscallId)
+/-- WS-SX SX53.3 part 2: **the invocations whose arm runs the delete loop**,
+and so may answer an internal code at a preemption point (D94): the delete, the
+revoke, the IRQ handler clear and the space change. -/
+def invocationPreemptible : SyscallId → Bool
+  | .cspaceDelete | .cspaceRevoke | .irqHandlerClear | .tcbSetSpace => true
+  | _ => false
+
+/-- A delete run's three ends agree with a specification that commits the
+state the run leaves. -/
+theorem RefusalCarrying.agrees_deleteRun {rep s : SystemState}
+    {k : Except KernelError (Unit × SystemState)} (stops illegal : Bool)
+    (h : k = .ok ((), s)) :
+    RefusalCarrying.Agrees rep
+      (if stops then deleteRunPreempted s else if illegal then deleteRunStuck s
+       else deleteRunDone s) k := by
+  subst h
+  cases stops
+  · cases illegal
+    · left; rfl
+    · exact .inr ⟨.deleteStuck, s, rfl, rfl, rfl⟩
+  · exact .inr ⟨.preempted, s, rfl, rfl, rfl⟩
+
+/-- The space change's arm agrees with its specification's admitted writes. -/
+theorem copyThreadSpacesZombieRunR_agrees (rep : SystemState) (ec : Concurrency.CoreId)
+    (st : SystemState) (vtid : SeLe4n.ValidThreadId) (cnCNode : SeLe4n.ObjId)
+    (cnSlot : SeLe4n.Slot) (vrCNode : SeLe4n.ObjId) (vrSlot : SeLe4n.Slot) (cnData : UInt64)
+    (fhCNode : SeLe4n.ObjId) (fhSlot : SeLe4n.Slot) :
+    RefusalCarrying.Agrees rep
+      (copyThreadSpacesZombieRunR ec st vtid cnCNode cnSlot vrCNode vrSlot cnData fhCNode fhSlot)
+      (.ok ((), copyThreadSpacesZombiePerform ec st vtid cnCNode cnSlot vrCNode vrSlot cnData
+        fhCNode fhSlot)) := by
+  unfold copyThreadSpacesZombieRunR copyThreadSpacesZombiePerform
+  split
+  · left; rfl
+  · unfold copyThreadSpacesAfterZombie
+    rw [zombieDeleteRunK_eq, zombieDeleteRunK_eq]
+    split
+    · exact .inr ⟨.preempted, _, rfl, rfl, rfl⟩
+    split
+    · exact .inr ⟨.deleteStuck, _, rfl, rfl, rfl⟩
+    · left; rfl
+
+theorem dispatchInvocationByR_eq_of_ordinary (ctx : LabelingContext) (sid : SyscallId)
     (capAddr : SeLe4n.CPtr) (xc : Nat) (layout : SyscallRegisterLayout) (regs : RegisterFile)
     (tid : SeLe4n.ThreadId) (executingCore : Concurrency.CoreId) (cap : Capability)
-    (st : SystemState) :
+    (st : SystemState) (hO : invocationPreemptible sid = false) :
     dispatchInvocationByR ctx sid capAddr xc layout regs tid executingCore cap st =
       RefusalCarrying.ofKernel
         (dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap) st := by
@@ -1450,27 +1492,7 @@ theorem dispatchInvocationByR_eq (ctx : LabelingContext) (sid : SyscallId)
           Lifecycle.Suspend.restartThreadOnCore_of_resumeAdmitted (executingCore := executingCore) hA,
           hS]
     all_goals rfl
-  case tcbSetSpace =>
-    cases target
-    case object objId =>
-      dsimp only
-      cases hD : decodeSetSpaceArgsBy (msgRegOfFile layout regs) with
-      | error e => simp [RefusalCarrying.ofKernel, dispatchInvocationBy, hD]
-      | ok args =>
-        cases hT : validateThreadIdArg (ThreadId.ofNat objId.toNat) with
-        | error e => simp [RefusalCarrying.ofKernel, dispatchInvocationBy, hD, hT]
-        | ok vT =>
-          dsimp only
-          rw [resolveSetSpaceK_eq]
-          cases hR : resolveSetSpace tid xc args st with
-          | error e => simp [RefusalCarrying.ofKernel, dispatchInvocationBy, hD, hT, hR]
-          | ok ids =>
-            obtain ⟨cnSrc, vrSrc, fhSrc⟩ := ids
-            try dsimp only
-            apply RefusalCarrying.ofChecked_eq
-            intro hA
-            simp only [dispatchInvocationBy, hD, hT, hR, copyThreadSpacesZombie_of_admitted hA]
-    all_goals rfl
+  case tcbSetSpace => simp [invocationPreemptible] at hO
   case schedContextBind =>
     cases target
     case object objId =>
@@ -1776,18 +1798,7 @@ theorem dispatchInvocationByR_eq (ctx : LabelingContext) (sid : SyscallId)
             irqHandlerSetNotification_of_admitted hLk hA]
           all_goals rfl
     all_goals rfl
-  case irqHandlerClear =>
-    cases target
-    case irqHandler line =>
-      dsimp only
-      apply RefusalCarrying.ofChecked_eq
-      intro hA
-      have hF : cspaceDeleteFinalisingAdmitted (irqNodeAddr line) st = true :=
-        cspaceDeleteFinalisingAdmitted_of_cnodeInvoked hA
-      have hA' : cnodeInvoked (irqNodeId line) st = true := hA
-      simp only [dispatchInvocationBy, irqHandlerClear, hA', Bool.not_true, Bool.false_eq_true,
-        ↓reduceIte, cspaceDeleteSlotZombie_of_admitted hF]
-    all_goals rfl
+  case irqHandlerClear => simp [invocationPreemptible] at hO
   case tcbBindNotification =>
     cases target
     case object objId =>
@@ -1882,32 +1893,8 @@ theorem dispatchInvocationByR_eq (ctx : LabelingContext) (sid : SyscallId)
             cnodeInvoked_of_resolveCNodeOpSlots_ok hR, hR, Bool.not_true, Bool.false_eq_true,
             cspaceMove_of_admitted hA.2]
     all_goals rfl
-  case cspaceDelete =>
-    cases target
-    case object cnodeId =>
-      dsimp only
-      cases hD : decodeCSpaceDeleteArgsBy (msgRegOfFile layout regs) with
-      | error e => simp [RefusalCarrying.ofKernel, dispatchInvocationBy, hD]
-      | ok args =>
-        apply RefusalCarrying.ofChecked_eq
-        intro hA
-        have hF : cspaceDeleteFinalisingAdmitted { cnode := cnodeId, slot := args.targetSlot } st =
-            true := cspaceDeleteFinalisingAdmitted_of_cnodeInvoked hA
-        simp only [dispatchInvocationBy, hD, hA, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
-          cspaceDeleteSlotZombie_of_admitted hF]
-    all_goals rfl
-  case cspaceRevoke =>
-    cases target
-    case object cnodeId =>
-      dsimp only
-      cases hD : decodeCSpaceDeleteArgsBy (msgRegOfFile layout regs) with
-      | error e => simp [RefusalCarrying.ofKernel, dispatchInvocationBy, hD]
-      | ok args =>
-        apply RefusalCarrying.ofChecked_eq
-        intro hA
-        simp only [dispatchInvocationBy, hD, cnodeInvoked_of_lookupSlotCap hA, Bool.not_true,
-          Bool.false_eq_true, ↓reduceIte, cspaceRevokeCdtFinalising_of_admitted hA]
-    all_goals rfl
+  case cspaceDelete => simp [invocationPreemptible] at hO
+  case cspaceRevoke => simp [invocationPreemptible] at hO
   case mintReplyCap =>
     cases target
     case object cnodeId =>
@@ -2186,6 +2173,93 @@ theorem dispatchInvocationByR_eq (ctx : LabelingContext) (sid : SyscallId)
     dsimp only [RefusalCarrying.ofKernel]
     split <;> next h => rw [h]
 
+
+/-- WS-SX SX53.3 part 2 (D94): **every invocation arm agrees with its
+specification**: the specification itself, refusals reporting the state they
+were handed, except that the delete loop's arms answer an internal code with the
+state the specification commits where the loop stopped
+(`dispatchInvocationByR_eq_of_ordinary` for every other arm). -/
+theorem dispatchInvocationByR_agrees (ctx : LabelingContext) (sid : SyscallId)
+    (capAddr : SeLe4n.CPtr) (xc : Nat) (layout : SyscallRegisterLayout) (regs : RegisterFile)
+    (tid : SeLe4n.ThreadId) (executingCore : Concurrency.CoreId) (cap : Capability)
+    (st : SystemState) :
+    RefusalCarrying.Agrees st
+      (dispatchInvocationByR ctx sid capAddr xc layout regs tid executingCore cap st)
+      (dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap st) := by
+  cases hP : invocationPreemptible sid
+  · exact RefusalCarrying.agrees_of_eq
+      (dispatchInvocationByR_eq_of_ordinary ctx sid capAddr xc layout regs tid executingCore cap st hP)
+  rcases cap with ⟨target, rights, badge, mapping, mAsid, mVaddr, mEpoch, mapped, freeIndex,
+    cnGuard, cnGuardSize⟩
+  unfold dispatchInvocationByR
+  cases sid <;> simp only [invocationPreemptible, Bool.false_eq_true] at hP
+  case tcbSetSpace =>
+    cases target
+    case object objId =>
+      dsimp only
+      cases hD : decodeSetSpaceArgsBy (msgRegOfFile layout regs) with
+      | error e => left; simp [dispatchInvocationBy, hD]
+      | ok args =>
+        cases hT : validateThreadIdArg (ThreadId.ofNat objId.toNat) with
+        | error e => left; simp [dispatchInvocationBy, hD, hT]
+        | ok vT =>
+          dsimp only
+          rw [resolveSetSpaceK_eq]
+          cases hR : resolveSetSpace tid xc args st with
+          | error e => left; simp [dispatchInvocationBy, hD, hT, hR]
+          | ok ids =>
+            obtain ⟨cnSrc, vrSrc, fhSrc⟩ := ids
+            try dsimp only
+            apply RefusalCarrying.ofCheckedRun_agrees
+            intro hA
+            simp only [dispatchInvocationBy, hD, hT, hR, copyThreadSpacesZombie_of_admitted hA]
+            exact copyThreadSpacesZombieRunR_agrees _ _ _ _ _ _ _ _ _ _ _
+    all_goals (left; rfl)
+  case irqHandlerClear =>
+    cases target
+    case irqHandler line =>
+      dsimp only
+      apply RefusalCarrying.ofCheckedRun_agrees
+      intro hA
+      have hF : cspaceDeleteFinalisingAdmitted (irqNodeAddr line) st = true :=
+        cspaceDeleteFinalisingAdmitted_of_cnodeInvoked hA
+      have hA' : cnodeInvoked (irqNodeId line) st = true := hA
+      simp only [dispatchInvocationBy, irqHandlerClear, hA', Bool.not_true, Bool.false_eq_true,
+        ↓reduceIte, cspaceDeleteSlotZombie_of_admitted hF]
+      unfold zombieDeleteRunR; rw [zombieDeleteRunK_eq]
+      exact RefusalCarrying.agrees_deleteRun _ _ rfl
+    all_goals (left; rfl)
+  case cspaceDelete =>
+    cases target
+    case object cnodeId =>
+      dsimp only
+      cases hD : decodeCSpaceDeleteArgsBy (msgRegOfFile layout regs) with
+      | error e => left; simp [dispatchInvocationBy, hD]
+      | ok args =>
+        apply RefusalCarrying.ofCheckedRun_agrees
+        intro hA
+        have hF : cspaceDeleteFinalisingAdmitted { cnode := cnodeId, slot := args.targetSlot } st =
+            true := cspaceDeleteFinalisingAdmitted_of_cnodeInvoked hA
+        simp only [dispatchInvocationBy, hD, hA, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
+          cspaceDeleteSlotZombie_of_admitted hF]
+        unfold zombieDeleteRunR; rw [zombieDeleteRunK_eq]
+        exact RefusalCarrying.agrees_deleteRun _ _ rfl
+    all_goals (left; rfl)
+  case cspaceRevoke =>
+    cases target
+    case object cnodeId =>
+      dsimp only
+      cases hD : decodeCSpaceDeleteArgsBy (msgRegOfFile layout regs) with
+      | error e => left; simp [dispatchInvocationBy, hD]
+      | ok args =>
+        apply RefusalCarrying.ofCheckedRun_agrees
+        intro hA
+        simp only [dispatchInvocationBy, hD, cnodeInvoked_of_lookupSlotCap hA, Bool.not_true,
+          Bool.false_eq_true, ↓reduceIte, cspaceRevokeCdtFinalising_of_admitted hA]
+        rw [cspaceRevokeRunR_eq]
+        exact RefusalCarrying.agrees_deleteRun _ _ rfl
+    all_goals (left; rfl)
+
 /-- A routed invocation's arm behind the operand check: the gate's type and
 right (`syscallInvokeTyped`), then `dispatchInvocationBy` reading the caller's own
 registers.  Its taint step is the identity (`applySyscallTaintAfter_routed`), so
@@ -2206,7 +2280,7 @@ there is none. -/
         else .error (syscallMissingRightError sid, st)
 
 /-- `dispatchSyscallChecked` for a routed invocation, its operand address, syscall
-and arguments read from the caller's register file (`dispatchInvocationCheckedR_eq`).
+and arguments read from the caller's register file (`dispatchInvocationCheckedR_agrees`).
 
 A specification: the compiled entry runs the arm out of line
 (`syscallEntryRoutedK`), so no code is generated for it. -/
@@ -2216,42 +2290,48 @@ noncomputable def dispatchInvocationCheckedR (ctx : LabelingContext) (sid : Sysc
   dispatchOperandCheckedR capAddr tid executingCore xc
     (invocationOperandArmR ctx sid capAddr xc regs tid executingCore)
 
-theorem dispatchInvocationCheckedR_eq (ctx : LabelingContext)
+theorem dispatchInvocationCheckedR_agrees (ctx : LabelingContext)
     (decoded : SyscallDecodeResult) (regs : RegisterFile) (tid : SeLe4n.ThreadId)
     (executingCore : Concurrency.CoreId)
     (hRouted : routedInvocation decoded.syscallId = true)
     (hRegs : MsgRegsAgreeBelow decoded.msgRegs
       (SeLe4n.arm64DefaultLayout.msgRegs.map (readReg regs)) 4)
-    (hLen : truncationMinimum decoded.syscallId ≤ decoded.msgInfo.length) :
-    dispatchInvocationCheckedR ctx decoded.syscallId decoded.capAddr regs tid executingCore (syscallExtraCapCount decoded.syscallId decoded.msgInfo.extraCaps) =
-      RefusalCarrying.ofKernel (dispatchSyscallChecked ctx decoded tid executingCore) := by
+    (hLen : truncationMinimum decoded.syscallId ≤ decoded.msgInfo.length) (st : SystemState) :
+    RefusalCarrying.Agrees st
+      (dispatchInvocationCheckedR ctx decoded.syscallId decoded.capAddr regs tid executingCore
+        (syscallExtraCapCount decoded.syscallId decoded.msgInfo.extraCaps) st)
+      (dispatchSyscallChecked ctx decoded tid executingCore st) := by
   obtain ⟨-, -, hNotYield⟩ := routedInvocation_classic _ hRouted
-  apply dispatchOperandCheckedR_eq ctx decoded tid executingCore _ hNotYield
+  apply dispatchOperandCheckedR_agrees_at ctx decoded tid executingCore _ hNotYield st
     (hNR := fun h => by rw [h] at hRouted; cases hRouted)
-  intro st tcb ref _ hRef
-  simp only [dispatchCheckedArmThenTaint_of_ne (decoded := decoded) (fun h => by rw [h] at hRouted; cases hRouted), RefusalCarrying.ofKernel, 
+  intro tcb ref _ hRef
+  simp only [dispatchCheckedArmThenTaint_of_ne (decoded := decoded) (fun h => by rw [h] at hRouted; cases hRouted),
     syscallInvokeTyped, syscallResolveCap, SyscallGate.lookupSlot_mk, hRef,
     applySyscallTaintAfter_routed st tid decoded hRouted]
   generalize SystemState.lookupSlotCap st ref = operand
   rcases operand with _ | cap
-  · rfl
+  · left; rfl
   · simp only [invocationOperandArmR]
     by_cases hIdle : SeLe4n.Kernel.capTargetsReservedKernelObject cap = true
-    · simp only [hIdle, ↓reduceIte]
+    · simp only [hIdle, ↓reduceIte]; left; rfl
     · by_cases hType : syscallTargetAccepted decoded.syscallId st cap = false
-      · simp only [hIdle, hType, Bool.not_false, Bool.false_eq_true, ↓reduceIte]
+      · simp only [hIdle, hType, Bool.not_false, Bool.false_eq_true, ↓reduceIte]; left; rfl
       replace hType : syscallTargetAccepted decoded.syscallId st cap = true := by simpa using hType
       by_cases hRight : cap.admitsRight (syscallRequiredRight decoded.syscallId) = true
       · simp only [hIdle, hType, Bool.not_true, Bool.false_eq_true, hRight, ↓reduceIte, Bool.false_eq_true]
-        rw [dispatchInvocationByR_eq, syscallExtraCapCount_of_routedInvocation hRouted]
-        simp only [RefusalCarrying.ofKernel]
+        rw [syscallExtraCapCount_of_routedInvocation hRouted]
+        have hA := dispatchInvocationByR_agrees ctx decoded.syscallId decoded.capAddr
+          decoded.msgInfo.extraCaps SeLe4n.arm64DefaultLayout regs tid executingCore cap st
         rw [← dispatchWithCapChecked_eq_invocationBy ctx decoded SeLe4n.arm64DefaultLayout regs
           tid executingCore
           { callerId := tid, cspaceRootCap := tcb.spaceCells[0], capAddr := decoded.capAddr, requiredRight := syscallRequiredRight decoded.syscallId }
-          cap st hRouted hRegs hLen]
-        rcases dispatchWithCapChecked ctx decoded tid executingCore _ cap st with
-          _ | ⟨⟨⟩, stPost⟩ <;> rfl
+          cap st hRouted hRegs hLen] at hA
+        revert hA
+        rcases dispatchWithCapChecked ctx decoded tid executingCore
+          { callerId := tid, cspaceRootCap := tcb.spaceCells[0], capAddr := decoded.capAddr, requiredRight := syscallRequiredRight decoded.syscallId }
+          cap st with _ | ⟨⟨⟩, _⟩ <;> exact id
       · simp only [hIdle, hType, Bool.not_true, Bool.false_eq_true, hRight, ↓reduceIte, Bool.false_eq_true]
+        left; rfl
 
 /-! ## The scheduling-context configure
 

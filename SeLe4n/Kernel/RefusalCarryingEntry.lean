@@ -19,7 +19,7 @@ import SeLe4n.Kernel.RefusalCarryingReplyRecvAfterReply
 # The checked syscall entry, refusing in the state it was refused in
 
 WS-ZA ZA1.3.  `syscallEntryCheckedR` is `syscallEntryChecked` in the
-`RefusalCarrying` form (`syscallEntryCheckedR_eq`): the syscalls whose
+`RefusalCarrying` form (`syscallEntryCheckedR_agrees`): the syscalls whose
 arguments all sit in registers and whose checks all precede their first write
 are routed on the register file to the dispatches of `RefusalCarryingDispatch`,
 `RefusalCarryingEndpoint`, `RefusalCarryingReplyRecv`, `RefusalCarryingInvocation`
@@ -146,7 +146,7 @@ theorem routedExtraCapCount_receive (rf : SeLe4n.RegisterFile) :
     routedExtraCapCount .receive rf = 0 := rfl
 
 /-- `syscallEntryChecked`, refusing in the state it was handed
-(`syscallEntryCheckedR_eq`), on the hardware's register layout
+(`syscallEntryCheckedR_agrees`), on the hardware's register layout
 (`arm64DefaultLayout`, 32 registers).  A signal, wait, yield, capability-free send or call,
 reply, receive, capability invocation (`routedInvocation`), or declassification or
 audit call (`routedAudited`) whose arguments all sit in registers is routed on the
@@ -1714,7 +1714,7 @@ theorem ReplyRecvAfterReplyEntry.induct {ctx : LabelingContext} {e : Concurrency
   exact replyRecvAfterReplyRefusalTaint_induct (fun x => R st x)
     (fun plan pre x hx => hTaint plan pre st x hx) h0
 
-/-- The entry routed to a receive: `syscallEntryCheckedR_eq`'s receive case. -/
+/-- The entry routed to a receive: `syscallEntryCheckedR_agrees`'s receive case. -/
 theorem syscallEntryCheckedR_eq_of_receive (ctx : LabelingContext)
     (executingCore : Concurrency.CoreId) (st : SystemState) (tid : SeLe4n.ThreadId) (tcb : TCB)
     (capAddr : SeLe4n.CPtr) (canReply : Bool) (replyAddr : SeLe4n.CPtr)
@@ -1740,7 +1740,7 @@ theorem syscallEntryCheckedR_eq_of_receive (ctx : LabelingContext)
   simp only [RefusalCarrying.ofKernelReporting, cancelReceiveBusyReply, syscallEntryChecked, hCtx,
     hCur, hRegs, hDec, hObj, hRecvRegs, Bool.false_eq_true, ↓reduceIte, routedExtraCapCount_eq hDec hRecv]
 
-/-- The entry routed to a short reply-receive: `syscallEntryCheckedR_eq`'s
+/-- The entry routed to a short reply-receive: `syscallEntryCheckedR_agrees`'s
 reply-receive case, reporting the skipped reply's receive's cancel
 (`replyRecvEntryReport`). -/
 theorem syscallEntryCheckedR_eq_of_replyRecv (ctx : LabelingContext)
@@ -1769,7 +1769,7 @@ theorem syscallEntryCheckedR_eq_of_replyRecv (ctx : LabelingContext)
     hObj, hRRRegs, hRR, cancelReceiveBusyReply, replyRecvEntryReport, Bool.false_eq_true,
     ↓reduceIte]
 
-/-- The entry routed to a long reply-receive: `syscallEntryCheckedR_eq`'s long
+/-- The entry routed to a long reply-receive: `syscallEntryCheckedR_agrees`'s long
 reply-receive case, reporting the skipped reply's receive's cancel
 (`replyRecvEntryReport`). -/
 theorem syscallEntryCheckedR_eq_of_replyRecvLong (ctx : LabelingContext)
@@ -1827,11 +1827,25 @@ theorem syscallEntryCheckedR_eq_of_replyRecvLong (ctx : LabelingContext)
       (longMessageDecode .replyRecv st tid tcb.registerContext capAddr msgInfo)
       tcb.registerContext capAddr tid executingCore st rfl hRRLRegs rfl rfl hRead
       (frameOf hObj)
-theorem syscallEntryCheckedR_eq (ctx : LabelingContext) (executingCore : Concurrency.CoreId) :
-    syscallEntryCheckedR ctx executingCore =
+/-- The entry routes the executing core's caller to a capability invocation. -/
+def syscallEntryRoutesInvocation (ctx : LabelingContext) (executingCore : Concurrency.CoreId)
+    (st : SystemState) : Prop :=
+  ∃ tid tcb sid capAddr, ¬ isInsecureDefaultContext ctx = true ∧
+    st.scheduler.currentOnCore executingCore = some tid ∧
+    st.getObject? tid.toObjId = some (.tcb tcb) ∧
+    SeLe4n.Kernel.Architecture.RegisterDecode.registerRoutedSyscall
+      (threadOperationCode st tid SeLe4n.arm64DefaultLayout tcb.registerContext)
+      SeLe4n.arm64DefaultLayout tcb.registerContext 32 = .invoke sid capAddr
+
+/-- The entry is its specification, each refusal reporting the receive's
+cancel, on every route but a capability invocation's
+(`syscallEntryCheckedR_agrees` covers that one). -/
+theorem syscallEntryCheckedR_eq_of_not_invocation (ctx : LabelingContext)
+    (executingCore : Concurrency.CoreId) (st : SystemState)
+    (hNI : ¬ syscallEntryRoutesInvocation ctx executingCore st) :
+    syscallEntryCheckedR ctx executingCore st =
       RefusalCarrying.ofKernelReporting (cancelReceiveBusyReply ctx executingCore)
-        (syscallEntryChecked ctx SeLe4n.arm64DefaultLayout executingCore 32) := by
-  funext st
+        (syscallEntryChecked ctx SeLe4n.arm64DefaultLayout executingCore 32) st := by
   by_cases hR : ∃ tid tcb, ¬ isInsecureDefaultContext ctx = true ∧
       st.scheduler.currentOnCore executingCore = some tid ∧
       st.getObject? tid.toObjId = some (.tcb tcb) ∧
@@ -1948,15 +1962,7 @@ theorem syscallEntryCheckedR_eq (ctx : LabelingContext) (executingCore : Concurr
         · next capAddr msgInfo hRRRegs =>
           exact absurd ⟨tid, tcb, hCtx, hCur, hObj, .inr (.inl ⟨capAddr, msgInfo, hRRRegs⟩)⟩ hR
         · next sid capAddr hInvRegs =>
-          obtain ⟨decoded, hDec, hSid, hRouted, hCap, hZero, hRegs', hLenT⟩ :=
-            SeLe4n.Kernel.Architecture.RegisterDecode.decodeSyscallArgsFromState_of_routedInvoke
-              st tid SeLe4n.arm64DefaultLayout tcb.registerContext 32 sid capAddr hInvRegs
-          subst hCap hSid
-          rw [routedExtraCapCount_eq hDec rfl]
-          rw [dispatchInvocationCheckedR_eq ctx decoded tcb.registerContext tid executingCore
-            hRouted (.of_eq hRegs' 4) hLenT]
-          simp only [RefusalCarrying.ofKernel, syscallEntryChecked, hCtx, hCur, hRegs, hDec,
-            Bool.false_eq_true, ↓reduceIte]
+          exact absurd ⟨tid, tcb, sid, capAddr, hCtx, hCur, hObj, hInvRegs⟩ hNI
         · next sid capAddr hCfgRegs =>
           obtain ⟨hRouted, msgInfo, hMl, hDec⟩ :=
             SeLe4n.Kernel.Architecture.RegisterDecode.decodeSyscallArgsFromState_of_routedOverflowOne
@@ -2262,6 +2268,42 @@ theorem syscallEntryCheckedR_eq (ctx : LabelingContext) (executingCore : Concurr
 -- ============================================================================
 -- The entry with its operand's failed resolution told apart
 -- ============================================================================
+
+
+/-- WS-SX SX53.3 part 2 (D94): **the entry agrees with its specification**: on
+every route its specification with each refusal reporting the receive's cancel,
+except that a capability invocation whose delete loop stopped answers an
+internal code with the state the specification commits
+(`dispatchInvocationCheckedR_agrees`). -/
+theorem syscallEntryCheckedR_agrees (ctx : LabelingContext) (executingCore : Concurrency.CoreId)
+    (st : SystemState) :
+    RefusalCarrying.Agrees (cancelReceiveBusyReply ctx executingCore st)
+      (syscallEntryCheckedR ctx executingCore st)
+      (syscallEntryChecked ctx SeLe4n.arm64DefaultLayout executingCore 32 st) := by
+  by_cases hI : syscallEntryRoutesInvocation ctx executingCore st
+  · obtain ⟨tid, tcb, sid, capAddr, hCtx, hCur, hObj, hInvRegs⟩ := hI
+    have hFix : cancelReceiveBusyReply ctx executingCore st = st := by
+      simp only [cancelReceiveBusyReply, hCtx, hCur, hObj, hInvRegs, Bool.false_eq_true,
+        ↓reduceIte]
+    rw [hFix]
+    have hRegs : lookupThreadRegisterContext tid st = .ok (tcb.registerContext, st) := by
+      simp only [lookupThreadRegisterContext, hObj]
+    obtain ⟨decoded, hDec, hSid, hRouted, hCap, hZero, hRegs', hLenT⟩ :=
+      SeLe4n.Kernel.Architecture.RegisterDecode.decodeSyscallArgsFromState_of_routedInvoke
+        st tid SeLe4n.arm64DefaultLayout tcb.registerContext 32 sid capAddr hInvRegs
+    subst hCap hSid
+    have hE : syscallEntryCheckedR ctx executingCore st =
+        dispatchInvocationCheckedR ctx decoded.syscallId decoded.capAddr tcb.registerContext tid
+          executingCore (routedExtraCapCount decoded.syscallId tcb.registerContext) st := by
+      simp only [syscallEntryCheckedR, hCtx, hCur, hObj, hInvRegs, Bool.false_eq_true, ↓reduceIte]
+    have hK : syscallEntryChecked ctx SeLe4n.arm64DefaultLayout executingCore 32 st =
+        dispatchSyscallChecked ctx decoded tid executingCore st := by
+      simp only [syscallEntryChecked, hCtx, hCur, hRegs, hDec, Bool.false_eq_true, ↓reduceIte]
+    rw [hE, hK, routedExtraCapCount_eq hDec rfl]
+    exact dispatchInvocationCheckedR_agrees ctx decoded tcb.registerContext tid executingCore
+      hRouted (.of_eq hRegs' 4) hLenT st
+  · exact RefusalCarrying.agrees_of_eq_reporting
+      (syscallEntryCheckedR_eq_of_not_invocation ctx executingCore st hI)
 
 /-- Whether a resolved slot holds no capability user space may hold
 (`capHeldNone`).  Out of line, with the slot borrowed, so the entry tests the

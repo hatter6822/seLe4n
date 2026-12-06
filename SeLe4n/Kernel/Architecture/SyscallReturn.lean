@@ -1271,9 +1271,15 @@ base, so no error can be read as a delivered message. -/
 
 /-- Decode a label back to its error: below the base is not an error
 (`none` — success, or a delivered message's label), at or above it is
-discriminant `label - errorLabelBase`, unknown discriminants failing closed. -/
+discriminant `label - errorLabelBase`, unknown discriminants failing closed.
+An internal code (`KernelError.isInternal`, at or above
+`kernelErrorAbiBound`) is no status a caller can read, so its label fails
+closed too. -/
 def ofErrorLabel? (label : Nat) : Option KernelError :=
-  if errorLabelBase ≤ label then KernelError.ofDiscriminant? (label - errorLabelBase)
+  if errorLabelBase ≤ label then
+    if label - errorLabelBase < KernelError.kernelErrorAbiBound then
+      KernelError.ofDiscriminant? (label - errorLabelBase)
+    else none
   else none
 
 /-- §3.1's non-aliasing: no error's label is the success label. -/
@@ -1298,31 +1304,35 @@ theorem ofErrorLabel?_none_of_lt_base (label : Nat) (h : label < errorLabelBase)
   rw [if_neg (Nat.not_le.mpr h)]
 
 /-- RA.A.5 — every error's code survives the label round trip; the payload
-rides in the message registers (`errorFrame_payload_roundtrip`). -/
-theorem errorLabel_roundtrip (e : KernelError) :
+rides in the message registers (`errorFrame_payload_roundtrip`).  An
+internal code has no label a caller decodes (`ofErrorLabel?`). -/
+theorem errorLabel_roundtrip (e : KernelError) (h : e.isInternal = false) :
     ofErrorLabel? (errorLabel e) = some e.erasePayload := by
   unfold ofErrorLabel? errorLabel
-  rw [if_pos (Nat.le_add_right _ _), Nat.add_sub_cancel_left]
+  rw [if_pos (Nat.le_add_right _ _), Nat.add_sub_cancel_left,
+    if_pos (KernelError.toDiscriminant_lt_abi e h)]
   exact KernelError.ofDiscriminant?_toDiscriminant e
 
 /-- The decode side over the whole status range: the base plus
-each discriminant below `kernelErrorEncodingBound` that is not retired hits
-an error and re-encodes to itself, the base plus `kernelErrorEncodingBound`
-(the first discriminant past the table) is rejected, and the label just *below* the base
+each discriminant below `kernelErrorAbiBound` that is not retired hits
+an error and re-encodes to itself, the base plus `kernelErrorAbiBound`
+(the first discriminant past the ABI, `preempted`'s, internal) is rejected, and the label just *below* the base
 is not an error at all — so the range boundary is pinned from both sides on
 the inhabited label space. -/
 theorem errorLabel_zero_iff_success :
     ofErrorLabel? 0 = none ∧
-      (∀ n, n < KernelError.kernelErrorEncodingBound →
+      (∀ n, n < KernelError.kernelErrorAbiBound →
         KernelError.retiredDiscriminants.contains n = false →
         ((ofErrorLabel? (errorLabelBase + n)).map errorLabel) = some (errorLabelBase + n)) ∧
-      ofErrorLabel? (errorLabelBase + KernelError.kernelErrorEncodingBound) = none ∧
+      ofErrorLabel? (errorLabelBase + KernelError.kernelErrorAbiBound) = none ∧
       ofErrorLabel? (errorLabelBase - 1) = none := by
   refine ⟨ofErrorLabel?_zero, ?_, ?_, ?_⟩
   · intro n hn hNr
-    have hRt := KernelError.toDiscriminant_ofDiscriminant?.1 n hn hNr
+    have hRt := KernelError.toDiscriminant_ofDiscriminant?.1 n
+      (by unfold KernelError.kernelErrorAbiBound at hn
+          unfold KernelError.kernelErrorEncodingBound; omega) hNr
     unfold ofErrorLabel? errorLabel
-    rw [if_pos (Nat.le_add_right _ _), Nat.add_sub_cancel_left]
+    rw [if_pos (Nat.le_add_right _ _), Nat.add_sub_cancel_left, if_pos hn]
     cases hE : KernelError.ofDiscriminant? n with
     | none => rw [hE] at hRt; exact absurd hRt (by simp)
     | some e =>
@@ -1330,8 +1340,7 @@ theorem errorLabel_zero_iff_success :
         simp only [Option.map_some, Option.some.injEq] at hRt ⊢
         rw [hRt]
   · unfold ofErrorLabel?
-    rw [if_pos (Nat.le_add_right _ _), Nat.add_sub_cancel_left]
-    exact KernelError.toDiscriminant_ofDiscriminant?.2
+    rw [if_pos (Nat.le_add_right _ _), Nat.add_sub_cancel_left, if_neg (Nat.lt_irrefl _)]
   · apply ofErrorLabel?_none_of_lt_base
     rw [errorLabelBase_eq]; decide
 
@@ -1341,7 +1350,7 @@ discriminant is below `KernelError.kernelErrorEncodingBound`. -/
 theorem kernelErrorFitsLabel (e : KernelError) :
     errorLabel e ≤ MessageInfo.maxLabel := by
   have h := KernelError.toDiscriminant_lt e
-  rw [show KernelError.kernelErrorEncodingBound = 61 from rfl] at h
+  rw [show KernelError.kernelErrorEncodingBound = 63 from rfl] at h
   unfold errorLabel
   rw [errorLabelBase_eq, show MessageInfo.maxLabel = 0xFFFFFFFFFFFFF by decide]
   omega
@@ -1372,7 +1381,7 @@ theorem errorLabelWord_eq_encode (e : KernelError) :
   have hLt := KernelError.toDiscriminant_lt e
   unfold errorLabelWord errorLabel
   generalize e.toDiscriminant = d at hLt ⊢
-  rw [show KernelError.kernelErrorEncodingBound = 61 from rfl] at hLt
+  rw [show KernelError.kernelErrorEncodingBound = 63 from rfl] at hLt
   revert d
   decide
 
@@ -1614,7 +1623,7 @@ theorem timeoutFrame_decode :
         = some KernelError.ipcTimeout := by
   unfold timeoutFrame
   rw [errorFrame_x1_decodes]
-  exact errorLabel_roundtrip _
+  exact errorLabel_roundtrip _ rfl
 
 /-- **WS-RR RR7.14**: the stager touches no object but the thread's own. -/
 theorem stageTimeoutFrame_objects_ne (st : SystemState) (tid : SeLe4n.ThreadId)
@@ -1654,6 +1663,14 @@ inductive SyscallOutcome where
   frame exists for it, nothing is staged, and the trap layer writes nothing
   over the trapped `x0`-`x5`. -/
   | resumes
+  /-- WS-SX SX53.3 part 2 (D94): the caller **re-issues its syscall**: a
+  delete, revoke or space change whose delete loop stopped at a preemption
+  point committed the deletes so far, and the thread returns to its `SVC` with
+  every register it trapped with, as seL4's preempted `cteDelete` leaves the
+  thread `Restart`.  No frame exists for it; the context restore rewinds the
+  saved program counter to the `SVC` (`restartAtSvc`) and the trap layer moves
+  `ELR` back by one instruction. -/
+  | restarts
   deriving Repr, DecidableEq
 
 namespace SyscallOutcome
@@ -1664,12 +1681,15 @@ namespace SyscallOutcome
 `2` = the caller faulted at the seam (PR #887 review round 5) — no frame,
 and, where the context restore staged no successor, the trap layer halts
 rather than resumes it, `3` = the caller resumes with the registers it trapped
-with (WS-SX SX7.2) — no frame, and the trap layer writes none. -/
+with (WS-SX SX7.2) — no frame, and the trap layer writes none, `4` = the caller
+re-issues its syscall (WS-SX SX53.3 part 2) — no frame, and the trap layer
+moves `ELR` back to the `SVC`. -/
 def tagWord : SyscallOutcome → UInt64
   | .returns _ => 0
   | .blocks    => 1
   | .faulted   => 2
   | .resumes   => 3
+  | .restarts  => 4
 
 /-- The tags are distinct — a blocked outcome cannot be mistaken for a
 frame delivery at the boundary. -/
@@ -1688,10 +1708,17 @@ restore (WS-BP BP7.6) staged no successor, and the two must never be confused at
 theorem tagWord_faulted_ne_blocks : tagWord .faulted ≠ tagWord .blocks := by
   simp [tagWord]
 
-/-- The four tags are pairwise distinct: an unchanged resume is never read as
+/-- The tags are pairwise distinct: an unchanged resume is never read as
 a frame delivery (which would write `x0`-`x5`), a block or a fault. -/
 theorem tagWord_resumes_ne {o : SyscallOutcome} (h : o ≠ .resumes) :
     tagWord .resumes ≠ tagWord o := by
+  cases o <;> simp_all [tagWord]
+
+/-- A restart is told apart from every other outcome: it is never read as a
+frame delivery, a block, a fault or an unchanged resume, each of which leaves
+`ELR` past the `SVC`. -/
+theorem tagWord_restarts_ne {o : SyscallOutcome} (h : o ≠ .restarts) :
+    tagWord .restarts ≠ tagWord o := by
   cases o <;> simp_all [tagWord]
 
 /-- The mailbox frame for an outcome: a blocked caller's mailbox stays
@@ -1706,6 +1733,7 @@ def mailboxFrame : SyscallOutcome → SyscallReturnFrame
   | .blocks    => .zero
   | .faulted   => .zero
   | .resumes   => .zero
+  | .restarts  => .zero
 
 /-- WS-ZA ZA4: **what the boundary reads of an outcome**: its tag and its
 mailbox frame's six words.  The live entry carries these words across the
@@ -1717,19 +1745,35 @@ outcome nor its frame. -/
    o.mailboxFrame.x4, o.mailboxFrame.x5)
 
 /-- **The outcome the boundary's words name**: tag `0` the frame of the six
-words, `1` a blocked caller, `3` an unchanged resume, any other tag a faulted
-one. -/
+words, `1` a blocked caller, `3` an unchanged resume, `4` a restart, any other
+tag a faulted one. -/
 @[inline] def ofWords :
     UInt64 × UInt64 × UInt64 × UInt64 × UInt64 × UInt64 × UInt64 → SyscallOutcome
   | (tag, w0, w1, w2, w3, w4, w5) =>
     if tag = 0 then .returns { x0 := w0, x1 := w1, x2 := w2, x3 := w3, x4 := w4, x5 := w5 }
     else if tag = 1 then .blocks
     else if tag = 3 then .resumes
+    else if tag = 4 then .restarts
     else .faulted
 
 /-- An outcome's words name it: the boundary loses nothing of an outcome. -/
 theorem ofWords_words (o : SyscallOutcome) : ofWords o.words = o := by
   cases o <;> rfl
+
+/-- **A refusal's outcome**: the internal code `preempted` restarts the
+syscall whatever its kind; every other refusal answers `o`, its frame or its
+unchanged resume. -/
+@[inline] def ofRefusal (ke : KernelError) (o : SyscallOutcome) : SyscallOutcome :=
+  if ke.toDiscriminant = KernelError.preempted.toDiscriminant then .restarts else o
+
+/-- An error a caller may read (`KernelError.isInternal` false) answers exactly
+the outcome it was given: the restart is the internal `preempted`'s alone. -/
+@[simp] theorem ofRefusal_of_not_internal {ke : KernelError} (h : ke.isInternal = false)
+    (o : SyscallOutcome) : ofRefusal ke o = o := by
+  have hLt := KernelError.toDiscriminant_lt_abi ke h
+  have hNe : ke.toDiscriminant ≠ KernelError.preempted.toDiscriminant := by
+    intro hEq; rw [hEq] at hLt; exact absurd hLt (by decide)
+  simp only [ofRefusal, hNe, if_false]
 
 end SyscallOutcome
 

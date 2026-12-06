@@ -52,6 +52,49 @@ open SeLe4n.Kernel.Concurrency (CoreId)
 abbrev stageFrameRegs (rf : SeLe4n.RegisterFile) (f : SyscallReturnFrame) : SeLe4n.RegisterFile :=
   rf.stageReturnFrame f
 
+/-- **A restarting caller's saved context, rewound to its `SVC`**
+(`restartAtSvc`): the thread re-issues the syscall whose delete loop stopped at
+a preemption point, as seL4's `Restart` thread has `activateThread` set its
+next program counter back to the faulting instruction.  Nothing else in the
+context changes, so the re-issue carries every argument the caller trapped
+with. -/
+def rewindCallerToSvc (post : SystemState) (tid : SeLe4n.ThreadId) : SystemState :=
+  post.updateTcb tid (fun t => { t with registerContext := restartAtSvc t.registerContext })
+
+/-- **A restarting caller still current on core `c`, rewound to its `SVC`**: its
+saved context takes the bank's return window — the `x0`-`x5` it trapped with,
+which an arm may have staged over in its context ahead of the bank — and both
+holders are rewound in place (`restartAtSvc`), so the thread re-issues the
+syscall with every register it trapped with and its context matches the bank.
+The window crosses as six words read before either write, so each holder is
+written in its own slot and nothing is allocated. -/
+def rewindCurrentCallerToSvc (post : SystemState) (c : CoreId) (tid : SeLe4n.ThreadId) :
+    SystemState :=
+  let b := post.machine.regsOnCore c
+  let w0 := b.x0
+  let w1 := b.x1
+  let w2 := b.x2
+  let w3 := b.x3
+  let w4 := b.x4
+  let w5 := b.x5
+  let s1 := post.updateTcb tid (fun t =>
+    { t with registerContext := restartAtSvc (stageReturnWords t.registerContext w0 w1 w2 w3 w4 w5) })
+  { s1 with machine := s1.machine.modifyRegsOnCore c restartAtSvc }
+
+/-- The restarting current caller's TCB: its context takes bank `b`'s return
+window and is rewound to its `SVC` (`rewindCurrentCallerToSvc`'s write). -/
+def restartTcbFrom (b : SeLe4n.RegisterFile) (t : TCB) : TCB :=
+  { t with registerContext := restartAtSvc (stageReturnWords t.registerContext b.x0 b.x1 b.x2 b.x3 b.x4 b.x5) }
+
+/-- `rewindCurrentCallerToSvc` as two writes: the caller's TCB
+(`restartTcbFrom`) and the core's bank, each rewound. -/
+theorem rewindCurrentCallerToSvc_eq (post : SystemState) (c : CoreId) (tid : SeLe4n.ThreadId) :
+    rewindCurrentCallerToSvc post c tid =
+      { post.updateTcb tid (restartTcbFrom (post.machine.regsOnCore c)) with
+        machine := post.machine.setRegsOnCore c (restartAtSvc (post.machine.regsOnCore c)) } := by
+  unfold rewindCurrentCallerToSvc restartTcbFrom
+  simp only [MachineState.modifyRegsOnCore_eq, SystemState.updateTcb_machine]
+
 /-- **WS-BP BP7.4: the returning caller's result, staged where a switch saves
 from.**  When the syscall returned a frame, the frame goes into the core's
 pre-entry thread's saved context, and — while that thread is still the core's
@@ -81,6 +124,12 @@ noncomputable def stageCallerReturnFor (caller? : Option SeLe4n.ThreadId) (post 
   | .blocks => post
   | .faulted => post
   | .resumes => post
+  | .restarts =>
+    match caller? with
+    | some tid =>
+      if post.scheduler.currentOnCore c = some tid then rewindCurrentCallerToSvc post c tid
+      else rewindCallerToSvc post tid
+    | none => post
 
 /-- The staging of a current caller, as compiled: the frame written into the
 caller's saved context in its object slot (`writeReturnFrameToTcb`) and into
@@ -108,6 +157,12 @@ slot (`stageCurrentCallerReturn`). -/
   | .blocks => post
   | .faulted => post
   | .resumes => post
+  | .restarts =>
+    match caller? with
+    | some tid =>
+      if (post.scheduler.currentOnCore c).isEqSome tid then rewindCurrentCallerToSvc post c tid
+      else rewindCallerToSvc post tid
+    | none => post
 
 theorem stageCurrentCallerReturn_eq (post : SystemState) (c : CoreId)
     (tid : SeLe4n.ThreadId) (f : SyscallReturnFrame) :
@@ -141,6 +196,9 @@ theorem stageCallerReturnFor_destroyed (tid : SeLe4n.ThreadId) (post : SystemSta
   | blocks => rfl
   | faulted => rfl
   | resumes => rfl
+  | restarts =>
+    simp only [stageCallerReturnFor, hC, if_false, rewindCallerToSvc]
+    exact SystemState.updateTcb_eq_self_of_none hT _
 
 /-- WS-ZA ZA4: `stageCallerReturnFor` from the outcome's boundary words
 (`SyscallOutcome.words`, `stageCallerReturnFor_eq_words`): a returning
@@ -164,6 +222,13 @@ the writes. -/
       else
         post.updateTcb tid (TCB.withReturnWords · w0 w1 w2 w3 w4 w5)
     | 0 => post
+  else if tag = 4 then
+    match callerCode with
+    | k + 1 =>
+      let tid : SeLe4n.ThreadId := ⟨k⟩
+      if (post.scheduler.currentOnCore c).isEqSome tid then rewindCurrentCallerToSvc post c tid
+      else rewindCallerToSvc post tid
+    | 0 => post
   else post
 
 theorem stageCallerReturnFor_eq_words (caller? : Option SeLe4n.ThreadId) (post : SystemState)
@@ -178,7 +243,7 @@ theorem stageCallerReturnFor_eq_words (caller? : Option SeLe4n.ThreadId) (post :
       SyscallOutcome.tagWord, SyscallOutcome.mailboxFrame, ↓reduceIte, stageCurrentCallerReturn,
       writeReturnFrameToTcb, SeLe4n.Model.TCB.withReturnFrame, stageFrameRegs,
       SeLe4n.RegisterFile.stageReturnFrame, stageReturnWords,
-      SeLe4n.Model.TCB.withReturnWords] <;>
+      SeLe4n.Model.TCB.withReturnWords, MachineState.modifyRegsOnCore_eq] <;>
     simp
 
 /-- `stageCallerReturnFor` with the caller read off the pre-state. -/
@@ -213,6 +278,11 @@ theorem stageCallerReturnFor_scheduler (caller? : Option SeLe4n.ThreadId)
   · rfl
   · rfl
   · rfl
+  · split
+    · split
+      · simp [rewindCurrentCallerToSvc, SystemState.updateTcb_scheduler]
+      · simp [rewindCallerToSvc, SystemState.updateTcb_scheduler]
+    · rfl
 
 /-- The staging writes no scheduler state. -/
 theorem stageCallerReturn_scheduler (pre post : SystemState) (c : CoreId)

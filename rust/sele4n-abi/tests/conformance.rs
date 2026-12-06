@@ -704,6 +704,21 @@ fn kernel_error_exhaustive_roundtrip() {
     assert!(KernelError::from_u32(61).is_none());
 }
 
+/// WS-SX SX53.3 part 2: Lean's internal codes `preempted` (61) and
+/// `deleteStuck` (62) sit at and above `kernelErrorAbiBound` and never cross
+/// the ABI, so Rust has no variant for either, and a label naming one decodes
+/// as an unknown error.
+#[test]
+fn internal_kernel_codes_have_no_variant() {
+    use sele4n_abi::decode_response;
+    for d in [61u32, 62] {
+        assert!(KernelError::from_u32(d).is_none(), "internal code {d} decoded");
+        let base = sele4n_types::ERROR_LABEL_BASE;
+        let regs = [0, (base + d as u64) << 12, 0, 0, 0, 0, 0];
+        assert_eq!(decode_response(regs), Err(KernelError::UnknownKernelError));
+    }
+}
+
 /// Verify TypeTag roundtrip for all 10 variants (0–9, including SchedContext,
 /// Reply and — WS-BP BP7.1 — Frame and PageTable).
 #[test]
@@ -1280,7 +1295,8 @@ fn identifier_validation() {
 /// last at 60).  Detects Lean-Rust enum divergence automatically.
 #[test]
 fn kernel_error_variant_count() {
-    // One past the largest discriminant (Lean's `kernelErrorEncodingBound`).
+    // One past the largest discriminant a caller can read (Lean's
+    // `kernelErrorAbiBound`; the internal codes above it never cross the ABI).
     const KERNEL_ERROR_COUNT: u32 = 61;
     // All expected variants exist, and the retired discriminants (11, 24, 25, 35, 37, 56, 57) have none
     for i in 0..KERNEL_ERROR_COUNT {

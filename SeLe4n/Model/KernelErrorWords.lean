@@ -25,7 +25,7 @@ namespace SeLe4n.Model.KernelError
 /-- The canonical numeric discriminant of each `KernelError` — the table
 that previously lived only in `Platform.FFI.KernelError.toUInt32` (which
 becomes this function's `UInt32` instance, so the table exists exactly once).
-Discriminants `11`, `24`, `25`, `35`, `37`, `56` and `57` are retired (`retiredDiscriminants`) and no variant has one.  Mirrors `rust/sele4n-types/src/error.rs` exactly;
+Discriminants `11`, `24`, `25`, `35`, `37`, `56` and `57` are retired (`retiredDiscriminants`) and no variant has one.  Below `kernelErrorAbiBound` it mirrors `rust/sele4n-types/src/error.rs` exactly; the codes at and above it are internal (`isInternal`), never encoded, and Rust has none of them;
 `tests/SyscallDispatchSuite.lean` round-trips the pairing. -/
 @[inline] def toDiscriminant : KernelError → Nat
   | .invalidCapability _           => 0
@@ -90,6 +90,9 @@ Discriminants `11`, `24`, `25`, `35`, `37`, `56` and `57` are retired (`retiredD
   | .truncatedMessage              => 58
   | .rangeError _ _                => 59
   | .failedLookup _ _              => 60
+  -- Internal codes, at and above `kernelErrorAbiBound` (`isInternal`).
+  | .preempted                     => 61
+  | .deleteStuck                   => 62
 
 /-- The inverse the tree never had: `Platform.FFI.KernelError.toUInt32` is
 one-directional, and the Rust side decodes with its own
@@ -158,6 +161,8 @@ def ofDiscriminant? : Nat → Option KernelError
   | 58 => some .truncatedMessage
   | 59 => some (.rangeError 0 0)
   | 60 => some (.failedLookup false .invalidRoot)
+  | 61 => some .preempted
+  | 62 => some .deleteStuck
   | _  => none
 
 /-- The discriminant map is a section of its inverse over codes: every
@@ -198,7 +203,7 @@ the **least** strict upper bound and cannot drift up either.  Before it existed
 the number was written out at nine sites across Lean, the suites and three Rust
 crates, and WS-RR RR7.14 found one of them stated as prose in a trace line that
 kept saying `57` while the check beside it had moved to `58`. -/
-def kernelErrorEncodingBound : Nat := 61
+def kernelErrorEncodingBound : Nat := 63
 
 /-- **Retired discriminants**, reserved and never reassigned: `11`, the
 `mappingConflict` a map onto an entry already in use answered before it answered
@@ -216,6 +221,43 @@ label check made that hop the identity flow, and `57`, the `ipcCancelled` a
 cancelled IPC answered before a cancelled IPC restarted its system call
 (WS-SX SX4).  No variant has one, and `ofDiscriminant?` decodes one to `none`. -/
 def retiredDiscriminants : List Nat := [11, 24, 25, 35, 37, 56, 57]
+
+/-- **One past the largest discriminant the ABI carries**: the codes below it
+are the ones a frame may encode and `rust/sele4n-types/src/error.rs` mirrors;
+the codes from it up to `kernelErrorEncodingBound` are internal (`isInternal`),
+handed from an arm to the seam and answered there, never encoded (WS-SX
+SX53.3 part 2, D94). -/
+def kernelErrorAbiBound : Nat := 61
+
+/-- **The structural internal mark**: an error is internal exactly when its
+discriminant is at or above `kernelErrorAbiBound`.  Read off the one table
+(`toDiscriminant`), so a code is internal by where it sits, not by its name. -/
+@[inline] def isInternal (e : KernelError) : Bool :=
+  decide (kernelErrorAbiBound ≤ e.toDiscriminant)
+
+/-- The internal codes are exactly `preempted` and `deleteStuck`. -/
+theorem isInternal_iff (e : KernelError) :
+    e.isInternal = true ↔ e = .preempted ∨ e = .deleteStuck := by
+  cases e <;> simp [isInternal, toDiscriminant, kernelErrorAbiBound]
+
+@[simp] theorem isInternal_preempted : KernelError.preempted.isInternal = true := rfl
+@[simp] theorem isInternal_deleteStuck : KernelError.deleteStuck.isInternal = true := rfl
+
+/-- The internal band is inhabited at both ends: the first internal value is
+`preempted`'s, the last below the table's bound `deleteStuck`'s, and every
+value below the ABI bound that decodes is not internal. -/
+theorem kernelErrorAbiBound_tight :
+    ofDiscriminant? kernelErrorAbiBound = some .preempted ∧
+      ofDiscriminant? (kernelErrorEncodingBound - 1) = some .deleteStuck ∧
+      (∀ n, n < kernelErrorAbiBound →
+        ((ofDiscriminant? n).map isInternal).getD false = false) := by
+  refine ⟨rfl, rfl, ?_⟩
+  decide
+
+/-- An error that is not internal has a discriminant inside the ABI range. -/
+theorem toDiscriminant_lt_abi (e : KernelError) (h : e.isInternal = false) :
+    e.toDiscriminant < kernelErrorAbiBound := by
+  simpa [isInternal] using h
 
 /-- Every discriminant is inside the table. -/
 theorem toDiscriminant_lt (e : KernelError) : toDiscriminant e < kernelErrorEncodingBound := by
@@ -256,8 +298,8 @@ theorem ofDiscriminant?_isSome_iff (n : Nat) :
   | 30 | 31 | 32 | 33 | 34 | 35 | 36 | 37 | 38 | 39
   | 40 | 41 | 42 | 43 | 44 | 45 | 46 | 47 | 48 | 49
   | 50 | 51 | 52 | 53 | 54 | 55 | 56 | 57 | 58 | 59
-  | 60 => rfl
-  | n + 61 => simp [ofDiscriminant?, kernelErrorEncodingBound, retiredDiscriminants]
+  | 60 | 61 | 62 => rfl
+  | n + 63 => simp [ofDiscriminant?, kernelErrorEncodingBound, retiredDiscriminants]
 
 /-- The retired `allocationMisaligned` discriminant names no error. -/
 theorem ofDiscriminant?_retired : ofDiscriminant? 37 = none := rfl
@@ -281,6 +323,38 @@ theorem ofDiscriminant?_retired_childIdSelfOverwrite : ofDiscriminant? 24 = none
 
 /-- The retired `childIdCollision` discriminant names no error. -/
 theorem ofDiscriminant?_retired_childIdCollision : ofDiscriminant? 25 = none := rfl
+
+/-! ### The error a caller may read
+
+An internal code (`isInternal`) is handed from an arm to the seam and answered
+there; every frame and every record the seam writes takes an error through
+`abi`, so no internal code reaches a register or the refusal ledger. -/
+
+/-- **The error the seam answers for `e`**: `e` itself inside the ABI; an
+internal code that reaches a frame answers `illegalState` (`deleteStuck`'s
+answer; `preempted` restarts its syscall and writes no frame). -/
+@[inline] def abi (e : KernelError) : KernelError :=
+  if e.isInternal then .illegalState else e
+
+/-- `abi` is never internal: no frame carries an internal code. -/
+theorem abi_isInternal (e : KernelError) : e.abi.isInternal = false := by
+  unfold abi
+  split
+  · rfl
+  · next h => simpa using h
+
+/-- Inside the ABI, `abi` is the error itself. -/
+theorem abi_of_not_internal {e : KernelError} (h : e.isInternal = false) : e.abi = e := by
+  unfold abi; rw [h]; rfl
+
+/-- `abi` as a discriminant, read off the discriminant alone. -/
+@[inline] def abiDiscriminant (d : Nat) : Nat :=
+  if kernelErrorAbiBound ≤ d then illegalState.toDiscriminant else d
+
+theorem abiDiscriminant_toDiscriminant (e : KernelError) :
+    abiDiscriminant e.toDiscriminant = e.abi.toDiscriminant := by
+  unfold abiDiscriminant abi isInternal
+  by_cases h : kernelErrorAbiBound ≤ e.toDiscriminant <;> simp [h]
 
 /-! ### The error payload, in seL4's message-register order
 
@@ -449,6 +523,22 @@ theorem payloadLengthOfWords_eq (e : KernelError) :
     cases f <;> simp [payloadLengthOfWords, toDiscriminant, payloadWord, payloadLength,
       LookupFault.word, LookupFault.typeWord, LookupFault.wordCount]
   | _ => simp [payloadLengthOfWords, toDiscriminant, payloadLength]
+
+
+/-- An internal code and its `abi` carry the same payload, none. -/
+theorem payloadWord_abi (e : KernelError) (i : Nat) : e.abi.payloadWord i = e.payloadWord i := by
+  unfold abi
+  split
+  · next h =>
+    rcases (isInternal_iff e).1 h with rfl | rfl <;> rfl
+  · rfl
+
+theorem payloadLength_abi (e : KernelError) : e.abi.payloadLength = e.payloadLength := by
+  unfold abi
+  split
+  · next h =>
+    rcases (isInternal_iff e).1 h with rfl | rfl <;> rfl
+  · rfl
 
 
 end SeLe4n.Model.KernelError

@@ -2527,6 +2527,62 @@ the slot's pass head (`deleteLoop`, phase `2`), which stops after
   if cspaceDeleteAdmitted ⟨cnode, slot⟩ st then cspaceDeletePerformAt cnode slot st
   else deleteLoop executingCore cnode slot false cnode slot 0 2 0 0 cnode slot 0 st
 
+/-- **The zombie delete with its exits as continuations**: `zombieDeleteRun`
+whose finished, preempted and stuck ends go to `done`, `stopped` and `illegal`
+(the delete loop's own exits, `deleteLoopK`), so a dispatch arm hands the loop's
+stop bit on as it answers, never re-deriving it (`zombieDeleteRunK_eq`). -/
+@[specialize] def zombieDeleteRunK {α : Type} (done stopped illegal : SystemState → α)
+    (executingCore : Concurrency.CoreId) (cnode : SeLe4n.ObjId) (slot : SeLe4n.Slot)
+    (st : SystemState) : α :=
+  if cspaceDeleteAdmitted ⟨cnode, slot⟩ st then done (cspaceDeletePerformAt cnode slot st)
+  else deleteLoopK done stopped illegal executingCore cnode slot false cnode slot 0 2 0 0 cnode
+    slot 0 st
+
+/-- Whether the zombie delete stops at a preemption point. -/
+@[inline] def zombieDeleteStops (executingCore : Concurrency.CoreId) (cnode : SeLe4n.ObjId)
+    (slot : SeLe4n.Slot) (st : SystemState) : Bool :=
+  zombieDeleteRunK (fun _ => false) (fun _ => true) (fun _ => false) executingCore cnode slot st
+
+/-- Whether the zombie delete meets a unit that is not admitted. -/
+@[inline] def zombieDeleteIllegal (executingCore : Concurrency.CoreId) (cnode : SeLe4n.ObjId)
+    (slot : SeLe4n.Slot) (st : SystemState) : Bool :=
+  zombieDeleteRunK (fun _ => false) (fun _ => false) (fun _ => true) executingCore cnode slot st
+
+/-- **The zombie delete's three ends, decomposed**: the run is the state it
+leaves (`zombieDeleteRun`) handed to the exit its stop bits name. -/
+theorem zombieDeleteRunK_eq {α : Type} (done stopped illegal : SystemState → α)
+    (ec : Concurrency.CoreId) (cnode : SeLe4n.ObjId) (slot : SeLe4n.Slot) (st : SystemState) :
+    zombieDeleteRunK done stopped illegal ec cnode slot st =
+      if zombieDeleteStops ec cnode slot st then stopped (zombieDeleteRun ec cnode slot st)
+      else if zombieDeleteIllegal ec cnode slot st then illegal (zombieDeleteRun ec cnode slot st)
+      else done (zombieDeleteRun ec cnode slot st) := by
+  unfold zombieDeleteStops zombieDeleteIllegal zombieDeleteRunK zombieDeleteRun
+  by_cases hA : cspaceDeleteAdmitted ⟨cnode, slot⟩ st = true
+  · simp only [hA, if_true, Bool.false_eq_true, if_false]
+  · simp only [hA, Bool.false_eq_true, if_false]
+    exact deleteLoopK_eq done stopped illegal ec cnode slot false cnode slot 0 2 0 0 cnode slot 0 st
+
+/-- A dispatch arm's result. -/
+abbrev DeleteRunResult := Except (KernelError × SystemState) (Unit × SystemState)
+
+/-- A delete run that finished: its committed state. -/
+@[inline] def deleteRunDone (s : SystemState) : DeleteRunResult := .ok ((), s)
+
+/-- A delete run stopped at a preemption point: the internal code `preempted`
+with the committed state, which the seam answers by restarting the syscall. -/
+@[inline] def deleteRunPreempted (s : SystemState) : DeleteRunResult := .error (.preempted, s)
+
+/-- A delete run whose next unit is not admitted: the internal code
+`deleteStuck` with the committed state, which the seam answers with
+`illegalState`. -/
+@[inline] def deleteRunStuck (s : SystemState) : DeleteRunResult := .error (.deleteStuck, s)
+
+/-- **The zombie delete as a dispatch arm runs it**: the loop's ends answered as
+`deleteRunDone`, `deleteRunPreempted` and `deleteRunStuck`. -/
+@[inline] def zombieDeleteRunR (executingCore : Concurrency.CoreId) (cnode : SeLe4n.ObjId)
+    (slot : SeLe4n.Slot) (st : SystemState) : DeleteRunResult :=
+  zombieDeleteRunK deleteRunDone deleteRunPreempted deleteRunStuck executingCore cnode slot st
+
 /-- **`.cspaceDelete`: seL4's `cteDelete`**: when an object holding slots stands
 at the address (`cspaceDeleteFinalisingAdmitted`), the zombie delete of its slot
 (`zombieDeleteAt`); otherwise the finalising delete's refusal. -/
@@ -2933,16 +2989,28 @@ theorem zombieSlotClass_eq_zero_of_cores_nil {st : SystemState} {addr : CSpaceAd
     cases o <;> first | rfl | (simp [finalObjectWritesCores, KernelObject.objectType] at hQ)
   · rfl
 
+/-- The space change's sets once its old CSpace root's delete has finished:
+the sets when the old root names nothing holding a capability and the change is
+still admitted, otherwise nothing. -/
+@[inline] def copyThreadSpacesAfterDelete (executingCore : Concurrency.CoreId)
+    (vtid : SeLe4n.ValidThreadId) (cnCNode : SeLe4n.ObjId) (cnSlot : SeLe4n.Slot)
+    (vrCNode : SeLe4n.ObjId) (vrSlot : SeLe4n.Slot) (cnData : UInt64) (fhCNode : SeLe4n.ObjId)
+    (fhSlot : SeLe4n.Slot) (s : SystemState) : SystemState :=
+  if zombieSlotClass s vtid.val.toObjId TCB.cspaceRootSlot vtid.val.toObjId TCB.cspaceRootSlot = 0 &&
+      copyThreadSpacesAdmitted s vtid ⟨cnCNode, cnSlot⟩ ⟨vrCNode, vrSlot⟩ cnData ⟨fhCNode, fhSlot⟩ then
+    copyThreadSpacesPerform executingCore s vtid.val cnCNode cnSlot vrCNode vrSlot cnData fhCNode
+      fhSlot
+  else s
+
 /-- WS-SX SX53.3 part 2: **a space change whose old CSpace root names an object
 holding capabilities** (`zombieSlotClass` nonzero: the old capability is that
 object's last), after its checks have passed.  seL4's `TCB_SetSpace` deletes the
 old root by `cteDelete`, preemptibly, before it checks and inserts the new one:
 so here the zombie delete of the thread's CSpace root slot runs first
 (`zombieDeleteRun`), which stops after `deleteWorkUnitLimit` units with its
-writes committed.  While the old root still names an object holding
-capabilities the delete was stopped, and nothing else is written: the call is
-restarted, and the re-issued call finds the old root emptier and carries on.
-Otherwise the checks are asked again of the state the delete leaves
+writes committed.  When the delete stops (its own exit, `zombieDeleteRunK`)
+nothing else is written: the call is restarted, and the re-issued call finds
+the old root emptier and carries on.  Otherwise the checks are asked again of the state the delete leaves
 (`copyThreadSpacesAdmitted`, so the set reads no state its checks did not) and
 the three slots are set (`copyThreadSpacesPerform`).  When the thread no longer
 passes the checks — the delete may have finalised it, its last capability inside
@@ -2954,12 +3022,29 @@ slots cross as words, so the call builds no address record. -/
     (vtid : SeLe4n.ValidThreadId) (cnCNode : SeLe4n.ObjId) (cnSlot : SeLe4n.Slot)
     (vrCNode : SeLe4n.ObjId) (vrSlot : SeLe4n.Slot) (cnData : UInt64) (fhCNode : SeLe4n.ObjId)
     (fhSlot : SeLe4n.Slot) : SystemState :=
-  let s := zombieDeleteRun executingCore vtid.val.toObjId TCB.cspaceRootSlot st
-  if zombieSlotClass s vtid.val.toObjId TCB.cspaceRootSlot vtid.val.toObjId TCB.cspaceRootSlot = 0 &&
-      copyThreadSpacesAdmitted s vtid ⟨cnCNode, cnSlot⟩ ⟨vrCNode, vrSlot⟩ cnData ⟨fhCNode, fhSlot⟩ then
-    copyThreadSpacesPerform executingCore s vtid.val cnCNode cnSlot vrCNode vrSlot cnData fhCNode
-      fhSlot
-  else s
+  zombieDeleteRunK
+    (copyThreadSpacesAfterDelete executingCore vtid cnCNode cnSlot vrCNode vrSlot cnData fhCNode
+      fhSlot)
+    id id executingCore vtid.val.toObjId TCB.cspaceRootSlot st
+
+/-- **The space change as its dispatch arm runs it, seL4's `ThreadControl`
+order**: the old CSpace root's delete first, with its preemption points; a
+preempted or stuck delete answers its internal code with the deletes so far
+committed and no check or set run, so the re-issued call finds the old root
+emptier; a finished one goes on to the sets (`copyThreadSpacesAfterDelete`).
+Out of line, as `copyThreadSpacesAfterZombie`. -/
+@[noinline] def copyThreadSpacesZombieRunR (executingCore : Concurrency.CoreId)
+    (st : SystemState) (vtid : SeLe4n.ValidThreadId) (cnCNode : SeLe4n.ObjId)
+    (cnSlot : SeLe4n.Slot) (vrCNode : SeLe4n.ObjId) (vrSlot : SeLe4n.Slot) (cnData : UInt64)
+    (fhCNode : SeLe4n.ObjId) (fhSlot : SeLe4n.Slot) : DeleteRunResult :=
+  if zombieSlotClass st vtid.val.toObjId TCB.cspaceRootSlot vtid.val.toObjId TCB.cspaceRootSlot = 0 then
+    .ok ((), copyThreadSpacesPerform executingCore st vtid.val cnCNode cnSlot vrCNode vrSlot cnData
+      fhCNode fhSlot)
+  else
+    zombieDeleteRunK
+      (fun s => deleteRunDone (copyThreadSpacesAfterDelete executingCore vtid cnCNode cnSlot vrCNode
+        vrSlot cnData fhCNode fhSlot s))
+      deleteRunPreempted deleteRunStuck executingCore vtid.val.toObjId TCB.cspaceRootSlot st
 
 /-- **An admitted space change's writes, the old CSpace root deleted as
 `cteDelete` deletes it**: when the old root names nothing holding a capability
@@ -3021,7 +3106,12 @@ theorem copyThreadSpacesZombie_cases {ec : Concurrency.CoreId} {st st' : SystemS
     · right
       refine ⟨_, zombieDeleteRun_chain ec vtid.val.toObjId TCB.cspaceRootSlot st, ?_⟩
       unfold copyThreadSpacesAfterZombie
-      dsimp only
+      rw [zombieDeleteRunK_eq]
+      split
+      · exact .inl rfl
+      split
+      · exact .inl rfl
+      unfold copyThreadSpacesAfterDelete
       split
       · next hB =>
         simp only [Bool.and_eq_true] at hB
@@ -3094,6 +3184,25 @@ committed. -/
 def cspaceRevokePerformAt (executingCore : Concurrency.CoreId) (cnode : SeLe4n.ObjId)
     (slot : SeLe4n.Slot) (st : SystemState) : SystemState :=
   deleteLoop executingCore cnode slot true cnode slot 0 3 0 0 cnode slot 0 st
+
+/-- **An admitted revocation as its dispatch arm runs it**: the delete loop
+from the revoke head with its ends answered as `deleteRunDone`,
+`deleteRunPreempted` and `deleteRunStuck` (`cspaceRevokeRunR_eq`). -/
+@[inline] def cspaceRevokeRunR (executingCore : Concurrency.CoreId) (cnode : SeLe4n.ObjId)
+    (slot : SeLe4n.Slot) (st : SystemState) : DeleteRunResult :=
+  deleteLoopK deleteRunDone deleteRunPreempted deleteRunStuck executingCore cnode slot true cnode
+    slot 0 3 0 0 cnode slot 0 st
+
+/-- The revocation arm's three ends, decomposed. -/
+theorem cspaceRevokeRunR_eq (ec : Concurrency.CoreId) (cnode : SeLe4n.ObjId) (slot : SeLe4n.Slot)
+    (st : SystemState) :
+    cspaceRevokeRunR ec cnode slot st =
+      if deleteLoopStops ec cnode slot true cnode slot 0 3 0 0 cnode slot 0 st then
+        deleteRunPreempted (cspaceRevokePerformAt ec cnode slot st)
+      else if deleteLoopIllegal ec cnode slot true cnode slot 0 3 0 0 cnode slot 0 st then
+        deleteRunStuck (cspaceRevokePerformAt ec cnode slot st)
+      else deleteRunDone (cspaceRevokePerformAt ec cnode slot st) :=
+  deleteLoopK_eq _ _ _ ec cnode slot true cnode slot 0 3 0 0 cnode slot 0 st
 
 /-- **`.cspaceRevoke`: revoke the capability in `addr`**, seL4's `cteRevoke`:
 the source slot is looked up, then its first child deleted and finalised until

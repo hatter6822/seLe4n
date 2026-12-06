@@ -438,6 +438,8 @@ private def runUnitReturnWitness : IO Unit := do
           assertBool "a signal on a resolved capability never faults the signaller" false
       | .resumes =>
           assertBool "a committed signal never takes the refused-resume path" false
+      | .restarts =>
+          assertBool "a committed signal never restarts" false
       | .returns frame => do
           assertBool "FLIPPED: a Call's Unit reply is x0 = 0 and x1 = 0, not the cap pointer"
             (frame.x0 == 0 && frame.x1 == 0 && frame.x0 != capPtrValue.toUInt64)
@@ -507,6 +509,8 @@ private def runBadgeDeliveryWitness : IO Unit := do
               assertBool "a wait on a resolved capability never faults" false
           | .resumes =>
               assertBool "a committed wait never takes the refused-resume path" false
+          | .restarts =>
+              assertBool "a committed wait never restarts" false
           | .returns frame => do
               assertBool "FLIPPED: the wait's frame carries the badge in x0"
                 (frame.x0 == signalledBadge.toUInt64)
@@ -992,6 +996,8 @@ private def outcomeLine (tag : String)
   | .ok (.faulted, _) => s!"[ret-abi] {tag}: outcome=faulted tag=2 (no frame; the trap layer halts)"
   | .ok (.resumes, _) =>
       s!"[ret-abi] {tag}: outcome=resumes tag=3 (no frame; the registers stay as trapped)"
+  | .ok (.restarts, _) =>
+      s!"[ret-abi] {tag}: outcome=restarts tag=4 (no frame; the caller re-issues its syscall)"
   | .ok (.returns f, _) =>
       s!"[ret-abi] {tag}: outcome=returns tag=0 {frameCells f} {decodeCell f}"
 
@@ -1171,7 +1177,7 @@ private def runBlockedWaiterStagingWitnesses : IO Unit := do
       assertBool "9c: the receive's own outcome is the consumed message (immediate half)"
         (match out2 with
           | .returns f => f.x0 == epBadgeVal.toUInt64 && f.x2 == 7 && f.x3 == 8
-          | .blocks | .faulted | .resumes => false)
+          | .blocks | .faulted | .resumes | .restarts => false)
       assertBool "9c: the completed sender's registers are the ones it trapped with (no write)"
         (senderFrame == preFrame && senderFrame.x0 == epCapPtr.toUInt64)
   -- 9c' — a blocked caller the receive links to no reply (seL4 `receiveIPC`)
@@ -1183,7 +1189,7 @@ private def runBlockedWaiterStagingWitnesses : IO Unit := do
       assertBool "9c': the receive's own outcome is the caller's message (x0 = badge 9, x2 = 7, x3 = 8)"
         (match out2 with
           | .returns f => f.x0 == epBadgeVal.toUInt64 && f.x2 == 7 && f.x3 == 8
-          | .blocks | .faulted | .resumes => false)
+          | .blocks | .faulted | .resumes | .restarts => false)
       assertBool "9c': the caller is left Inactive and `.ready`, linked to no reply"
         ((st2.getTcb? peerTid).any fun t =>
           decide (t.threadState = .Inactive ∧ t.ipcState = .ready ∧ t.replyObject = none))
@@ -1223,14 +1229,14 @@ private def runBlockedWaiterStagingWitnesses : IO Unit := do
       assertBool "9f: the query's outcome carries the resolved ServiceId in x0"
         (match out with
           | .returns f => f.x0 == queriedSid.toUInt64 && f.x1 == 0
-          | .blocks | .faulted | .resumes => false)
+          | .blocks | .faulted | .resumes | .restarts => false)
       assertBool "9f: the arm staged the word (the boundary read is of fresh data)"
         ((stagedFrame st' callerTid).x0 == queriedSid.toUInt64)
       assertBool "9f: the word decodes as a success value, end to end"
         (match out with
           | .returns f =>
               rustDecodeResponse (postTrapRegs f) == .ok queriedSid.toUInt64 #[0, 0, 0, 0]
-          | .blocks | .faulted | .resumes => false)
+          | .blocks | .faulted | .resumes | .restarts => false)
   -- 9f-send — a query issued with Send writes no reply
   match serviceQuerySendScenario with
   | .error e => assertBool s!"9f-send dispatches (got .error {reprStr e})" false

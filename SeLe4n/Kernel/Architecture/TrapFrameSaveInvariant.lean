@@ -97,6 +97,38 @@ theorem saveTrapFrameOnCore_contextMatchesCurrentOnCore_other (st : SystemState)
       simp only [hG, hB]
       exact hMatch
 
+/-- WS-SX SX53.3 part 2: a write of one TCB's saved context keeps the object
+store well-formed. -/
+theorem updateTcbContext_preserves_objects_invExt (st : SystemState) (tid : SeLe4n.ThreadId)
+    (g : SeLe4n.RegisterFile → SeLe4n.RegisterFile) (hObjInv : st.objects.invExt) :
+    (st.updateTcb tid (fun t => { t with registerContext := g t.registerContext })).objects.invExt :=
+  SystemState.updateTcb_preserves_objects_invExt st tid _ hObjInv
+
+/-- WS-SX SX53.3 part 2: a write of one TCB's `registerContext` — a field no
+conjunct reads — transports the IPC bundle. -/
+theorem updateTcbContext_preserves_ipcInvariantFull (st : SystemState) (tid : SeLe4n.ThreadId)
+    (g : SeLe4n.RegisterFile → SeLe4n.RegisterFile)
+    (hObjInv : st.objects.invExt) (hInv : ipcInvariantFull st) :
+    ipcInvariantFull (st.updateTcb tid (fun t => { t with registerContext := g t.registerContext })) := by
+  cases hT : st.getTcb? tid with
+  | none =>
+      rw [SystemState.updateTcb_eq_self_of_none hT]
+      exact hInv
+  | some tcb =>
+      have hPre : st.objects[tid.toObjId]? = some (.tcb tcb) :=
+        (SystemState.getTcb?_eq_some_iff st tid tcb).mp hT
+      have hAt : (st.updateTcb tid (fun t => { t with registerContext := g t.registerContext })).objects[tid.toObjId]?
+          = some (.tcb { tcb with registerContext := g tcb.registerContext }) := by
+        rw [SystemState.updateTcb_eq_of_some hT]
+        exact RobinHood.RHTable.get_after_insert_eq st.objects tid.toObjId _ hObjInv
+      have hFrame : ∀ oid : SeLe4n.ObjId, oid ≠ tid.toObjId →
+          (st.updateTcb tid (fun t => { t with registerContext := g t.registerContext })).objects[oid]?
+            = st.objects[oid]? :=
+        fun oid hNe => SystemState.updateTcb_objects_ne st tid _ oid (fun h => hNe h.symm) hObjInv
+      exact ipcInvariantFull_of_tcbFieldUpdate st _ tid.toObjId tcb
+        { tcb with registerContext := g tcb.registerContext }
+        hInv hPre hAt hFrame rfl rfl rfl rfl rfl rfl rfl rfl rfl
+
 /-- **WS-BP BP7.4: staging the caller's result preserves the IPC bundle** — it
 is `writeReturnFrameToTcb`, followed by a bank write while the caller is
 still current. -/
@@ -117,6 +149,20 @@ theorem stageCallerReturn_preserves_ipcInvariantFull (pre post : SystemState) (c
           (st := writeReturnFrameToTcb post tid f) rfl
           (writeReturnFrameToTcb_preserves_ipcInvariantFull post tid f hObjInv hInv)
       · exact writeReturnFrameToTcb_preserves_ipcInvariantFull post tid f hObjInv hInv
+  | restarts =>
+    cases hP : pre.scheduler.currentOnCore c with
+    | none => simp only [stageCallerReturn, stageCallerReturnFor, hP]; exact hInv
+    | some tid =>
+      simp only [stageCallerReturn, stageCallerReturnFor, hP]
+      split
+      · unfold rewindCurrentCallerToSvc
+        refine ipcInvariantFull_of_objects_eq ?_
+          (updateTcbContext_preserves_ipcInvariantFull post tid
+            (fun r => restartAtSvc (stageReturnWords r (post.machine.regsOnCore c).x0 (post.machine.regsOnCore c).x1
+            (post.machine.regsOnCore c).x2 (post.machine.regsOnCore c).x3 (post.machine.regsOnCore c).x4
+            (post.machine.regsOnCore c).x5)) hObjInv hInv)
+        rfl
+      · exact updateTcbContext_preserves_ipcInvariantFull post tid restartAtSvc hObjInv hInv
 
 /-- **WS-BP BP7.4**: and the object store stays well-formed. -/
 theorem stageCallerReturn_preserves_objects_invExt (pre post : SystemState) (c : CoreId)
@@ -134,5 +180,17 @@ theorem stageCallerReturn_preserves_objects_invExt (pre post : SystemState) (c :
       split
       · exact writeReturnFrameToTcb_preserves_objects_invExt post tid f hObjInv
       · exact writeReturnFrameToTcb_preserves_objects_invExt post tid f hObjInv
+  | restarts =>
+    cases hP : pre.scheduler.currentOnCore c with
+    | none => simp only [stageCallerReturn, stageCallerReturnFor, hP]; exact hObjInv
+    | some tid =>
+      simp only [stageCallerReturn, stageCallerReturnFor, hP]
+      split
+      · unfold rewindCurrentCallerToSvc
+        exact updateTcbContext_preserves_objects_invExt post tid
+            (fun r => restartAtSvc (stageReturnWords r (post.machine.regsOnCore c).x0 (post.machine.regsOnCore c).x1
+            (post.machine.regsOnCore c).x2 (post.machine.regsOnCore c).x3 (post.machine.regsOnCore c).x4
+            (post.machine.regsOnCore c).x5)) hObjInv
+      · exact updateTcbContext_preserves_objects_invExt post tid restartAtSvc hObjInv
 
 end SeLe4n.Kernel.Architecture

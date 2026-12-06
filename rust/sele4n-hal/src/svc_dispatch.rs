@@ -319,6 +319,25 @@ pub enum SvcOutcome {
     /// `NBSend` whose capability lookup fails, write no message register.
     /// The trap layer writes nothing over the trapped `x0`-`x5`.
     Resumed,
+    /// WS-SX SX53.3 part 2: the caller **re-issues its syscall** (outcome
+    /// tag 4, `SyscallOutcome.restarts`).  A delete, revoke or space change
+    /// whose delete loop reached a preemption point committed the deletes
+    /// so far, and the thread returns to its `SVC` with every register it
+    /// trapped with, as seL4's preempted `cteDelete` leaves the thread
+    /// `Restart`.  No frame exists; the context restore rewinds the saved
+    /// program counter itself, and where the dispatch installed no context
+    /// the trap layer moves `ELR_EL1` back one instruction
+    /// ([`restart_at_svc`]).
+    Restarted,
+}
+
+/// WS-SX SX53.3 part 2: the return address of a restarted syscall — the
+/// `SVC` itself, one 4-byte A64 instruction before the trapped `ELR_EL1`
+/// (Lean's `Architecture.restartAtSvc`).  An `SVC` taken from EL0 returns to
+/// the instruction after it, so the trapped address is at least 4 and the
+/// subtraction never wraps; `wrapping_sub` keeps the arm total regardless.
+pub const fn restart_at_svc(elr: u64) -> u64 {
+    elr.wrapping_sub(4)
 }
 
 /// WS-RA: the label-encoded error frame for a prefilter rejection —
@@ -367,6 +386,9 @@ pub fn error_frame_regs(kernel_error_discriminant: u32) -> [u64; 6] {
 ///   `Ok(SvcOutcome::Resumed)`     — the caller resumes with the registers
 ///                                   it trapped with (tag 3): a non-`Call`
 ///                                   whose error seL4 discards.
+///   `Ok(SvcOutcome::Restarted)`   — the caller re-issues its syscall
+///                                   (tag 4): a delete loop stopped at a
+///                                   preemption point; no frame exists.
 ///   `Ok(SvcOutcome::Faulted)`     — the caller took a fault at the seam
 ///                                   (tag 2); no frame exists and the trap
 ///                                   layer halts if no successor was
@@ -458,7 +480,8 @@ pub fn dispatch_svc(syscall_word: u64) -> Result<SvcOutcome, DispatchError> {
         1 => Ok(SvcOutcome::Blocked),
         2 => Ok(SvcOutcome::Faulted),
         3 => Ok(SvcOutcome::Resumed),
-        // `SyscallOutcome.tagWord` is total over {0, 1, 2, 3}; anything else
+        4 => Ok(SvcOutcome::Restarted),
+        // `SyscallOutcome.tagWord` is total over {0, 1, 2, 3, 4}; anything else
         // means the FFI boundary itself is broken.  Fail closed and loud,
         // like every impossible-input arm in this crate.
         other => panic!("lean_syscall_dispatch_cross_core returned unknown outcome tag {other}"),
@@ -748,5 +771,13 @@ mod tests {
                 .expect("a fault tag label is a delivery");
             assert_eq!(resp.msg_info().label(), tag);
         }
+    }
+
+    /// WS-SX SX53.3 part 2: a restarted syscall's return address is the
+    /// `SVC` itself, one A64 instruction before the trapped `ELR_EL1`.
+    #[test]
+    fn restart_at_svc_rewinds_one_instruction() {
+        assert_eq!(restart_at_svc(0x40_0004), 0x40_0000);
+        assert_eq!(restart_at_svc(4), 0);
     }
 }
