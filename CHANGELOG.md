@@ -37,8 +37,9 @@ space's flat maps is 3.2.
   slot. So two slots naming one table are one slot (`tableRefsRecorded.unique`).
   It is proved kept by `pageTableMap`, by `pageTableUnmap` and by frame steps.
   The remaining writers are 3.2's obligations.
-- `TableEntries`' `Repr` is inline and built from no literal, so the linked
-  image keeps no survivor for it.
+- `TableEntries`' `Repr` shows the byte count. The linked image keeps it as a
+  survivor outside the roots, as it keeps the other object fields' `Repr`
+  instances: `scripts/kernel_image_survivors.json` pins it on both platforms.
 
 Tests: the binding suite maps at the bound (refused, nothing mapped), one below
 it (mapped, counter at 2^64 − 1), and an unaligned address at the bound

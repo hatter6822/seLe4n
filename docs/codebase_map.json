@@ -5,9 +5,9 @@
     "url": "https://github.com/hatter6822/seLe4n",
     "head": {
       "branch": "table-entries-in-place",
-      "commit_sha": "d6ebdb660d3f4cc801549a71f8e790af9f056542",
-      "tree_sha": "441c726a0c9b0385c0e7c1473523ec0e7cdfe7fe",
-      "committed_at_utc": "2026-12-06T17:35:17+00:00"
+      "commit_sha": "5de0e01b62e3cfb1b79c23a4d3d1b486a4fc31fa",
+      "tree_sha": "f3663fac7e396b0c5a746c352d47cf154c5eec3c",
+      "committed_at_utc": "2026-12-06T17:35:41+00:00"
     }
   },
   "source_sync": {
@@ -17,7 +17,7 @@
       "tests/**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "78b59a058ee3d50d60106d43e86f271c742d8e43bb2cbd66c0534d57b281a6fd"
+    "source_digest": "89d337f548942172c63d450f4d9bafc604dcfe73ffa1b166b5f55b6ad76a5ccc"
   },
   "summary": {
     "module_count": 827,
@@ -27,7 +27,7 @@
     "version": "0.37.117",
     "lean_toolchain": "v4.28.0",
     "production_files": 753,
-    "production_loc": 739585,
+    "production_loc": 739586,
     "test_files": 74,
     "test_loc": 97022,
     "proved_theorem_lemma_decls": 27754,
@@ -565603,7 +565603,7 @@
           "kind": "instance",
           "name": "instRepr",
           "full_name": "SeLe4n.Model.TableEntries.instRepr",
-          "line": 46,
+          "line": 47,
           "called": [
             "SeLe4n.Model.TableEntries"
           ]
@@ -565612,14 +565612,14 @@
           "kind": "def",
           "name": "zeroFill",
           "full_name": "SeLe4n.Model.TableEntries.zeroFill",
-          "line": 49,
+          "line": 50,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "zeroFill_data",
           "full_name": "SeLe4n.Model.TableEntries.zeroFill_data",
-          "line": 53,
+          "line": 54,
           "called": [
             "SeLe4n.Model.TableEntries.zeroFill"
           ]
@@ -565628,7 +565628,7 @@
           "kind": "theorem",
           "name": "zeroFill_empty_size",
           "full_name": "SeLe4n.Model.TableEntries.zeroFill_empty_size",
-          "line": 62,
+          "line": 63,
           "called": [
             "SeLe4n.Model.TableEntries.zeroFill",
             "SeLe4n.Model.TableEntries.zeroFill_data"
@@ -565638,7 +565638,7 @@
           "kind": "def",
           "name": "zeroBytes",
           "full_name": "SeLe4n.Model.TableEntries.zeroBytes",
-          "line": 69,
+          "line": 70,
           "called": [
             "SeLe4n.Model.TableEntries.zeroFill"
           ]
@@ -565647,7 +565647,7 @@
           "kind": "def",
           "name": "fresh",
           "full_name": "SeLe4n.Model.TableEntries.fresh",
-          "line": 75,
+          "line": 76,
           "called": [
             "SeLe4n.Model.TableEntries",
             "SeLe4n.Model.TableEntries.zeroBytes",
@@ -565658,7 +565658,7 @@
           "kind": "theorem",
           "name": "fresh_bytes",
           "full_name": "SeLe4n.Model.TableEntries.fresh_bytes",
-          "line": 78,
+          "line": 79,
           "called": [
             "SeLe4n.Model.TableEntries",
             "SeLe4n.Model.TableEntries.fresh",
@@ -565670,7 +565670,7 @@
           "kind": "theorem",
           "name": "bytes_set_get",
           "full_name": "SeLe4n.Model.TableEntries.bytes_set_get",
-          "line": 85,
+          "line": 86,
           "called": [
             "SeLe4n.Model.TableEntries"
           ]
@@ -565679,7 +565679,7 @@
           "kind": "def",
           "name": "unshare",
           "full_name": "SeLe4n.Model.TableEntries.unshare",
-          "line": 95,
+          "line": 96,
           "called": [
             "SeLe4n.Model.TableEntries"
           ]
@@ -565688,7 +565688,7 @@
           "kind": "def",
           "name": "unshareImpl",
           "full_name": "SeLe4n.Model.TableEntries.unshareImpl",
-          "line": 99,
+          "line": 100,
           "called": [
             "SeLe4n.Model.TableEntries",
             "SeLe4n.Model.TableEntries.bytes_set_get"
@@ -565698,7 +565698,7 @@
           "kind": "theorem",
           "name": "unshare_eq_impl",
           "full_name": "SeLe4n.Model.TableEntries.unshare_eq_impl",
-          "line": 102,
+          "line": 103,
           "called": [
             "SeLe4n.Model.TableEntries.bytes_set_get",
             "SeLe4n.Model.TableEntries.unshare",
@@ -565709,14 +565709,14 @@
           "kind": "def",
           "name": "entryOffset",
           "full_name": "SeLe4n.Model.TableEntries.entryOffset",
-          "line": 112,
+          "line": 113,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "entryOffset_bound",
           "full_name": "SeLe4n.Model.TableEntries.entryOffset_bound",
-          "line": 114,
+          "line": 115,
           "called": [
             "SeLe4n.Model.TableEntries.entryOffset"
           ]
@@ -565725,7 +565725,7 @@
           "kind": "def",
           "name": "entryIs",
           "full_name": "SeLe4n.Model.TableEntries.entryIs",
-          "line": 119,
+          "line": 120,
           "called": [
             "SeLe4n.Kernel.Architecture.le64At",
             "SeLe4n.Model.TableEntries",
@@ -565736,7 +565736,7 @@
           "kind": "def",
           "name": "writeEntry",
           "full_name": "SeLe4n.Model.TableEntries.writeEntry",
-          "line": 124,
+          "line": 125,
           "called": [
             "SeLe4n.Kernel.Architecture.setLe64",
             "SeLe4n.Kernel.Architecture.size_setLe64",
@@ -565748,7 +565748,7 @@
           "kind": "theorem",
           "name": "writeEntry_entryIs_self",
           "full_name": "SeLe4n.Model.TableEntries.writeEntry_entryIs_self",
-          "line": 128,
+          "line": 129,
           "called": [
             "SeLe4n.Kernel.Architecture.le64At",
             "SeLe4n.Kernel.Architecture.le64At_setLe64_of_disjoint",
@@ -565765,7 +565765,7 @@
           "kind": "theorem",
           "name": "le64At_writeEntry_of_disjoint",
           "full_name": "SeLe4n.Model.TableEntries.le64At_writeEntry_of_disjoint",
-          "line": 140,
+          "line": 141,
           "called": [
             "SeLe4n.Kernel.Architecture.le64At",
             "SeLe4n.Kernel.Architecture.le64At_setLe64_of_disjoint",
@@ -565779,7 +565779,7 @@
           "kind": "theorem",
           "name": "entryIs_writeEntry_ne",
           "full_name": "SeLe4n.Model.TableEntries.entryIs_writeEntry_ne",
-          "line": 148,
+          "line": 149,
           "called": [
             "SeLe4n.Model.TableEntries",
             "SeLe4n.Model.TableEntries.entryIs",
@@ -565792,7 +565792,7 @@
           "kind": "theorem",
           "name": "fresh_entryIs",
           "full_name": "SeLe4n.Model.TableEntries.fresh_entryIs",
-          "line": 158,
+          "line": 159,
           "called": [
             "SeLe4n.Kernel.Architecture.le64At",
             "SeLe4n.Model.TableEntries",
