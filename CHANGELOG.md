@@ -1,3 +1,49 @@
+## v0.37.117 — seL4's bounded delete, part 3.1: table entries, the epoch bound and unique table references (WS-SX SX53.3)
+
+The first sub-part of SX53.3 part 3 (D93, D101). Each page table, and each
+address space's top level, now carries its own 512 entries, as a seL4 page
+table holds its PTEs. Nothing reads them yet: the agreement with the address
+space's flat maps is 3.2.
+
+- **One interleaved array per table.** `TableEntries` is a 8192-byte unboxed
+  array, 16 bytes an entry: the descriptor word, then the mapping epoch at a
+  leaf entry or the child table's object at a table entry. `PageTableObject`
+  gains `entries` and `VSpaceRoot` gains `topEntries`. Each is built only at the
+  carve and the boot (`TableEntries.fresh`, neither inlined nor hoisted), so no
+  two objects share one and a write is in place. One array, not two: the HAL
+  serves anything past 4096 bytes as whole pages, so the interleaved array
+  takes three pages where two arrays would take four.
+- **The carve is charged what the heap serves.** `kernelHeapCellBytes` mirrors
+  the HAL's rounding (small classes in steps of 8 up to 4096, then whole
+  pages), and a table's array costs 12288 bytes (`tableEntriesHeapBytes_eq`).
+  A page table's carve is charged 13312 bytes, and a root's 17408. Tier 3 pins
+  the Rust constants the Lean mirrors. The heap gate's carve pins move to the
+  measured cells: page table 9 cells, 12528 bytes; root 100 cells, 15816 bytes.
+- **The epoch bound.** An entry holds the epoch in 64 bits, so a map whose
+  frame's counter would reach 2^64 is refused with `resourceExhausted`. The
+  check comes after every seL4 check and before any write, in the tag
+  (`tagFrameMapping`), in the remap's refusals and in the in-place admission.
+  `tagFrameMapping_epoch_lt` proves every stored epoch and counter is below
+  2^64. `tagFrameMapping_word_fresh` proves an earlier epoch never equals the
+  new one as a word, so a stale record never reads as a live mapping. The
+  branch is unreachable in practice.
+- **Entry primitives.** `TableEntries.writeEntry` writes an entry's two words
+  in place, and `entryIs` states what an entry holds. Proved: a write holds what
+  it wrote, leaves every other entry as it was, and a fresh array's entries are
+  all invalid.
+- **Unique table references.** `tableRefsRecorded` is l4v's
+  `unique_table_refs` with `valid_vs_lookup`, stated over the table's install
+  record: every slot an address space holds names a page table recorded at that
+  slot. So two slots naming one table are one slot (`tableRefsRecorded.unique`).
+  It is proved kept by `pageTableMap`, by `pageTableUnmap` and by frame steps.
+  The remaining writers are 3.2's obligations.
+- `TableEntries`' `Repr` is inline and built from no literal, so the linked
+  image keeps no survivor for it.
+
+Tests: the binding suite maps at the bound (refused, nothing mapped), one below
+it (mapped, counter at 2^64 − 1), and an unaligned address at the bound
+(seL4's refusal answered first). Tier 3 anchors the refusal's place.
+
 ## v0.37.116 — seL4's bounded delete, part 2: preemption points and restart (WS-SX SX53.3)
 
 The second part of SX53.3 (D91, D92, D94–D100). Before it, the revoke and the
