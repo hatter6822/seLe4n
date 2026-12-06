@@ -472,6 +472,41 @@ private def runMapBindingChecks : IO Unit := do
       (match mapAs d st slotEmpty with
         | .error (.invalidCapability 1) => true | _ => false)
 
+/-- WS-SX SX53.3 part 3.1 (D101): `st` with frame A's mapping counter set to
+`n`, as `2^64` maps of it would leave it. -/
+private def withFrameAEpoch (st : SystemState) (n : Nat) : SystemState :=
+  match st.getFrame? frameA with
+  | some f => { st with objects := st.objects.insert frameA (.frame { f with mapEpoch := n }) }
+  | none => st
+
+/-- WS-SX SX53.3 part 3.1 (D101): **the epoch bound**.  A map whose frame's
+counter would reach `2^64` is refused with `resourceExhausted` and maps
+nothing; one below it maps and leaves the counter at the last value the
+64-bit word holds; and a map that one of seL4's checks refuses answers that
+check's error whatever the counter, as the bound is checked after them. -/
+private def runEpochBoundChecks : IO Unit := do
+  IO.println "-- §5a the mapping epoch bound (D101)"
+  match scenario ownRootCap with
+  | none => assertBool "the epoch-bound scenario builds" false
+  | some st => do
+    let top := 18446744073709551615
+    let exhausted := withFrameAEpoch st top
+    let r := mapAs (decodeMap 0x50000 slotFrameRO) exhausted
+    assertBool "a map whose frame's counter would reach 2^64 is refused (resourceExhausted)"
+      (match r with | .error .resourceExhausted => true | _ => false)
+    assertBool "and maps nothing"
+      (!(stillMapped exhausted attackerAsid freshVaddr))
+    assertBool "a map one below the bound maps, its counter left at 2^64 - 1"
+      (match mapAs (decodeMap 0x50000 slotFrameRO) (withFrameAEpoch st (top - 1)) with
+        | .ok ((), st') => stillMapped st' attackerAsid freshVaddr &&
+            ((st'.getFrame? frameA).map (·.mapEpoch) == some top)
+        | .error _ => false)
+    let dUnaligned := decodeMap 0x50800 slotFrameRO
+    let plain := match mapAs dUnaligned st with | .error e => some e | .ok _ => none
+    assertBool "a refusal seL4 makes is answered first, whatever the counter"
+      (plain.isSome && plain != some .resourceExhausted && (match mapAs dUnaligned exhausted with
+        | .error e => some e == plain | .ok _ => false))
+
 -- ============================================================================
 -- §6  The authorized paths still work — the gate is not a blanket denial
 -- ============================================================================
@@ -3785,6 +3820,7 @@ def runVSpaceCapabilityBindingChecks : IO Unit := do
   runUnmapBindingChecks
   runUnifyBindingChecks
   runMapBindingChecks
+  runEpochBoundChecks
   runAlignmentChecks
   runFrameCapabilityChecks
   runCarveChecks

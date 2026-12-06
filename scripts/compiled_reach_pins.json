@@ -2215,7 +2215,6 @@
   "SeLe4n.Model.instReprIntrusiveQueue",
   "SeLe4n.Model.instReprIpcTimeoutResult",
   "SeLe4n.Model.instReprIpcTimeoutResult.repr",
-  "SeLe4n.Model.instReprKernelObject",
   "SeLe4n.Model.instReprLinkField",
   "SeLe4n.Model.instReprLinkField.repr",
   "SeLe4n.Model.instReprMappedPage",
@@ -4764,10 +4763,6 @@
   },
   {
    "constant": "SeLe4n.Kernel.RobinHood.insertPlacesLoop",
-   "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
-  },
-  {
-   "constant": "SeLe4n.Kernel.RobinHood.instReprRHEntry.repr",
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
   {
@@ -7419,10 +7414,6 @@
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
   {
-   "constant": "SeLe4n.Model.instReprEpochSpare",
-   "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
-  },
-  {
    "constant": "SeLe4n.Model.instReprFault.repr",
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
@@ -7447,19 +7438,11 @@
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
   {
-   "constant": "SeLe4n.Model.instReprKernelObject.repr",
-   "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
-  },
-  {
    "constant": "SeLe4n.Model.instReprKernelObjectType.repr",
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
   {
    "constant": "SeLe4n.Model.instReprLookupFault.repr",
-   "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
-  },
-  {
-   "constant": "SeLe4n.Model.instReprMappingSpare",
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
   {
@@ -7472,10 +7455,6 @@
   },
   {
    "constant": "SeLe4n.Model.instReprPagePermissions.repr",
-   "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
-  },
-  {
-   "constant": "SeLe4n.Model.instReprPageTableObject.repr",
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
   {
@@ -7503,10 +7482,6 @@
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
   {
-   "constant": "SeLe4n.Model.instReprTableSlotCell",
-   "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
-  },
-  {
    "constant": "SeLe4n.Model.instReprThreadFault.repr",
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
@@ -7528,10 +7503,6 @@
   },
   {
    "constant": "SeLe4n.Model.instReprUntypedObject.repr",
-   "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
-  },
-  {
-   "constant": "SeLe4n.Model.instReprVSpaceRoot.repr",
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
   {

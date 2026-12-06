@@ -4794,6 +4794,11 @@ a remap that passes these is refused by nothing the unmap leaves behind. -/
             else if !(frame.base.toNat < 2 ^ st.machine.physicalAddressWidth) then
               .error .addressOutOfBounds
             else if !args.perms.wxCompliant then .error .policyDenied
+            -- WS-SX SX53.3 part 3.1 (D101): the new mapping's epoch, after
+            -- every refusal seL4 makes and before the unmap writes, as the
+            -- fresh map's tag checks it (`tagFrameMapping`); unreachable in
+            -- practice.
+            else if !mapEpochRoomFor frame.mapEpoch then .error .resourceExhausted
             else .ok ()
 
 /-- **WS-SX SX6.3 (D6): `seL4_ARM_Page_Map`'s address space and operands.**

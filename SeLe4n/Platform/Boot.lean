@@ -1071,8 +1071,12 @@ theorem tcbReferencesReservedIdleSlot_def (tcb : TCB) :
     constructor's fields, and the pattern fails when a field is added. -/
 def vspaceRootReferencesReservedIdleSlot (vsr : VSpaceRoot) : Bool :=
   match vsr with
+  -- WS-SX SX53.3 part 3.1: a configured root's top-level entries are fresh,
+  -- all invalid, so they name no object; part 3.2's boot table builders write
+  -- table entries, whose second word names a table, and this arm reads them
+  -- then (SEL4_ABI_FIDELITY_PLAN.md, SX53.3 part 3.2).
   | ⟨_asid, _mappings, _tableBase, _tables, _mappingEpochs, _mappingSpare,
-      _epochSpare, _tableSlotSpare⟩ => false
+      _epochSpare, _topEntries, _tableSlotSpare⟩ => false
 
 /-- **WS-BP BP7.1**: a **frame** — a physical address, a memory kind,
     a mapping epoch counter (PR #904 review) and a write-or-execute mode
@@ -1089,7 +1093,7 @@ def frameReferencesReservedIdleSlot (f : FrameObject) : Bool :=
     (`bootSafeObjectCheck`), so this arm only has to say where the id sits. -/
 def pageTableReferencesReservedIdleSlot (p : PageTableObject) : Bool :=
   match p with
-  | ⟨_base, installed, installRoot, _level, _index, _slotCell⟩ =>
+  | ⟨_base, installed, installRoot, _level, _index, _slotCell, _entries⟩ =>
     installed && SeLe4n.Kernel.isIdleObjId installRoot
 
 /-- WS-SX SX53.2 part 8: a boot **ASID pool** names an object in each entry

@@ -210,6 +210,7 @@ import SeLe4n.Kernel.Architecture.TlbShootdownLockSet
 -- tlbInvalidationConsistent_perCore, the 13th proofLayerInvariantBundle
 -- conjunct) — mounted on `SystemState.perCoreTlb`.
 import SeLe4n.Kernel.Architecture.PerCoreTlbModel
+import SeLe4n.Kernel.Architecture.TableReferences
 -- WS-SM SM7.D: the per-core **instruction-cache** model — the cache-side
 -- companion of `PerCoreTlbModel`.  `IC IALLU` reaches only the executing PE,
 -- so the kernel must issue the inner-shareable broadcast variant

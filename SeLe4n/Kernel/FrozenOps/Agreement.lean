@@ -118,7 +118,8 @@ def frozenObjectAgrees (f : FrozenKernelObject) (l : KernelObject) : Bool :=
   -- The spare mapping cells are not compared: they are no mapping
   -- (`MappingSpare`, `EpochSpare`, `TableSlotCell`: each logically one value).
   | .vspaceRoot (fv@⟨fasid, _fm, fbase, ftables, _fepochs, _fspare⟩),
-    .vspaceRoot (lv@⟨lasid, _lm, lbase, ltables, _lepochs, _lspare, _lespare, _ltspare⟩) =>
+    .vspaceRoot (lv@⟨lasid, _lm, lbase, ltables, _lepochs, _lspare, _lespare, _lentries,
+      _ltspare⟩) =>
       fasid == lasid && fbase == lbase && ftables == ltables
         && frozenVSpaceMappingsAgree fv lv
   | _, _ => false

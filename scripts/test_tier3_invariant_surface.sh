@@ -21336,4 +21336,29 @@ run_check "INVARIANT" rg -n '^    let v := classify env fwd pop \(codeRoots \+\+
 run_check "INVARIANT" rg -n '^  failures := failures \+\+ reconcile v\.unrooted pins anchorOnly$' tests/TheoremLivenessGate.lean
 run_check "INVARIANT" rg -n '^    let ws := ws \+\+ anchorOnlyUnkept env fwd v\.unrooted anchorOnly pins$' tests/TheoremLivenessGate.lean
 run_check "INVARIANT" rg -n '^            got = anchors\.classify_search\(line\)$' scripts/theorem_anchor_lines.py
+# WS-SX SX53.3 part 3.1 (D101): a table's entry array is charged the heap run
+# the HAL serves it: the Lean rounding mirrors lean_heap.rs's constants, and the
+# carve charges the page table and the root through it.
+run_check "INVARIANT" rg -n '^pub const PAGE_SIZE: usize = 4096;$' rust/sele4n-hal/src/lean_heap.rs
+run_check "INVARIANT" rg -n '^pub const OBJECT_SIZE_DELTA: usize = 8;$' rust/sele4n-hal/src/lean_heap.rs
+run_check "INVARIANT" rg -n '^pub const MAX_SMALL_OBJECT_SIZE: usize = 4096;$' rust/sele4n-hal/src/lean_heap.rs
+run_check "INVARIANT" rg -n '^        let pages = size\.div_ceil\(PAGE_SIZE\);$' rust/sele4n-hal/src/lean_heap.rs
+run_check "INVARIANT" rg -n '^noncomputable def kernelHeapPageBytes : Nat := 4096$' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
+run_check "INVARIANT" rg -n '^noncomputable def kernelHeapMaxSmallBytes : Nat := 4096$' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
+run_check "INVARIANT" rg -n '^noncomputable def kernelHeapSizeQuantum : Nat := 8$' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
+run_check "INVARIANT" rg -n '^theorem tableEntriesHeapBytes_eq : tableEntriesHeapBytes = 12288 := by$' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
+run_check "INVARIANT" rg -n '^theorem carvedPageTableHeapBytes_eq : carvedPageTableHeapBytes = 13312 := by$' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
+run_check "INVARIANT" rg -n -U '^theorem carvedVSpaceRootHeapBytes_eq :\n    carvedVSpaceRootHeapBytes = carvedObjectHeapBytes \+ 4 \* 1024 \+ tableEntriesHeapBytes := by$' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
+run_check "INVARIANT" rg -n '^theorem CarveRequest\.objectHeapBytes_pageTable($|[ ({:\[\]])' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
+# WS-SX SX53.3 part 3.1 (D101): a mapping epoch stays below 2^64.  The tag
+# refuses with resourceExhausted once the frame and the address space resolve
+# and before its first store; the fresh map's in-place admission and the
+# remap's refusals check the same bound last.
+run_check "INVARIANT" rg -n -U '^@\[inline\] def mapEpochRoomFor \(n : Nat\) : Bool := \(n \+ 1\) >>> 64 == 0$' SeLe4n/Kernel/Architecture/PageTeardown.lean
+run_check "INVARIANT" rg -n -U '^def tagFrameMapping [^\n]*\n[^\n]*\n  fun st =>\n    match st\.getFrame\? frameId, Architecture\.resolveAsidRoot st asid with\n    \| some f, some \(rootId, root\) =>\n      if !mapEpochRoomFor f\.mapEpoch then \.error \.resourceExhausted\n      else\n      match storeObject rootId$' SeLe4n/Kernel/Architecture/PageTeardown.lean
+run_check "INVARIANT" rg -n '^theorem mapEpochRoomFor_iff($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/PageTeardown.lean
+run_check "INVARIANT" rg -n '^theorem tagFrameMapping_epoch_lt($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/PageTeardown.lean
+run_check "INVARIANT" rg -n '^theorem tagFrameMapping_word_fresh($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/PageTeardown.lean
+run_check "INVARIANT" rg -n -U '^  st\.objects\.findsInPlace \(frameCapObjId frameCap\) &&\n  mapEpochRoomFor frame\.mapEpoch\n\n' SeLe4n/Kernel/VSpacePerform.lean
+run_check "INVARIANT" rg -n -U '^            else if !args\.perms\.wxCompliant then \.error \.policyDenied\n( *\n)*            else if !mapEpochRoomFor frame\.mapEpoch then \.error \.resourceExhausted\n            else \.ok \(\)$' SeLe4n/Kernel/API.lean
 finalize_report

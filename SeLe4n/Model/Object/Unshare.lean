@@ -207,7 +207,8 @@ def KernelObject.unshareImpl : KernelObject → KernelObject
       epochSpare := Quot.lift
         (fun a => Squash.mk (epochSpareCells (v.mappingEpochs.capacity - v.mappingEpochs.size)
           (a.map unshareEpochCell)))
-        (fun _ _ _ => Subsingleton.elim _ _) v.epochSpare }
+        (fun _ _ _ => Subsingleton.elim _ _) v.epochSpare
+      topEntries := v.topEntries.unshare }
   | .untyped u => .untyped { u with regionBase := opaqueId u.regionBase }
   | .schedContext sc => .schedContext { sc with scId := opaqueId sc.scId }
   | .reply r => .reply { r with replyId := opaqueId r.replyId }
@@ -215,7 +216,8 @@ def KernelObject.unshareImpl : KernelObject → KernelObject
   | .pageTable p => .pageTable { p with
       base := opaqueId p.base
       slotCell := Quot.lift (fun a => Squash.mk (a.map unshareTableSlot))
-        (fun _ _ _ => Subsingleton.elim _ _) p.slotCell }
+        (fun _ _ _ => Subsingleton.elim _ _) p.slotCell
+      entries := p.entries.unshare }
   -- WS-SX SX53.2 part 8: a pool's record and its binding array.
   | .asidPool p => .asidPool { slot := opaqueId p.slot, entries := p.entries.map opaqueId }
 
@@ -232,12 +234,12 @@ def KernelObject.unshareImpl : KernelObject → KernelObject
     exact CNode.ext_of_fields rfl rfl rfl rfl rfl rfl
   case vspaceRoot v =>
     simp only [KernelObject.unshare, KernelObject.unshareImpl, opaqueId, RHTable.unshare,
-      KernelObject.vspaceRoot.injEq]
+      TableEntries.unshare, KernelObject.vspaceRoot.injEq]
     cases v
     simp only [VSpaceRoot.mk.injEq, true_and, and_true]
     exact ⟨Subsingleton.elim _ _, Subsingleton.elim _ _⟩
   case pageTable p =>
-    simp only [KernelObject.unshare, KernelObject.unshareImpl, opaqueId,
+    simp only [KernelObject.unshare, KernelObject.unshareImpl, opaqueId, TableEntries.unshare,
       PageTableObject.with_slotCell]
   case tcb t =>
     have hS : unshareSpaceCell = id := funext unshareSpaceCell_eq

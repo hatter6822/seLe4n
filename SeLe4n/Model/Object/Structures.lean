@@ -11,6 +11,7 @@ import SeLe4n.Model.Object.Types
 import SeLe4n.Model.Object.Reply
 import SeLe4n.Kernel.RobinHood.Bridge
 import SeLe4n.Model.AsidPoolTable
+import SeLe4n.Model.TableEntries
 
 namespace SeLe4n.Model
 
@@ -168,15 +169,11 @@ abbrev MappingSpare :=
   Squash (Array (Option
     (SeLe4n.Kernel.RobinHood.RHEntry SeLe4n.VAddr (SeLe4n.PAddr × PagePermissions))))
 
-instance : Repr MappingSpare := ⟨fun _ _ => "spare mapping cells"⟩
-
 /-- WS-ZA ZA5.4, ZA6.35: the cells a root keeps for its mappings' epochs (each a
 `some` and its entry), given and handed back as `MappingSpare`'s are.
 Logically one value (`VSpaceRoot.with_epochSpare`). -/
 abbrev EpochSpare :=
   Squash (Array (Option (SeLe4n.Kernel.RobinHood.RHEntry SeLe4n.VAddr Nat)))
-
-instance : Repr EpochSpare := ⟨fun _ _ => "spare epoch cells"⟩
 
 /-- WS-ZA ZA5.4: the cell a page table's slot takes in the address space that
 holds it — the list cell of `VSpaceRoot.tables` and its slot record — kept by
@@ -185,8 +182,6 @@ install writes the slot over it, as a hardware table's parent entry is memory
 already there; a removal hands it back.  A `Squash`, so logically one value: no
 theorem reads it (`PageTableObject.with_slotCell`, `VSpaceRoot.with_tableSlotSpare`). -/
 abbrev TableSlotCell := Squash (List PageTableSlot)
-
-instance : Repr TableSlotCell := ⟨fun _ _ => "spare table slot cell"⟩
 
 instance : DecidableEq TableSlotCell := fun a b => isTrue (Subsingleton.elim a b)
 
@@ -231,10 +226,12 @@ structure VSpaceRoot where
   /-- WS-ZA ZA5.4, ZA6.35: the cells the root's maps write their epochs over
       (`EpochSpare`). -/
   epochSpare : EpochSpare := Squash.mk #[]
+  /-- WS-SX SX53.3 part 3.1 (D101): **the address space's top-level entries**,
+      the 512 the walk reads first (`TableEntries`), built with the root. -/
+  topEntries : TableEntries := TableEntries.fresh ()
   /-- WS-ZA ZA5.4: the slot cell a table removal has just taken out of
       `tables`, on its way back to the table (`TableSlotCell`). -/
   tableSlotSpare : TableSlotCell := Squash.mk []
-  deriving Repr
 
 namespace VSpaceRoot
 
@@ -866,7 +863,23 @@ structure PageTableObject where
       table's cell is part of the table's own memory: a retype carves it with
       the object (`KernelObject.unshare` gives each its own). -/
   slotCell : TableSlotCell := Squash.mk [⟨0, 0, ⟨0⟩⟩]
-  deriving Repr, DecidableEq
+  /-- WS-SX SX53.3 part 3.1 (D101): **the table's 512 entries**, as a seL4 page
+      table holds its PTEs (`TableEntries`), built with the table. -/
+  entries : TableEntries := TableEntries.fresh ()
+  deriving DecidableEq
+
+/-- WS-SX SX53.3 part 3.1: **the entries of one translation table**, ARMv8's
+4 KiB granule: 512, indexed by nine bits of the virtual address. -/
+noncomputable def tableEntryCount : Nat := 512
+
+/-- WS-SX SX53.3 part 3.1: **the bytes of one entry of a table's entry
+array**: the descriptor word the walker reads, then a second word, the mapping
+epoch at a page's entry or the table's object at a table's entry
+(`PageTableObject.entries`). -/
+noncomputable def tableEntryBytes : Nat := 16
+
+/-- WS-SX SX53.3 part 3.1: **the bytes of a table's entry array**. -/
+noncomputable def tableEntryArrayBytes : Nat := tableEntryCount * tableEntryBytes
 
 /-- **WS-SX SX53.2 part 8: an ASID pool**, seL4's `asid_pool_t`: a 4 KiB kernel
 object carved from an untyped by `ARM_ASIDControl_MakePool` (or created by the
@@ -900,7 +913,7 @@ named it and every uninstalled table projects the same way. -/
 @[simp] theorem with_slotCell (p : PageTableObject) (v : TableSlotCell) :
     { p with slotCell := v } = p := by
   cases p
-  simp only [PageTableObject.mk.injEq, true_and]
+  simp only [PageTableObject.mk.injEq, true_and, and_true]
   exact Subsingleton.elim _ _
 
 @[simp] theorem base_uninstalled (p : PageTableObject) : p.uninstalled.base = p.base := rfl
@@ -3824,7 +3837,6 @@ inductive KernelObject where
   | pageTable (p : PageTableObject)
   /-- **WS-SX SX53.2 part 8**: an ASID pool; see `AsidPool`. -/
   | asidPool (p : AsidPool)
-  deriving Repr
 
 /-- WS-G5: Manual `BEq` for `KernelObject` dispatching to constituent `BEq`
 instances. CNode comparison uses the entry-wise `BEq CNode` instance above. -/

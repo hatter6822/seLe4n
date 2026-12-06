@@ -88,6 +88,8 @@ def CarveRequest.windowHeapBytes (st : SystemState) (req : CarveRequest) (count 
 @[inline] def CarveRequest.objectHeapBytesW (k n : Nat) : Nat :=
   match k with
   | 2 => carvedVSpaceRootHeapBytes
+  -- `carvedPageTableHeapBytes` (`carvedPageTableHeapBytes_eq`), as a literal
+  | 3 => 13312
   | 4 => carvedTcbHeapBytes
   | 7 => carvedObjectHeapBytes + cnodeSlotHeapBytes * 2 ^ (min n maxCSpaceDepth)
   | 10 => carvedAsidPoolHeapBytes

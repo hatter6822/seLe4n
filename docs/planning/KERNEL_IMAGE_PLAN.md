@@ -27,6 +27,11 @@ them.
 | KI3 | Tactic syntax, macros and `_auto` constants out of the image's imports: a module the image links imports no tactic or `autoParam` machinery it does not run. | No `_auto_N` constant and no syntax declaration survives in either image. |
 | KI4 | Initializer work only for reached constants: a module's initializer initialises only constants the kernel image's roots reach (the rest are made `noncomputable` or moved out). | Every symbol of the two images is in the roots' call graph; the survivor pin is empty. |
 
+KI2 has started early. At `v0.37.117`, WS-SX SX53.3 part 3.1 moved the
+`Repr` of `KernelObject`, `VSpaceRoot`, `PageTableObject`, `TableEntries` and
+the spare cells into `SeLe4n/Testing/ObjectRepr.lean`, and dropped those types'
+rows from both pins. KI2 owns every other kernel type's instances.
+
 ## Standing constraints
 
 - The frozen stack (`FROZEN_EXECUTE_PHASE_PLAN.md`) is kept by its debt row
