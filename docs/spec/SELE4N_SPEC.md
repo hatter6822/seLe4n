@@ -51,8 +51,8 @@ enforcement, and scheduling.
 |-----------|-------|
 | **Package version** | `0.37.115` (`lakefile.toml`) |
 | **Lean toolchain** | `v4.28.0` (`lean-toolchain`) |
-| **Production LoC** | 735,057 across 747 Lean files |
-| **Test LoC** | 96,892 across 74 Lean test suites |
+| **Production LoC** | 735,154 across 747 Lean files |
+| **Test LoC** | 96,901 across 74 Lean test suites |
 | **Proved declarations** | 27,578 theorem/lemma declarations (zero sorry/axiom) |
 | **Target hardware** | Raspberry Pi 5 (BCM2712 / ARM Cortex-A76 / ARMv8-A) |
 | **Latest audit** | pre-SM10 completeness audit at `v0.34.3` — [`UNFINISHED_SMP_WORK.md`](../planning/UNFINISHED_SMP_WORK.md), 171 confirmed findings. Prior baselines in [`docs/audits/`](../audits) |
@@ -6634,12 +6634,13 @@ offset)`), every slot empty (`DeleteFirst`), the reset, the region for all
 store's capacity for `n` more objects and the kernel heap for `n` objects with the tables'
 growth (`windowHeapBytes`).  The heap's refusal, like the region's, carries the
 untyped's own bytes left (`untypedMemoryLeft`, seL4's `memoryLeft`), and so
-does a single carve's (`retypeSourceMemoryLeft`); no refusal carries the heap's
-free bytes, which every security label shares and the projection omits.  Every
-refusal reads the heap only through its admission bit
-(`untypedRetypeRefusalWith_heapFree`, `untypedRetypeWindowRefusalWith_heapFree`),
-and that one bit is registered debt until WS-UC UC9 retires the heap check
-(`v0.37.115`).  Only then do the carves run
+does a single carve's, which also asks the heap after every other check
+(`untypedRetypeRefusalWith`); no refusal carries the heap's free bytes, which
+every security label shares and the projection omits.  Every refusal reads the
+heap only through its admission bit (`untypedRetypeRefusalWith_heapFree`,
+`untypedRetypeWindowRefusalWith_heapFree`); that one bit is the accepted covert
+channel CC-9 (`acceptedCovertChannel_heapAdmission`) and registered debt until
+WS-UC UC9 retires the heap check (`v0.37.115`).  Only then do the carves run
 (`untypedRetypeWindowWrites`).  On tables that hold `invExt`, an admitted
 window runs every carve (`untypedRetypeWindow_admitsEveryCarve`,
 `Lifecycle/Operations/RetypeWindowAdmission.lean`): no refusal follows a
@@ -12850,10 +12851,12 @@ contention), which is what leaves the lock-contention channel CC-5 a
 hardware *timing* channel and nothing more.
 
 **The accepted covert channels are data.**  `acceptedCovertChannelsPerCore`
-lists CC-1 … CC-7 as `CovertChannel` records carrying the plan's channel
+lists CC-1 … CC-9 as `CovertChannel` records carrying the plan's channel
 number, the WS-W mitigation note, the severity, whether the channel is
-*model-visible* (carried by `ObservableState`) and whether SMP gives it one
-instance per core — three model-visible, four hardware-only, five per-core,
+*model-visible* (carried by the model: `ObservableState`, or for CC-8's audit
+trail and CC-9's retype heap admission the caller's own syscall outcome) and
+whether SMP gives it one instance per core — five model-visible, four
+hardware-only, five per-core,
 each split checked rather than asserted, and each entry paired with the
 theorem that fixes its status.  `enforcementBoundaryPerCore` was, at this round, the canonical
 38-entry boundary plus the one operation SMP adds — the 2PL bracket,

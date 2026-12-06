@@ -2190,7 +2190,8 @@ def runWSH15PlatformChecks : IO Unit := do
 /-- The kernel heap's capacity (seL4's `seL4_NotEnoughMemory`): a carve the
 modelled heap cannot hold (`MachineState.kernelHeapFreeBytes` below
 `CarveRequest.heapBytes`) is refused with `untypedRegionExhausted` before any
-write, answered in the state it was handed; the same carve at exactly its need,
+write and after every other check, answered in the state it was handed; the
+same carve at exactly its need,
 and on the default capacity (the whole arena), succeeds; and a CNode's need
 grows with its slots.  The refusal's payload is the issuing untyped's own bytes
 left (seL4's `memoryLeft`), never the heap's free bytes: the heap is shared by
@@ -2221,11 +2222,11 @@ def runRetypeHeapCapacityChecks : IO Unit := do
   expectErr "carve the kernel heap cannot hold" (carve low) (.untypedRegionExhausted 0x4000)
   expectErr "carve one byte short of its need"
     (carve (roomy.withKernelHeapFreeBytes (need - 1))) (.untypedRegionExhausted 0x4000)
-  -- The refusal precedes every other check: through an empty slot it is
-  -- still the heap's, and names no untyped, so it reports no bytes left.
-  expectErr "the heap refusal precedes the capability lookup"
+  -- The heap is asked last, as seL4 checks the capability first: through an
+  -- empty slot the refusal is the capability's, not the heap's.
+  expectErr "the capability lookup precedes the heap refusal"
     (SeLe4n.Kernel.untypedRetypeObject (slotAt 3) ⟨155⟩ (slotAt 1) .notification low)
-    (.untypedRegionExhausted 0)
+    (.invalidCapability 0)
   expectCond "heap" "the refusal is answered in the state it was handed"
     (match RefusalCarrying.ofKernel carve low with
      | .error (e, s) => e == (.untypedRegionExhausted 0x4000) &&
@@ -2273,8 +2274,6 @@ def runRetypeHeapPayloadChecks : IO Unit := do
   let freeIndex := ((SystemState.lookupSlotCap carved (slotAt 0)).map (·.freeIndex)).getD 0
   expectCond "heap payload" "the carve left a nonzero free index" (freeIndex > 0)
   let left : UInt64 := (0x4000 - freeIndex).toUInt64
-  expectCond "heap payload" "the untyped's bytes left are its region past the free index"
-    (SeLe4n.Kernel.retypeSourceMemoryLeft carved (slotAt 0) == left)
   let carveAt (free : Nat) :=
     SeLe4n.Kernel.untypedRetypeObject (slotAt 0) ⟨156⟩ (slotAt 2) .notification
       (carved.withKernelHeapFreeBytes free)

@@ -5527,15 +5527,16 @@ private def auditOccupancyProbeEvent : DeclassificationEvent :=
     predecessorWords := {} }
 
 /-- §4.8  The accepted covert-channel inventory (SM8.B.8 / SM8.B.9 / SM8.B.10;
-CC-8 added by SM9.A, PR #870 round 7). -/
+CC-8 added by SM9.A, PR #870 round 7; CC-9, the retype's heap admission, at
+`v0.37.115`). -/
 private def runCovertChannelInventoryChecks : IO Unit := do
-  IO.println "--- §4.8 the eight accepted covert channels ---"
-  assertBool "eight channels, numbered CC-1 .. CC-8 in order"
-    (decide (acceptedCovertChannelsPerCore.length = 8) &&
+  IO.println "--- §4.8 the nine accepted covert channels ---"
+  assertBool "nine channels, numbered CC-1 .. CC-9 in order"
+    (decide (acceptedCovertChannelsPerCore.length = 9) &&
      decide (acceptedCovertChannelsPerCore.map CovertChannel.channelId
-       = [1, 2, 3, 4, 5, 6, 7, 8]))
-  assertBool "four are carried by the model; four are hardware-only"
-    (decide ((acceptedCovertChannelsPerCore.filter CovertChannel.modelVisible).length = 4) &&
+       = [1, 2, 3, 4, 5, 6, 7, 8, 9]))
+  assertBool "five are carried by the model; four are hardware-only"
+    (decide ((acceptedCovertChannelsPerCore.filter CovertChannel.modelVisible).length = 5) &&
      decide ((acceptedCovertChannelsPerCore.filter
         (fun ch => !ch.modelVisible)).length = 4))
   -- CC-8 is deliberately NOT per-core: the trail is one SystemState singleton,
@@ -5543,6 +5544,12 @@ private def runCovertChannelInventoryChecks : IO Unit := do
   assertBool "five have one instance per core under SMP — CC-8 is not among them"
     (decide ((acceptedCovertChannelsPerCore.filter CovertChannel.perCoreInstance).length = 5) &&
      decide (acceptedCovertChannel_auditOccupancy.perCoreInstance = false))
+  -- CC-9 reads the one shared kernel heap, through the caller's own outcome.
+  assertBool "CC-9 (heap admission) is model-visible, shared, and low"
+    (decide (acceptedCovertChannel_heapAdmission.channelId = 9) &&
+     decide (acceptedCovertChannel_heapAdmission.modelVisible = true) &&
+     decide (acceptedCovertChannel_heapAdmission.perCoreInstance = false) &&
+     decide (acceptedCovertChannel_heapAdmission.severity = CovertChannelSeverity.low))
   assertBool "CC-5 (lock contention) is registered as timing-only, not model-visible"
     (decide (acceptedCovertChannel_lockContention.channelId = 5) &&
      decide (acceptedCovertChannel_lockContention.modelVisible = false) &&
@@ -5580,11 +5587,11 @@ private def runCovertChannelInventoryChecks : IO Unit := do
   -- without deciding what proves its classification.
   assertBool "the id-indexed inventory IS the list one, entry for entry"
     (decide (CovertChannelId.all.map covertChannelEntry = acceptedCovertChannelsPerCore) &&
-     decide (CovertChannelId.all.length = 8))
+     decide (CovertChannelId.all.length = 9))
   assertBool "every channel cites a projection theorem (no empty citation)"
     (CovertChannelId.all.all (fun id => decide ((covertChannelEvidenceName id).length > 0)))
-  assertBool "seven distinct witnesses — the two residency channels share one"
-    (decide ((CovertChannelId.all.map covertChannelEvidenceName).eraseDups.length = 7))
+  assertBool "eight distinct witnesses — the two residency channels share one"
+    (decide ((CovertChannelId.all.map covertChannelEvidenceName).eraseDups.length = 8))
   -- The load-bearing negative for the evidence table: the citations are not all
   -- the same string, i.e. the table really does discriminate between channels.
   assertBool "NEGATIVE: the machine-timer and scheduling citations differ"
@@ -5593,7 +5600,7 @@ private def runCovertChannelInventoryChecks : IO Unit := do
   -- dependently-typed `covertChannelEvidence`, whose arms are checked against
   -- `covertChannelEntry id` — so a misattributed proof is a type error rather
   -- than a wrong string.  Elaborating each arm at its own id is the check;
-  -- the assertion records that all eight do.
+  -- the assertion records that all nine do.
   assertBool "every channel supplies a proof of ITS OWN evidenceProp"
     (have _s := covertChannelEvidence .schedulingState
      have _m := covertChannelEvidence .machineTimer
@@ -5603,6 +5610,7 @@ private def runCovertChannelInventoryChecks : IO Unit := do
      have _v := covertChannelEvidence .tlbResidency
      have _i := covertChannelEvidence .icacheResidency
      have _a := covertChannelEvidence .auditOccupancy
+     have _h := covertChannelEvidence .heapAdmission
      true)
   -- The load-bearing negative for the *typed* table: the two classifications
   -- are genuinely different propositions, so the arms are not interchangeable.
@@ -9051,12 +9059,13 @@ private def runRefusalGateChecks : IO Unit := do
     (decide (0 < after.droppedCount.val) &&
      decide (after.droppedCount.val = 1) &&
      allSlots.all (fun i => decide ((after.recent.get i).isSome = true)))
-  -- The ledger owes no ninth covert-channel entry, and the reason is the
+  -- The ledger owes no covert-channel entry of its own, and the reason is the
   -- contrast with the trail: bounded and shared, but NOT fail-closed, so its
-  -- occupancy has no unprivileged carrier.
-  assertBool "the accepted-channel inventory stays at eight — the ledger adds no ninth"
-    (decide (acceptedCovertChannelsPerCore.length = 8) &&
-     decide (CovertChannelId.all.length = 8))
+  -- occupancy has no unprivileged carrier.  (The ninth entry, CC-9, is the
+  -- retype's heap admission, not the ledger.)
+  assertBool "the accepted-channel inventory is nine — the ledger adds none"
+    (decide (acceptedCovertChannelsPerCore.length = 9) &&
+     decide (CovertChannelId.all.length = 9))
   assertBool "NEGATIVE: the TRAIL's occupancy does reach an unprivileged caller — the ledger's does not"
     (let fullLog := List.replicate maxDeclassificationAuditEntries
        (auditEntry auditPartialReader auditPartialReader lowNotification 0 c0)
