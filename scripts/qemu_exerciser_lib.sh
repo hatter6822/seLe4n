@@ -290,10 +290,19 @@ for driver in drivers:
         # entry in the object table (16 + 32) and its child record in the
         # untyped (24 + 32): 7 cells, 8336 bytes.  The capability is written
         # over the slot's own record, so it makes none.
+        # WS-SX SX53.3 part 3.1 (D101): a page table and an address space
+        # each carry their 512 entries, one 8216-byte scalar array (the
+        # 24-byte header and 512 x 16 bytes) that the heap serves as a run of
+        # three pages, the 12288-byte cell, built at the carve
+        # (`TableEntries.fresh`); the array is a boxed field of the object's
+        # record, which grows by one word (the page table's 56-byte record
+        # cell is now 64, the root's grows by 8 likewise): the page table 9
+        # cells, 12528 bytes (was 8, 232), the root 100 cells, 15816 bytes
+        # (was 99, 3520).
         carve_cells = {
             "endpoint/0": (6, 248), "notification/0": (6, 248), "reply/0": (10, 256),
             "tcb/0": (24, 2336), "sched-context/7": (8, 432), "cnode/2": (23, 1136),
-            "frame/0": (6, 152), "page-table/0": (8, 232), "vspace-root/0": (99, 3520),
+            "frame/0": (6, 152), "page-table/0": (9, 12528), "vspace-root/0": (100, 15816),
             "untyped/12": (7, 184), "untyped/13": (7, 184),
             "asid-pool/0": (7, 8336),
         }
