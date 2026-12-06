@@ -5,6 +5,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 import SeLe4n.Kernel.IPC.Invariant.SchedLinkFrame
 import SeLe4n.Kernel.IPC.Invariant.FinaliseRetirable
 import SeLe4n.Kernel.IPC.Invariant.CancelAllReachability
+import SeLe4n.Kernel.IPC.Invariant.RunQueueAgreement.Capability
 
 /-!
 # A thread's finalisation keeps every finalised thread finalised
@@ -1178,5 +1179,179 @@ theorem quiescentThreadsKept.replyStep (s : SystemState) (x : SeLe4n.ObjId) (r :
   split
   · exact .propagate _ _ _ _ (cancelIpcBlockingReclaimed_objects_invExt c t s i1)
   · exact .refl _
+
+-- ============================================================================
+-- §10  No step takes a new hold
+-- ============================================================================
+
+namespace threadHoldsShrink
+
+/-- **The endpoint cancel takes no new hold**: it writes objects alone. -/
+theorem endpointCancelStep (s : SystemState) (e : SeLe4n.ObjId) (q : Bool) (t : SeLe4n.ThreadId)
+    (ep : Endpoint) (tcb : TCB) : threadHoldsShrink s (storeEndpointBlockedCancelled s e q t ep tcb) := by
+  have k : (storeEndpointBlockedCancelled s e q t ep tcb).scheduler = s.scheduler ∧
+      (storeEndpointBlockedCancelled s e q t ep tcb).machine = s.machine := by
+    unfold storeEndpointBlockedCancelled storeQueueRemove
+    dsimp only
+    refine ⟨?_, ?_⟩ <;>
+    · simp only [SystemState.updateTcb_scheduler, SystemState.updateTcb_machine,
+        SystemState.modifyObject]
+      split <;> split <;> simp only [SystemState.updateTcb_scheduler, SystemState.updateTcb_machine]
+  exact of_objects_only k.1 k.2
+
+/-- **An IPC cancel takes no new hold**: it moves only the reschedule flag beside
+the objects. -/
+theorem cancelIpcBlocking (s : SystemState) (t : SeLe4n.ThreadId) (tcb : TCB) :
+    threadHoldsShrink s (Lifecycle.Suspend.cancelIpcBlocking s t tcb) :=
+  .of_eq (fun c => by rw [Lifecycle.Suspend.cancelIpcBlocking_scheduler_eq]; rfl)
+    (Lifecycle.Suspend.cancelIpcBlocking_machine_eq s t tcb)
+
+/-- **The orphan step takes no new hold**: it writes objects alone. -/
+theorem orphanStep (s : SystemState) (w x : SeLe4n.ThreadId) :
+    threadHoldsShrink s (orphanReplyWaiter s w x) :=
+  of_objects_only (by unfold orphanReplyWaiter; simp)
+    (by unfold orphanReplyWaiter; rw [SystemState.unlinkReplyWaiter_machine]; rfl)
+
+/-- **The reply step takes no new hold**: the cancel moves the reschedule flag,
+the migration the release queues, the holder's deschedule only clears, and the
+revert moves no core's current thread. -/
+theorem replyStep (s : SystemState) (c : SeLe4n.ThreadId) (t : TCB) :
+    threadHoldsShrink s (finaliseReplyRevert (cancelIpcBlockingReclaimed c t s) t.blockingServer?) := by
+  have k2 : threadHoldsShrink (Lifecycle.Suspend.cancelIpcBlocking s c t)
+      (cancelIpcBlockingMigrated c t s) := by
+    refine .of_eq (fun c' => cancelIpcBlockingMigrated_currentOnCore c t s c') ?_
+    rcases cancelIpcBlockingMigrated_cases c t s with h | ⟨_, _, _, _, h⟩
+    · rw [h]
+    · rw [h, SchedContextOps.settleReturnedContext_machine]
+  have k3 : threadHoldsShrink (cancelIpcBlockingMigrated c t s) (cancelIpcBlockingReclaimed c t s) := by
+    unfold cancelIpcBlockingReclaimed descheduleUnboundHolder
+    split
+    · exact .refl _
+    · exact .descheduleAtPlacement _ _
+  refine ((cancelIpcBlocking s c t).trans (k2.trans k3)).trans ?_
+  unfold finaliseReplyRevert
+  split
+  · refine .of_eq (fun c' => PriorityInheritance.propagatePipChainCrossCore_currentOnCore _ _ _ _ c') ?_
+    rename_i srv _
+    have h := (propagatePipChainCrossCore_onlyObjectsSchedulerDiffer
+      (cancelIpcBlockingReclaimed c t s).objects.size (cancelIpcBlockingReclaimed c t s) srv
+      Concurrency.bootCoreId).eq
+    rw [h]
+  · exact .refl _
+
+end threadHoldsShrink
+
+-- ============================================================================
+-- §11  The thread finalisation keeps every finalised thread finalised
+-- ============================================================================
+
+/-- **The finalisation's carried state**: the invariant each step reads
+(`finaliseStepInvariant`), the run-queue stage from the start, and the two
+halves of the frame from the start. -/
+def finaliseKeptCarrier (st s : SystemState) : Prop :=
+  (finaliseStepInvariant s ∧ SystemState.RunQueueEntryStage st s ∧ quiescentThreadsKept st s ∧
+    threadHoldsShrink st s) ∧ s.objects.invExt ∧ schedContextLinkInvariant s
+
+/-- The reachable state, read off the carried parts. -/
+theorem finaliseKeptCarrier.reachable {st s : SystemState} (hInv : st.objects.invExt)
+    (hRQ : st.runQueueRefined) (h : finaliseKeptCarrier st s) : ipcReachable s :=
+  ⟨h.1.1.1, h.2.1, h.2.2.budgets, h.1.1.2.2.1, h.1.1.2.2.2.2.1, (h.1.2.1.1.links hInv hRQ).2,
+    h.1.1.2.2.2.1⟩
+
+/-- **A thread's finalisation keeps every quiescent thread quiescent, under its
+own id, and takes no new hold on a core**: derived per step from the ten step
+predicates (`finaliseThread_closed`), each step reading the reachable state its
+predecessors carried. -/
+theorem finaliseThread_keepsFinalised (x : SeLe4n.ObjId) (st : SystemState) (h : ipcReachable st)
+    (hW : lentContextHeadsLenderFrame st) (hL : schedContextLinkInvariant st) :
+    quiescentThreadsKept st (finaliseThread x st) ∧ threadHoldsShrink st (finaliseThread x st) := by
+  have hInv := h.objects_invExt
+  have hRQ := h.runQueueRefined
+  have k := finaliseThread_closed (finaliseKeptCarrier st)
+    (fun n s nt t h hN hB hCode hIn =>
+      ⟨⟨(h.1.1.unbind hN hCode hIn).1,
+        finaliseUnbindStep_runQueueEntryStage st n s nt t h.1.2.1 hN hB hCode hIn,
+        h.1.2.2.1.trans (quiescentThreadsKept.unbindStep s n t h.2.1 hCode),
+        h.1.2.2.2.trans (threadHoldsShrink.unbindStep s n t)⟩,
+       (FinaliseFrame.storeUnbindNotification s t n h.2.1).invExt,
+       (SchedLinkFrame.storeUnbindNotification s t n h.2.1).preserves h.2.2⟩)
+    (fun s s' t tcb sc x h hT hS hSc hB hOk =>
+      ⟨⟨(h.1.1.release hT hS hSc hB hOk).1,
+        finaliseScReleaseStep_runQueueEntryStage st s s' t tcb sc x h.1.2.1 hT hS hSc hB hOk,
+        h.1.2.2.1.trans (quiescentThreadsKept.scReleaseStep s s' t tcb x h.2.1 hT hS hOk),
+        h.1.2.2.2.trans (threadHoldsShrink.scReleaseStep s s' t _ hOk)⟩,
+       (FinaliseFrame.cancelBoundDonationOnCore h.2.1 hOk).invExt,
+       finaliseScRelease_preserves_schedContextLinkInvariant h.2.1 h.2.2 hT hS hSc hB hOk⟩)
+    (fun s n t tcb nt h hT hI hN hC =>
+      ⟨⟨(h.1.1.cancel hT hI hN hC).1,
+        finaliseNotificationCancelStep_runQueueEntryStage st s n t tcb nt h.1.2.1 hT hI hN hC,
+        h.1.2.2.1.trans (quiescentThreadsKept.notificationCancelStep s n t tcb
+          (h.reachable hInv hRQ) h.2.2.binding hT hI),
+        h.1.2.2.2.trans (threadHoldsShrink.cancelIpcBlocking s t tcb)⟩,
+       (FinaliseFrame.notificationCancel s t tcb n h.2.1 hI).invExt,
+       (SchedLinkFrame.notificationCancel s t tcb n h.2.1 hI).preserves h.2.2⟩)
+    (fun s e q t ep tcb h hT hE hC =>
+      ⟨⟨(h.1.1.endpointBlockedCancel hT hE hC).1,
+        finaliseEndpointCancelStep_runQueueEntryStage st s e q t ep tcb h.1.2.1 hT hE hC,
+        h.1.2.2.1.trans (quiescentThreadsKept.endpointCancelStep s e q t ep tcb
+          (h.reachable hInv hRQ) h.2.2.binding hT hC),
+        h.1.2.2.2.trans (threadHoldsShrink.endpointCancelStep s e q t ep tcb)⟩,
+       (FinaliseFrame.storeEndpointBlockedCancelled s e q t ep tcb h.2.1).invExt,
+       (SchedLinkFrame.storeEndpointBlockedCancelled s e q t ep tcb h.2.1).preserves h.2.2⟩)
+    (fun s t tcb h hT hS hO hI hId =>
+      ⟨⟨(h.1.1.suspend hT hS hO hI hId).1,
+        finaliseSuspendStep_runQueueEntryStage st s t tcb h.1.2.1 hT hS hO hI hId,
+        h.1.2.2.1.trans (quiescentThreadsKept.suspendStep s t tcb h.2.1 hT hI),
+        h.1.2.2.2.trans (threadHoldsShrink.suspendStep s t)⟩,
+       (FinaliseFrame.suspend s t h.2.1).invExt, (SchedLinkFrame.suspend s t h.2.1).preserves h.2.2⟩)
+    (fun s t h =>
+      ⟨⟨(h.1.1.releaseCores t).1, finaliseReleaseStep_runQueueEntryStage st s t h.1.2.1,
+        h.1.2.2.1.trans (quiescentThreadsKept.releaseCores s t),
+        h.1.2.2.2.trans (threadHoldsShrink.releaseCores s t)⟩,
+       (FinaliseFrame.releaseCores s t h.2.1).invExt, (SchedLinkFrame.releaseCores s t).preserves h.2.2⟩)
+    (fun s x r c t h hX hC hT hF =>
+      ⟨⟨(h.1.1.reply hX hC hT hF).1,
+        finaliseReplyStep_runQueueEntryStage st s x r c t h.1.2.1 hX hC hT hF,
+        h.1.2.2.1.trans (quiescentThreadsKept.replyStep s x r c t (h.reachable hInv hRQ)
+          h.2.2.binding hT hF),
+        h.1.2.2.2.trans (threadHoldsShrink.replyStep s c t)⟩,
+       (FinaliseFrameAny.replyStep s s x r c t (.refl h.2.1) hX hC hT hF).invExt,
+       finaliseReplyCancel_preserves_schedContextLinkInvariant h.2.1 h.2.2
+         (replyCallerFinalisable_parts hF).2.2.2.2.1.choose_spec.choose_spec⟩)
+    ⟨fun s t h =>
+      ⟨⟨(h.1.1.yieldStep (cancelYieldTo_preserves_ipcInvariantFull s t h.2.1 h.1.1.1)
+          (ReachFieldFrame.cancelYieldTo s t h.2.1) (FinaliseFrame.cancelYieldTo s t h.2.1)).1,
+        h.1.2.1.trans (SystemState.cancelYieldTo_runQueueStage s t).entry,
+        h.1.2.2.1.trans (quiescentThreadsKept.cancelYieldTo s t h.2.1),
+        h.1.2.2.2.trans (threadHoldsShrink.cancelYieldTo s t)⟩,
+       SystemState.cancelYieldTo_preserves_objects_invExt _ _ h.2.1,
+       (SchedLinkFrame.of_objectsAgreeOffYield (SystemState.cancelYieldTo_objectsAgreeOffYield s t h.2.1)
+         (SystemState.cancelYieldTo_scheduler s t)).preserves h.2.2⟩,
+     fun s c h =>
+      ⟨⟨(h.1.1.yieldStep (completeYieldFrom_preserves_ipcInvariantFull s c h.2.1 h.1.1.1)
+          (ReachFieldFrame.completeYieldFrom s c h.2.1) (FinaliseFrame.completeYieldFrom s c h.2.1)).1,
+        h.1.2.1.trans (SystemState.completeYieldFrom_runQueueStage s c).entry,
+        h.1.2.2.1.trans (quiescentThreadsKept.completeYieldFrom s c h.2.1),
+        h.1.2.2.2.trans (threadHoldsShrink.completeYieldFrom s c)⟩,
+       SystemState.completeYieldFrom_preserves_objects_invExt _ _ h.2.1,
+       (SchedLinkFrame.of_objectsAgreeOffYield
+         (SystemState.completeYieldFrom_objectsAgreeOffYield s c h.2.1)
+         (SystemState.completeYieldFrom_scheduler s c)).preserves h.2.2⟩⟩
+    (fun s w x t h hT _ hS =>
+      ⟨⟨(h.1.1.orphan hT hS).1, h.1.2.1.trans (orphanReplyWaiter_runQueueStage hT hS).entry,
+        h.1.2.2.1.trans (quiescentThreadsKept.orphanStep s w x t (h.reachable hInv hRQ)
+          h.2.2.binding hT hS),
+        h.1.2.2.2.trans (threadHoldsShrink.orphanStep s w x)⟩,
+       (FinaliseFrame.orphanReplyWaiter s w x h.2.1).invExt,
+       (SchedLinkFrame.orphanReplyWaiter s w x).preserves h.2.2⟩)
+    (fun s x r c t h hX hC hT hA =>
+      ⟨⟨(h.1.1.cut t).1, h.1.2.1.trans (cutCancelledCallerHead_runQueueStage s t).entry,
+        h.1.2.2.1.trans (quiescentThreadsKept.cutStep s t h.2.1),
+        h.1.2.2.2.trans (threadHoldsShrink.cutStep s t)⟩,
+       (FinaliseFrameAny.cutStep s s x r c t (.refl h.2.1) hX hC hT hA).invExt,
+       cutCancelledCallerHead_preserves_schedContextLinkInvariant s t h.2.1 h.2.2⟩)
+    x st ⟨⟨.of_ipcReachable h hW, ⟨SystemState.RunQueueLinkStage.refl st, fun _ _ _ d => d⟩,
+      .refl st, .refl st⟩, hInv, hL⟩
+  exact ⟨k.1.2.2.1, k.1.2.2.2⟩
 
 end SeLe4n.Kernel
