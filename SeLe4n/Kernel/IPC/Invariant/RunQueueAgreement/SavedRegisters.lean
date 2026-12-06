@@ -183,6 +183,21 @@ theorem stageCallerReturnFor_savedRegsKeptOffCore {e : CoreId} {base post : Syst
     · intro d hd t ht
       exact hW d hd t ht
     · exact hW
+  | restarts =>
+    have hU : ∀ g : TCB → TCB, savedRegsKeptOffCore e post (post.updateTcb tid g) := fun g =>
+      savedRegsKeptOffCore_updateTcb hInv hFree
+        (currentKeptOffCore_trans hK
+          (currentKeptOffCore_of_eq fun _ _ => by rw [SystemState.updateTcb_scheduler]))
+        (residentKeptOffCore_trans hR
+          (residentKeptOffCore_of_eq (by rw [SystemState.updateTcb_machine])))
+    simp only [Architecture.stageCallerReturnFor]
+    split
+    · rw [Architecture.rewindCurrentCallerToSvc_eq]
+      intro d hd t ht
+      refine hU (Architecture.restartTcbFrom (post.machine.regsOnCore e)) d hd t ?_
+      rw [SystemState.updateTcb_machine]
+      exact ht
+    · exact hU _
 
 /-- **The scheduling point's save names the core's outgoing thread**: it writes
 core `e`'s bank into the saved context of `e`'s current thread, which no other

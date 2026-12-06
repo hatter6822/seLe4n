@@ -1639,9 +1639,58 @@ private def runSlotLinkShapeChecks : IO Unit := do
   expectBool "a self loop in a CNode the object list omits still fails the cycle and bound checks"
     (unlisted == ["cdt slot links form no cycle", "cdt edge bound covers the slot links"]) true
 
+/-- The revoke's delete run, compiled once here so the suite does not inline the
+arm's pop of the loop's report into its helper. -/
+@[noinline] private def revokeRunOutOfLine (cnode : SeLe4n.ObjId) (slot : SeLe4n.Slot)
+    (st : SystemState) : SeLe4n.Kernel.DeleteRunResult :=
+  SeLe4n.Kernel.cspaceRevokeRunR bootCoreId cnode slot st
+
+/-- The zombie delete's run, compiled once here as `revokeRunOutOfLine` is. -/
+@[noinline] private def zombieRunOutOfLine (cnode : SeLe4n.ObjId) (slot : SeLe4n.Slot)
+    (st : SystemState) : SeLe4n.Kernel.DeleteRunResult :=
+  SeLe4n.Kernel.zombieDeleteRunR bootCoreId cnode slot st
+
+/-- Whether a delete run finished at its goal: neither preempted nor stuck. -/
+private def deleteRunFinished : SeLe4n.Kernel.DeleteRunResult → Bool
+  | .ok _ => true
+  | .error _ => false
+
+/-- WS-SX SX53.3 (D96): the delete loop's stuck exit, on a broken derivation
+tree.  The source's first child names a slot of an object that holds no slots
+(an endpoint), a state the capability invariants exclude (`deleteLoopK_legal`):
+the plain delete refuses it, the zombie pass finds nothing to empty, and the
+child is still the source's first child, so the revoke's run stops at its
+illegal exit and answers the internal code `deleteStuck`, which the seam
+answers with the `illegalState` frame (`KernelError.abi`). -/
+private def runDeleteStuckOnBrokenTreeChecks : IO Unit := do
+  let expectBool (label : String) (actual expected : Bool) : IO Unit :=
+    if actual == expected then IO.println s!"positive check passed [{label}]"
+    else throw <| IO.userError s!"{label}: expected {expected}, got {actual}"
+  let rootSlot : SeLe4n.Kernel.CSpaceAddr := { cnode := cnodeId, slot := SeLe4n.Slot.ofNat 10 }
+  let emptyChild : SeLe4n.Kernel.CSpaceAddr := { cnode := endpointId, slot := SeLe4n.Slot.ofNat 0 }
+  let rootCap : Capability :=
+    { target := .object endpointId, rights := AccessRightSet.ofList [.read, .write, .grant] }
+  let broken : SystemState := {
+    baseState with
+      objects := baseState.objects.insert cnodeId (.cnode (CNode.ofList 8 [(rootSlot.slot, rootCap)]))
+  } |>.withDerivationEdges [(rootSlot, emptyChild, .copy)]
+  expectBool "the broken tree names a slot of an endpoint as the source's first child"
+    ((broken.slotCapAt emptyChild).isNone &&
+      broken.slotLinkNodeWord rootSlot.cnode rootSlot.slot .firstChild != 0) true
+  match revokeRunOutOfLine rootSlot.cnode rootSlot.slot broken with
+  | .error (e, s) =>
+    expectBool "a revoke over a first child in an endpoint is stuck"
+      (e == .deleteStuck) true
+    expectBool "a stuck run's frame reads illegalState" (e.abi == .illegalState) true
+    expectBool "a stuck run keeps the source capability" (s.slotCapAt rootSlot).isSome true
+  | .ok _ =>
+    throw <| IO.userError "a revoke over a first child in an endpoint must be stuck"
+  IO.println "negative check passed [a broken derivation tree is the delete loop's stuck exit]"
+
 private def runNegativeChecks : IO Unit := do
   runBaselineLookupNegativeChecks                       -- [was 248-262]
   runCspaceMutationAndRevokeNegativeChecks
+  runDeleteStuckOnBrokenTreeChecks                      -- WS-SX SX53.3 (D96)
   let stN1 ← runVSpaceAndNotificationF03NegativeChecks  -- [was 463-565; returns stN1 for F-12 double-wait below]
   runBadgeTruncationNegativeChecks                      -- [was 567-607]
   runIpcPayloadBoundsNegativeChecks                     -- [was 608-700]
@@ -4549,7 +4598,9 @@ private def runWSRR8CSpaceSlotRangeChecks : IO Unit := do
 slot** (WS-ZA ZA5.4 parts 26 and 35): CNode 10's slot 0 holds the last capability
 to CNode 11, whose slot 2 names endpoint 12 and slot 3 names CNode 15, which
 names endpoint 13.  The delete empties CNode 15 and CNode 11, retires both, and
-deletes the slot (`zombieDeleteAt`, whose passes always end, `zombiePasses_end`).
+deletes the slot (`zombieDeleteRun`, the delete loop from the slot's pass head,
+which never takes its illegal exit there, `zombieDelete_legal`, and here runs
+fewer units than a call's limit, so it is not stopped).
 The same holds when the graph below the slot is cyclic: CNode 11's slot 5 holds
 the last capability to CNode 10 itself, the loop's own CNode, which the loop
 passes over when it reaches it (its own slot is the cycle seL4's Zombie
@@ -4579,7 +4630,9 @@ private def runZombieDeleteCompletesChecks : IO Unit := do
   let root : SeLe4n.Kernel.CSpaceAddr := { cnode := rootId, slot := SeLe4n.Slot.ofNat 0 }
   unless SeLe4n.Kernel.zombieSlotClass st rootId root.slot rootId root.slot != 0 do
     throw <| IO.userError "the fixture's root slot must name a CNode holding a capability"
-  let full := SeLe4n.Kernel.zombieDeleteAt bootCoreId rootId root.slot st
+  unless deleteRunFinished (zombieRunOutOfLine rootId root.slot st) do
+    throw <| IO.userError "the zombie delete must end at its goal in one call"
+  let full := SeLe4n.Kernel.zombieDeleteRun bootCoreId rootId root.slot st
   unless (full.slotCapAt root).isNone && (full.getObject? innerId).isNone &&
       (full.getObject? deepId).isNone do
     throw <| IO.userError "the zombie delete must delete the slot and retire the CNodes below it"
@@ -4588,7 +4641,9 @@ private def runZombieDeleteCompletesChecks : IO Unit := do
   let stC := build (innerCaps ++ [(SeLe4n.Slot.ofNat 5, { target := .object rootId, rights := rw })])
   unless SeLe4n.Kernel.zombieSlotClass stC rootId root.slot rootId root.slot != 0 do
     throw <| IO.userError "the cyclic fixture's root slot must name a CNode holding a capability"
-  let fullC := SeLe4n.Kernel.zombieDeleteAt bootCoreId rootId root.slot stC
+  unless deleteRunFinished (zombieRunOutOfLine rootId root.slot stC) do
+    throw <| IO.userError "the zombie delete through a cycle must end at its goal in one call"
+  let fullC := SeLe4n.Kernel.zombieDeleteRun bootCoreId rootId root.slot stC
   unless (fullC.slotCapAt root).isNone && (fullC.getObject? innerId).isNone &&
       (fullC.getObject? deepId).isNone && (fullC.getObject? rootId).isSome do
     throw <| IO.userError

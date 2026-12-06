@@ -205,12 +205,12 @@ theorem copyThreadSpacesZombie_preserves_liveMappingsRecorded (ec : Concurrency.
     (hL : st.liveMappingsRecorded) {fhSrc : CSpaceAddr}
     (hStep : copyThreadSpacesZombie ec st vtid cnSrc vrSrc cnData fhSrc = .ok st') :
     st'.liveMappingsRecorded := by
-  rcases copyThreadSpacesZombie_cases hStep with h1 | ⟨n, s, hR, rfl | h2⟩
+  rcases copyThreadSpacesZombie_cases hStep with h1 | ⟨s, hR, rfl | h2⟩
   · exact copyThreadSpaces_preserves_liveMappingsRecorded ec hInv hL h1
-  · exact (hR.chain.closed mappingRecordsCarried
+  · exact (hR.closed mappingRecordsCarried
       (cspaceDeleteSlotFinalising_preserves_mappingRecordsCarried ec)
       finaliseFinalObject_preserves_mappingRecordsCarried ⟨hInv, hW, hL⟩).2.2
-  · have hC := hR.chain.closed mappingRecordsCarried
+  · have hC := hR.closed mappingRecordsCarried
       (cspaceDeleteSlotFinalising_preserves_mappingRecordsCarried ec)
       finaliseFinalObject_preserves_mappingRecordsCarried ⟨hInv, hW, hL⟩
     exact copyThreadSpaces_preserves_liveMappingsRecorded ec hC.1 hC.2.2 h2

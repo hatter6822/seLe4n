@@ -700,10 +700,6 @@ it. -/
 @[simp] theorem untyped?_withoutLinks (o : KernelObject) : o.withoutLinks.untyped? = o.untyped? := by
   cases o <;> rfl
 
-theorem hasSlot_holdsSlots {o : KernelObject} {s : SeLe4n.Slot} (h : o.hasSlot s) :
-    o.holdsSlots = true := by
-  cases o <;> first | rfl | exact absurd h id
-
 theorem slotCap_of_not_holdsSlots {o : KernelObject} (h : o.holdsSlots = false) (s : SeLe4n.Slot) :
     o.slotCap s = none := by
   cases o <;> first | rfl | simp [holdsSlots] at h

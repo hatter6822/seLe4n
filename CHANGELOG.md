@@ -1,3 +1,108 @@
+## v0.37.116 — seL4's bounded delete, part 2: preemption points and restart (WS-SX SX53.3)
+
+The second part of SX53.3 (D91, D92, D94–D100). Before it, the revoke and the
+zombie delete ran every unit of work in one call. They now stop at seL4's
+preemption points, and the thread re-issues the syscall.
+
+- **One loop with its exits as continuations.** The revoke, the zombie delete
+  and `TCB_SetSpace`'s delete of the old CSpace root run as one tail-recursive
+  loop, `deleteLoopK`. Its exits are continuations: finished, stopped at a
+  preemption point, or stuck. So the loop alone decides how a run ends.
+  `deleteLoop` is the state the loop leaves and `deleteLoopStops` the stop bit;
+  `deleteLoopK_eq` joins both to the loop. Every delete path calls it: the
+  delete, revoke, IRQ handler clear and `TCB_SetSpace` arms, and the IRQ
+  handler bind over a final notification capability. The loop has no fuel.
+- **Count-only preemption (D91, D92).** A unit is one write step: a revoke
+  child's plain delete, a leaf's delete, a finalisation or a slot's final
+  delete. The loop counts units from 0 at each call. It stops, its writes
+  committed, after 100 units (seL4's `CONFIG_MAX_NUM_WORK_UNITS_PER_PREEMPTION`)
+  or when the next unit could overrun the per-syscall ledger
+  (`deletePreemptAfter`). `TCB_SetSpace` runs the old root's delete first, as
+  seL4's `ThreadControl` runs `cteDelete`.
+- **Restart at the seam (D94).** A stopped arm answers the internal code
+  `preempted` with its committed state, and the seam answers it with the
+  outcome `.restarts`: tag 4, no frame, the trapped registers kept. The saved
+  program counter is rewound to the `SVC` (`restartAtSvc`). In the HAL,
+  `SvcOutcome::Restarted` moves `ELR_EL1` back one instruction when no context
+  was installed (`restart_at_svc`).
+- **The internal codes.** `preempted` (61) and `deleteStuck` (62) sit at and
+  above `kernelErrorAbiBound`. `isInternal` reads that bound, and no frame or
+  ledger record carries either code: `abi` maps them to `illegalState`, and
+  the label decoder refuses them. Rust has no variant for either. The suites'
+  label loops stop at the ABI bound.
+- **The internal codes are confined by a check (D95).** Proving per arm that
+  only the delete arms can produce an internal code would take several
+  thousand lines, and the seam already answers any internal code safely by its
+  discriminant. So a Tier 1 metaprogram over the environment checks it instead
+  (`SeLe4n.Testing.InternalCodeConfinement`). It walks the constant closure of
+  the syscall entries, stops at the delete runs, and fails if it reaches an
+  internal constructor, an exit or a number-to-`KernelError` decoder. Inside
+  each run, an exit may stand only as the loop's continuation. A run may be
+  named only in an arm `invocationPreemptible` marks.
+- **A stuck run answers `illegalState` (D96).** It does so on every syscall.
+  The answer is unreachable on invariant states (`deleteLoopK_legal`). A
+  broken derivation tree pins it in `NegativeStateSuite`.
+- **Restarts end (D98).** A run that spends a unit lowers the pair (occupied
+  capability slots, unfinalised threads), a well-founded order
+  (`DeleteProgress`: `deleteLoopK_progress`, `zombieDeleteRunR_preempted_lower`,
+  `cspaceRevokeRunR_preempted_lower`). The finalisation's frame was proved for
+  this: a thread's finalisation keeps every finalised thread finalised
+  (`finaliseThread_keepsFinalised`).
+- **The old loops are retired (D97).** `revokeFirstChildLoop`,
+  `zombiePasses`, `zombieDescend`, `zombieDeleteAt` and their measure
+  (`ZombieReach`, `zombieOccupied`) are deleted, and their facts are restated
+  over the loop. The census entries moved with them. The specification
+  definitions only the noncomputable seam reached are now `noncomputable`.
+  The compiled-reach pins gain the three `.elim`s the compiler generates for
+  the new constructors (`preempted`, `deleteStuck`, `restarts`), as it does
+  for every constructor; WS-KI removes that family.
+- **No initializer for the loop's limits or the ABI bound (D99).**
+  `deleteWorkUnitLimit`, `deleteLedgerCapacity`, `deleteUnitLedgerMargin` and
+  `kernelErrorAbiBound` are `noncomputable`; compiled code compares against
+  the literal through `Decidable` instances proved from each constant's `_eq`
+  theorem, so the image's survivor list shrinks with no new pin.
+- **A delete allocates nothing (D99).** The loop is a recursion, so a result
+  it returned was built as two heap cells on every delete. Its exits now push
+  a code onto the state's report word, and the arm pops it
+  (`deleteExitReported`, `deleteRunOfReport`), joined to the specification by
+  `@[csimp]` (`cspaceRevokeRunR_eq_reported`, `zombieDeleteRunR_eq_reported`).
+  The loop with its exits pushed is one out-of-line function
+  (`deleteLoopReported`), so no caller builds its exits as closures, and the
+  specifications are `noncomputable`. The space change's run pops its old
+  root's delete the same way (`deleteReportK`).
+  The push and pop moved to `EntryReportStack.lean`. A refusal frame records
+  its state once and branches only on literal words (`errorRefusalWordsW`),
+  so it builds no tuple and its record call is not duplicated per branch.
+- **Gates follow the loop.** The revocation's no-stuck fact is stated over its
+  arm's run (`cspaceRevokeRunR_not_stuck`), as its docstring claimed. The
+  confinement check asks `DeclarationKind.bodyBearing` whether a constant
+  carries a body. The state-hold pins record the restart's register write
+  (`rewindCurrentCallerToSvc`) and the arm's hold on `deleteLoopReported`,
+  and drop five holds the old loop's arm had; the confinement command is a
+  pinned census command like its siblings.
+- **Part 2's guarantees are census entries.** The kernel-guarantee census
+  lists the restarts' progress (`cspaceRevokeRunR_preempted_lower`,
+  `zombieDeleteRunR_preempted_lower`), `deleteLoop_slotsShrink`,
+  `finaliseThread_keepsFinalised`, the final delete's steps keeping the
+  derivation tree (`finaliseFinalObject_cdt`, `releaseFinalRegistration_cdt`,
+  `retireFinalObject_cdt`), the audit reads answering no internal code, the
+  refusal frame's ABI error (`errorRefusalWords_frame_abi`) and
+  `tagWord_restarts_ne`, so the theorem-liveness gate reaches every lemma
+  under them. Five helpers the old loops used are deleted
+  (`holdsSlots_of_zombieNextSlot`, `hasSlot_holdsSlots`, `SlotsShrink.names`,
+  `SlotsShrink.capFinal`, `quiescentKeptOff.mono`).
+- **The loop stops only while work remains (D99).** A preemption point whose
+  unit reached the goal answers that the run finished, not a restart
+  (`deletePreemptionExit`, `deleteGoalReached`), as seL4 checks for
+  preemption only while work remains.
+- **Scheduling (D93, D100).** The owner decided the per-table entries for
+  part 3. WS-UC's UC6 to UC10 follow SX53.3, before the authority-policy
+  proofs, so UC9's retirement of `heapAdmitted` closes the channel the shared
+  heap opens between domains.
+- **QEMU.** A revoke and a zombie delete of 220 units each stop twice and
+  finish on their third call. Each call hands the caller back the registers it
+  trapped with, and each reads 0 heap cells.
+
 ## v0.37.115 — A refused retype no longer reports the kernel heap's free bytes
 
 A security fix. A retype the kernel heap could not hold was refused with

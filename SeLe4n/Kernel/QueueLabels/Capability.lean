@@ -681,14 +681,14 @@ theorem copyThreadSpacesZombie (ec : CoreId) {st st' : SystemState} {vtid : SeLe
     {cnSrc vrSrc : CSpaceAddr} {cnData : UInt64} {fhSrc : CSpaceAddr} (hInv : st.objects.invExt)
     (hStep : _root_.SeLe4n.Kernel.copyThreadSpacesZombie ec st vtid cnSrc vrSrc cnData fhSrc = .ok st') :
     QueueLabelsFrame st st' := by
-  have hChain : ∀ n s, ZombieRun ec n st s → QueueLabelsFrame st s := fun _ _ hR =>
-    hR.chain.closed (QueueLabelsFrame st)
+  have hChain : ∀ s, FinalisingDeleteChain ec st s → QueueLabelsFrame st s := fun _ hR =>
+    hR.closed (QueueLabelsFrame st)
       (fun _ _ _ F hD => F.andThen fun hI => cspaceDeleteSlotFinalising hI hD)
       (fun d _ F => F.andThen fun hI => finaliseFinalObject d _ hI) (refl hInv)
-  rcases copyThreadSpacesZombie_cases hStep with h1 | ⟨n, s, hR, rfl | h2⟩
+  rcases copyThreadSpacesZombie_cases hStep with h1 | ⟨s, hR, rfl | h2⟩
   · exact copyThreadSpaces ec hInv h1
-  · exact hChain n _ hR
-  · exact (hChain n s hR).andThen fun hI => copyThreadSpaces ec hI h2
+  · exact hChain _ hR
+  · exact (hChain s hR).andThen fun hI => copyThreadSpaces ec hI h2
 
 theorem setIPCBufferOp (ec : CoreId) {st st' : SystemState} {vtid : SeLe4n.ValidThreadId}
     {callerTid : SeLe4n.ThreadId} {bufferCap? : Option SeLe4n.CPtr} {addr : SeLe4n.VAddr}

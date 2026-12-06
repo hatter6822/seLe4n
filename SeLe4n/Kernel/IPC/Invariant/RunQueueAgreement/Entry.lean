@@ -1063,8 +1063,7 @@ theorem syscallDispatchFromAbi_runQueueEntryStage {ctx : LabelingContext} {e : C
           (by rw [Platform.FFI.recordSyscallRefusal_scheduler_eq, Architecture.recordErrorOverflow_scheduler])
           (hS := by rw [Platform.FFI.recordSyscallRefusal_scheduler_eq, Architecture.recordErrorOverflow_scheduler])
           (hRes := by
-            unfold Platform.FFI.recordSyscallRefusal Architecture.recordErrorOverflow
-            split <;> (try split) <;> (try split) <;> rfl)).entry).toOn _
+            rw [Platform.FFI.recordSyscallRefusal_machine_eq, Architecture.recordErrorOverflow_machine])).entry).toOn _
       · cases h
         exact ((hW.entry.trans hS).trans (RunQueueStage.of_frame
           (Platform.FFI.recordSyscallRefusal_objects_eq _ _ _ _ _ _ _)
@@ -1072,9 +1071,7 @@ theorem syscallDispatchFromAbi_runQueueEntryStage {ctx : LabelingContext} {e : C
           (by rw [Platform.FFI.recordSyscallRefusal_scheduler_eq])
           (by rw [Platform.FFI.recordSyscallRefusal_scheduler_eq])
           (hS := by rw [Platform.FFI.recordSyscallRefusal_scheduler_eq])
-          (hRes := by
-            unfold Platform.FFI.recordSyscallRefusal
-            split <;> (try split) <;> rfl)).entry).toOn _
+          (hRes := by rw [Platform.FFI.recordSyscallRefusal_machine_eq])).entry).toOn _
   · rename_i hE
     cases h
     rw [← SystemState.currentObjOn_congr (st' := Platform.FFI.writeFfiRegistersToTcb st tid syscallId
@@ -1102,6 +1099,18 @@ theorem stageCallerReturnFor_runQueueStage (caller? : Option SeLe4n.ThreadId)
   | blocks => exact RunQueueStage.refl _
   | faulted => exact RunQueueStage.refl _
   | resumes => exact RunQueueStage.refl _
+  | restarts =>
+    cases caller? with
+    | none => exact RunQueueStage.refl _
+    | some tid =>
+      unfold Architecture.stageCallerReturnFor
+      dsimp only
+      split
+      · rw [Architecture.rewindCurrentCallerToSvc_eq]
+        refine RunQueueStage.trans (RunQueueStage.updateTcb post tid
+          (f := Architecture.restartTcbFrom (post.machine.regsOnCore c)) (fun _ _ => rfl)) ?_
+        exact RunQueueStage.of_frame rfl rfl rfl
+      · exact RunQueueStage.updateTcb post tid (fun _ _ => rfl)
 
 /-- **The syscall step keeps the agreement**: the ABI dispatch, the caller's
 return staging, the drop of a caller whose lent context went back, the local

@@ -659,6 +659,12 @@ import SeLe4n.Kernel.IPC.Invariant.FinaliseRetirable
 -- the bundle the delete carries (`reachableDeleteBundle`): the slot delete, the
 -- teardown, the finalisation, the retire, the set-space copy and the loops.
 import SeLe4n.Kernel.IPC.Invariant.DeleteReachability
+-- WS-SX SX53.3 part 2: the delete loop's restarts end: every stopped run of
+-- the delete loop commits a state below the one it was handed, in a
+-- well-founded order (`deleteMeasureLt`), over the finalisation's frame
+-- (`IPC.Invariant.FinalisedThreadsKept`).  Staged with the reachable-delete
+-- bundle its carrier reads.
+import SeLe4n.Kernel.Capability.Invariant.Preservation.DeleteProgress
 -- WS-SM SM8.A: the per-core observable state — the SMP information-flow
 -- observer `(c, L)` (plan Definition 3.1.1) and the state it observes
 -- (`ObservableState.onCore`, Definition 3.2.1), layered on the SM4.D

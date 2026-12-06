@@ -353,6 +353,16 @@ theorem stageCallerReturnFor (caller? : Option SeLe4n.ThreadId) (st : SystemStat
       split
       · exact h.trans (withMachine _ _)
       · exact h
+  | restarts =>
+    cases caller? with
+    | none => exact refl _
+    | some tid =>
+      simp only [Architecture.stageCallerReturnFor]
+      split
+      · unfold Architecture.rewindCurrentCallerToSvc
+        exact (updateTcb st tid _ hInv).trans (withMachine _ _)
+      · unfold Architecture.rewindCallerToSvc
+        exact updateTcb st tid _ hInv
 
 end chainObjectsKept
 

@@ -2583,6 +2583,34 @@ theorem threadQuiescent_queueNext {t : TCB} (h : threadQuiescent t = true) :
   obtain ⟨-, -, -, -, h1, -⟩ := threadQuiescent_codes h
   unfold TCB.queueNext; rw [h1]; rfl
 
+/-- **What a thread quiescent on its links has for codes**, flattened in the
+order `threadLinksQuiescent` reads them: the thread a finalisation leaves, its
+space slots aside. -/
+theorem threadLinksQuiescent_codes {t : TCB} (h : threadLinksQuiescent t = true) :
+    t.threadState = .Inactive ∧ t.ipcStateCode = 0 ∧ t.ipcObjectCode = 0 ∧
+    t.pendingMessage = none ∧ t.queueNextCode = 0 ∧ t.queuePrevCode = 0 ∧
+    t.queuePPrevCode = 0 ∧ t.ntfnNextCode = 0 ∧ t.ntfnPrevCode = 0 ∧ t.runCoreCode = 0 ∧
+    t.replyWaiterNextCode = 0 ∧ t.replyWaiterPrevCode = 0 ∧
+    t.replyWaitersHeadCode = 0 ∧ t.scBindingScCode = 0 ∧ t.scBindingOwnerCode = 0 ∧
+    t.boundNotificationCode = 0 ∧ t.replyObjectCode = 0 ∧ t.pendingReceiveReplyCode = 0 ∧
+    t.timeoutBudget = none ∧ t.yieldToCode = 0 := by
+  unfold threadLinksQuiescent at h
+  simp only [Bool.and_eq_true, beq_iff_eq, Option.isNone_iff_eq_none, and_assoc] at h
+  exact h
+
+/-- A quiescent thread is quiescent on its links. -/
+theorem threadLinksQuiescent_of_quiescent {t : TCB} (h : threadQuiescent t = true) :
+    threadLinksQuiescent t = true := by
+  unfold threadQuiescent at h
+  simp only [Bool.and_eq_true] at h
+  exact h.1.1.1.1
+
+/-- A thread quiescent on its links is ready: both of its state words are zero. -/
+theorem threadLinksQuiescent_ipcState {t : TCB} (h : threadLinksQuiescent t = true) :
+    t.ipcState = .ready := by
+  obtain ⟨-, h1, h2, -⟩ := threadLinksQuiescent_codes h
+  unfold TCB.ipcState; rw [h1, h2]; rfl
+
 /-- The passive erase of a passive object leaves its key empty. -/
 theorem eraseRetiredObject_self {st : SystemState} {x : SeLe4n.ObjId}
     (hP : erasableKernelObject st.objects[x]?) (hInv : st.objects.invExt) :
@@ -3444,10 +3472,15 @@ theorem retireFinalObject_tcb_kept_or_quiescent (ec : Concurrency.CoreId) (targe
     rw [h] at hT'; cases hT'
     exact .inr ⟨hn, hId, hIdle, hQ, hH⟩
 
+/-- A thread quiescent on its links waits on no server. -/
+theorem threadLinksQuiescent_blockingServer {t : TCB} (h : threadLinksQuiescent t = true) :
+    t.blockingServer? = none := by
+  simp only [TCB.blockingServer?, threadLinksQuiescent_ipcState h]
+
 /-- A quiescent thread waits on no server. -/
 theorem threadQuiescent_blockingServer {t : TCB} (h : threadQuiescent t = true) :
-    t.blockingServer? = none := by
-  simp only [TCB.blockingServer?, threadQuiescent_ipcState h]
+    t.blockingServer? = none :=
+  threadLinksQuiescent_blockingServer (threadLinksQuiescent_of_quiescent h)
 
 /-- A quiescent thread links into no core's run queue. -/
 theorem threadQuiescent_runLinkOn {t : TCB} (h : threadQuiescent t = true) (c : Concurrency.CoreId) :

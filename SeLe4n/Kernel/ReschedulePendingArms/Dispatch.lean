@@ -1305,13 +1305,13 @@ theorem copyThreadSpacesZombie_stepCovers (e ec : CoreId) (st st' : SystemState)
     (vtid : SeLe4n.ValidThreadId) (cnSrc vrSrc : CSpaceAddr) (cnData : UInt64) (fhSrc : CSpaceAddr) (hB : finalisingDeleteBundle st)
     (hStep : copyThreadSpacesZombie ec st vtid cnSrc vrSrc cnData fhSrc = .ok st') :
     stepCovers e st st' ∧ st'.objects.invExt := by
-  rcases copyThreadSpacesZombie_cases hStep with h1 | ⟨n, s, hR, rfl | h2⟩
+  rcases copyThreadSpacesZombie_cases hStep with h1 | ⟨s, hR, rfl | h2⟩
   · exact copyThreadSpaces_stepCovers e ec st st' vtid cnSrc vrSrc cnData fhSrc hB.1.2.1 hB.1.1 hB.2
       h1
-  · have h := hR.chain.closed (coversWithDeleteBundle e st)
+  · have h := hR.closed (coversWithDeleteBundle e st)
       (fun _ _ _ hQ hD => hQ.delete hD) (fun d _ hQ => hQ.finalise d) ⟨stepCovers_refl e st, hB⟩
     exact ⟨h.1, h.2.1.2.1⟩
-  · have h := hR.chain.closed (coversWithDeleteBundle e st)
+  · have h := hR.closed (coversWithDeleteBundle e st)
       (fun _ _ _ hQ hD => hQ.delete hD) (fun d _ hQ => hQ.finalise d) ⟨stepCovers_refl e st, hB⟩
     exact stepCoversInv_trans h.1
       (copyThreadSpaces_stepCovers e ec s st' vtid cnSrc vrSrc cnData fhSrc h.2.1.2.1 h.2.1.1 h.2.2

@@ -41,7 +41,7 @@ open Architecture.RegisterDecode
 
 /-- **The state a refusal-carrying computation stopped in**: the state its
 refusal carries, and the state handed in where it does not refuse. -/
-def RefusalCarrying.stoppedState {α : Type} (r : RefusalCarrying α) (st : SystemState) :
+noncomputable def RefusalCarrying.stoppedState {α : Type} (r : RefusalCarrying α) (st : SystemState) :
     SystemState :=
   match r st with
   | .error (_, s) => s
@@ -63,7 +63,7 @@ order**: keyed on the reply it answers (`replyRecvAnsweringReply?`), the state
 the refusing step stopped in, the receive's endpoint read after the reply
 (`replyRecvReceiveEndpoint`); the state handed in where the reply answers no
 caller, since the receive then runs alone. -/
-def replyRecvAfterReplyAnsweringReport (ctx : LabelingContext) (gate : SyscallGate)
+noncomputable def replyRecvAfterReplyAnsweringReport (ctx : LabelingContext) (gate : SyscallGate)
     (decoded : SyscallDecodeResult) (tid : SeLe4n.ThreadId) (executingCore : Concurrency.CoreId)
     (st : SystemState) : SystemState :=
   match replyRecvAnsweringReply? ctx gate decoded tid st with
@@ -146,7 +146,7 @@ noncomputable def replyRecvRoutedR (ctx : LabelingContext) (decoded : SyscallDec
 /-- **The state a routed reply-receive's refusal reports**: the after-reply
 route's (`replyRecvAfterReplyAnsweringReport`) where it runs, `kReport`'s
 otherwise. -/
-def replyRecvRoutedReport (ctx : LabelingContext) (decoded : SyscallDecodeResult)
+noncomputable def replyRecvRoutedReport (ctx : LabelingContext) (decoded : SyscallDecodeResult)
     (tid : SeLe4n.ThreadId) (executingCore : Concurrency.CoreId)
     (kReport : SystemState → SystemState) (st : SystemState) : SystemState :=
   match replyRecvRefusedOnEntry? ctx decoded tid st with

@@ -438,6 +438,8 @@ private def runUnitReturnWitness : IO Unit := do
           assertBool "a signal on a resolved capability never faults the signaller" false
       | .resumes =>
           assertBool "a committed signal never takes the refused-resume path" false
+      | .restarts =>
+          assertBool "a committed signal never restarts" false
       | .returns frame => do
           assertBool "FLIPPED: a Call's Unit reply is x0 = 0 and x1 = 0, not the cap pointer"
             (frame.x0 == 0 && frame.x1 == 0 && frame.x0 != capPtrValue.toUInt64)
@@ -507,6 +509,8 @@ private def runBadgeDeliveryWitness : IO Unit := do
               assertBool "a wait on a resolved capability never faults" false
           | .resumes =>
               assertBool "a committed wait never takes the refused-resume path" false
+          | .restarts =>
+              assertBool "a committed wait never restarts" false
           | .returns frame => do
               assertBool "FLIPPED: the wait's frame carries the badge in x0"
                 (frame.x0 == signalledBadge.toUInt64)
@@ -992,6 +996,8 @@ private def outcomeLine (tag : String)
   | .ok (.faulted, _) => s!"[ret-abi] {tag}: outcome=faulted tag=2 (no frame; the trap layer halts)"
   | .ok (.resumes, _) =>
       s!"[ret-abi] {tag}: outcome=resumes tag=3 (no frame; the registers stay as trapped)"
+  | .ok (.restarts, _) =>
+      s!"[ret-abi] {tag}: outcome=restarts tag=4 (no frame; the caller re-issues its syscall)"
   | .ok (.returns f, _) =>
       s!"[ret-abi] {tag}: outcome=returns tag=0 {frameCells f} {decodeCell f}"
 
@@ -1007,27 +1013,31 @@ private def returnAbiTraceLines : List String :=
     match signalled with
     | .ok (_, st) => dispatchFromAbi SyscallId.notificationWait 0 0 st
     | e => e
-  -- `KernelError.kernelErrorEncodingBound` = one past the largest `KernelError`
-  -- discriminant (the newest being `.failedLookup` at 60); every
+  -- `KernelError.kernelErrorAbiBound` = one past the largest discriminant the
+  -- ABI carries (the newest being `.failedLookup` at 60); every
   -- value below it is a variant's or a retired one (`35`, WS-SX SX1.3; `37`, WS-ZA ZA5.4 part 14).  The boundary conjunct pins the count from above:
-  -- when the next variant lands, `ofDiscriminant? count` stops being `none`, the
+  -- when the next variant lands, the ABI bound moves past it, the
   -- fixture line diverges, and this range has to move with it rather than
   -- silently under-covering.  **WS-RR RR7.17**: the figure is interpolated into
   -- the trace line rather than written there as a literal — the literal said
   -- `57` for a whole cut after RR7.14 widened the range, so the line described
   -- a check it was not performing while the fixture agreed with the prose.
   let labelRoundtrips :=
-    (List.range SeLe4n.Model.KernelError.kernelErrorEncodingBound).all fun d =>
+    (List.range (SeLe4n.Testing.kernelErrorAbiBoundRead ())).all fun d =>
       match SeLe4n.Model.KernelError.ofDiscriminant? d with
       | some e => Kernel.Architecture.ofErrorLabel? (Kernel.Architecture.errorLabel e) == some e
       | none => SeLe4n.Model.KernelError.retiredDiscriminants.contains d
   let retired := SeLe4n.Model.KernelError.retiredDiscriminants
   let retiredUnassigned :=
     retired.all fun d => (SeLe4n.Model.KernelError.ofDiscriminant? d).isNone
+  -- From the ABI bound up, no label decodes: the internal codes (61, 62;
+  -- WS-SX SX53.3 part 2) are never encoded, and 63 is past the table.
   let labelBoundary :=
-    (SeLe4n.Model.KernelError.ofDiscriminant?
-      SeLe4n.Model.KernelError.kernelErrorEncodingBound).isNone
-  let errorCount := SeLe4n.Model.KernelError.kernelErrorEncodingBound
+    (List.range' (SeLe4n.Testing.kernelErrorAbiBoundRead ())
+      (SeLe4n.Model.KernelError.kernelErrorEncodingBound + 1 -
+        (SeLe4n.Testing.kernelErrorAbiBoundRead ()))).all fun d =>
+      (Kernel.Architecture.ofErrorLabel? (Kernel.Architecture.errorLabelBase + d)).isNone
+  let errorCount := (SeLe4n.Testing.kernelErrorAbiBoundRead ())
   [ s!"[ret-abi] abi-version: {Kernel.Architecture.syscallAbiVersion}"
   , outcomeLine "unit signal by Call (cap ptr 5)"
       (dispatchSignalWith .call signalMsgInfo forgedBadge.toUInt64 witnessState)
@@ -1171,7 +1181,7 @@ private def runBlockedWaiterStagingWitnesses : IO Unit := do
       assertBool "9c: the receive's own outcome is the consumed message (immediate half)"
         (match out2 with
           | .returns f => f.x0 == epBadgeVal.toUInt64 && f.x2 == 7 && f.x3 == 8
-          | .blocks | .faulted | .resumes => false)
+          | .blocks | .faulted | .resumes | .restarts => false)
       assertBool "9c: the completed sender's registers are the ones it trapped with (no write)"
         (senderFrame == preFrame && senderFrame.x0 == epCapPtr.toUInt64)
   -- 9c' — a blocked caller the receive links to no reply (seL4 `receiveIPC`)
@@ -1183,7 +1193,7 @@ private def runBlockedWaiterStagingWitnesses : IO Unit := do
       assertBool "9c': the receive's own outcome is the caller's message (x0 = badge 9, x2 = 7, x3 = 8)"
         (match out2 with
           | .returns f => f.x0 == epBadgeVal.toUInt64 && f.x2 == 7 && f.x3 == 8
-          | .blocks | .faulted | .resumes => false)
+          | .blocks | .faulted | .resumes | .restarts => false)
       assertBool "9c': the caller is left Inactive and `.ready`, linked to no reply"
         ((st2.getTcb? peerTid).any fun t =>
           decide (t.threadState = .Inactive ∧ t.ipcState = .ready ∧ t.replyObject = none))
@@ -1223,14 +1233,14 @@ private def runBlockedWaiterStagingWitnesses : IO Unit := do
       assertBool "9f: the query's outcome carries the resolved ServiceId in x0"
         (match out with
           | .returns f => f.x0 == queriedSid.toUInt64 && f.x1 == 0
-          | .blocks | .faulted | .resumes => false)
+          | .blocks | .faulted | .resumes | .restarts => false)
       assertBool "9f: the arm staged the word (the boundary read is of fresh data)"
         ((stagedFrame st' callerTid).x0 == queriedSid.toUInt64)
       assertBool "9f: the word decodes as a success value, end to end"
         (match out with
           | .returns f =>
               rustDecodeResponse (postTrapRegs f) == .ok queriedSid.toUInt64 #[0, 0, 0, 0]
-          | .blocks | .faulted | .resumes => false)
+          | .blocks | .faulted | .resumes | .restarts => false)
   -- 9f-send — a query issued with Send writes no reply
   match serviceQuerySendScenario with
   | .error e => assertBool s!"9f-send dispatches (got .error {reprStr e})" false

@@ -124,7 +124,7 @@ theorem replyRecvTransferOnCoreR_eq (epId : SeLe4n.ObjId) (tid : SeLe4n.ThreadId
 /-- **The state a refused reply-receive transition reports**: the state its
 refusing step stopped in (`replyRecvTransferOnCoreR`), and the state handed in
 where it does not refuse. -/
-def replyRecvTransferStoppedState (epId : SeLe4n.ObjId) (tid : SeLe4n.ThreadId)
+noncomputable def replyRecvTransferStoppedState (epId : SeLe4n.ObjId) (tid : SeLe4n.ThreadId)
     (rid : SeLe4n.ReplyId) (prevCaller : SeLe4n.ThreadId) (label : Nat) (msg : IpcMessage)
     (grant : Bool) (executingCore : Concurrency.CoreId) (st : SystemState) : SystemState :=
   match replyRecvTransferOnCoreR epId tid rid prevCaller label msg grant executingCore st with

@@ -331,6 +331,19 @@ inductive KernelError where
                            -- or names an empty source slot, with whether it was
                            -- the source's and seL4's lookup fault.  The model's
                            -- own discriminant (60).
+  | preempted              -- Internal, never encoded (`KernelError.isInternal`):
+                           -- a delete, revoke or space change whose delete loop
+                           -- stopped at a preemption point (`deleteLoopStops`)
+                           -- hands its committed state to the seam with this
+                           -- code, and the seam answers `.restarts` with no
+                           -- frame, as seL4's preempted `cteDelete` restarts
+                           -- its system call.  Discriminant 61, past the ABI
+                           -- range (`kernelErrorAbiBound`).
+  | deleteStuck            -- Internal, never encoded: the delete loop's next
+                           -- unit is not admitted (`deleteLoopIllegal`), so a
+                           -- restart would not progress; the seam answers
+                           -- `illegalState` from the committed state.
+                           -- Discriminant 62.
   deriving Repr
 
 /-- The error's code with its payload cleared: every field `0`, `false` or
