@@ -43,6 +43,11 @@ per call: a radix-18 CNode request is always refused and read the whole count.
 - **Tier 3.** The anchor on `untypedRetypeRefusalWith` now pins the new
   payload, a new anchor pins the window's, and a negative anchor refuses any
   `untypedRegionExhausted` built from `kernelHeapFreeBytes` on one line.
+- **State holds.** The ASID-control make-pool reads the window's refusal,
+  which no longer reads the heap's free bytes; the compiled make-pool no
+  longer holds the state across its checks, so its pin
+  (`asidControlMakePool` → `asidControlMakePoolChecks`) is removed from
+  `SeLe4n/Testing/StateHoldPins.lean`, as the gate requires of a removed hold.
 
 **D76: theorems restated by this part.** For every row, seL4's reason is the
 same: `decodeUntypedInvocation` answers `seL4_NotEnoughMemory` with the
