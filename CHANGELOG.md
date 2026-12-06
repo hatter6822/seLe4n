@@ -37,9 +37,15 @@ space's flat maps is 3.2.
   slot. So two slots naming one table are one slot (`tableRefsRecorded.unique`).
   It is proved kept by `pageTableMap`, by `pageTableUnmap` and by frame steps.
   The remaining writers are 3.2's obligations.
-- `TableEntries`' `Repr` shows the byte count. The linked image keeps it as a
-  survivor outside the roots, as it keeps the other object fields' `Repr`
-  instances: `scripts/kernel_image_survivors.json` pins it on both platforms.
+- No kernel module compiles a `Repr` for the objects that hold the entries
+  (WS-KI KI2's rule, applied to these types early). Only the suites and the
+  probes print them. So the `Repr` of `TableEntries`, `MappingSpare`,
+  `EpochSpare`, `TableSlotCell`, `VSpaceRoot`, `PageTableObject` and
+  `KernelObject` moves to the testing module `SeLe4n/Testing/ObjectRepr.lean`,
+  which the kernel image does not link, and `StateBuilder` imports it.
+  - The survivor pin shrinks by 9 rows on each platform (2195 to 2186).
+  - The compiled-reach pin shrinks by 8 rows. Among them is RobinHood's
+    `instReprRHEntry.repr`, which only the spare cells' instances reached.
 
 Tests: the binding suite maps at the bound (refused, nothing mapped), one below
 it (mapped, counter at 2^64 − 1), and an unaligned address at the bound

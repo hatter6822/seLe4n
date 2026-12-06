@@ -9,6 +9,7 @@
 
 import SeLe4n
 import SeLe4n.Model.FrozenState
+import SeLe4n.Testing.ObjectRepr
 
 open SeLe4n.Model
 

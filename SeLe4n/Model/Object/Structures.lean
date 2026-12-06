@@ -169,15 +169,11 @@ abbrev MappingSpare :=
   Squash (Array (Option
     (SeLe4n.Kernel.RobinHood.RHEntry SeLe4n.VAddr (SeLe4n.PAddr × PagePermissions))))
 
-instance : Repr MappingSpare := ⟨fun _ _ => "spare mapping cells"⟩
-
 /-- WS-ZA ZA5.4, ZA6.35: the cells a root keeps for its mappings' epochs (each a
 `some` and its entry), given and handed back as `MappingSpare`'s are.
 Logically one value (`VSpaceRoot.with_epochSpare`). -/
 abbrev EpochSpare :=
   Squash (Array (Option (SeLe4n.Kernel.RobinHood.RHEntry SeLe4n.VAddr Nat)))
-
-instance : Repr EpochSpare := ⟨fun _ _ => "spare epoch cells"⟩
 
 /-- WS-ZA ZA5.4: the cell a page table's slot takes in the address space that
 holds it — the list cell of `VSpaceRoot.tables` and its slot record — kept by
@@ -186,8 +182,6 @@ install writes the slot over it, as a hardware table's parent entry is memory
 already there; a removal hands it back.  A `Squash`, so logically one value: no
 theorem reads it (`PageTableObject.with_slotCell`, `VSpaceRoot.with_tableSlotSpare`). -/
 abbrev TableSlotCell := Squash (List PageTableSlot)
-
-instance : Repr TableSlotCell := ⟨fun _ _ => "spare table slot cell"⟩
 
 instance : DecidableEq TableSlotCell := fun a b => isTrue (Subsingleton.elim a b)
 
@@ -238,7 +232,6 @@ structure VSpaceRoot where
   /-- WS-ZA ZA5.4: the slot cell a table removal has just taken out of
       `tables`, on its way back to the table (`TableSlotCell`). -/
   tableSlotSpare : TableSlotCell := Squash.mk []
-  deriving Repr
 
 namespace VSpaceRoot
 
@@ -873,7 +866,7 @@ structure PageTableObject where
   /-- WS-SX SX53.3 part 3.1 (D101): **the table's 512 entries**, as a seL4 page
       table holds its PTEs (`TableEntries`), built with the table. -/
   entries : TableEntries := TableEntries.fresh ()
-  deriving Repr, DecidableEq
+  deriving DecidableEq
 
 /-- WS-SX SX53.3 part 3.1: **the entries of one translation table**, ARMv8's
 4 KiB granule: 512, indexed by nine bits of the virtual address. -/
@@ -3844,7 +3837,6 @@ inductive KernelObject where
   | pageTable (p : PageTableObject)
   /-- **WS-SX SX53.2 part 8**: an ASID pool; see `AsidPool`. -/
   | asidPool (p : AsidPool)
-  deriving Repr
 
 /-- WS-G5: Manual `BEq` for `KernelObject` dispatching to constituent `BEq`
 instances. CNode comparison uses the entry-wise `BEq CNode` instance above. -/

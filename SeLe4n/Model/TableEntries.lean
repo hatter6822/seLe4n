@@ -40,12 +40,6 @@ instance : DecidableEq TableEntries := fun a b =>
   if h : a.bytes = b.bytes then isTrue (by cases a; cases b; cases h; rfl)
   else isFalse (fun e => h (e ▸ rfl))
 
-/-- Shown as its byte count.  The linked kernel image keeps this instance as a
-constant its module initializer builds, outside the roots' call graph, pinned
-in `scripts/kernel_image_survivors.json` as the other object fields' `Repr`
-instances are (`MappingSpare`, `EpochSpare`, `TableSlotCell`). -/
-@[inline] instance : Repr TableEntries := ⟨fun t n => reprPrec t.bytes.size n⟩
-
 /-- `b` with `k` zero bytes pushed after it. -/
 def zeroFill (b : ByteArray) : Nat → ByteArray
   | 0 => b
