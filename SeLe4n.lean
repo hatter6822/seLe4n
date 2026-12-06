@@ -342,6 +342,7 @@ import SeLe4n.Kernel.Scheduler.PriorityInheritance.ChainFootprint
 -- the API imports.
 import SeLe4n.Kernel.MappingRecordPreservation
 import SeLe4n.Kernel.MappingCoveragePreservation
+import SeLe4n.Kernel.MappingCoverageLifecycle
 -- The stages (`Kernel.MappingRecordStage.*`, WS-ZA ZA5.4 parts 38 and 40): every
 -- arm's steps, the dispatchers and the kernel entries keep the mappings
 -- recorded.  The entries' module imports every other stage module.
