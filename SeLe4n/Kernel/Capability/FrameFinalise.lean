@@ -2296,7 +2296,7 @@ call has run `deleteWorkUnitLimit` units or the ledger is short
 `EXCEPTION_PREEMPTED` (D91, D92).  The count is the loop's own, from `0` at each
 call, and no fuel bounds the loop: every move runs a unit or goes to a lower
 phase, so the count bounds it. -/
-@[specialize] def deleteLoopK {α : Type} (done stopped : SystemState → α) (ec : Concurrency.CoreId) (src : SeLe4n.ObjId) (srcSlot : SeLe4n.Slot)
+@[specialize] def deleteLoopK {α : Type} (done stopped illegal : SystemState → α) (ec : Concurrency.CoreId) (src : SeLe4n.ObjId) (srcSlot : SeLe4n.Slot)
     (revoking : Bool) (zc : SeLe4n.ObjId) (zs : SeLe4n.Slot) (units ph depth budget : Nat)
     (cnode : SeLe4n.ObjId) (slot : SeLe4n.Slot) (cls : Nat) (st : SystemState) : α :=
   if _hU : deleteWorkUnitLimit ≤ units then stopped st
@@ -2312,58 +2312,66 @@ phase, so the count bounds it. -/
         if cspaceDeleteAdmitted ⟨cc, cs⟩ st then
           let st1 := cspaceDeletePerformAt cc cs st
           if deletePreemptAfter (units + 1) st1 then stopped st1
-          else deleteLoopK done stopped ec src srcSlot revoking zc zs (units + 1) 3 0 0 cnode slot 0 st1
-        else deleteLoopK done stopped ec src srcSlot revoking cc cs units 2 0 0 cc cs 0 st
+          else deleteLoopK done stopped illegal ec src srcSlot revoking zc zs (units + 1) 3 0 0 cnode slot 0 st1
+        else deleteLoopK done stopped illegal ec src srcSlot revoking cc cs units 2 0 0 cc cs 0 st
     else done st
   | 2 =>
     let c := zombieSlotClass st zc zs zc zs
-    if c = 0 then deleteLoopK done stopped ec src srcSlot revoking zc zs units 0 0 0 zc zs 0 st
+    if c = 0 then deleteLoopK done stopped illegal ec src srcSlot revoking zc zs units 0 0 0 zc zs 0 st
     else
-      deleteLoopK done stopped ec src srcSlot revoking zc zs units 1 (zombieDepth st)
+      deleteLoopK done stopped illegal ec src srcSlot revoking zc zs units 1 (zombieDepth st)
         (zombieObjectSlots st (SeLe4n.ObjId.ofNat (slotRetireTarget st zc zs - 1))) zc zs c st
   | 1 =>
     match depth, budget with
     | 0, _ =>
-      let st1 := zombieDeleteSlot ec cnode slot st
-      if deletePreemptAfter (units + 1) st1 then stopped st1
-      else deleteLoopK done stopped ec src srcSlot revoking zc zs (units + 1) 2 0 0 zc zs 0 st1
+      if cspaceDeleteFinalisingAdmitted ⟨cnode, slot⟩ st then
+        let st1 := zombieDeleteSlot ec cnode slot st
+        if deletePreemptAfter (units + 1) st1 then stopped st1
+        else deleteLoopK done stopped illegal ec src srcSlot revoking zc zs (units + 1) 2 0 0 zc zs 0 st1
+      else illegal st
     | _ + 1, 0 =>
       if deletePreemptAfter (units + 1) st then stopped st
-      else deleteLoopK done stopped ec src srcSlot revoking zc zs (units + 1) 2 0 0 zc zs 0 st
+      else deleteLoopK done stopped illegal ec src srcSlot revoking zc zs (units + 1) 2 0 0 zc zs 0 st
     | d + 1, b + 1 =>
       if cls = 0 then
         if deletePreemptAfter (units + 1) st then stopped st
-        else deleteLoopK done stopped ec src srcSlot revoking zc zs (units + 1) 2 0 0 zc zs 0 st
+        else deleteLoopK done stopped illegal ec src srcSlot revoking zc zs (units + 1) 2 0 0 zc zs 0 st
       else
         let st1 := if cls = 1 then finaliseFinalObject (slotRetireTarget st cnode slot) st else st
         let c1 := if cls = 1 then zombieSlotClass st1 zc zs cnode slot else cls
         if c1 < 2 then
-          let st2 := zombieDeleteSlot ec cnode slot st1
-          if deletePreemptAfter (units + 1) st2 then stopped st2
-          else deleteLoopK done stopped ec src srcSlot revoking zc zs (units + 1) 2 0 0 zc zs 0 st2
+          if cspaceDeleteFinalisingAdmitted ⟨cnode, slot⟩ st1 then
+            let st2 := zombieDeleteSlot ec cnode slot st1
+            if deletePreemptAfter (units + 1) st2 then stopped st2
+            else deleteLoopK done stopped illegal ec src srcSlot revoking zc zs (units + 1) 2 0 0 zc zs 0 st2
+          else illegal st1
         else
           let x := SeLe4n.ObjId.ofNat (slotRetireTarget st1 cnode slot - 1)
           let s := SeLe4n.Slot.ofNat (c1 - 2)
           let j := zombieSlotClass st1 zc zs x s
           if j = 0 then
+            if cspaceDeleteFinalisingAdmitted ⟨x, s⟩ st1 = false then illegal st1 else
             let st2 := zombieDeleteSlot ec x s st1
             if deletePreemptAfter (units + 1) st2 then stopped st2
             else
               let c2 := zombieSlotClass st2 zc zs cnode slot
-              if c2 = 0 then deleteLoopK done stopped ec src srcSlot revoking zc zs (units + 1) 2 0 0 zc zs 0 st2
-              else deleteLoopK done stopped ec src srcSlot revoking zc zs (units + 1) 1 (d + 1) b cnode slot c2 st2
+              if c2 = 0 then deleteLoopK done stopped illegal ec src srcSlot revoking zc zs (units + 1) 2 0 0 zc zs 0 st2
+              else deleteLoopK done stopped illegal ec src srcSlot revoking zc zs (units + 1) 1 (d + 1) b cnode slot c2 st2
           else if cls = 1 then
             if deletePreemptAfter (units + 1) st1 then stopped st1
             else
-              deleteLoopK done stopped ec src srcSlot revoking zc zs (units + 1) 1 d
+              deleteLoopK done stopped illegal ec src srcSlot revoking zc zs (units + 1) 1 d
                 (zombieObjectSlots st1 (SeLe4n.ObjId.ofNat (slotRetireTarget st1 x s - 1))) x s j st1
           else
-            deleteLoopK done stopped ec src srcSlot revoking zc zs units 1 d
+            deleteLoopK done stopped illegal ec src srcSlot revoking zc zs units 1 d
               (zombieObjectSlots st1 (SeLe4n.ObjId.ofNat (slotRetireTarget st1 x s - 1))) x s j st1
   | _ =>
-    let st1 := zombieDeleteSlot ec zc zs st
-    if deletePreemptAfter (units + 1) st1 then stopped st1
-    else deleteLoopK done stopped ec src srcSlot revoking zc zs (units + 1) 3 0 0 cnode slot 0 st1
+    if cspaceDeleteFinalisingAdmitted ⟨zc, zs⟩ st then
+      let st1 := zombieDeleteSlot ec zc zs st
+      if deletePreemptAfter (units + 1) st1 then stopped st1
+      else deleteLoopK done stopped illegal ec src srcSlot revoking zc zs (units + 1) 3 0 0 cnode slot 0 st1
+    else if revoking then illegal st
+    else done st
   termination_by (deleteWorkUnitLimit - units, deletePhaseRank ph, depth, budget)
   decreasing_by
     all_goals simp_wf
@@ -2373,35 +2381,44 @@ phase, so the count bounds it. -/
       | (apply Prod.Lex.right; apply Prod.Lex.left; simp [deletePhaseRank]; done)
 
 
-/-- WS-SX SX53.3 part 2: **the state the delete loop leaves**, stopped or not. -/
+/-- WS-SX SX53.3 part 2: **the state the delete loop leaves**, at whichever
+exit. -/
 @[inline] def deleteLoop (ec : Concurrency.CoreId) (src : SeLe4n.ObjId) (srcSlot : SeLe4n.Slot)
     (revoking : Bool) (zc : SeLe4n.ObjId) (zs : SeLe4n.Slot) (units ph depth budget : Nat)
     (cnode : SeLe4n.ObjId) (slot : SeLe4n.Slot) (cls : Nat) (st : SystemState) : SystemState :=
-  deleteLoopK id id ec src srcSlot revoking zc zs units ph depth budget cnode slot cls st
+  deleteLoopK id id id ec src srcSlot revoking zc zs units ph depth budget cnode slot cls st
 
-/-- WS-SX SX53.3 part 2: **whether the delete loop stops before its goal's
-test**: `true` when the run ends at a preemption point (its unit count, or the
-ledger's margin, `deletePreemptAfter`), `false` when it ends at its goal (a
-delete's revoke head with nothing to revoke, or a revoke's source with no first
-child).  Not compiled into any entry: it states which of `deleteLoop`'s exits a
-run takes, step for step the same recursion. -/
+/-- WS-SX SX53.3 part 2: **whether the delete loop stops before its goal**:
+`true` when the run ends at a preemption point (its unit count, or the ledger's
+margin, `deletePreemptAfter`).  It states which of the loop's exits a run takes,
+the loop at fixed exits. -/
 @[inline] def deleteLoopStops (ec : Concurrency.CoreId) (src : SeLe4n.ObjId) (srcSlot : SeLe4n.Slot)
     (revoking : Bool) (zc : SeLe4n.ObjId) (zs : SeLe4n.Slot) (units ph depth budget : Nat)
     (cnode : SeLe4n.ObjId) (slot : SeLe4n.Slot) (cls : Nat) (st : SystemState) : Bool :=
-  deleteLoopK (fun _ => false) (fun _ => true) ec src srcSlot revoking zc zs units ph depth budget
-    cnode slot cls st
+  deleteLoopK (fun _ => false) (fun _ => true) (fun _ => false) ec src srcSlot revoking zc zs units
+    ph depth budget cnode slot cls st
+
+/-- WS-SX SX53.3 part 2: **whether the delete loop meets a unit it cannot
+run**: `true` when the run ends where its next delete is not admitted and a
+restart would not progress. -/
+@[inline] def deleteLoopIllegal (ec : Concurrency.CoreId) (src : SeLe4n.ObjId) (srcSlot : SeLe4n.Slot)
+    (revoking : Bool) (zc : SeLe4n.ObjId) (zs : SeLe4n.Slot) (units ph depth budget : Nat)
+    (cnode : SeLe4n.ObjId) (slot : SeLe4n.Slot) (cls : Nat) (st : SystemState) : Bool :=
+  deleteLoopK (fun _ => false) (fun _ => false) (fun _ => true) ec src srcSlot revoking zc zs units
+    ph depth budget cnode slot cls st
 
 /-- WS-SX SX53.3 part 2: **the loop's answer through a map is the loop with
-the map on each exit**: whatever is made of the state the loop stops or ends
-in, the loop can make at that exit. -/
-theorem deleteLoopK_map {α β : Type} (f : α → β) (done stopped : SystemState → α)
+the map on each exit**: whatever is made of the state the loop leaves, the loop
+can make at that exit. -/
+theorem deleteLoopK_map {α β : Type} (f : α → β) (done stopped illegal : SystemState → α)
     (ec : Concurrency.CoreId) (src : SeLe4n.ObjId) (srcSlot : SeLe4n.Slot) (revoking : Bool)
     (zc : SeLe4n.ObjId) (zs : SeLe4n.Slot) (units ph depth budget : Nat) (cnode : SeLe4n.ObjId)
     (slot : SeLe4n.Slot) (cls : Nat) (st : SystemState) :
-    f (deleteLoopK done stopped ec src srcSlot revoking zc zs units ph depth budget cnode slot cls st) =
-      deleteLoopK (f ∘ done) (f ∘ stopped) ec src srcSlot revoking zc zs units ph depth budget
-        cnode slot cls st := by
-  fun_induction deleteLoopK done stopped ec src srcSlot revoking zc zs units ph depth budget
+    f (deleteLoopK done stopped illegal ec src srcSlot revoking zc zs units ph depth budget cnode
+        slot cls st) =
+      deleteLoopK (f ∘ done) (f ∘ stopped) (f ∘ illegal) ec src srcSlot revoking zc zs units ph
+        depth budget cnode slot cls st := by
+  fun_induction deleteLoopK done stopped illegal ec src srcSlot revoking zc zs units ph depth budget
     cnode slot cls st
   all_goals conv => rhs; rw [deleteLoopK.eq_def]
   all_goals try subst_vars
@@ -2419,35 +2436,45 @@ theorem deleteLoopK_map {α β : Type} (f : α → β) (done stopped : SystemSta
     | (rw [if_neg (by omega)]; simp [*])
     | (rw [if_pos (by omega)]; simp [*])
 
-/-- WS-SX SX53.3 part 2: **every answer of the loop is its state and its stop
-bit**: the exit the loop takes is `deleteLoopStops`, and the state it hands that
-exit is `deleteLoop`. -/
-theorem deleteLoopK_eq {α : Type} (done stopped : SystemState → α)
+/-- WS-SX SX53.3 part 2: **every answer of the loop is its state and its
+exit**: the exit the loop takes is read by `deleteLoopStops` and
+`deleteLoopIllegal`, and the state it hands that exit is `deleteLoop`. -/
+theorem deleteLoopK_eq {α : Type} (done stopped illegal : SystemState → α)
     (ec : Concurrency.CoreId) (src : SeLe4n.ObjId) (srcSlot : SeLe4n.Slot) (revoking : Bool)
     (zc : SeLe4n.ObjId) (zs : SeLe4n.Slot) (units ph depth budget : Nat) (cnode : SeLe4n.ObjId)
     (slot : SeLe4n.Slot) (cls : Nat) (st : SystemState) :
-    deleteLoopK done stopped ec src srcSlot revoking zc zs units ph depth budget cnode slot cls st =
+    deleteLoopK done stopped illegal ec src srcSlot revoking zc zs units ph depth budget cnode slot
+        cls st =
       if deleteLoopStops ec src srcSlot revoking zc zs units ph depth budget cnode slot cls st then
         stopped (deleteLoop ec src srcSlot revoking zc zs units ph depth budget cnode slot cls st)
+      else if deleteLoopIllegal ec src srcSlot revoking zc zs units ph depth budget cnode slot cls st
+      then illegal (deleteLoop ec src srcSlot revoking zc zs units ph depth budget cnode slot cls st)
       else done (deleteLoop ec src srcSlot revoking zc zs units ph depth budget cnode slot cls st) := by
-  let pr := deleteLoopK (fun s => (s, false)) (fun s => (s, true)) ec src srcSlot revoking zc zs
-    units ph depth budget cnode slot cls st
+  let pr := deleteLoopK (fun s => (s, 0)) (fun s => (s, 1)) (fun s => (s, 2)) ec src srcSlot
+    revoking zc zs units ph depth budget cnode slot cls st
   have h1 : deleteLoop ec src srcSlot revoking zc zs units ph depth budget cnode slot cls st =
       pr.1 := by
     unfold deleteLoop
-    show _ = Prod.fst (deleteLoopK _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _)
+    show _ = Prod.fst (deleteLoopK _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _)
     rw [deleteLoopK_map Prod.fst]
     rfl
   have h2 : deleteLoopStops ec src srcSlot revoking zc zs units ph depth budget cnode slot cls st =
-      pr.2 := by
+      (pr.2 == 1) := by
     unfold deleteLoopStops
-    show _ = Prod.snd (deleteLoopK _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _)
-    rw [deleteLoopK_map Prod.snd]
-    rfl
-  have h3 := deleteLoopK_map (fun p : SystemState × Bool => if p.2 then stopped p.1 else done p.1)
-    (fun s => (s, false)) (fun s => (s, true)) ec src srcSlot revoking zc zs units ph depth budget
-    cnode slot cls st
-  rw [h1, h2]
+    exact (deleteLoopK_map (fun p : SystemState × Nat => p.2 == 1) (fun s => (s, 0))
+      (fun s => (s, 1)) (fun s => (s, 2)) ec src srcSlot revoking zc zs units ph depth budget cnode
+      slot cls st).symm
+  have h2' : deleteLoopIllegal ec src srcSlot revoking zc zs units ph depth budget cnode slot cls st =
+      (pr.2 == 2) := by
+    unfold deleteLoopIllegal
+    exact (deleteLoopK_map (fun p : SystemState × Nat => p.2 == 2) (fun s => (s, 0))
+      (fun s => (s, 1)) (fun s => (s, 2)) ec src srcSlot revoking zc zs units ph depth budget cnode
+      slot cls st).symm
+  have h3 := deleteLoopK_map (fun p : SystemState × Nat =>
+      if p.2 == 1 then stopped p.1 else if p.2 == 2 then illegal p.1 else done p.1)
+    (fun s => (s, 0)) (fun s => (s, 1)) (fun s => (s, 2)) ec src srcSlot revoking zc zs units ph
+    depth budget cnode slot cls st
+  rw [h1, h2, h2']
   rw [h3]
   congr 1 <;> funext s <;> simp
 
@@ -2458,9 +2485,10 @@ theorem deleteLoopK_revoke_exits (ec : Concurrency.CoreId) (src : SeLe4n.ObjId)
     (units ph depth budget : Nat) (cnode : SeLe4n.ObjId) (slot : SeLe4n.Slot) (cls : Nat)
     (st : SystemState) : revoking = true →
     deleteLoopK (fun s => s.slotLinkNodeWord src srcSlot .firstChild = 0) (fun _ => True)
-      ec src srcSlot revoking zc zs units ph depth budget cnode slot cls st := by
+      (fun _ => True) ec src srcSlot revoking zc zs units ph depth budget cnode slot cls st := by
   fun_induction deleteLoopK (fun s : SystemState => s.slotLinkNodeWord src srcSlot .firstChild = 0)
-    (fun _ => True) ec src srcSlot revoking zc zs units ph depth budget cnode slot cls st
+    (fun _ => True) (fun _ => True) ec src srcSlot revoking zc zs units ph depth budget cnode slot
+    cls st
   all_goals intro hR
   all_goals first
     | trivial
@@ -2476,13 +2504,15 @@ theorem deleteLoop_revoke_goal (ec : Concurrency.CoreId) (src : SeLe4n.ObjId)
     (units ph depth budget : Nat) (cnode : SeLe4n.ObjId) (slot : SeLe4n.Slot) (cls : Nat)
     (st : SystemState) :
     deleteLoopStops ec src srcSlot revoking zc zs units ph depth budget cnode slot cls st = false →
+      deleteLoopIllegal ec src srcSlot revoking zc zs units ph depth budget cnode slot cls st = false →
       revoking = true →
       (deleteLoop ec src srcSlot revoking zc zs units ph depth budget cnode slot cls st).slotLinkNodeWord
         src srcSlot .firstChild = 0 := by
-  intro hS hR
+  intro hS hI hR
   have key := deleteLoopK_eq (fun s => s.slotLinkNodeWord src srcSlot .firstChild = 0)
-    (fun _ => True) ec src srcSlot revoking zc zs units ph depth budget cnode slot cls st
-  rw [hS] at key
+    (fun _ => True) (fun _ => True) ec src srcSlot revoking zc zs units ph depth budget cnode slot
+    cls st
+  rw [hS, hI] at key
   simp only [Bool.false_eq_true, if_false] at key
   exact key ▸ deleteLoopK_revoke_exits ec src srcSlot revoking zc zs units ph depth budget
     cnode slot cls st hR
@@ -2649,7 +2679,8 @@ theorem deleteLoop_chain (ec : Concurrency.CoreId) (src : SeLe4n.ObjId) (srcSlot
     FinalisingDeleteChain ec st
       (deleteLoop ec src srcSlot revoking zc zs units ph depth budget cnode slot cls st) := by
   unfold deleteLoop
-  fun_induction deleteLoopK id id ec src srcSlot revoking zc zs units ph depth budget cnode slot cls st
+  fun_induction deleteLoopK id id id ec src srcSlot revoking zc zs units ph depth budget cnode slot
+    cls st
   all_goals simp only [id] at *
   all_goals first
     | (first
@@ -2703,13 +2734,14 @@ theorem deleteLoop_chain (ec : Concurrency.CoreId) (src : SeLe4n.ObjId) (srcSlot
 
 /-- **A pass head whose slot retires nothing goes to the final delete**, with no
 unit spent. -/
-theorem deleteLoopK_pass_class_zero {α : Type} {done stopped : SystemState → α}
+theorem deleteLoopK_pass_class_zero {α : Type} {done stopped illegal : SystemState → α}
     {ec : Concurrency.CoreId} {src : SeLe4n.ObjId}
     {srcSlot : SeLe4n.Slot} {revoking : Bool} {zc : SeLe4n.ObjId} {zs : SeLe4n.Slot}
     {units depth budget : Nat} {cnode : SeLe4n.ObjId} {slot : SeLe4n.Slot} {cls : Nat}
     {st : SystemState} (hU : units < deleteWorkUnitLimit) (h0 : zombieSlotClass st zc zs zc zs = 0) :
-    deleteLoopK done stopped ec src srcSlot revoking zc zs units 2 depth budget cnode slot cls st =
-      deleteLoopK done stopped ec src srcSlot revoking zc zs units 0 0 0 zc zs 0 st := by
+    deleteLoopK done stopped illegal ec src srcSlot revoking zc zs units 2 depth budget cnode slot
+        cls st =
+      deleteLoopK done stopped illegal ec src srcSlot revoking zc zs units 0 0 0 zc zs 0 st := by
   rw [deleteLoopK.eq_def]
   simp only [show ¬ deleteWorkUnitLimit ≤ units by omega, dite_false, h0, if_true]
 
@@ -2724,17 +2756,19 @@ theorem deleteLoop_pass_class_zero {ec : Concurrency.CoreId} {src : SeLe4n.ObjId
 /-- **The final delete of a delete (not a revoke) is the slot's own delete**,
 then the loop's end: stopped when that unit is past the preemption point, and at
 its goal otherwise (a delete's revoke head reads nothing). -/
-theorem deleteLoopK_final_delete {α : Type} {done stopped : SystemState → α}
+theorem deleteLoopK_final_delete {α : Type} {done stopped illegal : SystemState → α}
     {ec : Concurrency.CoreId} {src : SeLe4n.ObjId}
     {srcSlot : SeLe4n.Slot} {zc : SeLe4n.ObjId} {zs : SeLe4n.Slot}
     {units depth budget : Nat} {cnode : SeLe4n.ObjId} {slot : SeLe4n.Slot} {cls : Nat}
-    {st : SystemState} (hU : units < deleteWorkUnitLimit) :
-    deleteLoopK done stopped ec src srcSlot false zc zs units 0 depth budget cnode slot cls st =
+    {st : SystemState} (hU : units < deleteWorkUnitLimit)
+    (hA : cspaceDeleteFinalisingAdmitted ⟨zc, zs⟩ st = true) :
+    deleteLoopK done stopped illegal ec src srcSlot false zc zs units 0 depth budget cnode slot cls
+        st =
       if deletePreemptAfter (units + 1) (zombieDeleteSlot ec zc zs st) then
         stopped (zombieDeleteSlot ec zc zs st)
       else done (zombieDeleteSlot ec zc zs st) := by
   rw [deleteLoopK.eq_def]
-  simp only [show ¬ deleteWorkUnitLimit ≤ units by omega, dite_false]
+  simp only [show ¬ deleteWorkUnitLimit ≤ units by omega, dite_false, hA, if_true]
   by_cases h : deletePreemptAfter (units + 1) (zombieDeleteSlot ec zc zs st) = true
   · simp only [h, if_true]
   · have : ¬ deleteWorkUnitLimit ≤ units + 1 := by
@@ -2744,6 +2778,8 @@ theorem deleteLoopK_final_delete {α : Type} {done stopped : SystemState → α}
     simp only [this, dite_false, Bool.false_eq_true, if_false]
   all_goals (intro h; cases h)
 
+/-- A delete's final delete, in the state the loop leaves: the slot's own
+delete, which is nothing where the slot has no holder. -/
 theorem deleteLoop_final_delete {ec : Concurrency.CoreId} {src : SeLe4n.ObjId}
     {srcSlot : SeLe4n.Slot} {zc : SeLe4n.ObjId} {zs : SeLe4n.Slot}
     {units depth budget : Nat} {cnode : SeLe4n.ObjId} {slot : SeLe4n.Slot} {cls : Nat}
@@ -2751,8 +2787,16 @@ theorem deleteLoop_final_delete {ec : Concurrency.CoreId} {src : SeLe4n.ObjId}
     deleteLoop ec src srcSlot false zc zs units 0 depth budget cnode slot cls st =
       zombieDeleteSlot ec zc zs st := by
   unfold deleteLoop
-  rw [deleteLoopK_final_delete hU]
-  split <;> rfl
+  by_cases hA : cspaceDeleteFinalisingAdmitted ⟨zc, zs⟩ st = true
+  · rw [deleteLoopK_final_delete hU hA]
+    split <;> rfl
+  · rw [deleteLoopK.eq_def]
+    simp only [show ¬ deleteWorkUnitLimit ≤ units by omega, dite_false, hA, Bool.false_eq_true,
+      if_false]
+    unfold zombieDeleteSlot
+    rw [if_neg hA]
+    rfl
+    all_goals (intro h; cases h)
 
 /-- WS-SX SX53.3 part 2: **the zombie delete of a slot is a chain**, stopped or
 not. -/
