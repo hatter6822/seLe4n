@@ -4913,8 +4913,10 @@ theorem pageTableUnmap_preserves_ipcInvariantFull (tableId : SeLe4n.ObjId)
       cases hR : st.getVSpaceRoot? inst.root with
       | none =>
         rw [hR] at hStep
-        exact storeObject_inertNonCNode_preserves_ipcInvariantFull st st' tableId _
-          hObjInv hInv (Or.inr (by rw [hT']; trivial)) (by trivial)
+        exact storeObject_inertNonCNode_preserves_ipcInvariantFull _ st' tableId _
+          (by rw [Architecture.recordPhysicalWrites_objects]; exact hObjInv)
+          (ipcInvariantFull_recordPhysicalWrites hInv)
+          (Or.inr (by rw [Architecture.recordPhysicalWrites_objects, hT']; trivial)) (by trivial)
           (fun _ h => KernelObject.noConfusion h) hStep
       | some root =>
         rw [hR] at hStep
@@ -4946,8 +4948,10 @@ theorem pageTableUnmap_preserves_ipcInvariantFull (tableId : SeLe4n.ObjId)
                 · exact ipcInvariantFull_recordPhysicalWrites hInv1)
               (Or.inr (by simp only [Architecture.performDetachWrites_objects, hR1]; trivial))
               (by trivial) (fun _ h => KernelObject.noConfusion h) hStep
-        · exact storeObject_inertNonCNode_preserves_ipcInvariantFull st st' tableId _
-            hObjInv hInv (Or.inr (by rw [hT']; trivial)) (by trivial)
+        · exact storeObject_inertNonCNode_preserves_ipcInvariantFull _ st' tableId _
+            (by rw [Architecture.recordPhysicalWrites_objects]; exact hObjInv)
+            (ipcInvariantFull_recordPhysicalWrites hInv)
+            (Or.inr (by rw [Architecture.recordPhysicalWrites_objects, hT']; trivial)) (by trivial)
             (fun _ h => KernelObject.noConfusion h) hStep
 
 /-- **A thread slot's copy preserves the IPC bundle**: the delete touches no IPC

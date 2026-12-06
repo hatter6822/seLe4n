@@ -201,7 +201,9 @@ theorem pageTableUnmap_machine_eq {tableId : SeLe4n.ObjId} {st st' : SystemState
       rw [hI] at hStep
       simp only at hStep
       cases hR : st.getVSpaceRoot? inst.root with
-      | none => rw [hR] at hStep; exact storeObject_machine_eq _ _ _ _ hStep
+      | none =>
+        rw [hR] at hStep
+        rw [storeObject_machine_eq _ _ _ _ hStep, Architecture.recordPhysicalWrites_machine]
       | some root =>
         rw [hR] at hStep
         simp only at hStep
@@ -213,7 +215,7 @@ theorem pageTableUnmap_machine_eq {tableId : SeLe4n.ObjId} {st st' : SystemState
             rw [hS1] at hStep
             rw [storeObject_machine_eq _ _ _ _ hStep, Architecture.performDetachWrites_machine,
               storeObject_machine_eq _ _ _ _ hS1]
-        · exact storeObject_machine_eq _ _ _ _ hStep
+        · rw [storeObject_machine_eq _ _ _ _ hStep, Architecture.recordPhysicalWrites_machine]
 
 theorem revokeServiceByRecordedRegistration_machine_eq {epId : SeLe4n.ObjId} {st st' : SystemState}
     (h : revokeServiceByRecordedRegistration epId st = .ok ((), st')) :

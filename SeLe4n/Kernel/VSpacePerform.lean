@@ -791,6 +791,14 @@ def pageTableMapPerformCells (tableId rootId : SeLe4n.ObjId) (vaddr : SeLe4n.VAd
       rfl
   simp only [hT, hR]
 
+/-- WS-SX SX53.3 part 1: **whether the page table at `tableId` carries an
+install record**, live or stale, read as its flag: `pageTableMap` refuses such
+a table (seL4's `capPTIsMapped`). -/
+@[inline] def pageTableRecordedAt (st : SystemState) (tableId : SeLe4n.ObjId) : Bool :=
+  match st.getPageTable? tableId with
+  | some t => t.installed
+  | none => false
+
 /-- WS-ZA ZA5.4: **the table install's checks**, read before any write:
 `pageTableMap`'s refusals, and the object table finding the table and the root
 where they stand (`RHTable.findsInPlace`). -/
@@ -803,7 +811,7 @@ def pageTableMapAdmittedAt (st : SystemState) (tableId rootId : SeLe4n.ObjId)
    | some root => decide (root.asid ≠ SeLe4n.ASID.invalid) && root.tableBase.isSome &&
        Architecture.rootAsidLive st rootId root && (root.missingLevel? vaddr).isSome
    | none => false) &&
-  !Architecture.pageTableInstallLive st tableId &&
+  !pageTableRecordedAt st tableId &&
   Architecture.pageTableAddressable vaddr &&
   st.objects.findsInPlace tableId &&
   st.objects.findsInPlace rootId
@@ -835,6 +843,33 @@ theorem storeObject_root_slot_eq_inSlot {st1 : SystemState} {rootId : SeLe4n.Obj
   exact SystemState.storeObject_vspaceRoot_eq_storeVSpaceRootWith
     (st := Architecture.recordPhysicalWrites st1 _) hR1 f
 
+/-- WS-SX SX53.3 part 1: **a table install refused for its record**, read on
+the objects in place: the root is found and the table carries an install
+record, live or stale, so `pageTableMap` answers seL4's `InvalidCapability 0`
+(`capPTIsMapped`, `pageTableMap_of_recordedAt`), the first refusal past the two
+lookups, and the arm answers it with no error built by the general form. -/
+def pageTableMapRecordedAt (st : SystemState) (tableId rootId : SeLe4n.ObjId) : Bool :=
+  (match st.getVSpaceRoot? rootId with
+   | some _ => true
+   | none => false) &&
+  pageTableRecordedAt st tableId
+
+/-- An install the record check reads is refused `InvalidCapability 0`. -/
+theorem pageTableMap_of_recordedAt {tableId rootId : SeLe4n.ObjId}
+    {vaddr : SeLe4n.VAddr} {st : SystemState}
+    (h : pageTableMapRecordedAt st tableId rootId = true) :
+    Architecture.pageTableMap tableId rootId vaddr st = .error (.invalidCapability 0) := by
+  unfold pageTableMapRecordedAt pageTableRecordedAt at h
+  unfold Architecture.pageTableMap
+  cases hT : st.getPageTable? tableId with
+  | none => simp [hT] at h
+  | some table =>
+  cases hR : st.getVSpaceRoot? rootId with
+  | none => simp [hT, hR] at h
+  | some root =>
+  simp only [hT, hR, Bool.true_and] at h
+  simp [h]
+
 /-- **A table install refused past the user top**, read on the objects in
 place: the table and the root are found, the table is installed nowhere, and
 the address is not canonical, so `pageTableMap` answers seL4's
@@ -850,7 +885,7 @@ def pageTableMapPastUserTopAt (st : SystemState) (tableId rootId : SeLe4n.ObjId)
   (match st.getVSpaceRoot? rootId with
    | some root => decide (root.asid ≠ SeLe4n.ASID.invalid)
    | none => false) &&
-  !Architecture.pageTableInstallLive st tableId
+  !pageTableRecordedAt st tableId
 
 /-- An install the past-the-top check reads is refused `InvalidArgument 0`. -/
 theorem pageTableMap_of_pastUserTopAt {tableId rootId : SeLe4n.ObjId}
@@ -865,7 +900,7 @@ theorem pageTableMap_of_pastUserTopAt {tableId rootId : SeLe4n.ObjId}
   cases hR : st.getVSpaceRoot? rootId with
   | none => simp [hT, hR] at h
   | some root =>
-  simp only [hT, hR, Bool.and_true, Bool.and_eq_true, Bool.not_eq_true',
+  simp only [pageTableRecordedAt, hT, hR, Bool.and_true, Bool.and_eq_true, Bool.not_eq_true',
     decide_eq_true_eq] at h
   obtain ⟨⟨hC, hV⟩, hLive⟩ := h
   dsimp only
@@ -888,7 +923,7 @@ theorem pageTableMap_of_admitted (tableId rootId : SeLe4n.ObjId) (vaddr : SeLe4n
     (SystemState.getPageTable?_eq_some_iff st tableId table).1 hGT
   have hR : st.objects[rootId]? = some (.vspaceRoot root) :=
     (SystemState.getVSpaceRoot?_eq_some_iff st rootId root).1 hGR
-  simp only [hGT, hGR, Bool.true_and, Bool.and_eq_true, Bool.not_eq_true',
+  simp only [pageTableRecordedAt, hGT, hGR, Bool.true_and, Bool.and_eq_true, Bool.not_eq_true',
     Option.isSome_iff_exists, decide_eq_true_eq] at hA
   obtain ⟨⟨⟨⟨⟨⟨⟨hV, hTB⟩, hRL⟩, level, hM⟩, hLive⟩, hAddr⟩, hInT⟩, hInR⟩ := hA
   have hRes : (Architecture.resolveAsidRoot st root.asid).isNone = false := by
@@ -950,7 +985,9 @@ noncomputable def pageTableUnmapPerformAt (tableId : SeLe4n.ObjId) (st : SystemS
           storeObjectState inst.root (.vspaceRoot (root.withoutSubtree inst tableId))
             (Architecture.performDetachWrites st1 root inst tableId)
         | none => st1
-      else st1
+      -- WS-SX SX53.3 part 1: a stale record's unmap zeroes the table's page
+      -- (seL4's `clearMemory`), then clears the record.
+      else (recordTablePageZero tableId st).storePageTableWith tableId tableUninstalled
     | none => st
   | none => st
 
@@ -988,6 +1025,14 @@ theorem pageTableUnmap_of_admitted (tableId : SeLe4n.ObjId) (st : SystemState)
   have hS1 : storeObject tableId (.pageTable table.uninstalled) st =
       .ok ((), st.storePageTableWith tableId tableUninstalled) :=
     SystemState.storeObject_pageTable_eq_storePageTableWith hT tableUninstalled
+  have hS0 : storeObject tableId (.pageTable table.uninstalled)
+      (Architecture.recordPhysicalWrites st [.zeroPage table.base]) =
+      .ok ((), (recordTablePageZero tableId st).storePageTableWith tableId tableUninstalled) := by
+    rw [recordTablePageZero_eq]
+    unfold Architecture.tablePageZero?
+    rw [hGT]
+    exact SystemState.storeObject_pageTable_eq_storePageTableWith
+      (by rw [Architecture.recordPhysicalWrites_objects]; exact hT) tableUninstalled
   simp only [hGT, Bool.and_eq_true] at hA
   obtain ⟨hInT, -⟩ := hA
   unfold Architecture.pageTableUnmap pageTableUnmapPerformAt
@@ -1002,7 +1047,7 @@ theorem pageTableUnmap_of_admitted (tableId : SeLe4n.ObjId) (st : SystemState)
     unfold Architecture.pageTableInstallLive; rw [hGT]; dsimp only; rw [hI]
   rw [hLiveEq]
   cases hGR : st.getVSpaceRoot? inst.root with
-  | none => simp only [Option.any_none, Bool.false_eq_true, ↓reduceIte]; exact hS1
+  | none => simp only [Option.any_none, Bool.false_eq_true, ↓reduceIte]; exact hS0
   | some root =>
   simp only [Option.any_some]
   by_cases hC : root.tables.contains (inst.slotFor tableId) = true
@@ -1022,7 +1067,7 @@ theorem pageTableUnmap_of_admitted (tableId : SeLe4n.ObjId) (st : SystemState)
     rw [hR1]
     rfl
   · simp only [hC, Bool.false_eq_true, ↓reduceIte]
-    exact hS1
+    exact hS0
 
 /-- WS-SX SX42.1: **every translation beneath the table at `(level, index)`
 erased from a root as compiled**, one per turn of the fuel, as
@@ -1104,8 +1149,8 @@ theorem rootWithoutSubtreeCell_eq (rootId : SeLe4n.ObjId) (level index : Nat)
   rfl
 
 /-- WS-SX SX42.1: **the unmap of `table`, installed at `(level, index)` of the
-root at `rootId`, written in place**: the parent entry's store, each detached
-table's zeroing and the ASID invalidate recorded one by one, read off the root
+root at `rootId`, written in place**: the parent entry's store, the table's
+own page's zeroing and the ASID invalidate recorded one by one, read off the root
 before it is written, the ASID's entries retired on every core's modelled view
 (`Architecture.tlbInvalidateAsidBroadcast`), then the root rewritten in its slot
 (`rootWithoutSubtreeCell`) and each removed table's slot cell handed back to it
@@ -1120,7 +1165,7 @@ Equal to the specification's store of the unmapped root over its writes
     -- the binding is read before the first write, so no write holds `st`
     let live := Architecture.rootAsidLive st rootId root
     let st1 := recordDetachSlotStore st root level index table
-    let st2 := recordRemovedZeroPages level index table st1 root.tables
+    let st2 := recordTablePageZero table st1
     let st4 := if live then
         Architecture.tlbInvalidateAsidBroadcast
           (st2.recordPhysicalWrite (.invalidateAsid root.asid)) root.asid
@@ -1147,7 +1192,7 @@ theorem unmapTableAt_eq (inst : PageTableInstall) (table : SeLe4n.ObjId) (st : S
   unfold unmapTableAt handRootSpareCells
   rw [hR]
   dsimp only
-  rw [recordDetachSlotStore_eq, recordRemovedZeroPages_eq, rootWithoutSubtreeCell_eq inst.root]
+  rw [recordDetachSlotStore_eq, recordTablePageZero_eq, rootWithoutSubtreeCell_eq inst.root]
   unfold Architecture.performDetachWrites Architecture.detachWrites
   rw [Architecture.recordPhysicalWrites_append, Architecture.recordPhysicalWrites_append]
   split
@@ -1168,10 +1213,9 @@ def pageTableUnmapPerformCells (tableId : SeLe4n.ObjId) (st : SystemState) : Sys
       let level := table.installLevel
       let index := table.installIndex
       let live := Architecture.pageTableInstallLive st tableId
-      let st1 := st.storePageTableWith tableId tableUninstalled
       if live then
-        unmapTableAt rootId level index tableId st1
-      else st1
+        unmapTableAt rootId level index tableId (st.storePageTableWith tableId tableUninstalled)
+      else (recordTablePageZero tableId st).storePageTableWith tableId tableUninstalled
     else st
   | none => st
 

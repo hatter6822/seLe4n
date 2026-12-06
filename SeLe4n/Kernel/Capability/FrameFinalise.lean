@@ -72,7 +72,9 @@ detaches each orphaned table and every table beneath it from its root
 pages that translated through the detached tables; on a well-formed state no
 orphan is left in its root (`finaliseDestroyedCapabilities_ok_tables`).  The detach writes roots only; the tables it takes out
 keep a stale record, which `Architecture.pageTableInstallLive` reads as
-installed nowhere.  The retype of a CNode holding a capability to an installed
+installed nowhere, and their pages, which `Architecture.pageTableMap` keeps out
+of every walk by refusing a recorded table until its own unmap zeroes it
+(WS-SX SX53.3 part 1, seL4's `capPTIsMapped`).  The retype of a CNode holding a capability to an installed
 table is refused for the same reason as a mapping record
 (`Architecture.cnodeHoldsInstalledPageTableCap`).
 
@@ -293,7 +295,9 @@ theorem detachedRoot_mappings_beneath {st : SystemState} {rootId : SeLe4n.ObjId}
 /-- **Take each orphaned table, and every table beneath it, out of its root** —
 seL4's `unmapPageTable`.  One store per orphan, to the root alone: the tables'
 own records go stale rather than being written (`pageTableInstallLive`), which
-is what keeps the step a write to the address spaces it changes. -/
+is what keeps the step a write to the address spaces it changes; the ledger
+gets the parent entry's store, the orphan's own page's zeroing and the ASID's
+invalidation, nothing for a table beneath it (`Architecture.detachWrites`). -/
 noncomputable def detachPageTables : List (SeLe4n.ObjId × PageTableInstall) → Kernel Unit
   | [] => fun st => .ok ((), st)
   | o :: rest => fun st =>
@@ -1430,11 +1434,6 @@ theorem detachKeepsSlot_eq (inst : PageTableInstall) (table : SeLe4n.ObjId) (s :
   rw [Bool.eq_iff_iff]
   simp only [Bool.and_eq_true, beq_iff_eq, PageTableSlot.mk.injEq, and_assoc]
 
-theorem detachKeepsSlot_removed (inst : PageTableInstall) (table : SeLe4n.ObjId) (s : PageTableSlot) :
-    (s == inst.slotFor table || inst.coversSlot s) = !detachKeepsSlot inst.level inst.index table s := by
-  rw [detachKeepsSlot_eq]
-  cases s == inst.slotFor table <;> cases inst.coversSlot s <;> rfl
-
 /-- Whether a slot the detach keeps holds a table at `(level, index)`. -/
 def slotPresentKeptIn (level index dl di : Nat) (table : SeLe4n.ObjId) :
     List PageTableSlot → Bool
@@ -1527,42 +1526,20 @@ theorem recordDetachSlotStore_eq (st : SystemState) (root : VSpaceRoot) (inst : 
   cases Architecture.tablePageAt? st (root.withoutTablesBeneath inst table) (inst.level - 1)
     (inst.index >>> 9) <;> rfl
 
-/-- **The zeroing of each table the detach takes out**, recorded slot by slot in
-the root's order (`recordRemovedZeroPages_eq`), so neither the removed slots'
-list nor the writes' is built. -/
-def recordRemovedZeroPages (dl di : Nat) (table : SeLe4n.ObjId) :
-    SystemState → List PageTableSlot → SystemState
-  | st, [] => st
-  | st, s :: rest =>
-    if detachKeepsSlot dl di table s then recordRemovedZeroPages dl di table st rest
-    else
-      match st.getPageTable? s.table with
-      | some p => recordRemovedZeroPages dl di table (st.recordPhysicalWrite (.zeroPage p.base)) rest
-      | none => recordRemovedZeroPages dl di table st rest
+/-- **The zeroing of the detached table's own page**, recorded in place
+(`recordTablePageZero_eq`); WS-SX SX53.3 part 1: a table beneath it keeps its
+page, which `Architecture.pageTableMap` keeps out of every walk until the
+table's own unmap zeroes it. -/
+@[inline] def recordTablePageZero (table : SeLe4n.ObjId) (st : SystemState) : SystemState :=
+  match st.getPageTable? table with
+  | some p => st.recordPhysicalWrite (.zeroPage p.base)
+  | none => st
 
-theorem recordRemovedZeroPages_eq (inst : PageTableInstall) (table : SeLe4n.ObjId) :
-    ∀ (st : SystemState) (ts : List PageTableSlot),
-      recordRemovedZeroPages inst.level inst.index table st ts =
-        Architecture.recordPhysicalWrites st
-          ((ts.filter fun s => s == inst.slotFor table || inst.coversSlot s).filterMap
-            (fun s => (st.getPageTable? s.table).map fun t => .zeroPage t.base))
-  | st, [] => rfl
-  | st, s :: rest => by
-    have hr := detachKeepsSlot_removed inst table s
-    simp only [recordRemovedZeroPages]
-    cases h : detachKeepsSlot inst.level inst.index table s
-    · rw [h] at hr
-      simp only [Bool.false_eq_true, ↓reduceIte, List.filter_cons, hr, Bool.not_false,
-        List.filterMap_cons]
-      cases hp : st.getPageTable? s.table with
-      | none => exact recordRemovedZeroPages_eq inst table st rest
-      | some p =>
-        dsimp only
-        rw [recordRemovedZeroPages_eq inst table]
-        exact (Architecture.recordPhysicalWrites_append st [.zeroPage p.base] _).symm
-    · rw [h] at hr
-      simp only [↓reduceIte, List.filter_cons, hr, Bool.not_true, Bool.false_eq_true]
-      exact recordRemovedZeroPages_eq inst table st rest
+theorem recordTablePageZero_eq (table : SeLe4n.ObjId) (st : SystemState) :
+    recordTablePageZero table st =
+      Architecture.recordPhysicalWrites st (Architecture.tablePageZero? st table).toList := by
+  unfold recordTablePageZero Architecture.tablePageZero?
+  cases st.getPageTable? table <;> rfl
 
 /-- WS-SX SX42.1: the walk of a root's slots `ts` for a detach or an unmap of
 `table` at `(dl, di)`: the slots kept (`detachKeepsSlot`) in `kept` (reversed)
@@ -1705,8 +1682,8 @@ def handRootSpareCellsImpl (st : SystemState) (rootId : SeLe4n.ObjId) (fuel : Na
   exact (handRootSpareCellsFuel_id rootId fuel st).symm
 
 /-- **The detach of `table`, installed at `(level, index)` of the root at
-`rootId`, written in place**: the parent entry's store, each detached table's
-zeroing and the ASID invalidate recorded one by one, read off the root before
+`rootId`, written in place**: the parent entry's store, the table's own
+page's zeroing and the ASID invalidate recorded one by one, read off the root before
 the detach, then the root's slot list filtered in its slot.  Out of line, so
 the state arrives exclusive.  Equal to the specification's store of the
 detached root over its writes (`detachTableAt_eq`). -/
@@ -1718,7 +1695,7 @@ detached root over its writes (`detachTableAt_eq`). -/
     -- the binding is read before the first write, so no write holds `st`
     let live := Architecture.rootAsidLive st rootId root
     let st1 := recordDetachSlotStore st root dl di table
-    let st2 := recordRemovedZeroPages dl di table st1 root.tables
+    let st2 := recordTablePageZero table st1
     let st3 := if live then
         st2.recordPhysicalWrite (.invalidateAsid root.asid)
       else st2
@@ -1743,7 +1720,7 @@ theorem detachTableAt_eq (inst : PageTableInstall) (table : SeLe4n.ObjId) (st : 
   unfold detachTableAt handRootSpareCells
   rw [hR]
   dsimp only
-  rw [recordDetachSlotStore_eq, recordRemovedZeroPages_eq, rootWithoutTablesBeneathCell_eq]
+  rw [recordDetachSlotStore_eq, recordTablePageZero_eq, rootWithoutTablesBeneathCell_eq]
   unfold Architecture.detachWrites
   rw [Architecture.recordPhysicalWrites_append, Architecture.recordPhysicalWrites_append]
   split

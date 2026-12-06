@@ -2075,11 +2075,23 @@ private def runPageTableChecks : IO Unit := do
              | .ok ((), r) => slotsOf r 980 == slotsOf st3 980 &&
                  mappedPaddr r one (SeLe4n.Testing.fixtureUserVAddr va) == some (carveUtBase + SeLe4n.pageBytes)
              | .error _ => false)
-          assertBool "a table left with a stale record installs again, at the shallowest missing level"
-            (match tableMap 16 12 va sDel with
-             | .ok ((), r) => slotsOf r 980 == some [(1, 984)] &&
-                 (installOf r 984).map (·.level) == some 1
-             | .error _ => false)
+          -- WS-SX SX53.3 part 1: as seL4's `capPTIsMapped`, a table left
+          -- with a stale record is refused by the map until its own unmap
+          -- zeroes its page and clears the record.
+          assertBool "a table left with a stale record keeps it, and the map refuses it"
+            ((installOf sDel 984).isSome &&
+             match tableMap 16 12 va sDel with
+             | .error (.invalidCapability 0) => true
+             | _ => false)
+          match dispatchSyscallAsCurrent (decodeTableUnmap 16) carveOwner Concurrency.bootCoreId sDel with
+          | .error e => assertBool s!"unmapping a table with a stale record succeeds (got {repr e})" false
+          | .ok ((), sClr) =>
+            assertBool "its unmap clears the record, and the table then installs at the shallowest missing level"
+              (installOf sClr 984 == none &&
+               match tableMap 16 12 va sClr with
+               | .ok ((), r) => slotsOf r 980 == some [(1, 984)] &&
+                   (installOf r 984).map (·.level) == some 1
+               | .error _ => false)
           assertBool "a CNode holding an installed table's capability is one the destroy cleanup refuses"
             (match st3.objects[carveCn]? with
              | some (.cnode cn) => Architecture.cnodeHoldsInstalledPageTableCap st3 cn
@@ -2524,8 +2536,16 @@ private def runPhysicalWriteChecks : IO Unit := do
             let ws := recordedBy st4 sDel
             assertBool "destroying a table's last capability clears the root's entry for it"
               (ws.contains (tstore (root + 8) 0))
-            assertBool "...zeroes the three table pages it takes out, so a stale one re-installs empty"
-              ([l1, l2, l3].all (fun p => ws.contains (zero p)))
+            -- WS-SX SX53.3 part 1: as seL4's `unmapPageTable`, only the
+            -- table taken out is zeroed; the two beneath keep stale records.
+            assertBool "...zeroes only the table page it takes out, recording at most three writes"
+              (ws.contains (zero l1) && !ws.contains (zero l2) && !ws.contains (zero l3) &&
+               ws.length ≤ 3)
+            match dispatchSyscallAsCurrent (decodeTableUnmap 16) carveOwner Concurrency.bootCoreId sDel with
+            | .error e => assertBool s!"unmapping a table beneath with a stale record succeeds (got {repr e})" false
+            | .ok ((), sClr) =>
+              assertBool "a stale record's unmap zeroes the table's page and nothing else, so it re-installs empty"
+                (recordedBy sDel sClr == [zero l2])
             assertBool "...and ends by dropping the ASID's cached walks"
               (ws.getLast? == some (.invalidateAsid (SeLe4n.ASID.ofNat 1)))
             assertBool "the untouched spare table's page is not rewritten"

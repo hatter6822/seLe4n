@@ -446,6 +446,8 @@ for driver in drivers:
             "page-table-map-1", "page-table-map-2", "page-table-map-3", "page-table-map-3-again",
             "page-table-unmap-1", "page-table-unmap-2", "page-table-unmap-3",
             "page-table-unmap-populated", "page-table-unmap-subtree",
+            "page-table-map-2-stale-refused", "page-table-unmap-2-stale",
+            "stale-table-map-2-refused", "stale-table-unmap-2-stale",
             "page-table-map-2-after-subtree", "stale-table-map-2", "partner-ipc-buffer-clear",
             "populated-cnode-delete",
             "postpone-bind-partner", "postpone-configure", "postpone-partner-yield",

@@ -4049,8 +4049,9 @@ run_negative_check "INVARIANT" rg -n 'line := r0\.val|vaddr := SeLe4n\.VAddr\.of
 run_check "INVARIANT" rg -n -U 'def irqControlLineRefusal[^\n]*\n  if irqControlMaxLine st < line then some \(\.rangeError 0 \(irqControlMaxLine st\)\.toUInt64\)\n  else if !Architecture\.deviceInterruptLine st line then some \.invalidIrq$' SeLe4n/Kernel/Capability/IrqControl.lean
 run_check "INVARIANT" rg -n -U '      else if root\.tableBase\.isNone then \.error \(\.invalidArgument 0\)\n([ \t]*(--[^\n]*)?\n)*      else if !vaddr\.isCanonical then \.error \(\.invalidArgument 0\)\n([ \t]*(--[^\n]*)?\n)*      else if \(resolveAsidRoot st root\.asid\)\.isNone then \.error \.asidNotBound\n      else if !rootAsidLive st rootId root then \.error \(\.invalidCapability pageTableMapRootCapNumber\)\n      else if !pageTableAddressable vaddr then \.error \.addressOutOfBounds$' SeLe4n/Kernel/Architecture/PageTableInstall.lean
 # The arm answers that refusal in place, before the general form is reached.
-run_check "INVARIANT" rg -n -U '          \(fun _ rootId =>\n([ \t]*(--[^\n]*)?\n)*            if pageTableMapPastUserTopAt st objId rootId args\.vaddr then\n              \.error \(\.invalidArgument 0, st\)\n            else\n            RefusalCarrying\.ofChecked \(pageTableMapAdmittedAt st objId rootId args\.vaddr\)' SeLe4n/Kernel/RefusalCarryingInvocation.lean
+run_check "INVARIANT" rg -n -U '          \(fun _ rootId =>\n([ \t]*(--[^\n]*)?\n)*            if pageTableMapRecordedAt st objId rootId then\n              \.error \(\.invalidCapability 0, st\)\n([ \t]*(--[^\n]*)?\n)*            else if pageTableMapPastUserTopAt st objId rootId args\.vaddr then\n              \.error \(\.invalidArgument 0, st\)\n            else\n            RefusalCarrying\.ofChecked \(pageTableMapAdmittedAt st objId rootId args\.vaddr\)' SeLe4n/Kernel/RefusalCarryingInvocation.lean
 run_check "INVARIANT" rg -n '^theorem pageTableMap_of_pastUserTopAt($|[ ({:\[\]])' SeLe4n/Kernel/VSpacePerform.lean
+run_check "INVARIANT" rg -n '^theorem pageTableMap_of_recordedAt($|[ ({:\[\]])' SeLe4n/Kernel/VSpacePerform.lean
 # WS-SX SX53.1 (D82): the retype names no object id; seL4's six words.
 run_negative_check "INVARIANT" rg -n 'childId|child_id' SeLe4n/Kernel/Architecture/SyscallArgDecode.lean rust/sele4n-abi/src/args/lifecycle.rs rust/sele4n-sys/src/lifecycle.rs
 # WS-SX SX53.1 part 8: the main trace names no object id for a carve either;
@@ -5864,7 +5865,7 @@ run_check "INVARIANT" rg -n '^theorem pageTableUnmap_ok_recordsDead($|[ ({:\[\]]
 run_check "INVARIANT" rg -n -U 'def pageTableUnmap \(tableId[^\n]*(\n([ \t][^\n]*)?)*              storeObject inst\.root \(\.vspaceRoot \(root\.withoutSubtree inst tableId\)\)\n                \(performDetachWrites st1 root inst tableId\)' SeLe4n/Kernel/Architecture/PageTableInstall.lean
 run_check "INVARIANT" rg -n -U 'def performDetachWrites \(st : SystemState\)[^\n]*\n[^\n]*\n  if rootAsidLive st inst\.root root then\n    tlbInvalidateAsidBroadcast \(recordPhysicalWrites st \(detachWrites st root inst table\)\) root\.asid\n  else recordPhysicalWrites st \(detachWrites st root inst table\)$' SeLe4n/Kernel/Architecture/PageTableInstall.lean
 run_check "INVARIANT" rg -n -U 'noncomputable def tlbInvalidateAsidBroadcast \(st : SystemState\)[^\n]*\n[^\n]*\n  tlbInvalidateOnCores \{ st with tlb := adapterFlushTlbByAsid st\.tlb asid \}\n    \(encodeAsidInvalidation asid\) allCores$' SeLe4n/Kernel/Architecture/PerCoreTlbModel.lean
-run_check "INVARIANT" rg -n -U '    let live := Architecture\.rootAsidLive st rootId root\n    let st1 := recordDetachSlotStore st root level index table\n    let st2 := recordRemovedZeroPages level index table st1 root\.tables\n    let st4 := if live then\n        Architecture\.tlbInvalidateAsidBroadcast\n          \(st2\.recordPhysicalWrite \(\.invalidateAsid root\.asid\)\) root\.asid\n      else st2\n    handRootSpareCells \(st4\.storeVSpaceRootWith rootId' SeLe4n/Kernel/VSpacePerform.lean
+run_check "INVARIANT" rg -n -U '    let live := Architecture\.rootAsidLive st rootId root\n    let st1 := recordDetachSlotStore st root level index table\n    let st2 := recordTablePageZero table st1\n    let st4 := if live then\n        Architecture\.tlbInvalidateAsidBroadcast\n          \(st2\.recordPhysicalWrite \(\.invalidateAsid root\.asid\)\) root\.asid\n      else st2\n    handRootSpareCells \(st4\.storeVSpaceRootWith rootId' SeLe4n/Kernel/VSpacePerform.lean
 run_check "INVARIANT" rg -n '^@\[csimp\] theorem tlbInvalidateAsidBroadcast_eq_words($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/PerCoreTlbModel.lean
 # WS-SX SX42.1 (review): a populated table's unmap hands each translation and
 # epoch cell it erases back to the root's spare pools, so a later map of the
@@ -5950,7 +5951,16 @@ run_check "INVARIANT" rg -n 'frozenCspaceMint strips the source.s mapping record
 run_check "INVARIANT" rg -n '^theorem finaliseDestroyedCapabilities_ok_tables($|[ ({:\[\]])' SeLe4n/Kernel/Capability/FrameFinalise.lean
 run_check "INVARIANT" rg -n '^theorem finaliseDestroyedCapabilities_preserves_ipcInvariantFull($|[ ({:\[\]])' SeLe4n/Kernel/IPC/Invariant/DispatchArmPreservation.lean
 run_check "INVARIANT" rg -n '^theorem finaliseDestroyedCapabilities_framed($|[ ({:\[\]])' SeLe4n/Kernel/SlotConfinement/MemoryArms.lean
-run_check "INVARIANT" rg -n '^      if pageTableInstallLive st tableId then \.error \(\.invalidCapability 0\)$' SeLe4n/Kernel/Architecture/PageTableInstall.lean
+run_check "INVARIANT" rg -n '^      if table\.installed then \.error \(\.invalidCapability 0\)$' SeLe4n/Kernel/Architecture/PageTableInstall.lean
+# WS-SX SX53.3 (bounded detach): a table's delete records at most three
+# writes -- the parent slot's store, the table's own page zero, and the ASID
+# invalidation -- whatever sits beneath it; the tables beneath keep their
+# install record and the map refuses them until their own unmap.
+run_check "INVARIANT" rg -n -U '^def detachWrites \(st : SystemState\)[^\n]*\n[^\n]*\n  \(slotStore\? st \(root\.withoutTablesBeneath inst table\) inst\.level inst\.index\)\.toList \+\+\n    \(tablePageZero\? st table\)\.toList \+\+\n    \(if rootAsidLive st inst\.root root then \[\.invalidateAsid root\.asid\] else \[\]\)$' SeLe4n/Kernel/Architecture/PageTableInstall.lean
+run_check "INVARIANT" rg -n '^theorem detachWrites_length_le($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/PageTableInstall.lean
+run_check "INVARIANT" rg -n '^theorem pageTableMap_of_recorded($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/PageTableInstall.lean
+run_check "INVARIANT" rg -n '^theorem pageTableUnmap_of_stale($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/PageTableInstall.lean
+run_negative_check "INVARIANT" rg -n 'recordRemovedZeroPages' SeLe4n/Kernel
 run_negative_check "INVARIANT" rg -n 'installedIn\.isSome then' SeLe4n/Kernel/Architecture/PageTableInstall.lean
 run_check "INVARIANT" rg -n '\(fun cap => cap\.mapping\.isSome \|\| frozenCapNamesInstalledPageTable st cap\) then' SeLe4n/Kernel/FrozenOps/Operations.lean
 run_check "INVARIANT" rg -n 'deleting a table.s last capability takes it, and the two tables beneath it, out of the root' tests/VSpaceCapabilityBindingSuite.lean

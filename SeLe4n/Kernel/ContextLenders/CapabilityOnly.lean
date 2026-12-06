@@ -834,12 +834,22 @@ theorem pageTableUnmap {tableId : SeLe4n.ObjId} {st st' : SystemState} (hInv : s
     have Ft : ∀ {s : SystemState}, storeObject tableId (.pageTable table.uninstalled) st =
         .ok ((), s) → LendersFrame st s :=
       fun hS => storeObject_other hInv hS (fun _ e => by cases e) (fun _ e => by cases e)
+    -- WS-SX SX53.3 part 1: a stale record's unmap records the table's zeroing
+    -- first, which writes the ledger only.
+    have Fz : ∀ {s : SystemState}, storeObject tableId (.pageTable table.uninstalled)
+        (Architecture.recordPhysicalWrites st [.zeroPage table.base]) = .ok ((), s) →
+        LendersFrame st s := fun hS =>
+      have F0 : LendersFrame st (Architecture.recordPhysicalWrites st [.zeroPage table.base]) :=
+        ⟨(chainObjectsKept.of_objects_eq (st := st)
+          (st' := Architecture.recordPhysicalWrites st [.zeroPage table.base]) rfl).linksShrink,
+          hInv⟩
+      F0.andThen fun hI => storeObject_other hI hS (fun _ e => by cases e) (fun _ e => by cases e)
     rw [hT] at h
     simp only at h
     split at h
     · cases h; exact refl hInv
     · split at h
-      · exact Ft h
+      · exact Fz h
       · split at h
         · cases hS1 : storeObject tableId (.pageTable table.uninstalled) st with
           | error e => rw [hS1] at h; cases h
@@ -857,7 +867,7 @@ theorem pageTableUnmap {tableId : SeLe4n.ObjId} {st st' : SystemState} (hInv : s
                 by rw [hO]; exact F1.invExt⟩
             exact (F1.andThen fun _ => F2 _ _).andThen fun hI =>
               storeObject_other hI h (fun _ e => by cases e) (fun _ e => by cases e)
-        · exact Ft h
+        · exact Fz h
 
 theorem irqControlGet {control dst : CSpaceAddr} {line : Nat} {st st' : SystemState}
     (hInv : st.objects.invExt)
