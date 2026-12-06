@@ -35,6 +35,12 @@
   `BootstrapBuilder.withMappableRoot` / `fixtureMappableRootObjects`; the
   trace harness and the VSpace binding and operation chain suites use them.
 - Neither fact is yet part of a whole-kernel invariant bundle.
+- **The claim-subject census reads instances from Lean's instance table.** It
+  refused as a subject any constant with a name component starting `inst`, so
+  the boot's `install*` stages could never be one; it now refuses only an
+  instance registered under Lean's generated `inst…` name. Six ledger rows
+  leave the ledger. `mem_pageTablesOrphaned` moves beside `pageTablesOrphaned`
+  (`FrameFinalise.lean`), keeping the coverage proofs off the staged closure.
 
 ## v0.37.117 — seL4's bounded delete, part 3.1: table entries, the epoch bound and unique table references (WS-SX SX53.3)
 
