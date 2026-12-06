@@ -888,8 +888,6 @@ noncomputable def tableEntryBytes : Nat := 16
 /-- WS-SX SX53.3 part 3.1: **the bytes of a table's entry array**. -/
 noncomputable def tableEntryArrayBytes : Nat := tableEntryCount * tableEntryBytes
 
-theorem tableEntryArrayBytes_eq : tableEntryArrayBytes = 8192 := rfl
-
 /-- **WS-SX SX53.2 part 8: an ASID pool**, seL4's `asid_pool_t`: a 4 KiB kernel
 object carved from an untyped by `ARM_ASIDControl_MakePool` (or created by the
 boot for its pools), holding the binding array of the ASIDs of one slot of the

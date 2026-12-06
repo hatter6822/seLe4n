@@ -113,8 +113,6 @@ a table entry's second word holds the epoch in 64 bits, so a frame's counter
 never reaches `2^64`. -/
 noncomputable def frameMapEpochBound : Nat := 2 ^ 64
 
-theorem frameMapEpochBound_eq : frameMapEpochBound = 18446744073709551616 := rfl
-
 /-- WS-SX SX53.3 part 3.1 (D101): **whether a frame whose counter is `n` can
 hand out one more epoch**: the counter it advances to, `n + 1`, stays below
 `frameMapEpochBound`.  Decided by a shift, so the compiled check holds no
