@@ -480,4 +480,167 @@ theorem vspaceMapOrRemapFromFrameCap_preserves_mappingsCovered {tid : SeLe4n.Thr
       (vspaceUnmapPageWithShootdownAndIcacheBroadcast_preserves_mappingsCovered ec _ _ hW hC hU)
       (hExt st0 hW0) hM
 
+/-- **A store over no page table, of a root holding only slots the root it
+replaces held, or of anything else, keeps every slot recorded.** -/
+theorem tableRefsRecorded_storeKeepingSlots {st st' : SystemState} {oid : SeLe4n.ObjId}
+    {obj : KernelObject} (hInv : tableRefsRecorded st) (hObjInv : st.objects.invExt)
+    (hOld : ∀ pt, st.objects[oid]? ≠ some (.pageTable pt))
+    (hObj : ∀ R', obj = .vspaceRoot R' →
+      ∃ R, st.objects[oid]? = some (.vspaceRoot R) ∧ ∀ s ∈ R'.tables, s ∈ R.tables)
+    (hStore : storeObject oid obj st = .ok ((), st')) : tableRefsRecorded st' := by
+  intro r R' s hr hs
+  have hKeep : ∀ (k : SeLe4n.ObjId) (pt : PageTableObject),
+      st.objects[k]? = some (.pageTable pt) → st'.objects[k]? = some (.pageTable pt) := by
+    intro k pt hp
+    have hNe : k ≠ oid := fun e => hOld pt (e ▸ hp)
+    rw [storeObject_objects_ne _ _ _ _ _ hNe hObjInv hStore]; exact hp
+  by_cases hEq : r = oid
+  · subst hEq
+    rw [storeObject_objects_eq _ _ _ _ hObjInv hStore] at hr
+    obtain ⟨R, hR, hSub⟩ := hObj R' (Option.some.inj hr)
+    obtain ⟨pt, hpt, hi⟩ := hInv r R s hR (hSub s hs)
+    exact ⟨pt, hKeep _ pt hpt, hi⟩
+  · rw [storeObject_objects_ne _ _ _ _ _ hEq hObjInv hStore] at hr
+    obtain ⟨pt, hpt, hi⟩ := hInv r R' s hr hs
+    exact ⟨pt, hKeep _ pt hpt, hi⟩
+
+/-- **The map keeps every slot recorded**: it rewrites the root's translations
+and no slot. -/
+theorem vspaceMapPage_preserves_tableRefsRecorded {asid : SeLe4n.ASID} {vaddr : SeLe4n.VAddr}
+    {paddr : SeLe4n.PAddr} {perms : PagePermissions} {st st' : SystemState}
+    (hObjInv : st.objects.invExt) (hInv : tableRefsRecorded st)
+    (h : vspaceMapPage asid vaddr paddr perms st = .ok ((), st')) : tableRefsRecorded st' := by
+  unfold vspaceMapPage at h
+  cases hRes : resolveAsidRoot st asid with
+  | none => rw [hRes] at h; cases h
+  | some p =>
+  obtain ⟨rootId, root⟩ := p
+  rw [hRes] at h
+  simp only at h
+  obtain ⟨-, hObj, -⟩ := resolveAsidRoot_some_implies_obj st asid rootId root hRes
+  split at h
+  · cases h
+  · split at h
+    · cases h
+    · cases hM : root.mapPage vaddr paddr perms with
+      | none => rw [hM] at h; cases h
+      | some root' =>
+        rw [hM] at h
+        have hT : root'.tables = root.tables := by
+          unfold VSpaceRoot.mapPage at hM
+          split at hM
+          · cases hM
+          · split at hM
+            · cases hM
+            · split at hM
+              · cases hM
+              · cases hM; rfl
+        have hInv0 : (recordPhysicalWrites st (mappingStore? st root' vaddr).toList).objects.invExt := by
+          rw [recordPhysicalWrites_objects]; exact hObjInv
+        refine tableRefsRecorded_storeKeepingSlots (st := recordPhysicalWrites st _)
+          (by unfold tableRefsRecorded; rw [recordPhysicalWrites_objects]; exact hInv) hInv0
+          (fun pt e => by rw [recordPhysicalWrites_objects, hObj] at e; cases e)
+          (fun R' hR' => ⟨root, by rw [recordPhysicalWrites_objects]; exact hObj, by
+            cases hR'; rw [hT]; exact fun s hs => hs⟩) h
+
+/-- **The unmap keeps every slot recorded**: it removes a translation and no
+slot. -/
+theorem vspaceUnmapPage_preserves_tableRefsRecorded {asid : SeLe4n.ASID} {vaddr : SeLe4n.VAddr}
+    {st st' : SystemState} (hObjInv : st.objects.invExt) (hInv : tableRefsRecorded st)
+    (h : vspaceUnmapPage asid vaddr st = .ok ((), st')) : tableRefsRecorded st' := by
+  unfold vspaceUnmapPage at h
+  cases hRes : resolveAsidRoot st asid with
+  | none => rw [hRes] at h; cases h
+  | some p =>
+  obtain ⟨rootId, root⟩ := p
+  rw [hRes] at h
+  simp only at h
+  obtain ⟨-, hObj, -⟩ := resolveAsidRoot_some_implies_obj st asid rootId root hRes
+  cases hU : root.unmapPage vaddr with
+  | none => rw [hU] at h; cases h
+  | some root' =>
+    rw [hU] at h
+    have hT : root'.tables = root.tables := by
+      unfold VSpaceRoot.unmapPage at hU
+      split at hU
+      · cases hU
+      · cases hU; rfl
+    have hInv0 : (recordPhysicalWrites st (mappingStore? st root' vaddr).toList).objects.invExt := by
+      rw [recordPhysicalWrites_objects]; exact hObjInv
+    exact tableRefsRecorded_storeKeepingSlots (st := recordPhysicalWrites st _)
+      (by unfold tableRefsRecorded; rw [recordPhysicalWrites_objects]; exact hInv) hInv0
+      (fun pt e => by rw [recordPhysicalWrites_objects, hObj] at e; cases e)
+      (fun R' hR' => ⟨root, by rw [recordPhysicalWrites_objects]; exact hObj, by
+        cases hR'; rw [hT]; exact fun s hs => hs⟩) h
+
+/-- **The live frame map keeps every slot recorded**: the map, the epoch tag
+(the root's epochs and the frame) and the capability's record write no slot and
+no page table. -/
+theorem vspaceMapFromFrameCap_preserves_tableRefsRecorded (tid : SeLe4n.ThreadId)
+    (ec : Concurrency.CoreId) (args : Architecture.SyscallArgDecode.VSpaceMapArgs)
+    {st st' : SystemState} (hObjInv : st.objects.invExt) (hInv : tableRefsRecorded st)
+    (h : vspaceMapFromFrameCap tid ec args st = .ok ((), st')) : tableRefsRecorded st' := by
+  obtain ⟨frameSlot, frameCap, frame, st1, -, -, -, -, -, hMap, epoch, st2, hT, hRec⟩ :=
+    vspaceMapFromFrameCap_ok tid ec args st st' h
+  obtain ⟨stB, hB, hO1⟩ :=
+    vspaceMapPageCheckedWithShootdownFromStatePerCore_ok_objects _ _ _ _ _ st st1 hMap
+  have hCB := vspaceMapPage_preserves_tableRefsRecorded hObjInv hInv hB
+  have hIB : stB.objects.invExt := by
+    unfold vspaceMapPage at hB
+    split at hB
+    · cases hB
+    · split at hB
+      · cases hB
+      · split at hB
+        · cases hB
+        · split at hB
+          · cases hB
+          · exact storeObject_preserves_objects_invExt _ _ _ _
+              ((recordPhysicalWrites_objects _ _).symm ▸ hObjInv) hB
+  have hC1 : tableRefsRecorded st1 := by unfold tableRefsRecorded; rw [hO1]; exact hCB
+  have hI1 : st1.objects.invExt := hO1 ▸ hIB
+  obtain ⟨f, rootId, root, stT, hF, hRes, -, h1, h2⟩ := tagFrameMapping_ok _ _ _ st1 st2 epoch hT
+  obtain ⟨-, hObj, -⟩ := resolveAsidRoot_some_implies_obj st1 _ rootId root hRes
+  have hFo := (SystemState.getFrame?_eq_some_iff _ _ f).1 hF
+  have hCT := tableRefsRecorded_storeKeepingSlots hC1 hI1
+    (fun pt e => by rw [hObj] at e; cases e)
+    (fun R' hR' => ⟨root, hObj, by cases hR'; exact fun s hs => hs⟩) h1
+  have hIT := storeObject_preserves_objects_invExt _ _ _ _ hI1 h1
+  have hNoPT : ∀ (k : SeLe4n.ObjId) (fr : FrameObject), st1.objects[k]? = some (.frame fr) →
+      ∀ pt, stT.objects[k]? ≠ some (.pageTable pt) := by
+    intro k fr hk pt e
+    by_cases hk' : k = rootId
+    · rw [hk', storeObject_objects_eq _ _ _ _ hI1 h1] at e; cases e
+    · rw [storeObject_objects_ne _ _ _ _ _ hk' hI1 h1, hk] at e; cases e
+  have hC2 := tableRefsRecorded_storeKeepingSlots hCT hIT (hNoPT _ f hFo)
+    (fun R' hR' => by cases hR') h2
+  have hI2 := storeObject_preserves_objects_invExt _ _ _ _ hIT h2
+  obtain ⟨cn, cap, hCn, -, h3⟩ := cspaceRecordFrameMapping_ok_decompose _ _ st2 st' hRec
+  have hCno := (SystemState.getCNode?_eq_some_iff _ _ cn).1 hCn
+  exact tableRefsRecorded_storeKeepingSlots hC2 hI2
+    (fun pt e => by rw [hCno] at e; cases e) (fun R' hR' => by cases hR') h3
+
+/-- **The live `.vspaceUnmap` arm keeps every slot recorded.** -/
+theorem vspaceUnmapPageWithShootdownAndIcacheBroadcast_preserves_tableRefsRecorded
+    (ec : Concurrency.CoreId) (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
+    {st st' : SystemState} (hObjInv : st.objects.invExt) (hT : tableRefsRecorded st)
+    (h : Architecture.vspaceUnmapPageWithShootdownAndIcacheBroadcast ec asid vaddr st
+      = .ok ((), st')) : tableRefsRecorded st' := by
+  obtain ⟨stU, hU, hO⟩ := vspaceUnmapPageWithShootdownAndIcacheBroadcast_ok_objects ec asid vaddr
+    st st' h
+  have hTU := vspaceUnmapPage_preserves_tableRefsRecorded hObjInv hT hU
+  unfold tableRefsRecorded at hTU ⊢; rw [hO]; exact hTU
+
+/-- **The live `.vspaceMap` arm, map or remap, keeps every slot recorded.** -/
+theorem vspaceMapOrRemapFromFrameCap_preserves_tableRefsRecorded {tid : SeLe4n.ThreadId}
+    {ec : Concurrency.CoreId} {args : Architecture.SyscallArgDecode.VSpaceMapArgs}
+    {st st' : SystemState} (hW : teardownWellFormed st) (hT : tableRefsRecorded st)
+    (h : vspaceMapOrRemapFromFrameCap tid ec args st = .ok ((), st')) : tableRefsRecorded st' := by
+  rcases vspaceMapOrRemapFromFrameCap_cases h with hM | ⟨st0, hU, hM⟩
+  · exact vspaceMapFromFrameCap_preserves_tableRefsRecorded tid ec args hW.1 hT hM
+  · exact vspaceMapFromFrameCap_preserves_tableRefsRecorded tid ec args
+      (vspaceUnmap_preserves_teardownWellFormed hW hU).1
+      (vspaceUnmapPageWithShootdownAndIcacheBroadcast_preserves_tableRefsRecorded ec _ _ hW.1 hT hU)
+      hM
+
 end SeLe4n.Kernel
