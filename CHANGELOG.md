@@ -1,3 +1,62 @@
+## v0.37.115 — A refused retype no longer reports the kernel heap's free bytes
+
+A security fix. A retype the kernel heap could not hold was refused with
+`untypedRegionExhausted st.machine.kernelHeapFreeBytes.toUInt64`, so the
+refusal handed its caller the exact global count of the heap's free bytes.
+The heap is shared by every security label and is not in the
+information-flow projection, so this was a cross-label channel of many bits
+per call: a radix-18 CNode request is always refused and read the whole count.
+
+- **The payload is the untyped's own bytes left.** seL4's
+  `seL4_NotEnoughMemory` carries `memoryLeft`, the invoked untyped's bytes
+  past its free index. Every memory refusal now answers that, from one owner:
+  `untypedMemoryLeft` (the region past `retypeFreeIndex`), which the region
+  refusal already computed inline, and `retypeSourceMemoryLeft`, which
+  resolves it from the issuing slot for the single carve, whose heap check
+  runs before the untyped is looked up (`0` when the slot names no untyped).
+  The window's heap refusal (`untypedRetypeWindowRefusalWith`) and the single
+  carve's (`untypedRetypeRefusalWith`) are the only constructions, and the
+  compiled forms (`untypedRetypeWindowRefusalCode`, `untypedRetypeRefusalCode`)
+  route through them.
+- **The heap is read only through one bit.** New theorems state that a
+  refusal, for a given admission bit, does not read the heap's free bytes:
+  `untypedRetypeRefusalWith_heapFree`, `untypedRetypeWindowRefusalWith_heapFree`,
+  `retypeSourceMemoryLeft_heapFree`, and for two states that differ only in
+  that field and are both refused by the heap, `untypedRetypeObject_heapRefused_heapFree`
+  and `untypedRetypeWindowRefusal_heapFree`.
+- **The remaining bit is registered.** Whether the heap refused is still one
+  bit per call that other labels' carves move. It is a new row of
+  `docs/REGISTERED_DEBT.md` table C, owned by WS-UC and closed with the
+  heap-capacity row when UC9 retires the heap check, and it is listed beside
+  CC-1 … CC-8 in `docs/CLAIM_EVIDENCE_INDEX.md` §4.
+- **Tests.** `runRetypeHeapPayloadChecks` (`tests/NegativeStateSuite.lean`)
+  advances an untyped's free index, then refuses the next carve and window
+  under different heap free bytes: each refusal carries the untyped's region
+  past its free index, and the refusals agree. The existing heap capacity
+  checks now expect the untyped's `0x4000` bytes left (and `0` through an
+  empty slot) where they expected the heap's count.
+- **QEMU.** `heap_refused_retype` (`untyped-retype-heap-refused`) no longer pins MR0 to the ceiling the
+  heap was told. It reads the untyped's bytes left from the region's refusal
+  of a 2^46-byte child, unmeasured, pins the measured heap refusal's MR0 to
+  them, and issues the refusal again under a second ceiling, which must carry
+  the same word.
+- **Tier 3.** The anchor on `untypedRetypeRefusalWith` now pins the new
+  payload, a new anchor pins the window's, and a negative anchor refuses any
+  `untypedRegionExhausted` built from `kernelHeapFreeBytes` on one line.
+
+**D76: theorems restated by this part.** For every row, seL4's reason is the
+same: `decodeUntypedInvocation` answers `seL4_NotEnoughMemory` with the
+invoked untyped's `memoryLeft`, never a kernel-wide figure. None is weakened:
+each fixes the same refusal, now with a payload that reads no other label's
+state.
+
+| Theorem | Old statement | New statement |
+|---|---|---|
+| `untypedRetypeObject_heapRefused` | A heap-refused carve answers `untypedRegionExhausted st.machine.kernelHeapFreeBytes.toUInt64` | It answers `untypedRegionExhausted (retypeSourceMemoryLeft st src)` |
+| `untypedRetypeObject_heapRefused_stateUnchanged` | The same payload, answered in the state the carve was handed | `retypeSourceMemoryLeft st src`, in the state the carve was handed |
+| `untypedRetypeOfChecked_heapRefused` | The split carve answers the heap's free bytes, in the state it was handed | It answers `retypeSourceMemoryLeft st src`, in the state it was handed |
+| `untypedRetypeObject_refused_regionExhausted` | Payload `(ut.regionSize - retypeFreeIndex st src cap).toUInt64` | Payload `untypedMemoryLeft st src cap ut`, the same value named by its one owner |
+
 ## v0.37.114 — seL4's bounded delete, part 1: the one-table detach (WS-SX SX53.3)
 
 The first part of SX53.3, a new row (D90). The review of the ASID pool delete

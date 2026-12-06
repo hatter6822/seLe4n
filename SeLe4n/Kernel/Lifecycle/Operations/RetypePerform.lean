@@ -35,13 +35,15 @@ theorem untypedRetypeAdmittedAt_heapRefused {src dst : CSpaceAddr} {childId : Se
   simp only [hHeap, Bool.false_and]
 
 /-- The split carve, refused by the heap: its checks fail, so its writes never
-run, and the refusal is the carve's own, in the state it was handed. -/
+run, and the refusal is the carve's own, in the state it was handed — carrying
+the issuing untyped's own bytes left (`retypeSourceMemoryLeft`), never the
+kernel heap's free bytes. -/
 theorem untypedRetypeOfChecked_heapRefused {src dst : CSpaceAddr} {childId : SeLe4n.ObjId}
     {req : CarveRequest} {st : SystemState} (hHeap : req.heapAdmitted st = false) :
     RefusalCarrying.ofChecked (untypedRetypeAdmittedAt st src dst childId req)
         (untypedRetypePerformAt src dst childId req)
         (untypedRetypeObject src childId dst req) st =
-      .error (.untypedRegionExhausted st.machine.kernelHeapFreeBytes.toUInt64, st) := by
+      .error (.untypedRegionExhausted (retypeSourceMemoryLeft st src), st) := by
   unfold RefusalCarrying.ofChecked
   rw [untypedRetypeAdmittedAt_heapRefused hHeap,
     untypedRetypeObject_heapRefused src dst childId req st hHeap]

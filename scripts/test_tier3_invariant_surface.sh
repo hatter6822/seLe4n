@@ -3918,7 +3918,14 @@ run_check "INVARIANT" rg -n -U 'def untypedRetypeFromCap[^\n]*(\n([ \t][^\n]*)?)
 run_check "INVARIANT" rg -n -U 'def carveRequestOf\?[^\n]*(\n([ \t][^\n]*)?)*  \| \.vspaceRoot => if sizeBits = 0 then \.ok \.vspaceRoot else \.error \(\.invalidArgument 0\)$' SeLe4n/Kernel/API.lean
 run_negative_check "INVARIANT" rg -n 'freshAsid' SeLe4n tests
 run_negative_check "INVARIANT" rg -n 'CarveRequest\.admissible' SeLe4n
-run_check "INVARIANT" rg -n -U '^@\[inline\] def untypedRetypeRefusalWith[^\n]*(\n([ \t][^\n]*)?)*\n  if !heapOk then \.untypedRegionExhausted st\.machine\.kernelHeapFreeBytes\.toUInt64 else\n  match SystemState\.lookupSlotCap st src with$' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
+run_check "INVARIANT" rg -n -U '^@\[inline\] def untypedRetypeRefusalWith[^\n]*(\n([ \t][^\n]*)?)*\n  if !heapOk then \.untypedRegionExhausted \(retypeSourceMemoryLeft st src\) else\n  match SystemState\.lookupSlotCap st src with$' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
+# A refused retype never answers the kernel heap's free bytes: the heap is
+# shared by every security label and lies outside the information-flow
+# projection.  Every memory refusal answers the issuing untyped's own bytes
+# left (`untypedMemoryLeft`, seL4's `memoryLeft`); the window's heap refusal
+# is the region refusal's payload.
+run_negative_check "INVARIANT" rg -n 'untypedRegionExhausted.*kernelHeapFreeBytes' SeLe4n
+run_check "INVARIANT" rg -n -U '^              if !heapOk then\n                some \(\.untypedRegionExhausted \(untypedMemoryLeft st src utCap ut\)\)$' SeLe4n/Kernel/Lifecycle/Operations/RetypeWindow.lean
 # The kernel heap's capacity is the carve's first check, and the split carve's
 # admission asks it first too, so the compiled dispatch never performs a carve
 # the heap cannot hold.
