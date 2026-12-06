@@ -236,13 +236,13 @@ theorem kernelErrorAbiBound_eq : kernelErrorAbiBound = 61 := rfl
 (`kernelErrorAbiBound_eq`), so compiled code holds no module-level constant for
 the bound; `kernelErrorAbiBound` is the one owner.  Its priority puts it ahead
 of `Nat.decLe` wherever the bound is compared. -/
-instance (priority := high) decLeKernelErrorAbiBound (d : Nat) :
+@[inline] instance (priority := high) decLeKernelErrorAbiBound (d : Nat) :
     Decidable (kernelErrorAbiBound ≤ d) :=
   decidable_of_iff (61 ≤ d) (by rw [kernelErrorAbiBound_eq])
 
 /-- **The compiled decision of `d < kernelErrorAbiBound`**, against the literal
 as `decLeKernelErrorAbiBound`. -/
-instance (priority := high) decLtKernelErrorAbiBound (d : Nat) :
+@[inline] instance (priority := high) decLtKernelErrorAbiBound (d : Nat) :
     Decidable (d < kernelErrorAbiBound) :=
   decidable_of_iff (d < 61) (by rw [kernelErrorAbiBound_eq])
 

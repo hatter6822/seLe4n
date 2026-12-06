@@ -2217,7 +2217,7 @@ theorem deleteLedgerCapacity_eq : deleteLedgerCapacity = 1024 := rfl
 units`**: against the literal (`deleteWorkUnitLimit_eq`), so compiled code holds
 no module-level constant for the limit; `deleteWorkUnitLimit` is the one owner.
 Its priority puts it ahead of `Nat.decLe` wherever the limit is compared. -/
-instance (priority := high) decLeDeleteWorkUnitLimit (units : Nat) :
+@[inline] instance (priority := high) decLeDeleteWorkUnitLimit (units : Nat) :
     Decidable (deleteWorkUnitLimit ≤ units) :=
   decidable_of_iff (100 ≤ units) (by rw [deleteWorkUnitLimit_eq])
 
@@ -2225,7 +2225,7 @@ instance (priority := high) decLeDeleteWorkUnitLimit (units : Nat) :
 `deleteLedgerCapacity < n + deleteUnitLedgerMargin`, against the literals
 (`deleteLedgerCapacity_eq`, `deleteUnitLedgerMargin_eq`), as
 `decLeDeleteWorkUnitLimit`. -/
-instance (priority := high) decLtDeleteLedgerCapacity (n : Nat) :
+@[inline] instance (priority := high) decLtDeleteLedgerCapacity (n : Nat) :
     Decidable (deleteLedgerCapacity < n + deleteUnitLedgerMargin) :=
   decidable_of_iff (1024 < n + 512)
     (by rw [deleteLedgerCapacity_eq, deleteUnitLedgerMargin_eq])
