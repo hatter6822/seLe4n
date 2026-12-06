@@ -1072,9 +1072,9 @@ theorem tcbReferencesReservedIdleSlot_def (tcb : TCB) :
 def vspaceRootReferencesReservedIdleSlot (vsr : VSpaceRoot) : Bool :=
   match vsr with
   -- WS-SX SX53.3 part 3.1: a configured root's top-level entries are fresh,
-  -- all invalid, so they name no object; part 3.2's boot table builders write
+  -- all invalid, so they name no object; part 3.3's boot table builders write
   -- table entries, whose second word names a table, and this arm reads them
-  -- then (SEL4_ABI_FIDELITY_PLAN.md, SX53.3 part 3.2).
+  -- then (SEL4_ABI_FIDELITY_PLAN.md, SX53.3 part 3.3).
   | ⟨_asid, _mappings, _tableBase, _tables, _mappingEpochs, _mappingSpare,
       _epochSpare, _topEntries, _tableSlotSpare⟩ => false
 
