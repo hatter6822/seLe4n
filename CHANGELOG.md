@@ -61,6 +61,10 @@ preemption points, and the thread re-issues the syscall.
   a code onto the state's report word, and the arm pops it
   (`deleteExitReported`, `deleteRunOfReport`), joined to the specification by
   `@[csimp]` (`cspaceRevokeRunR_eq_reported`, `zombieDeleteRunR_eq_reported`).
+  The loop with its exits pushed is one out-of-line function
+  (`deleteLoopReported`), so no caller builds its exits as closures, and the
+  specifications are `noncomputable`. The space change's run pops its old
+  root's delete the same way (`deleteReportK`).
   The push and pop moved to `EntryReportStack.lean`. A refusal frame's
   restart branch is hoisted out of its tuple (`errorRefusalWordsW`).
 - **The loop stops only while work remains (D99).** A preemption point whose
