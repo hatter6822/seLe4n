@@ -1640,10 +1640,20 @@ private def runSlotLinkShapeChecks : IO Unit := do
     (unlisted == ["cdt slot links form no cycle", "cdt edge bound covers the slot links"]) true
 
 /-- The revoke's delete run, compiled once here so the suite does not inline the
-delete loop into its helper (`cspaceRevokeRunR` is `@[inline]`). -/
+arm's pop of the loop's report into its helper. -/
 @[noinline] private def revokeRunOutOfLine (cnode : SeLe4n.ObjId) (slot : SeLe4n.Slot)
     (st : SystemState) : SeLe4n.Kernel.DeleteRunResult :=
   SeLe4n.Kernel.cspaceRevokeRunR bootCoreId cnode slot st
+
+/-- The zombie delete's run, compiled once here as `revokeRunOutOfLine` is. -/
+@[noinline] private def zombieRunOutOfLine (cnode : SeLe4n.ObjId) (slot : SeLe4n.Slot)
+    (st : SystemState) : SeLe4n.Kernel.DeleteRunResult :=
+  SeLe4n.Kernel.zombieDeleteRunR bootCoreId cnode slot st
+
+/-- Whether a delete run finished at its goal: neither preempted nor stuck. -/
+private def deleteRunFinished : SeLe4n.Kernel.DeleteRunResult → Bool
+  | .ok _ => true
+  | .error _ => false
 
 /-- WS-SX SX53.3 (D96): the delete loop's stuck exit, on a broken derivation
 tree.  The source's first child names a slot of an object that holds no slots
@@ -4567,8 +4577,7 @@ private def runZombieDeleteCompletesChecks : IO Unit := do
   let root : SeLe4n.Kernel.CSpaceAddr := { cnode := rootId, slot := SeLe4n.Slot.ofNat 0 }
   unless SeLe4n.Kernel.zombieSlotClass st rootId root.slot rootId root.slot != 0 do
     throw <| IO.userError "the fixture's root slot must name a CNode holding a capability"
-  unless !SeLe4n.Kernel.zombieDeleteStops bootCoreId rootId root.slot st &&
-      !SeLe4n.Kernel.zombieDeleteIllegal bootCoreId rootId root.slot st do
+  unless deleteRunFinished (zombieRunOutOfLine rootId root.slot st) do
     throw <| IO.userError "the zombie delete must end at its goal in one call"
   let full := SeLe4n.Kernel.zombieDeleteRun bootCoreId rootId root.slot st
   unless (full.slotCapAt root).isNone && (full.getObject? innerId).isNone &&
@@ -4579,8 +4588,7 @@ private def runZombieDeleteCompletesChecks : IO Unit := do
   let stC := build (innerCaps ++ [(SeLe4n.Slot.ofNat 5, { target := .object rootId, rights := rw })])
   unless SeLe4n.Kernel.zombieSlotClass stC rootId root.slot rootId root.slot != 0 do
     throw <| IO.userError "the cyclic fixture's root slot must name a CNode holding a capability"
-  unless !SeLe4n.Kernel.zombieDeleteStops bootCoreId rootId root.slot stC &&
-      !SeLe4n.Kernel.zombieDeleteIllegal bootCoreId rootId root.slot stC do
+  unless deleteRunFinished (zombieRunOutOfLine rootId root.slot stC) do
     throw <| IO.userError "the zombie delete through a cycle must end at its goal in one call"
   let fullC := SeLe4n.Kernel.zombieDeleteRun bootCoreId rootId root.slot stC
   unless (fullC.slotCapAt root).isNone && (fullC.getObject? innerId).isNone &&
