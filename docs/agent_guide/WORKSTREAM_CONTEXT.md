@@ -551,7 +551,7 @@ path records a bounded number of physical writes per unit of work, never one
 per object reachable beneath it; a new table install reads the table's
 record (`table.installed`), never only whether the root holds it.
 
-SX53.3 part 2 (`v0.37.115`) gives the revoke, the zombie delete and
+SX53.3 part 2 (`v0.37.116`) gives the revoke, the zombie delete and
 `TCB_SetSpace`'s old-root delete seL4's preemption points: one loop
 (`deleteLoopK`) whose exits are continuations, stopping after 100 units or
 when the ledger is short, the arm answering the internal code `preempted` and

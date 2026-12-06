@@ -49,11 +49,11 @@ enforcement, and scheduling.
 
 | Attribute | Value |
 |-----------|-------|
-| **Package version** | `0.37.115` (`lakefile.toml`) |
+| **Package version** | `0.37.116` (`lakefile.toml`) |
 | **Lean toolchain** | `v4.28.0` (`lean-toolchain`) |
-| **Production LoC** | 738,669 across 751 Lean files |
-| **Test LoC** | 96,913 across 74 Lean test suites |
-| **Proved declarations** | 27,724 theorem/lemma declarations (zero sorry/axiom) |
+| **Production LoC** | 738,732 across 751 Lean files |
+| **Test LoC** | 96,922 across 74 Lean test suites |
+| **Proved declarations** | 27,729 theorem/lemma declarations (zero sorry/axiom) |
 | **Target hardware** | Raspberry Pi 5 (BCM2712 / ARM Cortex-A76 / ARMv8-A) |
 | **Latest audit** | pre-SM10 completeness audit at `v0.34.3` — [`UNFINISHED_SMP_WORK.md`](../planning/UNFINISHED_SMP_WORK.md), 171 confirmed findings. Prior baselines in [`docs/audits/`](../audits) |
 | **Active workstream** | **WS-BP (the bare-metal boot path)** — SM10.1's content, unblocked at v0.35.203; **BP0 (cross-implementation agreement) landed at v0.36.2** (§6.2.2), and **BP1 (aarch64 Lean object code) at v0.36.2** (§6.2.3), **BP2.1 (the Lean heap)** at v0.36.2 (§6.2.4), **BP2.2 (the kernel's Lean runtime, in Rust)** at v0.36.2 (§6.2.5), **BP2.3/BP2.4 (the library initializer, failing closed)** at v0.36.2 (§6.2.6), **BP2.6 (the boot map built from constants)** at v0.36.2 (§6.2.7), and **BP3 (the RPi5 deployment, which boots, and the proof-layer bundle of the state it installs)** at v0.36.2 (§6.2.8, §8.14.2), and **BP4.1/BP4.2 (the `lean_kernel_main` entry, and the install ordered before the secondaries by a type)** at v0.36.2 (§6.2.9), and **BP4.3/BP4.4 (the firmware's device tree reaching Lean, and the entry booting the deployment on the variant it describes)** at v0.36.2 (§6.2.10), and **BP4.5 (the image's loaded bytes cleaned to the Point of Unification before any thread can fetch)** at v0.36.2 (§6.2.11), and **BP4.6 (the verified board's RAM outside the kernel's extent mapped, and the boot map sealed before any secondary is released)** and **BP4.7 (that RAM handed to the root task as untypeds)** at v0.36.2 (§6.2.12), and **BP5.1 (the kernel image, a bare-metal binary entered at `_start` under `link.ld`)** and **BP5.2 (the Lean kernel linked into it, under `--gc-sections` from the archive lane's roots)** and **BP5.3 (the firmware's boot files, `kernel8.img` and `config.txt`, cut from that image and checked against it)** and **BP5.4 (its size and section map published with every CI run)** at v0.36.2 (§6.2.13), and **BP5.5 (the firmware's EL2 entry dropped to EL1, with the PSCI conduit following the entry level)** at v0.36.2 (§6.2.15), and **BP6 (every PE marks itself ready after its own per-PE runtime handshake and before it unmasks IRQs, and the boot halts unless every declared PE serves the kernel)** at v0.36.2 (§6.2.16), and **BP7.10 (the first gigabyte's RAM read off the firmware's account, and the constant boot map shrunk to the kernel's reserved extent)** at v0.36.3 (§6.2.17), and **BP7.1 slices 1–3 (frame capabilities, the untyped carve that mints them, and the untyped reset that returns their memory)** at v0.36.4, v0.36.5 and v0.36.6, slice 4a (child untypeds and subtree resets) at v0.36.8, the in-place VSpace-root refusal at v0.36.9, and slice 4b's VSpace-root carve at v0.36.10, `.tcbSetSpace` (a thread runs in a carved address space) at v0.36.11, intermediate page tables at v0.36.12, and every configured address space owning a table page at v0.36.13, which completes BP7.1 (§8.10.2a); BP7.2's user window and 16-bit hardware ASIDs at v0.36.14 and its physical-write ledger and translation install at v0.36.15; BP7.3–BP7.9 at v0.36.16–v0.36.22 (the whole trap frame saved, per-core restore staging, unblock-frame delivery, the live context restore, the delivered declassified badge, overflow message registers, lazily switched FP/SIMD state); and BP7.11 (the boot starts both initial threads, one per domain) at v0.36.23, which completes BP7; BP8.1's first slice (the image built for QEMU's `virt` — its device map from `src/board.rs`, its link script derived from `link.ld`, an arm64 Image header on `_start` — booted there at EL1 and at EL2 by `scripts/test_qemu.sh`) at v0.36.24, and its second (the Lean `virt` binding `SeLe4n/Platform/QemuVirt/` — its board check the RPi5 bridge's own coverage predicates, the RPi5 deployment's layout on it with every boot gate decided, and its own boot entry `lean_kernel_main_qemu_virt`, held by the boot-entry contract's table to its own approved call) at v0.36.25, and its third (the Lean-linked image booted by `scripts/test_qemu.sh --lean-kernel` on four PEs at EL1 and EL2 to every core's first idle dispatch, on every PR — §6.2.18) at v0.36.26, completing BP8.1, and BP8.2 (the four-PE bring-up gate, executed on every PR — §6.2.18) at v0.36.27. **WS-RR (SMP release readiness)** is complete (v0.34.26 → v0.35.203, RR0–RR8). SM10 (release closure → v1.0.0) follows WS-BP. See [`REGISTERED_DEBT.md`](../REGISTERED_DEBT.md) |
@@ -6302,7 +6302,7 @@ reply's (`head-reply-delete`), a server's with a caller waiting
 
 **The zombie loop and the thread's space-slot deletes** (`v0.36.139`).  A final
 delete of a capability whose object still holds capabilities empties that
-object first, as seL4's `finaliseSlot` loop does.  Since `v0.37.115` (WS-SX
+object first, as seL4's `finaliseSlot` loop does.  Since `v0.37.116` (WS-SX
 SX53.3 part 2) the delete, every revoke child and set-space's delete of an old
 root run as one tail-recursive loop, `deleteLoopK` (`Capability/FrameFinalise.lean`),
 whose exits (finished, stopped at a preemption point, stuck) are continuations;
@@ -6447,10 +6447,10 @@ admission reads `notificationUnbindAdmitted`) and the context deschedule, which
 reads only whether the holder is ready.  The other steps keep their guards,
 which the reply finalisation's steps share or on which a compiled `@[csimp]`
 form rests, and none refuses on an admitted state.  **The loop always
-finishes** (since `v0.37.115` with no fuel): on every state the capability
+finishes** (since `v0.37.116` with no fuel): on every state the capability
 bundle holds in the loop never takes its stuck exit (`deleteLoopK_legal`), as
 described above, so the revocation's completeness theorems state the source
-childless with no kept-child case.  Exerciser (`v0.37.115`): a revoke and a
+childless with no kept-child case.  Exerciser (`v0.37.116`): a revoke and a
 zombie delete of 220 units (`preempted-revoke`, `preempted-cnode-delete`) each
 stop twice at a preemption point, hand the caller back the registers it trapped
 with and its program counter on the `SVC`, and finish on their third call, and
@@ -8157,7 +8157,7 @@ seL4's memory-as-authority kind: `FrameObject` (`base : PAddr`, `isDevice`,
   CNode exists is its writes (`cspaceDeleteFinalisingPerformAt`), run through
   `RefusalCarrying.ofChecked`.  Since `v0.36.111` the revocation is seL4's
   `cteRevoke`: a loop of those finalising deletes over the source's first
-  child (`deleteLoopK`'s revoke phase, since `v0.37.115`), so each destroyed capability's page is
+  child (`deleteLoopK`'s revoke phase, since `v0.37.116`), so each destroyed capability's page is
   removed by its own delete and there is no batch teardown after a traversal.
   Payoffs, on a well-formed state: `cspaceDeleteSlotFinalising_ok_unmapped`,
   `cspaceRevokeCdtFinalising_ok_unmapped`, `finaliseDestroyedCapabilities_ok_tables`.  A stale record — its address
@@ -9476,7 +9476,7 @@ witnesses.
 **How it destroys them: `cteRevoke`'s loop (`v0.36.111`, WS-ZA ZA5.3 part 8).**
 The source slot's capability is checked before any write
 (`cspaceRevokeAdmitted`); then the revoke phase of the delete loop
-(`deleteLoopK`, since `v0.37.115`) reads the source's first-child link, and
+(`deleteLoopK`, since `v0.37.116`) reads the source's first-child link, and
 while there is one, deletes that child: its plain delete when the child
 finalises nothing, otherwise its zombie passes and final delete.  Each delete
 splices the child out of the tree, its own children moving up to the source, so

@@ -5684,11 +5684,11 @@ run_negative_check "INVARIANT" rg -n -U '      if cspaceDeleteFinalisingAdmitted
 run_check "INVARIANT" rg -n -U '  let i := slot\.toNat\n  let w := occupiedAt node\.cells i\n  if ha : i < a\.size then' SeLe4n/Model/Object/Structures.lean
 run_check "INVARIANT" rg -n -U '    let w := occupiedAt node\.cells slot\.toNat\n    let head := emptyHeadOf w node\.occ node\.occHead slot\.toNat' SeLe4n/Model/Object/Structures.lean
 run_check "INVARIANT" rg -n '^@\[noinline\] def occupiedAt \(cells : Array \(Option Capability\)\) \(i : Nat\) : Bool :=$' SeLe4n/Model/Object/Structures.lean
-# v0.37.115: the delete loop never takes its illegal exit on a state the
+# v0.37.116: the delete loop never takes its illegal exit on a state the
 # capability invariants hold in (no fuel bounds it; its unit count does).
 run_check "INVARIANT" rg -n '^theorem deleteLoopK_legal ' SeLe4n/Kernel/Capability/Invariant/Preservation/ZombieTermination.lean
 run_check "INVARIANT" rg -n '^theorem deleteLoop_legal ' SeLe4n/Kernel/Capability/Invariant/Preservation/ZombieTermination.lean
-# v0.37.115: a zombie delete the loop does not stop deletes its slot, and its
+# v0.37.116: a zombie delete the loop does not stop deletes its slot, and its
 # pass's way down never binds; the next-slot choice every pass reads.
 run_check "INVARIANT" rg -n -U '  if cspaceDeleteAdmitted ⟨cnode, slot⟩ st then cspaceDeletePerformAt cnode slot st\n  else deleteLoop executingCore cnode slot false cnode slot 0 2 0 0 cnode slot 0 st$' SeLe4n/Kernel/Capability/FrameFinalise.lean
 run_check "INVARIANT" rg -n -U '^theorem zombieDelete_legal [^\n]*(\n[^\n]*){0,2}\n    zombieDeleteIllegal ec cnode slot st = false ∧' SeLe4n/Kernel/Capability/Invariant/Preservation/ZombieTermination.lean
@@ -5697,7 +5697,7 @@ run_check "INVARIANT" rg -n '^theorem deleteLoop_slotsShrink ' SeLe4n/Kernel/Cap
 run_check "INVARIANT" rg -n -U '^theorem deleteLoopK_depth_never_binds [^\n]*(\n[^\n]*){0,4}\n    deleteLoopK done stopped illegal ec src srcSlot revoking zc zs units 1 \(zombieDepth st\) budget\n        zc zs \(zombieSlotClass st zc zs zc zs\) st =\n      deleteLoopK done stopped illegal ec src srcSlot revoking zc zs units 1 \(zombieDepth st \+ m\)' SeLe4n/Kernel/Capability/Invariant/Preservation/ZombieTermination.lean
 run_check "INVARIANT" rg -n '^theorem zombiePath_fresh ' SeLe4n/Kernel/Capability/Invariant/Preservation/ZombieTermination.lean
 run_check "INVARIANT" rg -n '^import SeLe4n\.Kernel\.Capability\.Invariant\.Preservation\.ZombieTermination$' SeLe4n/Kernel/Capability/Invariant/Preservation.lean
-# v0.37.115: the delete loop's restarts end: every stopped run commits a state
+# v0.37.116: the delete loop's restarts end: every stopped run commits a state
 # below the one it was handed, in a well-founded order (slots holding a
 # capability, then threads not yet finalised), over the finalisation's frame.
 run_check "INVARIANT" rg -n -U '^theorem finaliseThread_keepsFinalised [^\n]*(\n[^\n]*){0,1}\n    quiescentThreadsKept st \(finaliseThread x st\) ∧ threadHoldsShrink st \(finaliseThread x st\) :=' SeLe4n/Kernel/IPC/Invariant/FinalisedThreadsKept.lean
@@ -5720,7 +5720,7 @@ run_negative_check "INVARIANT" rg -n 'then stopped st[0-9]?$' SeLe4n/Kernel/Capa
 run_check "INVARIANT" rg -n '^import SeLe4n\.Kernel\.Capability\.Invariant\.Preservation\.DeleteProgress$' SeLe4n/Platform/Staged.lean
 run_negative_check "INVARIANT" rg -n '^import SeLe4n\.Kernel\.Capability\.Invariant\.Preservation\.DeleteProgress$' SeLe4n.lean
 run_negative_check "INVARIANT" rg -n 'zombieDeleteAtFuel|zombieFinaliseAt|zombieEmptyObject' SeLe4n tests
-# v0.37.115: the old composition is retired: the delete loop, with no fuel, is
+# v0.37.116: the old composition is retired: the delete loop, with no fuel, is
 # the one implementation every delete, revoke and set-space runs.
 run_negative_check "INVARIANT" rg -n -w 'zombieFuel|zombiePasses|zombieDescend|zombieDeleteAt|revokeFirstChildLoop|ZombieRun' SeLe4n tests
 run_check "INVARIANT" rg -n '^      let k := zombieNextSlot o \(zombieSkip root rootSlot x\)$' SeLe4n/Kernel/Capability/FrameFinalise.lean

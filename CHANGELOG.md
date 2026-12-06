@@ -1,4 +1,4 @@
-## v0.37.115 — seL4's bounded delete, part 2: preemption points and restart (WS-SX SX53.3)
+## v0.37.116 — seL4's bounded delete, part 2: preemption points and restart (WS-SX SX53.3)
 
 The second part of SX53.3 (D91, D92, D94–D100). Before it, the revoke and the
 zombie delete ran every unit of work in one call. They now stop at seL4's
@@ -70,8 +70,16 @@ preemption points, and the thread re-issues the syscall.
   (`deleteLoopReported`), so no caller builds its exits as closures, and the
   specifications are `noncomputable`. The space change's run pops its old
   root's delete the same way (`deleteReportK`).
-  The push and pop moved to `EntryReportStack.lean`. A refusal frame's
-  restart branch is hoisted out of its tuple (`errorRefusalWordsW`).
+  The push and pop moved to `EntryReportStack.lean`. A refusal frame records
+  its state once and branches only on literal words (`errorRefusalWordsW`),
+  so it builds no tuple and its record call is not duplicated per branch.
+- **Gates follow the loop.** The revocation's no-stuck fact is stated over its
+  arm's run (`cspaceRevokeRunR_not_stuck`), as its docstring claimed. The
+  confinement check asks `DeclarationKind.bodyBearing` whether a constant
+  carries a body. The state-hold pins record the restart's register write
+  (`rewindCurrentCallerToSvc`) and the arm's hold on `deleteLoopReported`,
+  and drop five holds the old loop's arm had; the confinement command is a
+  pinned census command like its siblings.
 - **The loop stops only while work remains (D99).** A preemption point whose
   unit reached the goal answers that the run finished, not a restart
   (`deletePreemptionExit`, `deleteGoalReached`), as seL4 checks for
