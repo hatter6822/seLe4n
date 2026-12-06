@@ -457,7 +457,18 @@ which the retire takes out only once the finalisation has left it detached
 is retirable and of that kind, as seL4's `finaliseCap` acts on the object a
 capability's type names and on no other. -/
 @[inline] def retirableAs (st : SystemState) (x : SeLe4n.ObjId) (k : KernelObjectType) : Bool :=
-  retirableKind st x && st.getObjectType? x == some k
+  match st.getObjectType? x with
+  | some t => t == k && retirableKind st x
+  | none => false
+
+/-- `retirableAs` read as a conjunction: the object at `x` is retirable and of
+kind `k`. -/
+theorem retirableAs_eq_true {st : SystemState} {x : SeLe4n.ObjId} {k : KernelObjectType} :
+    retirableAs st x k = true ↔ retirableKind st x = true ∧ st.getObjectType? x = some k := by
+  unfold retirableAs
+  cases h : st.getObjectType? x with
+  | none => simp
+  | some t => simp only [Bool.and_eq_true, beq_iff_eq, Option.some.injEq]; exact ⟨fun ⟨a, b⟩ => ⟨b, a⟩, fun ⟨a, b⟩ => ⟨b, a⟩⟩
 
 /-- **Whether an interrupt handler capability for line `l` retires its node**:
 the node is in the board's reserved range, so its retire is the line's
@@ -589,21 +600,21 @@ theorem slotRetireTarget_kind {st : SystemState} {cnode : SeLe4n.ObjId} {slot : 
       rw [hTg] at hT; dsimp only at hT ⊢
       split at hT
       · next hc =>
-        rw [if_pos hc]; simp only [retirableAs, Bool.and_eq_true, beq_iff_eq] at hc
+        rw [if_pos hc]; simp only [retirableAs_eq_true, Bool.and_eq_true] at hc
         exact ⟨c, rfl, hc.2, .inr (.inl (by rw [hId]; exact hc.1.2))⟩
       · exact absurd rfl hT
     | cnodeSlotWord w =>
       rw [hTg] at hT; dsimp only at hT ⊢
       split at hT
       · next hc =>
-        rw [if_pos hc]; simp only [retirableAs, Bool.and_eq_true, beq_iff_eq] at hc
+        rw [if_pos hc]; simp only [retirableAs_eq_true, Bool.and_eq_true] at hc
         exact ⟨c, rfl, hc.2, .inr (.inr (.inl (by rw [hId]; exact hc.1.2)))⟩
       · exact absurd rfl hT
     | asidPool p =>
       rw [hTg] at hT; dsimp only at hT ⊢
       split at hT
       · next hc =>
-        rw [if_pos hc]; simp only [retirableAs, Bool.and_eq_true, beq_iff_eq] at hc
+        rw [if_pos hc]; simp only [retirableAs_eq_true, Bool.and_eq_true] at hc
         exact ⟨c, rfl, hc.2, .inr (.inr (.inr (.inl (by rw [hId]; exact hc.1.2))))⟩
       · exact absurd rfl hT
     | irqHandler l =>
