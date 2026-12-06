@@ -13,6 +13,28 @@
   interrupt handler capability without detaching it. No known path reaches
   that: pool ids are made only by MakePool and never retired, and interrupt
   node ids are reserved. This change makes it impossible by construction.
+- **The carve and the deletes keep every mapping's tables.**
+  `MappingCoverageLifecycle.lean` proves that an untyped retype
+  (`untypedRetypeFromCap_preserves_mappingsCovered`, `_tableRefsRecorded`),
+  a finalising slot delete (`cspaceDeleteSlotFinalising_preserves_coverage`),
+  the zombie and revoke loops (`cspaceDeleteSlotZombie_preserves_coverage`,
+  `cspaceRevokeCdtFinalising_preserves_coverage`) keep `mappingsCovered` and
+  `tableRefsRecorded`. A retired page table is named by no slot: the delete
+  retires it only through its own capability, whose finalisation detached it
+  (`finaliseDestroyedCapabilities_unnames`).
+- **The live unmap and the remap keep them.**
+  `vspaceUnmapPageWithShootdownAndIcacheBroadcast_preserves_*` and
+  `vspaceMapOrRemapFromFrameCap_preserves_*`, with the map's and the unmap's
+  `tableRefsRecorded` cases.
+- **The root server's boot stage keeps them.** `RootServerCoverage.lean`:
+  the stage's root has its buffer's walk complete over the three tables it
+  installs (`rootServerVSpace_walkComplete`), and `installRootServer` keeps
+  both facts. Stated per stage; the builders are unchanged.
+- **Fixtures install real tables.** `fixtureMappableRoot` names tables built
+  by the boot path's `rootServerTable`, installed by
+  `BootstrapBuilder.withMappableRoot` / `fixtureMappableRootObjects`; the
+  trace harness and the VSpace binding and operation chain suites use them.
+- Neither fact is yet part of a whole-kernel invariant bundle.
 
 ## v0.37.117 — seL4's bounded delete, part 3.1: table entries, the epoch bound and unique table references (WS-SX SX53.3)
 
