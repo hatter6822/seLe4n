@@ -2867,6 +2867,7 @@ def dispatchGuarantees : List Name := [
   ``SeLe4n.Kernel.vacatedCore_next_syscall_rejected,
   ``SeLe4n.Kernel.validateObjIdArg_ok_not_reserved,
   ``SeLe4n.Kernel.validateThreadIdArg_idle_refused,
+  ``SeLe4n.Kernel.vspaceMapFromFrameCap_keeps_staleRoot,
   ``SeLe4n.Kernel.vspaceMapFromFrameCap_ok_inUserWindow,
   ``SeLe4n.Kernel.vspaceMapFromFrameCap_ok_records,
   ``SeLe4n.Kernel.waitFindsNothing_blocking,

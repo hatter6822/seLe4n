@@ -290,9 +290,14 @@ for driver in drivers:
         # entry in the object table (16 + 32) and its child record in the
         # untyped (24 + 32): 7 cells, 8336 bytes.  The capability is written
         # over the slot's own record, so it makes none.
+        # WS-SX SX53.2 part 10: the full retype window's CNode, radix 5.  A
+        # CNode's cells are 11 of its own (304 bytes) and 3 per slot (208
+        # bytes), so radix 2's 4 slots are 23 cells, 1136 bytes, and radix
+        # 5's 32 are 107 cells, 6960 bytes.
         carve_cells = {
             "endpoint/0": (6, 248), "notification/0": (6, 248), "reply/0": (10, 256),
             "tcb/0": (24, 2336), "sched-context/7": (8, 432), "cnode/2": (23, 1136),
+            "cnode/5": (107, 6960),
             "frame/0": (6, 152), "page-table/0": (8, 232), "vspace-root/0": (99, 3520),
             "untyped/12": (7, 184), "untyped/13": (7, 184),
             "asid-pool/0": (7, 8336),
@@ -339,11 +344,15 @@ for driver in drivers:
             "contextless-top-waits", "contextless-top-wakes-root", "cross-core-home-root",
             "cross-core-home-root-back", "cross-core-partner-calls", "cspace-copy",
             "cspace-delete", "cspace-mint", "cspace-move", "cspace-revoke",
-            # WS-SX SX53.2 part 3: the pool assign's two refusals, and the
-            # pool capability's delete before the retype windows; part 4:
+            # WS-SX SX53.2 part 3: the pool assign's two refusals; part 4:
             # the assign of each carved root the lifecycle scenario uses.
             "asid-pool-assign-truncated", "asid-pool-assign-named-root",
-            "delete-asid-pool-capability",
+            # Part 10: pool 0's capability deleted last, which retires pool 0
+            # (seL4's deleteASIDPool); a table map into the root task's now
+            # stale address space refused asidNotBound, and the table's
+            # capability deleted.
+            "boot-asid-pool-delete", "stale-root-page-table-map",
+            "stale-root-page-table-delete",
             "space-root-asid-pool-assign", "thread-root-asid-pool-assign",
             "tabled-root-asid-pool-assign",
             # A root carved, assigned into the pool the boot took empty (that
@@ -358,9 +367,6 @@ for driver in drivers:
             # deleted; the ASID-control capability's delete beside the pools'.
             "asid-control-make-pool", "asid-control-make-pool-revoke-first",
             "made-asid-pool-delete", "untyped-retype-two-page-untyped",
-            # WS-SX SX53.2 part 8: the pool made from a one-page untyped
-            # carved from the untyped the pools are made from, deleted after.
-            "untyped-retype-pool-untyped", "pool-untyped-delete",
             "asid-control-make-pool-two-page-untyped", "two-page-untyped-delete",
             "asid-control-make-pool-short",
             "delete-asid-control-capability",
@@ -1059,6 +1065,10 @@ for driver in drivers:
             "untyped-retype-window-over-limit", "untyped-retype-window-three",
             "window-three-delete-0", "window-three-delete-1", "window-three-delete-2",
             "untyped-retype-window-full",
+            # Part 10 of WS-SX SX53.2: the full window goes into a CNode of
+            # radix 5 carved into root slot 37, named through node_index and
+            # node_depth, and deleted after its slots.
+            "untyped-retype-window-cnode", "window-cnode-delete",
             # WS-SX SX6.3/SX6.6: argument words at or above 2^63 read on the
             # word -- an interrupt line, a page table's address and an IPC
             # buffer's address -- each refused as seL4 refuses it; the page

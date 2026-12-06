@@ -213,11 +213,12 @@ theorem retireFinalObject_preserves_capabilityInvariantBundle (ec : Concurrency.
     rcases hW oid with e | ⟨hxo, hcp, hn⟩ | ⟨U, U', -, hU, hU', -⟩ | ⟨_, p, p', -, -, -, hP, hP', -⟩
     · exact .inl e
     · refine .inr ⟨fun o hO s => ?_, .inl hn⟩
-      rcases hcp with (⟨f, hf⟩ | ⟨u, hu⟩ | ⟨r, hr⟩ | ⟨p, hp⟩) | hp
+      rcases hcp with (⟨f, hf⟩ | ⟨u, hu⟩ | ⟨r, hr⟩ | ⟨p, hp⟩ | ⟨q, hq⟩) | hp
       · rw [hf] at hO; cases hO; rfl
       · rw [hu] at hO; cases hO; rfl
       · rw [hr] at hO; cases hO; rfl
       · rw [hp] at hO; cases hO; rfl
+      · rw [hq] at hO; cases hO; rfl
       · subst hxo
         exact finalRetireAdmitted.slotCap hAdm hp o hO s
     · exact .inr ⟨fun o hO s => by rw [hU] at hO; cases hO; rfl, .inr (.inl ⟨_, hU'⟩)⟩

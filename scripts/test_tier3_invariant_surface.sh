@@ -4049,7 +4049,9 @@ run_negative_check "INVARIANT" rg -n 'line := r0\.val|vaddr := SeLe4n\.VAddr\.of
 run_check "INVARIANT" rg -n -U 'def irqControlLineRefusal[^\n]*\n  if irqControlMaxLine st < line then some \(\.rangeError 0 \(irqControlMaxLine st\)\.toUInt64\)\n  else if !Architecture\.deviceInterruptLine st line then some \.invalidIrq$' SeLe4n/Kernel/Capability/IrqControl.lean
 run_check "INVARIANT" rg -n -U '      else if root\.tableBase\.isNone then \.error \(\.invalidArgument 0\)\n([ \t]*(--[^\n]*)?\n)*      else if !vaddr\.isCanonical then \.error \(\.invalidArgument 0\)\n([ \t]*(--[^\n]*)?\n)*      else if \(resolveAsidRoot st root\.asid\)\.isNone then \.error \.asidNotBound\n      else if !rootAsidLive st rootId root then \.error \(\.invalidCapability pageTableMapRootCapNumber\)\n      else if !pageTableAddressable vaddr then \.error \.addressOutOfBounds$' SeLe4n/Kernel/Architecture/PageTableInstall.lean
 # The arm answers that refusal in place, before the general form is reached.
-run_check "INVARIANT" rg -n -U '          \(fun _ rootId =>\n([ \t]*(--[^\n]*)?\n)*            if pageTableMapPastUserTopAt st objId rootId args\.vaddr then\n              \.error \(\.invalidArgument 0, st\)\n            else\n            RefusalCarrying\.ofChecked \(pageTableMapAdmittedAt st objId rootId args\.vaddr\)' SeLe4n/Kernel/RefusalCarryingInvocation.lean
+run_check "INVARIANT" rg -n -U '          \(fun _ rootId =>\n([ \t]*(--[^\n]*)?\n)*            if pageTableMapPastUserTopAt st objId rootId args\.vaddr then\n              \.error \(\.invalidArgument 0, st\)\n([ \t]*(--[^\n]*)?\n)*            else if pageTableMapStaleRootAt st objId rootId args\.vaddr then\n              if pageTableMapAsidUnboundAt st rootId then \.error \(\.asidNotBound, st\)\n              else \.error \(\.invalidCapability Architecture\.pageTableMapRootCapNumber, st\)\n            else\n            RefusalCarrying\.ofChecked \(pageTableMapAdmittedAt st objId rootId args\.vaddr\)' SeLe4n/Kernel/RefusalCarryingInvocation.lean
+run_check "INVARIANT" rg -n '^theorem pageTableMap_of_staleRootAt_unbound($|[ ({:\[\]])' SeLe4n/Kernel/VSpacePerform.lean
+run_check "INVARIANT" rg -n '^theorem pageTableMap_of_staleRootAt_rebound($|[ ({:\[\]])' SeLe4n/Kernel/VSpacePerform.lean
 run_check "INVARIANT" rg -n '^theorem pageTableMap_of_pastUserTopAt($|[ ({:\[\]])' SeLe4n/Kernel/VSpacePerform.lean
 # WS-SX SX53.1 (D82): the retype names no object id; seL4's six words.
 run_negative_check "INVARIANT" rg -n 'childId|child_id' SeLe4n/Kernel/Architecture/SyscallArgDecode.lean rust/sele4n-abi/src/args/lifecycle.rs rust/sele4n-sys/src/lifecycle.rs
@@ -4132,7 +4134,18 @@ run_check "INVARIANT" rg -n 'and .\.vspaceMap. maps the CARVED page, writable' t
 run_negative_check "INVARIANT" rg -n '\buntypedReset(FromCap|Slot|AdmittedAt|PerformAt)?\b|\bUntypedReset\b|\buntyped_reset\b' SeLe4n tests rust
 run_negative_check "INVARIANT" rg -n '\buntypedResetWithShootdown|\buntypedResetShootdownAsids\b|\bretireCarvedObjects\b|\bcarvedSubtree[A-Z][A-Za-z]*\b|\buntypedCarvedSubtree\b|\bobjectNamesListed\b|\bretypeAsidRoundFold\b|\buntypedReset_ok_[a-z]' SeLe4n tests
 run_check "INVARIANT" rg -n -U 'def unmapLivePages[^\n]*(\n([ \t][^\n]*)?)*      if mappedPageLive st p then\n        match Architecture\.vspaceUnmapPageWithShootdownAndIcacheBroadcast' SeLe4n/Kernel/Architecture/PageTeardown.lean
-run_check "INVARIANT" rg -n -U 'def retireCarvedObject \(st : SystemState\)[^\n]*\n  if \(st\.getFrame\? id\)\.isSome \|\| \(st\.getUntyped\? id\)\.isSome \|\|\n      \(st\.getVSpaceRoot\? id\)\.isSome \|\| \(st\.getPageTable\? id\)\.isSome then' SeLe4n/Kernel/Lifecycle/Operations/CarvedObjectErase.lean
+run_check "INVARIANT" rg -n -U 'def retireCarvedObject \(st : SystemState\)[^\n]*\n  match st\.asidPoolAt\? id with\n  \| some p => withObjectErased \(asidPoolReleased st id p\) id\n  \| none =>\n  if \(st\.getFrame\? id\)\.isSome \|\| \(st\.getUntyped\? id\)\.isSome \|\|\n      \(st\.getVSpaceRoot\? id\)\.isSome \|\| \(st\.getPageTable\? id\)\.isSome then' SeLe4n/Kernel/Lifecycle/Operations/CarvedObjectErase.lean
+# WS-SX SX53.2 part 10: a pool's delete is seL4's `deleteASIDPool`: while the
+# table's slot names the pool, an invalidation for each bound ASID and the slot
+# freed; the retire's tail posts a round for each bound ASID; no root written.
+run_check "INVARIANT" rg -n -U '^noncomputable def asidPoolReleased \(st : SystemState\) \(id : SeLe4n\.ObjId\) \(p : AsidPool\) :\n    SystemState :=\n  if asidPoolHeld st id p then\n    withAsidPoolCleared \(asidPoolInvalidations p\.slot p\.entries asidPoolSize st\) p\.slot\n  else st$' SeLe4n/Kernel/Lifecycle/Operations/CarvedObjectErase.lean
+run_check "INVARIANT" rg -n -U '^noncomputable def retireRecordedTail \(executingCore[^\n]*\n[^\n]*\n  match st\.getVSpaceRoot\? x with\n  \| some root => asidReleaseRound executingCore \(releasedAsid st x root\) \(retireCarvedObject st x\)\n  \| none =>\n    match st\.asidPoolAt\? x with\n    \| some p => asidPoolDeleteRounds executingCore \(asidPoolHeld st x p\) p \(retireCarvedObject st x\)\n    \| none => retireCarvedObject st x$' SeLe4n/Kernel/Lifecycle/Operations/CarvedObjectErase.lean
+run_check "INVARIANT" rg -n '^@\[csimp\] theorem retireRecordedTail_eq_impl : @retireRecordedTail = @retireRecordedTailImpl := by$' SeLe4n/Kernel/Lifecycle/Operations/CarvedObjectErase.lean
+run_check "INVARIANT" rg -n '^    \| some p => withObjectErased \(asidPoolReleasedAt st id \(asidPoolSlotOf p\)\) id$' SeLe4n/Kernel/Lifecycle/Operations/CarvedObjectErase.lean
+run_check "INVARIANT" rg -n '^theorem asidPoolReleaseRounds_preserves_tlbInvalidationConsistent_perCore($|[ ({:\[\]])' SeLe4n/Kernel/Capability/FinalRetire.lean
+run_check "INVARIANT" rg -n '^theorem retireCarvedObject_asidLookup_of_pool($|[ ({:\[\]])' SeLe4n/Kernel/Lifecycle/Operations/CarvedObjectErase.lean
+run_check "INVARIANT" rg -n '^theorem vspaceMapFromFrameCap_keeps_staleRoot($|[ ({:\[\]])' SeLe4n/Kernel/MappingRecordPreservation.lean
+run_check "INVARIANT" rg -n 'and leaves the new binding of its ASID in place' tests/VSpaceCapabilityBindingSuite.lean
 run_check "INVARIANT" rg -n -U 'def retireCarvedObject \(st : SystemState\)[^\n]*(\n([ \t][^\n]*)?)*          \| some root => \(st\.withAsidEntry \(releasedAsid st id root\) 0\)\.objects\.erase id' SeLe4n/Kernel/Lifecycle/Operations/CarvedObjectErase.lean
 run_check "INVARIANT" rg -n '^theorem of_inertOrAbsentWrites($|[ ({:\[\]])' SeLe4n/Kernel/IPC/Invariant/ReadViewAgreement.lean
 # Every live mapping is recorded on a capability to its frame: the invariant,
@@ -5533,13 +5546,13 @@ run_check "INVARIANT" rg -n '^@\[csimp\] theorem threadSlotCopied_eq_impl ' SeLe
 run_negative_check "INVARIANT" rg -n 'spaceCellOver|threadSpaceCell ' SeLe4n
 run_check "INVARIANT" rg -n -U '@\[noinline, never_extract\] def KernelObject\.unshareFresh \(o : KernelObject\) : KernelObject :=\n  o\.unshare' SeLe4n/Model/Object/Unshare.lean
 run_check "INVARIANT" rg -n -U 'def slotRetireTarget[^\n]*(\n([ \t][^\n]*)?){0,4}\n    \| \.object x => if retirableKind st x && st\.capIsFinal cnode slot then x\.val \+ 1 else 0' SeLe4n/Kernel/Capability/FinalRetire.lean
-run_check "INVARIANT" rg -n -U 'def retirableKind[^\n]*\n  match st\.getObjectType\? x with\n  \| some \.frame \| some \.pageTable \| some \.vspaceRoot => true\n  \| some \.endpoint \| some \.notification \| some \.reply \| some \.cnode => true\n  \| some \.tcb \| some \.schedContext => true\n  \| some \.untyped => true\n  \| _ => false' SeLe4n/Kernel/Capability/FinalRetire.lean
+run_check "INVARIANT" rg -n -U 'def retirableKind[^\n]*\n  match st\.getObjectType\? x with\n  \| some \.frame \| some \.pageTable \| some \.vspaceRoot => true\n  \| some \.endpoint \| some \.notification \| some \.reply \| some \.cnode => true\n  \| some \.tcb \| some \.schedContext => true\n  \| some \.untyped => true\n  \| some \.asidPool => true\n  \| _ => false' SeLe4n/Kernel/Capability/FinalRetire.lean
 # v0.36.139: a final delete of an untyped with children splices it out, as
 # seL4's derivation tree does: each child names the recorder as its parent, and
 # the recorder records the children, rebased onto the retired record's offset.
 run_check "INVARIANT" rg -n -U 'def childListAdopt : List UntypedChild → SeLe4n\.ObjId → List UntypedChild → List UntypedChild\n  \| \[\], _, _ => \[\]\n  \| ch :: rest, x, xs =>\n    if ch\.objId == x then childListRebase \(childListErase xs x\) ch\.offset \+\+ childListAdopt rest x xs\n    else ch :: childListAdopt rest x xs' SeLe4n/Kernel/Capability/FinalRetire.lean
 run_check "INVARIANT" rg -n -U '@\[inline\] def retireUnrecord \(recorder : Nat\) \(x : SeLe4n\.ObjId\) \(st : SystemState\) : SystemState :=\n  let kids := retiredChildren st x\n  let st0 := reparentChildren recorder kids st\n  if recorder = 0 then st0 else adoptChildren st0 \(SeLe4n\.ObjId\.ofNat \(recorder - 1\)\) x kids' SeLe4n/Kernel/Capability/FinalRetire.lean
-run_check "INVARIANT" rg -n -U 'def retireRecordedObject[^\n]*(\n([ \t][^\n]*)?){0,3}\n  let st1 := retireUnrecord recorder x st\n' SeLe4n/Kernel/Capability/FinalRetire.lean
+run_check "INVARIANT" rg -n -U 'def retireRecordedObject[^\n]*\n[^\n]*\n  retireRecordedTail executingCore x \(retireUnrecord recorder x st\)$' SeLe4n/Kernel/Capability/FinalRetire.lean
 # WS-SX SX43 (review): a released ASID's round retires the ASID on the
 # executing core's own view, in the specification and as compiled, and the
 # final-delete retire keeps every core's cached translations admissible.
@@ -5558,7 +5571,6 @@ run_check "INVARIANT" rg -n -U '@\[inline\] def CapTarget\.objectOver \(t : CapT
 run_check "INVARIANT" rg -n -U '@\[noinline\] def CapTarget\.copyOver \(t src : CapTarget\) : CapTarget :=\n  t\.over src\.tagOf src\.word$' SeLe4n/Model/Object/Types.lean
 run_check "INVARIANT" rg -n '^  \| cnodeSlotWord \(word : Nat\)$' SeLe4n/Model/Object/Types.lean
 run_negative_check "INVARIANT" rg -n 'replyCapOver|schedControlOver|auditTrailOver|irqControlOver|cnodeSlotWordOver|cnodeSlotOver|CapTarget\.ofCnodeSlot ' SeLe4n
-run_check "INVARIANT" rg -n -U 'def retireRecordedObject[^\n]*(\n([ \t][^\n]*)?){0,3}\n  match st1\.getVSpaceRoot\? x with\n  \| some root => asidReleaseRound executingCore \(releasedAsid st1 x root\) \(retireCarvedObject st1 x\)\n  \| none => retireCarvedObject st1 x' SeLe4n/Kernel/Capability/FinalRetire.lean
 # v0.36.139: the retire forgets the freed id's declassification provenance.
 # WS-ZA ZA5.12: the provenance is the target's own taint words, which the
 # passive erase takes out, so the separate table clear is gone.
@@ -7404,23 +7416,25 @@ run_check "INVARIANT" rg -n '^theorem asidPoolAssign_rootHidden_of_poolHidden($|
 run_check "INVARIANT" rg -n '^      asidPoolAssignLabelGate ctx xc tid pool$' SeLe4n/Kernel/RefusalCarryingInvocation.lean
 run_check "INVARIANT" rg -n '^    decide \(vs\.asid ≠ SeLe4n\.ASID\.invalid\)$' SeLe4n/Platform/Boot/RootServer.lean
 # The exerciser's root CNode holds pool 0's capability in slot 53; the QEMU
-# driver refuses two assigns through it, then deletes it before the windows.
+# driver refuses two assigns through it and keeps it for the whole run (WS-SX
+# SX53.2 part 10), deleting it last, which retires pool 0.
 run_check "INVARIANT" rg -n '^def asidPoolSlot : Nat := 53$' SeLe4n/Platform/Exerciser/Deployment.lean
 run_check "INVARIANT" rg -n '^  , \(SeLe4n\.Slot\.ofNat asidPoolSlot, Capability\.asidPoolOf bootAsidPoolId\)$' SeLe4n/Platform/Exerciser/Deployment.lean
 run_check "INVARIANT" rg -n '^const ASID_POOL_SLOT: u64 = 53;$' rust/sele4n-hal/src/smp_exercisers.rs
-run_check "INVARIANT" rg -n -U '^const DELETE_ASID_POOL: RoundTrip = RoundTrip \{\n    returns: Some\(\(0, \[None; 4\]\)\),\n    \.\.invocation\(\n        "delete-asid-pool-capability",\n        CSPACE_DELETE,\n        CNODE_CAP,\n        \[ASID_POOL_SLOT, 0, 0, 0\],$' rust/sele4n-hal/src/smp_exercisers.rs
-# WS-SX SX53.2 part 4: the pool capability lives through the lifecycle
-# scenario, which assigns its carved roots, and is deleted right after it,
-# before the windows; each carved root a later step maps or sets as a thread's
-# space is assigned right after its carve, measured as a success.
-run_check "INVARIANT" rg -n -U '^        if scenario\.as_ptr\(\) == LIFECYCLE_SCENARIO\.as_ptr\(\) \{\n            for first in \[true, false\] \{\n[^\n]*\n                if heap_allocations_round_trip\(&DELETE_ASID_POOL, which\) != Some\(true\) \{$' rust/sele4n-hal/src/smp_exercisers.rs
+run_check "INVARIANT" rg -n -U '^const DELETE_ASID_POOL: RoundTrip = RoundTrip \{\n    returns: Some\(\(0, \[None; 4\]\)\),\n    \.\.invocation\(\n        "boot-asid-pool-delete",\n        CSPACE_DELETE,\n        CNODE_CAP,\n        \[ASID_POOL_SLOT, 0, 0, 0\],$' rust/sele4n-hal/src/smp_exercisers.rs
+# WS-SX SX53.2 part 4: the pool capabilities live through the lifecycle
+# scenario, which assigns its carved roots; right after it the empty pool's
+# capability is deleted first (part 10: pool 0's is not, it stays to the end);
+# each carved root a later step maps or sets as a thread's space is assigned
+# right after its carve, measured as a success.
+run_check "INVARIANT" rg -n -U '^        if scenario\.as_ptr\(\) == LIFECYCLE_SCENARIO\.as_ptr\(\) \{\n            for first in \[true, false\] \{\n[^\n]*\n                if heap_allocations_round_trip\(&DELETE_EMPTY_ASID_POOL, which\) != Some\(true\) \{$' rust/sele4n-hal/src/smp_exercisers.rs
 run_check "INVARIANT" rg -n -U '^    &LIFECYCLE_SCENARIO,\n    &WINDOW_THREE_SCENARIO,$' rust/sele4n-hal/src/smp_exercisers.rs
 run_check "INVARIANT" rg -n -U '^        \[VSPACE_ROOT_TYPE, CNODE_CAP, MOVE_SLOT\],\n        ROOT_IPC_BUFFER,\n    \),\n    asid_pool_assign\("space-root-asid-pool-assign", MOVE_CAP\),$' rust/sele4n-hal/src/smp_exercisers.rs
 run_check "INVARIANT" rg -n -U '^        \[VSPACE_ROOT_TYPE, CNODE_CAP, MOVE_SLOT\],\n        ROOT_IPC_BUFFER,\n    \),\n    asid_pool_assign\("thread-root-asid-pool-assign", MOVE_CAP\),$' rust/sele4n-hal/src/smp_exercisers.rs
 run_check "INVARIANT" rg -n -U '^        \[VSPACE_ROOT_TYPE, CNODE_CAP, FRAME_SLOT\],\n        ROOT_IPC_BUFFER,\n    \),\n    asid_pool_assign\("tabled-root-asid-pool-assign", FRAME_CAP\),$' rust/sele4n-hal/src/smp_exercisers.rs
 # The exerciser's boot takes pool 1 and binds nothing in it; a carved root is
 # assigned into it (that pool's first write, measured), and its capability is
-# deleted beside pool 0's before the windows.  Each boot pool's array is built
+# deleted after the lifecycle scenario.  Each boot pool's array is built
 # on its own (`freshPool`, out of line, once per pool object the boot
 # configures), so no pool shares a hoisted constant.
 run_check "INVARIANT" rg -n '^def emptyBootAsidPool : Nat := 1$' SeLe4n/Platform/Exerciser/Deployment.lean
@@ -7429,7 +7443,19 @@ run_check "INVARIANT" rg -n '^  , \(SeLe4n\.Slot\.ofNat emptyAsidPoolSlot, Capab
 run_check "INVARIANT" rg -n '^  withBootAsidPools \(configuredObjects tablePage extensions\) bootAsidPools$' SeLe4n/Platform/Exerciser/Deployment.lean
 run_check "INVARIANT" rg -n '^const EMPTY_ASID_POOL_SLOT: u64 = 56;$' rust/sele4n-hal/src/smp_exercisers.rs
 run_check "INVARIANT" rg -n -U '^            "untyped-retype-empty-pool-root",\n            UNTYPED_CAP,\n            \[VSPACE_ROOT_TYPE, CNODE_CAP, FRAME_SLOT\],\n            ROOT_IPC_BUFFER,\n        \),\n        empty_asid_pool_assign\("empty-pool-root-asid-pool-assign", FRAME_CAP\),\n        invocation\(\n            "empty-pool-root-delete",$' rust/sele4n-hal/src/smp_exercisers.rs
-run_check "INVARIANT" rg -n -U '^                if heap_allocations_round_trip\(&DELETE_ASID_POOL, which\) != Some\(true\) \{\n                    return Some\(false\);\n                \}\n            \}\n            for first in \[true, false\] \{\n[^\n]*\n                if heap_allocations_round_trip\(&DELETE_EMPTY_ASID_POOL, which\) != Some\(true\) \{$' rust/sele4n-hal/src/smp_exercisers.rs
+# WS-SX SX53.2 part 10: pool 0's capability is deleted in the last scenario,
+# after the refused retype: the delete runs first, twice, then a page table is
+# carved and its map into the root task's now-stale root is refused
+# `asidNotBound` (discriminant 9) with no payload.
+run_check "INVARIANT" rg -n -U '^        if !heap_refused_retype\(which\) \{\n            return Some\(false\);\n        \}\n    \}\n[^\n]*\n[^\n]*\n    if !stale_root_after_pool_delete\(\) \{\n        return Some\(false\);\n    \}\n    Some\(true\)\n\}$' rust/sele4n-hal/src/smp_exercisers.rs
+run_check "INVARIANT" rg -n -U '^fn stale_root_after_pool_delete\(\) -> bool \{\n    for first in \[true, false\] \{\n[^\n]*\n        if heap_allocations_round_trip\(&DELETE_ASID_POOL, which\) != Some\(true\) \{\n            return false;\n        \}\n    \}\n    if !unmeasured\(\n        &STALE_ROOT_TABLE_CARVE,$' rust/sele4n-hal/src/smp_exercisers.rs
+run_check "INVARIANT" rg -n '^const ASID_NOT_BOUND: u64 = 9;$' rust/sele4n-hal/src/smp_exercisers.rs
+# The full window carves its endpoints into a radix-5 CNode carved into the
+# root's first window slot, named through seL4's node_index and node_depth, so
+# the root keeps pool 0's capability in slot 53.
+run_check "INVARIANT" rg -n '^const WINDOW_CNODE_TYPE: u64 = 3 \+ \(5 << 8\);$' rust/sele4n-hal/src/smp_exercisers.rs
+run_check "INVARIANT" rg -n -U '^            CNODE_CAP,\n            \[WINDOW_CNODE_CAP, ROOT_DEPTH\],\n            \[0, RETYPE_FAN_OUT_LIMIT\],\n            ROOT_IPC_BUFFER,$' rust/sele4n-hal/src/smp_exercisers.rs
+run_check "INVARIANT" rg -n -U '^const STALE_ROOT_TABLE_MAP: RoundTrip = RoundTrip \{\n    returns: refused_with\(ASID_NOT_BOUND, 0, \[None; 4\]\),\n    \.\.page_table_map\(\n        "stale-root-page-table-map",\n        cap_address\(WINDOW_FIRST_SLOT\),\n        VSPACE_CAP,$' rust/sele4n-hal/src/smp_exercisers.rs
 run_check "INVARIANT" rg -n -U '^@\[noinline, never_extract\]\ndef freshPool \(size : Nat\) : Vector Nat size := Vector\.replicate size 0$' SeLe4n/Model/AsidPoolTable.lean
 run_check "INVARIANT" rg -n -U '^def bootPoolEntries \(objs : List ObjectEntry\) \(k : Nat\) : AsidPoolEntries :=\n  objs\.foldl \(bootEntryBind k\) \(AsidPoolTable\.freshPool asidPoolSize\)$' SeLe4n/Platform/Boot.lean
 run_check "INVARIANT" rg -n -U '^const fn asid_pool_assign\(name: &.static str, root: u64\) -> RoundTrip \{\n    RoundTrip \{\n        returns: Some\(\(0, \[None; 4\]\)\),\n        \.\.cap_argument\(name, ASID_POOL_ASSIGN, ASID_POOL_CAP, root, ROOT_IPC_BUFFER\)$' rust/sele4n-hal/src/smp_exercisers.rs

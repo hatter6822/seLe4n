@@ -2444,6 +2444,97 @@ private def runAsidControlMakePoolChecks : IO Unit := do
   assertBool "NEGATIVE: a full table is refused first (targetSlotOccupied, not invalidCapability)"
     (isErr .targetSlotOccupied (makePoolAs (decodeMakePool 5) 3 tableFull))
 
+-- ============================================================================
+-- §5t  WS-SX SX53.2 part 10 — a pool's delete (seL4's `deleteASIDPool`)
+-- ============================================================================
+
+private def poolDelR1 : SeLe4n.ObjId := ⟨1515⟩
+private def poolDelR2 : SeLe4n.ObjId := ⟨1516⟩
+
+/-- `makeScenario`'s caller, untyped and pool table, with two unassigned
+roots: slot 3 a capability to the first, slot 4 to the second; slot 5 is the
+pool's destination. -/
+private def poolDeleteScenario : SystemState :=
+  let capTo (t : CapTarget) (rs : List AccessRight) : Capability :=
+    { target := t, rights := AccessRightSet.ofList rs }
+  let unnamed : VSpaceRoot :=
+    { asid := SeLe4n.ASID.invalid, mappings := SeLe4n.Kernel.RobinHood.RHTable.empty 16 }
+  let base :=
+    (BootstrapBuilder.empty
+      |>.withObject makeUt (.untyped
+          { regionBase := SeLe4n.PAddr.ofNat 0x200000, regionSize := asidPoolBytes })
+      |>.withObject makeVs (.vspaceRoot (fixtureMappableRoot (SeLe4n.ASID.ofNat 7)))
+      |>.withObject poolDelR1 (.vspaceRoot unnamed)
+      |>.withObject poolDelR2 (.vspaceRoot unnamed)
+      |>.withObject makeCn (.cnode
+          (CNode.ofList 4
+            [(SeLe4n.Slot.ofNat 0, Capability.asidControl),
+             (SeLe4n.Slot.ofNat 1, capTo (.object makeUt) [.read, .write]),
+             (SeLe4n.Slot.ofNat 2, capTo (.object makeCn) [.read, .write]),
+             (SeLe4n.Slot.ofNat 3, capTo (.object poolDelR1) [.read, .write]),
+             (SeLe4n.Slot.ofNat 4, capTo (.object poolDelR2) [.read, .write])]))
+      |>.withObject makeCaller.toObjId (.tcb
+          { tid := makeCaller, priority := ⟨40⟩, domain := ⟨0⟩,
+            spaceCells := SeLe4n.Model.TCB.spaceCellsOf makeCn makeVs,
+            ipcBuffer := SeLe4n.VAddr.ofNat 4096 })
+      |>.withRunnable [makeCaller]
+      |>.build)
+  let st := SeLe4n.Testing.withNextObjId base 0x8000
+  SeLe4n.Testing.BootstrapBuilder.withAsidPoolSlots st [0, 1]
+
+/-- The caller's call `d`, the capability addresses `caps` staged. -/
+private def poolDeleteCall (d : SyscallDecodeResult) (caps : Array Nat) (st : SystemState) :
+    Except KernelError (Unit × SystemState) :=
+  dispatchSyscallCheckedAsCurrent SeLe4n.Kernel.harnessLabelingContext d makeCaller
+    Concurrency.bootCoreId
+    (SeLe4n.Testing.withSenderCapAddrs st makeCaller (caps.map SeLe4n.CPtr.ofNat))
+
+/-- `.cspaceDelete` of `slot`, invoked on the CNode's own capability (slot 2). -/
+private def decodePoolDelete (slot : Nat) : SyscallDecodeResult :=
+  { capAddr   := SeLe4n.CPtr.ofNat 2
+  , msgInfo   := { length := 1, extraCaps := 0, label := 0 }
+  , syscallId := .cspaceDelete
+  , msgRegs   := #[SeLe4n.RegValue.ofNat slot] }
+
+/-- The pool deleted, made again into its slot, the same ASID assigned to
+another root, and the root the deleted pool bound deleted: seL4's
+`deleteASIDPool` frees the slot and erases the pool, writing no root, so the
+stale root keeps its ASID and its delete leaves the new binding in place. -/
+private def runAsidPoolDeleteChecks : IO Unit := do
+  IO.println "-- §5t a pool's delete frees its slot and leaves a later binding of its ASIDs (WS-SX SX53.2 part 10)"
+  let ok (label : String) (r : Except KernelError (Unit × SystemState)) : IO SystemState :=
+    match r with
+    | .ok ((), s) => pure s
+    | .error e => throw (IO.userError s!"  FAIL: {label}: {repr e}")
+  let a := SeLe4n.ASID.ofNat (2 * asidPoolSize)
+  let poolId (s : SystemState) : Option SeLe4n.ObjId := s.asidPools.poolAt? 2
+  let st0 := poolDeleteScenario
+  let st1 ← ok "the make-pool" (poolDeleteCall (decodeMakePool 5) #[1, 2] st0)
+  let p1 := poolId st1
+  assertBool "CONTROL: the pool takes slot 2" p1.isSome
+  let st2 ← ok "the first assign" (poolDeleteCall (decodeAssign 5) #[3] st1)
+  assertBool "CONTROL: the first root takes the pool's first ASID, which binds it"
+    ((rootAt st2 poolDelR1.toNat).map (·.asid) == some a &&
+      (resolveAsidRoot st2 a).map (·.1) == some poolDelR1)
+  let st3 ← ok "the pool capability's delete" (poolDeleteCall (decodePoolDelete 5) #[] st2)
+  assertBool "the pool's last capability deleted frees its table slot"
+    (poolId st3).isNone
+  assertBool "and erases the pool object"
+    (match p1 with | some oid => (st3.objects[oid]?).isNone | none => false)
+  assertBool "no root is written: the first root keeps its ASID, which binds nothing now"
+    ((rootAt st3 poolDelR1.toNat).map (·.asid) == some a && (resolveAsidRoot st3 a).isNone)
+  let st4 ← ok "the make-pool into the freed slot" (poolDeleteCall (decodeMakePool 5) #[1, 2] st3)
+  assertBool "the pool is made again into slot 2" (poolId st4).isSome
+  let st5 ← ok "the second assign" (poolDeleteCall (decodeAssign 5) #[4] st4)
+  assertBool "the second root takes the same ASID, which binds it"
+    ((rootAt st5 poolDelR2.toNat).map (·.asid) == some a &&
+      (resolveAsidRoot st5 a).map (·.1) == some poolDelR2)
+  let st6 ← ok "the stale root's delete" (poolDeleteCall (decodePoolDelete 3) #[] st5)
+  assertBool "the stale root's delete erases it"
+    (rootAt st6 poolDelR1.toNat).isNone
+  assertBool "and leaves the new binding of its ASID in place"
+    ((resolveAsidRoot st6 a).map (·.1) == some poolDelR2 && (poolId st6) == (poolId st5))
+
 private def runPhysicalWriteChecks : IO Unit := do
   IO.println "-- §5l the physical writes a transition records (WS-BP BP7.2)"
   let st := tableScenario
@@ -3778,6 +3869,7 @@ def runVSpaceCapabilityBindingChecks : IO Unit := do
   runAsidPoolAssignChecks
   runUnassignedRootChecks
   runAsidControlMakePoolChecks
+  runAsidPoolDeleteChecks
   runPhysicalWriteChecks
   runFrameFinaliseChecks
   runFinalDeleteRetireChecks

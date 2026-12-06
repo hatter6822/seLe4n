@@ -1154,6 +1154,11 @@ refusal is read where it is, never rebuilt. -/
             -- (`pageTableMapPastUserTopAt`), so the wide address builds no error.
             if pageTableMapPastUserTopAt st objId rootId args.vaddr then
               .error (.invalidArgument 0, st)
+            -- WS-SX SX53.2 part 10: a stale root's refusals, read in place
+            -- (`pageTableMapStaleRootAt`), so they build no error either.
+            else if pageTableMapStaleRootAt st objId rootId args.vaddr then
+              if pageTableMapAsidUnboundAt st rootId then .error (.asidNotBound, st)
+              else .error (.invalidCapability Architecture.pageTableMapRootCapNumber, st)
             else
             RefusalCarrying.ofChecked (pageTableMapAdmittedAt st objId rootId args.vaddr)
               (fun st => pageTableMapPerformAt objId rootId args.vaddr st)
@@ -2042,10 +2047,17 @@ theorem dispatchInvocationByR_eq (ctx : LabelingContext) (sid : SyscallId)
           · next hP =>
             simp [RefusalCarrying.ofKernel, dispatchInvocationBy, hD, hX, hRs,
               pageTableMap_of_pastUserTopAt hP]
-          · apply RefusalCarrying.ofChecked_eq
-            intro hA
-            simp only [dispatchInvocationBy, hD, hX, hRs,
-              pageTableMap_of_admitted objId rootId args.vaddr st hA]
+          · split
+            · next hS =>
+              cases hU : pageTableMapAsidUnboundAt st rootId
+              · simp [RefusalCarrying.ofKernel, dispatchInvocationBy, hD, hX, hRs,
+                  pageTableMap_of_staleRootAt_rebound hS hU]
+              · simp [RefusalCarrying.ofKernel, dispatchInvocationBy, hD, hX, hRs,
+                  pageTableMap_of_staleRootAt_unbound hS hU]
+            · apply RefusalCarrying.ofChecked_eq
+              intro hA
+              simp only [dispatchInvocationBy, hD, hX, hRs,
+                pageTableMap_of_admitted objId rootId args.vaddr st hA]
     all_goals rfl
   case pageTableUnmap =>
     cases target

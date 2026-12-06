@@ -1,3 +1,127 @@
+## v0.37.114 — ASID pools, part 10: a pool's delete is seL4's deleteASIDPool (WS-SX SX53.2)
+
+The tenth part of SX53.2. In seL4, deleting the last capability to an ASID pool
+runs `deleteASIDPool`: while the ASID table's slot still names the pool, every
+ASID the pool binds is invalidated, and the slot is then cleared. No address
+space is written. Until this part seLe4n's pool capability was non-retiring, so
+a pool outlived its last capability and its untyped could never be reset
+(part 8's interim limitation). This part wires the delete in, as in seL4.
+
+- **The pool is retirable.** `retirableKind` admits a pool, so finality, read
+  through `namedObject` since part 9, makes the last pool capability's delete
+  retire the pool on every finalising delete path (the delete, the revoke and
+  the slot rewrites that run a final delete).
+- **What the delete writes.** A pool is a carved kind (`carvedAt`). Its retire
+  (`retireCarvedObject`) runs `asidPoolReleased`: while the table's slot names
+  the pool (`asidPoolHeld`), it records an ASID invalidation for every bound
+  entry (`asidPoolInvalidations`) and frees the slot (`withAsidPoolCleared`,
+  `AsidPoolTable.clearSlot`, written in place). Then the pool object leaves the
+  store (`withObjectErased`). The retire's tail (`retireRecordedTail`) posts one
+  acknowledged round for each bound ASID (`asidPoolReleaseRounds`,
+  `asidPoolDeleteRounds`), as a root's delete posts one for its ASID. No root
+  is written: a root the pool bound keeps its ASID and is stale.
+- **The compiled forms hold no pool across a write.** The pool is passed on
+  only as its slot word (`asidPoolSlotOf`, out of line), and each step reads
+  its entry from the state it is handed (`asidPoolEntryAt`). The release is
+  `asidPoolReleasedAt` (`asidPoolInvalidationsAt`), equal to the specification
+  by `asidPoolReleased_eq_at`. The tail is `retireRecordedTailImpl`, joined by
+  `@[csimp] retireRecordedTail_eq_impl`; it posts the pool's rounds
+  (`asidPoolDeleteRoundsAt`, `asidPoolReleaseRoundsAt`) before the retire,
+  over the state that still holds the pool. Rounds and retire commute
+  (`asidPoolDeleteRounds_retireCarvedObject`): the rounds read and write only
+  the TLB state (`asidReleaseRound_congr`, `asidPoolReleaseRounds_congr`), and
+  the release writes none of it (`asidPoolReleased_tlb_with`). This is seL4's
+  order too: `deleteASIDPool` flushes before it clears the slot. The
+  state-hold gate finds no new hold; its 1111 pinned entries are unchanged.
+- **Deleting the ASID-control capability does nothing to the table.** That
+  capability names no object, so its delete retires nothing.
+- **The proofs.** Each delete path keeps the bundles and the projection:
+  - The table's slots only lose their pools (`SystemState.poolTableSub`,
+    `retireCarvedObject_poolTableSub`, `retireFinalObject_poolTableSub`). With
+    `poolsBindWithin`, every binding after the delete was one before it
+    (`SystemState.asidLookup_of_poolTableSub`,
+    `asidBindingsSub.of_poolTableSub`).
+  - An ASID the delete unbinds is one the pool bound while its slot named it
+    (`retireCarvedObject_asidLookup_of_pool`). The rounds cover each such
+    ASID's cached entries from whatever shootdown state the rounds before them
+    left (`asidReleaseRound_entryOk`,
+    `postShootdownRoundCoalescing_pending_covered`), so the retire keeps
+    `tlbInvalidationConsistent_perCore`
+    (`asidPoolReleaseRounds_preserves_tlbInvalidationConsistent_perCore`).
+  - The one slot the delete frees named its target
+    (`retireFinalObject_poolAt?_cases`). The target is hidden, so the
+    projection's slots read as they did.
+- **A stale root's leftover state is bounded.** A stale root's own final delete
+  releases nothing (`releasedAsid`, part 7) and erases the root whole, mappings
+  and epochs with it. A page table detached from it erases its translations by
+  id (`detachedRoot`). A frame capability's final delete whose record names a
+  stale root's ASID leaves that translation, as seL4 leaves the PTE. That state
+  cannot grow: no frame map adds a translation or an epoch to a stale root
+  (`vspaceMapFromFrameCap_keeps_staleRoot`, through the binds-back gate
+  `resolveAsidRoot`), and the table map refuses a stale root (`rootAsidLive`).
+- **The regression test.** `vspace_capability_binding_suite` §5t deletes a
+  pool, makes a pool into the same slot, assigns the same ASID to a new root,
+  deletes the stale root, and checks that the new binding survives.
+- **The exerciser keeps pool 0's capability.** Its setup used to delete the
+  root task's own pool capability (slot 53) before the retype windows, so the
+  full window could fill root slots 37 to 62. Once the delete retires the
+  pool, that delete left the root task's address space stale, and every later
+  map into it was refused. A real root task keeps that capability. The full
+  window now carves into a CNode of radix 5 in root slot 37, named through
+  seL4's `node_index` and `node_depth`, and the CNode is deleted after its 26
+  slots. The window's exact checks are unchanged: 26 objects carve, and 27 are
+  refused `RangeError(1, 26)`. Pool 0's capability stays in slot 53 for the
+  whole run. The run's last scenario deletes it (`boot-asid-pool-delete`),
+  which retires pool 0. It then checks that a table map into the root task's
+  stale address space is refused `asidNotBound` with no payload (seL4's
+  `findVSpaceForASID` check), and deletes the refused table's capability.
+  Each of those readings is 0, and the CNode's carve reads its own cells
+  (`cnode/5`, 107 cells: 11 of its own and 3 per slot, as `cnode/2`'s 23).
+- **A stale root's table-map refusal allocates nothing.** The new scenario
+  found that a table map refused at a stale root read 3 cells: the refusal is
+  decided inside `pageTableMap`, which the checked arm reached only through
+  its general form. The arm now reads it in place
+  (`pageTableMapStaleRootAt`, `pageTableMapAsidUnboundAt`), as it already read
+  the past-the-top refusal. It answers `asidNotBound` where the root's ASID
+  resolves to no root, and `InvalidCapability 1` where it resolves to another
+  root. Each answer equals the specification's
+  (`pageTableMap_of_staleRootAt_unbound`,
+  `pageTableMap_of_staleRootAt_rebound`), and the arm's refinement proof
+  covers both.
+- **The exerciser.** The MakePool trip carves its pool from the one-page child
+  of the root task's untyped again. The made pool's capability is the pool's
+  last, so its delete retires the pool, and the child untyped is childless for
+  its own delete. The dedicated pool untyped (`poolUntypedId`, `poolUntyped`,
+  `poolUntypedBytes`, root slot 58 `poolUntypedSlot`), the anchor slot 59, the
+  anchor carve and the two unmeasured deletes are removed, with their trips in
+  the exerciser's pinned scenario set. Every heap-gate reading stays 0, apart
+  from the carves, which count their objects' own cells.
+
+**D76: theorems and definitions restated or removed by this part.** For every
+row, seL4's reason is the same: `deleteASIDPool` invalidates every ASID the pool
+binds and clears the table's slot while the slot names the pool, and writes no
+address space.
+
+| Theorem or definition | Old statement | New statement |
+|---|---|---|
+| `retirableKind` | A pool is not retirable | A pool is retirable |
+| `carvedAt` | Four memory kinds | Plus an ASID pool |
+| `retireCarvedObject`, `retireCarvedObjectImpl`, `retireCarvedObject_eq_impl` | Erases the four memory kinds | A pool's release (`asidPoolReleased`), then its erase; the memory kinds as before |
+| `retireRecordedObject`, `retireRecordedObjectImpl` | A root's round after the erase | The tail `retireRecordedTail`: a root's round, or a pool's rounds |
+| `retireCarvedObject_guard_iff` | The memory-kind guard iff `carvedAt` | The guard or a pool iff `carvedAt` |
+| `retireCarvedObject_of_nonRoot`, `retireCarvedObject_of_root`, `retireCarvedObject_frame`, `retireCarvedObject_objects_ne`, `retireCarvedObject_poolsBindWithin`, `retireCarvedObject_tlbViews`, `retireCarvedObject_scheduler_machine_cdt` | Over the memory kinds | Plus the pool case |
+| `retireCarvedObject_asidPools` | The retire keeps the pool table | Removed: `retireCarvedObject_asidPools_of_noPool` (no pool at the key) and `retireCarvedObject_poolTableSub` |
+| `retireFinalObject_asidPools` | The retire keeps the pool table | Removed: `retireFinalObject_poolTableSub` and `retireFinalObject_poolAt?_cases` |
+| `retireCarvedObject_asidPoolAt?`, `retireCarvedObject_asidLookup`, `retireCarvedObject_resolveAsidRoot_ne` | Unconditional | Premise: no pool at the key |
+| `SystemState.asidLookup_of_poolsBindWithin` | Proved directly | A corollary of `SystemState.asidLookup_of_poolTableSub` |
+| `retireFinalObject_asidLookup_sub` | From the kept pool table | From `retireFinalObject_poolTableSub` |
+| `retireRecordedObject_preserves_tlbInvalidationConsistent_perCore` | A root's round | Plus a pool's rounds |
+| `Exerciser.rootTaskUntyped`, `Exerciser.rootTaskUntyped_below_rootServer`, `qemuVirtExerciserRootServer_layout`, `rpi5ExerciserMeasured_rootTaskUntyped_below_rootServer` | Less the pool untyped's top 16 KiB; the root task's untyped ends at the pool untyped's base (part 8) | The boot domain's whole part; it ends at the upper untyped's base (part 8's two layout rows reverted) |
+| `Exerciser.poolUntypedId`, `poolUntyped`, `poolUntypedBytes`, `poolUntypedSlot` | The exerciser's dedicated pool untyped | Removed |
+| `asidReleaseRound_scheduler`, `asidReleaseRound_machine`, `asidReleaseRound_cdt` | The round frames the scheduler, the machine and the CDT | Removed: `asidReleaseRound_eq_with` states that the round writes the TLB state alone, and the frame proofs read it |
+| `asidBindingsSub.of_poolsBindWithin` | From a kept pool table | Removed: `asidBindingsSub.of_poolTableSub` |
+| `SystemState.poolTableSub`, `AsidPoolTable.clearSlot`, `poolAt?_clearSlot`, `poolAt?_of_clearSlot`, `asidPoolHeld`, `asidPoolEntryAsid`, `asidPoolInvalidations`, `withAsidPoolCleared`, `asidPoolReleased`, `asidPoolReleaseRounds`, `asidPoolDeleteRounds`, `retireRecordedTail`, `retireCarvedObject_asidLookup_of_pool`, `asidReleaseRound_entryOk`, `asidPoolReleaseRounds_preserves_tlbInvalidationConsistent_perCore`, `asidBindingsSub.of_poolTableSub`, `vspaceMapFromFrameCap_keeps_staleRoot`, `asidPoolSlotOf`, `asidPoolEntryAt`, `asidPoolInvalidationsAt`, `asidPoolInvalidationsAt_eq`, `asidPoolReleasedAt`, `asidPoolReleased_eq_at`, `asidPoolInvalidations_tlb_with`, `asidPoolReleased_tlb_with`, `asidReleaseRound_congr`, `asidPoolReleaseRounds_congr`, `asidPoolDeleteRounds_congr`, `asidPoolDeleteRounds_retireCarvedObject`, `asidPoolReleaseRoundsAt`, `asidPoolReleaseRoundsAt_eq`, `asidPoolDeleteRoundsAt`, `asidPoolDeleteRounds_eq_at`, `retireRecordedTailImpl`, `retireRecordedTail_eq_impl`, `pageTableMapStaleRootAt`, `pageTableMapAsidUnboundAt`, `pageTableMap_of_staleRootAt_unbound`, `pageTableMap_of_staleRootAt_rebound` | — | Added |
+
 ## v0.37.113 — ASID pools, part 9: the pool capability names the pool object (WS-SX SX53.2)
 
 The ninth part of SX53.2. In seL4 an `ASIDPoolCap` names its pool object

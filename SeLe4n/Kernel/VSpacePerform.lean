@@ -871,6 +871,86 @@ theorem pageTableMap_of_pastUserTopAt {tableId rootId : SeLe4n.ObjId}
   dsimp only
   cases hB : root.tableBase <;> simp [hLive, hC, hV]
 
+/-- WS-SX SX53.2 part 10: **a table install refused at a stale root**, read on
+the objects in place: the table and the root are found, the table is installed
+nowhere, the root holds an ASID and a table page, the address is canonical,
+and the root's ASID does not bind it (`rootAsidLive`, seL4's
+`findVSpaceForASID` check: its pool was deleted, or made again and the ASID
+assigned to another root).  `pageTableMap` then answers `asidNotBound` where
+the ASID resolves to no root (`pageTableMapAsidUnboundAt`,
+`pageTableMap_of_staleRootAt_unbound`) and `InvalidCapability 1` where it
+resolves to another (`pageTableMap_of_staleRootAt_rebound`), and the arm
+answers either with no error built by the general form. -/
+def pageTableMapStaleRootAt (st : SystemState) (tableId rootId : SeLe4n.ObjId)
+    (vaddr : SeLe4n.VAddr) : Bool :=
+  vaddr.isCanonical &&
+  (match st.getPageTable? tableId with
+   | some _ => true
+   | none => false) &&
+  (match st.getVSpaceRoot? rootId with
+   | some root => decide (root.asid ≠ SeLe4n.ASID.invalid) && root.tableBase.isSome &&
+       !Architecture.rootAsidLive st rootId root
+   | none => false) &&
+  !Architecture.pageTableInstallLive st tableId
+
+/-- **The stale root's ASID resolves to no root**: its pool is gone, or the
+pool's entry for it is empty. -/
+def pageTableMapAsidUnboundAt (st : SystemState) (rootId : SeLe4n.ObjId) : Bool :=
+  match st.getVSpaceRoot? rootId with
+  | some root => (Architecture.resolveAsidRoot st root.asid).isNone
+  | none => false
+
+/-- A stale-root install whose ASID resolves to no root is refused
+`asidNotBound`. -/
+theorem pageTableMap_of_staleRootAt_unbound {tableId rootId : SeLe4n.ObjId}
+    {vaddr : SeLe4n.VAddr} {st : SystemState}
+    (h : pageTableMapStaleRootAt st tableId rootId vaddr = true)
+    (hU : pageTableMapAsidUnboundAt st rootId = true) :
+    Architecture.pageTableMap tableId rootId vaddr st = .error .asidNotBound := by
+  unfold pageTableMapStaleRootAt at h
+  unfold pageTableMapAsidUnboundAt at hU
+  unfold Architecture.pageTableMap
+  cases hT : st.getPageTable? tableId with
+  | none => simp [hT] at h
+  | some table =>
+  cases hR : st.getVSpaceRoot? rootId with
+  | none => simp [hT, hR] at h
+  | some root =>
+  simp only [hT, hR, Bool.and_true, Bool.and_eq_true, Bool.not_eq_true',
+    decide_eq_true_eq] at h
+  simp only [hR] at hU
+  obtain ⟨⟨hC, ⟨hV, hB⟩, _⟩, hLive⟩ := h
+  have hB' : root.tableBase ≠ none := by
+    intro hN; rw [hN] at hB; cases hB
+  dsimp only
+  simp [hLive, hC, hV, hB', hU]
+
+/-- A stale-root install whose ASID resolves to another root is refused
+`InvalidCapability 1`. -/
+theorem pageTableMap_of_staleRootAt_rebound {tableId rootId : SeLe4n.ObjId}
+    {vaddr : SeLe4n.VAddr} {st : SystemState}
+    (h : pageTableMapStaleRootAt st tableId rootId vaddr = true)
+    (hU : pageTableMapAsidUnboundAt st rootId = false) :
+    Architecture.pageTableMap tableId rootId vaddr st =
+      .error (.invalidCapability Architecture.pageTableMapRootCapNumber) := by
+  unfold pageTableMapStaleRootAt at h
+  unfold pageTableMapAsidUnboundAt at hU
+  unfold Architecture.pageTableMap
+  cases hT : st.getPageTable? tableId with
+  | none => simp [hT] at h
+  | some table =>
+  cases hR : st.getVSpaceRoot? rootId with
+  | none => simp [hT, hR] at h
+  | some root =>
+  simp only [hT, hR, Bool.and_true, Bool.and_eq_true, Bool.not_eq_true',
+    decide_eq_true_eq] at h
+  simp only [hR] at hU
+  obtain ⟨⟨hC, ⟨hV, hB⟩, hNL⟩, hLive⟩ := h
+  have hB' : root.tableBase ≠ none := by
+    intro hN; rw [hN] at hB; cases hB
+  dsimp only
+  simp [hLive, hC, hV, hB', hU, hNL]
+
 open SeLe4n.Kernel.RobinHood in
 /-- **WS-ZA ZA5.4: an admitted table install is its writes.** -/
 theorem pageTableMap_of_admitted (tableId rootId : SeLe4n.ObjId) (vaddr : SeLe4n.VAddr)

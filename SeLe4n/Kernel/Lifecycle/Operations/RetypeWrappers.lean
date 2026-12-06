@@ -99,30 +99,6 @@ theorem asidReleaseRound_objects
   · rw [(Architecture.tlbShootdownBroadcastCoalescing_frame _ _ _ _).1]
     rfl
 
-/-- **WS-SM SM8.B.2**: the round frames the scheduler.
-
-TLB maintenance is not scheduling: the step writes the scalar `tlb` and posts to
-`tlbShootdown`, and neither is a per-core observable slot. -/
-theorem asidReleaseRound_scheduler
-    (executingCore : SeLe4n.Kernel.Concurrency.CoreId) (a : SeLe4n.ASID) (s : SystemState) :
-    (asidReleaseRound executingCore a s).scheduler = s.scheduler := by
-  unfold asidReleaseRound
-  split
-  · rfl
-  · rw [(Architecture.tlbShootdownBroadcastCoalescing_frame _ _ _ _).2.1]
-    rfl
-
-/-- **WS-SM SM8.B.2**: the round frames the machine, register banks
-included. -/
-theorem asidReleaseRound_machine
-    (executingCore : SeLe4n.Kernel.Concurrency.CoreId) (a : SeLe4n.ASID) (s : SystemState) :
-    (asidReleaseRound executingCore a s).machine = s.machine := by
-  unfold asidReleaseRound
-  split
-  · rfl
-  · rw [(Architecture.tlbShootdownBroadcastCoalescing_frame _ _ _ _).2.2.1]
-    rfl
-
 /-- **WS-SM SM7.F.4(b)(iii)**: the round frames the ASID table. -/
 theorem asidReleaseRound_asidPools
     (executingCore : SeLe4n.Kernel.Concurrency.CoreId) (a : SeLe4n.ASID) (s : SystemState) :

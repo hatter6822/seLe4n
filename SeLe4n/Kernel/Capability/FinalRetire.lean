@@ -451,6 +451,7 @@ which the retire takes out only once the finalisation has left it detached
   | some .endpoint | some .notification | some .reply | some .cnode => true
   | some .tcb | some .schedContext => true
   | some .untyped => true
+  | some .asidPool => true
   | _ => false
 
 /-- **The object the capability in slot `slot` of `cnode` takes with it**, as a
@@ -825,6 +826,40 @@ theorem mem_retiredChildren {st : SystemState} {x : SeLe4n.ObjId} {c : UntypedCh
     rw [hX] at h
     exact (childListRecords_iff _ _).mpr ⟨c, h, rfl⟩
 
+/-- **The retire's tail, by the kind at `x`**: a root's erase and round, a
+pool's erase and rounds, or any other kind's erase. -/
+theorem retireRecordedTail_cases (ec : Concurrency.CoreId) (x : SeLe4n.ObjId) (st : SystemState) :
+    (∃ root, st.getVSpaceRoot? x = some root ∧ retireRecordedTail ec x st =
+        asidReleaseRound ec (releasedAsid st x root) (retireCarvedObject st x)) ∨
+    (∃ p, st.getVSpaceRoot? x = none ∧ st.asidPoolAt? x = some p ∧ retireRecordedTail ec x st =
+        asidPoolDeleteRounds ec (asidPoolHeld st x p) p (retireCarvedObject st x)) ∨
+    (st.getVSpaceRoot? x = none ∧ st.asidPoolAt? x = none ∧
+      retireRecordedTail ec x st = retireCarvedObject st x) := by
+  unfold retireRecordedTail
+  cases hR : st.getVSpaceRoot? x with
+  | some root => exact .inl ⟨root, rfl, rfl⟩
+  | none =>
+    cases hP : st.asidPoolAt? x with
+    | some p => exact .inr (.inl ⟨p, rfl, rfl, rfl⟩)
+    | none => exact .inr (.inr ⟨rfl, rfl, rfl⟩)
+
+/-- **The retire's tail writes the TLBs and the shootdown state over the carved
+object's erase, and nothing else.** -/
+theorem retireRecordedTail_eq_with (ec : Concurrency.CoreId) (x : SeLe4n.ObjId)
+    (st : SystemState) :
+    ∃ t v sd, retireRecordedTail ec x st =
+      { retireCarvedObject st x with tlb := t, perCoreTlb := v, tlbShootdown := sd } := by
+  rcases retireRecordedTail_cases ec x st with ⟨_, _, h⟩ | ⟨_, _, _, h⟩ | ⟨_, _, h⟩ <;> rw [h]
+  · exact asidReleaseRound_eq_with ec _ _
+  · exact asidPoolDeleteRounds_eq_with ec _ _ _
+  · exact ⟨_, _, _, rfl⟩
+
+/-- **The rounds write no object.** -/
+@[simp] theorem retireRecordedTail_objects (ec : Concurrency.CoreId) (x : SeLe4n.ObjId)
+    (st : SystemState) :
+    (retireRecordedTail ec x st).objects = (retireCarvedObject st x).objects := by
+  obtain ⟨_, _, _, h⟩ := retireRecordedTail_eq_with ec x st; rw [h]
+
 /-- **The retire after the passive erase**: `x` leaves the child list of its
 recorder (`recorder`, a word as `slotRetireRecorder` reads it), the recorder
 adopting `x`'s own children (`retireUnrecord`), a carved `x`
@@ -834,10 +869,7 @@ is an erasable kind, so the passive erase takes its taint words out
 (`retireFinalObject_taint_cleared`). -/
 def retireRecordedObject (executingCore : Concurrency.CoreId) (recorder : Nat) (x : SeLe4n.ObjId)
     (st : SystemState) : SystemState :=
-  let st1 := retireUnrecord recorder x st
-  match st1.getVSpaceRoot? x with
-  | some root => asidReleaseRound executingCore (releasedAsid st1 x root) (retireCarvedObject st1 x)
-  | none => retireCarvedObject st1 x
+  retireRecordedTail executingCore x (retireUnrecord recorder x st)
 
 -- ============================================================================
 -- §3a  The retire of an untyped with children, its child list taken out first
@@ -934,13 +966,7 @@ same after the take-out at `x`: it keeps the object's kind and the erase
 forgets the slot (`RHTable.erase_mapValueAt`). -/
 theorem retireCarved_clearRetiredChildren (ec : Concurrency.CoreId) (st : SystemState)
     (x : SeLe4n.ObjId) :
-    (match (clearRetiredChildren st x).getVSpaceRoot? x with
-     | some root => asidReleaseRound ec (releasedAsid (clearRetiredChildren st x) x root)
-         (retireCarvedObject (clearRetiredChildren st x) x)
-     | none => retireCarvedObject (clearRetiredChildren st x) x) =
-    (match st.getVSpaceRoot? x with
-     | some root => asidReleaseRound ec (releasedAsid st x root) (retireCarvedObject st x)
-     | none => retireCarvedObject st x) := by
+    retireRecordedTail ec x (clearRetiredChildren st x) = retireRecordedTail ec x st := by
   -- At any key but an untyped the take-out is the identity.
   have hId : (∀ u, st.objects.get? x ≠ some (.untyped u)) → clearRetiredChildren st x = st := by
     intro hNU
@@ -961,7 +987,14 @@ theorem retireCarved_clearRetiredChildren (ec : Concurrency.CoreId) (st : System
       unfold SystemState.getVSpaceRoot?; rw [hS]; rfl
     have hVs' : st.getVSpaceRoot? x = none := by
       unfold SystemState.getVSpaceRoot?; rw [hu']
+    have hPs : (clearRetiredChildren st x).asidPoolAt? x = none := by
+      unfold SystemState.asidPoolAt?; rw [hS]; rfl
+    have hPs' : st.asidPoolAt? x = none := by
+      unfold SystemState.asidPoolAt?; rw [hu']
+    unfold retireRecordedTail
     rw [hVs, hVs']
+    dsimp only
+    rw [hPs, hPs']
     dsimp only
     have hG : ∀ s : SystemState, (s.getUntyped? x).isSome = true →
         ((s.getFrame? x).isSome || (s.getUntyped? x).isSome || (s.getVSpaceRoot? x).isSome ||
@@ -973,8 +1006,8 @@ theorem retireCarved_clearRetiredChildren (ec : Concurrency.CoreId) (st : System
       unfold SystemState.getUntyped?; rw [hu']; rfl
     have hEr : (clearRetiredChildren st x).objects.erase x = st.objects.erase x :=
       RHTable.erase_mapValueAt _ _ _
-    unfold retireCarvedObject
-    rw [if_pos (hG _ hUC), if_pos (hG _ hUS), hVs, hVs']
+    rw [retireCarvedObject_of_noPool hPs, retireCarvedObject_of_noPool hPs',
+      if_pos (hG _ hUC), if_pos (hG _ hUS), hVs, hVs']
     dsimp only
     rw [hEr]
     simp only [clearRetiredChildren]
@@ -997,9 +1030,7 @@ def retireRecordedObjectImpl (executingCore : Concurrency.CoreId) (recorder : Na
     let st0 := reparentChildren recorder kids (clearRetiredChildren st x)
     let st1 := if recorder = 0 then st0
       else adoptChildren st0 (SeLe4n.ObjId.ofNat (recorder - 1)) x kids
-    match st1.getVSpaceRoot? x with
-    | some root => asidReleaseRound executingCore (releasedAsid st1 x root) (retireCarvedObject st1 x)
-    | none => retireCarvedObject st1 x
+    retireRecordedTail executingCore x st1
   else retireRecordedObject executingCore recorder x st
 
 @[csimp] theorem retireRecordedObject_eq_impl :
@@ -1331,9 +1362,15 @@ theorem retireFinalObject_idPools_of_return (ec : Concurrency.CoreId) (target re
   have hC : ∀ (s : SystemState) (y : SeLe4n.ObjId),
       (retireCarvedObject s y).idPools = s.idPools ∨
         (retireCarvedObject s y).idPools = returnObjId s.idPools y := by
-    intro s y; unfold retireCarvedObject; split
-    · exact .inr rfl
-    · exact .inl rfl
+    intro s y
+    cases hP : s.asidPoolAt? y with
+    | some q =>
+      obtain ⟨l, d, h⟩ := retireCarvedObject_of_pool_eq hP
+      rw [h]; exact .inr rfl
+    | none =>
+      rw [retireCarvedObject_of_noPool hP]; split
+      · exact .inr rfl
+      · exact .inl rfl
   have hQ : target ≠ 0 → ∀ (s : SystemState) (y : SeLe4n.ObjId),
       y = SeLe4n.ObjId.ofNat (target - 1) →
       Q s.idPools → Q (retireRecordedObject ec recorder y s).idPools := by
@@ -1343,12 +1380,9 @@ theorem retireFinalObject_idPools_of_return (ec : Concurrency.CoreId) (target re
       rcases hC (retireUnrecord recorder y s) y with h | h <;> rw [h, hU]
       · exact hs
       · subst hy; exact hStep ht _ hs
-    unfold retireRecordedObject; dsimp only
-    split
-    · obtain ⟨_, _, _, hR⟩ := asidReleaseRound_eq_with ec _
-        (retireCarvedObject (retireUnrecord recorder y s) y)
-      rw [hR]; exact hQ1
-    · exact hQ1
+    unfold retireRecordedObject
+    obtain ⟨_, _, _, hR⟩ := retireRecordedTail_eq_with ec y (retireUnrecord recorder y s)
+    rw [hR]; exact hQ1
   unfold retireFinalObject
   split
   · exact h0
@@ -1363,26 +1397,29 @@ theorem retireFinalObject_idPools_of_return (ec : Concurrency.CoreId) (target re
     · exact h0
   · exact h0
 
-/-- WS-SX SX53.2 part 8: **the retire leaves the pool table**: a root's
-release clears its entry in the pool object (`retireCarvedObject`), and no
-step writes the table. -/
-theorem retireFinalObject_asidPools (ec : Concurrency.CoreId) (target recorder : Nat)
-    (st : SystemState) : (retireFinalObject ec target recorder st).asidPools = st.asidPools := by
+/-- WS-SX SX53.2 part 8, part 10: **the retire's table slots only lose their
+pools**: a pool's retire frees its slot (`retireCarvedObject`, seL4's
+`deleteASIDPool`), and no step names a pool. -/
+theorem retireFinalObject_poolTableSub (ec : Concurrency.CoreId) (target recorder : Nat)
+    (st : SystemState) : SystemState.poolTableSub st (retireFinalObject ec target recorder st) := by
   have hE : ∀ (s : SystemState) (y : SeLe4n.ObjId),
       (eraseRetiredObject s y).asidPools = s.asidPools := by
     intro s y; rw [eraseRetiredObject_eq]; split <;> rfl
-  unfold retireFinalObject
-  split
-  · rfl
-  split
-  · dsimp only
-    split
-    · unfold retireRecordedObject; dsimp only
-      split
-      · rw [asidReleaseRound_asidPools, retireCarvedObject_asidPools, retireUnrecord_asidPools, hE]
-      · rw [retireCarvedObject_asidPools, retireUnrecord_asidPools, hE]
-    · rfl
-  · rfl
+  intro k o h
+  unfold retireFinalObject at h
+  split at h
+  · exact h
+  split at h
+  · dsimp only at h
+    split at h
+    · unfold retireRecordedObject at h
+      obtain ⟨t, v, sd, hR⟩ := retireRecordedTail_eq_with ec (SeLe4n.ObjId.ofNat (target - 1))
+        (retireUnrecord recorder _ (eraseRetiredObject st (SeLe4n.ObjId.ofNat (target - 1))))
+      rw [hR] at h
+      have := retireCarvedObject_poolTableSub _ _ k o h
+      rwa [retireUnrecord_asidPools, hE] at this
+    · exact h
+  · exact h
 
 theorem storeUntypedWith_tables (st : SystemState) (w : SeLe4n.ObjId)
     (f : UntypedObject → UntypedObject) (p : SeLe4n.ObjId → Bool) :
@@ -1524,11 +1561,11 @@ theorem retireCarvedObject_scheduler_machine_cdt (st : SystemState) (id : SeLe4n
     (retireCarvedObject st id).scheduler = st.scheduler ∧
     (retireCarvedObject st id).machine = st.machine ∧
     (retireCarvedObject st id).cdt = st.cdt := by
-  unfold retireCarvedObject; split <;> exact ⟨rfl, rfl, rfl⟩
-
-theorem asidReleaseRound_cdt (ec : Concurrency.CoreId) (a : SeLe4n.ASID) (s : SystemState) :
-    (asidReleaseRound ec a s).cdt = s.cdt := by
-  obtain ⟨_, _, _, hR⟩ := asidReleaseRound_eq_with ec a s; rw [hR]
+  cases hP : st.asidPoolAt? id with
+  | some q =>
+    obtain ⟨l, d, h⟩ := retireCarvedObject_of_pool_eq hP
+    rw [h]; exact ⟨rfl, rfl, rfl⟩
+  | none => rw [retireCarvedObject_of_noPool hP]; split <;> exact ⟨rfl, rfl, rfl⟩
 
 /-- WS-SX SX43 (review): **the round keeps every core's cached translations
 admissible** (`tlbInvalidationConsistent_perCore`) when every cached entry of
@@ -1580,6 +1617,157 @@ theorem asidReleaseRound_preserves_tlbInvalidationConsistent_perCore
       · exact ⟨d', hd', by rw [hop]; exact Architecture.tlbEntryMatches_vmalle1 e⟩
     · exact Or.inl (hFr (hOther c e hmem hA))
 
+
+/-- **The coalescing enqueues over a target list never lose a descriptor
+pending on any core**: it stays, or a full flush that supersedes it is pending
+beside it (`enqueueShootdownOrCoalesce_pending_covered`, at every target). -/
+theorem foldl_enqueueShootdownOrCoalesce_pending_covered (l : List Concurrency.CoreId) :
+    ∀ (sd : Architecture.TlbShootdownState) (d : Architecture.TlbShootdownDescriptor)
+      (c : Concurrency.CoreId) (dOld : Architecture.TlbShootdownDescriptor),
+      (dOld ∈ sd.pendingOnCore c ∨ ∃ d' ∈ sd.pendingOnCore c,
+          d'.op = Architecture.TlbInvalidation.vmalle1) →
+      dOld ∈ (l.foldl (fun s c => Architecture.enqueueShootdownOrCoalesce s c d) sd).pendingOnCore c ∨
+        ∃ d' ∈ (l.foldl (fun s c => Architecture.enqueueShootdownOrCoalesce s c d) sd).pendingOnCore c,
+          d'.op = Architecture.TlbInvalidation.vmalle1 := by
+  induction l with
+  | nil => intro sd d c dOld h; exact h
+  | cons t ts ih =>
+    intro sd d c dOld h
+    rw [List.foldl_cons]
+    apply ih
+    by_cases hc : c = t
+    · subst hc
+      rcases h with h | ⟨d', hd', hop⟩
+      · exact Architecture.enqueueShootdownOrCoalesce_pending_covered sd c d dOld h
+      · rcases Architecture.enqueueShootdownOrCoalesce_pending_covered sd c d d' hd' with h1 | h1
+        · exact .inr ⟨d', h1, hop⟩
+        · exact .inr h1
+    · have hF := Architecture.foldl_enqueueShootdownOrCoalesce_frame_pending [t] sd d
+        (c := c) (by simpa using hc)
+      simp only [List.foldl_cons, List.foldl_nil] at hF
+      rw [hF]
+      exact h
+
+/-- **A round posting never loses a descriptor pending on any core.** -/
+theorem postShootdownRoundCoalescing_pending_covered (sd : Architecture.TlbShootdownState)
+    (initiator : Concurrency.CoreId) (targets : List Concurrency.CoreId)
+    (op : Architecture.TlbInvalidation) (c : Concurrency.CoreId)
+    {dOld : Architecture.TlbShootdownDescriptor} (h : dOld ∈ sd.pendingOnCore c) :
+    dOld ∈ (Architecture.postShootdownRoundCoalescing sd initiator targets op).pendingOnCore c ∨
+      ∃ d' ∈ (Architecture.postShootdownRoundCoalescing sd initiator targets op).pendingOnCore c,
+        d'.op = Architecture.TlbInvalidation.vmalle1 := by
+  unfold Architecture.postShootdownRoundCoalescing
+  exact foldl_enqueueShootdownOrCoalesce_pending_covered targets _ _ c dOld
+    (.inl (by rw [Architecture.beginShootdownRoundFor_frame_pending]; exact h))
+
+/-- WS-SX SX53.2 part 10: **the round, entry by entry, from any shootdown
+state**: an entry cached after the round was cached before, and stays
+admissible if it was admissible before or carries the ASID released.  A
+descriptor already pending stays pending or is superseded by a full flush
+(`postShootdownRoundCoalescing_pending_covered`), so the rounds of a pool's
+delete compose with no quiescence between them. -/
+theorem asidReleaseRound_entryOk (executingCore : Concurrency.CoreId) (a : SeLe4n.ASID)
+    (s : SystemState) {c : Concurrency.CoreId} {e : TlbEntry}
+    (he : e ∈ (Architecture.tlbOnCore (asidReleaseRound executingCore a s) c).entries) :
+    e ∈ (Architecture.tlbOnCore s c).entries ∧
+      (Architecture.tlbEntryOk s c e ∨ (e.asid = a ∧ a ≠ SeLe4n.ASID.invalid) →
+        Architecture.tlbEntryOk (asidReleaseRound executingCore a s) c e) := by
+  by_cases hI : a = SeLe4n.ASID.invalid
+  · subst hI
+    rw [asidReleaseRound_invalid] at he ⊢
+    exact ⟨he, fun h => h.elim id (fun h => absurd rfl h.2)⟩
+  have hMatch : ∀ {e : TlbEntry}, e.asid = a →
+      Architecture.tlbEntryMatches (Architecture.encodeAsidInvalidation a) e = true := by
+    intro e hA; simp [Architecture.encodeAsidInvalidation, Architecture.tlbEntryMatches, hA]
+  have hFr : ∀ {e : TlbEntry}, Architecture.tlbEntryConsistent s e →
+      Architecture.tlbEntryConsistent (asidReleaseRound executingCore a s) e :=
+    Architecture.tlbEntryConsistent_of_frame (asidReleaseRound_objects _ _ _)
+      (asidReleaseRound_asidPools _ _ _)
+  have hOk : Architecture.tlbEntryOk s c e →
+      Architecture.tlbEntryOk (asidReleaseRound executingCore a s) c e := by
+    rintro (hc | ⟨d, hd, hm⟩)
+    · exact .inl (hFr hc)
+    · right
+      rw [asidReleaseRound_tlbShootdown executingCore s hI]
+      rcases postShootdownRoundCoalescing_pending_covered s.tlbShootdown executingCore
+          (Architecture.shootdownTargets executingCore) (Architecture.encodeAsidInvalidation a)
+          c hd with h | ⟨d', hd', hop⟩
+      · exact ⟨d, h, hm⟩
+      · exact ⟨d', hd', by rw [hop]; exact Architecture.tlbEntryMatches_vmalle1 e⟩
+  have he1 : e ∈ (Architecture.tlbOnCore (Architecture.tlbInvalidateOnCore
+      { s with tlb := adapterFlushTlbByAsid s.tlb a } executingCore
+      (Architecture.encodeAsidInvalidation a)) c).entries := by
+    unfold asidReleaseRound at he; rw [if_neg hI] at he; exact he
+  by_cases hc : c = executingCore
+  · subst hc
+    simp only [Architecture.tlbInvalidateOnCore, Architecture.setTlbOnCore_tlbOnCore_self] at he1
+    obtain ⟨hmem, hnm⟩ := (Architecture.mem_applyTlbInvalidation_iff _ _ e).1 he1
+    refine ⟨hmem, ?_⟩
+    rintro (h | ⟨hA, -⟩)
+    · exact hOk h
+    · rw [hMatch hA] at hnm; cases hnm
+  · rw [Architecture.tlbInvalidateOnCore_tlbOnCore_ne _ _ (Ne.symm hc)] at he1
+    refine ⟨he1, ?_⟩
+    rintro (h | ⟨hA, -⟩)
+    · exact hOk h
+    · right
+      rw [asidReleaseRound_tlbShootdown executingCore s hI]
+      rcases Architecture.postShootdownRoundCoalescing_covered s.tlbShootdown executingCore
+          (Architecture.shootdownTargets_nodup executingCore)
+          (Architecture.encodeAsidInvalidation a) c
+          ((Architecture.mem_shootdownTargets_iff executingCore c).mpr hc) with hd | ⟨d', hd', hop⟩
+      · exact ⟨_, hd, hMatch hA⟩
+      · exact ⟨d', hd', by rw [hop]; exact Architecture.tlbEntryMatches_vmalle1 e⟩
+
+/-- WS-SX SX53.2 part 10: **a pool's delete rounds keep every core's cached
+translations admissible** when every entry cached beforehand names an assigned
+ASID and is admissible or carries an ASID the rounds still owe: one bound by
+an entry below `n` of the pool.  Each round covers its ASID's entries
+(`asidReleaseRound_entryOk`), from whatever shootdown state the rounds before
+it left. -/
+theorem asidPoolReleaseRounds_preserves_tlbInvalidationConsistent_perCore
+    (ec : Concurrency.CoreId) (slot : Nat) (ents : AsidPoolEntries) :
+    ∀ (n : Nat) (s : SystemState),
+      (∀ c, ∀ e ∈ (Architecture.tlbOnCore s c).entries, e.asid ≠ SeLe4n.ASID.invalid ∧
+        (Architecture.tlbEntryOk s c e ∨ ∃ i, ∃ hi : i < asidPoolSize, i < n ∧
+          ents[i] ≠ 0 ∧ e.asid = asidPoolEntryAsid slot i)) →
+      Architecture.tlbInvalidationConsistent_perCore (asidPoolReleaseRounds ec slot ents n s)
+  | 0, s, h => fun c e he => (h c e he).2.resolve_right (by
+      rintro ⟨i, -, h0, -⟩; exact absurd h0 (Nat.not_lt_zero _))
+  | n + 1, s, h => by
+    unfold asidPoolReleaseRounds
+    apply asidPoolReleaseRounds_preserves_tlbInvalidationConsistent_perCore ec slot ents n
+    intro c e he
+    have hDrop : ∀ (hk : Architecture.tlbEntryOk s c e ∨ ∃ i, ∃ hi : i < asidPoolSize,
+        i < n + 1 ∧ ents[i] ≠ 0 ∧ e.asid = asidPoolEntryAsid slot i),
+        (∀ (hn : n < asidPoolSize), ents[n] = 0) →
+        Architecture.tlbEntryOk s c e ∨ ∃ i, ∃ hi : i < asidPoolSize, i < n ∧
+          ents[i] ≠ 0 ∧ e.asid = asidPoolEntryAsid slot i := by
+      intro hk hz
+      refine hk.imp id ?_
+      rintro ⟨i, hi, hlt, hne, hA⟩
+      refine ⟨i, hi, ?_, hne, hA⟩
+      rcases Nat.lt_succ_iff_lt_or_eq.mp hlt with h' | h'
+      · exact h'
+      · subst h'; exact absurd (hz hi) hne
+    by_cases hn : n < asidPoolSize
+    · rw [dif_pos hn] at he ⊢
+      by_cases h0 : ents[n] = 0
+      · rw [if_pos h0] at he ⊢
+        obtain ⟨hI, hk⟩ := h c e he
+        exact ⟨hI, hDrop hk (fun _ => h0)⟩
+      · rw [if_neg h0] at he ⊢
+        obtain ⟨hmem, hOk⟩ := asidReleaseRound_entryOk ec _ s he
+        obtain ⟨hI, hk⟩ := h c e hmem
+        refine ⟨hI, ?_⟩
+        rcases hk with hk | ⟨i, hi, hlt, hne, hA⟩
+        · exact .inl (hOk (.inl hk))
+        · rcases Nat.lt_succ_iff_lt_or_eq.mp hlt with h' | h'
+          · exact .inr ⟨i, hi, h', hne, hA⟩
+          · subst h'; exact .inl (hOk (.inr ⟨hA, hA ▸ hI⟩))
+    · rw [dif_neg hn] at he ⊢
+      obtain ⟨hI, hk⟩ := h c e he
+      exact ⟨hI, hDrop hk (fun h' => absurd h' hn)⟩
 /-- A store into an untyped's slot writes no TLB view and no shootdown state. -/
 theorem storeUntypedWith_tlbViews (st : SystemState) (w : SeLe4n.ObjId)
     (f : UntypedObject → UntypedObject) :
@@ -1646,17 +1834,22 @@ theorem retireUnrecord_resolveAsidRoot (recorder : Nat) (x : SeLe4n.ObjId) (st :
 theorem retireCarvedObject_tlbViews (st : SystemState) (id : SeLe4n.ObjId) :
     (retireCarvedObject st id).perCoreTlb = st.perCoreTlb ∧
       (retireCarvedObject st id).tlbShootdown = st.tlbShootdown := by
-  unfold retireCarvedObject; split <;> exact ⟨rfl, rfl⟩
+  cases hP : st.asidPoolAt? id with
+  | some q =>
+    obtain ⟨l, d, h⟩ := retireCarvedObject_of_pool_eq hP
+    rw [h]; exact ⟨rfl, rfl⟩
+  | none => rw [retireCarvedObject_of_noPool hP]; split <;> exact ⟨rfl, rfl⟩
 
-/-- The retire of a carved object leaves every ASID resolving as it did,
-except the ASID of a root it erases. -/
+/-- The retire of a carved object other than a pool leaves every ASID
+resolving as it did, except the ASID of a root it erases. -/
 theorem retireCarvedObject_resolveAsidRoot_ne (st : SystemState) (id : SeLe4n.ObjId)
+    (hP : st.asidPoolAt? id = none)
     (hInv : st.objects.invExt) (hSz : st.objects.size < st.objects.capacity) {b : SeLe4n.ASID}
     (hb : ∀ root, st.getVSpaceRoot? id = some root → b ≠ releasedAsid st id root) :
     Architecture.resolveAsidRoot (retireCarvedObject st id) b =
       Architecture.resolveAsidRoot st b := by
   have hA : (retireCarvedObject st id).asidLookup b = st.asidLookup b := by
-    rw [retireCarvedObject_asidLookup st id hInv hSz]
+    rw [retireCarvedObject_asidLookup st id hP hInv hSz]
     cases hR : st.getVSpaceRoot? id with
     | none => rfl
     | some root => exact SystemState.withAsidEntry_asidLookup_ne _ (hb root hR)
@@ -1670,8 +1863,8 @@ theorem retireCarvedObject_resolveAsidRoot_ne (st : SystemState) (id : SeLe4n.Ob
       unfold SystemState.getVSpaceRoot?
       rw [(retireCarvedObject_frame st id hInv hSz).2.2.2.2 (.inr hC)]
     · right
-      unfold retireCarvedObject
-      rw [if_neg (fun h => hC ((retireCarvedObject_guard_iff st id).mp h))]
+      rw [retireCarvedObject_of_noPool hP,
+        if_neg (fun h => hC ((retireCarvedObject_guard_iff st id).mp (.inl h)))]
   unfold Architecture.resolveAsidRoot
   rw [hA]
   cases hL : st.asidLookup b with
@@ -1699,7 +1892,10 @@ quiescent shootdown state.  The unrecord and the erase write no TLB view and
 leave every other ASID resolving as it did; a root's ASID is released by
 `asidReleaseRound`, which retires the ASID's entries on the executing core's
 own view and covers them on every other core
-(`asidReleaseRound_preserves_tlbInvalidationConsistent_perCore`). -/
+(`asidReleaseRound_preserves_tlbInvalidationConsistent_perCore`).  A pool's
+delete (WS-SX SX53.2 part 10) unbinds only ASIDs its entries bound while its
+slot named it (`retireCarvedObject_asidLookup_of_pool`), and posts a round for
+each of them (`asidPoolReleaseRounds_preserves_tlbInvalidationConsistent_perCore`). -/
 theorem retireRecordedObject_preserves_tlbInvalidationConsistent_perCore
     (ec : Concurrency.CoreId) (recorder : Nat) (x : SeLe4n.ObjId) {st : SystemState}
     (hq : Architecture.shootdownQuiescent st.tlbShootdown)
@@ -1719,32 +1915,74 @@ theorem retireRecordedObject_preserves_tlbInvalidationConsistent_perCore
     unfold Architecture.tlbOnCore at he ⊢
     rw [(retireCarvedObject_tlbViews st1 x).1, hV1] at he
     exact he
-  have hKeep : ∀ e, Architecture.tlbEntryConsistent st e →
+  have hKeep : st1.asidPoolAt? x = none → ∀ e, Architecture.tlbEntryConsistent st e →
       (∀ root, st1.getVSpaceRoot? x = some root → e.asid ≠ releasedAsid st1 x root) →
       Architecture.tlbEntryConsistent (retireCarvedObject st1 x) e := by
-    intro e ⟨rid, r, hr, hl⟩ hne
+    intro hP e ⟨rid, r, hr, hl⟩ hne
     refine ⟨rid, r, ?_, hl⟩
-    rw [retireCarvedObject_resolveAsidRoot_ne st1 x hInv1 hSz1 hne, hRes1]
+    rw [retireCarvedObject_resolveAsidRoot_ne st1 x hP hInv1 hSz1 hne, hRes1]
     exact hr
-  unfold retireRecordedObject
+  unfold retireRecordedObject retireRecordedTail
   rw [hS1]
-  dsimp only
   cases hX : st1.getVSpaceRoot? x with
   | some root =>
-    dsimp only
+    have hP : st1.asidPoolAt? x = none := asidPoolAt?_none_of_memoryGuard (by simp [hX])
     refine asidReleaseRound_preserves_tlbInvalidationConsistent_perCore ec
       (releasedAsid st1 x root) ?_ ?_
     · intro c e he hne
-      exact hKeep e (hCon c e (hMem c e he)) (fun r hr => by
+      exact hKeep hP e (hCon c e (hMem c e he)) (fun r hr => by
         rw [hX] at hr; cases hr; exact hne)
     · -- A consistent entry resolves its ASID, which is then not `ASID.invalid`.
       intro c e he
       obtain ⟨rid, r, hr, -⟩ := hCon c e (hMem c e he)
       exact Architecture.resolveAsidRoot_some_ne_invalid hr
   | none =>
-    dsimp only
-    intro c e he
-    exact Or.inl (hKeep e (hCon c e (hMem c e he)) (fun r hr => by rw [hX] at hr; cases hr))
+    cases hPx : st1.asidPoolAt? x with
+    | none =>
+      intro c e he
+      exact Or.inl (hKeep hPx e (hCon c e (hMem c e he)) (fun r hr => by rw [hX] at hr; cases hr))
+    | some p =>
+      -- A pool: an entry the delete makes stale carries an ASID the pool bound
+      -- while its slot named it, which the delete's rounds cover.
+      have hInit : ∀ c, ∀ e ∈ (Architecture.tlbOnCore (retireCarvedObject st1 x) c).entries,
+          e.asid ≠ SeLe4n.ASID.invalid ∧
+            (Architecture.tlbEntryConsistent (retireCarvedObject st1 x) e ∨
+              (asidPoolHeld st1 x p = true ∧ ∃ i, ∃ hi : i < asidPoolSize, i < asidPoolSize ∧
+                p.entries[i] ≠ 0 ∧ e.asid = asidPoolEntryAsid p.slot i)) := by
+        intro c e he
+        obtain ⟨rid, r, hr, hl⟩ := hCon c e (hMem c e he)
+        rw [← hRes1] at hr
+        have hI := Architecture.resolveAsidRoot_some_ne_invalid hr
+        refine ⟨hI, ?_⟩
+        obtain ⟨hL, hO, hA⟩ := Architecture.resolveAsidRoot_some_implies_obj st1 e.asid rid r hr
+        rcases retireCarvedObject_asidLookup_of_pool hPx hInv1 hSz1 hL with hL' | ⟨hH, hne, hEq⟩
+        · left
+          have hrx : rid ≠ x := by
+            intro h; subst h
+            unfold SystemState.getVSpaceRoot? at hX; rw [hO] at hX; cases hX
+          have hO' : (retireCarvedObject st1 x).objects[rid]? = some (.vspaceRoot r) := by
+            rw [retireCarvedObject_of_pool hPx]
+            simp only [withObjectErased, asidPoolReleased_objects]
+            have hNe : ¬(x == rid) = true := fun h => hrx (eq_of_beq h).symm
+            have hn : (st1.objects.erase x)[rid]? = st1.objects[rid]? :=
+              SeLe4n.Kernel.RobinHood.RHTable.get_after_erase_ne st1.objects x rid hNe hInv1 hSz1
+            rw [hn]
+            exact hO
+          exact ⟨rid, r, Architecture.resolveAsidRoot_of_asidLookup _ _ _ _ hI hL' hO' hA, hl⟩
+        · refine .inr ⟨hH, e.asid.entryIndex, e.asid.entryIndex_lt, e.asid.entryIndex_lt, ?_, hEq⟩
+          exact hne
+      dsimp only
+      unfold asidPoolDeleteRounds
+      split
+      · rename_i hH
+        refine asidPoolReleaseRounds_preserves_tlbInvalidationConsistent_perCore ec p.slot p.entries
+          asidPoolSize _ (fun c e he => ?_)
+        obtain ⟨hI, hk⟩ := hInit c e he
+        exact ⟨hI, hk.imp Or.inl (fun h => h.2)⟩
+      · rename_i hH
+        intro c e he
+        obtain ⟨-, hk⟩ := hInit c e he
+        exact hk.elim Or.inl (fun h => absurd h.1 hH)
 
 /-- **The passive kernel kinds**, read off a key: an endpoint, a notification,
 a reply or a CNode (`passiveKindAt`). -/
@@ -1783,20 +2021,22 @@ theorem erasableKindAt_iff (st : SystemState) (x : SeLe4n.ObjId) :
 /-- An erasable object is not carved. -/
 theorem not_carvedAt_of_erasable {st : SystemState} {x : SeLe4n.ObjId}
     (h : erasableKernelObject st.objects[x]?) : ¬ carvedAt st x := by
-  rintro (⟨f, hf⟩ | ⟨u, hu⟩ | ⟨r, hr⟩ | ⟨p, hp⟩)
+  rintro (⟨f, hf⟩ | ⟨u, hu⟩ | ⟨r, hr⟩ | ⟨p, hp⟩ | ⟨q, hq⟩)
   · rw [hf] at h; exact h
   · rw [hu] at h; exact h
   · rw [hr] at h; exact h
   · rw [hp] at h; exact h
+  · rw [hq] at h; exact h
 
 /-- A passive object is not carved. -/
 theorem not_carvedAt_of_passive {st : SystemState} {x : SeLe4n.ObjId}
     (h : passiveKernelObject st.objects[x]?) : ¬ carvedAt st x := by
-  rintro (⟨f, hf⟩ | ⟨u, hu⟩ | ⟨r, hr⟩ | ⟨p, hp⟩)
+  rintro (⟨f, hf⟩ | ⟨u, hu⟩ | ⟨r, hr⟩ | ⟨p, hp⟩ | ⟨q, hq⟩)
   · rw [hf] at h; exact h
   · rw [hu] at h; exact h
   · rw [hr] at h; exact h
   · rw [hp] at h; exact h
+  · rw [hq] at h; exact h
 
 theorem eraseRetiredObject_of_not (st : SystemState) (x : SeLe4n.ObjId)
     (h : ¬ erasableKernelObject st.objects[x]?) : eraseRetiredObject st x = st := by
@@ -2004,11 +2244,12 @@ theorem finalRetireWrite.of_passive {st st0 st' : SystemState} {x : SeLe4n.ObjId
     rcases h0 oid with e0 | ⟨-, -, hn0⟩
     · unfold carvedAt at hcp ⊢; rw [e0] at hcp; exact hcp
     · exfalso
-      rcases hcp with (⟨f, hf⟩ | ⟨u, hu⟩ | ⟨r, hr⟩ | ⟨p, hp⟩) | hp
+      rcases hcp with (⟨f, hf⟩ | ⟨u, hu⟩ | ⟨r, hr⟩ | ⟨p, hp⟩ | ⟨q, hq⟩) | hp
       · rw [hn0] at hf; cases hf
       · rw [hn0] at hu; cases hu
       · rw [hn0] at hr; cases hr
       · rw [hn0] at hp; cases hp
+      · rw [hn0] at hq; cases hq
       · rw [hn0] at hp; exact hp
   · have hK : retiredChildren st0 x = retiredChildren st x := retiredChildren_of_write
       ((h0 x).imp_right fun ⟨_, hp, hn⟩ => ⟨hp, hn⟩)
@@ -2035,7 +2276,6 @@ theorem retireRecordedObject_frame (ec : Concurrency.CoreId) (recorder : Nat) (x
     (retireRecordedObject ec recorder x st).cdt = st.cdt ∧
     finalRetireWrite st (retireRecordedObject ec recorder x st) x := by
   unfold retireRecordedObject
-  dsimp only
   obtain ⟨i1, room1, s1, m1, c1, w1⟩ := retireUnrecord_frame recorder x st hInv hSz
   have hT1 := retireUnrecord_asidPools recorder x st
   have hP1 := retireUnrecord_asidPoolAt? recorder x st hInv hSz
@@ -2079,12 +2319,9 @@ theorem retireRecordedObject_frame (ec : Concurrency.CoreId) (recorder : Nat) (x
     refine ⟨hO ▸ i2, hSc.trans (s2.trans s1), hM.trans (m2.trans m1), hC.trans (c2.trans c1),
       ?_⟩
     unfold finalRetireWrite releasedPoolWrite at hW ⊢; rw [hO]; exact hW
-  split
-  · exact hAll _ ((asidReleaseRound_objects _ _ _))
-      ((asidReleaseRound_scheduler _ _ _))
-      ((asidReleaseRound_machine _ _ _))
-      ((asidReleaseRound_cdt _ _ _))
-  · exact hAll _ rfl rfl rfl rfl
+  obtain ⟨t, v, sd, hE⟩ := retireRecordedTail_eq_with ec x st1
+  rw [hE]
+  exact hAll _ rfl rfl rfl rfl
 
 /-- **The retire's frame**: the table keeps its invariant; the scheduler, the
 machine and the tree are unchanged; and the objects change by a final-delete
@@ -2112,13 +2349,14 @@ theorem retireFinalObject_frame (ec : Concurrency.CoreId) (target recorder : Nat
     · exact ⟨hInv, rfl, rfl, rfl, fun _ => .inl rfl⟩
   · exact ⟨hInv, rfl, rfl, rfl, fun _ => .inl rfl⟩
 
-/-- WS-SX SX53.2 part 5, part 8: **the retire binds no ASID**: it keeps the
-pool table and clears at most the erased root's entry in its pool object
-(`retireCarvedObject`), so every binding after it was one before it. -/
+/-- WS-SX SX53.2 part 5, part 8, part 10: **the retire binds no ASID**: its
+table slots only lose their pools, and it clears at most the erased root's
+entry in its pool object or erases a pool (`retireCarvedObject`), so every
+binding after it was one before it. -/
 theorem retireFinalObject_asidLookup_sub (ec : Concurrency.CoreId) (target recorder : Nat)
     (st : SystemState) (hInv : st.objects.invExt) (a : SeLe4n.ASID) (o : SeLe4n.ObjId) :
     (retireFinalObject ec target recorder st).asidLookup a = some o → st.asidLookup a = some o :=
-  SystemState.asidLookup_of_poolsBindWithin (retireFinalObject_asidPools ec target recorder st)
+  SystemState.asidLookup_of_poolTableSub (retireFinalObject_poolTableSub ec target recorder st)
     (retireFinalObject_frame ec target recorder st hInv).2.2.2.2.poolsBindWithin
 
 /-- **The object kinds a final-delete retire touches without erasing them as a
@@ -2154,11 +2392,12 @@ theorem finalRetireWrite.touched {st st' : SystemState} {x : SeLe4n.ObjId}
       (oid = x ∧ st'.objects[oid]? = none ∧ schedulingKernelObject st.objects[oid]?) := by
   rcases h oid with e | ⟨hx, hcp, hn⟩ | ⟨U, U', -, hU, hU', -⟩ | ⟨_, _, _, -, -, -, h1, h2, -⟩
   · exact .inl e
-  · rcases hcp with (⟨f, hf⟩ | ⟨u, hu⟩ | ⟨r, hr⟩ | ⟨p, hp⟩) | hp
+  · rcases hcp with (⟨f, hf⟩ | ⟨u, hu⟩ | ⟨r, hr⟩ | ⟨p, hp⟩ | ⟨q, hq⟩) | hp
     · exact .inr (.inl ⟨by rw [hf]; trivial, by rw [hn]; trivial⟩)
     · exact .inr (.inl ⟨by rw [hu]; trivial, by rw [hn]; trivial⟩)
     · exact .inr (.inl ⟨by rw [hr]; trivial, by rw [hn]; trivial⟩)
     · exact .inr (.inl ⟨by rw [hp]; trivial, by rw [hn]; trivial⟩)
+    · exact .inr (.inl ⟨by rw [hq]; trivial, by rw [hn]; trivial⟩)
     · revert hp
       cases hO : st.objects[oid]? with
       | none => intro _; exact .inr (.inl ⟨trivial, by rw [hn]; trivial⟩)
@@ -2225,7 +2464,7 @@ theorem retireRecordedObject_unrecorded (ec : Concurrency.CoreId) (recorder : Na
         exact (mem_childListAdopt hch).1 hc
     · rw [e] at hch; exact (mem_childListAdopt hch).1 hc
   unfold retireRecordedObject
-  dsimp only
+  rw [retireRecordedTail_objects]
   obtain ⟨i1, room1, -⟩ := retireUnrecord_frame recorder x st hInv hSz
   generalize retireUnrecord recorder x st = st1 at h1 i1 room1
   have hR : ∀ (u : SeLe4n.ObjId) (U' : UntypedObject),
@@ -2242,12 +2481,7 @@ theorem retireRecordedObject_unrecorded (ec : Concurrency.CoreId) (recorder : Na
     · rcases retireCarvedObject_objects_ne st1 x u hK i1 room1 with e | ⟨_, _, _, -, -, -, -, h5, -⟩
       · rw [e] at hu; exact h1 u U' hu
       · rw [h5] at hu; cases hu
-  split
-  · intro u U' hu
-    rw [asidReleaseRound_objects] at hu
-    exact hR u U' hu
-  · intro u U' hu
-    exact hR u U' hu
+  exact hR
 
 /-- **After the recorded retire `x` is no untyped**: an untyped is carved, and
 the carved retire takes it out. -/
@@ -2256,7 +2490,7 @@ theorem retireRecordedObject_target_gone (ec : Concurrency.CoreId) (recorder : N
     (U' : UntypedObject) :
     (retireRecordedObject ec recorder x st).objects[x]? ≠ some (KernelObject.untyped U') := by
   unfold retireRecordedObject
-  dsimp only
+  rw [retireRecordedTail_objects]
   obtain ⟨i1, room1, -⟩ := retireUnrecord_frame recorder x st hInv hSz
   generalize retireUnrecord recorder x st = st1 at i1 room1
   have hX : (retireCarvedObject st1 x).objects[x]? ≠ some (KernelObject.untyped U') := by
@@ -2267,9 +2501,7 @@ theorem retireRecordedObject_target_gone (ec : Concurrency.CoreId) (recorder : N
       rw [hu] at this; cases this
     · rw [hn] at hu; cases hu
     · rw [h5] at hu; cases hu
-  split
-  · rw [asidReleaseRound_objects]; exact hX
-  · exact hX
+  exact hX
 
 /-- **After the retire no untyped records its target**, when the recorder word
 answers truly and at most one untyped recorded the target — or the retire
@@ -2608,11 +2840,12 @@ theorem finalRetireWrite.memoryKindOrAbsent {st st' : SystemState} {x : SeLe4n.O
   rcases h oid with e | ⟨hx, hcp, hn⟩ | ⟨U, U', -, hU, hU', -⟩ | ⟨_, _, _, -, -, -, h1, h2, -⟩
   · exact .inl e
   · refine .inr ⟨?_, by rw [hn]; trivial⟩
-    rcases hcp with (⟨f, hf⟩ | ⟨u, hu⟩ | ⟨r, hr⟩ | ⟨p, hp⟩) | hp
+    rcases hcp with (⟨f, hf⟩ | ⟨u, hu⟩ | ⟨r, hr⟩ | ⟨p, hp⟩ | ⟨q, hq⟩) | hp
     · rw [hf]; trivial
     · rw [hu]; trivial
     · rw [hr]; trivial
     · rw [hp]; trivial
+    · rw [hq]; trivial
     · subst hx; exact absurd hp hNP
   · rw [hU, hU']; exact .inr ⟨trivial, trivial⟩
   · rw [h1, h2]; exact .inr ⟨trivial, trivial⟩
@@ -2636,19 +2869,21 @@ theorem retireFinalObject_key (ec : Concurrency.CoreId) (target recorder : Nat)
   · exact .inl e
   · refine .inr ⟨?_, ?_, .inl hn⟩
     · intro o hO s
-      rcases hcp with (⟨f, hf⟩ | ⟨u, hu⟩ | ⟨r, hr⟩ | ⟨p, hp⟩) | hp
+      rcases hcp with (⟨f, hf⟩ | ⟨u, hu⟩ | ⟨r, hr⟩ | ⟨p, hp⟩ | ⟨q, hq⟩) | hp
       · rw [hf] at hO; cases hO; rfl
       · rw [hu] at hO; cases hO; rfl
       · rw [hr] at hO; cases hO; rfl
       · rw [hp] at hO; cases hO; rfl
+      · rw [hq] at hO; cases hO; rfl
       · subst hxo
         exact finalRetireAdmitted.slotCap hAdm hp o hO s
     · intro t hT
-      rcases hcp with (⟨f, hf⟩ | ⟨u, hu⟩ | ⟨r, hr⟩ | ⟨p, hp⟩) | hp
+      rcases hcp with (⟨f, hf⟩ | ⟨u, hu⟩ | ⟨r, hr⟩ | ⟨p, hp⟩ | ⟨q, hq⟩) | hp
       · rw [hf] at hT; cases hT
       · rw [hu] at hT; cases hT
       · rw [hr] at hT; cases hT
       · rw [hp] at hT; cases hT
+      · rw [hq] at hT; cases hT
       · subst hxo
         exact schedulingObjectRetirable_tcb (finalRetireAdmitted.schedulingRetirable hAdm
           ((schedulingKindAt_iff st _).mpr (by rw [hT]; trivial))) hT
@@ -2822,13 +3057,36 @@ theorem retireCarvedObject_preserves_teardownWellFormed (st : SystemState) (x : 
     · exact (hNeR o hx r).1 h
   -- the retire clears at most the retired root's entry, and binds nothing
   have hLk : ∀ a o, (retireCarvedObject st x).asidLookup a = some o → st.asidLookup a = some o :=
-    fun a o h => SystemState.asidLookup_of_poolsBindWithin (retireCarvedObject_asidPools st x)
-      (retireCarvedObject_poolsBindWithin st x hI hSz) h
+    fun a o h => retireCarvedObject_asidLookup_sub st x hI hSz h
   have hShrink : vspaceRootsShrink st (retireCarvedObject st x) :=
     fun oid r' h' => ⟨r', hBack oid r' h', rfl, fun _ _ hm => hm, fun _ _ he => he, fun _ hs => hs,
       hLk _ _⟩
   refine ⟨?_, hShrink⟩
-  have hLkE := retireCarvedObject_asidLookup st x hI hSz
+  cases hPx : st.asidPoolAt? x with
+  | some q =>
+    -- a pool: no root is written, and every binding after it was one before it
+    refine ⟨hI', ?_⟩
+    unfold Architecture.vspaceInvariantBundle Architecture.vspaceAsidRootsUnique
+      Architecture.vspaceRootNonOverlap Architecture.asidBindingsConsistent
+      Architecture.wxExclusiveInvariant Architecture.boundedAddressTranslation
+      Architecture.vspaceCrossAsidIsolation Architecture.canonicalAddressInvariant
+      Architecture.vspaceMappingsWellFormed at hB ⊢
+    obtain ⟨-, c2, ⟨c3a, -, c3d⟩, c4, c5, -, c7, c8⟩ := hB
+    refine ⟨Architecture.vspaceAsidRootsUnique_holds _,
+      fun o r h => c2 o r (hBack _ _ h), ⟨fun a o hT => ?_, SystemState.asidLookup_invalid _,
+        fun o r h hv => c3d o r (hBack _ _ h) hv⟩,
+      fun o r v p q h => c4 o r v p q (hBack _ _ h),
+      fun o r v p q h => c5 o r v p q (hBack _ _ h),
+      Architecture.vspaceCrossAsidIsolation_holds _,
+      fun o r v p q h => c7 o r v p q (hBack _ _ h),
+      fun o r h => c8 o r (hBack _ _ h)⟩
+    obtain ⟨r, hr, hra⟩ := c3a a o (hLk a o hT)
+    have hox : o ≠ x := by
+      intro e; subst e
+      unfold SystemState.asidPoolAt? at hPx; rw [hr] at hPx; cases hPx
+    exact ⟨r, (hNeR o hox r).2 hr, hra⟩
+  | none =>
+  have hLkE := retireCarvedObject_asidLookup st x hPx hI hSz
   cases hR : st.getVSpaceRoot? x with
   | none =>
     rw [hR] at hLkE
@@ -2885,7 +3143,6 @@ theorem retireRecordedObject_preserves_teardownWellFormed (ec : Concurrency.Core
     teardownWellFormed (retireRecordedObject ec recorder x st) ∧
       vspaceRootsShrink st (retireRecordedObject ec recorder x st) := by
   unfold retireRecordedObject
-  dsimp only
   have h1 : teardownWellFormed (retireUnrecord recorder x st) ∧
       vspaceRootsShrink st (retireUnrecord recorder x st) ∧
       (retireUnrecord recorder x st).objects.size < (retireUnrecord recorder x st).objects.capacity := by
@@ -2904,15 +3161,10 @@ theorem retireRecordedObject_preserves_teardownWellFormed (ec : Concurrency.Core
   generalize retireUnrecord recorder x st = st1 at h1
   obtain ⟨hW1, hS1', hRoom1⟩ := h1
   obtain ⟨hW2, hS2⟩ := retireCarvedObject_preserves_teardownWellFormed st1 x hW1 hRoom1
-  split
-  · refine ⟨teardownWellFormed_of_tables_eq
-      ((asidReleaseRound_objects _ _ _))
-      ((asidReleaseRound_asidPools _ _ _)) hW2, ?_⟩
-    refine hS1'.trans (hS2.trans ?_)
-    exact vspaceRootsShrink_of_pools_eq (asidReleaseRound_objects _ _ _)
-      (asidReleaseRound_asidPools _ _ _)
-  · exact ⟨teardownWellFormed_of_tables_eq rfl rfl hW2,
-      hS1'.trans (hS2.trans (vspaceRootsShrink.refl _))⟩
+  obtain ⟨_, _, _, hR⟩ := retireRecordedTail_eq_with ec x st1
+  rw [hR]
+  exact ⟨teardownWellFormed_of_tables_eq rfl rfl hW2,
+    hS1'.trans (hS2.trans (vspaceRootsShrink_of_pools_eq rfl rfl))⟩
 
 /-- **The passive erase keeps the teardown's state well formed and keeps every
 root**: a passive object is no root, and the ASID table is not written. -/
@@ -2974,16 +3226,14 @@ theorem retireRecordedObject_fields (ec : Concurrency.CoreId) (recorder : Nat) (
     (retireRecordedObject ec recorder x st).scheduler = st.scheduler ∧
     (retireRecordedObject ec recorder x st).machine = st.machine := by
   unfold retireRecordedObject
-  dsimp only
   have h1 := retireUnrecord_fields recorder x st
   generalize retireUnrecord recorder x st = st1 at h1
   obtain ⟨s2, m2, c2⟩ := retireCarvedObject_scheduler_machine_cdt st1 x
-  split
-  · rw [asidReleaseRound_cdt, asidReleaseRound_scheduler, asidReleaseRound_machine,
-      c2, s2, m2]
-    exact h1
-  · rw [c2, s2, m2]
-    exact h1
+  obtain ⟨_, _, _, hR⟩ := retireRecordedTail_eq_with ec x st1
+  rw [hR]
+  dsimp only
+  rw [c2, s2, m2]
+  exact h1
 
 /-- **The retire writes no derivation edge, no scheduler and no machine
 state.** -/
@@ -3024,6 +3274,28 @@ theorem retireFinalObject_cases (ec : Concurrency.CoreId) (target recorder : Nat
     · next hAdm => exact .inr ⟨hT, hSz, hAdm, rfl⟩
     · exact .inl rfl
   · exact .inl rfl
+
+/-- WS-SX SX53.2 part 10: **the one table slot a retire frees named its
+target**, a pool (seL4's `deleteASIDPool`); every other slot reads as it did. -/
+theorem retireFinalObject_poolAt?_cases (ec : Concurrency.CoreId) (target recorder : Nat)
+    (st : SystemState) (k : Nat) :
+    (retireFinalObject ec target recorder st).asidPools.poolAt? k = st.asidPools.poolAt? k ∨
+      ((retireFinalObject ec target recorder st).asidPools.poolAt? k = none ∧
+        st.asidPools.poolAt? k = some (SeLe4n.ObjId.ofNat (target - 1))) := by
+  rcases retireFinalObject_cases ec target recorder st with h | ⟨-, -, -, h⟩ <;> rw [h]
+  · exact .inl rfl
+  have hE : ∀ (s : SystemState) (y : SeLe4n.ObjId),
+      (eraseRetiredObject s y).asidPools = s.asidPools := by
+    intro s y; rw [eraseRetiredObject_eq]; split <;> rfl
+  unfold retireRecordedObject
+  obtain ⟨t, v, sd, hR⟩ := retireRecordedTail_eq_with ec (SeLe4n.ObjId.ofNat (target - 1))
+    (retireUnrecord recorder _ (eraseRetiredObject st (SeLe4n.ObjId.ofNat (target - 1))))
+  rw [hR]
+  have := retireCarvedObject_poolAt?_cases
+    (retireUnrecord recorder (SeLe4n.ObjId.ofNat (target - 1))
+      (eraseRetiredObject st (SeLe4n.ObjId.ofNat (target - 1))))
+    (SeLe4n.ObjId.ofNat (target - 1)) k
+  rwa [retireUnrecord_asidPools, hE] at this
 
 /-- **An admitted retire leaves no thread or notification at its target**: one
 there is an erasable kind (`erasableKindAt` reads the store), so the passive
@@ -3173,7 +3445,6 @@ theorem retireFinalObject_tables (ec : Concurrency.CoreId) (target recorder : Na
         · exact ⟨rfl, rfl⟩
       generalize eraseRetiredObject st (SeLe4n.ObjId.ofNat (target - 1)) = s0 at h1 hS0 ⊢
       unfold retireRecordedObject
-      dsimp only
       have hK0 : ∀ c ∈ retiredChildren s0 (SeLe4n.ObjId.ofNat (target - 1)), p c.objId = false := by
         intro c hc
         have := mem_retiredChildren hc
@@ -3185,17 +3456,22 @@ theorem retireFinalObject_tables (ec : Concurrency.CoreId) (target recorder : Na
       have h3 : (retireCarvedObject s1 (SeLe4n.ObjId.ofNat (target - 1))).irqSignalLines = st.irqSignalLines ∧
           (retireCarvedObject s1 (SeLe4n.ObjId.ofNat (target - 1))).objectIndex.filter p =
             st.objectIndex.filter p := by
-        unfold retireCarvedObject
-        split
-        · refine ⟨h2.1, ?_⟩
-          simp only [SystemState.objectIndex, SeLe4n.Erased.out_map]
+        cases hP : s1.asidPoolAt? (SeLe4n.ObjId.ofNat (target - 1)) with
+        | some q =>
+          obtain ⟨l, d, hE⟩ := retireCarvedObject_of_pool_eq hP
+          rw [hE]
+          refine ⟨h2.1, ?_⟩
+          simp only [withObjectErased, SystemState.objectIndex, SeLe4n.Erased.out_map]
           exact (filter_bne_filter (hx h0)).trans h2.2
-        · exact h2
-      split
-      · obtain ⟨_, _, _, hR⟩ := asidReleaseRound_eq_with ec _
-          (retireCarvedObject s1 (SeLe4n.ObjId.ofNat (target - 1)))
-        rw [hR]; exact h3
-      · exact h3
+        | none =>
+          rw [retireCarvedObject_of_noPool hP]
+          split
+          · refine ⟨h2.1, ?_⟩
+            simp only [SystemState.objectIndex, SeLe4n.Erased.out_map]
+            exact (filter_bne_filter (hx h0)).trans h2.2
+          · exact h2
+      obtain ⟨_, _, _, hR⟩ := retireRecordedTail_eq_with ec (SeLe4n.ObjId.ofNat (target - 1)) s1
+      rw [hR]; exact h3
     · exact ⟨rfl, rfl⟩
   · exact ⟨rfl, rfl⟩
 
