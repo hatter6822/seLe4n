@@ -10867,7 +10867,8 @@ run_check "INVARIANT" rg -n '^theorem rescheduleSgisFromFlags_recordSyscallRefus
 # diagnosis says it is (three conjuncts fail `isDefEq` for structural reasons).
 run_check "INVARIANT" rg -n '^theorem proofLayerInvariantBundle_setDeclassificationRefusals($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/Invariant.lean
 run_check "INVARIANT" rg -n '^theorem recordSyscallRefusal_preserves_proofLayerInvariantBundle($|[ ({:\[\]])' SeLe4n/Platform/FFI.lean
-run_check "INVARIANT" rg -n 'the accepted-channel inventory stays at eight' tests/SmpInformationFlowSuite.lean
+run_check "INVARIANT" rg -n -U 'the accepted-channel inventory is nine — the ledger adds none"\n    \(decide \(acceptedCovertChannelsPerCore\.length = 9\) &&\n     decide \(CovertChannelId\.all\.length = 9\)\)$' tests/SmpInformationFlowSuite.lean
+run_check "INVARIANT" rg -n '^theorem acceptedCovertChannel_perCoreCount : acceptedCovertChannelsPerCore\.length = 9 := by rfl$' SeLe4n/Kernel/InformationFlow/CovertChannelPerCore.lean
 run_check "INVARIANT" rg -n 'flooding the ring evicts, but the eviction is COUNTED' tests/SmpInformationFlowSuite.lean
 
 # SM9.B tests: the six runtime groups, their load-bearing negatives, and the

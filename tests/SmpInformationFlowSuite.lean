@@ -51,7 +51,7 @@ the same fixture — cross-core invisibility of real transitions, the derived
 boot-core confinement of each operation, the two-phase-locking bracket's
 transparency (including on an object the observer *can* see, which is the
 SM8.B.4 `lock`-erasure result), the leakage bound, the enforcement boundary,
-and the eight-entry covert-channel inventory.  Its load-bearing negatives are
+and the nine-entry covert-channel inventory.  Its load-bearing negatives are
 §4.1 (the same transition on the observer's own core *is* visible), §4.5 (the
 raw lock field really did change — so the invisibility is the projection's
 doing, not a no-op), and §4.9 (the confinement premise of the four catch-all
