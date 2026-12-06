@@ -2132,6 +2132,8 @@ def architectureGuarantees : List Name := [
   ``SeLe4n.Kernel.cspaceRevokeCdtFinalising_preserves_coverage,
   ``SeLe4n.Kernel.finaliseFinalObject_preserves_coverage,
   ``SeLe4n.Kernel.cspaceDeleteSlot_coverage,
+  ``SeLe4n.Kernel.vspaceUnmapPageWithShootdownAndIcacheBroadcast_preserves_mappingsCovered,
+  ``SeLe4n.Kernel.vspaceMapOrRemapFromFrameCap_preserves_mappingsCovered,
   ``SeLe4n.Kernel.slotRetireTarget_kind,
   ``SeLe4n.Kernel.slotRetireTarget_pageTable,
   ``SeLe4n.Kernel.Architecture.BarrierKind.leaves_sequenced_assoc,

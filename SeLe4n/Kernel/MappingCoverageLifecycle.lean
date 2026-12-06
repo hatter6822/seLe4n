@@ -447,4 +447,37 @@ theorem cspaceRevokeCdtFinalising_preserves_coverage (ec : Concurrency.CoreId) (
   (cspaceRevokeCdtFinalising_closed coverageCarried (coverageCarried_delete ec)
     coverageCarried_finalise ⟨hW, hC, hT⟩ h).2
 
+/-- **The live `.vspaceUnmap` arm keeps every mapping's tables**: its objects
+are those of the page-table erase (`vspaceUnmapPage`), which removes a
+translation and no slot; the flush, the shootdown and the cache broadcast write
+no object. -/
+theorem vspaceUnmapPageWithShootdownAndIcacheBroadcast_preserves_mappingsCovered
+    (ec : Concurrency.CoreId) (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
+    {st st' : SystemState} (hW : teardownWellFormed st) (hC : mappingsCovered st)
+    (h : Architecture.vspaceUnmapPageWithShootdownAndIcacheBroadcast ec asid vaddr st
+      = .ok ((), st')) : mappingsCovered st' := by
+  obtain ⟨stU, hU, hO⟩ := vspaceUnmapPageWithShootdownAndIcacheBroadcast_ok_objects ec asid vaddr
+    st st' h
+  have hCU := vspaceUnmapPage_preserves_mappingsCovered hW.1 hC
+    (fun oid root hr => (hW.2.2.2.2.2.2.2.2 oid root hr).1) hU
+  intro r R hr; exact hCU r R (hO ▸ hr)
+
+/-- **The live `.vspaceMap` arm, map or remap, keeps every mapping's tables**:
+a remap is the unmap of the address the frame capability records, which keeps
+the state well formed, then a fresh map from the state it leaves, which maps
+only where the walk is complete. -/
+theorem vspaceMapOrRemapFromFrameCap_preserves_mappingsCovered {tid : SeLe4n.ThreadId}
+    {ec : Concurrency.CoreId} {args : Architecture.SyscallArgDecode.VSpaceMapArgs}
+    {st st' : SystemState} (hW : teardownWellFormed st) (hC : mappingsCovered st)
+    (h : vspaceMapOrRemapFromFrameCap tid ec args st = .ok ((), st')) : mappingsCovered st' := by
+  have hExt : ∀ (s : SystemState), teardownWellFormed s → ∀ (oid : SeLe4n.ObjId) (root : VSpaceRoot),
+      s.objects[oid]? = some (.vspaceRoot root) → root.mappings.invExt := fun s hWell oid root hr =>
+    RobinHood.RHTable.invExtK_invExt (hWell.2.2.2.2.2.2.2.2 oid root hr).1
+  rcases vspaceMapOrRemapFromFrameCap_cases h with hM | ⟨st0, hU, hM⟩
+  · exact vspaceMapFromFrameCap_preserves_mappingsCovered tid ec args hW.1 hC (hExt st hW) hM
+  · have hW0 := vspaceUnmap_preserves_teardownWellFormed hW hU
+    exact vspaceMapFromFrameCap_preserves_mappingsCovered tid ec args hW0.1
+      (vspaceUnmapPageWithShootdownAndIcacheBroadcast_preserves_mappingsCovered ec _ _ hW hC hU)
+      (hExt st0 hW0) hM
+
 end SeLe4n.Kernel
