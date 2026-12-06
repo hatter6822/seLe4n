@@ -5731,7 +5731,7 @@ holder `receiveArmHolderCode` names cancelled in place. -/
 /-- **The state a receive arm's refusal reports** (WS-SX SX4): its busy reply's
 cancel, once its endpoint and its flow gate pass; the state it was handed
 otherwise, since every refusal before the cancel writes nothing. -/
-def receiveArmReport (ctx : LabelingContext) (tid : SeLe4n.ThreadId) (canReply : Bool)
+noncomputable def receiveArmReport (ctx : LabelingContext) (tid : SeLe4n.ThreadId) (canReply : Bool)
     (replyAddr : SeLe4n.CPtr) (executingCore : Concurrency.CoreId) (cap : Capability)
     (st : SystemState) : SystemState :=
   match cap.target with
@@ -5926,7 +5926,7 @@ operand resolved to, every refusal carrying the state it was handed
 /-- **The state a refusal of `receiveOperandArmThenTaintR` reports**: its arm's
 (`receiveArmReport`) once the operand's slot check and rights pass; the state
 it was handed otherwise, since every refusal before the arm writes nothing. -/
-def receiveOperandReport (ctx : LabelingContext) (tid : SeLe4n.ThreadId) (canReply : Bool)
+noncomputable def receiveOperandReport (ctx : LabelingContext) (tid : SeLe4n.ThreadId) (canReply : Bool)
     (replyAddr : SeLe4n.CPtr) (executingCore : Concurrency.CoreId) (requiredRight : Option AccessRight)
     (operand : Option Capability) (st : SystemState) : SystemState :=
   match operand with

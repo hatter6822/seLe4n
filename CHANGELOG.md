@@ -1,6 +1,6 @@
 ## v0.37.115 — seL4's bounded delete, part 2: preemption points and restart (WS-SX SX53.3)
 
-The second part of SX53.3 (D91, D92, D94–D98). Before it, the revoke and the
+The second part of SX53.3 (D91, D92, D94–D100). Before it, the revoke and the
 zombie delete ran every unit of work in one call. They now stop at seL4's
 preemption points, and the thread re-issues the syscall.
 
@@ -51,7 +51,26 @@ preemption points, and the thread re-issues the syscall.
 - **The old loops are retired (D97).** `revokeFirstChildLoop`,
   `zombiePasses`, `zombieDescend`, `zombieDeleteAt` and their measure
   (`ZombieReach`, `zombieOccupied`) are deleted, and their facts are restated
-  over the loop. The census entries moved with them, and the pins shrank.
+  over the loop. The census entries moved with them. The specification
+  definitions only the noncomputable seam reached are now `noncomputable`.
+  The compiled-reach pins gain the three `.elim`s the compiler generates for
+  the new constructors (`preempted`, `deleteStuck`, `restarts`), as it does
+  for every constructor; WS-KI removes that family.
+- **A delete allocates nothing (D99).** The loop is a recursion, so a result
+  it returned was built as two heap cells on every delete. Its exits now push
+  a code onto the state's report word, and the arm pops it
+  (`deleteExitReported`, `deleteRunOfReport`), joined to the specification by
+  `@[csimp]` (`cspaceRevokeRunR_eq_reported`, `zombieDeleteRunR_eq_reported`).
+  The push and pop moved to `EntryReportStack.lean`. A refusal frame's
+  restart branch is hoisted out of its tuple (`errorRefusalWordsW`).
+- **The loop stops only while work remains (D99).** A preemption point whose
+  unit reached the goal answers that the run finished, not a restart
+  (`deletePreemptionExit`, `deleteGoalReached`), as seL4 checks for
+  preemption only while work remains.
+- **Scheduling (D93, D100).** The owner decided the per-table entries for
+  part 3. WS-UC's UC6 to UC10 follow SX53.3, before the authority-policy
+  proofs, so UC9's retirement of `heapAdmitted` closes the channel the shared
+  heap opens between domains.
 - **QEMU.** A revoke and a zombie delete of 220 units each stop twice and
   finish on their third call. Each call hands the caller back the registers it
   trapped with, and each reads 0 heap cells.

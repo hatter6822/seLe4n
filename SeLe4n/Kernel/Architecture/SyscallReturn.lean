@@ -1451,7 +1451,7 @@ resolve: then the word is not written and the length stops at four
 `msg[4]`, as a user-word store owed to RAM (`PhysicalWrite.storeUserWord`, the
 store a delivery's overflow words take, drained by the syscall seam).  Nothing
 when the payload fits the inline registers or the buffer does not resolve. -/
-def recordErrorOverflow (st : SystemState) (tid : SeLe4n.ThreadId) (e : KernelError) :
+noncomputable def recordErrorOverflow (st : SystemState) (tid : SeLe4n.ThreadId) (e : KernelError) :
     SystemState :=
   match errorOverflowPAddr? st tid e with
   | some pa => st.recordPhysicalWrite (.storeUserWord pa (e.payloadWord 4))

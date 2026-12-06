@@ -887,7 +887,7 @@ builds no decode record. -/
 caller is current, a thread, its operand resolves to a capability it may hold
 and its extra capabilities resolve; the state it was handed otherwise, since
 every refusal before the arm writes nothing. -/
-def operandReport (capAddr : SeLe4n.CPtr) (tid : SeLe4n.ThreadId)
+noncomputable def operandReport (capAddr : SeLe4n.CPtr) (tid : SeLe4n.ThreadId)
     (executingCore : Concurrency.CoreId) (xc : Nat)
     (armReport : Option Capability → SystemState → SystemState) (st : SystemState) :
     SystemState :=

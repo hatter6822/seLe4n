@@ -464,7 +464,7 @@ theorem deleteLoopK_progress (ec : Concurrency.CoreId) (src : SeLe4n.ObjId)
   intro zc zs units ph depth budget cnode slot cls st hQ hLe hU1 h1 hB0 hR6
   by_cases hU : deleteWorkUnitLimit ≤ units
   · rw [deleteLoopK.eq_def, dif_pos hU]
-    exact hU1 (by unfold deleteWorkUnitLimit at hU; omega)
+    exact deletePreemptionExit_of (fun _ => trivial) (hU1 (by unfold deleteWorkUnitLimit at hU; omega))
   obtain hph | hph | hph | hph | hph : ph = 0 ∨ ph = 1 ∨ ph = 2 ∨ ph = 3 ∨ 4 ≤ ph := by omega
   · -- the slot's own final delete
     rw [hph, deleteLoopK.eq_def, dif_neg hU]
@@ -474,7 +474,7 @@ theorem deleteLoopK_progress (ec : Concurrency.CoreId) (src : SeLe4n.ObjId)
       obtain ⟨hQ2, hLt2⟩ := zombieDeleteSlot_lower ec zc zs hQ (Option.isSome_iff_ne_none.1 hO)
       have hLt := hLe.trans_lt hLt2
       split
-      · exact hLt
+      · exact deletePreemptionExit_of (fun _ => trivial) hLt
       · exact deleteLoopK_progress ec src srcSlot revoking s0 _ _ _ 3 0 0 cnode slot 0 _ hQ2
           hLt.le (fun _ => hLt) (fun h => by cases h) (fun h => by cases h)
           (fun _ h => absurd rfl h)
@@ -489,7 +489,7 @@ theorem deleteLoopK_progress (ec : Concurrency.CoreId) (src : SeLe4n.ObjId)
             · exact h
             · exact absurd (Option.isSome_iff_ne_none.2 h) hO
           split
-          · exact hLt
+          · exact deletePreemptionExit_of (fun _ => trivial) hLt
           · exact deleteLoopK_progress ec src srcSlot revoking s0 _ _ _ 3 0 0 cnode slot 0 st hQ
               hLt.le (fun _ => hLt) (fun h => by cases h) (fun h => by cases h)
               (fun _ h => absurd rfl h)
@@ -505,13 +505,13 @@ theorem deleteLoopK_progress (ec : Concurrency.CoreId) (src : SeLe4n.ObjId)
         have hLt := hLe.trans_lt hLt2
         try dsimp only
         split
-        · exact hLt
+        · exact deletePreemptionExit_of (fun _ => trivial) hLt
         · exact deleteLoopK_progress ec src srcSlot revoking s0 _ _ _ 2 0 0 _ _ 0 _ hQ2 hLt.le
             (fun _ => hLt) (fun h => by cases h) (fun h => by cases h) (fun _ _ => .inl hLt)
       · trivial
     · have hLt := hB0 hph rfl
       split
-      · exact hLt
+      · exact deletePreemptionExit_of (fun _ => trivial) hLt
       · exact deleteLoopK_progress ec src srcSlot revoking s0 _ _ _ 2 0 0 _ _ 0 st hQ hLt.le
           (fun _ => hLt) (fun h => by cases h) (fun h => by cases h) (fun _ _ => .inl hLt)
     · split
@@ -553,7 +553,7 @@ theorem deleteLoopK_progress (ec : Concurrency.CoreId) (src : SeLe4n.ObjId)
             obtain ⟨hQ2, hLt2⟩ := zombieDeleteSlot_lower ec cnode slot hQ1 hO1
             have hLt := hLe01.trans_lt hLt2
             split
-            · exact hLt
+            · exact deletePreemptionExit_of (fun _ => trivial) hLt
             · exact deleteLoopK_progress ec src srcSlot revoking s0 _ _ _ 2 0 0 _ _ 0 _ hQ2
                 hLt.le (fun _ => hLt) (fun h => by cases h) (fun h => by cases h)
                 (fun _ _ => .inl hLt)
@@ -566,7 +566,7 @@ theorem deleteLoopK_progress (ec : Concurrency.CoreId) (src : SeLe4n.ObjId)
               obtain ⟨hQ2, hLt2⟩ := zombieDeleteSlot_lower ec _ _ hQ1 hO2
               have hLt := hLe01.trans_lt hLt2
               split
-              · exact hLt
+              · exact deletePreemptionExit_of (fun _ => trivial) hLt
               · split
                 · exact deleteLoopK_progress ec src srcSlot revoking s0 _ _ _ 2 0 0 _ _ 0 _ hQ2
                     hLt.le (fun _ => hLt) (fun h => by cases h) (fun h => by cases h)
@@ -581,7 +581,7 @@ theorem deleteLoopK_progress (ec : Concurrency.CoreId) (src : SeLe4n.ObjId)
             · next hcls1 =>
               have hLt := hLe.trans_lt (hFin hcls1 (by omega))
               split
-              · exact hLt
+              · exact deletePreemptionExit_of (fun _ => trivial) hLt
               · exact deleteLoopK_progress ec src srcSlot revoking s0 _ _ _ 1 _ _ _ _ _ _ hQ1
                   hLt.le (fun _ => hLt) (fun _ => ⟨hj, rfl⟩) (fun _ h => by omega)
                   (fun _ _ => .inl hLt)
@@ -612,7 +612,7 @@ theorem deleteLoopK_progress (ec : Concurrency.CoreId) (src : SeLe4n.ObjId)
           obtain ⟨hQ2, hLt2⟩ := cspaceDeletePerformAt_lower ec hQ hD hO
           have hLt := hLe.trans_lt hLt2
           split
-          · exact hLt
+          · exact deletePreemptionExit_of (fun _ => trivial) hLt
           · exact deleteLoopK_progress ec src srcSlot revoking s0 _ _ _ 3 0 0 cnode slot 0 _ hQ2
               hLt.le (fun _ => hLt) (fun h => by cases h) (fun h => by cases h)
               (fun _ h => absurd rfl h)

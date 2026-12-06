@@ -1255,7 +1255,7 @@ refusal is read where it is, never rebuilt. -/
 /-- WS-SX SX53.3 part 2: **the invocations whose arm runs the delete loop**,
 and so may answer an internal code at a preemption point (D94): the delete, the
 revoke, the IRQ handler clear and the space change. -/
-def invocationPreemptible : SyscallId → Bool
+noncomputable def invocationPreemptible : SyscallId → Bool
   | .cspaceDelete | .cspaceRevoke | .irqHandlerClear | .tcbSetSpace => true
   | _ => false
 

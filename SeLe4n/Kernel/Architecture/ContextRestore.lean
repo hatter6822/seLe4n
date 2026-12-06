@@ -83,7 +83,7 @@ def rewindCurrentCallerToSvc (post : SystemState) (c : CoreId) (tid : SeLe4n.Thr
 
 /-- The restarting current caller's TCB: its context takes bank `b`'s return
 window and is rewound to its `SVC` (`rewindCurrentCallerToSvc`'s write). -/
-def restartTcbFrom (b : SeLe4n.RegisterFile) (t : TCB) : TCB :=
+noncomputable def restartTcbFrom (b : SeLe4n.RegisterFile) (t : TCB) : TCB :=
   { t with registerContext := restartAtSvc (stageReturnWords t.registerContext b.x0 b.x1 b.x2 b.x3 b.x4 b.x5) }
 
 /-- `rewindCurrentCallerToSvc` as two writes: the caller's TCB

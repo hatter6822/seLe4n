@@ -5706,6 +5706,14 @@ run_check "INVARIANT" rg -n -U '^theorem deleteMeasureLt_wellFounded :\n    Well
 run_check "INVARIANT" rg -n -U '^theorem deleteLoopK_progress [^\n]*(\n[^\n]*){0,10}\n      deleteLoopK \(fun _ => True\) \(fun s => deleteMeasureLt s0 s\) \(fun _ => True\) ec src srcSlot$' SeLe4n/Kernel/Capability/Invariant/Preservation/DeleteProgress.lean
 run_check "INVARIANT" rg -n -U '^theorem zombieDeleteRunR_preempted_lower [^\n]*(\n[^\n]*){0,1}\n    \(h : zombieDeleteRunR ec cnode slot st = \.error \(\.preempted, s.\)\) :\n    deleteMeasureLt st s. :=' SeLe4n/Kernel/Capability/Invariant/Preservation/DeleteProgress.lean
 run_check "INVARIANT" rg -n -U '^theorem cspaceRevokeRunR_preempted_lower [^\n]*(\n[^\n]*){0,1}\n    \(h : cspaceRevokeRunR ec cnode slot st = \.error \(\.preempted, s.\)\) :\n    deleteMeasureLt st s. :=' SeLe4n/Kernel/Capability/Invariant/Preservation/DeleteProgress.lean
+# WS-SX SX53.3 part 2 (D99): the delete loop's exits pushed onto the report word and popped in
+# the arm, joined to the specification by csimp; a preemption point at the goal finishes.
+run_check "INVARIANT" rg -n -U '^@\[inline\] def deleteExitReported \(code : Nat\) \(s : SystemState\) : SystemState :=\n  s\.pushEntryReport code 0 0 0 0 0$' SeLe4n/Kernel/Capability/FrameFinalise.lean
+run_check "INVARIANT" rg -n '^@\[csimp\] theorem cspaceRevokeRunR_eq_reported : @cspaceRevokeRunR = @cspaceRevokeRunReported :=' SeLe4n/Kernel/Capability/FrameFinalise.lean
+run_check "INVARIANT" rg -n '^@\[csimp\] theorem zombieDeleteRunR_eq_reported : @zombieDeleteRunR = @zombieDeleteRunReported :=' SeLe4n/Kernel/Capability/FrameFinalise.lean
+run_check "INVARIANT" rg -n '^theorem deleteRunOfReport_preempted' SeLe4n/Kernel/Capability/FrameFinalise.lean
+run_check "INVARIANT" rg -n -U '^  if deleteGoalReached revoking src srcSlot zc zs st then done st else stopped st$' SeLe4n/Kernel/Capability/FrameFinalise.lean
+run_negative_check "INVARIANT" rg -n 'then stopped st[0-9]?$' SeLe4n/Kernel/Capability/FrameFinalise.lean
 run_check "INVARIANT" rg -n '^import SeLe4n\.Kernel\.Capability\.Invariant\.Preservation\.DeleteProgress$' SeLe4n/Platform/Staged.lean
 run_negative_check "INVARIANT" rg -n '^import SeLe4n\.Kernel\.Capability\.Invariant\.Preservation\.DeleteProgress$' SeLe4n.lean
 run_negative_check "INVARIANT" rg -n 'zombieDeleteAtFuel|zombieFinaliseAt|zombieEmptyObject' SeLe4n tests
@@ -6463,7 +6471,7 @@ run_check "INVARIANT" rg -n '^theorem syscallDispatchFromAbiWords_eq($|[ ({:\[\]
 # words and the owned state whose result is the state with its report pushed.
 run_check "INVARIANT" rg -n '^@\[csimp\] theorem syscallEntryCheckedK_eq_routed($|[ ({:\[\]])' SeLe4n/Kernel/RoutedArms/Dispatch.lean
 run_check "INVARIANT" rg -n '^noncomputable def syscallEntryCheckedK($|[ ({:\[\]])' SeLe4n/Kernel/RefusalCarryingEntry.lean
-run_check "INVARIANT" rg -n '^theorem _root_\.SeLe4n\.Model\.SystemState\.popEntryReport_pushEntryReport($|[ ({:\[\]])' SeLe4n/Kernel/RoutedArms/Report.lean
+run_check "INVARIANT" rg -n '^theorem _root_\.SeLe4n\.Model\.SystemState\.popEntryReport_pushEntryReport($|[ ({:\[\]])' SeLe4n/Kernel/EntryReportStack.lean
 run_check "INVARIANT" rg -n '^@\[noinline\] def signalRoutedArm($|[ ({:\[\]])' SeLe4n/Kernel/RoutedArms/Signal.lean
 # A signal's badge is its capability's (seL4's `sendSignal(ntfn, capNtfnBadge)`):
 # the routed arm takes no badge word, every arm ORs in `cap.signalBadge`, and the

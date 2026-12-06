@@ -64,7 +64,7 @@ def resolveReplyRecvReplyR (st : SystemState) (tid : SeLe4n.ThreadId) (replyAddr
 its reply capability resolves (`resolveReplyRecvReplyR`) to a reply object
 with no caller blocked on it, so seL4-MCS's `doReplyTransfer` returns and the
 receive half runs alone. -/
-def replyRecvRepliesToNoOne (st : SystemState) (tid : SeLe4n.ThreadId)
+noncomputable def replyRecvRepliesToNoOne (st : SystemState) (tid : SeLe4n.ThreadId)
     (replyAddr : SeLe4n.CPtr) : Bool :=
   match resolveReplyRecvReplyR st tid replyAddr with
   | .ok none => true
@@ -74,7 +74,7 @@ def replyRecvRepliesToNoOne (st : SystemState) (tid : SeLe4n.ThreadId)
 capability resolves to a caller the reply does not answer
 (`replyRecvReplyAnswers`: the flow denied, or the caller not waiting for the
 reply), so the receive half runs alone. -/
-def replyRecvReplyRefused (ctx : LabelingContext) (st : SystemState) (tid : SeLe4n.ThreadId)
+noncomputable def replyRecvReplyRefused (ctx : LabelingContext) (st : SystemState) (tid : SeLe4n.ThreadId)
     (replyAddr : SeLe4n.CPtr) : Bool :=
   match resolveReplyRecvReplyR st tid replyAddr with
   | .ok (some (_, prevCaller, _, _)) => !replyRecvReplyAnswers ctx st tid prevCaller
@@ -109,7 +109,7 @@ transition's refusing step stopped in (`replyRecvTransferStoppedState`): the
 completed reply is kept, as seL4's `SysReplyRecv` keeps it when `handleRecv`
 refuses.  The state it was handed otherwise, since those refusals precede the
 first write. -/
-def replyRecvAnsweringReport (ctx : LabelingContext) (tid : SeLe4n.ThreadId)
+noncomputable def replyRecvAnsweringReport (ctx : LabelingContext) (tid : SeLe4n.ThreadId)
     (mi : MessageInfo) (regs : Array SeLe4n.RegValue) (replyAddr : SeLe4n.CPtr)
     (executingCore : Concurrency.CoreId) (cap : Capability) (st : SystemState) : SystemState :=
   match cap.target with
@@ -131,7 +131,7 @@ def replyRecvAnsweringReport (ctx : LabelingContext) (tid : SeLe4n.ThreadId)
 that does not look up (WS-SX SX6.1), a reply with no caller to answer (WS-SX
 SX7.2) or a refused reply (WS-SX SX33), since the receive half then runs
 alone; the answering report (`replyRecvAnsweringReport`) otherwise. -/
-def replyRecvArmReport (ctx : LabelingContext) (tid : SeLe4n.ThreadId)
+noncomputable def replyRecvArmReport (ctx : LabelingContext) (tid : SeLe4n.ThreadId)
     (mi : MessageInfo) (regs : Array SeLe4n.RegValue) (replyAddr : SeLe4n.CPtr)
     (executingCore : Concurrency.CoreId) (cap : Capability) (st : SystemState) : SystemState :=
   match callerExtraCapsFault? st tid mi.extraCaps with
@@ -150,7 +150,7 @@ on the endpoint the capability names, read on the entry state as the commit's
 plan reads it); the state as it is otherwise, since a refusal that skips the
 reply delivered nothing to a caller.  The rule the after-reply route's refusal
 follows (`replyRecvAfterReplyRefusalTaint`), on the entry state. -/
-def replyRecvEntryRefusalTaint (ctx : LabelingContext) (tid : SeLe4n.ThreadId)
+noncomputable def replyRecvEntryRefusalTaint (ctx : LabelingContext) (tid : SeLe4n.ThreadId)
     (extraCaps : Nat) (replyAddr : SeLe4n.CPtr) (cap : Capability) (st s : SystemState) :
     SystemState :=
   match callerExtraCapsFault? st tid extraCaps with
@@ -1042,7 +1042,7 @@ arm's (`replyRecvArmReport`) once the operand's slot check and rights pass,
 with the flow an answering reply-receive's refusal carries
 (`replyRecvEntryRefusalTaint`); the state it was handed otherwise, since every
 refusal before the arm writes nothing. -/
-def replyRecvOperandReport (ctx : LabelingContext) (tid : SeLe4n.ThreadId)
+noncomputable def replyRecvOperandReport (ctx : LabelingContext) (tid : SeLe4n.ThreadId)
     (mi : MessageInfo) (regs : Array SeLe4n.RegValue) (replyAddr : SeLe4n.CPtr) (executingCore : Concurrency.CoreId)
     (requiredRight : Option AccessRight) (operand : Option Capability) (st : SystemState) :
     SystemState :=

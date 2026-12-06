@@ -3652,7 +3652,7 @@ noncomputable def syscallEntryInternalCode (ctx : LabelingContext)
 arm answered an internal code (`syscallEntryInternalCode`), the refusal answer
 for it, which restarts a preempted syscall and answers a stuck delete's
 `illegalState` (`KernelError.abi`). -/
-def syscallOkOutcome (syscallNum opCode : UInt32) (st : SystemState) (tid : SeLe4n.ThreadId) :
+noncomputable def syscallOkOutcome (syscallNum opCode : UInt32) (st : SystemState) (tid : SeLe4n.ThreadId) :
     Option KernelError → Architecture.SyscallOutcome
   | none => syscallSuccessOutcome syscallNum opCode st tid
   | some c =>
@@ -4180,7 +4180,7 @@ replies only `if (isCall)`); either way the refusal of the selected operation
 (`errorRefusalWords_frame_abi`), and the internal code `preempted` restarts the
 syscall instead, on any syscall, with no frame (WS-SX SX53.3 part 2, D94); the
 ledger records no internal code (`recordSyscallRefusal`). -/
-@[inline] def errorRefusalWords (ctx : LabelingContext)
+@[inline] noncomputable def errorRefusalWords (ctx : LabelingContext)
     (executingCore : SeLe4n.Kernel.Concurrency.CoreId) (syscallId opCode : UInt32)
     (tid : SeLe4n.ThreadId) (x0 : UInt64) (ke : KernelError) (s : SystemState) :
     (UInt64 × UInt64 × UInt64 × UInt64 × UInt64 × UInt64 × UInt64) × SystemState :=
@@ -4229,13 +4229,18 @@ answer builds no error (`errorRefusalWordsW_eq`). -/
     let msgLen :=
       if len ≤ 4 then len
       else if Architecture.errorOverflowWritten s tid len then len else 4
-    (if d = KernelError.preempted.toDiscriminant then (4, 0, 0, 0, 0, 0, 0)
-      else (0, 0, (Architecture.errorLabelBase + da).toUInt64 <<< 12 ||| msgLen.toUInt64, w0, w1, w2, w3),
-      recordSyscallRefusalW ctx executingCore opCode tid d w0 w1 w2 w3 w4 x0
-        (Architecture.recordErrorOverflowWord s tid len w4))
+    if d = KernelError.preempted.toDiscriminant then
+      ((4, 0, 0, 0, 0, 0, 0),
+        recordSyscallRefusalW ctx executingCore opCode tid d w0 w1 w2 w3 w4 x0
+          (Architecture.recordErrorOverflowWord s tid len w4))
+    else
+      ((0, 0, (Architecture.errorLabelBase + da).toUInt64 <<< 12 ||| msgLen.toUInt64, w0, w1, w2, w3),
+        recordSyscallRefusalW ctx executingCore opCode tid d w0 w1 w2 w3 w4 x0
+          (Architecture.recordErrorOverflowWord s tid len w4))
+  else if d = KernelError.preempted.toDiscriminant then
+    ((4, 0, 0, 0, 0, 0, 0), recordSyscallRefusalW ctx executingCore opCode tid d w0 w1 w2 w3 w4 x0 s)
   else
-    (if d = KernelError.preempted.toDiscriminant then (4, 0, 0, 0, 0, 0, 0) else (3, 0, 0, 0, 0, 0, 0),
-      recordSyscallRefusalW ctx executingCore opCode tid d w0 w1 w2 w3 w4 x0 s)
+    ((3, 0, 0, 0, 0, 0, 0), recordSyscallRefusalW ctx executingCore opCode tid d w0 w1 w2 w3 w4 x0 s)
 
 theorem errorRefusalWordsW_eq (ctx : LabelingContext)
     (executingCore : SeLe4n.Kernel.Concurrency.CoreId) (syscallId opCode : UInt32)
@@ -4252,7 +4257,8 @@ theorem errorRefusalWordsW_eq (ctx : LabelingContext)
     KernelError.kernelErrorAbiBound ≤ ke.toDiscriminant
   case neg =>
     simp only [hC, ↓reduceIte, recordSyscallRefusalW_eq, Architecture.SyscallOutcome.ofRefusal]
-    split <;> rfl
+    by_cases hd : ke.toDiscriminant = KernelError.preempted.toDiscriminant <;>
+      simp only [hd, ↓reduceIte] <;> rfl
   simp only [hC, ↓reduceIte]
   rw [recordSyscallRefusalW_eq]
   unfold errorOutcomeWords Architecture.errorInfoWord
@@ -4272,7 +4278,8 @@ theorem errorRefusalWordsW_eq (ctx : LabelingContext)
     unfold KernelError.messageLength
     by_cases h : ke.abi.payloadLength ≤ 4 <;> simp [h]
   rw [hLen, hP 0, hP 1, hP 2, hP 3]
-  split <;> rfl
+  by_cases hd : ke.toDiscriminant = KernelError.preempted.toDiscriminant <;>
+    simp only [hd, ↓reduceIte] <;> rfl
 
 /-- **The ABI entry's join point, on words** (D2b): a routed arm's report
 handed on with each refusal as its discriminant and payload words

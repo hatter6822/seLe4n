@@ -321,7 +321,7 @@ its frame, which the short route and every path of the long route dispatch on
 (`syscallEntryCheckedR_eq_of_replyRecv`, `syscallEntryCheckedR_eq_of_replyRecvLong`):
 the skipped reply's receive cancels its busy reply's holder before a refusal
 that follows it.  The state as it was when the frame decodes to no reply-receive. -/
-def replyRecvEntryReport (ctx : LabelingContext) (tid : SeLe4n.ThreadId)
+noncomputable def replyRecvEntryReport (ctx : LabelingContext) (tid : SeLe4n.ThreadId)
     (rf : SeLe4n.RegisterFile) (executingCore : Concurrency.CoreId) (st : SystemState) :
     SystemState :=
   match SeLe4n.Kernel.Architecture.RegisterDecode.decodeSyscallArgsFromState
@@ -345,7 +345,7 @@ cancelled state (`receiveOperandReport`); so has a reply-receive whose extra
 capabilities fail, since it skips its reply and receives
 (`replyRecvEntryReport`); every other refusal writes nothing before it and
 reports the state the entry was handed. -/
-def cancelReceiveBusyReply (ctx : LabelingContext) (executingCore : Concurrency.CoreId)
+noncomputable def cancelReceiveBusyReply (ctx : LabelingContext) (executingCore : Concurrency.CoreId)
     (st : SystemState) : SystemState :=
   if isInsecureDefaultContext ctx then st
   else

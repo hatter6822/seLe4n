@@ -830,8 +830,14 @@ theorem deleteLoopK_legal (ec : Concurrency.CoreId) (src : SeLe4n.ObjId) (srcSlo
       deleteLoopK (fun s => revoking = false → s.slotCapAt Z = none) (fun _ => True)
         (fun _ => False) ec src srcSlot revoking zc zs units ph depth budget cnode slot cls st := by
   intro zc zs units ph depth budget cnode slot cls st hB hZ h3 h1
+  have hG : ∀ s, deleteGoalReached revoking src srcSlot zc zs s = true →
+      revoking = false → s.slotCapAt Z = none := by
+    intro s hg hr
+    simp only [deleteGoalReached, hr, Bool.false_eq_true, if_false, Option.isNone_iff_eq_none]
+      at hg
+    rw [← hZ hr]; exact hg
   by_cases hU : deleteWorkUnitLimit ≤ units
-  · rw [deleteLoopK.eq_def, dif_pos hU]; trivial
+  · rw [deleteLoopK.eq_def, dif_pos hU]; exact deletePreemptionExit_of (hG _) trivial
   obtain hph | hph | hph | hph | hph : ph = 0 ∨ ph = 1 ∨ ph = 2 ∨ ph = 3 ∨ 4 ≤ ph := by omega
   · -- the slot's own final delete
     rw [hph, deleteLoopK.eq_def, dif_neg hU]
@@ -840,7 +846,7 @@ theorem deleteLoopK_legal (ec : Concurrency.CoreId) (src : SeLe4n.ObjId) (srcSlo
     · next hA =>
       obtain ⟨hB1, hEmpty, -⟩ := zombieDeleteSlot_slots ec zc zs hB
       split
-      · trivial
+      · exact deletePreemptionExit_of (hG _) trivial
       · exact deleteLoopK_legal ec src srcSlot revoking Z _ _ _ 3 0 0 cnode slot 0 _ hB1 hZ
           (fun h _ => (hZ h) ▸ hEmpty) (fun h => by cases h)
     · next hA =>
@@ -850,7 +856,7 @@ theorem deleteLoopK_legal (ec : Concurrency.CoreId) (src : SeLe4n.ObjId) (srcSlo
         split
         · next hC => exact absurd (slotCapAt_ne_none_of_firstChild hB hC) (by simpa using hA)
         · split
-          · trivial
+          · exact deletePreemptionExit_of (hG _) trivial
           · exact deleteLoopK_legal ec src srcSlot revoking Z _ _ _ 3 0 0 cnode slot 0 st hB hZ
               (fun h => by simp [h] at hR) (fun h => by cases h)
       · next hR =>
@@ -867,14 +873,14 @@ theorem deleteLoopK_legal (ec : Concurrency.CoreId) (src : SeLe4n.ObjId) (srcSlo
         have hB1 := (zombieDeleteSlot_slots ec cnode slot hB).1
         try dsimp only
         split
-        · trivial
+        · exact deletePreemptionExit_of (hG _) trivial
         · exact deleteLoopK_legal ec src srcSlot revoking Z _ _ _ 2 0 0 _ _ 0 _ hB1 hZ
             (fun _ h => by cases h) (fun h => by cases h)
       · next hA =>
         exact absurd (cspaceDeleteFinalisingAdmitted_of_occupied
           (slotCapAt_ne_none_of_class hB (hcls ▸ hc))) hA
     · split
-      · trivial
+      · exact deletePreemptionExit_of (hG _) trivial
       · exact deleteLoopK_legal ec src srcSlot revoking Z _ _ _ 2 0 0 _ _ 0 st hB hZ
           (fun _ h => by cases h) (fun h => by cases h)
     · split
@@ -904,7 +910,7 @@ theorem deleteLoopK_legal (ec : Concurrency.CoreId) (src : SeLe4n.ObjId) (srcSlo
         · split
           · have hB2 := (zombieDeleteSlot_slots ec cnode slot hB1).1
             split
-            · trivial
+            · exact deletePreemptionExit_of (hG _) trivial
             · exact deleteLoopK_legal ec src srcSlot revoking Z _ _ _ 2 0 0 _ _ 0 _ hB2 hZ
                 (fun _ h => by cases h) (fun h => by cases h)
           · next hA =>
@@ -925,7 +931,7 @@ theorem deleteLoopK_legal (ec : Concurrency.CoreId) (src : SeLe4n.ObjId) (srcSlo
                 (SeLe4n.ObjId.ofNat (slotRetireTarget st1 cnode slot - 1))
                 (SeLe4n.Slot.ofNat (zombieSlotClass st1 zc zs cnode slot - 2)) hB1).1
               split
-              · trivial
+              · exact deletePreemptionExit_of (hG _) trivial
               · split
                 · exact deleteLoopK_legal ec src srcSlot revoking Z _ _ _ 2 0 0 _ _ 0 _ hB2 hZ
                     (fun _ h => by cases h) (fun h => by cases h)
@@ -935,7 +941,7 @@ theorem deleteLoopK_legal (ec : Concurrency.CoreId) (src : SeLe4n.ObjId) (srcSlo
           · next hj =>
             split
             · split
-              · trivial
+              · exact deletePreemptionExit_of (hG _) trivial
               · exact deleteLoopK_legal ec src srcSlot revoking Z _ _ _ 1 _ _ _ _ _ _ hB1 hZ
                   (fun _ h => by cases h) (fun _ => ⟨hj, rfl⟩)
             · exact deleteLoopK_legal ec src srcSlot revoking Z _ _ _ 1 _ _ _ _ _ _ hB1 hZ
@@ -960,7 +966,7 @@ theorem deleteLoopK_legal (ec : Concurrency.CoreId) (src : SeLe4n.ObjId) (srcSlo
         · next hD =>
           have hB1 := ((cspaceDeletePerformAt_chain ec hD).slotsShrink hB).1
           split
-          · trivial
+          · exact deletePreemptionExit_of (hG _) trivial
           · exact deleteLoopK_legal ec src srcSlot revoking Z _ _ _ 3 0 0 cnode slot 0 _ hB1 hZ
               (fun h => by simp [h] at hR) (fun h => by cases h)
         · exact deleteLoopK_legal ec src srcSlot revoking Z _ _ _ 2 0 0 _ _ 0 st hB (fun h => by simp [h] at hR)
