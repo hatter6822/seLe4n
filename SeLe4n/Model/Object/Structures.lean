@@ -868,6 +868,21 @@ structure PageTableObject where
   slotCell : TableSlotCell := Squash.mk [⟨0, 0, ⟨0⟩⟩]
   deriving Repr, DecidableEq
 
+/-- WS-SX SX53.3 part 3.1: **the entries of one translation table**, ARMv8's
+4 KiB granule: 512, indexed by nine bits of the virtual address. -/
+noncomputable def tableEntryCount : Nat := 512
+
+/-- WS-SX SX53.3 part 3.1: **the bytes of one entry of a table's entry
+array**: the descriptor word the walker reads, then a second word, the mapping
+epoch at a page's entry or the table's object at a table's entry
+(`PageTableObject.entries`). -/
+noncomputable def tableEntryBytes : Nat := 16
+
+/-- WS-SX SX53.3 part 3.1: **the bytes of a table's entry array**. -/
+noncomputable def tableEntryArrayBytes : Nat := tableEntryCount * tableEntryBytes
+
+theorem tableEntryArrayBytes_eq : tableEntryArrayBytes = 8192 := rfl
+
 /-- **WS-SX SX53.2 part 8: an ASID pool**, seL4's `asid_pool_t`: a 4 KiB kernel
 object carved from an untyped by `ARM_ASIDControl_MakePool` (or created by the
 boot for its pools), holding the binding array of the ASIDs of one slot of the

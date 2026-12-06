@@ -1037,6 +1037,45 @@ untyped, a table page and a VSpace root are records in the store, not the
 memory they name, so they take this too. -/
 def carvedObjectHeapBytes : Nat := 1024
 
+/-- WS-SX SX53.3 part 3.1: **the kernel heap's page**, the HAL arena's 4 KiB
+granule (`lean_heap::PAGE_SIZE`). -/
+noncomputable def kernelHeapPageBytes : Nat := 4096
+
+/-- WS-SX SX53.3 part 3.1: **the largest small object the kernel heap serves
+from a size class** (`lean_heap::MAX_SMALL_OBJECT_SIZE`, `lean.h`'s
+`LEAN_MAX_SMALL_OBJECT_SIZE`). -/
+noncomputable def kernelHeapMaxSmallBytes : Nat := 4096
+
+/-- WS-SX SX53.3 part 3.1: **the size quantum of the heap's small classes**
+(`lean_heap::OBJECT_SIZE_DELTA`, `LEAN_OBJECT_SIZE_DELTA`). -/
+noncomputable def kernelHeapSizeQuantum : Nat := 8
+
+/-- WS-SX SX53.3 part 3.1: **the bytes the kernel heap takes for a request of
+`n` bytes**, as `lean_heap::Heap::alloc` serves it: the next multiple of the
+quantum when that fits a small class, otherwise a run of whole pages.  The one
+place a carve's charge for an object larger than a small class is derived. -/
+noncomputable def kernelHeapCellBytes (n : Nat) : Nat :=
+  let c := (max n 1 + kernelHeapSizeQuantum - 1) / kernelHeapSizeQuantum * kernelHeapSizeQuantum
+  if c ≤ kernelHeapMaxSmallBytes then c
+  else (n + kernelHeapPageBytes - 1) / kernelHeapPageBytes * kernelHeapPageBytes
+
+/-- WS-SX SX53.3 part 3.1: **the header of a Lean scalar array**
+(`lean_sarray_object`: the object header, its size and its capacity, a word
+each), which a `ByteArray`'s heap cell holds before its bytes. -/
+noncomputable def scalarArrayHeaderBytes : Nat := 24
+
+/-- WS-SX SX53.3 part 3.1: **the heap a table's entry array takes**
+(`PageTableObject.tableEntryBytes`): its header and its bytes, served by the
+heap as a run of whole pages (`tableEntriesHeapBytes_eq`: three pages). -/
+noncomputable def tableEntriesHeapBytes : Nat :=
+  kernelHeapCellBytes (scalarArrayHeaderBytes + tableEntryArrayBytes)
+
+theorem tableEntriesHeapBytes_eq : tableEntriesHeapBytes = 12288 := by
+  unfold tableEntriesHeapBytes kernelHeapCellBytes scalarArrayHeaderBytes tableEntryArrayBytes
+    kernelHeapSizeQuantum kernelHeapMaxSmallBytes kernelHeapPageBytes tableEntryCount
+    tableEntryBytes
+  decide
+
 /-- Bytes a carved thread takes, over-approximated: its record, register file,
 FP/SIMD context, space slots and their spare records. -/
 def carvedTcbHeapBytes : Nat := 8 * 1024
@@ -1045,7 +1084,22 @@ def carvedTcbHeapBytes : Nat := 8 * 1024
 store's bookkeeping (`carvedObjectHeapBytes`), its own mapping and epoch tables,
 and a spare translation cell and a spare epoch cell for each of their slots
 (`KernelObject.unshareFresh`), with the arrays that hold them. -/
-def carvedVSpaceRootHeapBytes : Nat := carvedObjectHeapBytes + 4 * 1024
+def carvedVSpaceRootHeapBytes : Nat := 17408
+
+/-- WS-SX SX53.3 part 3.1: the root's charge is its record and bookkeeping, its
+flat tables and their spare cells, and its top-level entry array
+(`tableEntriesHeapBytes`); the literal is that sum. -/
+theorem carvedVSpaceRootHeapBytes_eq :
+    carvedVSpaceRootHeapBytes = carvedObjectHeapBytes + 4 * 1024 + tableEntriesHeapBytes := by
+  rw [tableEntriesHeapBytes_eq]; rfl
+
+/-- WS-SX SX53.3 part 3.1: **bytes a carved page table takes**: its record and
+the store's bookkeeping (`carvedObjectHeapBytes`) and its entry array
+(`tableEntriesHeapBytes`, the heap's run for it). -/
+noncomputable def carvedPageTableHeapBytes : Nat := carvedObjectHeapBytes + tableEntriesHeapBytes
+
+theorem carvedPageTableHeapBytes_eq : carvedPageTableHeapBytes = 13312 := by
+  unfold carvedPageTableHeapBytes; rw [tableEntriesHeapBytes_eq]; rfl
 
 /-- WS-SX SX53.2 part 8: **bytes a carved ASID pool takes**, over-approximated:
 its record and the store's bookkeeping (`carvedObjectHeapBytes`), its pool
@@ -1084,8 +1138,16 @@ def CarveRequest.objectHeapBytes : CarveRequest → Nat
   | .tcb _ _ => carvedTcbHeapBytes
   | .cnode r _ => carvedObjectHeapBytes + cnodeSlotHeapBytes * 2 ^ r
   | .vspaceRoot => carvedVSpaceRootHeapBytes
+  -- `carvedPageTableHeapBytes`, as a literal (`objectHeapBytes_pageTable`)
+  | .pageTable => 13312
   | .asidPool _ => carvedAsidPoolHeapBytes
   | _ => carvedObjectHeapBytes
+
+/-- A page table's charge is `carvedPageTableHeapBytes`, its record and its
+entry array's heap run. -/
+theorem CarveRequest.objectHeapBytes_pageTable :
+    CarveRequest.pageTable.objectHeapBytes = carvedPageTableHeapBytes :=
+  carvedPageTableHeapBytes_eq.symm
 
 /-- **What a carve needs of the kernel heap**, over-approximated: the reserve,
 the carved object, and the doubled object table, when the store's insert would

@@ -21320,4 +21320,18 @@ run_check "INVARIANT" rg -n '^    let v := classify env fwd pop \(codeRoots \+\+
 run_check "INVARIANT" rg -n '^  failures := failures \+\+ reconcile v\.unrooted pins anchorOnly$' tests/TheoremLivenessGate.lean
 run_check "INVARIANT" rg -n '^    let ws := ws \+\+ anchorOnlyUnkept env fwd v\.unrooted anchorOnly pins$' tests/TheoremLivenessGate.lean
 run_check "INVARIANT" rg -n '^            got = anchors\.classify_search\(line\)$' scripts/theorem_anchor_lines.py
+# WS-SX SX53.3 part 3.1 (D101): a table's entry array is charged the heap run
+# the HAL serves it: the Lean rounding mirrors lean_heap.rs's constants, and the
+# carve charges the page table and the root through it.
+run_check "INVARIANT" rg -n '^pub const PAGE_SIZE: usize = 4096;$' rust/sele4n-hal/src/lean_heap.rs
+run_check "INVARIANT" rg -n '^pub const OBJECT_SIZE_DELTA: usize = 8;$' rust/sele4n-hal/src/lean_heap.rs
+run_check "INVARIANT" rg -n '^pub const MAX_SMALL_OBJECT_SIZE: usize = 4096;$' rust/sele4n-hal/src/lean_heap.rs
+run_check "INVARIANT" rg -n '^        let pages = size\.div_ceil\(PAGE_SIZE\);$' rust/sele4n-hal/src/lean_heap.rs
+run_check "INVARIANT" rg -n '^noncomputable def kernelHeapPageBytes : Nat := 4096$' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
+run_check "INVARIANT" rg -n '^noncomputable def kernelHeapMaxSmallBytes : Nat := 4096$' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
+run_check "INVARIANT" rg -n '^noncomputable def kernelHeapSizeQuantum : Nat := 8$' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
+run_check "INVARIANT" rg -n '^theorem tableEntriesHeapBytes_eq : tableEntriesHeapBytes = 12288 := by$' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
+run_check "INVARIANT" rg -n '^theorem carvedPageTableHeapBytes_eq : carvedPageTableHeapBytes = 13312 := by$' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
+run_check "INVARIANT" rg -n -U '^theorem carvedVSpaceRootHeapBytes_eq :\n    carvedVSpaceRootHeapBytes = carvedObjectHeapBytes \+ 4 \* 1024 \+ tableEntriesHeapBytes := by$' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
+run_check "INVARIANT" rg -n '^theorem CarveRequest\.objectHeapBytes_pageTable($|[ ({:\[\]])' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
 finalize_report

@@ -301,6 +301,8 @@ theorem CarveRequest.ofWords_words (dom0 : SeLe4n.DomainId)
   decide (retypeHeapReserveBytes +
       (match k with
        | 2 => carvedVSpaceRootHeapBytes
+       -- `carvedPageTableHeapBytes` (`carvedPageTableHeapBytes_eq`), as a literal
+       | 3 => 13312
        | 4 => carvedTcbHeapBytes
        | 7 => carvedObjectHeapBytes + cnodeSlotHeapBytes * 2 ^ (min n maxCSpaceDepth)
        | 10 => carvedAsidPoolHeapBytes
