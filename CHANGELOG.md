@@ -56,6 +56,11 @@ preemption points, and the thread re-issues the syscall.
   The compiled-reach pins gain the three `.elim`s the compiler generates for
   the new constructors (`preempted`, `deleteStuck`, `restarts`), as it does
   for every constructor; WS-KI removes that family.
+- **No initializer for the loop's limits or the ABI bound (D99).**
+  `deleteWorkUnitLimit`, `deleteLedgerCapacity`, `deleteUnitLedgerMargin` and
+  `kernelErrorAbiBound` are `noncomputable`; compiled code compares against
+  the literal through `Decidable` instances proved from each constant's `_eq`
+  theorem, so the image's survivor list shrinks with no new pin.
 - **A delete allocates nothing (D99).** The loop is a recursion, so a result
   it returned was built as two heap cells on every delete. Its exits now push
   a code onto the state's report word, and the arm pops it

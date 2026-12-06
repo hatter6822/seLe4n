@@ -227,7 +227,24 @@ are the ones a frame may encode and `rust/sele4n-types/src/error.rs` mirrors;
 the codes from it up to `kernelErrorEncodingBound` are internal (`isInternal`),
 handed from an arm to the seam and answered there, never encoded (WS-SX
 SX53.3 part 2, D94). -/
-def kernelErrorAbiBound : Nat := 61
+noncomputable def kernelErrorAbiBound : Nat := 61
+
+/-- The ABI bound's value, the literal compiled code compares against. -/
+theorem kernelErrorAbiBound_eq : kernelErrorAbiBound = 61 := rfl
+
+/-- **The compiled decision of `kernelErrorAbiBound ≤ d`**: against the literal
+(`kernelErrorAbiBound_eq`), so compiled code holds no module-level constant for
+the bound; `kernelErrorAbiBound` is the one owner.  Its priority puts it ahead
+of `Nat.decLe` wherever the bound is compared. -/
+instance (priority := high) decLeKernelErrorAbiBound (d : Nat) :
+    Decidable (kernelErrorAbiBound ≤ d) :=
+  decidable_of_iff (61 ≤ d) (by rw [kernelErrorAbiBound_eq])
+
+/-- **The compiled decision of `d < kernelErrorAbiBound`**, against the literal
+as `decLeKernelErrorAbiBound`. -/
+instance (priority := high) decLtKernelErrorAbiBound (d : Nat) :
+    Decidable (d < kernelErrorAbiBound) :=
+  decidable_of_iff (d < 61) (by rw [kernelErrorAbiBound_eq])
 
 /-- **The structural internal mark**: an error is internal exactly when its
 discriminant is at or above `kernelErrorAbiBound`.  Read off the one table

@@ -17981,17 +17981,47 @@ const PREEMPTED_DELETE_TEARDOWN: RoundTrip = invocation(
 /// that stop at a preemption point, then the one that finishes.
 #[cfg(feature = "hw_target")]
 const PREEMPTED_REVOKE: [RoundTrip; 3] = [
-    invocation("preempted-revoke-restart-0", CSPACE_REVOKE, CNODE_CAP, [MOVE_SLOT, 0, 0, 0]),
-    invocation("preempted-revoke-restart-1", CSPACE_REVOKE, CNODE_CAP, [MOVE_SLOT, 0, 0, 0]),
-    invocation("preempted-revoke", CSPACE_REVOKE, CNODE_CAP, [MOVE_SLOT, 0, 0, 0]),
+    invocation(
+        "preempted-revoke-restart-0",
+        CSPACE_REVOKE,
+        CNODE_CAP,
+        [MOVE_SLOT, 0, 0, 0],
+    ),
+    invocation(
+        "preempted-revoke-restart-1",
+        CSPACE_REVOKE,
+        CNODE_CAP,
+        [MOVE_SLOT, 0, 0, 0],
+    ),
+    invocation(
+        "preempted-revoke",
+        CSPACE_REVOKE,
+        CNODE_CAP,
+        [MOVE_SLOT, 0, 0, 0],
+    ),
 ];
 
 /// The delete of the CNode's only capability, one step per call.
 #[cfg(feature = "hw_target")]
 const PREEMPTED_CNODE_DELETE: [RoundTrip; 3] = [
-    invocation("preempted-cnode-delete-restart-0", CSPACE_DELETE, CNODE_CAP, [FRAME_SLOT, 0, 0, 0]),
-    invocation("preempted-cnode-delete-restart-1", CSPACE_DELETE, CNODE_CAP, [FRAME_SLOT, 0, 0, 0]),
-    invocation("preempted-cnode-delete", CSPACE_DELETE, CNODE_CAP, [FRAME_SLOT, 0, 0, 0]),
+    invocation(
+        "preempted-cnode-delete-restart-0",
+        CSPACE_DELETE,
+        CNODE_CAP,
+        [FRAME_SLOT, 0, 0, 0],
+    ),
+    invocation(
+        "preempted-cnode-delete-restart-1",
+        CSPACE_DELETE,
+        CNODE_CAP,
+        [FRAME_SLOT, 0, 0, 0],
+    ),
+    invocation(
+        "preempted-cnode-delete",
+        CSPACE_DELETE,
+        CNODE_CAP,
+        [FRAME_SLOT, 0, 0, 0],
+    ),
 ];
 
 /// The return address a preempted delete's round trip traps from: the
@@ -18034,7 +18064,14 @@ fn heap_allocations_restarted(steps: &[RoundTrip], which: &str) -> Option<bool> 
             return Some(false);
         }
         let (_, msg_info) = frame_words(step);
-        let trapped = [step.cptr, msg_info, step.msg[0], step.msg[1], step.msg[2], step.msg[3]];
+        let trapped = [
+            step.cptr,
+            msg_info,
+            step.msg[0],
+            step.msg[1],
+            step.msg[2],
+            step.msg[3],
+        ];
         let svc = crate::svc_dispatch::restart_at_svc(RESTART_TRAP_PC);
         if resumed.regs != trapped || resumed.pc != svc {
             crate::kprintln!(

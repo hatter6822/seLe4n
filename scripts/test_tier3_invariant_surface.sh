@@ -5709,6 +5709,9 @@ run_check "INVARIANT" rg -n -U '^theorem cspaceRevokeRunR_preempted_lower [^\n]*
 # WS-SX SX53.3 part 2 (D99): the delete loop's exits pushed onto the report word and popped in
 # the arm, joined to the specification by csimp; a preemption point at the goal finishes.
 run_check "INVARIANT" rg -n -U '^@\[inline\] def deleteExitReported \(code : Nat\) \(s : SystemState\) : SystemState :=\n  s\.pushEntryReport code 0 0 0 0 0$' SeLe4n/Kernel/Capability/FrameFinalise.lean
+run_check "INVARIANT" rg -n '^noncomputable def deleteWorkUnitLimit : Nat := 100$' SeLe4n/Kernel/Capability/FrameFinalise.lean
+run_check "INVARIANT" rg -n '^  decidable_of_iff \(100 ≤ units\) \(by rw \[deleteWorkUnitLimit_eq\]\)$' SeLe4n/Kernel/Capability/FrameFinalise.lean
+run_check "INVARIANT" rg -n -U '^  decidable_of_iff \(1024 < n \+ 512\)\n    \(by rw \[deleteLedgerCapacity_eq, deleteUnitLedgerMargin_eq\]\)$' SeLe4n/Kernel/Capability/FrameFinalise.lean
 run_check "INVARIANT" rg -n '^@\[csimp\] theorem cspaceRevokeRunR_eq_reported : @cspaceRevokeRunR = @cspaceRevokeRunReported :=' SeLe4n/Kernel/Capability/FrameFinalise.lean
 run_check "INVARIANT" rg -n '^@\[csimp\] theorem zombieDeleteRunR_eq_reported : @zombieDeleteRunR = @zombieDeleteRunReported :=' SeLe4n/Kernel/Capability/FrameFinalise.lean
 run_check "INVARIANT" rg -n '^theorem deleteRunOfReport_preempted' SeLe4n/Kernel/Capability/FrameFinalise.lean
@@ -12079,7 +12082,10 @@ run_check "INVARIANT" rg -n '^theorem toDiscriminant_lt \(e : KernelError\) : to
 # `kernelErrorAbiBound`; the internal mark is read off that bound, the label
 # decoder refuses at and past it, Rust has no variant for either internal code,
 # and the suites' label loops stop at the ABI bound.
-run_check "INVARIANT" rg -n '^def kernelErrorAbiBound : Nat := 61$' SeLe4n/Model/KernelErrorWords.lean
+run_check "INVARIANT" rg -n '^noncomputable def kernelErrorAbiBound : Nat := 61$' SeLe4n/Model/KernelErrorWords.lean
+run_check "INVARIANT" rg -n '^theorem kernelErrorAbiBound_eq : kernelErrorAbiBound = 61 := rfl$' SeLe4n/Model/KernelErrorWords.lean
+run_check "INVARIANT" rg -n '^  decidable_of_iff \(61 ≤ d\) \(by rw \[kernelErrorAbiBound_eq\]\)$' SeLe4n/Model/KernelErrorWords.lean
+run_check "INVARIANT" rg -n -U '^theorem kernelErrorAbiBoundRead_eq :\n    kernelErrorAbiBoundRead \(\) = SeLe4n\.Model\.KernelError\.kernelErrorAbiBound := rfl$' SeLe4n/Testing/Helpers.lean
 run_check "INVARIANT" rg -n -U '^@\[inline\] def isInternal \(e : KernelError\) : Bool :=\n  decide \(kernelErrorAbiBound ≤ e\.toDiscriminant\)$' SeLe4n/Model/KernelErrorWords.lean
 run_check "INVARIANT" rg -n -U '^theorem isInternal_iff \(e : KernelError\) :\n    e\.isInternal = true ↔ e = \.preempted ∨ e = \.deleteStuck :=' SeLe4n/Model/KernelErrorWords.lean
 run_check "INVARIANT" rg -n '^theorem kernelErrorAbiBound_tight :$' SeLe4n/Model/KernelErrorWords.lean
@@ -12087,8 +12093,8 @@ run_check "INVARIANT" rg -n -U '^def ofErrorLabel\? \(label : Nat\) : Option Ker
 run_check "INVARIANT" rg -n -U '^@\[inline\] def abi \(e : KernelError\) : KernelError :=\n  if e\.isInternal then \.illegalState else e$' SeLe4n/Model/KernelErrorWords.lean
 run_negative_check "INVARIANT" rg -n '= 6[12],' rust/sele4n-types/src/error.rs
 run_check "INVARIANT" rg -n -U '^fn internal_kernel_codes_have_no_variant\(\) \{\n    use sele4n_abi::decode_response;\n    for d in \[61u32, 62\] \{' rust/sele4n-abi/tests/conformance.rs
-run_check "INVARIANT" rg -n '^  for disc in \[0:SeLe4n\.Model\.KernelError\.kernelErrorAbiBound\] do$' tests/SyscallDispatchSuite.lean
-run_check "INVARIANT" rg -n '^    \(List\.range SeLe4n\.Model\.KernelError\.kernelErrorAbiBound\)\.all fun d =>$' tests/SyscallReturnAbiSuite.lean
+run_check "INVARIANT" rg -n '^  for disc in \[0:\(SeLe4n\.Testing\.kernelErrorAbiBoundRead \(\)\)\] do$' tests/SyscallDispatchSuite.lean
+run_check "INVARIANT" rg -n '^    \(List\.range \(SeLe4n\.Testing\.kernelErrorAbiBoundRead \(\)\)\)\.all fun d =>$' tests/SyscallReturnAbiSuite.lean
 run_negative_check "INVARIANT" rg -n '\[0:SeLe4n\.Model\.KernelError\.kernelErrorEncodingBound\]|List\.range SeLe4n\.Model\.KernelError\.kernelErrorEncodingBound' tests
 run_check "INVARIANT" rg -n '^private def runDeleteStuckOnBrokenTreeChecks : IO Unit := do$' tests/NegativeStateSuite.lean
 run_check "INVARIANT" rg -n '^  runDeleteStuckOnBrokenTreeChecks ' tests/NegativeStateSuite.lean

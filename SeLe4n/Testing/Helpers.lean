@@ -162,4 +162,13 @@ def checkSharedFixture (title path rustConsumer : String) (lines : List String) 
     IO.println "        reads the same file."
     throw (IO.userError s!"shared fixture mismatch: {path}")
 
+/-- **`KernelError.kernelErrorAbiBound` as a value the suites read** (their
+label loops' ranges): the bound is a `noncomputable` specification constant, so
+the suites read it through this function, equal to it
+(`kernelErrorAbiBoundRead_eq`). -/
+@[inline] def kernelErrorAbiBoundRead (_ : Unit) : Nat := 61
+
+theorem kernelErrorAbiBoundRead_eq :
+    kernelErrorAbiBoundRead () = SeLe4n.Model.KernelError.kernelErrorAbiBound := rfl
+
 end SeLe4n.Testing

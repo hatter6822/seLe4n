@@ -11,6 +11,7 @@ import SeLe4n.Testing.DispatchEntryCalls
 import SeLe4n
 import SeLe4n.Platform.FFI
 import SeLe4n.Testing.StateBuilder
+import SeLe4n.Testing.Helpers
 import SeLe4n.Kernel.Lifecycle.Suspend
 import SeLe4n.Kernel.InformationFlow.Policy
 import SeLe4n.Platform.Sim.Contract
@@ -198,7 +199,7 @@ the boundary is pinned both ways below (`.failedLookup` is at 60,
 so the last discriminant the ABI carries is 60 and no label from 61 up decodes;
 61 and 62 are the internal codes, never encoded). -/
 private def sd002_errorLabelCarriage : IO Unit := do
-  for disc in [0:SeLe4n.Model.KernelError.kernelErrorAbiBound] do
+  for disc in [0:(SeLe4n.Testing.kernelErrorAbiBoundRead ())] do
     match SeLe4n.Model.KernelError.ofDiscriminant? disc with
     | none =>
         expect s!"sd002a_discriminant_{disc}_resolves"
@@ -225,9 +226,9 @@ private def sd002_errorLabelCarriage : IO Unit := do
     ((SeLe4n.Model.KernelError.ofDiscriminant? 60) == some (.failedLookup false .invalidRoot))
     "discriminant 60 (failedLookup) must resolve"
   expect "sd002f_abi_boundary_61"
-    (SeLe4n.Model.KernelError.kernelErrorAbiBound == 61)
+    ((SeLe4n.Testing.kernelErrorAbiBoundRead ()) == 61)
     "the ABI carries the discriminants below 61"
-  for disc in [SeLe4n.Model.KernelError.kernelErrorAbiBound:
+  for disc in [(SeLe4n.Testing.kernelErrorAbiBoundRead ()):
       SeLe4n.Model.KernelError.kernelErrorEncodingBound + 1] do
     expect s!"sd002f_label_{disc}_rejected"
       ((Kernel.Architecture.ofErrorLabel? (Kernel.Architecture.errorLabelBase + disc)).isNone)
@@ -264,7 +265,7 @@ label `0`.  The retired SD-003 pinned `encodeOk`'s bit-63 masking, whose
 badge-aliasing hazard now lives as
 `Architecture.bit63Encoding_not_injective_on_badges`. -/
 private def sd003_errorLabelRoundtrip : IO Unit := do
-  for disc in [0:SeLe4n.Model.KernelError.kernelErrorAbiBound] do
+  for disc in [0:(SeLe4n.Testing.kernelErrorAbiBoundRead ())] do
     match SeLe4n.Model.KernelError.ofDiscriminant? disc with
     | none =>
         expect s!"sd003a_resolve_{disc}"

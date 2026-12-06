@@ -712,7 +712,10 @@ fn kernel_error_exhaustive_roundtrip() {
 fn internal_kernel_codes_have_no_variant() {
     use sele4n_abi::decode_response;
     for d in [61u32, 62] {
-        assert!(KernelError::from_u32(d).is_none(), "internal code {d} decoded");
+        assert!(
+            KernelError::from_u32(d).is_none(),
+            "internal code {d} decoded"
+        );
         let base = sele4n_types::ERROR_LABEL_BASE;
         let regs = [0, (base + d as u64) << 12, 0, 0, 0, 0, 0];
         assert_eq!(decode_response(regs), Err(KernelError::UnknownKernelError));

@@ -2196,16 +2196,39 @@ never runs there. -/
 /-- WS-SX SX53.3 part 2: **seL4's `CONFIG_MAX_NUM_WORK_UNITS_PER_PREEMPTION`**:
 the units a delete call runs before it stops and restarts (D91: whether or not
 an interrupt is pending). -/
-def deleteWorkUnitLimit : Nat := 100
+noncomputable def deleteWorkUnitLimit : Nat := 100
+
+theorem deleteWorkUnitLimit_eq : deleteWorkUnitLimit = 100 := rfl
 
 /-- WS-SX SX53.3 part 2: **the ledger entries the delete loop keeps free for
 its next unit**: a call stops before a unit when fewer remain below
 `deleteLedgerCapacity`. -/
-def deleteUnitLedgerMargin : Nat := 512
+noncomputable def deleteUnitLedgerMargin : Nat := 512
+
+theorem deleteUnitLedgerMargin_eq : deleteUnitLedgerMargin = 512 := rfl
 
 /-- WS-SX SX53.3 part 2: **the per-call ledger's capacity** the delete loop
 plans against (SX53.3 part 4 provisions it at boot). -/
-def deleteLedgerCapacity : Nat := 1024
+noncomputable def deleteLedgerCapacity : Nat := 1024
+
+theorem deleteLedgerCapacity_eq : deleteLedgerCapacity = 1024 := rfl
+
+/-- WS-SX SX53.3 part 2: **the compiled decision of `deleteWorkUnitLimit ≤
+units`**: against the literal (`deleteWorkUnitLimit_eq`), so compiled code holds
+no module-level constant for the limit; `deleteWorkUnitLimit` is the one owner.
+Its priority puts it ahead of `Nat.decLe` wherever the limit is compared. -/
+instance (priority := high) decLeDeleteWorkUnitLimit (units : Nat) :
+    Decidable (deleteWorkUnitLimit ≤ units) :=
+  decidable_of_iff (100 ≤ units) (by rw [deleteWorkUnitLimit_eq])
+
+/-- WS-SX SX53.3 part 2: **the compiled decision of the ledger check**
+`deleteLedgerCapacity < n + deleteUnitLedgerMargin`, against the literals
+(`deleteLedgerCapacity_eq`, `deleteUnitLedgerMargin_eq`), as
+`decLeDeleteWorkUnitLimit`. -/
+instance (priority := high) decLtDeleteLedgerCapacity (n : Nat) :
+    Decidable (deleteLedgerCapacity < n + deleteUnitLedgerMargin) :=
+  decidable_of_iff (1024 < n + 512)
+    (by rw [deleteLedgerCapacity_eq, deleteUnitLedgerMargin_eq])
 
 /-- WS-SX SX53.3 part 2: **whether the delete loop stops after a unit**: the
 call has run `deleteWorkUnitLimit` units, or the next could overrun the
