@@ -1641,6 +1641,21 @@ def auditReadWord (ctx : GenericLabelingContext)
         else .error (.invalidArgument auditReadChunkWord)
       else .error .illegalAuthority
 
+/-- WS-SX SX53.3 part 2: **a refused audit read is never an internal code**:
+each refusal is an index, chunk or authority refusal or a value too wide to
+export, whatever the ledger slot it reads holds.  The internal-code confinement
+check (`SeLe4n.Testing.InternalCodeConfinement`) stops at this read on the
+strength of this theorem: the read decodes a ledger slot's words into a
+refusal record (`RefusalSlot.reason`), and no refusal it answers is that
+record's reason. -/
+theorem auditReadWord_error_not_internal (ctx : GenericLabelingContext)
+    (monitorClearance : Option SecurityDomain) (reader : SecurityDomain) (st : SystemState)
+    (op : AuditReadOp) (e : KernelError)
+    (h : auditReadWord ctx monitorClearance reader st op = .error e) : e.isInternal = false := by
+  unfold auditReadWord at h
+  repeat' (first | split at h | dsimp only at h)
+  all_goals first | (cases h; rfl) | cases h
+
 /-- WS-SM SM9.D.14: **the causality verdict, characterised.**
 
 The word is `1` exactly when the later entry's recorded snapshot names the

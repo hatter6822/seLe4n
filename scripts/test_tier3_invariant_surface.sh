@@ -12066,6 +12066,23 @@ run_check "INVARIANT" rg -n '^theorem declassifyStoreOnCore_state_log_independen
 run_check "INVARIANT" rg -n '^theorem donation_perCore_consistent \(st st. : SystemState\)' SeLe4n/Kernel/IPC/CrossCore/EndpointReplyRecvInvariant.lean
 run_check "INVARIANT" rg -n '^theorem lockSet_endpointReply_size_le \(a : ThreadId\) \(b : ObjId\) \(c : ThreadId\)' SeLe4n/Kernel/Concurrency/Locks/Deadlock.lean
 run_check "INVARIANT" rg -n '^theorem toDiscriminant_lt \(e : KernelError\) : toDiscriminant e < kernelErrorEncodingBound' SeLe4n/Model/KernelErrorWords.lean
+# WS-SX SX53.3 part 2 (D94, D96): the ABI carries the discriminants below
+# `kernelErrorAbiBound`; the internal mark is read off that bound, the label
+# decoder refuses at and past it, Rust has no variant for either internal code,
+# and the suites' label loops stop at the ABI bound.
+run_check "INVARIANT" rg -n '^def kernelErrorAbiBound : Nat := 61$' SeLe4n/Model/KernelErrorWords.lean
+run_check "INVARIANT" rg -n -U '^@\[inline\] def isInternal \(e : KernelError\) : Bool :=\n  decide \(kernelErrorAbiBound ≤ e\.toDiscriminant\)$' SeLe4n/Model/KernelErrorWords.lean
+run_check "INVARIANT" rg -n -U '^theorem isInternal_iff \(e : KernelError\) :\n    e\.isInternal = true ↔ e = \.preempted ∨ e = \.deleteStuck :=' SeLe4n/Model/KernelErrorWords.lean
+run_check "INVARIANT" rg -n '^theorem kernelErrorAbiBound_tight :$' SeLe4n/Model/KernelErrorWords.lean
+run_check "INVARIANT" rg -n -U '^def ofErrorLabel\? \(label : Nat\) : Option KernelError :=\n  if errorLabelBase ≤ label then\n    if label - errorLabelBase < KernelError\.kernelErrorAbiBound then' SeLe4n/Kernel/Architecture/SyscallReturn.lean
+run_check "INVARIANT" rg -n -U '^@\[inline\] def abi \(e : KernelError\) : KernelError :=\n  if e\.isInternal then \.illegalState else e$' SeLe4n/Model/KernelErrorWords.lean
+run_negative_check "INVARIANT" rg -n '= 6[12],' rust/sele4n-types/src/error.rs
+run_check "INVARIANT" rg -n -U '^fn internal_kernel_codes_have_no_variant\(\) \{\n    use sele4n_abi::decode_response;\n    for d in \[61u32, 62\] \{' rust/sele4n-abi/tests/conformance.rs
+run_check "INVARIANT" rg -n '^  for disc in \[0:SeLe4n\.Model\.KernelError\.kernelErrorAbiBound\] do$' tests/SyscallDispatchSuite.lean
+run_check "INVARIANT" rg -n '^    \(List\.range SeLe4n\.Model\.KernelError\.kernelErrorAbiBound\)\.all fun d =>$' tests/SyscallReturnAbiSuite.lean
+run_negative_check "INVARIANT" rg -n '\[0:SeLe4n\.Model\.KernelError\.kernelErrorEncodingBound\]|List\.range SeLe4n\.Model\.KernelError\.kernelErrorEncodingBound' tests
+run_check "INVARIANT" rg -n '^private def runDeleteStuckOnBrokenTreeChecks : IO Unit := do$' tests/NegativeStateSuite.lean
+run_check "INVARIANT" rg -n '^  runDeleteStuckOnBrokenTreeChecks ' tests/NegativeStateSuite.lean
 # The payoff: read-set disjoint from write-set means the operation cannot
 # disturb the predicate.  It consumes BOTH families, which is what makes an
 # under-declared write-set a soundness problem rather than stale documentation.
@@ -13380,6 +13397,16 @@ run_negative_check "INVARIANT" rg -n 'min_inline_args' rust/sele4n-hal/src
 run_check "INVARIANT" rg -n 'TruncatedMessage = 58' rust/sele4n-types/src/error.rs
 run_check "INVARIANT" rg -n '^#assert_decoder_arities ' SeLe4n/Testing/DecoderArityCheck.lean
 run_check "INVARIANT" rg -n '^tier1_targets\+=\(SeLe4n\.Testing\.DecoderArityCheck\)$' scripts/test_tier1_build.sh
+# WS-SX SX53.3 (D95): the internal codes are confined by a check over the
+# environment, not a theorem.  The invocation names both internal codes, the
+# decoders, the loop's two exits and the predicate the arm list is pinned to;
+# the two audit reads are trusted only through these statements.
+run_check "INVARIANT" rg -n -U '^#assert_internal_codes_confined\n  entries \[SeLe4n\.Kernel\.syscallEntryChecked, SeLe4n\.Kernel\.syscallEntryCheckedR,\n    SeLe4n\.Kernel\.syscallEntryRoutedWith\]\n  internal \[SeLe4n\.Model\.KernelError\.preempted, SeLe4n\.Model\.KernelError\.deleteStuck\]\n  mark SeLe4n\.Model\.KernelError\.isInternal\n  decoders \[SeLe4n\.Model\.KernelError\.ofDiscriminant\?, SeLe4n\.Model\.KernelError\.ofPayloadWords,\n    SeLe4n\.Kernel\.Architecture\.ofErrorLabel\?\]' SeLe4n/Testing/InternalCodeConfinement.lean
+run_check "INVARIANT" rg -n -U '^  exits \[SeLe4n\.Kernel\.deleteRunPreempted, SeLe4n\.Kernel\.deleteRunStuck\]\n  loops \[SeLe4n\.Kernel\.deleteLoopK, SeLe4n\.Kernel\.zombieDeleteRunK\]$' SeLe4n/Testing/InternalCodeConfinement.lean
+run_check "INVARIANT" rg -n '^  preemptible SeLe4n\.Kernel\.invocationPreemptible$' SeLe4n/Testing/InternalCodeConfinement.lean
+run_check "INVARIANT" rg -n '^tier1_targets\+=\(SeLe4n\.Testing\.InternalCodeConfinement\)$' scripts/test_tier1_build.sh
+run_check "INVARIANT" rg -n -U '^theorem auditReadFastRefusal_not_internal [^\n]*\n[^\n]*\n    \(auditReadFastRefusal ctx reader st opcode index chunk\)\.isInternal = false :=' SeLe4n/Kernel/RefusalCarryingDeclassification.lean
+run_check "INVARIANT" rg -n -U '^    \(h : auditReadWord ctx monitorClearance reader st op = \.error e\) : e\.isInternal = false :=' SeLe4n/Kernel/InformationFlow/AuditRead.lean
 run_negative_check "INVARIANT" rg -n '^import SeLe4n\.Kernel\.Architecture\.DecoderArity$' SeLe4n/Kernel SeLe4n/Platform SeLe4n/Model SeLe4n.lean
 run_check "INVARIANT" rg -n 'pub fn endpoint_call\(dest: CPtr, msg: &IpcMessage\) -> KernelResult<\(Badge, SyscallResponse\)>' rust/sele4n-sys/src/ipc.rs
 # PR #866 round-3: the three wrappers the ABI documented but never had —

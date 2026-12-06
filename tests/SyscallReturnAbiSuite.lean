@@ -1013,27 +1013,31 @@ private def returnAbiTraceLines : List String :=
     match signalled with
     | .ok (_, st) => dispatchFromAbi SyscallId.notificationWait 0 0 st
     | e => e
-  -- `KernelError.kernelErrorEncodingBound` = one past the largest `KernelError`
-  -- discriminant (the newest being `.failedLookup` at 60); every
+  -- `KernelError.kernelErrorAbiBound` = one past the largest discriminant the
+  -- ABI carries (the newest being `.failedLookup` at 60); every
   -- value below it is a variant's or a retired one (`35`, WS-SX SX1.3; `37`, WS-ZA ZA5.4 part 14).  The boundary conjunct pins the count from above:
-  -- when the next variant lands, `ofDiscriminant? count` stops being `none`, the
+  -- when the next variant lands, the ABI bound moves past it, the
   -- fixture line diverges, and this range has to move with it rather than
   -- silently under-covering.  **WS-RR RR7.17**: the figure is interpolated into
   -- the trace line rather than written there as a literal — the literal said
   -- `57` for a whole cut after RR7.14 widened the range, so the line described
   -- a check it was not performing while the fixture agreed with the prose.
   let labelRoundtrips :=
-    (List.range SeLe4n.Model.KernelError.kernelErrorEncodingBound).all fun d =>
+    (List.range SeLe4n.Model.KernelError.kernelErrorAbiBound).all fun d =>
       match SeLe4n.Model.KernelError.ofDiscriminant? d with
       | some e => Kernel.Architecture.ofErrorLabel? (Kernel.Architecture.errorLabel e) == some e
       | none => SeLe4n.Model.KernelError.retiredDiscriminants.contains d
   let retired := SeLe4n.Model.KernelError.retiredDiscriminants
   let retiredUnassigned :=
     retired.all fun d => (SeLe4n.Model.KernelError.ofDiscriminant? d).isNone
+  -- From the ABI bound up, no label decodes: the internal codes (61, 62;
+  -- WS-SX SX53.3 part 2) are never encoded, and 63 is past the table.
   let labelBoundary :=
-    (SeLe4n.Model.KernelError.ofDiscriminant?
-      SeLe4n.Model.KernelError.kernelErrorEncodingBound).isNone
-  let errorCount := SeLe4n.Model.KernelError.kernelErrorEncodingBound
+    (List.range' SeLe4n.Model.KernelError.kernelErrorAbiBound
+      (SeLe4n.Model.KernelError.kernelErrorEncodingBound + 1 -
+        SeLe4n.Model.KernelError.kernelErrorAbiBound)).all fun d =>
+      (Kernel.Architecture.ofErrorLabel? (Kernel.Architecture.errorLabelBase + d)).isNone
+  let errorCount := SeLe4n.Model.KernelError.kernelErrorAbiBound
   [ s!"[ret-abi] abi-version: {Kernel.Architecture.syscallAbiVersion}"
   , outcomeLine "unit signal by Call (cap ptr 5)"
       (dispatchSignalWith .call signalMsgInfo forgedBadge.toUInt64 witnessState)

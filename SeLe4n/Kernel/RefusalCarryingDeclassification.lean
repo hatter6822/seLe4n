@@ -1838,6 +1838,39 @@ def auditReadFastRefusal (ctx : LabelingContext) (reader : SecurityDomain) (st :
       else .invalidArgument auditReadChunkWord
   | _ => .invalidSyscallArgument
 
+/-- WS-SX SX53.3 part 2: **a refused read is never an internal code**: every
+refusal a read answers is an index, chunk or opcode refusal or a value too wide
+to export, whatever the ledger slot it reads holds.  The internal-code
+confinement check (`SeLe4n.Testing.InternalCodeConfinement`) stops at this
+read on the strength of this theorem: the read decodes a ledger slot's words
+into a refusal record (`RefusalSlot.reason`), and no reply it gives is that
+record's reason. -/
+theorem auditReadFastRefusal_not_internal (ctx : LabelingContext) (reader : SecurityDomain)
+    (st : SystemState) (opcode index chunk : Nat) :
+    (auditReadFastRefusal ctx reader st opcode index chunk).isInternal = false := by
+  have hC : ∀ n, (auditChunkRefusal n).isInternal = false := by
+    intro n; unfold auditChunkRefusal; split <;> rfl
+  have hE : ∀ k : Nat → KernelError, (∀ j, (k j).isInternal = false) →
+      (auditEntryRefusal ctx reader st.declassificationAudit index k).isInternal = false := by
+    intro k hk; unfold auditEntryRefusal; split
+    · rfl
+    · exact hk _
+  have hS : ∀ k : DeclassificationRefusal → KernelError, (∀ x, (k x).isInternal = false) →
+      (refusalSlotRefusal st.declassificationRefusals index k).isInternal = false := by
+    intro k hk; unfold refusalSlotRefusal; split
+    · dsimp only; split
+      · split <;> exact hk _
+      · rfl
+    · rfl
+  unfold auditReadFastRefusal
+  dsimp only
+  split
+  all_goals first
+    | rfl
+    | (apply hE; intro j; first | rfl | apply hC | (split <;> rfl))
+    | (apply hS; intro x; first | rfl | apply hC | (split <;> first | rfl | apply hC))
+    | (split <;> rfl)
+
 /-- An opcode from 30 names no read, and is refused as the decode refuses it. -/
 theorem auditReadFastRefusal_of_ge {ctx : LabelingContext} {reader : SecurityDomain}
     {st : SystemState} {opcode : Nat} (h : 30 ≤ opcode) (index chunk : Nat) :

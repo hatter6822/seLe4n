@@ -195,9 +195,10 @@ rather than a hand-maintained variant list: the retired SD-002's list had
 54 entries against the type's 55 (`.auditLogCapacityExceeded` never
 joined it), which is the silent-under-listing this shape cannot repeat —
 the boundary is pinned both ways below (`.failedLookup` is at 60,
-so the last discriminant is 60 and 61 is the first rejected one). -/
+so the last discriminant the ABI carries is 60 and no label from 61 up decodes;
+61 and 62 are the internal codes, never encoded). -/
 private def sd002_errorLabelCarriage : IO Unit := do
-  for disc in [0:SeLe4n.Model.KernelError.kernelErrorEncodingBound] do
+  for disc in [0:SeLe4n.Model.KernelError.kernelErrorAbiBound] do
     match SeLe4n.Model.KernelError.ofDiscriminant? disc with
     | none =>
         expect s!"sd002a_discriminant_{disc}_resolves"
@@ -216,13 +217,31 @@ private def sd002_errorLabelCarriage : IO Unit := do
           (frame.x0 == 0 && frame.x2 == e.payloadWord 0 && frame.x3 == e.payloadWord 1 &&
            frame.x4 == e.payloadWord 2 && frame.x5 == e.payloadWord 3)
           "errorFrame carries the payload in x2..x5 and nothing in x0"
-  -- The boundary, both ways: 60 is the last discriminant, 61 is rejected.
-  expect "sd002e_last_discriminant_58"
+  -- The boundary, both ways: 60 is the last discriminant the ABI carries, and
+  -- no label at or past 61 decodes.  61 and 62 are the internal codes
+  -- (`preempted`, `deleteStuck`, WS-SX SX53.3 part 2), handed from an arm to
+  -- the seam and never encoded; 63 is past the table.
+  expect "sd002e_last_discriminant_60"
     ((SeLe4n.Model.KernelError.ofDiscriminant? 60) == some (.failedLookup false .invalidRoot))
     "discriminant 60 (failedLookup) must resolve"
-  expect "sd002f_boundary_59_rejected"
-    ((SeLe4n.Model.KernelError.ofDiscriminant? 61).isNone)
-    "discriminant 61 must not resolve (fail-closed)"
+  expect "sd002f_abi_boundary_61"
+    (SeLe4n.Model.KernelError.kernelErrorAbiBound == 61)
+    "the ABI carries the discriminants below 61"
+  for disc in [SeLe4n.Model.KernelError.kernelErrorAbiBound:
+      SeLe4n.Model.KernelError.kernelErrorEncodingBound + 1] do
+    expect s!"sd002f_label_{disc}_rejected"
+      ((Kernel.Architecture.ofErrorLabel? (Kernel.Architecture.errorLabelBase + disc)).isNone)
+      s!"the label of discriminant {disc} must decode as no error (fail-closed)"
+  expect "sd002f_internal_codes"
+    (SeLe4n.Model.KernelError.ofDiscriminant? 61 == some .preempted &&
+      SeLe4n.Model.KernelError.ofDiscriminant? 62 == some .deleteStuck &&
+      (SeLe4n.Model.KernelError.ofDiscriminant? 63).isNone)
+    "61 and 62 are the internal codes, and 63 is past the table"
+  for e in [SeLe4n.Model.KernelError.preempted, .deleteStuck] do
+    expect s!"sd002f_internal_{e.toDiscriminant}_frames_illegalState"
+      (e.isInternal && e.abi == .illegalState &&
+        Kernel.Architecture.errorFrame e.abi false == Kernel.Architecture.errorFrame .illegalState false)
+      "an internal code reaching a frame answers illegalState"
   -- ABI v3 (WS-RR RR4): the status range is the top of the label field, so
   -- a delivered message's label — the four `seL4_Fault_tag` values a fault
   -- handler receives, in particular — is never read as an error.
@@ -245,7 +264,7 @@ label `0`.  The retired SD-003 pinned `encodeOk`'s bit-63 masking, whose
 badge-aliasing hazard now lives as
 `Architecture.bit63Encoding_not_injective_on_badges`. -/
 private def sd003_errorLabelRoundtrip : IO Unit := do
-  for disc in [0:SeLe4n.Model.KernelError.kernelErrorEncodingBound] do
+  for disc in [0:SeLe4n.Model.KernelError.kernelErrorAbiBound] do
     match SeLe4n.Model.KernelError.ofDiscriminant? disc with
     | none =>
         expect s!"sd003a_resolve_{disc}"
