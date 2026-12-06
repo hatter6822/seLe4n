@@ -2108,6 +2108,10 @@ def concurrencyGuarantees : List Name := [
 
 /-- Architecture: register decode, exceptions, interrupts, VSpace and TLB. -/
 def architectureGuarantees : List Name := [
+  ``SeLe4n.Kernel.Architecture.pageTableMap_preserves_tableRefsRecorded,
+  ``SeLe4n.Kernel.Architecture.pageTableUnmap_preserves_tableRefsRecorded,
+  ``SeLe4n.Kernel.Architecture.tableRefsRecorded.unique,
+  ``SeLe4n.Kernel.Architecture.tableRefsRecorded_of_frame,
   ``SeLe4n.Kernel.Architecture.BarrierKind.leaves_sequenced_assoc,
   ``SeLe4n.Kernel.Architecture.BarrierKind.leaves_sequenced_none_left,
   ``SeLe4n.Kernel.Architecture.BarrierKind.leaves_sequenced_none_right,
@@ -3223,6 +3227,9 @@ def platformGuarantees : List Name := [
 
 /-- Model and machine: the object store, its tables and the machine state. -/
 def modelGuarantees : List Name := [
+  ``SeLe4n.Model.TableEntries.entryIs_writeEntry_ne,
+  ``SeLe4n.Model.TableEntries.fresh_entryIs,
+  ``SeLe4n.Model.TableEntries.writeEntry_entryIs_self,
   ``SeLe4n.ASID.ext,
   ``SeLe4n.ASID.ofNat_injective,
   ``SeLe4n.ASID.ofNat_toNat,
