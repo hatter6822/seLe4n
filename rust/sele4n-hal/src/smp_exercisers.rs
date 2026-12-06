@@ -2422,8 +2422,8 @@ const ASID_POOL_SLOT: u64 = 53;
 /// The root task's capability to the pool its boot takes and binds nothing in
 /// (`Exerciser.emptyAsidPoolSlot`, to `Exerciser.emptyBootAsidPool`): a retype
 /// window's slot no earlier scenario names, deleted
-/// ([`DELETE_EMPTY_ASID_POOL`]) with [`ASID_POOL_SLOT`]'s before the windows
-/// run.
+/// ([`DELETE_EMPTY_ASID_POOL`]) after the lifecycle scenario, before the
+/// windows run.
 #[cfg(feature = "hw_target")]
 const EMPTY_ASID_POOL_SLOT: u64 = 56;
 /// The root task's ASID-control capability (`Exerciser.asidControlSlot`, WS-SX
@@ -3735,7 +3735,8 @@ const WINDOW_CNODE_CAP: u64 = cap_address(WINDOW_CNODE_SLOT);
 /// **A retype window into a node of the root**: [`retype_window`] with seL4's
 /// `node_index` and `node_depth` set, so the destination is the CNode whose
 /// capability the root resolves at `index` to `depth` bits, and the objects'
-/// capabilities go to its slots from `offset`.
+/// capabilities go to its slots; `window` is `[offset, count]`, the first slot and
+/// the number of objects.
 #[cfg(feature = "hw_target")]
 const fn retype_window_in_node(
     name: &'static str,
@@ -3743,14 +3744,13 @@ const fn retype_window_in_node(
     kind: u64,
     root: u64,
     node: [u64; 2],
-    offset: u64,
-    count: u64,
+    window: [u64; 2],
     buffer: u64,
 ) -> RoundTrip {
     RoundTrip {
         msg_len: ONE_EXTRA_CAP | 6,
         caps_or_badges: Some((buffer, [root, 0, 0], None)),
-        overflow: Some((buffer, [offset, count, 0])),
+        overflow: Some((buffer, [window[0], window[1], 0])),
         ..invocation(
             name,
             UNTYPED_RETYPE,
@@ -3785,8 +3785,7 @@ const fn window_full_scenario() -> [RoundTrip; RETYPE_FAN_OUT_LIMIT as usize + 3
             ENDPOINT_TYPE,
             CNODE_CAP,
             [WINDOW_CNODE_CAP, ROOT_DEPTH],
-            0,
-            RETYPE_FAN_OUT_LIMIT,
+            [0, RETYPE_FAN_OUT_LIMIT],
             ROOT_IPC_BUFFER,
         )
     }; RETYPE_FAN_OUT_LIMIT as usize + 3];
@@ -19015,9 +19014,8 @@ fn stale_root_after_pool_delete() -> bool {
     }
     true
 }
-/// **The empty pool's capability delete**, measured, beside
-/// [`DELETE_ASID_POOL`] and for the same reason: the windows carve into its
-/// slot.
+/// **The empty pool's capability delete**, measured, after the lifecycle
+/// scenario: the windows carve into its slot.
 #[cfg(feature = "hw_target")]
 const DELETE_EMPTY_ASID_POOL: RoundTrip = RoundTrip {
     returns: Some((0, [None; 4])),
@@ -19028,9 +19026,9 @@ const DELETE_EMPTY_ASID_POOL: RoundTrip = RoundTrip {
         [EMPTY_ASID_POOL_SLOT, 0, 0, 0],
     )
 };
-/// **The ASID-control capability's delete**, measured, beside
-/// [`DELETE_ASID_POOL`] and for the same reason: the windows carve into its
-/// slot.  An ASID-control capability retires nothing.
+/// **The ASID-control capability's delete**, measured, after the empty
+/// pool's: the windows carve into its slot.  An ASID-control capability
+/// retires nothing.
 #[cfg(feature = "hw_target")]
 const DELETE_ASID_CONTROL: RoundTrip = RoundTrip {
     returns: Some((0, [None; 4])),
