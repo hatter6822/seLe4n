@@ -952,12 +952,12 @@ refusal is read where it is, never rebuilt. -/
               (dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap) st)
     | _ => .error (.invalidCapability 0, st)
   -- WS-ZA ZA6.32: the clear reads the line's node, then empties its slot by
-  -- the zombie delete every slot delete is (`zombieDeleteAt`).
+  -- the zombie delete every slot delete is (`zombieDeleteRun`).
   | .irqHandlerClear =>
     match cap.target with
     | .irqHandler line =>
         RefusalCarrying.ofChecked (cnodeInvoked (irqNodeAddr line).cnode st)
-          (fun st => zombieDeleteAt executingCore (irqNodeAddr line).cnode (irqNodeAddr line).slot st)
+          (fun st => zombieDeleteRun executingCore (irqNodeAddr line).cnode (irqNodeAddr line).slot st)
           (dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap) st
     | _ => .error (.invalidCapability 0, st)
   | .tcbBindNotification =>
@@ -1033,7 +1033,7 @@ refusal is read where it is, never rebuilt. -/
       | .ok args =>
         let addr : CSpaceAddr := { cnode := cnodeId, slot := args.targetSlot }
         RefusalCarrying.ofChecked (cnodeInvoked addr.cnode st)
-          (fun st => zombieDeleteAt executingCore cnodeId args.targetSlot st)
+          (fun st => zombieDeleteRun executingCore cnodeId args.targetSlot st)
           (dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap) st
     | _ => .error (.invalidCapability 0, st)
   | .cspaceRevoke =>

@@ -908,20 +908,31 @@ theorem revokeFirstChildLoop_childless (ec : Concurrency.CoreId) (cnode : SeLe4n
       · exact revokeFirstChildLoop_childless ec cnode slot n _ hInv2 (by omega)
       · exact ((revokeFirstChildLoop_chain ec cnode slot n _).avoids hAv).childless
 
-/-- **The revocation is complete**: on a state the capability invariants hold
-in, a successful revocation leaves its source with no children, as seL4's
-`cteRevoke` does (`revokeFirstChildLoop_childless`).  The loop's fuel, one more
-than the tree's edge bound, exceeds its edges (`CapDerivationTree.edges_length_le`). -/
+/-- WS-SX SX53.3 part 2: **a revocation the loop does not stop is complete**: on
+a state the capability invariants hold in, a successful revocation whose loop
+ends at its goal rather than at a preemption point (`deleteLoopStops`) leaves
+its source with no children, as seL4's `cteRevoke` does.  The loop's goal is the
+source reading no first child (`deleteLoop_revoke_goal`), and the invariants the
+revocation keeps make that link the head of the source's children
+(`cdtLinksAgree`). -/
 theorem cspaceRevokeCdtFinalising_ok_childless (ec : Concurrency.CoreId) (addr : CSpaceAddr)
     (st st' : SystemState) (hInv : capabilityInvariantBundle st)
+    (hRun : deleteLoopStops ec addr.cnode addr.slot true addr.cnode addr.slot 0 3 0 0
+      addr.cnode addr.slot 0 st = false)
     (h : cspaceRevokeCdtFinalising ec addr st = .ok ((), st')) :
     st'.cdt.childrenOf addr = [] := by
+  have hB := cspaceRevokeCdtFinalising_preserves_capabilityInvariantBundle ec addr st st' hInv h
   unfold cspaceRevokeCdtFinalising at h
   split at h
   · simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at h
     subst h
-    exact revokeFirstChildLoop_childless ec addr.cnode addr.slot _ st hInv
-      (Nat.lt_succ_of_le (CapDerivationTree.edges_length_le _))
+    have h0 := deleteLoop_revoke_goal ec addr.cnode addr.slot true addr.cnode addr.slot 0 3 0 0
+      addr.cnode addr.slot 0 st hRun rfl
+    have hHead := hB.linksAgree.firstChild ⟨addr.cnode, addr.slot⟩
+    rw [slotLinkAt_eq_decodeLink] at hHead
+    unfold cspaceRevokePerformAt at hHead
+    rw [h0] at hHead
+    exact List.head?_eq_none_iff.1 (by simpa [decodeLink] using hHead.symm)
   · split at h <;> cases h
 
 end SeLe4n.Kernel

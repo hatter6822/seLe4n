@@ -1364,16 +1364,16 @@ theorem copyThreadSpacesZombie_preserves_ipcInvariantFull (ec : Concurrency.Core
     (hW : lentContextHeadsLenderFrame st) (hL : schedContextLinkInvariant st)
     (hStep : copyThreadSpacesZombie ec st vtid cnSrc vrSrc cnData fhSrc = .ok st') :
     ipcInvariantFull st' := by
-  have hChain : ∀ n s, ZombieRun ec n st s → finalisingDeleteBundle s := fun _ _ hR =>
-    hR.chain.closed finalisingDeleteBundle
+  have hChain : ∀ s, FinalisingDeleteChain ec st s → finalisingDeleteBundle s := fun _ hR =>
+    hR.closed finalisingDeleteBundle
       (fun c s s' hQ hD => cspaceDeleteSlotFinalising_preserves_finalisingDeleteBundle ec c s s' hQ hD)
       (fun d s hQ => finaliseFinalObject_preserves_finalisingDeleteBundle d s hQ)
       ⟨⟨hInv, hObjInv, hW⟩, hL⟩
-  rcases copyThreadSpacesZombie_cases hStep with h1 | ⟨n, s, hR, rfl | h2⟩
+  rcases copyThreadSpacesZombie_cases hStep with h1 | ⟨s, hR, rfl | h2⟩
   · exact copyThreadSpaces_preserves_ipcInvariantFull ec st st' vtid cnSrc vrSrc cnData fhSrc hObjInv hInv
       hL.budgets h1
-  · exact (hChain n _ hR).1.1
-  · obtain ⟨⟨hI, hO, -⟩, hL'⟩ := hChain n s hR
+  · exact (hChain _ hR).1.1
+  · obtain ⟨⟨hI, hO, -⟩, hL'⟩ := hChain s hR
     exact copyThreadSpaces_preserves_ipcInvariantFull ec s st' vtid cnSrc vrSrc cnData fhSrc hO hI
       hL'.budgets h2
 

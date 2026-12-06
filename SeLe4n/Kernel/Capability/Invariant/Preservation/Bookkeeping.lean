@@ -561,13 +561,13 @@ theorem copyThreadSpacesZombie_preserves_bookkeepingAgrees (ec : Concurrency.Cor
     {fhSrc : CSpaceAddr} (hInv : st.objects.invExt) (hB : st.bookkeepingAgrees)
     (hStep : copyThreadSpacesZombie ec st vtid cnSrc vrSrc cnData fhSrc = .ok st') :
     st'.bookkeepingAgrees := by
-  rcases copyThreadSpacesZombie_cases hStep with h1 | ⟨n, s, hR, rfl | h2⟩
+  rcases copyThreadSpacesZombie_cases hStep with h1 | ⟨s, hR, rfl | h2⟩
   · exact (copyThreadSpaces_preserves_bookkeepingAgrees ec hInv hB h1).2
-  · exact (hR.chain.closed (fun s => s.objects.invExt ∧ s.bookkeepingAgrees)
+  · exact (hR.closed (fun s => s.objects.invExt ∧ s.bookkeepingAgrees)
       (fun _ _ _ hQ hD => cspaceDeleteSlotFinalising_preserves_bookkeepingAgrees ec hQ.1 hQ.2 hD)
       (fun t s hQ => finaliseFinalObject_preserves_bookkeepingAgrees t s hQ.1 hQ.2)
       ⟨hInv, hB⟩).2
-  · have hC := hR.chain.closed (fun s => s.objects.invExt ∧ s.bookkeepingAgrees)
+  · have hC := hR.closed (fun s => s.objects.invExt ∧ s.bookkeepingAgrees)
       (fun _ _ _ hQ hD => cspaceDeleteSlotFinalising_preserves_bookkeepingAgrees ec hQ.1 hQ.2 hD)
       (fun t s hQ => finaliseFinalObject_preserves_bookkeepingAgrees t s hQ.1 hQ.2) ⟨hInv, hB⟩
     exact (copyThreadSpaces_preserves_bookkeepingAgrees ec hC.1 hC.2 h2).2

@@ -420,17 +420,17 @@ theorem copyThreadSpacesZombie_preserves_ipcReachable (ec : CoreId) {st st' : Sy
     {vtid : SeLe4n.ValidThreadId} {cnSrc vrSrc : CSpaceAddr} {cnData : UInt64} {fhSrc : CSpaceAddr} (h : reachableDeleteBundle st)
     (hStep : copyThreadSpacesZombie ec st vtid cnSrc vrSrc cnData fhSrc = .ok st') :
     ipcReachable st' ∧ schedContextLinkInvariant st' := by
-  have hChain : ∀ n s, ZombieRun ec n st s → reachableDeleteBundle s := fun _ _ hR =>
-    hR.chain.closed reachableDeleteBundle
+  have hChain : ∀ s, FinalisingDeleteChain ec st s → reachableDeleteBundle s := fun _ hR =>
+    hR.closed reachableDeleteBundle
       (fun c s s' hQ hD => cspaceDeleteSlotFinalising_preserves_reachableDeleteBundle ec c s s' hQ hD)
       (fun d s hQ => finaliseFinalObject_preserves_reachableDeleteBundle d s hQ) h
   have step : ∀ s, reachableDeleteBundle s → copyThreadSpaces ec s vtid cnSrc vrSrc cnData fhSrc = .ok st' →
       ipcReachable st' ∧ schedContextLinkInvariant st' := fun s hs hC =>
     ⟨copyThreadSpaces_preserves_ipcReachable ec hs.1 hC,
       copyThreadSpaces_preserves_schedContextLinkInvariant ec hs.1.objects_invExt hs.2.2 hC⟩
-  rcases copyThreadSpacesZombie_cases hStep with h1 | ⟨n, s, hR, rfl | h2⟩
+  rcases copyThreadSpacesZombie_cases hStep with h1 | ⟨s, hR, rfl | h2⟩
   · exact step st h h1
-  · exact ⟨(hChain n _ hR).1, (hChain n _ hR).2.2⟩
-  · exact step s (hChain n s hR) h2
+  · exact ⟨(hChain _ hR).1, (hChain _ hR).2.2⟩
+  · exact step s (hChain s hR) h2
 
 end SeLe4n.Kernel

@@ -136,7 +136,7 @@ capability carrying the send right (seL4's `isNotificationCap` and
 /-- **When the bind is written in place**: the capability is not null, its slot
 is not in the line's node, the node's slot is addressable, and the node slot's
 delete is the plain one (`cspaceDeleteAdmitted`: an empty slot, or a capability
-that finalises and retires nothing, the first case of `zombieDeleteAt`).  Then
+that finalises and retires nothing, the first case of `zombieDeleteRun`).  Then
 the delete is the slot emptied, after which the copy's checks hold
 (`irqHandlerSetNotification_inPlace_copy`), so the bind is its writes. -/
 @[inline] def irqHandlerSetNotificationInPlace (st : SystemState) (line : Nat)
@@ -196,13 +196,13 @@ capability that finalises nothing), then the copy of `src` into it
   cspaceCopyPerform src (irqNodeAddr line) .full (cspaceDeletePerform (irqNodeAddr line) st)
 
 /-- **The bind's writes over the node slot's notification capability**: the
-node slot emptied by the zombie delete every slot delete is (`zombieDeleteAt`,
+node slot emptied by the zombie delete every slot delete is (`zombieDeleteRun`,
 here one finalising delete), then the copy of `src` into it
 (`cspaceCopyPerform`). -/
 @[inline] def irqHandlerSetNotificationOverFinalPerform (executingCore : Concurrency.CoreId)
     (line : Nat) (src : CSpaceAddr) (st : SystemState) : SystemState :=
   cspaceCopyPerform src (irqNodeAddr line) .full
-    (zombieDeleteAt executingCore (irqNodeAddr line).cnode (irqNodeAddr line).slot st)
+    (zombieDeleteRun executingCore (irqNodeAddr line).cnode (irqNodeAddr line).slot st)
 
 /-- **The bind's writes**, whichever delete the node slot takes: the plain one
 (`irqHandlerSetNotificationPerform`) or the finalising one over a notification
@@ -273,7 +273,7 @@ theorem irqHandlerSetNotification_of_admitted {ec : Concurrency.CoreId} {line : 
       ↓reduceIte]
 
 /-- **The in-place bind's delete is the node slot's delete**: on a plain delete
-the zombie delete empties the slot (`zombieDeleteAt`'s first case). -/
+the zombie delete empties the slot (`zombieDeleteRun`'s first case). -/
 theorem irqHandlerSetNotification_inPlace_delete {ec : Concurrency.CoreId} {line : Nat}
     {srcCnode : SeLe4n.ObjId} {cap : Capability} {st : SystemState}
     (hC : cnodeInvoked (irqNodeId line) st = true)
@@ -284,7 +284,7 @@ theorem irqHandlerSetNotification_inPlace_delete {ec : Concurrency.CoreId} {line
   simp only [Bool.and_eq_true] at hP
   obtain ⟨⟨_, hD⟩, _⟩ := hP
   rw [cspaceDeleteSlotZombie_of_admitted (cspaceDeleteFinalisingAdmitted_of_cnodeInvoked hC)]
-  unfold zombieDeleteAt
+  unfold zombieDeleteRun
   rw [if_pos hD]
   rfl
 
@@ -479,10 +479,10 @@ theorem irqNodeHoldsNotificationCap_parts {st : SystemState} {line : Nat}
 finalising delete**: a notification holds no capability, so the loop runs no
 pass (`zombieSlotClass` is `0`), and the capability names no page or table, so
 the delete's teardown has nothing to take out. -/
-theorem zombieDeleteAt_of_notificationCap (ec : Concurrency.CoreId) {st : SystemState}
+theorem zombieDeleteRun_of_notificationCap (ec : Concurrency.CoreId) {st : SystemState}
     {line : Nat} (hC : cnodeInvoked (irqNodeId line) st = true)
     (h : irqNodeHoldsNotificationCap st line = true) :
-    zombieDeleteAt ec (irqNodeAddr line).cnode (irqNodeAddr line).slot st =
+    zombieDeleteRun ec (irqNodeAddr line).cnode (irqNodeAddr line).slot st =
       if cspaceDeleteAdmitted (irqNodeAddr line) st then cspaceDeletePerform (irqNodeAddr line) st
       else retireFinalisedObject ec (slotRetireTarget st (irqNodeId line) irqNodeSlot)
         (recorderFor st (slotRetireTarget st (irqNodeId line) irqNodeSlot) (irqNodeId line)
@@ -491,7 +491,7 @@ theorem zombieDeleteAt_of_notificationCap (ec : Concurrency.CoreId) {st : System
   obtain ⟨c, n, ntf, hc, ht, hN⟩ := irqNodeHoldsNotificationCap_parts h
   have hON : st.objects[n]? = some (.notification ntf) :=
     (SystemState.getNotification?_eq_some_iff st n ntf).mp hN
-  unfold zombieDeleteAt
+  unfold zombieDeleteRun
   split
   · rfl
   · next hD =>
@@ -505,12 +505,9 @@ theorem zombieDeleteAt_of_notificationCap (ec : Concurrency.CoreId) {st : System
           SystemState.getObject?, hON]
         rfl
       · simp
-    have hP : zombiePasses ec (irqNodeId line) irqNodeSlot (zombieFuel st) st = st := by
-      show zombiePasses ec (irqNodeId line) irqNodeSlot (st.objects.size + 1) st = st
-      unfold zombiePasses
-      simp only [hCls, ↓reduceIte]
     rw [show (irqNodeAddr line).cnode = irqNodeId line from rfl,
-      show (irqNodeAddr line).slot = irqNodeSlot from rfl, hP]
+      show (irqNodeAddr line).slot = irqNodeSlot from rfl,
+      deleteLoop_pass_class_zero (by decide) hCls, deleteLoop_final_delete (by decide)]
     unfold zombieDeleteSlot
     rw [if_pos (cspaceDeleteFinalisingAdmitted_of_cnodeInvoked
       (addr := ⟨irqNodeId line, irqNodeSlot⟩) hC)]
@@ -540,7 +537,7 @@ theorem irqHandlerSetNotification_overFinal_copy (ec : Concurrency.CoreId) {line
     (hC : cnodeInvoked (irqNodeId line) st = true)
     (hO : irqHandlerSetNotificationOverFinal st line src.cnode cap = true) :
     cspaceCopy src (irqNodeAddr line) .full
-        (zombieDeleteAt ec (irqNodeAddr line).cnode (irqNodeAddr line).slot st) =
+        (zombieDeleteRun ec (irqNodeAddr line).cnode (irqNodeAddr line).slot st) =
       .ok ((), irqHandlerSetNotificationOverFinalPerform ec line src st) := by
   unfold irqHandlerSetNotificationOverFinal at hO
   simp only [Bool.and_eq_true, bne_iff_ne, ne_eq] at hO
@@ -548,7 +545,7 @@ theorem irqHandlerSetNotification_overFinal_copy (ec : Concurrency.CoreId) {line
   obtain ⟨hL0, hU0, hD0, hI0⟩ := irqHandlerSetNotification_deleteCopyAdmitted hInv hL hA hS hSA
   unfold irqHandlerSetNotificationOverFinalPerform
   apply cspaceCopy_of_admitted
-  rw [zombieDeleteAt_of_notificationCap ec hC hN]
+  rw [zombieDeleteRun_of_notificationCap ec hC hN]
   split
   · exact cspaceCopyAdmitted_of_parts hL0 hNN hU0 hD0
   · obtain ⟨c, n, ntf, hc, ht, hNt⟩ := irqNodeHoldsNotificationCap_parts hN

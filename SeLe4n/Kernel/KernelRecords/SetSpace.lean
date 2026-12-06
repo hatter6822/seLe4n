@@ -95,14 +95,14 @@ after them. -/
 theorem copyThreadSpacesZombie_kernelRecordsSound (ec : Concurrency.CoreId) {st st' : SystemState}
     {vtid : SeLe4n.ValidThreadId} {cnSrc vrSrc : CSpaceAddr} {cnData : UInt64} {fhSrc : CSpaceAddr} (h : deleteRecordsCarried st)
     (hStep : copyThreadSpacesZombie ec st vtid cnSrc vrSrc cnData fhSrc = .ok st') : st'.kernelRecordsSound := by
-  have hChain : ∀ n s, ZombieRun ec n st s → deleteRecordsCarried s := fun _ _ hR =>
-    hR.chain.closed deleteRecordsCarried
+  have hChain : ∀ s, FinalisingDeleteChain ec st s → deleteRecordsCarried s := fun _ hR =>
+    hR.closed deleteRecordsCarried
       (fun _ _ _ hQ hD => cspaceDeleteSlotFinalising_deleteRecordsCarried hQ hD)
       (fun d _ hQ => finaliseFinalObject_deleteRecordsCarried d hQ) h
-  rcases copyThreadSpacesZombie_cases hStep with h1 | ⟨n, s, hR, rfl | h2⟩
+  rcases copyThreadSpacesZombie_cases hStep with h1 | ⟨s, hR, rfl | h2⟩
   · exact copyThreadSpaces_kernelRecordsSound ec h.1 h.2.1 h1
-  · exact (hChain n _ hR).1
-  · exact copyThreadSpaces_kernelRecordsSound ec (hChain n s hR).1 (hChain n s hR).2.1 h2
+  · exact (hChain _ hR).1
+  · exact copyThreadSpaces_kernelRecordsSound ec (hChain s hR).1 (hChain s hR).2.1 h2
 
 /-- WS-SX SX6.6: **a buffer change carries the records**: the buffer slot's set
 does (`threadSlotSet_kernelRecordsSound`), and the address write is a thread
