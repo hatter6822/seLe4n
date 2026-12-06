@@ -2119,6 +2119,8 @@ def architectureGuarantees : List Name := [
   ``SeLe4n.Kernel.Architecture.vspaceUnmapPage_preserves_mappingsCovered,
   ``SeLe4n.Kernel.vspaceMapFromFrameCap_preserves_mappingsCovered,
   ``SeLe4n.Kernel.tagFrameMapping_preserves_mappingsCovered,
+  ``SeLe4n.Kernel.finaliseDestroyedCapabilities_preserves_mappingsCovered,
+  ``SeLe4n.Kernel.finaliseDestroyedCapabilities_preserves_tableRefsRecorded,
   ``SeLe4n.Kernel.Architecture.BarrierKind.leaves_sequenced_assoc,
   ``SeLe4n.Kernel.Architecture.BarrierKind.leaves_sequenced_none_left,
   ``SeLe4n.Kernel.Architecture.BarrierKind.leaves_sequenced_none_right,

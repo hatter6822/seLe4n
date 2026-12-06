@@ -527,6 +527,67 @@ theorem pageTableInUse_mapping (root : VSpaceRoot) (inst : PageTableInstall)
   · rw [hA, Bool.false_or] at hacc; exact ⟨k, w, hk, hacc⟩
   · exact hP hA
 
+/-- **No translation beneath an orphan survives the teardown**: a translation
+beneath it in a root its ASID binds was listed with the orphan's pages
+(`orphanedTableMappings`) and unmapped, and one in a root its ASID does not bind
+was erased by the detach (`detachedRoot`). -/
+theorem teardown_mapping_not_beneath (ec : Concurrency.CoreId) (st : SystemState)
+    (hW : teardownWellFormed st) (orphans : List (SeLe4n.ObjId × PageTableInstall))
+    (pages : List MappedPage) {o : SeLe4n.ObjId × PageTableInstall} (ho : o ∈ orphans)
+    {Rf : VSpaceRoot}
+    (hObjF : (unmapLivePagesState ec (pages ++ orphanedTableMappings st orphans)
+      (detachPageTablesState orphans st)).objects[o.2.root]? = some (.vspaceRoot Rf))
+    {v : SeLe4n.VAddr} {e : SeLe4n.PAddr × PagePermissions} (hGet : Rf.mappings.get? v = some e) :
+    (PageTableSlot.indexOf o.2.level v == o.2.index) = false := by
+  obtain ⟨hW1, hS1, hD1⟩ := detachPageTablesState_wellFormed orphans st hW
+  obtain ⟨hWF, hSF, hCF⟩ := unmapLivePagesState_clears ec
+    (pages ++ orphanedTableMappings st orphans) _ hW1
+  obtain ⟨R1, h1, -, hMF, -, -, -⟩ := hSF _ Rf hObjF
+  have hDead1 := (hD1 o ho R1 h1).2
+  cases hIdx : (PageTableSlot.indexOf o.2.level v == o.2.index)
+  · rfl
+  · exfalso
+    obtain ⟨R0, h0, hA0, hM0, -, -, -⟩ := (hS1.trans hSF) _ Rf hObjF
+    have hGet0 : R0.mappings.get? v = some e := hM0 v e hGet
+    have hK0 : R0.mappings.invExt := (hW.2.2.2.2.2.2.2.2 _ R0 h0).1.1
+    -- the pools are the pre-state's through the detach and the unmap
+    have hPoolsF : (unmapLivePagesState ec (pages ++ orphanedTableMappings st orphans)
+        (detachPageTablesState orphans st)).asidLookup = st.asidLookup :=
+      unmapDetach_asidLookup ec _ _ st hW.1
+    cases hRL0 : Architecture.rootAsidLive st o.2.root R0 with
+    | false =>
+      -- a root its ASID does not bind lost every translation beneath
+      have hS1' : Architecture.rootAsidLive st o.2.root R1 = false := by
+        unfold Architecture.rootAsidLive at hRL0 ⊢
+        obtain ⟨R0', h0', hA0', -, -, -, -⟩ := hS1 _ R1 h1
+        rw [h0] at h0'; cases h0'
+        rw [hA0']; exact hRL0
+      have hGet1 := hMF v e hGet
+      rw [hDead1 hS1' v hIdx] at hGet1
+      cases hGet1
+    | true =>
+    have hB0 : st.asidLookup R0.asid = some o.2.root :=
+      Architecture.asidLookup_of_rootAsidLive hRL0
+    have hMem : ({ asid := R0.asid, vaddr := v, paddr := e.1 } : MappedPage) ∈
+        pages ++ orphanedTableMappings st orphans := by
+      refine List.mem_append_right _ ?_
+      unfold orphanedTableMappings
+      refine List.mem_flatMap.mpr ⟨o, ho, ?_⟩
+      rw [(SystemState.getVSpaceRoot?_eq_some_iff st _ R0).mpr h0]
+      dsimp only
+      rw [if_pos hRL0]
+      exact mem_pageTableMappingsBeneath R0 o.2 hK0 v e hGet0 hIdx
+    have hDead := hCF _ hMem
+    have hLive : mappedPageLive (unmapLivePagesState ec (pages ++ orphanedTableMappings st orphans)
+        (detachPageTablesState orphans st))
+        { asid := R0.asid, vaddr := v, paddr := e.1 } = true := by
+      unfold mappedPageLive
+      rw [← hA0, resolveAsidRoot_of_root hWF hObjF
+        (by rw [hPoolsF, hA0]; exact hB0)]
+      have hL : Rf.lookup v = some e := hGet
+      simp [hL]
+    rw [hDead] at hLive; cases hLive
+
 /-- **The teardown takes every orphaned table out**: after the detach and the
 unmap pass over the destroyed capabilities' pages and every page beneath an
 orphan, no orphan's slot is in its root and nothing translates through it — the
@@ -567,46 +628,8 @@ theorem pageTablesDetached_of_teardown (ec : Concurrency.CoreId) (st : SystemSta
         · rfl
         · exfalso
           obtain ⟨v, e, hGet, hIdx⟩ := pageTableInUse_mapping Rf o.2 hExtF hf
-          obtain ⟨R0, h0, hA0, hM0, -, -, -⟩ := (hS1.trans hSF) _ Rf hObjF
-          have hGet0 : R0.mappings.get? v = some e := hM0 v e hGet
-          have hK0 : R0.mappings.invExt := (hW.2.2.2.2.2.2.2.2 _ R0 h0).1.1
-          -- the pools are the pre-state's through the detach and the unmap
-          have hPoolsF : (unmapLivePagesState ec (pages ++ orphanedTableMappings st orphans)
-              (detachPageTablesState orphans st)).asidLookup = st.asidLookup :=
-            unmapDetach_asidLookup ec _ _ st hW.1
-          cases hRL0 : Architecture.rootAsidLive st o.2.root R0 with
-          | false =>
-            -- a root its ASID does not bind lost every translation beneath
-            have hS1' : Architecture.rootAsidLive st o.2.root R1 = false := by
-              unfold Architecture.rootAsidLive at hRL0 ⊢
-              obtain ⟨R0', h0', hA0', -, -, -, -⟩ := hS1 _ R1 h1
-              rw [h0] at h0'; cases h0'
-              rw [hA0']; exact hRL0
-            have hGet1 := hMF v e hGet
-            rw [hDead1 hS1' v hIdx] at hGet1
-            cases hGet1
-          | true =>
-          have hB0 : st.asidLookup R0.asid = some o.2.root :=
-            Architecture.asidLookup_of_rootAsidLive hRL0
-          have hMem : ({ asid := R0.asid, vaddr := v, paddr := e.1 } : MappedPage) ∈
-              pages ++ orphanedTableMappings st orphans := by
-            refine List.mem_append_right _ ?_
-            unfold orphanedTableMappings
-            refine List.mem_flatMap.mpr ⟨o, ho, ?_⟩
-            rw [(SystemState.getVSpaceRoot?_eq_some_iff st _ R0).mpr h0]
-            dsimp only
-            rw [if_pos hRL0]
-            exact mem_pageTableMappingsBeneath R0 o.2 hK0 v e hGet0 hIdx
-          have hDead := hCF _ hMem
-          have hLive : mappedPageLive (unmapLivePagesState ec (pages ++ orphanedTableMappings st orphans)
-              (detachPageTablesState orphans st))
-              { asid := R0.asid, vaddr := v, paddr := e.1 } = true := by
-            unfold mappedPageLive
-            rw [← hA0, resolveAsidRoot_of_root hWF hObjF
-              (by rw [hPoolsF, hA0]; exact hB0)]
-            have hL : Rf.lookup v = some e := hGet
-            simp [hL]
-          rw [hDead] at hLive; cases hLive
+          rw [teardown_mapping_not_beneath ec st hW orphans pages ho hObjF hGet] at hIdx
+          cases hIdx
       · rw [List.any_eq_false]
         intro s hs
         simp [(hKeep s (hT1 s hs)).2]
