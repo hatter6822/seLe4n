@@ -21052,12 +21052,15 @@ fn memory_left_refusal(trip: &RoundTrip, ceiling: Option<u64>) -> Option<u64> {
 /// check's, and the state is as it was.
 #[cfg(feature = "hw_target")]
 fn heap_refused_retype(which: &str) -> bool {
-    let region_refused = retype(
-        "untyped-retype-memory-left-probe",
-        UNTYPED_CAP,
-        [UNTYPED_REGION_EXHAUSTED_TYPE, CNODE_CAP, FRAME_SLOT],
-        ROOT_IPC_BUFFER,
-    );
+    let region_refused = RoundTrip {
+        returns: refused(UNTYPED_REGION_EXHAUSTED),
+        ..retype(
+            "untyped-retype-memory-left-probe",
+            UNTYPED_CAP,
+            [UNTYPED_REGION_EXHAUSTED_TYPE, CNODE_CAP, FRAME_SLOT],
+            ROOT_IPC_BUFFER,
+        )
+    };
     let Some(left) = memory_left_refusal(&region_refused, None) else {
         crate::kprintln!(
             "[smp-test] FAIL: heap-allocations-per-syscall: untyped-retype-heap-refused: \
