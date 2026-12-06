@@ -109,7 +109,7 @@ theorem vspaceRemapRefusal_ok {st : SystemState}
         args.perms st.machine.memoryMap = .ok p) ∧
       args.vaddr.isCanonical = true ∧
       frame.base.toNat < 2 ^ st.machine.physicalAddressWidth ∧
-      args.perms.wxCompliant = true := by
+      args.perms.wxCompliant = true ∧ mapEpochRoomFor frame.mapEpoch = true := by
   unfold vspaceRemapRefusal at h
   split at h
   · cases h
@@ -144,9 +144,12 @@ theorem vspaceRemapRefusal_ok {st : SystemState}
   split at h
   · cases h
   next h8 =>
+  split at h
+  · cases h
+  next h9 =>
   exact ⟨oid, root, hRes, by simpa using h1, by simpa using h2, by simpa using h3,
     by simpa using h4, hAd, by simpa using h5, ⟨p, hV⟩, by simpa using h6, by simpa using h7,
-    by simpa using h8⟩
+    by simpa using h8, by simpa using h9⟩
 
 /-- A capability whose recorded address its address space no longer maps has
 no live mapping. -/
@@ -178,7 +181,7 @@ theorem vspaceMapAdmittedAt_of_remapInPlace (ec : Concurrency.CoreId)
     (hIn : vspaceRemapInPlaceAt st args frameCap rootId = true) :
     vspaceMapAdmittedAt (vspaceUnmapPerformAt ec args.asid args.vaddr rootId st) args frameCap
       frame rootId = true := by
-  obtain ⟨oid, root0, hRes0, hAl, hAs, hVa, hTr, hAd, hWin, ⟨p, hV⟩, hCan, hPa, hWx⟩ :=
+  obtain ⟨oid, root0, hRes0, hAl, hAs, hVa, hTr, hAd, hWin, ⟨p, hV⟩, hCan, hPa, hWx, hRoom⟩ :=
     vspaceRemapRefusal_ok hRf
   unfold vspaceRemapInPlaceAt at hIn
   simp only [Bool.and_eq_true] at hIn
@@ -236,7 +239,7 @@ theorem vspaceMapAdmittedAt_of_remapInPlace (ec : Concurrency.CoreId)
   rw [hAd, hNotLive, hM, hV, hGR0, hO, RHTable.findsInPlace_insert_of_findsInPlace _ _ hInR,
     RHTable.findsInPlace_insert_of_findsInPlace _ _ hInR]
   simp [Architecture.asidTranslationReady, hRes0, hErase, hTr0, hWin, hCan, hPa, hWx,
-    Architecture.pageMappingAligned, hAl.1, hAl.2, hA0, hNI, hH0, hInR, hFF]
+    Architecture.pageMappingAligned, hAl.1, hAl.2, hA0, hNI, hH0, hInR, hFF, hRoom]
 
 open SeLe4n.Kernel.RobinHood in
 /-- **An admitted remap is its writes**: the unmap in place, then the map in
@@ -318,7 +321,7 @@ theorem vspaceMapOrRemapFromFrameCap_of_admitted (tid : SeLe4n.ThreadId)
     have h := hA
     unfold vspaceMapAdmittedAt at h
     simp only [Bool.and_eq_true, Bool.not_eq_true'] at h
-    exact h.1.1.1.1.1.1.1.1.1.1.1.2
+    exact h.1.1.1.1.1.1.1.1.1.1.1.1.2
   unfold vspaceMapOrRemapFromFrameCap
   rw [hRes]
   simp only [hLive, Bool.false_eq_true, ↓reduceIte]

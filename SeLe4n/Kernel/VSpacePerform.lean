@@ -318,7 +318,8 @@ for `args.asid`. -/
    | none => false) &&
   st.asidHolds args.asid rootId &&
   st.objects.findsInPlace rootId &&
-  st.objects.findsInPlace (frameCapObjId frameCap)
+  st.objects.findsInPlace (frameCapObjId frameCap) &&
+  mapEpochRoomFor frame.mapEpoch
 
 -- ============================================================================
 -- An admitted map is its writes
@@ -397,7 +398,8 @@ theorem tagFrameMapping_eq_inSlot (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
     (hR : st.objects[rootId]? = some (.vspaceRoot root)) (hAs : root.asid = asid)
     (hVa : asid ≠ SeLe4n.ASID.invalid)
     (hH : st.asidHolds asid rootId = true) (hFr : st.objects[frameId]? = some (.frame fr))
-    (hIn : st.objects.findsInPlace rootId = true) (hNe : rootId ≠ frameId) :
+    (hIn : st.objects.findsInPlace rootId = true) (hNe : rootId ≠ frameId)
+    (hRoom : mapEpochRoomFor fr.mapEpoch = true) :
     tagFrameMapping asid vaddr frameId perms st =
       .ok (fr.mapEpoch, (st.storeVSpaceRootWith rootId (rootWithEpoch vaddr fr.mapEpoch)).storeFrameWith
         frameId (frameWithNextEpoch perms)) := by
@@ -413,7 +415,7 @@ theorem tagFrameMapping_eq_inSlot (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
   have hS2 := SystemState.storeObject_frame_eq_storeFrameWith hFr4 (frameWithNextEpoch perms)
   unfold tagFrameMapping
   rw [hG, hRes]
-  dsimp only
+  simp only [hRoom, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
   rw [show (KernelObject.vspaceRoot { root with mappingEpochs := root.mappingEpochs.insert vaddr fr.mapEpoch })
       = .vspaceRoot (rootWithEpoch vaddr fr.mapEpoch root) from rfl, hS1]
   dsimp only
@@ -487,8 +489,8 @@ theorem vspaceMapFromFrameCap_of_admitted (tid : SeLe4n.ThreadId) (ec : Concurre
     (SystemState.getVSpaceRoot?_eq_some_iff st rootId root).1 hGR
   simp only [hFA, hV, hGR, Bool.true_and, Bool.and_eq_true, Bool.not_eq_true',
     beq_iff_eq, decide_eq_true_eq, Option.isNone_iff_eq_none, hFid] at hA
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hWin, hLive⟩, hReady⟩, -⟩, hCanon⟩, hBound⟩, hPg⟩, hWx⟩, hAl⟩,
-    ⟨⟨hAs, hVa⟩, hFresh⟩⟩, hH⟩, hInR⟩, hInF⟩ := hA
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hWin, hLive⟩, hReady⟩, -⟩, hCanon⟩, hBound⟩, hPg⟩, hWx⟩, hAl⟩,
+    ⟨⟨hAs, hVa⟩, hFresh⟩⟩, hH⟩, hInR⟩, hInF⟩, hRoom⟩ := hA
   have hNe : rootId ≠ frameObjId := by
     intro h; rw [h, hFr] at hR; cases hR
   -- the address-space step
@@ -519,7 +521,7 @@ theorem vspaceMapFromFrameCap_of_admitted (tid : SeLe4n.ThreadId) (ec : Concurre
     rw [SystemState.asidLookup_congr (SystemState.asidPoolView_congr hA3' hP3)]
     exact SystemState.asidLookup_of_asidHolds hH
   have hTag := tagFrameMapping_eq_inSlot args.asid args.vaddr rootId frameObjId (perms := args.perms) st3 (f root) frame
-    hR3 hAs hVa hH3 hFr3 hInAfterStep hNe
+    hR3 hAs hVa hH3 hFr3 hInAfterStep hNe hRoom
   have hEpoch : frameMapEpochOf st3 frameObjId = frame.mapEpoch := by
     unfold frameMapEpochOf; simp only [SystemState.getFrame?, hFr3]
   -- the record

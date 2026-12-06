@@ -21350,4 +21350,15 @@ run_check "INVARIANT" rg -n '^theorem tableEntriesHeapBytes_eq : tableEntriesHea
 run_check "INVARIANT" rg -n '^theorem carvedPageTableHeapBytes_eq : carvedPageTableHeapBytes = 13312 := by$' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
 run_check "INVARIANT" rg -n -U '^theorem carvedVSpaceRootHeapBytes_eq :\n    carvedVSpaceRootHeapBytes = carvedObjectHeapBytes \+ 4 \* 1024 \+ tableEntriesHeapBytes := by$' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
 run_check "INVARIANT" rg -n '^theorem CarveRequest\.objectHeapBytes_pageTable($|[ ({:\[\]])' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
+# WS-SX SX53.3 part 3.1 (D101): a mapping epoch stays below 2^64.  The tag
+# refuses with resourceExhausted once the frame and the address space resolve
+# and before its first store; the fresh map's in-place admission and the
+# remap's refusals check the same bound last.
+run_check "INVARIANT" rg -n -U '^@\[inline\] def mapEpochRoomFor \(n : Nat\) : Bool := \(n \+ 1\) >>> 64 == 0$' SeLe4n/Kernel/Architecture/PageTeardown.lean
+run_check "INVARIANT" rg -n -U '^def tagFrameMapping [^\n]*\n[^\n]*\n  fun st =>\n    match st\.getFrame\? frameId, Architecture\.resolveAsidRoot st asid with\n    \| some f, some \(rootId, root\) =>\n      if !mapEpochRoomFor f\.mapEpoch then \.error \.resourceExhausted\n      else\n      match storeObject rootId$' SeLe4n/Kernel/Architecture/PageTeardown.lean
+run_check "INVARIANT" rg -n '^theorem mapEpochRoomFor_iff($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/PageTeardown.lean
+run_check "INVARIANT" rg -n '^theorem tagFrameMapping_epoch_lt($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/PageTeardown.lean
+run_check "INVARIANT" rg -n '^theorem tagFrameMapping_word_fresh($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/PageTeardown.lean
+run_check "INVARIANT" rg -n -U '^  st\.objects\.findsInPlace \(frameCapObjId frameCap\) &&\n  mapEpochRoomFor frame\.mapEpoch\n\n' SeLe4n/Kernel/VSpacePerform.lean
+run_check "INVARIANT" rg -n -U '^            else if !args\.perms\.wxCompliant then \.error \.policyDenied\n( *\n)*            else if !mapEpochRoomFor frame\.mapEpoch then \.error \.resourceExhausted\n            else \.ok \(\)$' SeLe4n/Kernel/API.lean
 finalize_report

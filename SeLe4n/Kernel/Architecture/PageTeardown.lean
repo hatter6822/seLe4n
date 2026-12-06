@@ -108,6 +108,29 @@ theorem mappedPageLive_eq_words (st : SystemState) (asid : SeLe4n.ASID) (vaddr :
     rw [h1, h2]
     cases root.mappings.getEntry? vaddr <;> cases root.mappingEpochs.getEntry? vaddr <;> rfl
 
+/-- WS-SX SX53.3 part 3.1 (D101): **the bound every mapping epoch stays below**:
+a table entry's second word holds the epoch in 64 bits, so a frame's counter
+never reaches `2^64`. -/
+noncomputable def frameMapEpochBound : Nat := 2 ^ 64
+
+theorem frameMapEpochBound_eq : frameMapEpochBound = 18446744073709551616 := rfl
+
+/-- WS-SX SX53.3 part 3.1 (D101): **whether a frame whose counter is `n` can
+hand out one more epoch**: the counter it advances to, `n + 1`, stays below
+`frameMapEpochBound`.  Decided by a shift, so the compiled check holds no
+constant past a machine word (`mapEpochRoomFor_iff`). -/
+@[inline] def mapEpochRoomFor (n : Nat) : Bool := (n + 1) >>> 64 == 0
+
+theorem mapEpochRoomFor_iff (n : Nat) :
+    mapEpochRoomFor n = true ↔ n + 1 < frameMapEpochBound := by
+  unfold mapEpochRoomFor frameMapEpochBound
+  rw [beq_iff_eq, Nat.shiftRight_eq_div_pow, Nat.div_eq_zero_iff]
+  constructor
+  · intro h; rcases h with h | h
+    · exact absurd h (Nat.pos_iff_ne_zero.mp (Nat.two_pow_pos 64))
+    · exact h
+  · exact Or.inr
+
 /-- **PR #904 review (`v0.36.41`): give a capability's new mapping its epoch.**
 The frame's current `mapEpoch` is written beside the translation in the address
 space the ASID resolves to (`VSpaceRoot.mappingEpochs`), the frame's counter
@@ -117,12 +140,25 @@ resolves (a failure is `.illegalState`, never a partial tag).
 
 WS-SX SX43 (D72): the same frame write sets the frame's sticky mode from the
 mapping's rights (`FrameObject.withMappingMode`), so the frame lock the counter already
-takes covers it. -/
+takes covers it.
+
+WS-SX SX53.3 part 3.1 (D101): a frame whose counter would reach
+`frameMapEpochBound` (`2^64`) hands out no epoch: the map is refused with
+`resourceExhausted`, before either store, so every epoch handed out and every
+counter fits the 64-bit word a table entry holds it in
+(`tagFrameMapping_epoch_lt`), and a record's epoch never equals, as a word, the
+epoch of a later mapping of its frame (`tagFrameMapping_word_fresh`).  The check
+runs after every refusal seL4 makes (the map's checks run before the tag), so
+whenever the bound is not hit the answer is seL4's.  The branch is unreachable
+in practice: each map advances the counter by one, so reaching it takes `2^64`
+maps of one frame, more than five centuries at one map per nanosecond. -/
 def tagFrameMapping (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
     (frameId : SeLe4n.ObjId) (perms : PagePermissions) : Kernel Nat :=
   fun st =>
     match st.getFrame? frameId, Architecture.resolveAsidRoot st asid with
     | some f, some (rootId, root) =>
+      if !mapEpochRoomFor f.mapEpoch then .error .resourceExhausted
+      else
       match storeObject rootId
           (.vspaceRoot { root with mappingEpochs := root.mappingEpochs.insert vaddr f.mapEpoch })
           st with
@@ -158,6 +194,10 @@ theorem tagFrameMapping_ok (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
       obtain ⟨rootId, root⟩ := pr
       rw [hF, hR] at h
       simp only at h
+      cases hRoom : mapEpochRoomFor f.mapEpoch with
+      | false => simp [hRoom] at h
+      | true =>
+      simp only [hRoom, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at h
       cases h1 : storeObject rootId
           (.vspaceRoot { root with mappingEpochs := root.mappingEpochs.insert vaddr f.mapEpoch })
           st with
@@ -174,6 +214,50 @@ theorem tagFrameMapping_ok (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
           simp only [Except.ok.injEq, Prod.mk.injEq] at h
           obtain ⟨rfl, rfl⟩ := h
           exact ⟨f, rootId, root, st1, rfl, rfl, rfl, h1, h2⟩
+
+/-- WS-SX SX53.3 part 3.1 (D101): **a tag that succeeds had room**: the frame
+it read could advance its counter, which `tagFrameMapping` checks before
+either store. -/
+theorem tagFrameMapping_room (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
+    (frameId : SeLe4n.ObjId) {perms : PagePermissions} (st st' : SystemState) (e : Nat)
+    (h : tagFrameMapping asid vaddr frameId perms st = .ok (e, st')) :
+    ∃ f, st.getFrame? frameId = some f ∧ e = f.mapEpoch ∧ mapEpochRoomFor f.mapEpoch = true := by
+  obtain ⟨f, _, _, _, hF, hR, he, -, -⟩ := tagFrameMapping_ok asid vaddr frameId st st' e h
+  refine ⟨f, hF, he, ?_⟩
+  cases hRoom : mapEpochRoomFor f.mapEpoch with
+  | true => rfl
+  | false =>
+    unfold tagFrameMapping at h
+    rw [hF, hR] at h
+    simp [hRoom] at h
+
+/-- WS-SX SX53.3 part 3.1 (D101): **every epoch a tag hands out, and every
+counter it leaves, is below `2^64`**: the epoch stored beside the translation
+and on the capability's record is the frame's counter before the step, and the
+counter after it is one more, both below `frameMapEpochBound`, so each fits
+the 64-bit word that holds it. -/
+theorem tagFrameMapping_epoch_lt (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
+    (frameId : SeLe4n.ObjId) {perms : PagePermissions} (st st' : SystemState) (e : Nat)
+    (h : tagFrameMapping asid vaddr frameId perms st = .ok (e, st')) :
+    e < frameMapEpochBound ∧ e + 1 < frameMapEpochBound := by
+  obtain ⟨f, -, rfl, hRoom⟩ := tagFrameMapping_room asid vaddr frameId st st' e h
+  have hLt := (mapEpochRoomFor_iff f.mapEpoch).1 hRoom
+  exact ⟨Nat.lt_of_succ_lt hLt, hLt⟩
+
+/-- WS-SX SX53.3 part 3.1 (D101): **a stale record never reads as the new
+mapping**: an epoch the frame handed out before (any `e0` below the counter
+the tag read) and the epoch the tag hands out differ as 64-bit words, the form
+a table entry holds them in.  This is what the refusal at `2^64` buys: past the
+bound the counter would wrap, and the record of a mapping long gone would
+match a live one. -/
+theorem tagFrameMapping_word_fresh (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
+    (frameId : SeLe4n.ObjId) {perms : PagePermissions} (st st' : SystemState) (e : Nat)
+    (h : tagFrameMapping asid vaddr frameId perms st = .ok (e, st'))
+    {e0 : Nat} (h0 : e0 < e) :
+    e0 % frameMapEpochBound ≠ e % frameMapEpochBound := by
+  have hE := (tagFrameMapping_epoch_lt asid vaddr frameId st st' e h).1
+  rw [Nat.mod_eq_of_lt (Nat.lt_trans h0 hE), Nat.mod_eq_of_lt hE]
+  exact Nat.ne_of_lt h0
 
 /-- The tag writes neither the scheduler nor the machine — two object stores. -/
 theorem tagFrameMapping_scheduler_machine (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)

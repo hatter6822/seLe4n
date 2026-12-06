@@ -2474,6 +2474,7 @@ def architectureGuarantees : List Name := [
   ``SeLe4n.Kernel.Architecture.writeReturnFrameToTcb_readReturnFrame_getTcb?,
   ``SeLe4n.Kernel.Architecture.writeUInt64_apply_of_outside,
   ``SeLe4n.Kernel.pageTableUnmap_ok_recordsDead,
+  ``SeLe4n.Kernel.tagFrameMapping_word_fresh,
   ``SeLe4n.Kernel.vspaceRootOnlyWrite.eq_of_not_root,
   ``SeLe4n.Kernel.vspaceRootOnlyWrite.objBindingWords,
   ``SeLe4n.Model.SystemState.objectsAgreeOffTaint.bind_blind,
