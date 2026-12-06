@@ -2239,9 +2239,13 @@ def runWSH15PlatformChecks : IO Unit := do
 /-- The kernel heap's capacity (seL4's `seL4_NotEnoughMemory`): a carve the
 modelled heap cannot hold (`MachineState.kernelHeapFreeBytes` below
 `CarveRequest.heapBytes`) is refused with `untypedRegionExhausted` before any
-write, answered in the state it was handed; the same carve at exactly its need,
+write and after every other check, answered in the state it was handed; the
+same carve at exactly its need,
 and on the default capacity (the whole arena), succeeds; and a CNode's need
-grows with its slots. -/
+grows with its slots.  The refusal's payload is the issuing untyped's own bytes
+left (seL4's `memoryLeft`), never the heap's free bytes: the heap is shared by
+every security label, so its count must not reach a caller
+(`runRetypeHeapPayloadChecks`). -/
 def runRetypeHeapCapacityChecks : IO Unit := do
   IO.println "=== retype kernel-heap capacity checks ==="
   let utId : SeLe4n.ObjId := ⟨153⟩
@@ -2263,17 +2267,18 @@ def runRetypeHeapCapacityChecks : IO Unit := do
   let low := roomy.withKernelHeapFreeBytes 4096
   expectCond "heap" "the default capacity is the whole arena"
     (roomy.machine.kernelHeapFreeBytes == kernelHeapArenaBytes)
-  expectErr "carve the kernel heap cannot hold" (carve low) (.untypedRegionExhausted 4096)
+  -- The untyped's whole region is left (no child, so the carve starts at 0).
+  expectErr "carve the kernel heap cannot hold" (carve low) (.untypedRegionExhausted 0x4000)
   expectErr "carve one byte short of its need"
-    (carve (roomy.withKernelHeapFreeBytes (need - 1))) (.untypedRegionExhausted (need - 1).toUInt64)
-  -- The refusal precedes every other check: through an empty slot it is
-  -- still the heap's.
-  expectErr "the heap refusal precedes the capability lookup"
+    (carve (roomy.withKernelHeapFreeBytes (need - 1))) (.untypedRegionExhausted 0x4000)
+  -- The heap is asked last, as seL4 checks the capability first: through an
+  -- empty slot the refusal is the capability's, not the heap's.
+  expectErr "the capability lookup precedes the heap refusal"
     (SeLe4n.Kernel.untypedRetypeObject (slotAt 3) ⟨155⟩ (slotAt 1) .notification low)
-    (.untypedRegionExhausted 4096)
+    (.invalidCapability 0)
   expectCond "heap" "the refusal is answered in the state it was handed"
     (match RefusalCarrying.ofKernel carve low with
-     | .error (e, s) => e == (.untypedRegionExhausted 4096) &&
+     | .error (e, s) => e == (.untypedRegionExhausted 0x4000) &&
          s.objectIds == low.objectIds &&
          s.machine.kernelHeapFreeBytes == low.machine.kernelHeapFreeBytes &&
          (s.objects[(⟨155⟩ : SeLe4n.ObjId)]?).isNone
@@ -2291,6 +2296,54 @@ def runRetypeHeapCapacityChecks : IO Unit := do
   expectCond "heap" "a CNode's need grows with its slots"
     (SeLe4n.Kernel.CarveRequest.heapBytes roomy (.cnode 4 (by decide)) <
       SeLe4n.Kernel.CarveRequest.heapBytes roomy (.cnode 8 (by decide)))
+
+/-- A heap refusal's payload is the issuing untyped's own bytes left (seL4's
+`memoryLeft`) and does not read the kernel heap's free bytes: after one carve
+advances the untyped's free index, two states that differ only in
+`MachineState.kernelHeapFreeBytes`, both too small for the next carve, answer
+the same refusal, carrying the region past the free index — for the single
+carve and for the window alike. -/
+def runRetypeHeapPayloadChecks : IO Unit := do
+  IO.println "=== retype heap-refusal payload checks ==="
+  let utId : SeLe4n.ObjId := ⟨153⟩
+  let cnId : SeLe4n.ObjId := ⟨154⟩
+  let slotAt (n : Nat) : SeLe4n.Kernel.CSpaceAddr := { cnode := cnId, slot := SeLe4n.Slot.ofNat n }
+  let roomy : SystemState :=
+    (BootstrapBuilder.empty
+      |>.withObject utId (.untyped
+          { regionBase := SeLe4n.PAddr.ofNat 0x40000, regionSize := 0x4000 })
+      |>.withObject cnId (.cnode (CNode.ofList 3 [
+          (SeLe4n.Slot.ofNat 0, { target := .object utId, rights := AccessRightSet.ofList [.read, .write, .retype] })
+        ]))
+      |>.withLifecycleObjectType utId .untyped
+      |>.withLifecycleObjectType cnId .cnode
+      |>.buildChecked)
+  let (_, carved) ← expectOkSt "the first carve advances the free index"
+    (SeLe4n.Kernel.untypedRetypeObject (slotAt 0) ⟨155⟩ (slotAt 1) .notification roomy)
+  let freeIndex := ((SystemState.lookupSlotCap carved (slotAt 0)).map (·.freeIndex)).getD 0
+  expectCond "heap payload" "the carve left a nonzero free index" (freeIndex > 0)
+  let left : UInt64 := (0x4000 - freeIndex).toUInt64
+  let carveAt (free : Nat) :=
+    SeLe4n.Kernel.untypedRetypeObject (slotAt 0) ⟨156⟩ (slotAt 2) .notification
+      (carved.withKernelHeapFreeBytes free)
+  let need := SeLe4n.Kernel.CarveRequest.heapBytes carved .notification
+  expectErr "heap refusal at 4096 free bytes" (carveAt 4096) (.untypedRegionExhausted left)
+  expectErr "heap refusal one byte short" (carveAt (need - 1)) (.untypedRegionExhausted left)
+  expectErr "heap refusal with no free bytes" (carveAt 0) (.untypedRegionExhausted left)
+  expectCond "heap payload" "two heap refusals differing only in the heap's free bytes agree"
+    (match carveAt 4096, carveAt (need - 1) with
+     | .error e1, .error e2 => e1 == e2
+     | _, _ => false)
+  let windowAt (free : Nat) :=
+    SeLe4n.Kernel.untypedRetypeWindow (slotAt 0) (slotAt 2) .notification 1
+      ((withNextObjId carved 156).withKernelHeapFreeBytes free)
+  expectErr "window heap refusal at 4096 free bytes" (windowAt 4096) (.untypedRegionExhausted left)
+  expectErr "window heap refusal with no free bytes" (windowAt 0) (.untypedRegionExhausted left)
+  -- The refusals were the heap's: on the whole arena the same window succeeds.
+  expectCond "heap payload" "the window on the default capacity succeeds"
+    (match windowAt kernelHeapArenaBytes with
+     | .ok _ => true
+     | .error _ => false)
 
 /-- WS-UC UC2 / WS-SX SX53.1 part 3: the object store fills to its capacity
 (`maxObjects`) without a resize, and no global count refuses a carve: the
@@ -4738,6 +4791,7 @@ def main : IO Unit := do
   SeLe4n.Testing.runWSH15PlatformChecks
   SeLe4n.Testing.runWSH16LifecycleChecks
   SeLe4n.Testing.runRetypeHeapCapacityChecks
+  SeLe4n.Testing.runRetypeHeapPayloadChecks
   SeLe4n.Testing.runObjectStoreCapacityBoundaryChecks
   SeLe4n.Testing.runWSJ1DecodeChecks
   SeLe4n.Testing.runWSKGChecks

@@ -1539,8 +1539,6 @@ def pinnedHolds : Array PinnedHold := #[
       callee := "Array.uset", count := 1 }
   , { kind := "state", caller := "List.mapM.loop._at_.SeLe4n.Kernel.Architecture.RegisterDecode.mergeOverflowWords.spec_0",
       callee := "SeLe4n.Kernel.Architecture.RegisterDecode.readOverflowWord", count := 2 }
-  , { kind := "state", caller := "SeLe4n.Kernel.Architecture.asidControlMakePool",
-      callee := "SeLe4n.Kernel.Architecture.asidControlMakePoolChecks", count := 1 }
   , { kind := "state", caller := "SeLe4n.Kernel.Architecture.asidControlMakePoolPerform",
       callee := "SeLe4n.Kernel.untypedRetypeWindowResult", count := 1 }
   , { kind := "state", caller := "SeLe4n.Kernel.Architecture.readUInt64",
