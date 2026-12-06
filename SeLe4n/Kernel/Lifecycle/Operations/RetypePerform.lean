@@ -35,16 +35,30 @@ theorem untypedRetypeAdmittedAt_heapRefused {src dst : CSpaceAddr} {childId : Se
   simp only [hHeap, Bool.false_and]
 
 /-- The split carve, refused by the heap: its checks fail, so its writes never
-run, and the refusal is the carve's own, in the state it was handed. -/
-theorem untypedRetypeOfChecked_heapRefused {src dst : CSpaceAddr} {childId : SeLe4n.ObjId}
-    {req : CarveRequest} {st : SystemState} (hHeap : req.heapAdmitted st = false) :
+run, and the refusal is the carve's own, in the state it was handed — asked
+after every other check, and carrying the issuing untyped's own bytes left
+(`untypedMemoryLeft`), never the kernel heap's free bytes. -/
+theorem untypedRetypeOfChecked_heapRefused {src dst : CSpaceAddr}
+    {childId untypedId : SeLe4n.ObjId} {req : CarveRequest} {st : SystemState}
+    {cap : Capability} {ut : UntypedObject}
+    (hLk : SystemState.lookupSlotCap st src = some cap)
+    (hTgt : cap.target = .object untypedId)
+    (hUt : st.getUntyped? untypedId = some ut)
+    (hDst : untypedRetypeDstRefusal dst st = .ok ())
+    (hDev : (ut.isDevice && !req.objectType.deviceBackable) = false)
+    (hExt : objectIdInAddressSpace st.machine childId = true)
+    (hSize : ¬ req.size < objectTypeAllocSize req.objectType)
+    (hReset : retypeResetAdmitted st src ut = true)
+    (hRoom : ut.canAllocate (alignedCarveIndex req.objectType req.size ut
+      (retypeFreeIndex st src cap)) req.size = true)
+    (hHeap : req.heapAdmitted st = false) :
     RefusalCarrying.ofChecked (untypedRetypeAdmittedAt st src dst childId req)
         (untypedRetypePerformAt src dst childId req)
         (untypedRetypeObject src childId dst req) st =
-      .error (.untypedRegionExhausted st.machine.kernelHeapFreeBytes.toUInt64, st) := by
+      .error (.untypedRegionExhausted (untypedMemoryLeft st src cap ut), st) := by
   unfold RefusalCarrying.ofChecked
   rw [untypedRetypeAdmittedAt_heapRefused hHeap,
-    untypedRetypeObject_heapRefused src dst childId req st hHeap]
+    untypedRetypeObject_heapRefused hLk hTgt hUt hDst hDev hExt hSize hReset hRoom hHeap]
   rfl
 
 /-- WS-ZA ZA5.4: `CarveRequest.scrub` with the carved page's base and memory

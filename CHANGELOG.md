@@ -1,3 +1,89 @@
+## v0.37.115 — A refused retype no longer reports the kernel heap's free bytes
+
+A security fix. A retype the kernel heap could not hold was refused with
+`untypedRegionExhausted st.machine.kernelHeapFreeBytes.toUInt64`, so the
+refusal handed its caller the exact global count of the heap's free bytes.
+The heap is shared by every security label and is not in the
+information-flow projection, so this was a cross-label channel of many bits
+per call: a radix-18 CNode request is always refused and read the whole count.
+
+- **The payload is the untyped's own bytes left.** seL4's
+  `seL4_NotEnoughMemory` carries `memoryLeft`, the invoked untyped's bytes
+  past its free index. Every memory refusal now answers that, from one owner,
+  `untypedMemoryLeft` (the region past `retypeFreeIndex`), which the region
+  refusal already computed inline. The window's heap refusal
+  (`untypedRetypeWindowRefusalWith`) and the single carve's
+  (`untypedRetypeRefusalWith`) are the only constructions, and the compiled
+  forms (`untypedRetypeWindowRefusalCode`, `untypedRetypeRefusalCode`) route
+  through them.
+- **The single carve asks the heap last.** It asked the heap before it looked
+  up the capability, so a slot naming no untyped got a heap refusal. As the
+  window does, and as seL4's `decodeUntypedInvocation` checks the capability
+  before the memory, `untypedRetypeRefusalWith` now asks the heap after the
+  capability, the destination and the device, address, size, reset and region
+  checks, so a slot naming no untyped gets its capability error and the heap
+  refusal always has an untyped to report. The admission
+  (`untypedRetypeAdmittedAt`) is the same conjunction.
+- **The heap is read only through one bit.** New theorems state that a
+  refusal, for a given admission bit, does not read the heap's free bytes:
+  `untypedRetypeRefusalWith_heapFree`, `untypedRetypeWindowRefusalWith_heapFree`,
+  and for two states that differ only in that field and are both refused by
+  the heap, `untypedRetypeObject_heapRefused_heapFree` and
+  `untypedRetypeWindowRefusal_heapFree`.
+- **The remaining bit is CC-9.** Whether the heap refused is still one bit per
+  call that other labels' carves move. It is the ninth accepted covert channel,
+  `acceptedCovertChannel_heapAdmission` (low, model-visible through the
+  caller's own outcome, not per core), with `CovertChannelId.heapAdmission` and
+  its evidence `acceptedCovertChannel_heapAdmission_one_bit`, which cites the
+  two `_heapFree` theorems. The count theorems move to nine channels, five
+  model-visible, five per core, eight distinct witnesses; the SMP suites and
+  `tests/fixtures/smp_information_flow.expected` (one new channel line and the
+  new totals, regenerated from the suite) follow. It is also a new row of
+  `docs/REGISTERED_DEBT.md` table C, owned by WS-UC and closed with the
+  heap-capacity row when UC9 retires the heap check, and
+  `docs/CLAIM_EVIDENCE_INDEX.md` §4 lists CC-1 … CC-9.
+- **Tests.** `runRetypeHeapPayloadChecks` (`tests/NegativeStateSuite.lean`)
+  advances an untyped's free index, then refuses the next carve and window
+  under different heap free bytes: each refusal carries the untyped's region
+  past its free index, and the refusals agree. The existing heap capacity
+  checks now expect the untyped's `0x4000` bytes left where they expected the
+  heap's count, and through an empty slot the capability's
+  `invalidCapability 0` where they expected the heap's refusal.
+- **QEMU.** `heap_refused_retype` (`untyped-retype-heap-refused`) no longer
+  pins MR0 to the ceiling the heap was told. It reads the untyped's bytes left
+  from the region's refusal of a 2^46-byte child, unmeasured, pins the
+  measured heap refusal's MR0 to them, and issues the refusal again under a
+  second ceiling, which must carry the same word.
+- **Tier 3.** The anchors on `untypedRetypeRefusalWith` pin the capability
+  lookup as its first step and the heap's refusal, with the new payload, as its
+  last; a new anchor pins the window's payload, and a negative anchor refuses
+  any `untypedRegionExhausted` built from `kernelHeapFreeBytes` on one line.
+- **State holds.** The ASID-control make-pool reads the window's refusal,
+  which no longer reads the heap's free bytes; the compiled make-pool no
+  longer holds the state across its checks, so its pin
+  (`asidControlMakePool` → `asidControlMakePoolChecks`) is removed from
+  `SeLe4n/Testing/StateHoldPins.lean`, as the gate requires of a removed hold.
+
+**D76: theorems restated by this part.** For every row, seL4's reason is the
+same: `decodeUntypedInvocation` checks the capability before the memory and
+answers `seL4_NotEnoughMemory` with the invoked untyped's `memoryLeft`, never a
+kernel-wide figure. None is weakened. The heap rows now fix the refusal only
+where every other check passes, which is where it is answered, and their
+payload reads no other label's state; the other refusal rows drop a heap
+hypothesis they no longer need.
+
+| Theorem | Old statement | New statement |
+|---|---|---|
+| `untypedRetypeObject_heapRefused` | A heap-refused carve answers `untypedRegionExhausted st.machine.kernelHeapFreeBytes.toUInt64`, whatever the capability | Once the capability names untyped `ut` through `cap` and every other check passes (destination, device, address, size, reset, region), a heap-refused carve answers `untypedRegionExhausted (untypedMemoryLeft st src cap ut)` |
+| `untypedRetypeObject_heapRefused_stateUnchanged` | The heap's free bytes, in the state the carve was handed, whatever the capability | `untypedMemoryLeft st src cap ut`, in the state the carve was handed, under the same hypotheses |
+| `untypedRetypeOfChecked_heapRefused` | The split carve answers the heap's free bytes, in the state it was handed, whatever the capability | It answers `untypedMemoryLeft st src cap ut`, in the state it was handed, under the same hypotheses |
+| `untypedRetypeObject_refused_regionExhausted` | Payload `(ut.regionSize - retypeFreeIndex st src cap).toUInt64`, given `heapAdmitted = true` | Payload `untypedMemoryLeft st src cap ut`, the same value named by its one owner, whatever the heap holds |
+| `untypedRetypeObject_refused_typeMismatch`, `untypedRetypeObject_refused_allocSizeTooSmall` | Given `heapAdmitted = true` | Whatever the heap holds (the hypothesis dropped) |
+| `acceptedCovertChannel_perCoreCount`, `acceptedCovertChannel_perCore_ids` | Eight channels, CC-1 … CC-8 | Nine channels, CC-1 … CC-9 |
+| `acceptedCovertChannel_modelVisible_count` | Four model-visible | Five model-visible (CC-9 added) |
+| `acceptedCovertChannel_hardwareChannels_are_not_modelVisible` | Eight classifications | Nine, CC-9 model-visible |
+| `covertChannelEvidence_shared_only_for_residency` | Seven distinct witnesses | Eight distinct witnesses |
+
 ## v0.37.114 — seL4's bounded delete, part 1: the one-table detach (WS-SX SX53.3)
 
 The first part of SX53.3, a new row (D90). The review of the ASID pool delete

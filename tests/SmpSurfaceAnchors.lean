@@ -914,8 +914,9 @@ def runSmpSurfaceAnchorChecks : IO Unit := do
      -- the canonical list and re-routed per-core like the rest.
      have _x := @SeLe4n.Kernel.syscallIdToEnforcementNamePerCore
      have _c := SeLe4n.Kernel.enforcementBoundaryPerCore_is_complete_crossCore
-     -- (Eight since PR #870 round 7: SM9.A's CC-8, the audit-trail occupancy.)
-     have _i : SeLe4n.Kernel.acceptedCovertChannelsPerCore.length = 8 :=
+     -- (Eight since PR #870 round 7: SM9.A's CC-8, the audit-trail occupancy;
+     -- nine since v0.37.115: CC-9, the retype's heap admission.)
+     have _i : SeLe4n.Kernel.acceptedCovertChannelsPerCore.length = 9 :=
        SeLe4n.Kernel.acceptedCovertChannel_perCoreCount
      have _l := SeLe4n.Kernel.acceptedCovertChannel_lockContention
      have _r := @SeLe4n.Kernel.endpointPolicyRestricted_perCore

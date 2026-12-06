@@ -20998,21 +20998,25 @@ const UNTYPED_REGION_EXHAUSTED: u64 = 20;
 #[cfg(feature = "hw_target")]
 const HEAP_REFUSED_CEILING: u64 = 4096;
 
+/// A second ceiling the heap refusal is issued under, also below every carve:
+/// its payload must be the one the first ceiling answered, since the refusal
+/// carries the untyped's own bytes left, never the heap's free bytes.
+#[cfg(feature = "hw_target")]
+const HEAP_REFUSED_SECOND_CEILING: u64 = 8192;
+
 /// An endpoint carve into the frame slot, the passive endpoint's id.
 #[cfg(feature = "hw_target")]
 const HEAP_RETYPE_MSG: [u64; 3] = [ENDPOINT_TYPE, CNODE_CAP, FRAME_SLOT];
 
 /// That carve, with the heap's capacity capped below it: refused with
-/// `untypedRegionExhausted` before any write, so it allocates nothing.
+/// `untypedRegionExhausted` before any write, so it allocates nothing.  Its
+/// payload is pinned at run time ([`heap_refused_retype`]).
 #[cfg(feature = "hw_target")]
 const HEAP_REFUSED_RETYPE: RoundTrip = RoundTrip {
-    // seL4's `seL4_NotEnoughMemory`: MR0 the memory left, the kernel heap's
-    // free bytes the refusal read.
-    returns: refused_with(
-        UNTYPED_REGION_EXHAUSTED,
-        1,
-        [Some(HEAP_REFUSED_CEILING), None, None, None],
-    ),
+    // seL4's `seL4_NotEnoughMemory`: MR0 the memory left, the untyped's own
+    // bytes past its free index (seL4's `memoryLeft`), never the kernel heap's
+    // free bytes, which every security label shares.
+    returns: refused(UNTYPED_REGION_EXHAUSTED),
     ..retype(
         "untyped-retype-heap-refused",
         UNTYPED_CAP,
@@ -21021,17 +21025,64 @@ const HEAP_REFUSED_RETYPE: RoundTrip = RoundTrip {
     )
 };
 
-/// **The kernel heap's refusal of a retype**: the free bytes the kernel is
-/// told capped at [`HEAP_REFUSED_CEILING`] (`lean_heap`'s exerciser hook), the
-/// carve measured and refused with `untypedRegionExhausted`, the cap lifted;
-/// then the same carve, unmeasured, succeeds on the heap's own free bytes and
-/// its capability is deleted, which retires the endpoint — so the refusal was
-/// the heap's, not some other check's, and the state is as it was.
+/// The memory-left word (MR0) `trip` is refused with, issued unmeasured under
+/// the free-bytes ceiling `ceiling` (none when `None`); `None` when the trip
+/// is not refused with `untypedRegionExhausted`.
+#[cfg(feature = "hw_target")]
+fn memory_left_refusal(trip: &RoundTrip, ceiling: Option<u64>) -> Option<u64> {
+    crate::lean_heap::set_reported_free_bytes_ceiling(ceiling);
+    let outcome = dispatch_round_trip(trip).0;
+    crate::lean_heap::set_reported_free_bytes_ceiling(None);
+    match (outcome, refused(UNTYPED_REGION_EXHAUSTED)) {
+        (Dispatched::Returned(regs), Some((x1, _))) if regs[1] == x1 => Some(regs[2]),
+        _ => None,
+    }
+}
+
+/// **The kernel heap's refusal of a retype**: first the untyped's own bytes
+/// left are read, unmeasured, from the region's refusal of a carve no region
+/// holds (seL4's `memoryLeft`); then the free bytes the kernel is told are
+/// capped at [`HEAP_REFUSED_CEILING`] (`lean_heap`'s exerciser hook), the
+/// carve measured and refused with `untypedRegionExhausted` carrying exactly
+/// those bytes, the cap lifted; the same refusal under
+/// [`HEAP_REFUSED_SECOND_CEILING`] carries them too, so the payload reads
+/// nothing of the heap's free bytes; then the same carve, unmeasured,
+/// succeeds on the heap's own free bytes and its capability is deleted, which
+/// retires the endpoint — so the refusal was the heap's, not some other
+/// check's, and the state is as it was.
 #[cfg(feature = "hw_target")]
 fn heap_refused_retype(which: &str) -> bool {
+    let region_refused = RoundTrip {
+        returns: refused(UNTYPED_REGION_EXHAUSTED),
+        ..retype(
+            "untyped-retype-memory-left-probe",
+            UNTYPED_CAP,
+            [UNTYPED_REGION_EXHAUSTED_TYPE, CNODE_CAP, FRAME_SLOT],
+            ROOT_IPC_BUFFER,
+        )
+    };
+    let Some(left) = memory_left_refusal(&region_refused, None) else {
+        crate::kprintln!(
+            "[smp-test] FAIL: heap-allocations-per-syscall: untyped-retype-heap-refused: \
+             the region's refusal did not report the untyped's bytes left"
+        );
+        return false;
+    };
+    let heap_refused = RoundTrip {
+        returns: refused_with(UNTYPED_REGION_EXHAUSTED, 1, [Some(left), None, None, None]),
+        ..HEAP_REFUSED_RETYPE
+    };
     crate::lean_heap::set_reported_free_bytes_ceiling(Some(HEAP_REFUSED_CEILING));
-    let refused = heap_allocations_round_trip(&HEAP_REFUSED_RETYPE, which) == Some(true);
+    let refused = heap_allocations_round_trip(&heap_refused, which) == Some(true);
     crate::lean_heap::set_reported_free_bytes_ceiling(None);
+    let second = memory_left_refusal(&HEAP_REFUSED_RETYPE, Some(HEAP_REFUSED_SECOND_CEILING));
+    if second != Some(left) {
+        crate::kprintln!(
+            "[smp-test] FAIL: heap-allocations-per-syscall: untyped-retype-heap-refused: \
+             under a second ceiling the refusal carried {second:?}, not the untyped's {left:#x}"
+        );
+        return false;
+    }
     refused
         && unmeasured(
             &retype(
