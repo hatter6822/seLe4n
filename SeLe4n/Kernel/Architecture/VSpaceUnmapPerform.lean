@@ -136,10 +136,10 @@ theorem rootWithoutTranslationCell_eq (vaddr : SeLe4n.VAddr) (r : VSpaceRoot) :
   dsimp only
   split
   · cases r with
-    | mk asid mappings tableBase tables mappingEpochs sp esp tsp =>
+    | mk asid mappings tableBase tables mappingEpochs sp esp te tsp =>
       induction sp using Squash.ind with
       | h a =>
-        show VSpaceRoot.mk _ _ _ _ _ _ _ _ = _
+        show VSpaceRoot.mk _ _ _ _ _ _ _ _ _ = _
         simp only [VSpaceRoot.mk.injEq, and_true, true_and]
         exact Subsingleton.elim _ _
   · rfl
@@ -160,10 +160,10 @@ theorem rootWithoutEpochCells_eq (vaddr : SeLe4n.VAddr) (r : VSpaceRoot) :
   dsimp only
   split
   · cases r with
-    | mk asid mappings tableBase tables mappingEpochs sp esp tsp =>
+    | mk asid mappings tableBase tables mappingEpochs sp esp te tsp =>
       induction esp using Squash.ind with
       | h a =>
-        show VSpaceRoot.mk _ _ _ _ _ _ _ _ = _
+        show VSpaceRoot.mk _ _ _ _ _ _ _ _ _ = _
         simp only [VSpaceRoot.mk.injEq, and_true, true_and]
         exact Subsingleton.elim _ _
   · rfl

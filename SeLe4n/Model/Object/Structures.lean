@@ -11,6 +11,7 @@ import SeLe4n.Model.Object.Types
 import SeLe4n.Model.Object.Reply
 import SeLe4n.Kernel.RobinHood.Bridge
 import SeLe4n.Model.AsidPoolTable
+import SeLe4n.Model.TableEntries
 
 namespace SeLe4n.Model
 
@@ -231,6 +232,9 @@ structure VSpaceRoot where
   /-- WS-ZA ZA5.4, ZA6.35: the cells the root's maps write their epochs over
       (`EpochSpare`). -/
   epochSpare : EpochSpare := Squash.mk #[]
+  /-- WS-SX SX53.3 part 3.1 (D101): **the address space's top-level entries**,
+      the 512 the walk reads first (`TableEntries`), built with the root. -/
+  topEntries : TableEntries := TableEntries.fresh ()
   /-- WS-ZA ZA5.4: the slot cell a table removal has just taken out of
       `tables`, on its way back to the table (`TableSlotCell`). -/
   tableSlotSpare : TableSlotCell := Squash.mk []
@@ -866,6 +870,9 @@ structure PageTableObject where
       table's cell is part of the table's own memory: a retype carves it with
       the object (`KernelObject.unshare` gives each its own). -/
   slotCell : TableSlotCell := Squash.mk [⟨0, 0, ⟨0⟩⟩]
+  /-- WS-SX SX53.3 part 3.1 (D101): **the table's 512 entries**, as a seL4 page
+      table holds its PTEs (`TableEntries`), built with the table. -/
+  entries : TableEntries := TableEntries.fresh ()
   deriving Repr, DecidableEq
 
 /-- WS-SX SX53.3 part 3.1: **the entries of one translation table**, ARMv8's
@@ -915,7 +922,7 @@ named it and every uninstalled table projects the same way. -/
 @[simp] theorem with_slotCell (p : PageTableObject) (v : TableSlotCell) :
     { p with slotCell := v } = p := by
   cases p
-  simp only [PageTableObject.mk.injEq, true_and]
+  simp only [PageTableObject.mk.injEq, true_and, and_true]
   exact Subsingleton.elim _ _
 
 @[simp] theorem base_uninstalled (p : PageTableObject) : p.uninstalled.base = p.base := rfl
