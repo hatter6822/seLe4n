@@ -277,6 +277,11 @@ MACHINERY_PINS = {
     # WS-SX SX51: the claim-subject census's one `run_cmd`, which checks that
     # each listed theorem's type mentions its subject; it mints no declaration.
     ("SeLe4n/Testing/ClaimSubjectCensus.lean", "run_cmd"): 1,
+    # WS-SX SX53.3 part 2 (D95): the `#assert_internal_codes_confined`
+    # command, which checks that the internal error codes reach the seam only
+    # through the delete runs' exits and fails the build otherwise; it reads
+    # the environment and mints no declaration.
+    ("SeLe4n/Testing/InternalCodeConfinement.lean", "syntax"): 1,
     # WS-SX SX53.1 part 7: the `free_ids_pools` / `free_ids_close` tactics,
     # which close a projection proof's free-ids component from the step's
     # pools equality; the `free_ids_pools` rule registered beside

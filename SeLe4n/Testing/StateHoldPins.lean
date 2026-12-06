@@ -32,7 +32,7 @@ built over it).
 namespace SeLe4n.Testing.StateHoldPins
 open SeLe4n.Testing.StateHoldAnalysis
 
-/-- 4044 holds in 1111 entries. -/
+/-- 4041 holds in 1111 entries. -/
 def pinnedHolds : Array PinnedHold := #[
   { kind := "alias", caller := "Array.append._redArg",
       callee := "_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.Array.append.spec_0._redArg", count := 2 }
@@ -56,6 +56,10 @@ def pinnedHolds : Array PinnedHold := #[
       callee := "SeLe4n.Kernel.untypedRetypeWindowCode", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.Architecture.pageTableUnmap",
       callee := "SeLe4n.Kernel.Architecture.performDetachWrites", count := 1 }
+  -- WS-SX SX53.3 part 2: a restarted syscall's in-place register write (ELR
+  -- moved back to the `SVC`), the shape of `stageCallerReturnWords`'s.
+  , { kind := "alias", caller := "SeLe4n.Kernel.Architecture.rewindCurrentCallerToSvc",
+      callee := "Array.set", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.Architecture.saveCapturedFrameImpl",
       callee := "Array.set", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.Architecture.stageCallerReturnWords",
@@ -478,6 +482,11 @@ def pinnedHolds : Array PinnedHold := #[
       callee := "SeLe4n.Kernel.SchedContextOps.unbindVacateRunningCore", count := 2 }
   , { kind := "alias", caller := "SeLe4n.Kernel.invocationRoutedArm",
       callee := "SeLe4n.Kernel.asidPoolAssignLabelAdmits", count := 1 }
+  -- WS-SX SX53.3 part 2: the revoke and delete arms thread the state through
+  -- the one out-of-line delete loop, replacing their holds on
+  -- `cspaceRevokePerformAt`, `retireFinalObject` and `threadSlotCopiedImpl`.
+  , { kind := "alias", caller := "SeLe4n.Kernel.invocationRoutedArm",
+      callee := "SeLe4n.Kernel.deleteLoopReported", count := 2 }
   , { kind := "alias", caller := "SeLe4n.Kernel.invocationRoutedArm",
       callee := "SeLe4n.Kernel.dispatchInvocationBy", count := 22 }
   , { kind := "alias", caller := "SeLe4n.Kernel.invocationRoutedArm",
