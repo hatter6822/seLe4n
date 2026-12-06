@@ -20601,6 +20601,14 @@ run_check "INVARIANT" rg -n '^def checkSharedFixture \(title path rustConsumer :
 run_check "INVARIANT" rg -n 'checkSharedFixture "[^"]*" abiLayoutFixturePath' tests/SyscallReturnAbiSuite.lean
 run_check "INVARIANT" rg -n 'checkSharedFixture "[^"]*" "tests/fixtures/boot_map\.expected"' tests/
 run_check "INVARIANT" rg -n 'include_str!\("\.\./\.\./\.\./tests/fixtures/abi_layout\.expected"\)' rust/sele4n-abi/tests/conformance.rs
+# WS-SX SX53.2 part 11: the ASID operations' words are in the shared table,
+# the Lean side measured on the kernel's decode and minimum, the Rust side on
+# the argument types the `sele4n-sys` wrappers send.
+run_check "INVARIANT" rg -n -U '^    \+\+ cnodeMintWordLines\n    \+\+ asidArgumentWordLines\n' tests/SyscallReturnAbiSuite.lean
+run_check "INVARIANT" rg -n '^  match SeLe4n\.Kernel\.Architecture\.SyscallArgDecode\.decodeAsidControlMakePoolArgs stub with$' tests/SyscallReturnAbiSuite.lean
+run_check "INVARIANT" rg -n '^    match vspace::AsidControlMakePoolArgs::decode\(&\[1, 2\]\) \{$' rust/sele4n-abi/tests/conformance.rs
+run_check "INVARIANT" rg -n -U '^    let encoded = AsidControlMakePoolArgs \{\n        dest_index: index,\n        dest_depth: depth,\n    \}\n    \.encode\(\);$' rust/sele4n-sys/src/vspace.rs
+run_check "INVARIANT" rg -n '^    let encoded = AsidPoolAssignArgs\.encode\(\);$' rust/sele4n-sys/src/vspace.rs
 run_check "INVARIANT" rg -n 'include_str!\("\.\./\.\./\.\./tests/fixtures/boot_map\.expected"\)' rust/sele4n-hal/src/mmu.rs
 # The boot map installs exactly the Lean map: the window is the Lean extent,
 # and the mirrored-literal test and the regex scan of `Board.lean` it stood

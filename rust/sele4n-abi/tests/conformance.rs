@@ -2491,6 +2491,37 @@ fn abi_layout_matches_the_lean_table() {
             }
         }
     }
+    // The ASID operations' words, measured as the Lean side measures them:
+    // how many words each call carries, then MakePool's two decoded from
+    // `[1, 2]`, each named by the field it lands in.
+    rendered.push_str(&std::format!(
+        "asidPoolAssignWords {}\n",
+        vspace::AsidPoolAssignArgs.encode().len()
+    ));
+    let make_pool = vspace::AsidControlMakePoolArgs {
+        dest_index: CPtr::from(0u64),
+        dest_depth: 0,
+    };
+    rendered.push_str(&std::format!(
+        "asidControlMakePoolWords {}\n",
+        make_pool.encode().len()
+    ));
+    match vspace::AsidControlMakePoolArgs::decode(&[1, 2]) {
+        Err(_) => rendered.push_str("asidControlMakePoolWord refused\n"),
+        Ok(a) => {
+            for i in 0..2u64 {
+                let v = i + 1;
+                let owner = if a.dest_index.raw() == v {
+                    "dstIndex"
+                } else if a.dest_depth == v {
+                    "dstDepth"
+                } else {
+                    "unread"
+                };
+                rendered.push_str(&std::format!("asidControlMakePoolWord {i} {owner}\n"));
+            }
+        }
+    }
     // The error payload's message-register layout, measured as the Lean side
     // measures it: each shape is built with the sentinels `0xA1`, `0xA2`,
     // `0xA3` in its numeric fields, and MR `i` is owned by the field whose

@@ -49,7 +49,7 @@ enforcement, and scheduling.
 
 | Attribute | Value |
 |-----------|-------|
-| **Package version** | `0.37.114` (`lakefile.toml`) |
+| **Package version** | `0.37.115` (`lakefile.toml`) |
 | **Lean toolchain** | `v4.28.0` (`lean-toolchain`) |
 | **Production LoC** | 735,853 across 747 Lean files |
 | **Test LoC** | 96,909 across 74 Lean test suites |
@@ -575,6 +575,15 @@ root's ASID leaves that translation, as seL4 leaves the PTE; and no map adds to
 a stale root, since the frame map writes only the root its ASID resolves to
 (`vspaceMapFromFrameCap_keeps_staleRoot`) and the table map refuses a stale
 root (`rootAsidLive`).
+
+SX53.2 is complete at part 11 (v0.37.115).  The two calls' message words are
+rows of the Lean/Rust shared ABI table (`tests/fixtures/abi_layout.expected`):
+`seL4_ARM_ASIDPool_Assign` carries none (its address space is extra
+capability 0), and `seL4_ARM_ASIDControl_MakePool` carries the destination
+index then depth (its untyped and destination CNode are extra capabilities 0
+and 1).  The Lean side measures the kernel's decode, and the Rust side the
+argument types (`AsidPoolAssignArgs`, `AsidControlMakePoolArgs`) that the
+`sele4n-sys` wrappers send.
 
 **The pools' labels (since v0.37.106).**  Every ASID carries its pool's label
 as l4v's `pasASIDAbs` labels it.  Since v0.37.112 a pool's label is its

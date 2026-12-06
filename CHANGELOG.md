@@ -1,3 +1,40 @@
+## v0.37.115 — ASID pools, part 11: the fixtures and pins; SX53.2 complete (WS-SX SX53.2)
+
+The last part of SX53.2. It was measured first against the row's exit
+criteria; one of them was open, and this part closes it.
+
+- **The two calls' words in the shared ABI table.** `abi_layout.expected`, the
+  table the Lean suite emits and the Rust conformance suite renders from its
+  own types, now holds `seL4_ARM_ASIDPool_Assign`'s words (none: its address
+  space is extra capability 0) and `seL4_ARM_ASIDControl_MakePool`'s (the
+  destination index, then its depth; the untyped and the destination CNode
+  are extra capabilities 0 and 1). Each side measures rather than restates:
+  - The Lean side reads the kernel's minimum (`truncationMinimum`) and
+    decodes MakePool's words `[1, 2]` with the kernel's decoder
+    (`decodeAsidControlMakePoolArgs`), naming each word by the field it lands
+    in (`asidArgumentWordLines`).
+  - The Rust side does the same with new argument types in `sele4n-abi`
+    (`AsidPoolAssignArgs`, `AsidControlMakePoolArgs`, with a round-trip test),
+    which the `sele4n-sys` wrappers (`asid_pool_assign`,
+    `asid_control_make_pool`) now encode their message from, so the table
+    measures what a caller sends. No word or register changes.
+  - Tier 3 anchors both renders and both wrappers' use of the types.
+- **The rest was already met, and is checked at this head.**
+  - The conformance table's rows 53 and 54 are implemented (parts 3 and 6).
+  - QEMU runs Assign (success; refused `TruncatedMessage` and
+    `InvalidCapability 1`) and MakePool (success; refused `RevokeFirst`,
+    `InvalidCapability 1` and a short message), and assigns every carved root
+    before any map into it; an unassigned root's refusals are
+    `vspace_capability_binding_suite` §5r.
+  - Tier 3 anchors the lookup (`asidPoolView`, `asidLookup`) and refuses
+    `freshAsid`, `asidTable` and `asidPoolsWellFormed`.
+  - The image pins (`kernel_image_survivors.json`,
+    `compiled_reach_pins.json`) are exact by their gates, were re-pinned at
+    parts 7 to 10, and hold on both boards' images.
+- **D76:** no theorem or definition is restated or removed by this part.
+- **SX53.2 is complete**, in the plan row, `docs/REGISTERED_DEBT.md` and
+  `docs/agent_guide/WORKSTREAM_CONTEXT.md`.
+
 ## v0.37.114 — ASID pools, part 10: a pool's delete is seL4's deleteASIDPool (WS-SX SX53.2)
 
 The tenth part of SX53.2. In seL4, deleting the last capability to an ASID pool

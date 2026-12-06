@@ -87,6 +87,10 @@ cnodeMintWord 2 srcIndex
 cnodeMintWord 3 srcDepth
 cnodeMintWord 4 rights
 cnodeMintWord 5 badge
+asidPoolAssignWords 0
+asidControlMakePoolWords 2
+asidControlMakePoolWord 0 dstIndex
+asidControlMakePoolWord 1 dstDepth
 errorPayload invalidCapability length 1 mr0 capNumber
 errorPayload invalidArgument length 1 mr0 argNumber
 errorPayload rangeError length 2 mr0 rangeMin mr1 rangeMax

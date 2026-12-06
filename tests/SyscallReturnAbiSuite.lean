@@ -1607,6 +1607,30 @@ private def cnodeMintWordLines : List String :=
         else "unread"
       s!"cnodeMintWord {i} {owner}"
 
+/-- **The ASID operations' words, measured** (WS-SX SX53.2 part 11): how many
+words each call carries (the kernel's own minimum, `truncationMinimum`), and
+MakePool's two words decoded with word `i` holding `i + 1`, word `i` owned by
+the field that comes back holding it.  seL4's order
+(`decodeARMMMUInvocation`): MakePool's destination index and depth, its
+untyped and destination CNode being extra capabilities 0 and 1; Assign's
+address space is extra capability 0, and it carries no word. -/
+private def asidArgumentWordLines : List String :=
+  let stub : SyscallDecodeResult :=
+    { capAddr := SeLe4n.CPtr.ofNat 0, msgInfo := { length := 2, extraCaps := 2, label := 0 },
+      syscallId := .asidControlMakePool, msgRegs := #[⟨1⟩, ⟨2⟩] }
+  [ s!"asidPoolAssignWords {SeLe4n.Kernel.Architecture.SyscallArgDecode.truncationMinimum .asidPoolAssign}",
+    s!"asidControlMakePoolWords {SeLe4n.Kernel.Architecture.SyscallArgDecode.truncationMinimum .asidControlMakePool}" ] ++
+  match SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeAsidControlMakePoolArgs stub with
+  | .error _ => ["asidControlMakePoolWord refused"]
+  | .ok a =>
+    (List.range 2).map fun i =>
+      let v := i + 1
+      let owner :=
+        if a.dstIndex.toNat == v then "dstIndex"
+        else if a.dstDepth == v then "dstDepth"
+        else "unread"
+      s!"asidControlMakePoolWord {i} {owner}"
+
 /-- **WS-SX SX1.2: the error payload's message-register layout, measured.**
 Each payload shape is built with distinct sentinels in its numeric fields
 (`0xA1`, `0xA2`, `0xA3` in constructor order) and run through the error frame
@@ -1663,6 +1687,7 @@ private def abiLayoutTableLines : List String :=
          s!"syscallAbiVersion {Kernel.Architecture.syscallAbiVersion}" ]
     ++ [ s!"ipcBufferCapsOrBadgesBase {Kernel.Architecture.IpcBufferRead.ipcBufferOverflowBaseWord + Kernel.Architecture.IpcBufferRead.ipcBufferCapsOrBadgesWord 0}" ]
     ++ cnodeMintWordLines
+    ++ asidArgumentWordLines
     ++ errorPayloadLayoutLines
 
 private def abiLayoutFixturePath : String := "tests/fixtures/abi_layout.expected"

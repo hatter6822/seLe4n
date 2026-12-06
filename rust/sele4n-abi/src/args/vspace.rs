@@ -4,7 +4,7 @@
 //! Lean: `SeLe4n/Kernel/Architecture/SyscallArgDecode.lean` lines 117–131.
 
 use crate::args::PagePerms;
-use sele4n_types::{Asid, KernelError, KernelResult, VAddr};
+use sele4n_types::{Asid, CPtr, KernelError, KernelResult, VAddr};
 
 /// Arguments for `vspaceMap` (syscall 9) — seL4's `seL4_ARM_Page_Map`.
 /// Register mapping: x2 = the virtual address, x3 = seL4's rights word
@@ -124,9 +124,72 @@ impl PageTableMapArgs {
     }
 }
 
+/// Arguments for `asidPoolAssign` (syscall 49) — seL4's
+/// `seL4_ARM_ASIDPool_Assign`.  The call carries no word: the address space is
+/// the message's extra capability 0.
+///
+/// Lean: `truncationMinimum .asidPoolAssign` (SyscallArgDecode.lean, WS-SX
+/// SX53.2 part 3)
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AsidPoolAssignArgs;
+
+impl AsidPoolAssignArgs {
+    pub const fn encode(&self) -> [u64; 0] {
+        []
+    }
+}
+
+/// Arguments for `asidControlMakePool` (syscall 50) — seL4's
+/// `seL4_ARM_ASIDControl_MakePool`.  Register mapping: x2 = the index and
+/// x3 = the depth of the slot the pool capability goes to, both read in the
+/// CNode capability sent as extra capability 1; the untyped is extra
+/// capability 0, no word.
+///
+/// Lean: `AsidControlMakePoolArgs` (SyscallArgDecode.lean, WS-SX SX53.2 part 6)
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AsidControlMakePoolArgs {
+    pub dest_index: CPtr,
+    pub dest_depth: u64,
+}
+
+impl AsidControlMakePoolArgs {
+    pub const fn encode(&self) -> [u64; 2] {
+        [self.dest_index.raw(), self.dest_depth]
+    }
+
+    /// Decode from message registers. Requires 2 registers; no value is
+    /// refused here (the kernel's slot lookup checks the depth).
+    pub fn decode(regs: &[u64]) -> KernelResult<Self> {
+        if regs.len() < 2 {
+            return Err(KernelError::InvalidMessageInfo);
+        }
+        Ok(Self {
+            dest_index: CPtr::from(regs[0]),
+            dest_depth: regs[1],
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn asid_control_make_pool_roundtrip() {
+        let args = AsidControlMakePoolArgs {
+            dest_index: CPtr::from(7u64),
+            dest_depth: 64,
+        };
+        assert_eq!(
+            AsidControlMakePoolArgs::decode(&args.encode()).unwrap(),
+            args
+        );
+        assert_eq!(
+            AsidControlMakePoolArgs::decode(&[1]),
+            Err(KernelError::InvalidMessageInfo)
+        );
+        assert_eq!(AsidPoolAssignArgs.encode().len(), 0);
+    }
 
     #[test]
     fn map_roundtrip() {

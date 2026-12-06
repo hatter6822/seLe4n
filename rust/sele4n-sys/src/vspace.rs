@@ -3,7 +3,10 @@
 //!
 //! Lean: `SeLe4n/Kernel/API.lean` — `apiVspaceMap`, `apiVspaceUnmap`.
 
-use sele4n_abi::args::{PagePerms, PageTableMapArgs, VSpaceMapArgs, VSpaceUnifyInstructionArgs};
+use sele4n_abi::args::{
+    AsidControlMakePoolArgs, AsidPoolAssignArgs, PagePerms, PageTableMapArgs, VSpaceMapArgs,
+    VSpaceUnifyInstructionArgs,
+};
 use sele4n_abi::{invoke_syscall, IpcBuffer, MessageInfo, SyscallRequest, SyscallResponse};
 #[cfg(test)]
 use sele4n_types::KernelError;
@@ -135,10 +138,11 @@ pub fn asid_pool_assign(
     vspace_root: CPtr,
     buf: &mut IpcBuffer,
 ) -> KernelResult<SyscallResponse> {
+    let encoded = AsidPoolAssignArgs.encode();
     buf.caps_or_badges[0] = vspace_root.raw();
     invoke_syscall(SyscallRequest {
         cap_addr: pool_cap,
-        msg_info: MessageInfo::new_const(0, 1, 0),
+        msg_info: MessageInfo::new_const(encoded.len() as u8, 1, 0),
         msg_regs: [0, 0, 0, 0],
         syscall_id: SyscallId::AsidPoolAssign,
         reply_cap: CPtr::NULL,
@@ -175,12 +179,17 @@ pub fn asid_control_make_pool(
     depth: u64,
     buf: &mut IpcBuffer,
 ) -> KernelResult<SyscallResponse> {
+    let encoded = AsidControlMakePoolArgs {
+        dest_index: index,
+        dest_depth: depth,
+    }
+    .encode();
     buf.caps_or_badges[0] = untyped.raw();
     buf.caps_or_badges[1] = root.raw();
     invoke_syscall(SyscallRequest {
         cap_addr: control_cap,
-        msg_info: MessageInfo::new_const(2, 2, 0),
-        msg_regs: [index.raw(), depth, 0, 0],
+        msg_info: MessageInfo::new_const(encoded.len() as u8, 2, 0),
+        msg_regs: [encoded[0], encoded[1], 0, 0],
         syscall_id: SyscallId::AsidControlMakePool,
         reply_cap: CPtr::NULL,
     })
