@@ -479,8 +479,6 @@ def pinnedHolds : Array PinnedHold := #[
   , { kind := "alias", caller := "SeLe4n.Kernel.invocationRoutedArm",
       callee := "SeLe4n.Kernel.asidPoolAssignLabelAdmits", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.invocationRoutedArm",
-      callee := "SeLe4n.Kernel.cspaceRevokePerformAt", count := 1 }
-  , { kind := "alias", caller := "SeLe4n.Kernel.invocationRoutedArm",
       callee := "SeLe4n.Kernel.dispatchInvocationBy", count := 22 }
   , { kind := "alias", caller := "SeLe4n.Kernel.invocationRoutedArm",
       callee := "SeLe4n.Kernel.irqHandlerSetNotificationBindAt", count := 1 }
@@ -491,9 +489,9 @@ def pinnedHolds : Array PinnedHold := #[
   , { kind := "alias", caller := "SeLe4n.Kernel.invocationRoutedArm",
       callee := "SeLe4n.Kernel.markKeyChangeParts", count := 2 }
   , { kind := "alias", caller := "SeLe4n.Kernel.invocationRoutedArm",
-      callee := "SeLe4n.Kernel.retireFinalObject", count := 3 }
+      callee := "SeLe4n.Kernel.retireFinalObject", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.invocationRoutedArm",
-      callee := "SeLe4n.Kernel.threadSlotCopiedImpl", count := 3 }
+      callee := "SeLe4n.Kernel.threadSlotCopiedImpl", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.invocationRoutedArm",
       callee := "SeLe4n.Kernel.unbindSchedContextNotification", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.invocationRoutedArm",

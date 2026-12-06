@@ -9,6 +9,7 @@
 
 import Lean
 import SeLe4n
+import SeLe4n.Testing.DeclarationKind
 
 /-!
 # The internal codes are confined to the delete arms
@@ -65,12 +66,10 @@ partial def termConsts (e : Expr) (acc : Array Name := #[]) : Array Name :=
   | .proj _ _ b => termConsts b acc
   | _ => acc
 
-/-- A definition's body, `none` for anything else. -/
+/-- A definition's body, `none` for anything else: whether it carries one is
+`bodyBearing`'s answer. -/
 def bodyOf? (env : Environment) (n : Name) : Option Expr :=
-  match env.find? n with
-  | some (.defnInfo d) => some d.value
-  | some (.opaqueInfo d) => some d.value
-  | _ => none
+  if DeclarationKind.bodyBearingName env n then (env.find? n).bind (·.value? (allowOpaque := true)) else none
 
 /-- What a definition names: its body's term constants and the replacements
 the compiler runs in its place. -/
@@ -83,16 +82,20 @@ def edges (env : Environment) (n : Name) : Array Name := Id.run do
 /-- The type constants one type constant is built from: an inductive's
 constructors' types, a definition's body.  An axiom or an opaque constant is
 built from nothing the walk can read, so it is reported as `none`. -/
-def typeParts (env : Environment) (n : Name) : Option (Array Name) :=
-  match env.find? n with
-  | some (.inductInfo i) => some <| i.ctors.foldl (init := #[]) fun acc c =>
+def typeParts (env : Environment) (n : Name) : Option (Array Name) := do
+  let ci ← env.find? n
+  if let some i := isInductiveCore? env n then
+    return i.ctors.foldl (init := #[]) fun acc c =>
       match env.find? c with
-      | some ci => acc ++ ci.type.getUsedConstants
+      | some cc => acc ++ cc.type.getUsedConstants
       | none => acc
-  | some (.defnInfo d) => some d.value.getUsedConstants
-  | some (.ctorInfo c) => some c.type.getUsedConstants
-  | some (.thmInfo _) | some (.recInfo _) | some (.quotInfo _) => some #[]
-  | _ => none
+  if ci.isCtor then return ci.type.getUsedConstants
+  -- a definition's body (`bodyBearing`); an opaque constant's is hidden, so
+  -- `value?` answers `none` for it
+  if DeclarationKind.bodyBearing ci then return (← ci.value?).getUsedConstants
+  if ci.isAxiom then none
+  -- a theorem, a recursor or a quotient primitive holds no value of the type
+  return #[]
 
 /-- **Whether a value of a type built from `starts` can hold a `target`**:
 `target` is reachable through the types' parts.  A constant whose parts cannot
@@ -213,9 +216,7 @@ def altPatterns (env : Environment) (matcher : Name) (info : Match.MatcherInfo) 
 /-- Whether `e` is a constructor of the inductive `ty`. -/
 def isCtorOf (env : Environment) (ty : Name) (e : Expr) : Bool :=
   match e with
-  | .const c _ => match env.find? c with
-    | some (.ctorInfo ci) => ci.induct == ty
-    | _ => false
+  | .const c _ => (isInductiveCore? env ty).any (·.ctors.contains c)
   | _ => false
 
 /-- What the arm scan finds: each place a run is named outside a delete arm,
@@ -274,7 +275,9 @@ partial def armScan (env : Environment) (runs : Array Name) (sidType : Name) (e 
 arguments, must be `(f …).isInternal = false`, or `e.isInternal = false` for an
 argument `e` that a hypothesis `f … = .error e` names. -/
 def trustedSubject? (env : Environment) (isInternal : Name) (thm : Name) : Option Name := do
-  let some (.thmInfo t) := env.find? thm | none
+  -- a theorem: a declaration with a value that is no program (`bodyBearing`)
+  let some t := env.find? thm | none
+  unless t.hasValue && !DeclarationKind.bodyBearing t do none
   -- the binders' types, outermost first, and the statement past them
   let rec go (e : Expr) (doms : Array Expr) : Array Expr × Expr :=
     match e with
@@ -314,10 +317,10 @@ def resolveAll (ids : Array Ident) : CommandElabM (Array Name) :=
   ids.mapM fun i => liftCoreM (realizeGlobalConstNoOverloadWithInfo i)
 
 /-- The inductive a constructor builds, refused for anything else. -/
-def inductOf (env : Environment) (c : Name) : CommandElabM Name := do
-  match env.find? c with
-  | some (.ctorInfo ci) => return ci.induct
-  | _ => throwError "#assert_internal_codes_confined: {c} is not a constructor"
+def inductOf (c : Name) : CommandElabM Name := do
+  match ← isCtor? c with
+  | some ci => return ci.induct
+  | none => throwError "#assert_internal_codes_confined: {c} is not a constructor"
 
 @[command_elab assertInternalCodesConfined]
 def elabAssertInternalCodesConfined : CommandElab := fun stx => do
@@ -335,15 +338,15 @@ def elabAssertInternalCodesConfined : CommandElab := fun stx => do
   let env ← getEnv
   if internal.isEmpty || runs.isEmpty || exitNames.size != 2 || loops.isEmpty || arms.isEmpty then
     throwError "#assert_internal_codes_confined: an empty list decides nothing"
-  let errTy ← inductOf env internal[0]!
+  let errTy ← inductOf internal[0]!
   for c in internal do
-    unless (← inductOf env c) == errTy do throwError "{c} is not a {errTy} constructor"
-  let sidTy ← inductOf env arms[0]!
+    unless (← inductOf c) == errTy do throwError "{c} is not a {errTy} constructor"
+  let sidTy ← inductOf arms[0]!
   for c in arms do
-    unless (← inductOf env c) == sidTy do throwError "{c} is not a {sidTy} constructor"
+    unless (← inductOf c) == sidTy do throwError "{c} is not a {sidTy} constructor"
   -- The arm list is a pin: it must be exactly the constructors the code's own
   -- predicate marks preemptible, each reduced to a Boolean literal.
-  let some (.inductInfo sidInfo) := env.find? sidTy
+  let some sidInfo := isInductiveCore? env sidTy
     | throwError "#assert_internal_codes_confined: {sidTy} is not an inductive"
   let mut preemptibleArms : Array Name := #[]
   for c in sidInfo.ctors do

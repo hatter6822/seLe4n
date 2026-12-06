@@ -700,12 +700,12 @@ theorem deleteLoopK_depth_free {α : Type} (done stopped illegal : SystemState �
     · simp only [h1, if_false]
       exact deleteLoopK_depth_free done stopped illegal ec src srcSlot revoking zc zs K units
         depth _ x1 (SeLe4n.Slot.ofNat k) _ st1 y (x1 :: rest) m hB1 hK1 hLen2 rfl hP2
-termination_by units depth budget => (deleteWorkUnitLimit - units, depth, budget)
-decreasing_by
-  all_goals simp_wf
-  all_goals first
-    | (apply Prod.Lex.left; omega)
-    | (apply Prod.Lex.right; apply Prod.Lex.left; omega)
+  termination_by units depth budget => (deleteWorkUnitLimit - units, depth, budget)
+  decreasing_by
+    all_goals simp_wf
+    all_goals first
+      | (apply Prod.Lex.left; omega)
+      | (apply Prod.Lex.right; apply Prod.Lex.left; omega)
 
 /-- WS-SX SX53.3 part 2: **the delete loop's way down never binds**
 (`zombieDepth`): a pass from the loop's own slot runs the same with any deeper
@@ -976,15 +976,15 @@ theorem deleteLoopK_legal (ec : Concurrency.CoreId) (src : SeLe4n.ObjId) (srcSlo
     rw [show ph = (ph - 4) + 4 by omega, deleteLoopK_phase_past]
     exact deleteLoopK_legal ec src srcSlot revoking Z _ _ _ 0 depth budget cnode slot cls st hB hZ
       (fun _ h => by cases h) (fun h => by cases h)
-termination_by _ _ units ph depth budget => (deleteWorkUnitLimit - units, deletePhaseRank ph, depth, budget)
-decreasing_by
-  all_goals simp_wf
-  all_goals first
-    | (apply Prod.Lex.left; omega)
-    | (apply Prod.Lex.right; apply Prod.Lex.right; apply Prod.Lex.left; omega)
-    | (apply Prod.Lex.right; apply Prod.Lex.left; simp [deletePhaseRank]; done)
-    | (apply Prod.Lex.right; apply Prod.Lex.left; unfold deletePhaseRank; split <;> split <;> omega)
-    | (subst_vars; apply Prod.Lex.right; apply Prod.Lex.right; apply Prod.Lex.left; omega)
+  termination_by _ _ units ph depth budget => (deleteWorkUnitLimit - units, deletePhaseRank ph, depth, budget)
+  decreasing_by
+    all_goals simp_wf
+    all_goals first
+      | (apply Prod.Lex.left; omega)
+      | (apply Prod.Lex.right; apply Prod.Lex.right; apply Prod.Lex.left; omega)
+      | (apply Prod.Lex.right; apply Prod.Lex.left; simp [deletePhaseRank]; done)
+      | (apply Prod.Lex.right; apply Prod.Lex.left; unfold deletePhaseRank; split <;> split <;> omega)
+      | (subst_vars; apply Prod.Lex.right; apply Prod.Lex.right; apply Prod.Lex.left; omega)
 
 /-- WS-SX SX53.3 part 2: **the delete loop's illegal exit is unreachable on a
 state the capability invariants hold in**, from any of its entry points (the
@@ -1032,20 +1032,25 @@ theorem deleteLoop_slotsShrink (ec : Concurrency.CoreId) (src : SeLe4n.ObjId)
   (deleteLoop_chain ec src srcSlot revoking zc zs units ph depth budget cnode slot cls st).slotsShrink
     hB
 
-/-- WS-SX SX53.3 part 2: **a revocation never meets a unit it cannot run** on a
-state the capability invariants hold in, so its arm never answers `deleteStuck`
-there. -/
-theorem cspaceRevoke_not_illegal (ec : Concurrency.CoreId) (cnode : SeLe4n.ObjId)
+/-- WS-SX SX53.3 part 2: **a revocation's arm never answers `deleteStuck`** on a
+state the capability invariants hold in: the loop never meets a unit it cannot
+run there (`deleteLoop_legal`), so the arm answers that the run stopped at a
+preemption point or finished. -/
+theorem cspaceRevokeRunR_not_stuck (ec : Concurrency.CoreId) (cnode : SeLe4n.ObjId)
     (slot : SeLe4n.Slot) {st : SystemState} (hB : capabilityInvariantBundle st) :
-    deleteLoopIllegal ec cnode slot true cnode slot 0 3 0 0 cnode slot 0 st = false :=
-  (deleteLoop_legal ec cnode slot true cnode slot 0 3 0 0 cnode slot 0 hB
-    (fun h => by cases h) (fun h => by cases h)).1
+    cspaceRevokeRunR ec cnode slot st =
+      if deleteLoopStops ec cnode slot true cnode slot 0 3 0 0 cnode slot 0 st then
+        deleteRunPreempted (cspaceRevokePerformAt ec cnode slot st)
+      else deleteRunDone (cspaceRevokePerformAt ec cnode slot st) := by
+  rw [cspaceRevokeRunR_eq, (deleteLoop_legal ec cnode slot true cnode slot 0 3 0 0 cnode slot 0
+    hB (fun h => by cases h) (fun h => by cases h)).1]
+  simp only [Bool.false_eq_true, ↓reduceIte]
 
 /-- WS-SX SX53.3 part 2: **a revocation the loop does not stop is complete**: on
 a state the capability invariants hold in, a successful revocation whose loop
 ends at its goal rather than at a preemption point (`deleteLoopStops`) or at a
 unit it cannot run (`deleteLoopIllegal`, never taken there:
-`cspaceRevoke_not_illegal`) leaves its source with no children, as seL4's `cteRevoke` does.  The loop's goal is the
+`cspaceRevokeRunR_not_stuck`) leaves its source with no children, as seL4's `cteRevoke` does.  The loop's goal is the
 source reading no first child (`deleteLoop_revoke_goal`), and the invariants the
 revocation keeps make that link the head of the source's children
 (`cdtLinksAgree`). -/
@@ -1062,7 +1067,8 @@ theorem cspaceRevokeCdtFinalising_ok_childless (ec : Concurrency.CoreId) (addr :
     subst h
     have h0 := deleteLoop_revoke_goal ec addr.cnode addr.slot true addr.cnode addr.slot 0 3 0 0
       addr.cnode addr.slot 0 st hRun
-      (cspaceRevoke_not_illegal ec addr.cnode addr.slot hInv) rfl
+      (deleteLoop_legal ec addr.cnode addr.slot true addr.cnode addr.slot 0 3 0 0 addr.cnode
+        addr.slot 0 hInv (fun h => by cases h) (fun h => by cases h)).1 rfl
     have hHead := hB.linksAgree.firstChild ⟨addr.cnode, addr.slot⟩
     rw [slotLinkAt_eq_decodeLink] at hHead
     unfold cspaceRevokePerformAt at hHead

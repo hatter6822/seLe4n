@@ -2618,7 +2618,7 @@ def capabilityGuarantees : List Name := [
   ``SeLe4n.Kernel.untypedSourceSetFull_cases,
   ``SeLe4n.Kernel.deleteLoopK_depth_never_binds,
   ``SeLe4n.Kernel.zombieDelete_legal,
-  ``SeLe4n.Kernel.cspaceRevoke_not_illegal,
+  ``SeLe4n.Kernel.cspaceRevokeRunR_not_stuck,
   ``SeLe4n.Kernel.untypedStage_preserves_capabilityInvariantBundle]
 
 /-- Lifecycle: retype, cleanup and suspension. -/

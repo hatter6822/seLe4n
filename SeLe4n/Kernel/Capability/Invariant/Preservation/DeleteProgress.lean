@@ -624,16 +624,16 @@ theorem deleteLoopK_progress (ec : Concurrency.CoreId) (src : SeLe4n.ObjId)
     rw [show ph = (ph - 4) + 4 by omega, deleteLoopK_phase_past]
     exact deleteLoopK_progress ec src srcSlot revoking s0 _ _ _ 0 depth budget cnode slot cls st
       hQ hLe hU1 (fun h => by cases h) (fun h => by cases h) (fun hr _ => hR6 hr (by omega))
-termination_by _ _ units ph depth budget =>
-  (deleteWorkUnitLimit - units, deletePhaseRank ph, depth, budget)
-decreasing_by
-  all_goals simp_wf
-  all_goals first
-    | (apply Prod.Lex.left; omega)
-    | (apply Prod.Lex.right; apply Prod.Lex.right; apply Prod.Lex.left; omega)
-    | (apply Prod.Lex.right; apply Prod.Lex.left; simp [deletePhaseRank]; done)
-    | (apply Prod.Lex.right; apply Prod.Lex.left; unfold deletePhaseRank; split <;> split <;> omega)
-    | (subst_vars; apply Prod.Lex.right; apply Prod.Lex.right; apply Prod.Lex.left; omega)
+  termination_by _ _ units ph depth budget =>
+    (deleteWorkUnitLimit - units, deletePhaseRank ph, depth, budget)
+  decreasing_by
+    all_goals simp_wf
+    all_goals first
+      | (apply Prod.Lex.left; omega)
+      | (apply Prod.Lex.right; apply Prod.Lex.right; apply Prod.Lex.left; omega)
+      | (apply Prod.Lex.right; apply Prod.Lex.left; simp [deletePhaseRank]; done)
+      | (apply Prod.Lex.right; apply Prod.Lex.left; unfold deletePhaseRank; split <;> split <;> omega)
+      | (subst_vars; apply Prod.Lex.right; apply Prod.Lex.right; apply Prod.Lex.left; omega)
 
 /-- WS-SX SX53.3 part 2: **a run of the delete loop that stops leaves a lower
 state**: from a revocation's head (phase `3`) or a delete's pass head (phase

@@ -4229,18 +4229,16 @@ answer builds no error (`errorRefusalWordsW_eq`). -/
     let msgLen :=
       if len ≤ 4 then len
       else if Architecture.errorOverflowWritten s tid len then len else 4
-    if d = KernelError.preempted.toDiscriminant then
-      ((4, 0, 0, 0, 0, 0, 0),
-        recordSyscallRefusalW ctx executingCore opCode tid d w0 w1 w2 w3 w4 x0
-          (Architecture.recordErrorOverflowWord s tid len w4))
+    let s' := recordSyscallRefusalW ctx executingCore opCode tid d w0 w1 w2 w3 w4 x0
+      (Architecture.recordErrorOverflowWord s tid len w4)
+    if d = KernelError.preempted.toDiscriminant then ((4, 0, 0, 0, 0, 0, 0), s')
     else
       ((0, 0, (Architecture.errorLabelBase + da).toUInt64 <<< 12 ||| msgLen.toUInt64, w0, w1, w2, w3),
-        recordSyscallRefusalW ctx executingCore opCode tid d w0 w1 w2 w3 w4 x0
-          (Architecture.recordErrorOverflowWord s tid len w4))
-  else if d = KernelError.preempted.toDiscriminant then
-    ((4, 0, 0, 0, 0, 0, 0), recordSyscallRefusalW ctx executingCore opCode tid d w0 w1 w2 w3 w4 x0 s)
+        s')
   else
-    ((3, 0, 0, 0, 0, 0, 0), recordSyscallRefusalW ctx executingCore opCode tid d w0 w1 w2 w3 w4 x0 s)
+    let s' := recordSyscallRefusalW ctx executingCore opCode tid d w0 w1 w2 w3 w4 x0 s
+    if d = KernelError.preempted.toDiscriminant then ((4, 0, 0, 0, 0, 0, 0), s')
+    else ((3, 0, 0, 0, 0, 0, 0), s')
 
 theorem errorRefusalWordsW_eq (ctx : LabelingContext)
     (executingCore : SeLe4n.Kernel.Concurrency.CoreId) (syscallId opCode : UInt32)
