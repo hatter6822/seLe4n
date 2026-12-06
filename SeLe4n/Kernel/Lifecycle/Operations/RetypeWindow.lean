@@ -160,7 +160,9 @@ the untyped lies in holding `count` free ids (`drawableObjIds`, its label's
 quota, which also bounds the object store: no store holds more objects than
 its free ids leave room for, `SystemState.idPoolsCounted`), every object id
 the window draws inside the physical address space, and the kernel heap for
-all of them (`heapOk`).
+all of them (`heapOk`).  Both memory refusals answer the untyped's own bytes
+left (`untypedMemoryLeft`, seL4's `memoryLeft`), never the kernel heap's free
+bytes, which every security label shares.
 `none` is an admitted window. -/
 @[inline] def untypedRetypeWindowRefusalWith (st : SystemState) (src dst : CSpaceAddr)
     (ty : KernelObjectType) (size : Nat) (heapOk : Bool)
@@ -182,7 +184,7 @@ all of them (`heapOk`).
           if !retypeResetAdmitted st src ut then some .revocationRequired
           else if !ut.canAllocate (alignedCarveIndex ty size ut (retypeFreeIndex st src utCap))
               (count * size) then
-            some (.untypedRegionExhausted (ut.regionSize - retypeFreeIndex st src utCap).toUInt64)
+            some (.untypedRegionExhausted (untypedMemoryLeft st src utCap ut))
           else if ut.isDevice && !ty.deviceBackable then some .untypedDeviceRestriction
           else if size < objectTypeAllocSize ty then some .untypedAllocSizeTooSmall
           else if drawableObjIds st.idPools untypedId < count then
@@ -192,7 +194,7 @@ all of them (`heapOk`).
             | some e => some e
             | none =>
               if !heapOk then
-                some (.untypedRegionExhausted st.machine.kernelHeapFreeBytes.toUInt64)
+                some (.untypedRegionExhausted (untypedMemoryLeft st src utCap ut))
               else none
     | _ => some (.invalidCapability 0)
 
@@ -220,6 +222,50 @@ theorem untypedRetypeWindowRefusalCode_eq (st : SystemState) (src dst : CSpaceAd
   unfold untypedRetypeWindowRefusalCode untypedRetypeWindowRefusal
   rw [CarveRequest.objectTypeW_eq k n dom core, CarveRequest.sizeW_eq k n dom core,
     CarveRequest.windowHeapBytesW_eq st k n count dom core]
+
+/-- **A window's refusal reads the kernel heap's free bytes only through its
+admission bit** `heapOk`: two states that differ only in the heap's free bytes
+answer the same refusal for the same bit, so the count itself never reaches the
+caller.  What remains is the one bit, refused by the heap or not. -/
+theorem untypedRetypeWindowRefusalWith_heapFree (st : SystemState) (src dst : CSpaceAddr)
+    (ty : KernelObjectType) (size : Nat) (heapOk : Bool) (count free : Nat) :
+    untypedRetypeWindowRefusalWith
+        { st with machine := { st.machine with kernelHeapFreeBytes := free } }
+        src dst ty size heapOk count =
+      untypedRetypeWindowRefusalWith st src dst ty size heapOk count := by
+  have hSlots : ∀ i k, retypeWindowSlotsRefusal
+      { st with machine := { st.machine with kernelHeapFreeBytes := free } } dst.cnode dst.slot i k =
+      retypeWindowSlotsRefusal st dst.cnode dst.slot i k := by
+    intro i k
+    induction k generalizing i with
+    | zero => rfl
+    | succ k ih => simp only [retypeWindowSlotsRefusal, ih]; rfl
+  have hAddr : ∀ untypedId i k, retypeWindowAddressRefusal
+      { st with machine := { st.machine with kernelHeapFreeBytes := free } } untypedId i k =
+      retypeWindowAddressRefusal st untypedId i k := by
+    intro untypedId i k
+    induction k generalizing i with
+    | zero => rfl
+    | succ k ih => simp only [retypeWindowAddressRefusal, ih]; rfl
+  unfold untypedRetypeWindowRefusalWith
+  simp only [hSlots, hAddr]
+  rfl
+
+/-- **Two windows that differ only in the heap's free bytes are refused alike
+whenever the heap answers both the same** — in particular whenever the heap
+refuses both: the heap refusal's payload is the untyped's own bytes left
+(`untypedMemoryLeft`) in both. -/
+theorem untypedRetypeWindowRefusal_heapFree (st : SystemState) (src dst : CSpaceAddr)
+    (req : CarveRequest) (count free : Nat)
+    (hBit : decide (req.windowHeapBytes
+          { st with machine := { st.machine with kernelHeapFreeBytes := free } } count ≤ free) =
+        decide (req.windowHeapBytes st count ≤ st.machine.kernelHeapFreeBytes)) :
+    untypedRetypeWindowRefusal
+        { st with machine := { st.machine with kernelHeapFreeBytes := free } } src dst req count =
+      untypedRetypeWindowRefusal st src dst req count :=
+  (untypedRetypeWindowRefusalWith_heapFree st src dst req.objectType req.size _ count free).trans
+    (congrArg (fun b => untypedRetypeWindowRefusalWith st src dst req.objectType req.size b count)
+      hBit)
 
 -- ============================================================================
 -- The carves

@@ -644,12 +644,52 @@ def acceptedCovertChannel_auditOccupancy : CovertChannel :=
     modelVisible := true
     perCoreInstance := false }
 
+/-- **CC-9 — the retype's heap admission** (registered at `v0.37.115`).
+
+A retype the kernel heap cannot hold is refused with `untypedRegionExhausted`
+after every other check (`untypedRetypeRefusalWith`,
+`untypedRetypeWindowRefusalWith`).  The heap is shared by every security label
+and lies outside the projection, so whether the heap refused is one bit per
+refused call that other labels' carves move.  Until `v0.37.115` the refusal also
+carried the heap's exact free bytes, a many-bit channel; the payload is now the
+caller's own untyped's bytes left (`untypedMemoryLeft`, seL4's `memoryLeft`),
+and every refusal reads the heap only through its admission bit
+(`untypedRetypeRefusalWith_heapFree`, `untypedRetypeWindowRefusalWith_heapFree`,
+the evidence `acceptedCovertChannel_heapAdmission_one_bit`).
+
+seL4 has no such bit: its `seL4_NotEnoughMemory` reads only the caller's own
+untyped.  The channel retires with the heap check, when WS-UC UC9 puts every
+carve's cells in its untyped's memory (`docs/REGISTERED_DEBT.md` table C).
+
+`modelVisible := true` with CC-8's caveat: the carrier is the caller's own
+syscall outcome, not `ObservableState`; the model alone transmits. -/
+def acceptedCovertChannel_heapAdmission : CovertChannel :=
+  { channelId := 9
+    name := "retype heap admission"
+    description :=
+      "A retype the shared kernel heap cannot hold is refused \
+       (untypedRegionExhausted), so whether the heap could hold a carve is \
+       observable to every holder of an untyped capability through its own \
+       syscall outcome; other labels' carves move it.  The refusal's payload \
+       is the caller's own untyped's bytes left, never the heap's free bytes."
+    mitigation :=
+      "One bit per refused call: every refusal reads the heap only through its \
+       admission bit (untypedRetypeRefusalWith_heapFree, \
+       untypedRetypeWindowRefusalWith_heapFree).  Retired with the heap check \
+       when WS-UC UC9 moves a carve's cells into its untyped's memory, as seL4 \
+       has no global allocator to observe."
+    severity := .low
+    modelVisible := true
+    perCoreInstance := false }
+
 /-- SM8.B.10: the accepted covert channels, in the plan's §3.5 order.
 CC-1 … CC-4 are the pre-SMP inventory; CC-5 is SM8.B.8's lock-contention
 channel; CC-6 and CC-7 were registered at the SM8.A cut when SM7.C and SM7.D
 mounted the per-core TLB and instruction-cache views; CC-8 was registered at
 the SM9.A PR #870 round-7 cut, when the audit trail's capacity refusal was
-recognised as the occupancy channel's irreducible receiver surface. -/
+recognised as the occupancy channel's irreducible receiver surface; CC-9 at
+`v0.37.115`, when the retype's heap refusal stopped carrying the heap's free
+bytes and its admission bit was registered. -/
 def acceptedCovertChannelsPerCore : List CovertChannel :=
   [ acceptedCovertChannel_scheduling_perCore
   , acceptedCovertChannel_machineTimer
@@ -658,39 +698,40 @@ def acceptedCovertChannelsPerCore : List CovertChannel :=
   , acceptedCovertChannel_lockContention
   , acceptedCovertChannel_tlbResidency
   , acceptedCovertChannel_icacheResidency
-  , acceptedCovertChannel_auditOccupancy ]
+  , acceptedCovertChannel_auditOccupancy
+  , acceptedCovertChannel_heapAdmission ]
 
-/-- SM8.B.10: **eight** accepted covert channels.
+/-- SM8.B.10: **nine** accepted covert channels.
 
 The plan's sub-task line reads "= 5", written before CC-6 and CC-7 existed: the
 SM8.A cut registered them when SM7.C mounted `SystemState.perCoreTlb` and SM7.D
 mounted `SystemState.perCoreICache`; CC-8 joined at the SM9.A PR #870 round-7
-cut.  Asserting a stale figure here would produce a *false* count, so it is
+cut, and CC-9 at `v0.37.115`.  Asserting a stale figure here would produce a *false* count, so it is
 re-anchored against the inventory — the same correction the plan applies to its
 own 32→35 constructor and 22→38 boundary figures. -/
-theorem acceptedCovertChannel_perCoreCount : acceptedCovertChannelsPerCore.length = 8 := by rfl
+theorem acceptedCovertChannel_perCoreCount : acceptedCovertChannelsPerCore.length = 9 := by rfl
 
 /-- SM8.B.10: the inventory carries the plan's §3.5 numbering, in order and
-without repetition — CC-1 … CC-8.  Distinctness of the entries follows, so the
+without repetition — CC-1 … CC-9.  Distinctness of the entries follows, so the
 count above counts channels rather than list cells, and a re-ordering or a
 duplicated entry is a build failure. -/
 theorem acceptedCovertChannel_perCore_ids :
-    acceptedCovertChannelsPerCore.map CovertChannel.channelId = [1, 2, 3, 4, 5, 6, 7, 8] := rfl
+    acceptedCovertChannelsPerCore.map CovertChannel.channelId = [1, 2, 3, 4, 5, 6, 7, 8, 9] := rfl
 
-/-- SM8.B.10: exactly four of the eight are carried by the model; the other
-four exist only through hardware the projection excludes.  Three of the four
-model-carried channels flow through `ObservableState`; the fourth (CC-8) flows
-through the caller's own syscall outcome — model-level either way, no
-instrument required.  The split is what the `modelVisible` field exists to
+/-- SM8.B.10: exactly five of the nine are carried by the model; the other
+four exist only through hardware the projection excludes.  Three of the five
+model-carried channels flow through `ObservableState`; the other two (CC-8 and
+CC-9) flow through the caller's own syscall outcome — model-level either way,
+no instrument required.  The split is what the `modelVisible` field exists to
 record, and pinning it means a future channel cannot be filed on the wrong
 side by accident. -/
 theorem acceptedCovertChannel_modelVisible_count :
-    (acceptedCovertChannelsPerCore.filter CovertChannel.modelVisible).length = 4 := rfl
+    (acceptedCovertChannelsPerCore.filter CovertChannel.modelVisible).length = 5 := rfl
 
-/-- SM8.B.10: five of the eight have one instance **per core** under SMP, so
-their aggregate capacity scales with `numCores`.  The three that do not — the
-two label-filtered metadata channels and CC-8's shared trail — read shared
-state. -/
+/-- SM8.B.10: five of the nine have one instance **per core** under SMP, so
+their aggregate capacity scales with `numCores`.  The four that do not — the
+two label-filtered metadata channels, CC-8's shared trail and CC-9's shared
+heap — read shared state. -/
 theorem acceptedCovertChannel_perCoreInstance_count :
     (acceptedCovertChannelsPerCore.filter CovertChannel.perCoreInstance).length = 5 := rfl
 
@@ -711,8 +752,9 @@ theorem acceptedCovertChannel_hardwareChannels_are_not_modelVisible :
       acceptedCovertChannel_scheduling_perCore.modelVisible = true ∧
       acceptedCovertChannel_tcbMetadata.modelVisible = true ∧
       acceptedCovertChannel_objectStoreMetadata.modelVisible = true ∧
-      acceptedCovertChannel_auditOccupancy.modelVisible = true :=
-  ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+      acceptedCovertChannel_auditOccupancy.modelVisible = true ∧
+      acceptedCovertChannel_heapAdmission.modelVisible = true :=
+  ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
 /-- SM8.B.10 (the SMP delta): CC-5, CC-6 and CC-7 are the three channels SMP
 adds, and all three are per-core hardware channels.  The pre-SMP inventory
@@ -1368,11 +1410,12 @@ inductive CovertChannelId where
   | tlbResidency
   | icacheResidency
   | auditOccupancy
+  | heapAdmission
   deriving DecidableEq, Repr
 
 def CovertChannelId.all : List CovertChannelId :=
   [.schedulingState, .machineTimer, .tcbMetadata, .objectStoreMetadata, .lockContention,
-   .tlbResidency, .icacheResidency, .auditOccupancy]
+   .tlbResidency, .icacheResidency, .auditOccupancy, .heapAdmission]
 
 /-- SM8.B.8: **`all` really is all of them.**
 
@@ -1403,6 +1446,7 @@ def covertChannelEntry : CovertChannelId → CovertChannel
   | .tlbResidency => acceptedCovertChannel_tlbResidency
   | .icacheResidency => acceptedCovertChannel_icacheResidency
   | .auditOccupancy => acceptedCovertChannel_auditOccupancy
+  | .heapAdmission => acceptedCovertChannel_heapAdmission
 
 /-- SM8.B.8 (PR #861 review round 17): **the property each channel's evidence
 must establish**, stated through `covertChannelEntry id` rather than through a
@@ -1472,6 +1516,38 @@ def CovertChannelId.evidenceProp : CovertChannelId → Prop
         (covertChannelEntry .auditOccupancy).modelVisible = true ∧
           ((recordDeclassificationChecked trail e).isSome = true ↔
             trail.toList.length < maxDeclassificationAuditEntries)
+  | .heapAdmission =>
+      ∀ (st : SystemState) (src dst : CSpaceAddr) (childId : SeLe4n.ObjId) (heapOk : Bool)
+        (ty : KernelObjectType) (size count free : Nat),
+        (covertChannelEntry .heapAdmission).modelVisible = true ∧
+          untypedRetypeRefusalWith
+              { st with machine := { st.machine with kernelHeapFreeBytes := free } }
+              src dst childId heapOk ty size =
+            untypedRetypeRefusalWith st src dst childId heapOk ty size ∧
+          untypedRetypeWindowRefusalWith
+              { st with machine := { st.machine with kernelHeapFreeBytes := free } }
+              src dst ty size heapOk count =
+            untypedRetypeWindowRefusalWith st src dst ty size heapOk count
+
+/-- **The CC-9 witness**: the entry's `modelVisible := true` conjoined with the
+fact that bounds the channel to one bit — the carve's and the window's refusal,
+for a given heap admission bit, do not read the heap's free bytes, so the count
+never reaches a caller and what transmits is the bit alone. -/
+theorem acceptedCovertChannel_heapAdmission_one_bit :
+    ∀ (st : SystemState) (src dst : CSpaceAddr) (childId : SeLe4n.ObjId) (heapOk : Bool)
+      (ty : KernelObjectType) (size count free : Nat),
+      (covertChannelEntry .heapAdmission).modelVisible = true ∧
+        untypedRetypeRefusalWith
+            { st with machine := { st.machine with kernelHeapFreeBytes := free } }
+            src dst childId heapOk ty size =
+          untypedRetypeRefusalWith st src dst childId heapOk ty size ∧
+        untypedRetypeWindowRefusalWith
+            { st with machine := { st.machine with kernelHeapFreeBytes := free } }
+            src dst ty size heapOk count =
+          untypedRetypeWindowRefusalWith st src dst ty size heapOk count :=
+  fun st src dst childId heapOk ty size count free =>
+    ⟨rfl, untypedRetypeRefusalWith_heapFree st src dst childId heapOk ty size free,
+      untypedRetypeWindowRefusalWith_heapFree st src dst ty size heapOk count free⟩
 
 /-- WS-SM SM9.A / PR #870 round 7 (the CC-8 witness): the entry's
 `modelVisible := true` conjoined with the **capacity gate** that carries the
@@ -1521,6 +1597,7 @@ def covertChannelEvidence : (id : CovertChannelId) → id.evidenceProp
         acceptedCovertChannel_residency_excluded_from_view ctx L s c default vIcache
       ⟨hIcache, hViewIcache⟩
   | .auditOccupancy => acceptedCovertChannel_auditOccupancy_capacity_gates
+  | .heapAdmission => acceptedCovertChannel_heapAdmission_one_bit
 
 /-- SM8.B.8: **the projection theorem that justifies each entry's
 `modelVisible`**, compile-time-validated through `niName!`.
@@ -1542,6 +1619,7 @@ def covertChannelEvidenceName : CovertChannelId → String
   | .tlbResidency => niName! acceptedCovertChannel_residency_excluded_from_view
   | .icacheResidency => niName! acceptedCovertChannel_residency_excluded_from_view
   | .auditOccupancy => niName! acceptedCovertChannel_auditOccupancy_capacity_gates
+  | .heapAdmission => niName! acceptedCovertChannel_heapAdmission_one_bit
 
 /-- SM8.B.8: the id-indexed inventory **is** the list one, entry for entry and in
 order.  Without this the enum would be a second inventory that could drift from
@@ -1559,10 +1637,10 @@ theorem covertChannelEvidence_nonempty :
 
 /-- SM8.B.8: the two residency channels share a witness (it proves both
 exclusions at once) and every other channel — CC-8 included since PR #870
-round 7 — has its own.  Pinned so a reader knows the sharing is intentional
+round 7, CC-9 since `v0.37.115` — has its own.  Pinned so a reader knows the sharing is intentional
 rather than a copy-paste. -/
 theorem covertChannelEvidence_shared_only_for_residency :
-    (CovertChannelId.all.map covertChannelEvidenceName).eraseDups.length = 7 := by decide
+    (CovertChannelId.all.map covertChannelEvidenceName).eraseDups.length = 8 := by decide
 
 -- ============================================================================
 -- §3  SM8.B.11 — `endpointPolicyRestricted_perCore`

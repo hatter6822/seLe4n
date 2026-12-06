@@ -1170,9 +1170,10 @@ def CarveRequest.heapAdmitted (st : SystemState) (req : CarveRequest) : Bool :=
 
 /-- WS-ZA ZA5.4: **every refusal of `untypedRetypeObject`**, read from the state
 it is handed: the kernel heap's capacity for what the carve makes
-(`CarveRequest.heapAdmitted`, first, as the carve asks it first), the untyped
-capability in `src` naming an untyped, the
-destination slot, and the carve's checks. -/
+(`CarveRequest.heapAdmitted`), the untyped capability in `src` naming an
+untyped, the destination slot, and the carve's checks.  Admission is their
+conjunction; which refusal a refused carve answers is
+`untypedRetypeRefusalWith`'s order, where the heap comes last. -/
 @[inline] def untypedRetypeAdmittedAt (st : SystemState) (src dst : CSpaceAddr)
     (childId : SeLe4n.ObjId) (req : CarveRequest) : Bool :=
   req.heapAdmitted st &&
@@ -1224,16 +1225,31 @@ words and builds no slot reference. -/
 theorem untypedRetypeDstRefusal_eq (dst : CSpaceAddr) (st : SystemState) :
     untypedRetypeDstRefusal dst st = cspaceDstRefusal dst st := rfl
 
+/-- **The bytes an untyped has left for a retype** through the capability
+`utCap` in slot `src`: its region past the free index the carve starts from
+(`retypeFreeIndex`) — seL4's `memoryLeft`, the payload of
+`seL4_NotEnoughMemory`.  It is the one owner of that payload: the
+region-exhausted refusal and the heap refusal of the carve and of the window
+all answer it, so a refusal tells its caller only what the caller's own
+untyped holds, never the kernel heap's free bytes, which every security label
+shares and the information-flow projection omits. -/
+@[inline] def untypedMemoryLeft (st : SystemState) (src : CSpaceAddr)
+    (utCap : Capability) (ut : UntypedObject) : UInt64 :=
+  (ut.regionSize - retypeFreeIndex st src utCap).toUInt64
+
 /-- **The refusal `untypedRetypeObject` answers**, read from the checks'
 results in the specification's order, without building the request or
-running the carve: the heap's (`heapOk`), the issuing slot's, the destination's, then the untyped stage's.  Every result
-is a word or a shared constant.  An admitted carve has no refusal, and reads
+running the carve: the issuing slot's, the destination's, the untyped stage's,
+then the heap's (`heapOk`) last, as the window asks it
+(`untypedRetypeWindowRefusalWith`) and as seL4's `decodeUntypedInvocation`
+checks the capability before the memory.  Every result is a word or a shared
+constant.  A heap refusal answers the issuing untyped's own bytes left
+(`untypedMemoryLeft`), never the heap's free bytes.  An admitted carve has no refusal, and reads
 `illegalState` here (`untypedRetypeObject_refused` holds only for a refused
 one). -/
 @[inline] def untypedRetypeRefusalWith (st : SystemState) (src dst : CSpaceAddr)
     (childId : SeLe4n.ObjId) (heapOk : Bool) (ty : KernelObjectType)
     (size : Nat) : KernelError :=
-  if !heapOk then .untypedRegionExhausted st.machine.kernelHeapFreeBytes.toUInt64 else
   match SystemState.lookupSlotCap st src with
   | none =>
     match st.getCNode? src.cnode with
@@ -1253,7 +1269,8 @@ one). -/
           else if size < objectTypeAllocSize ty then .untypedAllocSizeTooSmall
           else if !retypeResetAdmitted st src ut then .revocationRequired
           else if !ut.canAllocate (alignedCarveIndex ty size ut (retypeFreeIndex st src utCap)) size then
-            .untypedRegionExhausted (ut.regionSize - retypeFreeIndex st src utCap).toUInt64
+            .untypedRegionExhausted (untypedMemoryLeft st src utCap ut)
+          else if !heapOk then .untypedRegionExhausted (untypedMemoryLeft st src utCap ut)
           else .illegalState
     | _ => .invalidCapability 0
 
@@ -1263,9 +1280,10 @@ out of an untyped the caller holds — seL4's `Untyped_Retype`.**
 `src` is the slot of the untyped capability the syscall was invoked on, `childId`
 the object id the carved object takes, `dst` the empty slot its capability goes
 to, and `req` what is carved — a frame, or a child untyped of `2 ^ b` bytes.
-First, the kernel heap must hold what the carve makes
-(`CarveRequest.heapAdmitted`; `untypedRegionExhausted` otherwise, seL4's
-`seL4_NotEnoughMemory`).  Then four steps, and every refusal commits nothing:
+The kernel heap must also hold what the carve makes
+(`CarveRequest.heapAdmitted`; `untypedRegionExhausted` with the untyped's own
+bytes left otherwise, seL4's `seL4_NotEnoughMemory`), asked after every other
+check.  Four steps, and every refusal commits nothing:
 
 1. **The carve** is the untyped stage (`untypedStageAdmitted`, `untypedStageWrites`) at `req.object untypedId childId ut idx` and
    `req.size` bytes, where `idx` is the index the carve starts from
@@ -1328,28 +1346,27 @@ theorem untypedRetypeObject_refused {src dst : CSpaceAddr} {childId : SeLe4n.Obj
   unfold untypedRetypeObject; rw [if_neg (by rw [hA]; decide)]
 
 /-- **A carve through a capability that names no untyped is refused with
-`untypedTypeMismatch`**, once the heap and the request's own checks pass —
+`untypedTypeMismatch`**, whatever the kernel heap holds —
 the guarantee `retypeFromUntyped_error_typeMismatch` gave the retired
 transition, restated over the carve. -/
 theorem untypedRetypeObject_refused_typeMismatch {src dst : CSpaceAddr}
     {childId untypedId : SeLe4n.ObjId} {req : CarveRequest} {st : SystemState}
     {cap : Capability}
-    (hHeap : req.heapAdmitted st = true)
     (hLk : SystemState.lookupSlotCap st src = some cap)
     (hTgt : cap.target = .object untypedId)
     (hNotUt : st.getUntyped? untypedId = none) :
     untypedRetypeObject src childId dst req st = .error .untypedTypeMismatch := by
-  rw [untypedRetypeObject_refused (by simp [untypedRetypeAdmittedAt, hHeap, hLk, hTgt, hNotUt])]
-  simp [untypedRetypeRefusalWith, hHeap, hLk, hTgt, hNotUt]
+  rw [untypedRetypeObject_refused (by simp [untypedRetypeAdmittedAt, hLk, hTgt, hNotUt])]
+  simp [untypedRetypeRefusalWith, hLk, hTgt, hNotUt]
 
 /-- **A carve whose size is below its kind's allocation size is refused with
-`untypedAllocSizeTooSmall`**, once every earlier check passes — the guarantee
+`untypedAllocSizeTooSmall`**, once every earlier check passes and whatever the
+kernel heap holds — the guarantee
 `retypeFromUntyped_error_allocSizeTooSmall` gave the retired transition,
 restated over the carve. -/
 theorem untypedRetypeObject_refused_allocSizeTooSmall {src dst : CSpaceAddr}
     {childId untypedId : SeLe4n.ObjId} {req : CarveRequest} {st : SystemState}
     {cap : Capability} {ut : UntypedObject}
-    (hHeap : req.heapAdmitted st = true)
     (hLk : SystemState.lookupSlotCap st src = some cap)
     (hTgt : cap.target = .object untypedId)
     (hUt : st.getUntyped? untypedId = some ut)
@@ -1359,18 +1376,18 @@ theorem untypedRetypeObject_refused_allocSizeTooSmall {src dst : CSpaceAddr}
     (hSmall : req.size < objectTypeAllocSize req.objectType) :
     untypedRetypeObject src childId dst req st = .error .untypedAllocSizeTooSmall := by
   rw [untypedRetypeObject_refused (by
-    simp [untypedRetypeAdmittedAt, untypedStageAdmitted, hHeap, hLk, hTgt, hUt, hSmall])]
-  simp [untypedRetypeRefusalWith, hHeap, hLk, hTgt, hUt, hDst, hDev, hExt, hSmall]
+    simp [untypedRetypeAdmittedAt, untypedStageAdmitted, hLk, hTgt, hUt, hSmall])]
+  simp [untypedRetypeRefusalWith, hLk, hTgt, hUt, hDst, hDev, hExt, hSmall]
 
 /-- **A carve the untyped's free region cannot hold is refused with
 `untypedRegionExhausted`**, carrying the bytes left past the authority's free
-index, once every earlier check passes — the guarantee
+index, once every earlier check passes and whatever the kernel heap holds —
+the guarantee
 `retypeFromUntyped_error_regionExhausted` gave the retired transition,
 restated over the carve. -/
 theorem untypedRetypeObject_refused_regionExhausted {src dst : CSpaceAddr}
     {childId untypedId : SeLe4n.ObjId} {req : CarveRequest} {st : SystemState}
     {cap : Capability} {ut : UntypedObject}
-    (hHeap : req.heapAdmitted st = true)
     (hLk : SystemState.lookupSlotCap st src = some cap)
     (hTgt : cap.target = .object untypedId)
     (hUt : st.getUntyped? untypedId = some ut)
@@ -1382,10 +1399,10 @@ theorem untypedRetypeObject_refused_regionExhausted {src dst : CSpaceAddr}
     (hFull : ut.canAllocate (alignedCarveIndex req.objectType req.size ut
       (retypeFreeIndex st src cap)) req.size = false) :
     untypedRetypeObject src childId dst req st =
-      .error (.untypedRegionExhausted (ut.regionSize - retypeFreeIndex st src cap).toUInt64) := by
+      .error (.untypedRegionExhausted (untypedMemoryLeft st src cap ut)) := by
   rw [untypedRetypeObject_refused (by
-    simp [untypedRetypeAdmittedAt, untypedStageAdmitted, hHeap, hLk, hTgt, hUt, hFull])]
-  simp [untypedRetypeRefusalWith, hHeap, hLk, hTgt, hUt, hDst, hDev, hExt, hSize, hReset,
+    simp [untypedRetypeAdmittedAt, untypedStageAdmitted, hLk, hTgt, hUt, hFull])]
+  simp [untypedRetypeRefusalWith, hLk, hTgt, hUt, hDst, hDev, hExt, hSize, hReset,
     hFull]
 
 theorem objectTypeAllocSize_pos (ty : KernelObjectType) : 0 < objectTypeAllocSize ty := by
@@ -1589,31 +1606,88 @@ theorem untypedRetypeObject_ok_heapAdmitted
     exact hA.1
   · cases hStep
 
-/-- **A carve the kernel heap cannot hold is refused first**, with
-`untypedRegionExhausted` (seL4's `seL4_NotEnoughMemory`), whatever the
-capability, the child id and the destination are: the check reads nothing the
-caller named, and precedes every other check and every write. -/
-theorem untypedRetypeObject_heapRefused
-    (src dst : CSpaceAddr) (childId : SeLe4n.ObjId) (req : CarveRequest)
-    (st : SystemState) (hHeap : req.heapAdmitted st = false) :
+/-- **A carve's refusal reads the kernel heap's free bytes only through its
+admission bit** `heapOk`: two states that differ only in the heap's free bytes
+answer the same refusal for the same bit, so the count itself never reaches the
+caller.  What remains is the one bit, refused by the heap or not (CC-9,
+`acceptedCovertChannel_heapAdmission`). -/
+theorem untypedRetypeRefusalWith_heapFree (st : SystemState) (src dst : CSpaceAddr)
+    (childId : SeLe4n.ObjId) (heapOk : Bool) (ty : KernelObjectType) (size free : Nat) :
+    untypedRetypeRefusalWith
+        { st with machine := { st.machine with kernelHeapFreeBytes := free } }
+        src dst childId heapOk ty size =
+      untypedRetypeRefusalWith st src dst childId heapOk ty size := rfl
+
+/-- **A carve the kernel heap cannot hold is refused last**, with
+`untypedRegionExhausted` (seL4's `seL4_NotEnoughMemory`), once every other
+check passes: the issuing capability names an untyped, the destination is an
+empty addressable slot, and the device, address, size, reset and region checks
+admit the carve — as the window asks the heap after every other check, and as
+seL4's `decodeUntypedInvocation` checks the capability before the memory.  The
+payload is the untyped's own bytes left (`untypedMemoryLeft`, seL4's
+`memoryLeft`), never the kernel heap's free bytes, which every security label
+shares. -/
+theorem untypedRetypeObject_heapRefused {src dst : CSpaceAddr}
+    {childId untypedId : SeLe4n.ObjId} {req : CarveRequest} {st : SystemState}
+    {cap : Capability} {ut : UntypedObject}
+    (hLk : SystemState.lookupSlotCap st src = some cap)
+    (hTgt : cap.target = .object untypedId)
+    (hUt : st.getUntyped? untypedId = some ut)
+    (hDst : untypedRetypeDstRefusal dst st = .ok ())
+    (hDev : (ut.isDevice && !req.objectType.deviceBackable) = false)
+    (hExt : objectIdInAddressSpace st.machine childId = true)
+    (hSize : ¬ req.size < objectTypeAllocSize req.objectType)
+    (hReset : retypeResetAdmitted st src ut = true)
+    (hRoom : ut.canAllocate (alignedCarveIndex req.objectType req.size ut
+      (retypeFreeIndex st src cap)) req.size = true)
+    (hHeap : req.heapAdmitted st = false) :
     untypedRetypeObject src childId dst req st =
-      .error (.untypedRegionExhausted st.machine.kernelHeapFreeBytes.toUInt64) := by
-  have hA : untypedRetypeAdmittedAt st src dst childId req = false := by
-    unfold untypedRetypeAdmittedAt; simp only [hHeap, Bool.false_and]
-  unfold untypedRetypeObject
-  rw [if_neg (by rw [hA]; decide)]
-  simp only [untypedRetypeRefusalWith, hHeap, Bool.not_false, ↓reduceIte]
+      .error (.untypedRegionExhausted (untypedMemoryLeft st src cap ut)) := by
+  rw [untypedRetypeObject_refused (by simp [untypedRetypeAdmittedAt, hHeap])]
+  simp [untypedRetypeRefusalWith, hLk, hTgt, hUt, hDst, hDev, hExt, hSize, hReset, hRoom,
+    hHeap]
 
 /-- **The heap refusal leaves the state as it was**: answered in the state the
 carve was handed (`RefusalCarrying.ofKernel`, the form the dispatcher answers
 its caller from), so no object, slot, derivation edge or memory changed. -/
-theorem untypedRetypeObject_heapRefused_stateUnchanged
-    (src dst : CSpaceAddr) (childId : SeLe4n.ObjId) (req : CarveRequest)
-    (st : SystemState) (hHeap : req.heapAdmitted st = false) :
+theorem untypedRetypeObject_heapRefused_stateUnchanged {src dst : CSpaceAddr}
+    {childId untypedId : SeLe4n.ObjId} {req : CarveRequest} {st : SystemState}
+    {cap : Capability} {ut : UntypedObject}
+    (hLk : SystemState.lookupSlotCap st src = some cap)
+    (hTgt : cap.target = .object untypedId)
+    (hUt : st.getUntyped? untypedId = some ut)
+    (hDst : untypedRetypeDstRefusal dst st = .ok ())
+    (hDev : (ut.isDevice && !req.objectType.deviceBackable) = false)
+    (hExt : objectIdInAddressSpace st.machine childId = true)
+    (hSize : ¬ req.size < objectTypeAllocSize req.objectType)
+    (hReset : retypeResetAdmitted st src ut = true)
+    (hRoom : ut.canAllocate (alignedCarveIndex req.objectType req.size ut
+      (retypeFreeIndex st src cap)) req.size = true)
+    (hHeap : req.heapAdmitted st = false) :
     RefusalCarrying.ofKernel (untypedRetypeObject src childId dst req) st =
-      .error (.untypedRegionExhausted st.machine.kernelHeapFreeBytes.toUInt64, st) := by
+      .error (.untypedRegionExhausted (untypedMemoryLeft st src cap ut), st) := by
   unfold RefusalCarrying.ofKernel
-  rw [untypedRetypeObject_heapRefused src dst childId req st hHeap]
+  rw [untypedRetypeObject_heapRefused hLk hTgt hUt hDst hDev hExt hSize hReset hRoom hHeap]
+
+/-- **Two heap refusals that differ only in the heap's free bytes answer the
+same**: whenever the carve is refused by the heap in both states, its refusal
+agrees — whatever else the states hold, so no check before the heap's reads
+the count either. -/
+theorem untypedRetypeObject_heapRefused_heapFree
+    (src dst : CSpaceAddr) (childId : SeLe4n.ObjId) (req : CarveRequest)
+    (st : SystemState) (free : Nat) (hHeap : req.heapAdmitted st = false)
+    (hHeap' : req.heapAdmitted
+      { st with machine := { st.machine with kernelHeapFreeBytes := free } } = false) :
+    untypedRetypeObject src childId dst req
+        { st with machine := { st.machine with kernelHeapFreeBytes := free } } =
+      untypedRetypeObject src childId dst req st := by
+  have hA : ∀ s : SystemState, req.heapAdmitted s = false →
+      untypedRetypeAdmittedAt s src dst childId req = false := by
+    intro s h; unfold untypedRetypeAdmittedAt; simp only [h, Bool.false_and]
+  rw [untypedRetypeObject_refused (hA _ hHeap'), untypedRetypeObject_refused (hA _ hHeap),
+    hHeap', hHeap]
+  exact congrArg Except.error
+    (untypedRetypeRefusalWith_heapFree st src dst childId false req.objectType req.size free)
 
 /-- **WS-BP BP7.1: the carved frame's page is inside its untyped, on a page
 boundary, and of its untyped's memory kind.**  The whole of what "memory is
