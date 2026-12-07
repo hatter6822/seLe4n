@@ -1461,9 +1461,11 @@ private def runCarvedRootChecks : IO Unit := do
       (SystemState.lookupSlotCap st1 { cnode := carveCn, slot := SeLe4n.Slot.ofNat 12 }
         == some (vspaceRootCapability (SeLe4n.ObjId.ofNat 980)))
     -- `v0.36.12`: a carved address space holds no table below its root until
-    -- one is installed (§5k), so the frame has no walk to hang from.
-    assertBool "the frame is refused in a carved address space with no tables (translationFault)"
-      (isErr .translationFault (mapVia 12 0x70000 14 permsRWUC st1))
+    -- one is installed (§5k), so the frame has no walk to hang from: seL4's
+    -- `seL4_FailedLookup`, the walk stopping at the root's entry with 39 bits
+    -- left (`lookupPTSlot`'s `ptBitsLeft`).
+    assertBool "the frame is refused in a carved address space with no tables (failedLookup, 39 bits left)"
+      (isErr (.failedLookup false (.missingCapability 39)) (mapVia 12 0x70000 14 permsRWUC st1))
     -- WS-ZA ZA5.4 part 21: the live revocation retires each carved object with
     -- its last capability, the roots' ASIDs with them.
     match dispatchSyscallAsCurrent (decodeRevoke slotUtRetype) carveOwner Concurrency.bootCoreId st1 with
@@ -1983,8 +1985,8 @@ private def runPageTableChecks : IO Unit := do
     assertBool "the table capability is read/write"
       (SystemState.lookupSlotCap st1 { cnode := carveCn, slot := SeLe4n.Slot.ofNat 15 }
         == some (pageTableCapability (SeLe4n.ObjId.ofNat 983)))
-    assertBool "a frame is refused where the walk has no tables (translationFault)"
-      (isErr .translationFault (mapVia 12 va 14 permsRWUC st1))
+    assertBool "a frame is refused where the walk has no tables (failedLookup, 39 bits left)"
+      (isErr (.failedLookup false (.missingCapability 39)) (mapVia 12 va 14 permsRWUC st1))
     -- A root with no table page — the kernel's own boot root is the one such
     -- root a booted kernel holds — has nowhere for a table to hang from.
     assertBool "a table is refused in a root that owns no page (invalidArgument)"
@@ -1993,10 +1995,11 @@ private def runPageTableChecks : IO Unit := do
        | .error _ => false)
     -- The root's ASID bound to it in its pool, as an assign binds it (the
     -- store binds none), so the map reaches the walk.
-    assertBool "...and a frame is refused there too (translationFault): no table, no walk"
+    assertBool "...and a frame is refused there too (failedLookup, 39 bits left): no table, no walk"
       (match storeObject carveVsp (.vspaceRoot { asid := SeLe4n.ASID.ofNat 3, mappings := {} })
           (Architecture.withAsidBound st1 (SeLe4n.ASID.ofNat 3) carveVsp) with
-       | .ok ((), s) => isErr .translationFault (mapVia slotOwnVsp va 14 permsRWUC s)
+       | .ok ((), s) => isErr (.failedLookup false (.missingCapability 39))
+           (mapVia slotOwnVsp va 14 permsRWUC s)
        | .error _ => false)
     -- seL4's `decodeARMPageTableInvocation`: past the user top is
     -- `InvalidArgument 0`, before the model's user-window check.
@@ -2004,6 +2007,12 @@ private def runPageTableChecks : IO Unit := do
       (isErr (.invalidArgument 0) (tableMap 15 12 (2 ^ 48) st1))
     assertBool "a root capability without .write is refused"
       ((tableMap 15 slotOwnCnRO va st1).toOption.isNone)
+    -- seL4's `lookupPTSlot` passes each table present: one table on the walk
+    -- leaves 30 bits, two leave 21 (the leaf table missing).
+    assertBool "one level is not a walk: the frame is refused (failedLookup, 30 bits left)"
+      (match tableMapSt 15 12 va st1 with
+       | .ok s => isErr (.failedLookup false (.missingCapability 30)) (mapVia 12 va 14 permsRWUC s)
+       | .error _ => false)
     match (tableMapSt 15 12 va st1).bind (tableMapSt 16 12 va) with
     | .error e => assertBool s!"installing two tables succeeds (got {repr e})" false
     | .ok st2 => do
@@ -2013,8 +2022,8 @@ private def runPageTableChecks : IO Unit := do
          (installOf st2 984).map (fun i => (i.root.toNat, i.level)) == some (980, 2))
       assertBool "a table already installed is refused a second install (invalidCapability)"
         (isErr (.invalidCapability 0) (tableMap 15 12 va st2))
-      assertBool "two levels are not a walk: the frame is still refused (translationFault)"
-        (isErr .translationFault (mapVia 12 va 14 permsRWUC st2))
+      assertBool "two levels are not a walk: the frame is still refused (failedLookup, 21 bits left: no leaf table)"
+        (isErr (.failedLookup false (.missingCapability 21)) (mapVia 12 va 14 permsRWUC st2))
       match (tableMapSt 17 12 va st2).bind (fun s => (mapVia 12 va 14 permsRWUC s).map (·.2)) with
       | .error e => assertBool s!"the third table completes the walk and the frame maps (got {repr e})" false
       | .ok st3 => do

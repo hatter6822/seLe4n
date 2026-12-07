@@ -3883,7 +3883,7 @@ run_check "INVARIANT" rg -n '^              \| \.ok \(_, args\) => vspaceMapOrRe
 # the record's ASID, its address, the walk) before the unmap writes; a refused
 # map half no longer leaves the unmap standing.
 run_check "INVARIANT" rg -n '^def vspaceMapOrRemapFromFrameCap \(tid' SeLe4n/Kernel/API.lean
-run_check "INVARIANT" rg -n -U 'def vspaceRemapRefusal[^\n]*(\n([ \t][^\n]*)?)*  match Architecture\.resolveAsidRoot st args\.asid with\n  \| none => \.error \.asidNotBound\n  \| some \(_, root\) =>\n    if !Architecture\.pageMappingAligned args\.vaddr frame\.base then \.error \.alignmentError\n    else if frameCap\.mapAsid != args\.asid then \.error \(\.invalidCapability pageMapVSpaceCapNumber\)\n    else if frameCap\.mapVaddr != args\.vaddr then \.error \(\.invalidArgument 0\)\n    else if !root\.translationReady args\.vaddr then \.error \.translationFault' SeLe4n/Kernel/API.lean
+run_check "INVARIANT" rg -n -U 'def vspaceRemapRefusal[^\n]*(\n([ \t][^\n]*)?)*  match Architecture\.resolveAsidRoot st args\.asid with\n  \| none => \.error \.asidNotBound\n  \| some \(_, root\) =>\n    if !Architecture\.pageMappingAligned args\.vaddr frame\.base then \.error \.alignmentError\n    else if frameCap\.mapAsid != args\.asid then \.error \(\.invalidCapability pageMapVSpaceCapNumber\)\n    else if frameCap\.mapVaddr != args\.vaddr then \.error \(\.invalidArgument 0\)\n    else if !root\.translationReady args\.vaddr then \.error \(Architecture\.mapWalkRefusal root args\.vaddr\)' SeLe4n/Kernel/API.lean
 run_check "INVARIANT" rg -n -U 'def vspaceMapOrRemapFromFrameCap[^\n]*(\n([ \t][^\n]*)?)*      if capabilityMappingLive st frameCap then\n        match vspaceRemapRefusal st args frameCap frame with\n        \| \.error e => \.error e\n        \| \.ok \(\) =>\n          match Architecture\.vspaceUnmapPageWithShootdownAndIcacheBroadcast executingCore\n              args\.asid args\.vaddr st with\n          \| \.error e => \.error e\n          \| \.ok \(\(\), st0\) => vspaceMapFromFrameCap tid executingCore args st0$' SeLe4n/Kernel/API.lean
 run_negative_check "INVARIANT" rg -n 'vspaceRemapChecks|vspaceRemapMapFallback|vspaceRemapAdmittedAt' SeLe4n tests
 run_check "INVARIANT" rg -n '^theorem vspaceMapOrRemapFromFrameCap_of_remapRefused($|[ ({:\[\]])' SeLe4n/Kernel/API.lean
@@ -5916,7 +5916,14 @@ run_check "INVARIANT" rg -n '^theorem rootWithoutTranslationCell_eq($|[ ({:\[\]]
 run_check "INVARIANT" rg -n '^theorem eraseBeneath_get\?_beneath($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/TableSubtreeErase.lean
 run_check "INVARIANT" rg -n '^theorem pageTableMap_preserves_ipcInvariantFull($|[ ({:\[\]])' SeLe4n/Kernel/IPC/Invariant/DispatchArmPreservation.lean
 run_check "INVARIANT" rg -n '^theorem pageTableUnmap_preserves_ipcInvariantFull($|[ ({:\[\]])' SeLe4n/Kernel/IPC/Invariant/DispatchArmPreservation.lean
-run_check "INVARIANT" rg -n -U 'def vspaceMapFromFrameCap [^\n]*(\n([ \t][^\n]*)?)*        else if !Architecture\.asidTranslationReady st args\.asid args\.vaddr then\n          \.error \.translationFault' SeLe4n/Kernel/API.lean
+run_check "INVARIANT" rg -n -U 'def vspaceMapFromFrameCap [^\n]*(\n([ \t][^\n]*)?)*        else if !Architecture\.asidTranslationReady st args\.asid args\.vaddr then\n          \.error \(Architecture\.asidWalkRefusal st args\.asid args\.vaddr\)' SeLe4n/Kernel/API.lean
+run_check "INVARIANT" rg -n -U 'def mapWalkRefusal [^\n]*\n  if root\.tableBase\.isNone then \.failedLookup false \(\.missingCapability 39\)\n  else if !VSpaceRoot\.slotPresentIn 1 [^\n]*\n    \.failedLookup false \(\.missingCapability 39\)\n  else if !VSpaceRoot\.slotPresentIn 2 [^\n]*\n    \.failedLookup false \(\.missingCapability 30\)\n  else if !VSpaceRoot\.slotPresentIn 3 [^\n]*\n    \.failedLookup false \(\.missingCapability 21\)\n' SeLe4n/Kernel/Architecture/VSpace.lean
+run_check "INVARIANT" rg -n '^theorem mapWalkRefusal_eq($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/VSpace.lean
+run_check "INVARIANT" rg -n '^theorem walkBitsLeft_eq_pageBits_iff($|[ ({:\[\]])' SeLe4n/Model/Object/Structures.lean
+run_check "INVARIANT" rg -n '^theorem vspaceMapFromFrameCap_failedLookup_of_walkIncomplete($|[ ({:\[\]])' SeLe4n/Kernel/API.lean
+run_check "INVARIANT" rg -n '^theorem vspaceRemapRefusal_failedLookup_of_walkIncomplete($|[ ({:\[\]])' SeLe4n/Kernel/API.lean
+run_check "INVARIANT" rg -n '^theorem mapWalkRefusal_errorFrame($|[ ({:\[\]])' SeLe4n/Kernel/API.lean
+run_prose_check "INVARIANT" rg -n '^\[ret-abi\] page-map no-leaf-table failed-lookup frame: x0=0x0 x1=0xfffffffffff3c003 x2=0x0 x3=0x2 x4=0x15 x5=0x0$' tests/fixtures/syscall_return_abi.expected
 run_check "INVARIANT" rg -n '^  \| \.pageTableMap          => 39$' SeLe4n/Model/Object/Types.lean
 run_check "INVARIANT" rg -n '^  \| \.pageTableUnmap        => 40$' SeLe4n/Model/Object/Types.lean
 run_check "INVARIANT" rg -n '^theorem lockSet_consistent_pageTableMap($|[ ({:\[\]])' SeLe4n/Kernel/Concurrency/Locks/LockSetTransitions.lean
