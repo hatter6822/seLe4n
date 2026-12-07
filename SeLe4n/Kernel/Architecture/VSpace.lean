@@ -87,26 +87,17 @@ def asidTranslationReady (st : SystemState) (asid : SeLe4n.ASID) (vaddr : SeLe4n
 short**: `decodeARMFrameInvocation` (`ARMPageMap`) refuses a map where
 `lookupPTSlot`'s `ptBitsLeft` is not the frame's page bits with
 `seL4_FailedLookup`, `failedLookupWasSource = false` and the lookup fault
-`lookup_fault_missing_capability_new(ptBitsLeft)`; here the bits are
-`VSpaceRoot.walkBitsLeft` (`mapWalkRefusal_eq`).  Each branch answers a
-constant, so a refusal builds no error. -/
-def mapWalkRefusal (root : VSpaceRoot) (vaddr : SeLe4n.VAddr) : KernelError :=
-  if root.tableBase.isNone then .failedLookup false (.missingCapability 39)
-  else if !VSpaceRoot.slotPresentIn 1 (PageTableSlot.indexOf 1 vaddr) root.tables then
-    .failedLookup false (.missingCapability 39)
-  else if !VSpaceRoot.slotPresentIn 2 (PageTableSlot.indexOf 2 vaddr) root.tables then
-    .failedLookup false (.missingCapability 30)
-  else if !VSpaceRoot.slotPresentIn 3 (PageTableSlot.indexOf 3 vaddr) root.tables then
-    .failedLookup false (.missingCapability 21)
-  else .failedLookup false (.missingCapability 12)
+`lookup_fault_missing_capability_new(ptBitsLeft)`, the bits here
+`VSpaceRoot.walkBitsLeft`.  The specification; the arms answer it through
+`mapWalkRefused`, whose every branch is a constant result. -/
+noncomputable def mapWalkRefusal (root : VSpaceRoot) (vaddr : SeLe4n.VAddr) : KernelError :=
+  .failedLookup false (.missingCapability (root.walkBitsLeft vaddr))
 
 /-- **The refusal is seL4's**: a failed lookup that was not the source's, its
 lookup fault a missing capability with the bits the walk left. -/
 theorem mapWalkRefusal_eq (root : VSpaceRoot) (vaddr : SeLe4n.VAddr) :
     mapWalkRefusal root vaddr =
-      .failedLookup false (.missingCapability (root.walkBitsLeft vaddr)) := by
-  unfold mapWalkRefusal VSpaceRoot.walkBitsLeft
-  split <;> (try split) <;> (try split) <;> (try split) <;> rfl
+      .failedLookup false (.missingCapability (root.walkBitsLeft vaddr)) := rfl
 
 /-- **The refusal's reply words, in seL4's message-register order**
 (`setMRs_syscall_error`, then `setMRs_lookup_failure`): three words, `MR0` the
@@ -122,16 +113,52 @@ theorem mapWalkRefusal_payload (root : VSpaceRoot) (vaddr : SeLe4n.VAddr) :
   simp [KernelError.payloadLength, KernelError.payloadWord, LookupFault.wordCount,
     LookupFault.word, LookupFault.typeWord]
 
+/-- **The refusal as the arms answer it**: the error result itself, one
+constant per branch of the walk (`mapWalkRefused_eq`), so a refused map builds
+neither the error nor the result that carries it. -/
+def mapWalkRefused {α : Type} (root : VSpaceRoot) (vaddr : SeLe4n.VAddr) :
+    Except KernelError α :=
+  if root.tableBase.isNone then .error (.failedLookup false (.missingCapability 39))
+  else if !VSpaceRoot.slotPresentIn 1 (PageTableSlot.indexOf 1 vaddr) root.tables then
+    .error (.failedLookup false (.missingCapability 39))
+  else if !VSpaceRoot.slotPresentIn 2 (PageTableSlot.indexOf 2 vaddr) root.tables then
+    .error (.failedLookup false (.missingCapability 30))
+  else if !VSpaceRoot.slotPresentIn 3 (PageTableSlot.indexOf 3 vaddr) root.tables then
+    .error (.failedLookup false (.missingCapability 21))
+  else .error (.failedLookup false (.missingCapability 12))
+
+@[simp] theorem mapWalkRefused_eq {α : Type} (root : VSpaceRoot) (vaddr : SeLe4n.VAddr) :
+    (mapWalkRefused root vaddr : Except KernelError α) = .error (mapWalkRefusal root vaddr) := by
+  unfold mapWalkRefused mapWalkRefusal VSpaceRoot.walkBitsLeft
+  split <;> (try split) <;> (try split) <;> (try split) <;> rfl
+
 /-- **The map's refusal where the walk to `vaddr` in the address space `asid`
 names stops short** (`mapWalkRefusal` of the root it resolves to).  An ASID that
 resolves to no root is the map's `.asidNotBound`, which the arm answers first;
 the walk check answers `true` there (`asidTranslationReady`), so this
 function's answer for it is never read. -/
-def asidWalkRefusal (st : SystemState) (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr) :
+noncomputable def asidWalkRefusal (st : SystemState) (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr) :
     KernelError :=
   match resolveAsidRoot st asid with
   | some (_, root) => mapWalkRefusal root vaddr
   | none => .asidNotBound
+
+/-- `asidWalkRefusal` as the live arm answers it: the error result itself,
+each branch a constant (`asidWalkRefused_eq`). -/
+def asidWalkRefused {α : Type} (st : SystemState) (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr) :
+    Except KernelError α :=
+  match resolveAsidRoot st asid with
+  | some (_, root) => mapWalkRefused root vaddr
+  | none => .error .asidNotBound
+
+@[simp] theorem asidWalkRefused_eq {α : Type} (st : SystemState) (asid : SeLe4n.ASID)
+    (vaddr : SeLe4n.VAddr) :
+    (asidWalkRefused st asid vaddr : Except KernelError α) =
+      .error (asidWalkRefusal st asid vaddr) := by
+  unfold asidWalkRefused asidWalkRefusal
+  cases resolveAsidRoot st asid with
+  | none => rfl
+  | some p => exact mapWalkRefused_eq _ _
 
 /-- **The refusal reads the address space alone**: two states whose ASID
 resolves to roots with the same table page and table slots answer the same
@@ -143,7 +170,7 @@ theorem asidWalkRefusal_congr {st₁ st₂ : SystemState} {asid : SeLe4n.ASID}
     (h₂ : resolveAsidRoot st₂ asid = some (id₂, r₂))
     (hBase : r₁.tableBase = r₂.tableBase) (hTables : r₁.tables = r₂.tables) :
     asidWalkRefusal st₁ asid vaddr = asidWalkRefusal st₂ asid vaddr := by
-  unfold asidWalkRefusal mapWalkRefusal
+  unfold asidWalkRefusal mapWalkRefusal VSpaceRoot.walkBitsLeft
   rw [h₁, h₂]
   simp only [hBase, hTables]
 

@@ -1102,12 +1102,14 @@ private def returnAbiTraceLines : List String :=
       frameCells (Kernel.Architecture.errorFrame
         (.failedLookup false (.guardMismatch 64 0x1f 58)) false)
   -- WS-SX SX53.3 part 3.6: a frame map whose walk stops at the missing leaf
-  -- table, refused by the kernel's own refusal (`mapWalkRefusal`) as seL4's
+  -- table, refused by the kernel's own refusal (`mapWalkRefused`) as seL4's
   -- `decodeARMFrameInvocation` refuses it: `seL4_FailedLookup`, not the
   -- source's, a missing capability with `lookupPTSlot`'s 21 bits left.
   , s!"[ret-abi] page-map no-leaf-table failed-lookup frame: " ++
-      frameCells (Kernel.Architecture.errorFrame
-        (Kernel.Architecture.mapWalkRefusal noLeafTableRoot (SeLe4n.VAddr.ofNat 0)) false)
+      (match (Kernel.Architecture.mapWalkRefused noLeafTableRoot (SeLe4n.VAddr.ofNat 0) :
+          Except KernelError Unit) with
+       | .error e => frameCells (Kernel.Architecture.errorFrame e false)
+       | .ok () => "admitted")
   ]
 
 private def fixturePath : String := "tests/fixtures/syscall_return_abi.expected"

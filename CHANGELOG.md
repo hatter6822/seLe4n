@@ -6,14 +6,17 @@
   `decodeARMFrameInvocation` refuses it when `lookupPTSlot`'s `ptBitsLeft` is
   not the frame's page bits: `seL4_FailedLookup`, `failedLookupWasSource =
   false`, lookup fault `lookup_fault_missing_capability_new(ptBitsLeft)`. The
-  live arm (`vspaceMapFromFrameCap`, through `asidWalkRefusal`) and the remap's
-  refusals (`vspaceRemapRefusal`, through `mapWalkRefusal`) now answer
+  live arm (`vspaceMapFromFrameCap`, through `asidWalkRefused`) and the remap's
+  refusals (`vspaceRemapRefusal`, through `mapWalkRefused`) now answer
   `.failedLookup false (.missingCapability bits)`. `bits` is
   `VSpaceRoot.walkBitsLeft`: 39 where the level-1 table is missing, 30 where
   the level-2 table is, 21 where the leaf table is, and 12 (`seL4_PageBits`)
   exactly where the walk is complete (`walkBitsLeft_eq_pageBits_iff`). Each
-  branch of `mapWalkRefusal` returns a constant, so the refusal builds no
-  error.
+  branch of `mapWalkRefused` returns a constant result, the error and its
+  `Except` wrapper both, so the refusal allocates nothing
+  (`mapWalkRefused_eq`, `asidWalkRefused_eq` join it to the error
+  `mapWalkRefusal`). The QEMU heap gate measures it
+  (`vspace-map-no-leaf-table`, 21 bits left, reading 0).
 - **The reply words.** Three message words in seL4's order
   (`setMRs_syscall_error`, then `setMRs_lookup_failure`): `x2` = 0
   (`wasSource`), `x3` = 2 (`seL4_MissingCapability`), `x4` = the bits left,
@@ -39,12 +42,13 @@ the bits left, not `translationFault`.
 
 | Theorem or definition | Old statement | New statement |
 |---|---|---|
-| `vspaceMapFromFrameCap` | an incomplete walk answers `.translationFault` | answers `asidWalkRefusal`: `.failedLookup false (.missingCapability (walkBitsLeft))` |
-| `vspaceRemapRefusal` | an incomplete walk answers `.translationFault` | answers `mapWalkRefusal root vaddr` |
+| `vspaceMapFromFrameCap` | an incomplete walk answers `.translationFault` | answers `asidWalkRefused` (`.error (asidWalkRefusal …)`): `.failedLookup false (.missingCapability (walkBitsLeft))` |
+| `vspaceRemapRefusal` | an incomplete walk answers `.translationFault` | answers `mapWalkRefused root vaddr` (`.error (mapWalkRefusal root vaddr)`) |
 | `vspaceMapFromFrameCap_failedLookup_of_walkIncomplete` | (new) | past the frame checks, the window and the live record, an incomplete walk is the failed lookup with `walkBitsLeft` |
 | `vspaceRemapRefusal_failedLookup_of_walkIncomplete` | (new) | past the address space, alignment and the record, the same refusal |
 | `mapWalkRefusal_eq`, `mapWalkRefusal_payload`, `mapWalkRefusal_errorFrame` | (new) | the refusal is `failedLookup false (missingCapability bits)`; its three words and frame |
 | `walkBitsLeft_eq_pageBits_iff`, `walkBitsLeft_of_not_translationReady` | (new) | 12 bits left exactly when `translationReady`; otherwise 39, 30 or 21 |
+| `mapWalkRefused_eq`, `asidWalkRefused_eq` | (new) | the constant-result forms are the refusal's `.error` |
 | `asidWalkRefusal_congr` | (new) | the refusal reads only the resolved root's table page and slots |
 | `vspaceMapFromFrameCap_refuses_without_leafTable` | no leaf table: not `.ok` | unchanged; the error is now the failed lookup above |
 

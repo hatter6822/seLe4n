@@ -2172,6 +2172,8 @@ def architectureGuarantees : List Name := [
   ``SeLe4n.Kernel.vspaceRemapRefusal_failedLookup_of_walkIncomplete,
   ``SeLe4n.Kernel.mapWalkRefusal_errorFrame,
   ``SeLe4n.Kernel.Architecture.mapWalkRefusal_eq,
+  ``SeLe4n.Kernel.Architecture.mapWalkRefused_eq,
+  ``SeLe4n.Kernel.Architecture.asidWalkRefused_eq,
   ``SeLe4n.Kernel.Architecture.mapWalkRefusal_payload,
   ``SeLe4n.Kernel.Architecture.asidWalkRefusal_congr,
   ``SeLe4n.Model.VSpaceRoot.walkBitsLeft_eq_pageBits_iff,

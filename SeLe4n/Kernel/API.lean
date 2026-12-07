@@ -4586,7 +4586,7 @@ def vspaceMapFromFrameCap (tid : SeLe4n.ThreadId) (executingCore : Concurrency.C
         -- `lookupPTSlot` stops short, `seL4_FailedLookup` with the
         -- missing-capability lookup fault and the bits the walk left.
         else if !Architecture.asidTranslationReady st args.asid args.vaddr then
-          .error (Architecture.asidWalkRefusal st args.asid args.vaddr)
+          Architecture.asidWalkRefused st args.asid args.vaddr
         else
         -- AH1-D (M-01 fix): Validate permissions against memory kind before mapping.
         -- Device regions must not receive execute permission (undefined on ARM64).
@@ -4735,7 +4735,7 @@ theorem vspaceMapFromFrameCap_failedLookup_of_walkIncomplete (tid : SeLe4n.Threa
   unfold vspaceMapFromFrameCap
   simp only [hRes, hA, hW, hLive, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
     Architecture.asidTranslationReady, hRoot, hReady, Bool.not_false,
-    Architecture.asidWalkRefusal, Architecture.mapWalkRefusal_eq]
+    Architecture.asidWalkRefused, Architecture.mapWalkRefused_eq, Architecture.mapWalkRefusal_eq]
 
 /-- WS-SX SX53.3 part 3.6: **the refusal's reply frame**, the caller's
 registers as seL4's `replyFromKernel_error` leaves them for a
@@ -4835,7 +4835,7 @@ a remap that passes these is refused by nothing the unmap leaves behind. -/
     if !Architecture.pageMappingAligned args.vaddr frame.base then .error .alignmentError
     else if frameCap.mapAsid != args.asid then .error (.invalidCapability pageMapVSpaceCapNumber)
     else if frameCap.mapVaddr != args.vaddr then .error (.invalidArgument 0)
-    else if !root.translationReady args.vaddr then .error (Architecture.mapWalkRefusal root args.vaddr)
+    else if !root.translationReady args.vaddr then Architecture.mapWalkRefused root args.vaddr
     else
       match frameMappingAdmissible frameCap frame args.perms with
       | .error e => .error e
@@ -5064,7 +5064,8 @@ theorem vspaceRemapRefusal_failedLookup_of_walkIncomplete {st : SystemState}
       .error (.failedLookup false (.missingCapability (root.walkBitsLeft args.vaddr))) := by
   unfold vspaceRemapRefusal
   simp only [hRoot, hAl, hAs, hVa, bne_self_eq_false, Bool.not_true, Bool.false_eq_true,
-    ↓reduceIte, hReady, Bool.not_false, Architecture.mapWalkRefusal_eq]
+    ↓reduceIte, hReady, Bool.not_false, Architecture.mapWalkRefused_eq,
+    Architecture.mapWalkRefusal_eq]
 
 /-- **A fresh mapping its frame refuses changes nothing** (WS-SX SX43, D72): a
 capability whose recorded mapping is not in place, refused by the frame's own

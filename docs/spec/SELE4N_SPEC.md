@@ -8059,7 +8059,9 @@ Every kernel object has a decidable well-formedness predicate:
   `decodeARMFrameInvocation` refuses it when `lookupPTSlot`'s `ptBitsLeft` is
   not the frame's page bits: `seL4_FailedLookup`, not the source's, with the
   missing-capability lookup fault and the bits the walk left
-  (`mapWalkRefusal`, `asidWalkRefusal`, `VSpaceRoot.walkBitsLeft`): 39 where
+  (`mapWalkRefusal`, `asidWalkRefusal`, `VSpaceRoot.walkBitsLeft`; the arms
+  answer through `mapWalkRefused` and `asidWalkRefused`, one constant result
+  per branch, so the refusal allocates nothing): 39 where
   the level-1 table is missing, 30 where the level-2 table is, 21 where the
   leaf table is; 12 (`seL4_PageBits`) exactly where the walk is complete
   (`walkBitsLeft_eq_pageBits_iff`).  The reply's words are seL4's: `x2` 0

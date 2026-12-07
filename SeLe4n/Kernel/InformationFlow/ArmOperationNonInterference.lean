@@ -528,7 +528,7 @@ theorem vspaceMapFromFrameCap_preserves_projection {tid : SeLe4n.ThreadId} {ec :
       split at h
       · cases h
       split at h
-      · cases h
+      · simp at h
       cases hV : Architecture.SyscallArgDecode.validateVSpaceMapPermsForMemoryKind frame.base
           args.perms st.machine.memoryMap with
       | error e => rw [hV] at h; cases h
