@@ -5959,6 +5959,12 @@ run_check "INVARIANT" rg -n -U 'def cspaceDeleteTeardownAtTable [^\n]*(\n([ \t][
 # The compiled finalisation of one table is the specification's, proven equal;
 # any case it does not write in place takes the specification.
 run_check "INVARIANT" rg -n -U '^theorem finaliseInstalledTableCells_eq [^\n]*\n[^\n]*\n    finaliseInstalledTableCells ec tableId st = finaliseDestroyedCapabilitiesState ec \[tableId\] \[\] st :=' SeLe4n/Kernel/Capability/FrameFinalise.lean
+# v0.37.127: with pages live beneath the table, the compiled finalisation
+# unmaps them in place after the detach, read off the root's own translations
+# one at a time, and the pass is the specification's, proven equal.
+run_check "INVARIANT" rg -n -U 'def finaliseInstalledTableCells [^\n]*(\n([ \t][^\n]*)?)*            unmapBeneathLoop executingCore root\.asid p\.installRoot p\.installLevel p\.installIndex\n              root\.mappings\.size \(detachTableAt p\.installRoot p\.installLevel p\.installIndex tableId st\)' SeLe4n/Kernel/Capability/FrameFinalise.lean
+run_check "INVARIANT" rg -n -U 'def unmapBeneathLoop [^\n]*(\n([ \t][^\n]*)?)*          if vspaceUnmapAdmittedAt st asid e\.key rootId && rootMapsAt root e\.key e\.value\.1 then\n            unmapBeneathLoop executingCore asid rootId level index n\n              \(vspaceUnmapPerformAt executingCore asid e\.key rootId st\)' SeLe4n/Kernel/Capability/FrameFinalise.lean
+run_check "INVARIANT" rg -n -U '^theorem unmapBeneathLoop_eq [^\n]*(\n[^\n]*){4}\n      unmapBeneathLoop ec asid rootId level index n st =\n        unmapLivePagesState ec \(Architecture\.mappingsBeneathFrom asid level index n root\.mappings\) st' SeLe4n/Kernel/Capability/FrameFinalise.lean
 run_negative_check "INVARIANT" rg -n 'carvedSubtreeUnreferenced|objectNamesListed|capNamesListed' SeLe4n/Kernel/Capability/FrameFinalise.lean
 # v0.36.131 finality (seL4's isFinalCapability over mdb_chunked): the slots
 # naming one object are one contiguous preorder run, a conjunct of the tree

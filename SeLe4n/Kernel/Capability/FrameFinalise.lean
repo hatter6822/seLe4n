@@ -627,6 +627,10 @@ theorem mem_pageTableMappingsBeneath (root : VSpaceRoot) (inst : PageTableInstal
     ({ asid := root.asid, vaddr := v, paddr := e.1 } : MappedPage) ∈
       Architecture.pageTableMappingsBeneath root inst := by
   unfold Architecture.pageTableMappingsBeneath
+  split
+  · next hCap =>
+    exact Architecture.mem_mappingsBeneathFrom root.asid inst.level inst.index hIdx
+      root.mappings.size root.mappings hExt hCap (Nat.le_refl _) hGet
   refine SeLe4n.Kernel.RobinHood.RHTable.fold_pointwise root.mappings []
     (fun acc vaddr e => if PageTableSlot.indexOf inst.level vaddr == inst.index then
       { asid := root.asid, vaddr := vaddr, paddr := e.1 } :: acc else acc)
@@ -1939,8 +1943,25 @@ theorem detachTableAt_eq (inst : PageTableInstall) (table : SeLe4n.ObjId) (st : 
 theorem pageTableMappingsBeneath_nil (root : VSpaceRoot) (inst : PageTableInstall)
     (h : Architecture.mappingsIndexedFrom root.mappings.slots inst.level inst.index 0 = false) :
     Architecture.pageTableMappingsBeneath root inst = [] := by
+  unfold Architecture.pageTableMappingsBeneath
+  split
+  · cases hS : root.mappings.size with
+    | zero => rfl
+    | succ n =>
+      unfold Architecture.mappingsBeneathFrom
+      rw [dif_neg]
+      intro hj
+      obtain ⟨e, hs, hB⟩ := Architecture.slotBeneathFrom_found root.mappings.slots inst.level
+        inst.index 0 hj
+      rw [Architecture.mappingsIndexedFrom_eq, List.drop_zero] at h
+      have hMem : root.mappings.slots[Architecture.slotBeneathFrom root.mappings.slots inst.level
+          inst.index 0] ∈ root.mappings.slots.toList := Array.getElem_mem_toList _
+      have := List.any_eq_false.mp h _ hMem
+      rw [hs] at this
+      simp only [Option.any_some] at this
+      exact absurd hB (by simpa [Architecture.addressBeneath] using this)
   rw [Architecture.mappingsIndexedFrom_eq, List.drop_zero] at h
-  unfold Architecture.pageTableMappingsBeneath RobinHood.RHTable.fold
+  unfold RobinHood.RHTable.fold
   rw [← Array.foldl_toList]
   generalize root.mappings.slots.toList = l at h
   generalize ([] : List MappedPage) = acc
@@ -1956,11 +1977,211 @@ theorem pageTableMappingsBeneath_nil (root : VSpaceRoot) (inst : PageTableInstal
       simp only [h.1, Bool.false_eq_true, ↓reduceIte]
       exact ih h.2 acc
 
+/-- **Does the root map `vaddr` to `paddr`?**  Its entry for the address read
+where it lies (`RHTable.getEntry?`), so no pair or `Option` is built. -/
+@[inline] def rootMapsAt (root : VSpaceRoot) (vaddr : SeLe4n.VAddr) (paddr : SeLe4n.PAddr) : Bool :=
+  match root.mappings.getEntry? vaddr with
+  | some e => e.value.1 == paddr
+  | none => false
+
+/-- A page read off a root its ASID resolves to is live where the root maps it. -/
+theorem mappedPageLive_of_rootMapsAt {st : SystemState} {asid : SeLe4n.ASID}
+    {rootId : SeLe4n.ObjId} {root : VSpaceRoot} {vaddr : SeLe4n.VAddr} {paddr : SeLe4n.PAddr}
+    (hR : Architecture.resolveAsidRoot st asid = some (rootId, root))
+    (hM : rootMapsAt root vaddr paddr = true) :
+    mappedPageLive st { asid := asid, vaddr := vaddr, paddr := paddr } = true := by
+  unfold mappedPageLive
+  rw [hR]
+  have h1 : root.lookup vaddr = (root.mappings.getEntry? vaddr).map (·.value) := by
+    show root.mappings.get? vaddr = _
+    rw [SeLe4n.Kernel.RobinHood.RHTable.get?_eq_getEntry?_map]
+  unfold rootMapsAt at hM
+  simp only [h1, Bool.and_true]
+  cases hE : root.mappings.getEntry? vaddr with
+  | none => rw [hE] at hM; cases hM
+  | some e => rw [hE] at hM; simpa using hM
+
+open SeLe4n.Kernel.RobinHood in
+/-- **An admitted unmap leaves the root without the page in its slot**: the
+root's store lands in place (`RHTable.findsInPlace`, which the admission
+checks), and the leaf entry write below it stores a page table alone. -/
+theorem unmapPageState_root_of_admitted {ec : Concurrency.CoreId} {asid : SeLe4n.ASID}
+    {vaddr : SeLe4n.VAddr} {rootId : SeLe4n.ObjId} {st : SystemState} {root : VSpaceRoot}
+    (hR : st.objects[rootId]? = some (.vspaceRoot root))
+    (hA : vspaceUnmapAdmittedAt st asid vaddr rootId = true) :
+    Architecture.resolveAsidRoot st asid = some (rootId, root) ∧
+      (unmapPageState ec asid vaddr st).objects[rootId]? =
+        some (.vspaceRoot (rootWithoutMapping vaddr root)) := by
+  have hGR : st.getVSpaceRoot? rootId = some root := by
+    simp only [SystemState.getVSpaceRoot?, hR]
+  unfold vspaceUnmapAdmittedAt at hA
+  simp only [hGR, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, Option.isSome_iff_exists] at hA
+  obtain ⟨⟨⟨⟨hAs, hVa⟩, e, hE⟩, hH⟩, hIn⟩ := hA
+  have hRes := resolveAsidRoot_of_holds hVa hH hR hAs
+  refine ⟨hRes, ?_⟩
+  have hU : root.unmapPage vaddr = some (rootWithoutMapping vaddr root) := by
+    unfold VSpaceRoot.unmapPage
+    rw [hE]
+    rfl
+  rw [(unmapPageState_tables (ec := ec) hRes hU).1]
+  generalize hX : Architecture.recordPhysicalWrites st
+    (Architecture.mappingStore? st (rootWithoutMapping vaddr root) vaddr).toList = X
+  have hXo : X.objects = st.objects := by rw [← hX]; rfl
+  have hXR : X.objects[rootId]? = some (.vspaceRoot root) := by rw [hXo]; exact hR
+  have hS : storeObjectState rootId (.vspaceRoot (rootWithoutMapping vaddr root)) X =
+      X.storeVSpaceRootWith rootId (rootWithoutMapping vaddr) := by
+    unfold storeObjectState
+    rw [SystemState.storeObject_vspaceRoot_eq_storeVSpaceRootWith hXR (rootWithoutMapping vaddr)]
+  rw [hS]
+  have hIn' : X.objects.findsInPlace rootId = true := by rw [hXo]; exact hIn
+  have hO1 := SystemState.storeVSpaceRootWith_objects hXR (rootWithoutMapping vaddr)
+  have hS1 : (X.storeVSpaceRootWith rootId (rootWithoutMapping vaddr)).objects[rootId]? =
+      some (.vspaceRoot (rootWithoutMapping vaddr root)) := by
+    rw [hO1, RHTable_getElem?_eq_get?, RHTable.get?_insert_self_of_findsInPlace _ hIn']
+  have hNo : (X.storeVSpaceRootWith rootId (rootWithoutMapping vaddr)).objects.noResizeDue := by
+    rw [hO1]
+    refine RHTable.noResizeDue_of_findsInPlace (k := rootId) ?_
+    rw [RHTable.findsInPlace_insert_of_findsInPlace rootId _ hIn']
+    exact hIn'
+  rw [Architecture.writeSlotEntryState_get?_of_not_table (by decide) hNo
+    (fun t h => by rw [hS1] at h; cases h)]
+  exact hS1
+
+/-- **WS-SX SX53.3 part 3.7.1: the unmap pass beneath a detached table, as
+compiled**, one page per turn of the fuel: the first slot of the root's own
+translations holding an address beneath the table (`slotBeneathFrom`) names the
+page; while the root maps it there (`rootMapsAt`) and its unmap is admitted
+(`vspaceUnmapAdmittedAt`, which finds the root's slot in place), the page is
+unmapped in place (`vspaceUnmapPerformAt`), which erases the address, so the
+next search finds the next page.  No list, page record or copy of the table is
+built.  Anything else takes the specification's pass over the pages left
+(`mappingsBeneathFrom`).  Equal to it (`unmapBeneathLoop_eq`). -/
+def unmapBeneathLoop (executingCore : Concurrency.CoreId) (asid : SeLe4n.ASID)
+    (rootId : SeLe4n.ObjId) (level index : Nat) : Nat → SystemState → SystemState
+  | 0, st => st
+  | n + 1, st =>
+    match st.getVSpaceRoot? rootId with
+    | some root =>
+      if h : Architecture.slotBeneathFrom root.mappings.slots level index 0 < root.mappings.slots.size then
+        match root.mappings.slots[Architecture.slotBeneathFrom root.mappings.slots level index 0] with
+        | some e =>
+          if vspaceUnmapAdmittedAt st asid e.key rootId && rootMapsAt root e.key e.value.1 then
+            unmapBeneathLoop executingCore asid rootId level index n
+              (vspaceUnmapPerformAt executingCore asid e.key rootId st)
+          else
+            unmapLivePagesState executingCore
+              (Architecture.mappingsBeneathFrom asid level index (n + 1) root.mappings) st
+        | none => st
+      else st
+    | none => st
+
+/-- **The compiled pass is the specification's**: on the root at `rootId`, the
+pass unmaps the pages read off its translations (`mappingsBeneathFrom`), one
+at a time, as `unmapLivePagesState` does. -/
+theorem unmapBeneathLoop_eq (ec : Concurrency.CoreId) (asid : SeLe4n.ASID) (rootId : SeLe4n.ObjId)
+    (level index : Nat) :
+    ∀ (n : Nat) (st : SystemState) (root : VSpaceRoot),
+      st.objects[rootId]? = some (.vspaceRoot root) →
+      unmapBeneathLoop ec asid rootId level index n st =
+        unmapLivePagesState ec (Architecture.mappingsBeneathFrom asid level index n root.mappings) st
+  | 0, _, _, _ => rfl
+  | n + 1, st, root, hR => by
+    have hGR : st.getVSpaceRoot? rootId = some root := by
+      simp only [SystemState.getVSpaceRoot?, hR]
+    unfold unmapBeneathLoop
+    rw [hGR]
+    dsimp only
+    by_cases hj : Architecture.slotBeneathFrom root.mappings.slots level index 0 < root.mappings.slots.size
+    · rw [dif_pos hj]
+      cases hs : root.mappings.slots[Architecture.slotBeneathFrom root.mappings.slots level index 0] with
+      | none =>
+        have hL : Architecture.mappingsBeneathFrom asid level index (n + 1) root.mappings = [] := by
+          rw [Architecture.mappingsBeneathFrom.eq_2, dif_pos hj]; simp only [hs]
+        dsimp only
+        rw [hL]; rfl
+      | some e =>
+        have hL : Architecture.mappingsBeneathFrom asid level index (n + 1) root.mappings =
+            { asid := asid, vaddr := e.key, paddr := e.value.1 } ::
+              Architecture.mappingsBeneathFrom asid level index n (root.mappings.erase e.key) := by
+          rw [Architecture.mappingsBeneathFrom.eq_2, dif_pos hj]; simp only [hs]
+        dsimp only
+        split
+        · next hC =>
+          simp only [Bool.and_eq_true] at hC
+          obtain ⟨hA, hM⟩ := hC
+          obtain ⟨hRes, hR'⟩ := unmapPageState_root_of_admitted (ec := ec) hR hA
+          have hP : vspaceUnmapPerformAt ec asid e.key rootId st = unmapPageState ec asid e.key st := by
+            have h1 := vspaceUnmapPageWithShootdownAndIcacheBroadcast_of_admitted ec asid e.key
+              rootId st hA
+            obtain ⟨-, hObj, -⟩ := Architecture.resolveAsidRoot_some_implies_obj st asid rootId root hRes
+            have hE : (root.mappings[e.key]?).isSome := by
+              have hA' := hA
+              unfold vspaceUnmapAdmittedAt at hA'
+              simp only [hGR, Bool.and_eq_true] at hA'
+              exact hA'.1.1.2
+            obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp hE
+            have hU : root.unmapPage e.key = some (rootWithoutMapping e.key root) := by
+              unfold VSpaceRoot.unmapPage; rw [hv]; rfl
+            rw [vspaceUnmap_eq_unmapPageState ec asid e.key st rootId root _ hRes hU] at h1
+            simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at h1
+            exact h1.symm
+          rw [hP, hL]
+          unfold unmapLivePagesState
+          rw [if_pos (mappedPageLive_of_rootMapsAt hRes hM)]
+          exact unmapBeneathLoop_eq ec asid rootId level index n _ _ hR'
+        · rw [hL]
+    · rw [dif_neg hj]
+      have hL : Architecture.mappingsBeneathFrom asid level index (n + 1) root.mappings = [] := by
+        rw [Architecture.mappingsBeneathFrom.eq_2, dif_neg hj]
+      rw [hL]; rfl
+
+open SeLe4n.Kernel.RobinHood in
+/-- **The detach leaves the root's translations as they were, in its slot**:
+the root's store lands in place (`RHTable.findsInPlace`), and the parent
+entry's write rewrites the root's top-level entry or stores a page table. -/
+theorem detachTableAt_root (inst : PageTableInstall) (table : SeLe4n.ObjId) (st : SystemState)
+    (root : VSpaceRoot) (hR : st.getVSpaceRoot? inst.root = some root)
+    (hIn : st.objects.findsInPlace inst.root = true) :
+    ∃ R, (detachTableAt inst.root inst.level inst.index table st).objects[inst.root]? =
+      some (.vspaceRoot R) ∧ R.mappings = root.mappings := by
+  rw [detachTableAt_eq inst table st root hR]
+  generalize hX : Architecture.recordPhysicalWrites st
+    (Architecture.detachWrites st root inst table) = X
+  have hXo : X.objects = st.objects := by rw [← hX]; rfl
+  have hXR : X.objects[inst.root]? = some (.vspaceRoot root) := by
+    rw [hXo]; exact (SystemState.getVSpaceRoot?_eq_some_iff st inst.root root).1 hR
+  let f := fun r : VSpaceRoot => r.withoutTablesBeneath inst table
+  have hS : storeObjectState inst.root (.vspaceRoot (root.withoutTablesBeneath inst table)) X =
+      X.storeVSpaceRootWith inst.root f := by
+    unfold storeObjectState
+    rw [SystemState.storeObject_vspaceRoot_eq_storeVSpaceRootWith hXR f]
+  rw [hS]
+  have hIn' : X.objects.findsInPlace inst.root = true := by rw [hXo]; exact hIn
+  have hO1 := SystemState.storeVSpaceRootWith_objects hXR f
+  have hS1 : (X.storeVSpaceRootWith inst.root f).objects[inst.root]? =
+      some (.vspaceRoot (f root)) := by
+    rw [hO1, RHTable_getElem?_eq_get?, RHTable.get?_insert_self_of_findsInPlace _ hIn']
+  have hInStored : (X.storeVSpaceRootWith inst.root f).objects.findsInPlace inst.root = true := by
+    rw [hO1, RHTable.findsInPlace_insert_of_findsInPlace inst.root _ hIn']; exact hIn'
+  by_cases hL : inst.level ≤ 1
+  · unfold Architecture.writeSlotEntryState
+    rw [if_pos hL, SystemState.storeVSpaceRootWith_objects hS1, RHTable_getElem?_eq_get?,
+      RHTable.get?_insert_self_of_findsInPlace _ hInStored]
+    exact ⟨_, rfl, Architecture.mappings_withTopEntry _ _ _ _⟩
+  · rw [Architecture.writeSlotEntryState_get?_of_not_table (by omega)
+      (RHTable.noResizeDue_of_findsInPlace hInStored) (fun t h => by rw [hS1] at h; cases h)]
+    exact ⟨_, hS1, rfl⟩
+
 /-- **The finalisation of a deleted page-table capability, as compiled**: when
-the table is installed, its root still holds the slot, no mapping lies beneath
-it and the root's ASID binds it, the table and every table beneath it leave
-the root in place (`detachTableAt`); there is then nothing to unmap.  Any other case takes the
-specification.  Equal to it (`finaliseInstalledTableCells_eq`). -/
+the table is installed, its root still holds the slot and the root's ASID binds
+it, the table and every table beneath it leave the root in place
+(`detachTableAt`).  With no mapping beneath it there is then nothing to unmap;
+otherwise, while the root's translations keep a free slot and the root's slot is
+found in place, the pages beneath are unmapped in place, one at a time, read off
+the root's own translations (`unmapBeneathLoop`, its fuel and ASID read before
+the detach), so no list, page record or copy of the table is built (WS-SX SX53.3
+part 3.7.1).  Any other case takes the specification.  Equal to it
+(`finaliseInstalledTableCells_eq`). -/
 def finaliseInstalledTableCells (executingCore : Concurrency.CoreId) (tableId : SeLe4n.ObjId)
     (st : SystemState) : SystemState :=
   match st.getPageTable? tableId with
@@ -1969,9 +2190,14 @@ def finaliseInstalledTableCells (executingCore : Concurrency.CoreId) (tableId : 
       match st.getVSpaceRoot? p.installRoot with
       | some root =>
         if VSpaceRoot.slotHeldIn p.installLevel p.installIndex tableId root.tables &&
-            !Architecture.mappingsIndexedFrom root.mappings.slots p.installLevel p.installIndex 0 &&
             Architecture.rootAsidLive st p.installRoot root then
-          detachTableAt p.installRoot p.installLevel p.installIndex tableId st
+          if !Architecture.mappingsIndexedFrom root.mappings.slots p.installLevel p.installIndex 0 then
+            detachTableAt p.installRoot p.installLevel p.installIndex tableId st
+          else if decide (root.mappings.size < root.mappings.capacity) &&
+              st.objects.findsInPlace p.installRoot then
+            unmapBeneathLoop executingCore root.asid p.installRoot p.installLevel p.installIndex
+              root.mappings.size (detachTableAt p.installRoot p.installLevel p.installIndex tableId st)
+          else finaliseDestroyedCapabilitiesState executingCore [tableId] [] st
         else finaliseDestroyedCapabilitiesState executingCore [tableId] [] st
       | none => finaliseDestroyedCapabilitiesState executingCore [tableId] [] st
     else finaliseDestroyedCapabilitiesState executingCore [tableId] [] st
@@ -1995,8 +2221,8 @@ theorem finaliseInstalledTableCells_eq (ec : Concurrency.CoreId) (tableId : SeLe
         dsimp only
         split
         · next hC =>
-          simp only [Bool.and_eq_true, Bool.not_eq_true'] at hC
-          obtain ⟨⟨hHeld, hMap⟩, hRL⟩ := hC
+          simp only [Bool.and_eq_true] at hC
+          obtain ⟨hHeld, hRL⟩ := hC
           let inst : PageTableInstall := ⟨p.installRoot, p.installLevel, p.installIndex⟩
           have hIn : p.installedIn = some inst := by
             simp [PageTableObject.installedIn, hI, inst]
@@ -2004,19 +2230,38 @@ theorem finaliseInstalledTableCells_eq (ec : Concurrency.CoreId) (tableId : SeLe
             rw [Architecture.pageTableInstallLive_eq_loop]
             unfold Architecture.pageTableInstallLiveLoop
             rw [hP]; dsimp only; rw [hIn]; dsimp only [inst]; rw [hR]; exact hHeld
-          unfold finaliseDestroyedCapabilitiesState
-          have hO : pageTablesOrphaned [tableId] st = [(tableId, inst)] := by
-            simp only [pageTablesOrphaned, List.foldl_cons, List.foldl_nil, List.any_nil,
-              Bool.false_eq_true, ↓reduceIte, hP, hIn, hLive]
-          rw [hO]
-          simp only [orphanedTableMappings, List.flatMap_cons, List.flatMap_nil, List.nil_append,
-            List.append_nil, detachPageTablesState]
-          rw [show st.getVSpaceRoot? inst.root = some root from hR]
-          dsimp only
-          rw [pageTableMappingsBeneath_nil root inst hMap, ite_self]
-          unfold detachedRoot
-          rw [if_pos (show Architecture.rootAsidLive st inst.root root = true from hRL)]
-          exact detachTableAt_eq inst tableId st root hR
+          have hSpec : finaliseDestroyedCapabilitiesState ec [tableId] [] st =
+              unmapLivePagesState ec (Architecture.pageTableMappingsBeneath root inst)
+                (detachTableAt inst.root inst.level inst.index tableId st) := by
+            unfold finaliseDestroyedCapabilitiesState
+            have hO : pageTablesOrphaned [tableId] st = [(tableId, inst)] := by
+              simp only [pageTablesOrphaned, List.foldl_cons, List.foldl_nil, List.any_nil,
+                Bool.false_eq_true, ↓reduceIte, hP, hIn, hLive]
+            rw [hO]
+            simp only [orphanedTableMappings, List.flatMap_cons, List.flatMap_nil, List.nil_append,
+              List.append_nil, detachPageTablesState]
+            rw [show st.getVSpaceRoot? inst.root = some root from hR]
+            dsimp only
+            rw [if_pos (show Architecture.rootAsidLive st inst.root root = true from hRL)]
+            unfold detachedRoot
+            rw [if_pos (show Architecture.rootAsidLive st inst.root root = true from hRL)]
+            rw [detachTableAt_eq inst tableId st root hR]
+          rw [hSpec]
+          split
+          · next hMap =>
+            simp only [Bool.not_eq_true'] at hMap
+            rw [pageTableMappingsBeneath_nil root inst hMap]
+            rfl
+          · split
+            · next hC2 =>
+              simp only [Bool.and_eq_true, decide_eq_true_eq] at hC2
+              obtain ⟨hCap, hFind⟩ := hC2
+              obtain ⟨R, hRD, hRM⟩ := detachTableAt_root inst tableId st root hR hFind
+              rw [unmapBeneathLoop_eq ec root.asid p.installRoot p.installLevel p.installIndex
+                root.mappings.size _ R hRD, hRM]
+              unfold Architecture.pageTableMappingsBeneath
+              rw [if_pos hCap]
+            · rfl
         · rfl
 
 /-- WS-ZA ZA5.4: **`cspaceDeleteTeardownAt` for a page table's capability**, on
