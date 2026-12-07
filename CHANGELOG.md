@@ -32,6 +32,40 @@
   live (`populated-table-delete-1`): one finalisation records the detach's
   writes and unmaps the page beneath. The stale tables and the frame are
   deleted after it. Every step reads 0.
+- **The table delete with pages beneath allocated; now it does not.** The
+  first run of that step read 42 allocations (1384 bytes) on both boards,
+  where the gate wants 0. A second step with four pages beneath the table
+  (`four-pages-table-delete-1`) read 133 (3912 bytes), so the cost grew by
+  about 30 allocations a page. The compiled finalisation of a table's last
+  capability detached the table in place only when no page lay beneath it;
+  otherwise it ran the specification, which builds the orphan list, the
+  install record and one page record and list cell per page beneath
+  (`orphanedTableMappings`). Now, after the detach, the pages beneath are
+  unmapped in place (`unmapBeneathLoop`): each turn finds the first slot of
+  the root's own translations holding an address beneath the table
+  (`slotBeneathFrom`) and unmaps that page in the root's slot
+  (`vspaceUnmapPerformAt`), which erases the address, so the next search
+  finds the next page. No list, page record or copy of the table is built.
+  The specification reads the pages off the root in that same order
+  (`mappingsBeneathFrom`), and `unmapBeneathLoop_eq` and
+  `finaliseInstalledTableCells_eq` prove the compiled pass equal to it. A root
+  whose slot is not found in place, a page the root does not map where its
+  slot says, or a table with no free slot takes the specification. Both steps
+  read 0. The pass runs inside the delete loop's one unit for the capability:
+  the loop's preemption counts the unit, not the pages, and each page costs a
+  scan of the root's translation slots from the first. Making the unmap
+  O(1), as seL4's `unmapPageTable` is, stays part 3.8. No other compiled
+  path reads the pages beneath a table.
+- **The pool's order is kept.** The archive gate also failed with "the retype
+  can carve frame, and no pinned scenario carves it in both runs". A carve
+  takes its id off the top of its range's free pool, and a retire pushes the
+  id back. The new scenario carved its tables and frame in the order it
+  deleted them, so its deletes put the ids back in a different order. Every
+  later carve in the first run, and every carve in the steady-state run,
+  then drew a different id, and no frame carve drew the same id in both
+  runs. The two table scenarios now carve their objects in the reverse of
+  the delete order. Each leaves the pool as it found it, and the frame
+  carves draw the same ids in both runs again.
 - **Moved to 3.7.3.** A bound on all of one unit's writes needs ledger frame
   lemmas for the finalisers (`cancelAllIpc`, `cancelAllSignals`,
   `finaliseThread`, `finaliseSchedContext`, `finaliseReply`,
@@ -40,8 +74,9 @@
   these exists today, and the other arms' bounds in 3.7.3 need the same
   lemmas.
 
-**D76: definitions and theorems restated by this part.** The reason for every
-row: the ledger has one capacity, provisioned at boot.
+**D76: definitions and theorems restated by this part.** The reason for the
+ledger rows: the ledger has one capacity, provisioned at boot. The reason for
+the table rows: the table delete with pages beneath allocates nothing.
 
 | Theorem or definition | Old statement | New statement |
 |---|---|---|
@@ -52,6 +87,9 @@ row: the ledger has one capacity, provisioned at boot.
 | `PhysicalWriteLedger.empty` | 128 entries | 1024 entries (`empty_bytes_size`) |
 | `PhysicalWriteLedger.empty_bytes_size`, `size_fresh`, `size_pushWords_of_room` | (new) | the provisioned size; kept by the boot's copy; kept by a write below the capacity |
 | `deletePreemptAfter_false_room` | (new) | a unit the loop goes on to has the margin's room |
+| `pageTableMappingsBeneath` | the pages beneath a table, read off the root's translations in slot order | read off the root one at a time while a slot is free (`mappingsBeneathFrom`, first slot beneath, then that address erased), the order the compiled pass meets them in; a table with no free slot keeps slot order. The same pages: `mem_pageTableMappingsBeneath` and `asid_of_mem_pageTableMappingsBeneath` keep their statements |
+| `finaliseInstalledTableCells` | detaches in place only with no page beneath, else the specification | also unmaps the pages beneath in place (`unmapBeneathLoop`); `finaliseInstalledTableCells_eq` keeps its statement |
+| `mappingsBeneathFrom`, `asid_of_mem_mappingsBeneathFrom`, `mem_mappingsBeneathFrom`, `rootMapsAt`, `mappedPageLive_of_rootMapsAt`, `unmapPageState_root_of_admitted`, `unmapBeneathLoop`, `unmapBeneathLoop_eq`, `detachTableAt_root` | (new) | the pages beneath read off a table one at a time; all of them, on a well-formed table; the compiled pass and its equality with the specification's |
 
 ## v0.37.126 — seL4's bounded delete, part 3.6: a frame map with no leaf table is seL4's failed lookup (WS-SX SX53.3)
 
