@@ -4,10 +4,10 @@
     "name": "hatter6822/seLe4n",
     "url": "https://github.com/hatter6822/seLe4n",
     "head": {
-      "branch": "table-entries-agree",
-      "commit_sha": "ea1aaac97cd57957811b0cb9fc8c22cb91524709",
-      "tree_sha": "f97c263b243b4af53c5114589f79f49d71a50b5b",
-      "committed_at_utc": "2026-12-06T23:37:23+00:00"
+      "branch": "main",
+      "commit_sha": "18003c2cd12ea45853db4635695f4a83e7324363",
+      "tree_sha": "0805374577a9cd906c08c1294b5f86b2f19f6e93",
+      "committed_at_utc": "2026-12-06T20:14:39-05:00"
     }
   },
   "source_sync": {
@@ -17,7 +17,7 @@
       "tests/**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "1b49ccb6fd2c139c2092e66e471a9c0f765029b9747ef39fa95f68ae0c6bda5f"
+    "source_digest": "ac7da74a40c97ec906f2b7bea9e8a74e0250830217769444b76b8cc470e207bc"
   },
   "summary": {
     "module_count": 832,
@@ -27,7 +27,7 @@
     "version": "0.37.118",
     "lean_toolchain": "v4.28.0",
     "production_files": 758,
-    "production_loc": 741279,
+    "production_loc": 741284,
     "test_files": 74,
     "test_loc": 97021,
     "proved_theorem_lemma_decls": 27815,
@@ -602025,14 +602025,14 @@
           "kind": "def",
           "name": "generatedInstance",
           "full_name": "SeLe4n.Testing.ClaimSubject.generatedInstance",
-          "line": 51,
+          "line": 53,
           "called": []
         },
         {
           "kind": "def",
           "name": "isSubjectConstant",
           "full_name": "SeLe4n.Testing.ClaimSubject.isSubjectConstant",
-          "line": 58,
+          "line": 63,
           "called": [
             "SeLe4n.Testing.ClaimSubject.generatedInstance",
             "SeLe4n.Testing.ClaimSubject.generatedSuffixes",
@@ -602044,14 +602044,14 @@
           "kind": "def",
           "name": "namespacePrefixes",
           "full_name": "SeLe4n.Testing.ClaimSubject.namespacePrefixes",
-          "line": 70,
+          "line": 75,
           "called": []
         },
         {
           "kind": "def",
           "name": "resolveFrom",
           "full_name": "SeLe4n.Testing.ClaimSubject.resolveFrom",
-          "line": 76,
+          "line": 81,
           "called": [
             "SeLe4n.Testing.ClaimSubject.isSubjectConstant",
             "SeLe4n.Testing.ClaimSubject.namespacePrefixes"
@@ -602061,14 +602061,14 @@
           "kind": "structure",
           "name": "NameIndex",
           "full_name": "SeLe4n.Testing.ClaimSubject.NameIndex",
-          "line": 83,
+          "line": 88,
           "called": []
         },
         {
           "kind": "def",
           "name": "buildNameIndex",
           "full_name": "SeLe4n.Testing.ClaimSubject.buildNameIndex",
-          "line": 87,
+          "line": 92,
           "called": [
             "SeLe4n.Testing.ClaimSubject.NameIndex"
           ]
@@ -602077,14 +602077,14 @@
           "kind": "def",
           "name": "capitalised",
           "full_name": "SeLe4n.Testing.ClaimSubject.capitalised",
-          "line": 99,
+          "line": 104,
           "called": []
         },
         {
           "kind": "def",
           "name": "nameSubjects",
           "full_name": "SeLe4n.Testing.ClaimSubject.nameSubjects",
-          "line": 106,
+          "line": 111,
           "called": [
             "SeLe4n.Testing.ClaimSubject.NameIndex",
             "SeLe4n.Testing.ClaimSubject.capitalised",
@@ -602098,21 +602098,21 @@
           "kind": "def",
           "name": "subjectStated",
           "full_name": "SeLe4n.Testing.ClaimSubject.subjectStated",
-          "line": 139,
+          "line": 144,
           "called": []
         },
         {
           "kind": "structure",
           "name": "Claim",
           "full_name": "SeLe4n.Testing.ClaimSubject.Claim",
-          "line": 147,
+          "line": 152,
           "called": []
         },
         {
           "kind": "def",
           "name": "listedClaims",
           "full_name": "SeLe4n.Testing.ClaimSubject.listedClaims",
-          "line": 158,
+          "line": 163,
           "called": [
             "SeLe4n.Kernel.Concurrency.censusIndex",
             "SeLe4n.Kernel.Concurrency.censusInventories",
@@ -602128,14 +602128,14 @@
           "kind": "def",
           "name": "declLocation",
           "full_name": "SeLe4n.Testing.ClaimSubject.declLocation",
-          "line": 187,
+          "line": 192,
           "called": []
         },
         {
           "kind": "def",
           "name": "claimSubjects",
           "full_name": "SeLe4n.Testing.ClaimSubject.claimSubjects",
-          "line": 195,
+          "line": 200,
           "called": [
             "SeLe4n.Testing.ClaimSubject.Claim",
             "SeLe4n.Testing.ClaimSubject.NameIndex",
@@ -602147,7 +602147,7 @@
           "kind": "def",
           "name": "censusFailures",
           "full_name": "SeLe4n.Testing.ClaimSubject.censusFailures",
-          "line": 208,
+          "line": 213,
           "called": [
             "SeLe4n.Testing.ClaimSubject.buildNameIndex",
             "SeLe4n.Testing.ClaimSubject.claimSubjects",
