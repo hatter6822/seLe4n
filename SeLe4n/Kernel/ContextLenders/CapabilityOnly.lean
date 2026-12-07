@@ -768,6 +768,15 @@ theorem vspaceUnmapPageWithShootdownAndIcacheBroadcast {ec : CoreId}
   have hF := vspaceUnmapPageWithShootdownAndIcacheBroadcast_ok_frame ec asid vaddr st st' hInv h
   of_vspaceObjectOnlyWrite hF.2.1 hF.1
 
+/-- WS-SX SX53.3 part 3.3: the parent-entry write stores a root or a table. -/
+theorem writeSlotEntry {rootId : SeLe4n.ObjId} {level index : Nat} {d e : UInt64}
+    {st st' : SystemState} (hInv : st.objects.invExt)
+    (h : Architecture.writeSlotEntry rootId level index d e st = .ok ((), st')) :
+    LendersFrame st st' :=
+  Architecture.writeSlotEntry_stage (refl hInv)
+    (fun _ _ _ _ hs => storeObject_other hInv hs (fun _ e => by cases e) (fun _ e => by cases e))
+    (fun _ _ _ _ hs => storeObject_other hInv hs (fun _ e => by cases e) (fun _ e => by cases e)) h
+
 theorem vspaceMapFromFrameCap {tid : SeLe4n.ThreadId} {ec : CoreId}
     {args : Architecture.SyscallArgDecode.VSpaceMapArgs} {st st' : SystemState}
     (hInv : st.objects.invExt)
@@ -778,9 +787,10 @@ theorem vspaceMapFromFrameCap {tid : SeLe4n.ThreadId} {ec : CoreId}
   obtain ⟨cn, _, -, -, hS⟩ := cspaceRecordFrameMapping_ok_decompose _ _ st2 st' hRec
   have hF := vspaceMapPageCheckedWithShootdownFromStatePerCore_ok_frame ec _ _ _ _ st st1 hInv hMap
   have F1 := of_vspaceObjectOnlyWrite hF.2.1 hF.1
-  obtain ⟨f, rootId, root, stR, -, -, -, h1, h2⟩ := tagFrameMapping_ok _ _ _ st1 st2 epoch hT
+  obtain ⟨f, rootId, root, stR, stW, -, -, -, h1, hW, h2⟩ := tagFrameMapping_ok _ _ _ st1 st2 epoch hT
   have F2 := F1.andThen fun hI => storeObject_other hI h1 (fun _ e => by cases e) (fun _ e => by cases e)
-  have F3 := F2.andThen fun hI => storeObject_other hI h2 (fun _ e => by cases e) (fun _ e => by cases e)
+  have F2W := F2.andThen fun hI => writeSlotEntry hI hW
+  have F3 := F2W.andThen fun hI => storeObject_other hI h2 (fun _ e => by cases e) (fun _ e => by cases e)
   exact F3.andThen fun hI => storeObject_other hI hS (fun _ e => by cases e) (fun _ e => by cases e)
 
 theorem vspaceMapOrRemapFromFrameCap {tid : SeLe4n.ThreadId} {ec : CoreId}
@@ -802,15 +812,6 @@ theorem vspaceUnmapFrameCap {ec : CoreId} {addr : CSpaceAddr} {st st' : SystemSt
   obtain ⟨hI1, hV, -⟩ := unmapLivePages_ok_frame ec _ st st1 hInv hU
   exact (of_vspaceObjectOnlyWrite hV hI1).andThen fun hI =>
     storeObject_other hI hS (fun _ e => by cases e) (fun _ e => by cases e)
-
-/-- WS-SX SX53.3 part 3.3: the parent-entry write stores a root or a table. -/
-theorem writeSlotEntry {rootId : SeLe4n.ObjId} {level index : Nat} {d e : UInt64}
-    {st st' : SystemState} (hInv : st.objects.invExt)
-    (h : Architecture.writeSlotEntry rootId level index d e st = .ok ((), st')) :
-    LendersFrame st st' :=
-  Architecture.writeSlotEntry_stage (refl hInv)
-    (fun _ _ _ _ hs => storeObject_other hInv hs (fun _ e => by cases e) (fun _ e => by cases e))
-    (fun _ _ _ _ hs => storeObject_other hInv hs (fun _ e => by cases e) (fun _ e => by cases e)) h
 
 theorem pageTableMap {tableId rootId : SeLe4n.ObjId} {vaddr : SeLe4n.VAddr} {st st' : SystemState}
     (hInv : st.objects.invExt)

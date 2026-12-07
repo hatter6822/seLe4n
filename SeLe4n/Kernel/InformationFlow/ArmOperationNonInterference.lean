@@ -412,20 +412,45 @@ theorem vspaceUnmapPageWithShootdownAndIcacheBroadcast_keepsRootsHidden {ec : Co
     exact hRoots oid r (hOff oid r hk hO) hA
 
 /-- **The mapping's epoch tag is invisible** at a hidden root and a hidden
-frame: two stores, the root's epoch table and the frame's counter. -/
+frame: the root's epoch table, the page's leaf entry, written with the epoch in
+its second word in a leaf table that carries the root's label
+(`tableLabelsFollowRoots`), and the frame's counter. -/
 theorem tagFrameMapping_preserves_projection {asid : SeLe4n.ASID} {vaddr : SeLe4n.VAddr}
     {frameId : SeLe4n.ObjId} {perms : PagePermissions} {st st' : SystemState} {e : Nat}
     (hRootHigh : ∀ rootId root, Architecture.resolveAsidRoot st asid = some (rootId, root) →
       objectObservable ctx observer rootId = false)
     (hFrameHigh : objectObservable ctx observer frameId = false)
+    (hLabels : tableLabelsFollowRoots ctx st)
     (hObjInv : st.objects.invExt)
     (h : tagFrameMapping asid vaddr frameId perms st = .ok (e, st')) :
     projectState ctx observer st' = projectState ctx observer st := by
-  obtain ⟨f, rootId, root, st1, -, hR, -, h1, h2⟩ := tagFrameMapping_ok asid vaddr frameId st st' e h
-  have hInv1 := storeObject_preserves_objects_invExt st st1 _ _ hObjInv h1
-  exact (storeObject_preserves_projection ctx observer st1 st' frameId _ hFrameHigh hInv1 h2).trans
-    (storeObject_preserves_projection ctx observer st st1 rootId _ (hRootHigh rootId root hR)
-      hObjInv h1)
+  obtain ⟨f, rootId, root, st1, stW, hR, hRo, -, -, -, h1, hW, h2, -, hIW, -⟩ :=
+    tagFrameMapping_ok_objects asid vaddr frameId hObjInv h
+  have hSW : Architecture.storeThenWriteEntry rootId
+      (.vspaceRoot { root with mappingEpochs := root.mappingEpochs.insert vaddr f.mapEpoch })
+      rootId 4 (Architecture.leafEntryIndex vaddr) (Architecture.mappingDescriptorWord root vaddr)
+      f.mapEpoch.toUInt64 st = .ok ((), stW) := by
+    unfold Architecture.storeThenWriteEntry; rw [h1]; exact hW
+  exact (storeObject_preserves_projection ctx observer stW st' frameId _ hFrameHigh hIW h2).trans
+    (storeThenWriteEntry_root_preserves_projection
+      (root' := { root with mappingEpochs := root.mappingEpochs.insert vaddr f.mapEpoch })
+      hObjInv hRo rfl (hRootHigh rootId root hR) hLabels hSW)
+
+/-- WS-SX SX53.3 part 3.5.4: **the `.vspaceMap` arm's map keeps every table
+labelled as its root**: it is the map beside writes no object. -/
+theorem vspaceMapPageCheckedWithShootdownFromStatePerCore_preserves_tableLabelsFollowRoots
+    {ec : CoreId} {asid : SeLe4n.ASID} {vaddr : SeLe4n.VAddr} {paddr : SeLe4n.PAddr}
+    {perms : PagePermissions} {st st' : SystemState}
+    (hObjInv : st.objects.invExt) (hL : tableLabelsFollowRoots ctx st)
+    (h : Architecture.vspaceMapPageCheckedWithShootdownFromStatePerCore ec asid vaddr paddr
+      perms st = .ok ((), st')) :
+    tableLabelsFollowRoots ctx st' := by
+  obtain ⟨stV, hV, hObj⟩ :=
+    vspaceMapPageCheckedWithShootdownFromStatePerCore_ok_objects ec asid vaddr paddr perms st st' h
+  have hLV := vspaceMapPage_preserves_tableLabelsFollowRoots hObjInv hL hV
+  intro x r s hx hs
+  rw [hObj] at hx
+  exact hLV x r s hx hs
 
 /-- **The mapping's record on its capability is invisible** at a hidden CNode. -/
 theorem cspaceRecordFrameMapping_preserves_projection {addr : CSpaceAddr} {m : FrameMapping}
@@ -531,7 +556,9 @@ theorem vspaceMapFromFrameCap_preserves_projection {tid : SeLe4n.ThreadId} {ec :
             have hRoots1 :=
               vspaceMapPageCheckedWithShootdownFromStatePerCore_keepsRootsHidden hRoots hObjInv hM
             have hP2 := tagFrameMapping_preserves_projection
-              (resolveAsidRoot_hidden_of_rootsHidden hRoots1) hFr hInv1 hT
+              (resolveAsidRoot_hidden_of_rootsHidden hRoots1) hFr
+              (vspaceMapPageCheckedWithShootdownFromStatePerCore_preserves_tableLabelsFollowRoots
+                hObjInv hLabels hM) hInv1 hT
             have hInv2 := (tagFrameMapping_ok_frame _ _ _ st1 st2 epoch hInv1 hT).1
             exact (cspaceRecordFrameMapping_preserves_projection hCN hInv2 h).trans
               (hP2.trans hP1)

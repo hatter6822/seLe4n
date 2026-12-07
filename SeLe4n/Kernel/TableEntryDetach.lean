@@ -372,7 +372,7 @@ theorem detachStep_preserves_leafEntriesAgree {c : SystemState}
     {o : SeLe4n.ObjId × PageTableInstall} {R : VSpaceRoot} (ws : List PhysicalWrite)
     (hInv : c.objects.invExt) (hRefs : tableRefsRecorded c) (hLink : tableLinkEntriesAgree c)
     (hLeaf : leafEntriesAgree c) (hR : c.objects[o.2.root]? = some (.vspaceRoot R))
-    (hK : R.mappings.invExtK) (hPos : orphanPositionHeld c o) :
+    (hK : R.mappings.invExtK ∧ R.mappingEpochs.invExtK) (hPos : orphanPositionHeld c o) :
     leafEntriesAgree (writeSlotEntryState o.2.root o.2.level o.2.index 0 0
       (storeObjectState o.2.root (.vspaceRoot (detachedRoot c o.2.root R o.2 o.1))
         (recordPhysicalWrites c ws))) := by
@@ -397,23 +397,25 @@ theorem detachStep_preserves_leafEntriesAgree {c : SystemState}
     rw [detachedRoot_tables_eq] at hs; exact (mem_withoutSubtree.1 hs).1
   -- what the write leaves: the detached root, every other root as it was, and
   -- every table no parent slot of the orphan names as it was
-  obtain ⟨R2, hR2, hR2t, hR2b, hR2m, hBack, hOth⟩ : ∃ R2,
+  obtain ⟨R2, hR2, hR2t, hR2b, hR2m, hR2e, hBack, hOth⟩ : ∃ R2,
       c2.objects[o.2.root]? = some (.vspaceRoot R2) ∧
       R2.tables = (detachedRoot c o.2.root R o.2 o.1).tables ∧
       R2.tableBase = (detachedRoot c o.2.root R o.2 o.1).tableBase ∧
       R2.mappings = (detachedRoot c o.2.root R o.2 o.1).mappings ∧
+      R2.mappingEpochs = (detachedRoot c o.2.root R o.2 o.1).mappingEpochs ∧
       (∀ (x : SeLe4n.ObjId) (X : VSpaceRoot), x ≠ o.2.root →
         c2.objects[x]? = some (.vspaceRoot X) → c.objects[x]? = some (.vspaceRoot X)) ∧
       (∀ k, k ≠ o.2.root → (∀ p ∈ R.tables, p.level + 1 = o.2.level → p.table ≠ k) →
         c2.objects[k]? = c.objects[k]?) := by
     rcases writeSlotEntry_cases hE with rfl | ⟨r1, -, hr1, hS⟩ | ⟨t, hL1, hPres, ht, hS⟩
-    · exact ⟨_, hS1, rfl, rfl, rfl, fun x X hx hX => by rw [← hO1 x hx]; exact hX,
+    · exact ⟨_, hS1, rfl, rfl, rfl, rfl, fun x X hx hX => by rw [← hO1 x hx]; exact hX,
         fun k hk _ => hO1 k hk⟩
     · rw [hS1] at hr1; cases hr1
       have hN : ∀ k, k ≠ o.2.root → c2.objects[k]? = c.objects[k]? := fun k hk => by
         rw [storeObject_objects_ne _ _ _ _ _ hk hI1 hS, hO1 k hk]
       exact ⟨_, storeObject_objects_eq _ _ _ _ hI1 hS, tables_withTopEntry _ _ _ _,
         tableBase_withTopEntry _ _ _ _, mappings_withTopEntry _ _ _ _,
+        mappingEpochs_withTopEntry _ _ _ _,
         fun x X hx hX => by rw [← hN x hx]; exact hX, fun k hk _ => hN k hk⟩
     · obtain ⟨r1, p, hr1, hpm, hpl, -, he⟩ := parentSlotTable_spec hPres
       rw [hS1] at hr1; cases hr1
@@ -421,7 +423,7 @@ theorem detachStep_preserves_leafEntriesAgree {c : SystemState}
         rw [e, hS1] at ht; cases ht
       have hN : ∀ k, k ≠ parentSlotTable c1 o.2.root o.2.level o.2.index →
           c2.objects[k]? = c1.objects[k]? := fun k hk => storeObject_objects_ne _ _ _ _ _ hk hI1 hS
-      refine ⟨_, by rw [hN _ (Ne.symm hPR)]; exact hS1, rfl, rfl, rfl, fun x X hx hX => ?_,
+      refine ⟨_, by rw [hN _ (Ne.symm hPR)]; exact hS1, rfl, rfl, rfl, rfl, fun x X hx hX => ?_,
         fun k hk hp => by rw [hN k (by rw [← he]; exact (hp p (hDet p hpm) (by omega)).symm),
           hO1 k hk]⟩
       have hxP : x ≠ parentSlotTable c1 o.2.root o.2.level o.2.index := fun e => by
@@ -434,9 +436,9 @@ theorem detachStep_preserves_leafEntriesAgree {c : SystemState}
     refine leavesAgree_withoutSubtree (hLink.1 _ R hR) (hLeaf _ R hR) hK
       (fun hB => let ⟨a, b, d, _⟩ := hPos R hR hB; ⟨a, b, d⟩)
       (by rw [hR2t, detachedRoot_tables]) (by rw [hR2b, detachedRoot_tableBase])
-      (by rw [hR2m]; unfold detachedRoot; split
-          · exact .inl rfl
-          · exact .inr rfl)
+      (by rw [hR2m, hR2e]; unfold detachedRoot; split
+          · exact .inl ⟨rfl, rfl⟩
+          · exact .inr ⟨rfl, rfl⟩)
       (fun hB s hs hl => ?_)
     have hs0 := hDet s (hR2t ▸ hs)
     obtain ⟨-, -, hl3, -⟩ := hPos R hR hB
@@ -445,8 +447,7 @@ theorem detachStep_preserves_leafEntriesAgree {c : SystemState}
     subst hps
     omega
   · have hX := hBack rid Q hr1 hQ
-    refine leavesAgree_of_kept (hLeaf rid Q hX) rfl (fun _ e he => ⟨e, he⟩)
-      (fun s hs hl => ⟨hs, fun u hu => ?_, fun _ _ => rfl⟩)
+    refine leavesAgree_of_tablesKept (hLeaf rid Q hX) (fun s hs hl u hu => ?_)
     rw [← hOth _ (hNotRoot rid Q s hX hs) (fun p hp _ e => hr1 (hRefs.unique hX hs hR hp e.symm).1)]
     exact hu
 
@@ -455,7 +456,8 @@ root store, then the parent-entry write. -/
 theorem detachStep_preserves_tableEntriesAgree {c : SystemState}
     {o : SeLe4n.ObjId × PageTableInstall} {R : VSpaceRoot} (ws : List PhysicalWrite)
     (hInv : c.objects.invExt) (hRefs : tableRefsRecorded c) (hA : tableEntriesAgree c)
-    (hR : c.objects[o.2.root]? = some (.vspaceRoot R)) (hK : R.mappings.invExtK)
+    (hR : c.objects[o.2.root]? = some (.vspaceRoot R))
+    (hK : R.mappings.invExtK ∧ R.mappingEpochs.invExtK)
     (hPos : orphanPositionHeld c o) :
     let c2 := writeSlotEntryState o.2.root o.2.level o.2.index 0 0
       (storeObjectState o.2.root (.vspaceRoot (detachedRoot c o.2.root R o.2 o.1))
@@ -515,7 +517,7 @@ theorem detachPageTablesState_preserves_tableEntriesAgree :
       rw [hG] at hW1
       have hRo := (SystemState.getVSpaceRoot?_eq_some_iff st _ root).1 hG
       obtain ⟨-, hRefs2, hA2, hSh⟩ := detachStep_preserves_tableEntriesAgree
-        (detachWrites st root o.2 o.1) hW.1 hRefs hA hRo (hW.2.2.2.2.2.2.2.2 _ root hRo).1
+        (detachWrites st root o.2 o.1) hW.1 hRefs hA hRo (hW.2.2.2.2.2.2.2.2 _ root hRo)
         (hPos o List.mem_cons_self)
       exact detachPageTablesState_preserves_tableEntriesAgree rest _ hW1 hRefs2 hA2
         (fun o' ho' => (hPos o' (List.mem_cons_of_mem _ ho')).of_shrink hA.1 hSh)

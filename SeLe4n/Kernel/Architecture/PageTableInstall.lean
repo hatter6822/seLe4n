@@ -329,6 +329,13 @@ theorem withoutSubtree_mappings_of_not {root : VSpaceRoot} {inst : PageTableInst
     (root.withoutSubtree inst table).mappings[v]? = root.mappings[v]? :=
   eraseBeneath_get?_of_not _ _ hv _ _ hK
 
+/-- Every epoch outside the unmapped table stays. -/
+theorem withoutSubtree_mappingEpochs_of_not {root : VSpaceRoot} {inst : PageTableInstall}
+    {table : SeLe4n.ObjId} (hK : root.mappingEpochs.invExtK) {v : SeLe4n.VAddr}
+    (hv : addressBeneath inst.level inst.index v = false) :
+    (root.withoutSubtree inst table).mappingEpochs[v]? = root.mappingEpochs[v]? :=
+  eraseBeneath_get?_of_not _ _ hv _ _ hK
+
 /-- **WS-SX SX53.3 part 1: no table beneath the unmapped one stays in the
 walk**: the root keeps no slot of the table and none beneath it, so a table
 beneath, which keeps its page and its (now stale) record, is reached by no

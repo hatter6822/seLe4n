@@ -21366,7 +21366,7 @@ run_check "INVARIANT" rg -n '^theorem CarveRequest\.objectHeapBytes_pageTable($|
 # and before its first store; the fresh map's in-place admission and the
 # remap's refusals check the same bound last.
 run_check "INVARIANT" rg -n -U '^@\[inline\] def mapEpochRoomFor \(n : Nat\) : Bool := \(n \+ 1\) >>> 64 == 0$' SeLe4n/Kernel/Architecture/PageTeardown.lean
-run_check "INVARIANT" rg -n -U '^def tagFrameMapping [^\n]*\n[^\n]*\n  fun st =>\n    match st\.getFrame\? frameId, Architecture\.resolveAsidRoot st asid with\n    \| some f, some \(rootId, root\) =>\n      if !mapEpochRoomFor f\.mapEpoch then \.error \.resourceExhausted\n      else\n      match storeObject rootId$' SeLe4n/Kernel/Architecture/PageTeardown.lean
+run_check "INVARIANT" rg -n -U '^def tagFrameMapping [^\n]*\n[^\n]*\n  fun st =>\n    match st\.getFrame\? frameId, Architecture\.resolveAsidRoot st asid with\n    \| some f, some \(rootId, root\) =>\n      if !mapEpochRoomFor f\.mapEpoch then \.error \.resourceExhausted\n      else\n      match Architecture\.storeThenWriteEntry rootId\n          \(\.vspaceRoot \{ root with mappingEpochs := root\.mappingEpochs\.insert vaddr f\.mapEpoch \}\)\n          rootId 4 \(Architecture\.leafEntryIndex vaddr\)\n          \(Architecture\.mappingDescriptorWord root vaddr\) f\.mapEpoch\.toUInt64 st with$' SeLe4n/Kernel/Architecture/PageTeardown.lean
 run_check "INVARIANT" rg -n '^theorem mapEpochRoomFor_iff($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/PageTeardown.lean
 run_check "INVARIANT" rg -n '^theorem tagFrameMapping_epoch_lt($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/PageTeardown.lean
 run_check "INVARIANT" rg -n '^theorem tagFrameMapping_word_fresh($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/PageTeardown.lean

@@ -1414,31 +1414,40 @@ theorem finaliseDestroyedCapabilities_preserves_ipcInvariantFull
     finaliseDestroyedCapabilities_ok_frame ec named pages st st' hObjInv hStep
   exact ⟨ipcInvariantFull_of_vspaceObjectOnlyWrite hW hInv, hExt⟩
 
+/-- WS-SX SX53.3 part 3.3: the entry write naming a table slot preserves
+`ipcInvariantFull`: it stores a root over a root or a table over a table, kinds
+the bundle does not read. -/
+theorem writeSlotEntry_preserves_ipcInvariantFull {rootId : SeLe4n.ObjId} {level index : Nat}
+    {d e : UInt64} {st st' : SystemState} (hObjInv : st.objects.invExt) (hInv : ipcInvariantFull st)
+    (hW : Architecture.writeSlotEntry rootId level index d e st = .ok ((), st')) :
+    ipcInvariantFull st' := by
+  rcases Architecture.writeSlotEntry_cases hW with rfl | ⟨r, -, hR, hS⟩ | ⟨t, -, -, hT, hS⟩
+  · exact hInv
+  · exact storeObject_inertNonCNode_preserves_ipcInvariantFull _ _ _ _ hObjInv hInv
+      (Or.inr (by rw [hR]; trivial)) (by trivial) (fun _ h => KernelObject.noConfusion h) hS
+  · exact storeObject_inertNonCNode_preserves_ipcInvariantFull _ _ _ _ hObjInv hInv
+      (Or.inr (by rw [hT]; trivial)) (by trivial) (fun _ h => KernelObject.noConfusion h) hS
+
 /-- **PR #904 review (`v0.36.41`): the mapping-epoch tag preserves the bundle** —
-it stores back one VSpace root and one frame, both kinds the bundle never reads. -/
+it stores back one VSpace root, one page table's leaf entry (WS-SX SX53.3 part
+3.5.4) and one frame, kinds the bundle never reads. -/
 theorem tagFrameMapping_preserves_ipcInvariantFull
     (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr) (frameId : SeLe4n.ObjId) {perms : PagePermissions}
     (st st' : SystemState) (e : Nat)
     (hObjInv : st.objects.invExt) (hInv : ipcInvariantFull st)
     (hStep : tagFrameMapping asid vaddr frameId perms st = .ok (e, st')) :
     ipcInvariantFull st' ∧ st'.objects.invExt := by
-  obtain ⟨f, rootId, root, st1, hF, hR, -, h1, h2⟩ :=
-    tagFrameMapping_ok asid vaddr frameId st st' e hStep
-  have hRootPre := (Architecture.resolveAsidRoot_some_implies_obj st asid rootId root hR).2.1
-  have hFramePre := (SystemState.getFrame?_eq_some_iff st frameId f).mp hF
-  have hInv1Obj := storeObject_preserves_objects_invExt st st1 _ _ hObjInv h1
+  obtain ⟨f, rootId, root, st1, stW, -, hRootPre, -, -, -, h1, hW, h2, hInv1Obj, hInvW, hFrameW⟩ :=
+    tagFrameMapping_ok_objects asid vaddr frameId hObjInv hStep
   have hInv1 := storeObject_inertNonCNode_preserves_ipcInvariantFull st st1 rootId
     (.vspaceRoot { root with mappingEpochs := root.mappingEpochs.insert vaddr f.mapEpoch })
     hObjInv hInv (Or.inr (by rw [hRootPre]; trivial)) trivial
     (fun cn h => KernelObject.noConfusion h) h1
-  have hNe : frameId ≠ rootId := by
-    intro hEq; rw [hEq, hRootPre] at hFramePre; cases hFramePre
-  have hFrame1 : st1.objects[frameId]? = some (.frame f) := by
-    rw [storeObject_objects_ne st st1 _ _ _ hNe hObjInv h1]; exact hFramePre
-  exact ⟨storeObject_inertNonCNode_preserves_ipcInvariantFull st1 st' frameId
-      (.frame { f with mapEpoch := f.mapEpoch + 1, writeMode := f.writeMode || perms.write, executeMode := f.executeMode || perms.execute }) hInv1Obj hInv1 (Or.inr (by rw [hFrame1]; trivial)) trivial
+  have hInvW' := writeSlotEntry_preserves_ipcInvariantFull hInv1Obj hInv1 hW
+  exact ⟨storeObject_inertNonCNode_preserves_ipcInvariantFull stW st' frameId
+      (.frame { f with mapEpoch := f.mapEpoch + 1, writeMode := f.writeMode || perms.write, executeMode := f.executeMode || perms.execute }) hInvW hInvW' (Or.inr (by rw [hFrameW]; trivial)) trivial
       (fun cn h => KernelObject.noConfusion h) h2,
-    storeObject_preserves_objects_invExt st1 st' _ _ hInv1Obj h2⟩
+    storeObject_preserves_objects_invExt stW st' _ _ hInvW h2⟩
 
 /-- **The mapping record `.vspaceMap` writes preserves the bundle**: one CNode is
 stored back with one capability's `mapping` field set, and the badge — the only
@@ -4804,20 +4813,6 @@ theorem ipcInvariantFull_tlbInvalidateAsidBroadcast {st : SystemState} {asid : S
     (h : ipcInvariantFull st) : ipcInvariantFull (Architecture.tlbInvalidateAsidBroadcast st asid) :=
   ipcInvariantFull_of_vspaceObjectOnlyWrite
     (fun _ => Or.inl (by rw [Architecture.tlbInvalidateAsidBroadcast_objects])) h
-
-/-- WS-SX SX53.3 part 3.3: the entry write naming a table slot preserves
-`ipcInvariantFull`: it stores a root over a root or a table over a table, kinds
-the bundle does not read. -/
-theorem writeSlotEntry_preserves_ipcInvariantFull {rootId : SeLe4n.ObjId} {level index : Nat}
-    {d e : UInt64} {st st' : SystemState} (hObjInv : st.objects.invExt) (hInv : ipcInvariantFull st)
-    (hW : Architecture.writeSlotEntry rootId level index d e st = .ok ((), st')) :
-    ipcInvariantFull st' := by
-  rcases Architecture.writeSlotEntry_cases hW with rfl | ⟨r, -, hR, hS⟩ | ⟨t, -, -, hT, hS⟩
-  · exact hInv
-  · exact storeObject_inertNonCNode_preserves_ipcInvariantFull _ _ _ _ hObjInv hInv
-      (Or.inr (by rw [hR]; trivial)) (by trivial) (fun _ h => KernelObject.noConfusion h) hS
-  · exact storeObject_inertNonCNode_preserves_ipcInvariantFull _ _ _ _ hObjInv hInv
-      (Or.inr (by rw [hT]; trivial)) (by trivial) (fun _ h => KernelObject.noConfusion h) hS
 
 /-- **WS-BP BP7.1 (`v0.36.12`)**: installing a page table preserves
 `ipcInvariantFull` — two stores, a page table over a page table and a VSpace

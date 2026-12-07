@@ -1109,15 +1109,17 @@ theorem vspaceLookupFull_after_map
 -- ============================================================================
 
 /-- After a successful `vspaceMapPage`, `resolveAsidRoot` for the same ASID
-    returns the updated root. This is the composition theorem connecting
-    Part C (ASID consistency) with Part A (page table modification). -/
-theorem vspaceMapPage_resolveAsidRoot_agreement
+    returns the root the map made: the resolved root with the page mapped
+    (WS-SX SX53.3 part 3.5.4, the fact the tag after it reads). -/
+theorem vspaceMapPage_resolveAsidRoot_mapped
     (st st' : SystemState)
     (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr) (paddr : SeLe4n.PAddr)
     (perms : PagePermissions)
     (hObjInv : st.objects.invExt)
     (hStep : vspaceMapPage asid vaddr paddr perms st = .ok ((), st')) :
-    ∃ rootId root', resolveAsidRoot st' asid = some (rootId, root') := by
+    ∃ rootId root root', resolveAsidRoot st asid = some (rootId, root) ∧
+      root.mapPage vaddr paddr perms = some root' ∧
+      resolveAsidRoot st' asid = some (rootId, root') := by
   unfold vspaceMapPage at hStep
   cases hResolve : resolveAsidRoot st asid with
   | none => simp [hResolve] at hStep
@@ -1153,10 +1155,24 @@ theorem vspaceMapPage_resolveAsidRoot_agreement
             have hResolve' : resolveAsidRoot stS asid = some (rootId, root') :=
               resolveAsidRoot_of_asidLookup stS asid rootId root' (resolveAsidRoot_some_ne_invalid hResolve)
                 (hAsidEq ▸ hTablePost) hObjEq hAsidEq
-            exact ⟨rootId, root', hResolve'⟩
+            exact ⟨rootId, root, root', rfl, hMapRoot, hResolve'⟩
       · have hWxF : perms.wxCompliant = false := by cases perms.wxCompliant <;> simp_all
         simp only [hWxF, Bool.not_false, ite_true] at hStep
         exact nomatch hStep
+
+/-- After a successful `vspaceMapPage`, `resolveAsidRoot` for the same ASID
+    returns the updated root. This is the composition theorem connecting
+    Part C (ASID consistency) with Part A (page table modification). -/
+theorem vspaceMapPage_resolveAsidRoot_agreement
+    (st st' : SystemState)
+    (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr) (paddr : SeLe4n.PAddr)
+    (perms : PagePermissions)
+    (hObjInv : st.objects.invExt)
+    (hStep : vspaceMapPage asid vaddr paddr perms st = .ok ((), st')) :
+    ∃ rootId root', resolveAsidRoot st' asid = some (rootId, root') :=
+  let ⟨rootId, _, root', _, _, h⟩ :=
+    vspaceMapPage_resolveAsidRoot_mapped st st' asid vaddr paddr perms hObjInv hStep
+  ⟨rootId, root', h⟩
 
 /-- After a successful `vspaceUnmapPage`, `resolveAsidRoot` for the same ASID
     returns the updated root. -/

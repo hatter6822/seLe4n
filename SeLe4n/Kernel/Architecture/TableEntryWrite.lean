@@ -89,6 +89,10 @@ theorem tables_withTopEntry (r : VSpaceRoot) (j : Nat) (d e : UInt64) :
 theorem mappings_withTopEntry (r : VSpaceRoot) (j : Nat) (d e : UInt64) :
     (r.withTopEntry j d e).mappings = r.mappings := by cases r; rfl
 
+/-- The top-level entry write keeps the root's epochs. -/
+theorem mappingEpochs_withTopEntry (r : VSpaceRoot) (j : Nat) (d e : UInt64) :
+    (r.withTopEntry j d e).mappingEpochs = r.mappingEpochs := by cases r; rfl
+
 /-- `writeSlotEntry`'s state, each write in its object's slot
 (`storeVSpaceRootWith`, `storePageTableWith`), so on an exclusively owned state
 neither the object nor its entry array is copied. -/
