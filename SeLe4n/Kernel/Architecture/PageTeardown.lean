@@ -515,15 +515,6 @@ theorem vspaceRootOnlyWrite.eq_of_not_root {st st' : SystemState}
   · exact e
   · exact absurd hr (hNot r)
 
-/-- ...and a key that holds no VSpace root afterwards is unchanged too. -/
-theorem vspaceRootOnlyWrite.eq_of_not_root' {st st' : SystemState}
-    (h : vspaceRootOnlyWrite st st') {oid : SeLe4n.ObjId}
-    (hNot : ∀ r, st'.objects[oid]? ≠ some (.vspaceRoot r)) :
-    st'.objects[oid]? = st.objects[oid]? := by
-  rcases h oid with e | ⟨_, ⟨r, hr⟩⟩
-  · exact e
-  · exact absurd hr (hNot r)
-
 /-- WS-SX SX53.2 part 8: **a write that touches address-space objects only**:
 at every key the object is unchanged, a VSpace root on both sides, or an ASID
 pool on both sides.  What an ASID assign does — its pool's entry and its root —
@@ -534,12 +525,6 @@ def addressSpaceOnlyWrite (st st' : SystemState) : Prop :=
      (∃ r', st'.objects[oid]? = some (.vspaceRoot r'))) ∨
     ((∃ p, st.objects[oid]? = some (.asidPool p)) ∧
      (∃ p', st'.objects[oid]? = some (.asidPool p')))
-
-theorem vspaceRootOnlyWrite.addressSpace {st st' : SystemState}
-    (h : vspaceRootOnlyWrite st st') : addressSpaceOnlyWrite st st' := fun oid => by
-  rcases h oid with e | hr
-  · exact Or.inl e
-  · exact Or.inr (Or.inl hr)
 
 /-- **One page-table unmap** stores a VSpace root at the key the ASID resolved
 to, which held a VSpace root; nothing else moves in the object store. -/

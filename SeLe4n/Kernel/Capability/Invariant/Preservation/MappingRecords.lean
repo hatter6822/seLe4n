@@ -368,7 +368,8 @@ theorem vspaceUnmapFrameCap_preserves_liveMappingsRecorded (ec : Concurrency.Cor
   intro cap fid f rid root v perms e hc ht hf hr hB hm he hmap
   have hc0 : st.slotCapAt addr = some cap := (hV.slotCapAt addr).symm.trans hc
   have hf0 : st.objects[fid]? = some (.frame f) := by
-    rw [← hVR.eq_of_not_root' (fun r h => by rw [hf] at h; cases h)]; exact hf
+    rw [← hV.eq_of_not_translation' (fun r h => by rw [hf] at h; cases h)
+      (fun t h => by rw [hf] at h; cases h)]; exact hf
   have hG : st.getFrame? fid = some f := (SystemState.getFrame?_eq_some_iff st fid f).2 hf0
   have hP : capabilityMappedPage st cap = some ⟨root.asid, v, f.base, some e⟩ := by
     simp [capabilityMappedPage, hmap, ht, hG]

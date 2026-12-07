@@ -171,6 +171,16 @@ open SeLe4n.Kernel.Concurrency
 /-! ### Empty lock-set -/
 
 example : LockSet.empty.pairs = [] := by decide
+-- The unmap declares the leaf table it resolves for write, and nothing for a
+-- root with no leaf table at the address (checked at elaboration, so the suite
+-- binary does not call the unmap's lock set).
+example : (pageLock (ObjId.ofNat 50), AccessMode.write)
+    ∈ (lockSet_vspaceUnmap ⟨1⟩ (ObjId.ofNat 10) (ObjId.ofNat 20)
+        (ObjId.ofNat 10) (ObjId.ofNat 30) (some (ObjId.ofNat 50))).pairs := by decide
+example : (lockSet_vspaceUnmap ⟨1⟩ (ObjId.ofNat 10) (ObjId.ofNat 20)
+      (ObjId.ofNat 10) (ObjId.ofNat 30) none).size = 5 ∧
+    (lockSet_vspaceUnmap ⟨1⟩ (ObjId.ofNat 10) (ObjId.ofNat 20)
+      (ObjId.ofNat 10) (ObjId.ofNat 30) (some (ObjId.ofNat 50))).size = 6 := by decide
 example : LockSet.empty.size = 0 := by decide
 example : LockSet.empty.containsKey (.object ⟨.tcb, ObjId.ofNat 1⟩) = false := by decide
 -- lockAcquireSequence uses List.mergeSort whose internal `O(n log n)` recursion
@@ -950,30 +960,35 @@ private def runPerTransitionShapeChecks : IO Unit := do
   -- VSpace: `vspaceMap` declares the frame it maps (write — the mapping epoch
   -- it advances, PR #904 review, v0.36.41) and the frame
   -- capability's CNode (write, for the mapping record) beside the caller, the
-  -- caller's root and the VSpace root (WS-BP BP7.1, v0.36.7).  With the frame
-  -- capability in the caller's own root CNode — the single-level CSpace the
-  -- live seam admits — `insertOrMerge` lubs the root's read into the record's
-  -- write, so the footprint is five keys (with the derivation tree's subject,
-  -- read: the map rewrites a CNode whose slots' links a capability operation
-  -- may relink); in a second CNode it is six.
-  assertBool "vspaceMap size = 5 (frame capability in the caller's root)"
+  -- caller's root and the VSpace root (WS-BP BP7.1, v0.36.7), and the leaf
+  -- page table whose entry the map writes (write, WS-SX SX53.3 part 3.5.1).
+  -- With the frame capability in the caller's own root CNode — the
+  -- single-level CSpace the live seam admits — `insertOrMerge` lubs the root's
+  -- read into the record's write, so the footprint is six keys (with the
+  -- derivation tree's subject, read: the map rewrites a CNode whose slots'
+  -- links a capability operation may relink); in a second CNode it is seven.
+  assertBool "vspaceMap size = 6 (frame capability in the caller's root)"
     (decide ((lockSet_vspaceMap ⟨1⟩ (ObjId.ofNat 10) (ObjId.ofNat 20)
-              (ObjId.ofNat 10) (ObjId.ofNat 30)).size = 5))
-  assertBool "vspaceMap size = 6 (frame capability in another CNode)"
+              (ObjId.ofNat 10) (ObjId.ofNat 30) (ObjId.ofNat 50)).size = 6))
+  assertBool "vspaceMap size = 7 (frame capability in another CNode)"
     (decide ((lockSet_vspaceMap ⟨1⟩ (ObjId.ofNat 10) (ObjId.ofNat 20)
-              (ObjId.ofNat 40) (ObjId.ofNat 30)).size = 6))
+              (ObjId.ofNat 40) (ObjId.ofNat 30) (ObjId.ofNat 50)).size = 7))
   assertBool "vspaceMap declares the derivation tree's subject for read"
     (decide ((stateLevelLock, AccessMode.read)
         ∈ (lockSet_vspaceMap ⟨1⟩ (ObjId.ofNat 10) (ObjId.ofNat 20)
-            (ObjId.ofNat 10) (ObjId.ofNat 30)).pairs))
+            (ObjId.ofNat 10) (ObjId.ofNat 30) (ObjId.ofNat 50)).pairs))
   assertBool "vspaceMap declares the frame for write (its mapping epoch)"
     (decide ((pageLock (ObjId.ofNat 30), AccessMode.write)
         ∈ (lockSet_vspaceMap ⟨1⟩ (ObjId.ofNat 10) (ObjId.ofNat 20)
-            (ObjId.ofNat 10) (ObjId.ofNat 30)).pairs))
+            (ObjId.ofNat 10) (ObjId.ofNat 30) (ObjId.ofNat 50)).pairs))
   assertBool "vspaceMap declares the frame capability's CNode for write"
     (decide ((cnodeLock (ObjId.ofNat 10), AccessMode.write)
         ∈ (lockSet_vspaceMap ⟨1⟩ (ObjId.ofNat 10) (ObjId.ofNat 20)
-            (ObjId.ofNat 10) (ObjId.ofNat 30)).pairs))
+            (ObjId.ofNat 10) (ObjId.ofNat 30) (ObjId.ofNat 50)).pairs))
+  assertBool "vspaceMap declares the leaf table for write (its entry)"
+    (decide ((pageLock (ObjId.ofNat 50), AccessMode.write)
+        ∈ (lockSet_vspaceMap ⟨1⟩ (ObjId.ofNat 10) (ObjId.ofNat 20)
+            (ObjId.ofNat 10) (ObjId.ofNat 30) (ObjId.ofNat 50)).pairs))
   -- The delete of a capability whose mapping record resolves to a VSpace root
   -- declares that root for write (the unmap `cspaceDeleteSlotFinalising`
   -- performs); a capability with no live record declares the pre-BP7.1 four.

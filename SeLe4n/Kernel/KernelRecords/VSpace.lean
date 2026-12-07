@@ -17,8 +17,8 @@ import SeLe4n.Kernel.Architecture.AsidControlMakePool
 
 WS-ZA ZA6.37.  The VSpace map, the unmap, the page-table install and removal
 write VSpace roots, page tables, frames and one CNode: no thread.  These arms
-are `RecordsStage`s rather than frames: the thread records are carried by the write touching roots alone
-(`RecordsStage.of_vspaceRootOnlyWrite`), the teardown's well-formedness by the
+are `RecordsStage`s rather than frames: the thread records are carried by the write touching roots and page-table entries alone
+(`RecordsStage.of_vspaceObjectOnlyWrite`), the teardown's well-formedness by the
 root store keeping the root's ASID and adding no translation
 (`teardownWellFormed_storeRoot`), and the map's new translation by its own
 bundle theorem, whose 52-bit address bound the map's guard gives through
@@ -133,6 +133,17 @@ theorem replyViews_of_addressSpaceOnlyWrite {st st' : SystemState}
   · rw [hr, hr']; rfl
   · rw [hp, hp']; rfl
 
+/-- A write of VSpace roots and page-table entries alone keeps every thread's
+reply view. -/
+theorem replyViews_of_vspaceObjectOnlyWrite {st st' : SystemState}
+    (h : vspaceObjectOnlyWrite st st') : st'.replyViews = st.replyViews := by
+  funext k
+  unfold SystemState.replyViews SystemState.getObject?
+  rcases h k with e | ⟨⟨r, hr⟩, ⟨r', hr'⟩⟩ | ⟨t, t', ht, ht', -⟩
+  · rw [e]
+  · rw [hr, hr']; rfl
+  · rw [ht, ht']; rfl
+
 namespace RecordsStage
 
 /-- **A write of VSpace roots and ASID pools alone carries the records** once it
@@ -145,12 +156,15 @@ theorem of_addressSpaceOnlyWrite {st st' : SystemState} (hR : addressSpaceOnlyWr
       h.2.1,
     (FaultsStayParked.of_addressSpaceOnlyWrite hR).preserves h.2.2.1, h.2.2.2.of_eq hW⟩
 
-/-- **A write of VSpace roots alone carries the records** on the same terms. -/
-theorem of_vspaceRootOnlyWrite {st st' : SystemState} (hR : vspaceRootOnlyWrite st st')
+/-- **A write of VSpace roots and page-table entries alone carries the records**
+on the same terms. -/
+theorem of_vspaceObjectOnlyWrite {st st' : SystemState} (hR : vspaceObjectOnlyWrite st st')
     (hT : st.kernelRecordsSound → teardownWellFormed st')
     (hW : st'.machine.physicalAddressWidth = st.machine.physicalAddressWidth) :
-    RecordsStage st st' :=
-  of_addressSpaceOnlyWrite hR.addressSpace hT hW
+    RecordsStage st st' := fun h =>
+  ⟨hT h, SystemState.replyWaitersConsistent.of_views (replyViews_of_vspaceObjectOnlyWrite hR)
+      h.2.1,
+    (FaultsStayParked.of_vspaceObjectOnlyWrite hR).preserves h.2.2.1, h.2.2.2.of_eq hW⟩
 
 /-- **A root stored over a root**, its ASID kept and no translation added. -/
 theorem storeRoot {st st' : SystemState} {rid : SeLe4n.ObjId} {r r' : VSpaceRoot}
@@ -165,10 +179,10 @@ theorem storeRoot {st st' : SystemState} {rid : SeLe4n.ObjId} {r r' : VSpaceRoot
       (∀ s ∈ r'.tables, s ∈ r.tables))
     (hS : storeObject rid (.vspaceRoot r') st = .ok ((), st')) : RecordsStage st st' := fun h =>
   have hI := KernelRecords.objects_invExt h
-  of_vspaceRootOnlyWrite
+  of_vspaceObjectOnlyWrite
     (fun oid => by
       by_cases hK : oid = rid
-      · subst hK; exact Or.inr ⟨⟨r, hObj⟩, ⟨r', storeObject_objects_eq st st' _ _ hI hS⟩⟩
+      · subst hK; exact Or.inr (Or.inl ⟨⟨r, hObj⟩, ⟨r', storeObject_objects_eq st st' _ _ hI hS⟩⟩)
       · exact Or.inl (storeObject_objects_ne st st' rid oid _ hK hI hS))
     (fun h => teardownWellFormed_storeRoot h.1 hObj hAsid hSub
       (hWF (h.1.2.2.2.2.2.2.2.2 rid r hObj)) hGains hS)
@@ -330,7 +344,7 @@ theorem vspaceUnmapPageWithShootdownAndIcacheBroadcast {ec : Concurrency.CoreId}
   simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at hE
   have hF := vspaceUnmapPageWithShootdownAndIcacheBroadcast_ok_frame ec asid vaddr st st'
     (KernelRecords.objects_invExt hK) h
-  exact of_vspaceRootOnlyWrite hF.2.1
+  exact of_vspaceObjectOnlyWrite (.of_vspaceRootOnlyWrite hF.2.1)
     (fun hK => hE ▸ (unmapPageState_wellFormed (ec := ec) hK.1 hR hU').1)
     (by rw [vspaceUnmapPageWithShootdownAndIcacheBroadcast_machine_eq h]) hK
 
@@ -423,7 +437,7 @@ theorem vspaceMapPageCheckedWithShootdownFromStatePerCore {ec : Concurrency.Core
       = .ok ((), st')) : RecordsStage st st' := fun hK =>
   have hF := vspaceMapPageCheckedWithShootdownFromStatePerCore_ok_frame ec asid vaddr paddr perms
     st st' (KernelRecords.objects_invExt hK) h
-  of_vspaceRootOnlyWrite hF.2.1
+  of_vspaceObjectOnlyWrite (.of_vspaceRootOnlyWrite hF.2.1)
     (fun hK => by
       obtain ⟨hC, hB, stB, hM, hO, hA⟩ :=
         vspaceMapPageCheckedWithShootdownFromStatePerCore_ok_tables ec asid vaddr paddr perms st st' h
@@ -481,7 +495,7 @@ theorem vspaceUnmapFrameCap {ec : Concurrency.CoreId} {addr : CSpaceAddr} {st st
     cases hU'; rfl
   refine RecordsStage.trans (b := st1) (fun hK => ?_) (fun hK => ?_)
   · obtain ⟨-, hV, -⟩ := unmapLivePages_ok_frame ec _ st st1 (KernelRecords.objects_invExt hK) hU
-    exact of_vspaceRootOnlyWrite hV
+    exact of_vspaceObjectOnlyWrite (.of_vspaceRootOnlyWrite hV)
       (fun hK => by rw [hEq]; exact (unmapLivePagesState_clears ec _ st hK.1).1)
       (by rw [(unmapLivePages_framed ec _ st st1 hU).2]) hK
   · exact (RecordsFrame.storeObject (KernelRecords.objects_invExt hK) hS
