@@ -5,9 +5,9 @@
     "url": "https://github.com/hatter6822/seLe4n",
     "head": {
       "branch": "table-entries-leaf-epoch",
-      "commit_sha": "9b4fd8e011852ecd8f864b58782837d0eae64ae7",
-      "tree_sha": "10a5f3a67038800fb77d5ace3cd920d42a8658bd",
-      "committed_at_utc": "2026-12-07T15:10:35+00:00"
+      "commit_sha": "d33b62bed5e097a63f7decb2e346a4f5f9a230b0",
+      "tree_sha": "0f0d9831475baeab7975bb6287a7d5ef0587f266",
+      "committed_at_utc": "2026-12-07T16:34:58+00:00"
     }
   },
   "source_sync": {
@@ -17,20 +17,20 @@
       "tests/**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "cf21693ef51f2fc0bc715caeceeb2e24a37dddd9e6c7a45aca126afafff7b850"
+    "source_digest": "3530f09480680a9e79fb43d49039a58ab689e07a50a782f30d326de87c8682fd"
   },
   "summary": {
     "module_count": 840,
-    "declaration_count": 42204
+    "declaration_count": 42203
   },
   "readme_sync": {
     "version": "0.37.125",
     "lean_toolchain": "v4.28.0",
     "production_files": 766,
-    "production_loc": 748423,
+    "production_loc": 748411,
     "test_files": 74,
     "test_loc": 97068,
-    "proved_theorem_lemma_decls": 28088,
+    "proved_theorem_lemma_decls": 28087,
     "hardware_target": "Raspberry Pi 5 (BCM2712 / ARM Cortex-A76 / ARMv8-A)"
   },
   "modules": [
@@ -559064,7 +559064,7 @@
     {
       "module": "SeLe4n.Model.State",
       "path": "SeLe4n/Model/State.lean",
-      "declaration_count": 949,
+      "declaration_count": 948,
       "declarations": [
         {
           "kind": "instance",
@@ -564240,26 +564240,9 @@
         },
         {
           "kind": "theorem",
-          "name": "storeObject_objects_isSome_of_isSome",
-          "full_name": "SeLe4n.Model.storeObject_objects_isSome_of_isSome",
-          "line": 3136,
-          "called": [
-            "SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq",
-            "SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_ne",
-            "SeLe4n.Kernel.RobinHood.RHTable.insert",
-            "SeLe4n.Kernel.RobinHood.RHTable.invExt",
-            "SeLe4n.Model.KernelObject",
-            "SeLe4n.Model.SystemState",
-            "SeLe4n.Model.storeObject",
-            "SeLe4n.ObjId",
-            "SeLe4n.RHTable_getElem?_eq_get?"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "storeObject_size_le_of_some",
           "full_name": "SeLe4n.Model.storeObject_size_le_of_some",
-          "line": 3148,
+          "line": 3136,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable",
             "SeLe4n.Kernel.RobinHood.RHTable.insert",
@@ -564276,7 +564259,7 @@
           "kind": "theorem",
           "name": "storeObject_objectIndexSet",
           "full_name": "SeLe4n.Model.storeObject_objectIndexSet",
-          "line": 3159,
+          "line": 3147,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHSet.insert",
             "SeLe4n.Model.KernelObject",
@@ -564290,7 +564273,7 @@
           "kind": "theorem",
           "name": "storeObject_objectTypes",
           "full_name": "SeLe4n.Model.storeObject_objectTypes",
-          "line": 3168,
+          "line": 3156,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.insert",
             "SeLe4n.Model.KernelObject",
@@ -564306,7 +564289,7 @@
           "kind": "theorem",
           "name": "storeObject_objectIndex_length_le",
           "full_name": "SeLe4n.Model.storeObject_objectIndex_length_le",
-          "line": 3182,
+          "line": 3170,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.SystemState",
@@ -564320,7 +564303,7 @@
           "kind": "theorem",
           "name": "storeObject_objects_size_le",
           "full_name": "SeLe4n.Model.storeObject_objects_size_le",
-          "line": 3191,
+          "line": 3179,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -564335,7 +564318,7 @@
           "kind": "def",
           "name": "storeObjectKindChecked",
           "full_name": "SeLe4n.Model.storeObjectKindChecked",
-          "line": 3244,
+          "line": 3232,
           "called": [
             "SeLe4n.Model.Kernel",
             "SeLe4n.Model.KernelObject",
@@ -564348,7 +564331,7 @@
           "kind": "theorem",
           "name": "storeObjectKindChecked_fresh_eq_storeObject",
           "full_name": "SeLe4n.Model.storeObjectKindChecked_fresh_eq_storeObject",
-          "line": 3256,
+          "line": 3244,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.SystemState",
@@ -564361,7 +564344,7 @@
           "kind": "theorem",
           "name": "storeObjectKindChecked_sameKind_eq_storeObject",
           "full_name": "SeLe4n.Model.storeObjectKindChecked_sameKind_eq_storeObject",
-          "line": 3265,
+          "line": 3253,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.KernelObject.objectType",
@@ -564375,7 +564358,7 @@
           "kind": "theorem",
           "name": "storeObjectKindChecked_crossKind_rejected",
           "full_name": "SeLe4n.Model.storeObjectKindChecked_crossKind_rejected",
-          "line": 3276,
+          "line": 3264,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.KernelObject.objectType",
@@ -564388,7 +564371,7 @@
           "kind": "theorem",
           "name": "storeObject_existing_preserves_objectIndex_length",
           "full_name": "SeLe4n.Model.storeObject_existing_preserves_objectIndex_length",
-          "line": 3292,
+          "line": 3280,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.SystemState",
@@ -564402,7 +564385,7 @@
           "kind": "theorem",
           "name": "storeObject_capacity_safe_of_existing",
           "full_name": "SeLe4n.Model.storeObject_capacity_safe_of_existing",
-          "line": 3307,
+          "line": 3295,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Kernel.RobinHood.RHTable.size_insert_le_of_get?",
@@ -564418,7 +564401,7 @@
           "kind": "def",
           "name": "setCurrentThread",
           "full_name": "SeLe4n.Model.setCurrentThread",
-          "line": 3319,
+          "line": 3307,
           "called": [
             "SeLe4n.Kernel.Concurrency.bootCoreId",
             "SeLe4n.Model.Kernel",
@@ -564429,7 +564412,7 @@
           "kind": "theorem",
           "name": "storeObject_objects_eq'",
           "full_name": "SeLe4n.Model.storeObject_objects_eq'",
-          "line": 3324,
+          "line": 3312,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -564443,7 +564426,7 @@
           "kind": "theorem",
           "name": "storeObject_tlbShootdown_eq",
           "full_name": "SeLe4n.Model.storeObject_tlbShootdown_eq",
-          "line": 3340,
+          "line": 3328,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.SystemState",
@@ -564455,7 +564438,7 @@
           "kind": "theorem",
           "name": "storeObject_perCoreTlb_eq",
           "full_name": "SeLe4n.Model.storeObject_perCoreTlb_eq",
-          "line": 3355,
+          "line": 3343,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.SystemState",
@@ -564467,7 +564450,7 @@
           "kind": "theorem",
           "name": "storeObject_perCoreICache_eq",
           "full_name": "SeLe4n.Model.storeObject_perCoreICache_eq",
-          "line": 3369,
+          "line": 3357,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.SystemState",
@@ -564479,7 +564462,7 @@
           "kind": "theorem",
           "name": "storeObject_pendingIcacheMaintenance_eq",
           "full_name": "SeLe4n.Model.storeObject_pendingIcacheMaintenance_eq",
-          "line": 3381,
+          "line": 3369,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.SystemState",
@@ -564491,7 +564474,7 @@
           "kind": "theorem",
           "name": "storeObject_pendingPhysicalWrites_eq",
           "full_name": "SeLe4n.Model.storeObject_pendingPhysicalWrites_eq",
-          "line": 3392,
+          "line": 3380,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.SystemState",
@@ -564504,7 +564487,7 @@
           "kind": "theorem",
           "name": "storeObject_reschedulePendingOnCore_eq",
           "full_name": "SeLe4n.Model.storeObject_reschedulePendingOnCore_eq",
-          "line": 3404,
+          "line": 3392,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Model.KernelObject",
@@ -564518,7 +564501,7 @@
           "kind": "theorem",
           "name": "storeObject_declassificationAuditLog_eq",
           "full_name": "SeLe4n.Model.storeObject_declassificationAuditLog_eq",
-          "line": 3420,
+          "line": 3408,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.SystemState",
@@ -564531,7 +564514,7 @@
           "kind": "theorem",
           "name": "storeObject_declassificationAuditEpoch_eq",
           "full_name": "SeLe4n.Model.storeObject_declassificationAuditEpoch_eq",
-          "line": 3437,
+          "line": 3425,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.SystemState",
@@ -564544,7 +564527,7 @@
           "kind": "theorem",
           "name": "storeObject_declassificationRefusals_eq",
           "full_name": "SeLe4n.Model.storeObject_declassificationRefusals_eq",
-          "line": 3452,
+          "line": 3440,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.SystemState",
@@ -564556,7 +564539,7 @@
           "kind": "theorem",
           "name": "storeObject_objects_eq",
           "full_name": "SeLe4n.Model.storeObject_objects_eq",
-          "line": 3461,
+          "line": 3449,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.KernelObject",
@@ -564570,7 +564553,7 @@
           "kind": "theorem",
           "name": "storeObject_objects_ne'",
           "full_name": "SeLe4n.Model.storeObject_objects_ne'",
-          "line": 3470,
+          "line": 3458,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_ne",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -564584,7 +564567,7 @@
           "kind": "theorem",
           "name": "storeObject_objects_ne",
           "full_name": "SeLe4n.Model.storeObject_objects_ne",
-          "line": 3483,
+          "line": 3471,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.KernelObject",
@@ -564598,7 +564581,7 @@
           "kind": "theorem",
           "name": "storeObject_asidPoolAt?",
           "full_name": "SeLe4n.Model.storeObject_asidPoolAt?",
-          "line": 3495,
+          "line": 3483,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.KernelObject",
@@ -564615,7 +564598,7 @@
           "kind": "theorem",
           "name": "storeObject_asidPoolView",
           "full_name": "SeLe4n.Model.storeObject_asidPoolView",
-          "line": 3511,
+          "line": 3499,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.KernelObject",
@@ -564634,7 +564617,7 @@
           "kind": "theorem",
           "name": "storeObject_asidLookup",
           "full_name": "SeLe4n.Model.storeObject_asidLookup",
-          "line": 3519,
+          "line": 3507,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.KernelObject",
@@ -564652,7 +564635,7 @@
           "kind": "theorem",
           "name": "SystemState.asidPoolAt?_of_kind",
           "full_name": "SeLe4n.Model.SystemState.asidPoolAt?_of_kind",
-          "line": 3527,
+          "line": 3515,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.KernelObject.objectType",
@@ -564665,7 +564648,7 @@
           "kind": "theorem",
           "name": "SystemState.asidPoolAt?_of_none",
           "full_name": "SeLe4n.Model.SystemState.asidPoolAt?_of_none",
-          "line": 3534,
+          "line": 3522,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.asidPoolAt?",
@@ -564676,7 +564659,7 @@
           "kind": "theorem",
           "name": "SystemState.asidPoolAt?_of_pointwise",
           "full_name": "SeLe4n.Model.SystemState.asidPoolAt?_of_pointwise",
-          "line": 3547,
+          "line": 3535,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.KernelObject.objectType",
@@ -564690,7 +564673,7 @@
           "kind": "theorem",
           "name": "storeObject_preserves_objects_invExt'",
           "full_name": "SeLe4n.Model.storeObject_preserves_objects_invExt'",
-          "line": 3558,
+          "line": 3546,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.insert_preserves_invExt",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -564704,7 +564687,7 @@
           "kind": "theorem",
           "name": "storeObject_scheduler_eq",
           "full_name": "SeLe4n.Model.storeObject_scheduler_eq",
-          "line": 3569,
+          "line": 3557,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.SystemState",
@@ -564716,7 +564699,7 @@
           "kind": "theorem",
           "name": "storeObject_irqSignalLines_eq",
           "full_name": "SeLe4n.Model.storeObject_irqSignalLines_eq",
-          "line": 3578,
+          "line": 3566,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.SystemState",
@@ -564729,7 +564712,7 @@
           "kind": "theorem",
           "name": "storeObject_machine_eq",
           "full_name": "SeLe4n.Model.storeObject_machine_eq",
-          "line": 3587,
+          "line": 3575,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.SystemState",
@@ -564741,7 +564724,7 @@
           "kind": "theorem",
           "name": "storeObject_preserves_objects_invExt",
           "full_name": "SeLe4n.Model.storeObject_preserves_objects_invExt",
-          "line": 3596,
+          "line": 3584,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.KernelObject",
@@ -564755,7 +564738,7 @@
           "kind": "theorem",
           "name": "storeObject_cdt_eq",
           "full_name": "SeLe4n.Model.storeObject_cdt_eq",
-          "line": 3606,
+          "line": 3594,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.SystemState",
@@ -564767,7 +564750,7 @@
           "kind": "def",
           "name": "SystemState.poolsKeptFrom",
           "full_name": "SeLe4n.Model.SystemState.poolsKeptFrom",
-          "line": 3620,
+          "line": 3608,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.SystemState",
@@ -564778,7 +564761,7 @@
           "kind": "theorem",
           "name": "SystemState.poolsKeptFrom.refl",
           "full_name": "SeLe4n.Model.SystemState.poolsKeptFrom.refl",
-          "line": 3623,
+          "line": 3611,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.poolsKeptFrom"
@@ -564788,7 +564771,7 @@
           "kind": "theorem",
           "name": "SystemState.poolsKeptFrom.trans",
           "full_name": "SeLe4n.Model.SystemState.poolsKeptFrom.trans",
-          "line": 3626,
+          "line": 3614,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.poolsKeptFrom"
@@ -564798,7 +564781,7 @@
           "kind": "theorem",
           "name": "SystemState.poolsKeptFrom.of_objects_eq",
           "full_name": "SeLe4n.Model.SystemState.poolsKeptFrom.of_objects_eq",
-          "line": 3633,
+          "line": 3621,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.asidPoolAt?_of_objects_eq",
@@ -564809,7 +564792,7 @@
           "kind": "theorem",
           "name": "SystemState.poolsKeptFrom.storeObject",
           "full_name": "SeLe4n.Model.SystemState.poolsKeptFrom.storeObject",
-          "line": 3638,
+          "line": 3626,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.KernelObject.objectType",
@@ -564825,7 +564808,7 @@
           "kind": "theorem",
           "name": "SystemState.poolsKeptFrom.storeObject_of_kind",
           "full_name": "SeLe4n.Model.SystemState.poolsKeptFrom.storeObject_of_kind",
-          "line": 3648,
+          "line": 3636,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.KernelObject.objectType",
@@ -564841,7 +564824,7 @@
           "kind": "theorem",
           "name": "SystemState.poolsKeptFrom.asidPoolView",
           "full_name": "SeLe4n.Model.SystemState.poolsKeptFrom.asidPoolView",
-          "line": 3656,
+          "line": 3644,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.SystemState",
@@ -564854,7 +564837,7 @@
           "kind": "structure",
           "name": "SystemState.ghostsKept",
           "full_name": "SeLe4n.Model.SystemState.ghostsKept",
-          "line": 3679,
+          "line": 3667,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable",
             "SeLe4n.Model.LifecycleMetadata.objectTypes",
@@ -564869,7 +564852,7 @@
           "kind": "theorem",
           "name": "SystemState.ghostsKept.refl",
           "full_name": "SeLe4n.Model.SystemState.ghostsKept.refl",
-          "line": 3698,
+          "line": 3686,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.ghostsKept"
@@ -564879,7 +564862,7 @@
           "kind": "theorem",
           "name": "SystemState.ghostsKept.trans",
           "full_name": "SeLe4n.Model.SystemState.ghostsKept.trans",
-          "line": 3701,
+          "line": 3689,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.ghostsKept"
@@ -564889,7 +564872,7 @@
           "kind": "theorem",
           "name": "SystemState.ghostsKept.asidPoolView",
           "full_name": "SeLe4n.Model.SystemState.ghostsKept.asidPoolView",
-          "line": 3709,
+          "line": 3697,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.SystemState",
@@ -564900,7 +564883,7 @@
           "kind": "theorem",
           "name": "SystemState.ghostsKept.asidLookup",
           "full_name": "SeLe4n.Model.SystemState.ghostsKept.asidLookup",
-          "line": 3715,
+          "line": 3703,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.SystemState",
@@ -564912,7 +564895,7 @@
           "kind": "theorem",
           "name": "SystemState.ghostsKept.of_eq",
           "full_name": "SeLe4n.Model.SystemState.ghostsKept.of_eq",
-          "line": 3722,
+          "line": 3710,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.ghostsKept",
@@ -564923,7 +564906,7 @@
           "kind": "theorem",
           "name": "SystemState.ghostsKept.of_objectsOnly",
           "full_name": "SeLe4n.Model.SystemState.ghostsKept.of_objectsOnly",
-          "line": 3726,
+          "line": 3714,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable",
             "SeLe4n.Model.SystemState",
@@ -564935,7 +564918,7 @@
           "kind": "theorem",
           "name": "SystemState.ghostsKept.storeObject_sameKind",
           "full_name": "SeLe4n.Model.SystemState.ghostsKept.storeObject_sameKind",
-          "line": 3768,
+          "line": 3756,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.KernelObject.objectType",
@@ -564957,7 +564940,7 @@
           "kind": "def",
           "name": "kindPreservingWriteUpToBindings",
           "full_name": "SeLe4n.Model.kindPreservingWriteUpToBindings",
-          "line": 3789,
+          "line": 3777,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.KernelObject.objectType",
@@ -564972,7 +564955,7 @@
           "kind": "theorem",
           "name": "tcbSlots",
           "full_name": "SeLe4n.Model.kindPreservingWriteUpToBindings.tcbSlots",
-          "line": 3798,
+          "line": 3786,
           "called": [
             "SeLe4n.Model.KernelObject.tcbSlots",
             "SeLe4n.Model.SystemState",
@@ -564984,7 +564967,7 @@
           "kind": "theorem",
           "name": "untyped",
           "full_name": "SeLe4n.Model.kindPreservingWriteUpToBindings.untyped",
-          "line": 3805,
+          "line": 3793,
           "called": [
             "SeLe4n.Model.KernelObject.untyped?",
             "SeLe4n.Model.SystemState",
@@ -564996,7 +564979,7 @@
           "kind": "theorem",
           "name": "slotCap_back",
           "full_name": "SeLe4n.Model.kindPreservingWriteUpToBindings.slotCap_back",
-          "line": 3812,
+          "line": 3800,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.KernelObject.slotCap",
@@ -565010,7 +564993,7 @@
           "kind": "theorem",
           "name": "slotCap_fwd",
           "full_name": "SeLe4n.Model.kindPreservingWriteUpToBindings.slotCap_fwd",
-          "line": 3820,
+          "line": 3808,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.KernelObject.slotCap",
@@ -565024,7 +565007,7 @@
           "kind": "def",
           "name": "SystemState.objectsAgreeOffTaint",
           "full_name": "SeLe4n.Model.SystemState.objectsAgreeOffTaint",
-          "line": 3836,
+          "line": 3824,
           "called": [
             "SeLe4n.Model.KernelObject.eraseTaint",
             "SeLe4n.Model.SystemState",
@@ -565035,7 +565018,7 @@
           "kind": "theorem",
           "name": "refl",
           "full_name": "SeLe4n.Model.SystemState.objectsAgreeOffTaint.refl",
-          "line": 3842,
+          "line": 3830,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.objectsAgreeOffTaint"
@@ -565045,7 +565028,7 @@
           "kind": "theorem",
           "name": "trans",
           "full_name": "SeLe4n.Model.SystemState.objectsAgreeOffTaint.trans",
-          "line": 3844,
+          "line": 3832,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.objectsAgreeOffTaint"
@@ -565055,7 +565038,7 @@
           "kind": "theorem",
           "name": "symm",
           "full_name": "SeLe4n.Model.SystemState.objectsAgreeOffTaint.symm",
-          "line": 3847,
+          "line": 3835,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.objectsAgreeOffTaint"
@@ -565065,7 +565048,7 @@
           "kind": "theorem",
           "name": "some_iff",
           "full_name": "SeLe4n.Model.SystemState.objectsAgreeOffTaint.some_iff",
-          "line": 3852,
+          "line": 3840,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.KernelObject.eraseTaint",
@@ -565078,7 +565061,7 @@
           "kind": "theorem",
           "name": "some_fwd",
           "full_name": "SeLe4n.Model.SystemState.objectsAgreeOffTaint.some_fwd",
-          "line": 3862,
+          "line": 3850,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.KernelObject.eraseTaint",
@@ -565092,7 +565075,7 @@
           "kind": "theorem",
           "name": "asidPoolAt?",
           "full_name": "SeLe4n.Model.SystemState.objectsAgreeOffTaint.asidPoolAt?",
-          "line": 3869,
+          "line": 3857,
           "called": [
             "SeLe4n.Model.KernelObject.eraseTaint",
             "SeLe4n.Model.KernelObject.withTaintWords",
@@ -565106,7 +565089,7 @@
           "kind": "theorem",
           "name": "inert_iff",
           "full_name": "SeLe4n.Model.SystemState.objectsAgreeOffTaint.inert_iff",
-          "line": 3888,
+          "line": 3876,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.KernelObject.eq_of_eraseTaint_eq",
@@ -565122,7 +565105,7 @@
           "kind": "theorem",
           "name": "tcb_back",
           "full_name": "SeLe4n.Model.SystemState.objectsAgreeOffTaint.tcb_back",
-          "line": 3897,
+          "line": 3885,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.KernelObject.eraseTaint_eq_tcb",
@@ -565137,7 +565120,7 @@
           "kind": "theorem",
           "name": "tcb_fwd",
           "full_name": "SeLe4n.Model.SystemState.objectsAgreeOffTaint.tcb_fwd",
-          "line": 3904,
+          "line": 3892,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.objectsAgreeOffTaint",
@@ -565151,7 +565134,7 @@
           "kind": "theorem",
           "name": "notification_back",
           "full_name": "SeLe4n.Model.SystemState.objectsAgreeOffTaint.notification_back",
-          "line": 3910,
+          "line": 3898,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.KernelObject.eraseTaint_eq_notification",
@@ -565166,7 +565149,7 @@
           "kind": "theorem",
           "name": "notification_fwd",
           "full_name": "SeLe4n.Model.SystemState.objectsAgreeOffTaint.notification_fwd",
-          "line": 3917,
+          "line": 3905,
           "called": [
             "SeLe4n.Model.Notification",
             "SeLe4n.Model.Notification.withTaintWords",
@@ -565180,7 +565163,7 @@
           "kind": "def",
           "name": "kindPreservingWriteAt",
           "full_name": "SeLe4n.Model.kindPreservingWriteAt",
-          "line": 3960,
+          "line": 3948,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.KernelObject.bindingCodes",
@@ -565198,7 +565181,7 @@
           "kind": "theorem",
           "name": "kindPreservingWriteAt.trans",
           "full_name": "SeLe4n.Model.kindPreservingWriteAt.trans",
-          "line": 3970,
+          "line": 3958,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.kindPreservingWriteAt",
@@ -565209,7 +565192,7 @@
           "kind": "structure",
           "name": "kindPreservingWrite",
           "full_name": "SeLe4n.Model.kindPreservingWrite",
-          "line": 3988,
+          "line": 3976,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.ghostsKept",
@@ -565221,14 +565204,14 @@
           "kind": "instance",
           "name": "",
           "full_name": null,
-          "line": 3992,
+          "line": 3980,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "refl",
           "full_name": "SeLe4n.Model.kindPreservingWrite.refl",
-          "line": 3998,
+          "line": 3986,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.kindPreservingWrite"
@@ -565238,7 +565221,7 @@
           "kind": "theorem",
           "name": "trans",
           "full_name": "SeLe4n.Model.kindPreservingWrite.trans",
-          "line": 4000,
+          "line": 3988,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.ghostsKept.trans",
@@ -565249,7 +565232,7 @@
           "kind": "theorem",
           "name": "upToBindings",
           "full_name": "SeLe4n.Model.kindPreservingWrite.upToBindings",
-          "line": 4006,
+          "line": 3994,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.kindPreservingWrite",
@@ -565260,7 +565243,7 @@
           "kind": "theorem",
           "name": "tcbSlots",
           "full_name": "SeLe4n.Model.kindPreservingWrite.tcbSlots",
-          "line": 4012,
+          "line": 4000,
           "called": [
             "SeLe4n.Model.KernelObject.tcbSlots",
             "SeLe4n.Model.SystemState",
@@ -565273,7 +565256,7 @@
           "kind": "theorem",
           "name": "untyped",
           "full_name": "SeLe4n.Model.kindPreservingWrite.untyped",
-          "line": 4017,
+          "line": 4005,
           "called": [
             "SeLe4n.Model.KernelObject.untyped?",
             "SeLe4n.Model.SystemState",
@@ -565286,7 +565269,7 @@
           "kind": "theorem",
           "name": "bindingCodes",
           "full_name": "SeLe4n.Model.kindPreservingWrite.bindingCodes",
-          "line": 4022,
+          "line": 4010,
           "called": [
             "SeLe4n.Model.KernelObject.bindingCodes",
             "SeLe4n.Model.SystemState",
@@ -565298,7 +565281,7 @@
           "kind": "theorem",
           "name": "tableBackLinks",
           "full_name": "SeLe4n.Model.kindPreservingWrite.tableBackLinks",
-          "line": 4030,
+          "line": 4018,
           "called": [
             "SeLe4n.Model.KernelObject.tableBackLinks",
             "SeLe4n.Model.SystemState",
@@ -565310,7 +565293,7 @@
           "kind": "theorem",
           "name": "mappingView",
           "full_name": "SeLe4n.Model.kindPreservingWrite.mappingView",
-          "line": 4039,
+          "line": 4027,
           "called": [
             "SeLe4n.Model.KernelObject.mappingView",
             "SeLe4n.Model.SystemState",
@@ -565322,7 +565305,7 @@
           "kind": "theorem",
           "name": "slotCap_back",
           "full_name": "SeLe4n.Model.kindPreservingWrite.slotCap_back",
-          "line": 4049,
+          "line": 4037,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.KernelObject.slotCap",
@@ -565336,7 +565319,7 @@
           "kind": "theorem",
           "name": "slotCap_fwd",
           "full_name": "SeLe4n.Model.kindPreservingWrite.slotCap_fwd",
-          "line": 4055,
+          "line": 4043,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.KernelObject.slotCap",
@@ -565350,7 +565333,7 @@
           "kind": "theorem",
           "name": "of_objects_eq",
           "full_name": "SeLe4n.Model.kindPreservingWrite.of_objects_eq",
-          "line": 4062,
+          "line": 4050,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.ghostsKept",
@@ -565361,7 +565344,7 @@
           "kind": "theorem",
           "name": "storeObject_kindPreservingWrite",
           "full_name": "SeLe4n.Model.storeObject_kindPreservingWrite",
-          "line": 4071,
+          "line": 4059,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.Endpoint.withReceiveQ",
@@ -565383,7 +565366,7 @@
           "kind": "theorem",
           "name": "storeObject_kindPreservingWriteUpToBindings",
           "full_name": "SeLe4n.Model.storeObject_kindPreservingWriteUpToBindings",
-          "line": 4105,
+          "line": 4093,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.KernelObject",
@@ -565403,7 +565386,7 @@
           "kind": "def",
           "name": "objectIndexSetSync",
           "full_name": "SeLe4n.Model.objectIndexSetSync",
-          "line": 4123,
+          "line": 4111,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHSet.contains",
             "SeLe4n.Model.SystemState",
@@ -565416,7 +565399,7 @@
           "kind": "theorem",
           "name": "objectIndexSetSync_contains_of_mem",
           "full_name": "SeLe4n.Model.objectIndexSetSync_contains_of_mem",
-          "line": 4127,
+          "line": 4115,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHSet.contains",
             "SeLe4n.Model.SystemState",
@@ -565430,7 +565413,7 @@
           "kind": "def",
           "name": "objectIndexSetComplete",
           "full_name": "SeLe4n.Model.objectIndexSetComplete",
-          "line": 4134,
+          "line": 4122,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHSet.contains",
             "SeLe4n.Model.SystemState",
@@ -565442,7 +565425,7 @@
           "kind": "theorem",
           "name": "storeObject_preserves_objectIndexSetComplete",
           "full_name": "SeLe4n.Model.storeObject_preserves_objectIndexSetComplete",
-          "line": 4138,
+          "line": 4126,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHSet",
             "SeLe4n.Kernel.RobinHood.RHSet.contains_insert_ne",
@@ -565463,7 +565446,7 @@
           "kind": "theorem",
           "name": "storeObject_preserves_objectIndexSet_invExt",
           "full_name": "SeLe4n.Model.storeObject_preserves_objectIndexSet_invExt",
-          "line": 4165,
+          "line": 4153,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHSet",
             "SeLe4n.Kernel.RobinHood.RHSet.insert_preserves_invExt",
@@ -565480,7 +565463,7 @@
           "kind": "theorem",
           "name": "storeObject_updates_objectTypeMeta",
           "full_name": "SeLe4n.Model.storeObject_updates_objectTypeMeta",
-          "line": 4178,
+          "line": 4166,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -565499,7 +565482,7 @@
           "kind": "def",
           "name": "lookupCNode",
           "full_name": "SeLe4n.Model.SystemState.lookupCNode",
-          "line": 4200,
+          "line": 4188,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.SystemState",
@@ -565510,7 +565493,7 @@
           "kind": "def",
           "name": "lookupCNodeByEntry",
           "full_name": "SeLe4n.Model.SystemState.lookupCNodeByEntry",
-          "line": 4206,
+          "line": 4194,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.SystemState",
@@ -565522,7 +565505,7 @@
           "kind": "theorem",
           "name": "lookupCNode_eq_byEntry",
           "full_name": "SeLe4n.Model.SystemState.lookupCNode_eq_byEntry",
-          "line": 4213,
+          "line": 4201,
           "called": [
             "SeLe4n.Model.SystemState.lookupCNode",
             "SeLe4n.Model.SystemState.lookupCNodeByEntry",
@@ -565534,7 +565517,7 @@
           "kind": "def",
           "name": "getTcb?",
           "full_name": "SeLe4n.Model.SystemState.getTcb?",
-          "line": 4235,
+          "line": 4223,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.TCB",
@@ -565546,7 +565529,7 @@
           "kind": "def",
           "name": "getTcbByEntry?",
           "full_name": "SeLe4n.Model.SystemState.getTcbByEntry?",
-          "line": 4241,
+          "line": 4229,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.objectEntry?",
@@ -565559,7 +565542,7 @@
           "kind": "theorem",
           "name": "getTcb_eq_byEntry",
           "full_name": "SeLe4n.Model.SystemState.getTcb_eq_byEntry",
-          "line": 4248,
+          "line": 4236,
           "called": [
             "SeLe4n.Model.SystemState.getTcb?",
             "SeLe4n.Model.SystemState.getTcbByEntry?",
@@ -565571,7 +565554,7 @@
           "kind": "def",
           "name": "getSchedContext?",
           "full_name": "SeLe4n.Model.SystemState.getSchedContext?",
-          "line": 4255,
+          "line": 4243,
           "called": [
             "SeLe4n.Kernel.SchedContext",
             "SeLe4n.Model.SystemState",
@@ -565583,7 +565566,7 @@
           "kind": "def",
           "name": "getSchedContextByEntry?",
           "full_name": "SeLe4n.Model.SystemState.getSchedContextByEntry?",
-          "line": 4262,
+          "line": 4250,
           "called": [
             "SeLe4n.Kernel.SchedContext",
             "SeLe4n.Model.SystemState",
@@ -565596,7 +565579,7 @@
           "kind": "theorem",
           "name": "getSchedContext_eq_byEntry",
           "full_name": "SeLe4n.Model.SystemState.getSchedContext_eq_byEntry",
-          "line": 4270,
+          "line": 4258,
           "called": [
             "SeLe4n.Model.SystemState.getSchedContext?",
             "SeLe4n.Model.SystemState.getSchedContextByEntry?",
@@ -565608,7 +565591,7 @@
           "kind": "def",
           "name": "markReschedulePendingOnCore",
           "full_name": "SeLe4n.Model.SystemState.markReschedulePendingOnCore",
-          "line": 4285,
+          "line": 4273,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Model.SchedulerState.markReschedulePendingOnCore",
@@ -565619,7 +565602,7 @@
           "kind": "def",
           "name": "clearReschedulePendingOnCore",
           "full_name": "SeLe4n.Model.SystemState.clearReschedulePendingOnCore",
-          "line": 4289,
+          "line": 4277,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Model.SchedulerState.clearReschedulePendingOnCore",
@@ -565630,7 +565613,7 @@
           "kind": "theorem",
           "name": "markReschedulePendingOnCore_objects",
           "full_name": "SeLe4n.Model.SystemState.markReschedulePendingOnCore_objects",
-          "line": 4292,
+          "line": 4280,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Model.SystemState",
@@ -565641,7 +565624,7 @@
           "kind": "theorem",
           "name": "markReschedulePendingOnCore_objectIndex",
           "full_name": "SeLe4n.Model.SystemState.markReschedulePendingOnCore_objectIndex",
-          "line": 4294,
+          "line": 4282,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Model.SystemState",
@@ -565653,7 +565636,7 @@
           "kind": "theorem",
           "name": "markReschedulePendingOnCore_idPools",
           "full_name": "SeLe4n.Model.SystemState.markReschedulePendingOnCore_idPools",
-          "line": 4296,
+          "line": 4284,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Model.SystemState",
@@ -565664,7 +565647,7 @@
           "kind": "theorem",
           "name": "markReschedulePendingOnCore_asidPools",
           "full_name": "SeLe4n.Model.SystemState.markReschedulePendingOnCore_asidPools",
-          "line": 4298,
+          "line": 4286,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Model.SystemState",
@@ -565675,7 +565658,7 @@
           "kind": "theorem",
           "name": "markReschedulePendingOnCore_machine",
           "full_name": "SeLe4n.Model.SystemState.markReschedulePendingOnCore_machine",
-          "line": 4300,
+          "line": 4288,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Model.SystemState",
@@ -565686,7 +565669,7 @@
           "kind": "theorem",
           "name": "markReschedulePendingOnCore_scheduler",
           "full_name": "SeLe4n.Model.SystemState.markReschedulePendingOnCore_scheduler",
-          "line": 4302,
+          "line": 4290,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Model.SchedulerState.markReschedulePendingOnCore",
@@ -565698,7 +565681,7 @@
           "kind": "theorem",
           "name": "markReschedulePendingOnCore_getTcb?",
           "full_name": "SeLe4n.Model.SystemState.markReschedulePendingOnCore_getTcb?",
-          "line": 4304,
+          "line": 4292,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Model.SystemState",
@@ -565711,7 +565694,7 @@
           "kind": "theorem",
           "name": "markReschedulePendingOnCore_getSchedContext?",
           "full_name": "SeLe4n.Model.SystemState.markReschedulePendingOnCore_getSchedContext?",
-          "line": 4306,
+          "line": 4294,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Model.SystemState",
@@ -565724,7 +565707,7 @@
           "kind": "theorem",
           "name": "clearReschedulePendingOnCore_objects",
           "full_name": "SeLe4n.Model.SystemState.clearReschedulePendingOnCore_objects",
-          "line": 4309,
+          "line": 4297,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Model.SystemState",
@@ -565735,7 +565718,7 @@
           "kind": "theorem",
           "name": "clearReschedulePendingOnCore_objectIndex",
           "full_name": "SeLe4n.Model.SystemState.clearReschedulePendingOnCore_objectIndex",
-          "line": 4311,
+          "line": 4299,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Model.SystemState",
@@ -565747,7 +565730,7 @@
           "kind": "theorem",
           "name": "clearReschedulePendingOnCore_idPools",
           "full_name": "SeLe4n.Model.SystemState.clearReschedulePendingOnCore_idPools",
-          "line": 4313,
+          "line": 4301,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Model.SystemState",
@@ -565758,7 +565741,7 @@
           "kind": "theorem",
           "name": "clearReschedulePendingOnCore_asidPools",
           "full_name": "SeLe4n.Model.SystemState.clearReschedulePendingOnCore_asidPools",
-          "line": 4315,
+          "line": 4303,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Model.SystemState",
@@ -565769,7 +565752,7 @@
           "kind": "theorem",
           "name": "clearReschedulePendingOnCore_machine",
           "full_name": "SeLe4n.Model.SystemState.clearReschedulePendingOnCore_machine",
-          "line": 4317,
+          "line": 4305,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Model.SystemState",
@@ -565780,7 +565763,7 @@
           "kind": "theorem",
           "name": "clearReschedulePendingOnCore_scheduler",
           "full_name": "SeLe4n.Model.SystemState.clearReschedulePendingOnCore_scheduler",
-          "line": 4319,
+          "line": 4307,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Model.SchedulerState.clearReschedulePendingOnCore",
@@ -565792,7 +565775,7 @@
           "kind": "theorem",
           "name": "clearReschedulePendingOnCore_getTcb?",
           "full_name": "SeLe4n.Model.SystemState.clearReschedulePendingOnCore_getTcb?",
-          "line": 4321,
+          "line": 4309,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Model.SystemState",
@@ -565805,7 +565788,7 @@
           "kind": "theorem",
           "name": "clearReschedulePendingOnCore_getSchedContext?",
           "full_name": "SeLe4n.Model.SystemState.clearReschedulePendingOnCore_getSchedContext?",
-          "line": 4323,
+          "line": 4311,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Model.SystemState",
@@ -565818,7 +565801,7 @@
           "kind": "def",
           "name": "threadBasePriority",
           "full_name": "SeLe4n.Model.SystemState.threadBasePriority",
-          "line": 4356,
+          "line": 4344,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.TCB",
@@ -565829,7 +565812,7 @@
           "kind": "theorem",
           "name": "threadBasePriority_eq",
           "full_name": "SeLe4n.Model.SystemState.threadBasePriority_eq",
-          "line": 4363,
+          "line": 4351,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.threadBasePriority",
@@ -565840,7 +565823,7 @@
           "kind": "theorem",
           "name": "threadBasePriority_congr",
           "full_name": "SeLe4n.Model.SystemState.threadBasePriority_congr",
-          "line": 4369,
+          "line": 4357,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.threadBasePriority",
@@ -565851,7 +565834,7 @@
           "kind": "theorem",
           "name": "SeLe4n.Model.kindPreservingWrite.getTcb?_isSome",
           "full_name": "SeLe4n.Model.kindPreservingWrite.getTcb?_isSome",
-          "line": 4378,
+          "line": 4366,
           "called": [
             "SeLe4n.Model.KernelObject.objectType",
             "SeLe4n.Model.SystemState",
@@ -565865,7 +565848,7 @@
           "kind": "def",
           "name": "getReply?",
           "full_name": "SeLe4n.Model.SystemState.getReply?",
-          "line": 4391,
+          "line": 4379,
           "called": [
             "SeLe4n.Kernel.Reply",
             "SeLe4n.Model.SystemState",
@@ -565877,7 +565860,7 @@
           "kind": "def",
           "name": "getReplyByEntry?",
           "full_name": "SeLe4n.Model.SystemState.getReplyByEntry?",
-          "line": 4398,
+          "line": 4386,
           "called": [
             "SeLe4n.Kernel.Reply",
             "SeLe4n.Model.SystemState",
@@ -565890,7 +565873,7 @@
           "kind": "theorem",
           "name": "getReply_eq_byEntry",
           "full_name": "SeLe4n.Model.SystemState.getReply_eq_byEntry",
-          "line": 4406,
+          "line": 4394,
           "called": [
             "SeLe4n.Model.SystemState.getReply?",
             "SeLe4n.Model.SystemState.getReplyByEntry?",
@@ -565902,7 +565885,7 @@
           "kind": "def",
           "name": "getEndpoint?",
           "full_name": "SeLe4n.Model.SystemState.getEndpoint?",
-          "line": 4413,
+          "line": 4401,
           "called": [
             "SeLe4n.Model.Endpoint",
             "SeLe4n.Model.SystemState",
@@ -565913,7 +565896,7 @@
           "kind": "def",
           "name": "getEndpointByEntry?",
           "full_name": "SeLe4n.Model.SystemState.getEndpointByEntry?",
-          "line": 4419,
+          "line": 4407,
           "called": [
             "SeLe4n.Model.Endpoint",
             "SeLe4n.Model.SystemState",
@@ -565925,7 +565908,7 @@
           "kind": "theorem",
           "name": "getEndpoint_eq_byEntry",
           "full_name": "SeLe4n.Model.SystemState.getEndpoint_eq_byEntry",
-          "line": 4426,
+          "line": 4414,
           "called": [
             "SeLe4n.Model.SystemState.getEndpoint?",
             "SeLe4n.Model.SystemState.getEndpointByEntry?",
@@ -565937,7 +565920,7 @@
           "kind": "def",
           "name": "getNotification?",
           "full_name": "SeLe4n.Model.SystemState.getNotification?",
-          "line": 4433,
+          "line": 4421,
           "called": [
             "SeLe4n.Model.Notification",
             "SeLe4n.Model.SystemState",
@@ -565948,7 +565931,7 @@
           "kind": "def",
           "name": "getNotificationByEntry?",
           "full_name": "SeLe4n.Model.SystemState.getNotificationByEntry?",
-          "line": 4439,
+          "line": 4427,
           "called": [
             "SeLe4n.Model.Notification",
             "SeLe4n.Model.SystemState",
@@ -565960,7 +565943,7 @@
           "kind": "theorem",
           "name": "getNotification_eq_byEntry",
           "full_name": "SeLe4n.Model.SystemState.getNotification_eq_byEntry",
-          "line": 4446,
+          "line": 4434,
           "called": [
             "SeLe4n.Model.SystemState.getNotification?",
             "SeLe4n.Model.SystemState.getNotificationByEntry?",
@@ -565972,7 +565955,7 @@
           "kind": "def",
           "name": "getUntyped?",
           "full_name": "SeLe4n.Model.SystemState.getUntyped?",
-          "line": 4454,
+          "line": 4442,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.UntypedObject",
@@ -565983,7 +565966,7 @@
           "kind": "theorem",
           "name": "getUntyped?_eq_bind",
           "full_name": "SeLe4n.Model.SystemState.getUntyped?_eq_bind",
-          "line": 4460,
+          "line": 4448,
           "called": [
             "SeLe4n.Model.KernelObject.untyped?",
             "SeLe4n.Model.SystemState",
@@ -565995,7 +565978,7 @@
           "kind": "def",
           "name": "getUntypedByEntry?",
           "full_name": "SeLe4n.Model.SystemState.getUntypedByEntry?",
-          "line": 4468,
+          "line": 4456,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.objectEntry?",
@@ -566007,7 +565990,7 @@
           "kind": "theorem",
           "name": "getUntyped_eq_byEntry",
           "full_name": "SeLe4n.Model.SystemState.getUntyped_eq_byEntry",
-          "line": 4475,
+          "line": 4463,
           "called": [
             "SeLe4n.Model.SystemState.getUntyped?",
             "SeLe4n.Model.SystemState.getUntypedByEntry?",
@@ -566019,7 +566002,7 @@
           "kind": "def",
           "name": "getCNode?",
           "full_name": "SeLe4n.Model.SystemState.getCNode?",
-          "line": 4484,
+          "line": 4472,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.SystemState",
@@ -566030,7 +566013,7 @@
           "kind": "def",
           "name": "getCNodeByEntry?",
           "full_name": "SeLe4n.Model.SystemState.getCNodeByEntry?",
-          "line": 4490,
+          "line": 4478,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.SystemState",
@@ -566042,7 +566025,7 @@
           "kind": "theorem",
           "name": "getCNode_eq_byEntry",
           "full_name": "SeLe4n.Model.SystemState.getCNode_eq_byEntry",
-          "line": 4497,
+          "line": 4485,
           "called": [
             "SeLe4n.Model.SystemState.getCNode?",
             "SeLe4n.Model.SystemState.getCNodeByEntry?",
@@ -566054,7 +566037,7 @@
           "kind": "def",
           "name": "getVSpaceRoot?",
           "full_name": "SeLe4n.Model.SystemState.getVSpaceRoot?",
-          "line": 4506,
+          "line": 4494,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.VSpaceRoot",
@@ -566065,7 +566048,7 @@
           "kind": "def",
           "name": "getVSpaceRootByEntry?",
           "full_name": "SeLe4n.Model.SystemState.getVSpaceRootByEntry?",
-          "line": 4512,
+          "line": 4500,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.objectEntry?",
@@ -566077,7 +566060,7 @@
           "kind": "theorem",
           "name": "getVSpaceRoot_eq_byEntry",
           "full_name": "SeLe4n.Model.SystemState.getVSpaceRoot_eq_byEntry",
-          "line": 4519,
+          "line": 4507,
           "called": [
             "SeLe4n.Model.SystemState.getVSpaceRoot?",
             "SeLe4n.Model.SystemState.getVSpaceRootByEntry?",
@@ -566089,7 +566072,7 @@
           "kind": "def",
           "name": "getFrame?",
           "full_name": "SeLe4n.Model.SystemState.getFrame?",
-          "line": 4531,
+          "line": 4519,
           "called": [
             "SeLe4n.Model.FrameObject",
             "SeLe4n.Model.SystemState",
@@ -566100,7 +566083,7 @@
           "kind": "def",
           "name": "getFrameByEntry?",
           "full_name": "SeLe4n.Model.SystemState.getFrameByEntry?",
-          "line": 4537,
+          "line": 4525,
           "called": [
             "SeLe4n.Model.FrameObject",
             "SeLe4n.Model.SystemState",
@@ -566112,7 +566095,7 @@
           "kind": "theorem",
           "name": "getFrame_eq_byEntry",
           "full_name": "SeLe4n.Model.SystemState.getFrame_eq_byEntry",
-          "line": 4544,
+          "line": 4532,
           "called": [
             "SeLe4n.Model.SystemState.getFrame?",
             "SeLe4n.Model.SystemState.getFrameByEntry?",
@@ -566124,7 +566107,7 @@
           "kind": "def",
           "name": "getPageTable?",
           "full_name": "SeLe4n.Model.SystemState.getPageTable?",
-          "line": 4553,
+          "line": 4541,
           "called": [
             "SeLe4n.Model.PageTableObject",
             "SeLe4n.Model.SystemState",
@@ -566135,7 +566118,7 @@
           "kind": "def",
           "name": "getPageTableByEntry?",
           "full_name": "SeLe4n.Model.SystemState.getPageTableByEntry?",
-          "line": 4559,
+          "line": 4547,
           "called": [
             "SeLe4n.Model.PageTableObject",
             "SeLe4n.Model.SystemState",
@@ -566147,7 +566130,7 @@
           "kind": "theorem",
           "name": "getPageTable_eq_byEntry",
           "full_name": "SeLe4n.Model.SystemState.getPageTable_eq_byEntry",
-          "line": 4566,
+          "line": 4554,
           "called": [
             "SeLe4n.Model.SystemState.getPageTable?",
             "SeLe4n.Model.SystemState.getPageTableByEntry?",
@@ -566159,7 +566142,7 @@
           "kind": "def",
           "name": "getObject?",
           "full_name": "SeLe4n.Model.SystemState.getObject?",
-          "line": 4586,
+          "line": 4574,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.SystemState",
@@ -566170,7 +566153,7 @@
           "kind": "def",
           "name": "getObjectByEntry?",
           "full_name": "SeLe4n.Model.SystemState.getObjectByEntry?",
-          "line": 4590,
+          "line": 4578,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.SystemState",
@@ -566182,7 +566165,7 @@
           "kind": "theorem",
           "name": "getObject_eq_byEntry",
           "full_name": "SeLe4n.Model.SystemState.getObject_eq_byEntry",
-          "line": 4595,
+          "line": 4583,
           "called": [
             "SeLe4n.Model.SystemState.getObject?",
             "SeLe4n.Model.SystemState.getObjectByEntry?",
@@ -566194,7 +566177,7 @@
           "kind": "theorem",
           "name": "getObject?_eq_getElem",
           "full_name": "SeLe4n.Model.SystemState.getObject?_eq_getElem",
-          "line": 4601,
+          "line": 4589,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getObject?",
@@ -566205,7 +566188,7 @@
           "kind": "def",
           "name": "taintWordsAt",
           "full_name": "SeLe4n.Model.SystemState.taintWordsAt",
-          "line": 4607,
+          "line": 4595,
           "called": [
             "SeLe4n.Kernel.TaintWords",
             "SeLe4n.Model.SystemState",
@@ -566217,7 +566200,7 @@
           "kind": "def",
           "name": "declassificationTaint",
           "full_name": "SeLe4n.Model.SystemState.declassificationTaint",
-          "line": 4629,
+          "line": 4617,
           "called": [
             "SeLe4n.Kernel.TaintMap",
             "SeLe4n.Model.SystemState",
@@ -566228,7 +566211,7 @@
           "kind": "theorem",
           "name": "taintWordsAt_eq",
           "full_name": "SeLe4n.Model.SystemState.taintWordsAt_eq",
-          "line": 4633,
+          "line": 4621,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.taintWordsAt",
@@ -566239,7 +566222,7 @@
           "kind": "theorem",
           "name": "taintWordsAt_congr",
           "full_name": "SeLe4n.Model.SystemState.taintWordsAt_congr",
-          "line": 4639,
+          "line": 4627,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.taintWordsAt",
@@ -566251,7 +566234,7 @@
           "kind": "theorem",
           "name": "declassificationTaint_congr",
           "full_name": "SeLe4n.Model.SystemState.declassificationTaint_congr",
-          "line": 4644,
+          "line": 4632,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.declassificationTaint",
@@ -566264,7 +566247,7 @@
           "kind": "theorem",
           "name": "declassificationTaint_eq_of_objects",
           "full_name": "SeLe4n.Model.SystemState.declassificationTaint_eq_of_objects",
-          "line": 4651,
+          "line": 4639,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.declassificationTaint",
@@ -566275,7 +566258,7 @@
           "kind": "theorem",
           "name": "default_declassificationTaint",
           "full_name": "SeLe4n.Model.SystemState.default_declassificationTaint",
-          "line": 4658,
+          "line": 4646,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.getElem?_empty",
             "SeLe4n.Kernel.TaintMap.empty",
@@ -566289,7 +566272,7 @@
           "kind": "def",
           "name": "getObjectType?",
           "full_name": "SeLe4n.Model.SystemState.getObjectType?",
-          "line": 4676,
+          "line": 4664,
           "called": [
             "SeLe4n.Model.KernelObject.objectType",
             "SeLe4n.Model.KernelObjectType",
@@ -566301,7 +566284,7 @@
           "kind": "theorem",
           "name": "objects_isSome_of_getObjectType?",
           "full_name": "SeLe4n.Model.SystemState.objects_isSome_of_getObjectType?",
-          "line": 4681,
+          "line": 4669,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getObjectType?",
@@ -566312,7 +566295,7 @@
           "kind": "theorem",
           "name": "storeKeepsKind_of_getObjectType?",
           "full_name": "SeLe4n.Model.SystemState.storeKeepsKind_of_getObjectType?",
-          "line": 4689,
+          "line": 4677,
           "called": [
             "SeLe4n.Model.KernelObjectType",
             "SeLe4n.Model.SystemState",
@@ -566325,7 +566308,7 @@
           "kind": "def",
           "name": "getObjectTypeByEntry?",
           "full_name": "SeLe4n.Model.SystemState.getObjectTypeByEntry?",
-          "line": 4698,
+          "line": 4686,
           "called": [
             "SeLe4n.Model.KernelObjectType",
             "SeLe4n.Model.SystemState",
@@ -566337,7 +566320,7 @@
           "kind": "theorem",
           "name": "getObjectType_eq_byEntry",
           "full_name": "SeLe4n.Model.SystemState.getObjectType_eq_byEntry",
-          "line": 4704,
+          "line": 4692,
           "called": [
             "SeLe4n.Model.SystemState.getObjectType?",
             "SeLe4n.Model.SystemState.getObjectTypeByEntry?",
@@ -566349,7 +566332,7 @@
           "kind": "theorem",
           "name": "getObjectType?_eq_some_of_getElem",
           "full_name": "SeLe4n.Model.SystemState.getObjectType?_eq_some_of_getElem",
-          "line": 4712,
+          "line": 4700,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.KernelObject.objectType",
@@ -566362,7 +566345,7 @@
           "kind": "theorem",
           "name": "getObjectType?_eq_none_of_getElem",
           "full_name": "SeLe4n.Model.SystemState.getObjectType?_eq_none_of_getElem",
-          "line": 4718,
+          "line": 4706,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getObjectType?",
@@ -566373,7 +566356,7 @@
           "kind": "theorem",
           "name": "getTcb?_congr_at",
           "full_name": "SeLe4n.Model.SystemState.getTcb?_congr_at",
-          "line": 4753,
+          "line": 4741,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getTcb?",
@@ -566385,7 +566368,7 @@
           "kind": "theorem",
           "name": "getSchedContext?_congr_at",
           "full_name": "SeLe4n.Model.SystemState.getSchedContext?_congr_at",
-          "line": 4759,
+          "line": 4747,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getSchedContext?",
@@ -566397,7 +566380,7 @@
           "kind": "theorem",
           "name": "getReply?_congr_at",
           "full_name": "SeLe4n.Model.SystemState.getReply?_congr_at",
-          "line": 4765,
+          "line": 4753,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getReply?",
@@ -566409,7 +566392,7 @@
           "kind": "theorem",
           "name": "getEndpoint?_congr_at",
           "full_name": "SeLe4n.Model.SystemState.getEndpoint?_congr_at",
-          "line": 4771,
+          "line": 4759,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getEndpoint?",
@@ -566420,7 +566403,7 @@
           "kind": "theorem",
           "name": "getNotification?_congr_at",
           "full_name": "SeLe4n.Model.SystemState.getNotification?_congr_at",
-          "line": 4777,
+          "line": 4765,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getNotification?",
@@ -566431,7 +566414,7 @@
           "kind": "theorem",
           "name": "getCNode?_congr_at",
           "full_name": "SeLe4n.Model.SystemState.getCNode?_congr_at",
-          "line": 4783,
+          "line": 4771,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getCNode?",
@@ -566442,7 +566425,7 @@
           "kind": "theorem",
           "name": "getObject?_congr_at",
           "full_name": "SeLe4n.Model.SystemState.getObject?_congr_at",
-          "line": 4789,
+          "line": 4777,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getObject?",
@@ -566453,7 +566436,7 @@
           "kind": "theorem",
           "name": "getTcb?_frame",
           "full_name": "SeLe4n.Model.SystemState.getTcb?_frame",
-          "line": 4794,
+          "line": 4782,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getTcb?",
@@ -566465,7 +566448,7 @@
           "kind": "theorem",
           "name": "getTcb?_map_of_objectsAgreeOffTaint",
           "full_name": "SeLe4n.Model.SystemState.getTcb?_map_of_objectsAgreeOffTaint",
-          "line": 4800,
+          "line": 4788,
           "called": [
             "SeLe4n.Model.KernelObject.eq_of_eraseTaint_eq",
             "SeLe4n.Model.KernelObject.eraseTaint_eq_notification",
@@ -566483,7 +566466,7 @@
           "kind": "theorem",
           "name": "getSchedContext?_frame",
           "full_name": "SeLe4n.Model.SystemState.getSchedContext?_frame",
-          "line": 4829,
+          "line": 4817,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getSchedContext?",
@@ -566495,7 +566478,7 @@
           "kind": "theorem",
           "name": "getReply?_frame",
           "full_name": "SeLe4n.Model.SystemState.getReply?_frame",
-          "line": 4835,
+          "line": 4823,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getReply?",
@@ -566507,7 +566490,7 @@
           "kind": "theorem",
           "name": "getEndpoint?_frame",
           "full_name": "SeLe4n.Model.SystemState.getEndpoint?_frame",
-          "line": 4840,
+          "line": 4828,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getEndpoint?",
@@ -566518,7 +566501,7 @@
           "kind": "theorem",
           "name": "getNotification?_frame",
           "full_name": "SeLe4n.Model.SystemState.getNotification?_frame",
-          "line": 4845,
+          "line": 4833,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getNotification?",
@@ -566529,7 +566512,7 @@
           "kind": "theorem",
           "name": "getUntyped?_frame",
           "full_name": "SeLe4n.Model.SystemState.getUntyped?_frame",
-          "line": 4850,
+          "line": 4838,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getUntyped?",
@@ -566540,7 +566523,7 @@
           "kind": "theorem",
           "name": "getCNode?_frame",
           "full_name": "SeLe4n.Model.SystemState.getCNode?_frame",
-          "line": 4855,
+          "line": 4843,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getCNode?",
@@ -566551,7 +566534,7 @@
           "kind": "theorem",
           "name": "getVSpaceRoot?_frame",
           "full_name": "SeLe4n.Model.SystemState.getVSpaceRoot?_frame",
-          "line": 4860,
+          "line": 4848,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getVSpaceRoot?",
@@ -566562,7 +566545,7 @@
           "kind": "theorem",
           "name": "getFrame?_frame",
           "full_name": "SeLe4n.Model.SystemState.getFrame?_frame",
-          "line": 4865,
+          "line": 4853,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getFrame?",
@@ -566573,7 +566556,7 @@
           "kind": "theorem",
           "name": "getObject?_frame",
           "full_name": "SeLe4n.Model.SystemState.getObject?_frame",
-          "line": 4870,
+          "line": 4858,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getObject?",
@@ -566584,7 +566567,7 @@
           "kind": "theorem",
           "name": "getObjectType?_frame",
           "full_name": "SeLe4n.Model.SystemState.getObjectType?_frame",
-          "line": 4875,
+          "line": 4863,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getObjectType?",
@@ -566595,7 +566578,7 @@
           "kind": "theorem",
           "name": "getTcb?_none_of_schedContext",
           "full_name": "SeLe4n.Model.SystemState.getTcb?_none_of_schedContext",
-          "line": 4892,
+          "line": 4880,
           "called": [
             "SeLe4n.Kernel.SchedContext",
             "SeLe4n.Model.SystemState",
@@ -566608,7 +566591,7 @@
           "kind": "theorem",
           "name": "getTcb?_none_of_endpoint",
           "full_name": "SeLe4n.Model.SystemState.getTcb?_none_of_endpoint",
-          "line": 4900,
+          "line": 4888,
           "called": [
             "SeLe4n.Model.Endpoint",
             "SeLe4n.Model.SystemState",
@@ -566621,7 +566604,7 @@
           "kind": "theorem",
           "name": "getTcb?_none_of_notification",
           "full_name": "SeLe4n.Model.SystemState.getTcb?_none_of_notification",
-          "line": 4908,
+          "line": 4896,
           "called": [
             "SeLe4n.Model.Notification",
             "SeLe4n.Model.SystemState",
@@ -566634,7 +566617,7 @@
           "kind": "theorem",
           "name": "getTcb?_none_of_cnode",
           "full_name": "SeLe4n.Model.SystemState.getTcb?_none_of_cnode",
-          "line": 4915,
+          "line": 4903,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.SystemState",
@@ -566647,7 +566630,7 @@
           "kind": "theorem",
           "name": "getTcb?_none_of_vspaceRoot",
           "full_name": "SeLe4n.Model.SystemState.getTcb?_none_of_vspaceRoot",
-          "line": 4922,
+          "line": 4910,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getTcb?",
@@ -566660,7 +566643,7 @@
           "kind": "theorem",
           "name": "getTcb?_none_of_untyped",
           "full_name": "SeLe4n.Model.SystemState.getTcb?_none_of_untyped",
-          "line": 4929,
+          "line": 4917,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getTcb?",
@@ -566673,7 +566656,7 @@
           "kind": "theorem",
           "name": "getTcb?_none_of_absent",
           "full_name": "SeLe4n.Model.SystemState.getTcb?_none_of_absent",
-          "line": 4936,
+          "line": 4924,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getTcb?",
@@ -566685,7 +566668,7 @@
           "kind": "theorem",
           "name": "getSchedContext?_none_of_tcb",
           "full_name": "SeLe4n.Model.SystemState.getSchedContext?_none_of_tcb",
-          "line": 4954,
+          "line": 4942,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getSchedContext?",
@@ -566698,7 +566681,7 @@
           "kind": "theorem",
           "name": "getEndpoint?_none_of_tcb",
           "full_name": "SeLe4n.Model.SystemState.getEndpoint?_none_of_tcb",
-          "line": 4962,
+          "line": 4950,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getEndpoint?",
@@ -566710,7 +566693,7 @@
           "kind": "theorem",
           "name": "getNotification?_none_of_tcb",
           "full_name": "SeLe4n.Model.SystemState.getNotification?_none_of_tcb",
-          "line": 4969,
+          "line": 4957,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getNotification?",
@@ -566722,7 +566705,7 @@
           "kind": "theorem",
           "name": "getUntyped?_none_of_tcb",
           "full_name": "SeLe4n.Model.SystemState.getUntyped?_none_of_tcb",
-          "line": 4976,
+          "line": 4964,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getUntyped?",
@@ -566734,7 +566717,7 @@
           "kind": "theorem",
           "name": "getTcb?_eq_some_iff",
           "full_name": "SeLe4n.Model.SystemState.getTcb?_eq_some_iff",
-          "line": 4983,
+          "line": 4971,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getTcb?",
@@ -566747,7 +566730,7 @@
           "kind": "theorem",
           "name": "getSchedContext?_eq_some_iff",
           "full_name": "SeLe4n.Model.SystemState.getSchedContext?_eq_some_iff",
-          "line": 4997,
+          "line": 4985,
           "called": [
             "SeLe4n.Kernel.SchedContext",
             "SeLe4n.Model.SystemState",
@@ -566760,7 +566743,7 @@
           "kind": "theorem",
           "name": "getReply?_eq_some_iff",
           "full_name": "SeLe4n.Model.SystemState.getReply?_eq_some_iff",
-          "line": 5012,
+          "line": 5000,
           "called": [
             "SeLe4n.Kernel.Reply",
             "SeLe4n.Model.SystemState",
@@ -566773,7 +566756,7 @@
           "kind": "theorem",
           "name": "getSchedContext?_eq_of_kind_iff",
           "full_name": "SeLe4n.Model.SystemState.getSchedContext?_eq_of_kind_iff",
-          "line": 5041,
+          "line": 5029,
           "called": [
             "SeLe4n.Kernel.SchedContext",
             "SeLe4n.Model.SystemState",
@@ -566787,7 +566770,7 @@
           "kind": "theorem",
           "name": "map_tcbField_eq_of_refines",
           "full_name": "SeLe4n.Model.SystemState.map_tcbField_eq_of_refines",
-          "line": 5081,
+          "line": 5069,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getTcb?",
@@ -566799,7 +566782,7 @@
           "kind": "def",
           "name": "linkReply",
           "full_name": "SeLe4n.Model.SystemState.linkReply",
-          "line": 5126,
+          "line": 5114,
           "called": [
             "SeLe4n.Model.Kernel",
             "SeLe4n.Model.SystemState.getReply?",
@@ -566813,7 +566796,7 @@
           "kind": "def",
           "name": "consumeReply",
           "full_name": "SeLe4n.Model.SystemState.consumeReply",
-          "line": 5145,
+          "line": 5133,
           "called": [
             "SeLe4n.Model.Kernel",
             "SeLe4n.Model.SystemState.getReply?",
@@ -566826,7 +566809,7 @@
           "kind": "theorem",
           "name": "consumeReply_getReply?_caller_none",
           "full_name": "SeLe4n.Model.SystemState.consumeReply_getReply?_caller_none",
-          "line": 5153,
+          "line": 5141,
           "called": [
             "SeLe4n.Kernel.Reply",
             "SeLe4n.Kernel.Reply.consumed",
@@ -566845,7 +566828,7 @@
           "kind": "theorem",
           "name": "consumeReply_getReply?_caller_none_of_unlinked",
           "full_name": "SeLe4n.Model.SystemState.consumeReply_getReply?_caller_none_of_unlinked",
-          "line": 5168,
+          "line": 5156,
           "called": [
             "SeLe4n.Kernel.Reply",
             "SeLe4n.Kernel.Reply.consumed_of_unlinked",
@@ -566861,7 +566844,7 @@
           "kind": "theorem",
           "name": "linkReply_getReply?_caller_some",
           "full_name": "SeLe4n.Model.SystemState.linkReply_getReply?_caller_some",
-          "line": 5178,
+          "line": 5166,
           "called": [
             "SeLe4n.Kernel.Reply",
             "SeLe4n.Kernel.Reply.isFree",
@@ -566881,7 +566864,7 @@
           "kind": "theorem",
           "name": "linkReply_inUse_error",
           "full_name": "SeLe4n.Model.SystemState.linkReply_inUse_error",
-          "line": 5205,
+          "line": 5193,
           "called": [
             "SeLe4n.Kernel.Reply",
             "SeLe4n.Kernel.Reply.caller",
@@ -566897,7 +566880,7 @@
           "kind": "def",
           "name": "linkCallerReply",
           "full_name": "SeLe4n.Model.SystemState.linkCallerReply",
-          "line": 5224,
+          "line": 5212,
           "called": [
             "SeLe4n.Model.Kernel",
             "SeLe4n.Model.SystemState.getTcb?",
@@ -566912,7 +566895,7 @@
           "kind": "def",
           "name": "consumeCallerReply",
           "full_name": "SeLe4n.Model.SystemState.consumeCallerReply",
-          "line": 5248,
+          "line": 5236,
           "called": [
             "SeLe4n.Model.Kernel",
             "SeLe4n.Model.SystemState.consumeReply",
@@ -566926,7 +566909,7 @@
           "kind": "def",
           "name": "linkServerStashedReply",
           "full_name": "SeLe4n.Model.SystemState.linkServerStashedReply",
-          "line": 5268,
+          "line": 5256,
           "called": [
             "SeLe4n.Model.Kernel",
             "SeLe4n.Model.SystemState.getTcb?",
@@ -566940,7 +566923,7 @@
           "kind": "def",
           "name": "replyIsStashed",
           "full_name": "SeLe4n.Model.SystemState.replyIsStashed",
-          "line": 5300,
+          "line": 5288,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.fold",
             "SeLe4n.Model.SystemState",
@@ -566951,7 +566934,7 @@
           "kind": "def",
           "name": "replyStashedAt",
           "full_name": "SeLe4n.Model.SystemState.replyStashedAt",
-          "line": 5315,
+          "line": 5303,
           "called": [
             "SeLe4n.Kernel.Reply",
             "SeLe4n.Model.SystemState",
@@ -566963,7 +566946,7 @@
           "kind": "def",
           "name": "recordReplyStasher",
           "full_name": "SeLe4n.Model.SystemState.recordReplyStasher",
-          "line": 5327,
+          "line": 5315,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getReply?",
@@ -566976,7 +566959,7 @@
           "kind": "theorem",
           "name": "recordReplyStasher_eq_or",
           "full_name": "SeLe4n.Model.SystemState.recordReplyStasher_eq_or",
-          "line": 5342,
+          "line": 5330,
           "called": [
             "SeLe4n.Kernel.Reply",
             "SeLe4n.Model.SystemState",
@@ -566991,7 +566974,7 @@
           "kind": "theorem",
           "name": "recordReplyStasher_of_reply",
           "full_name": "SeLe4n.Model.SystemState.recordReplyStasher_of_reply",
-          "line": 5362,
+          "line": 5350,
           "called": [
             "SeLe4n.Kernel.Reply",
             "SeLe4n.Model.SystemState",
@@ -567006,7 +566989,7 @@
           "kind": "theorem",
           "name": "recordReplyStasher_recorded",
           "full_name": "SeLe4n.Model.SystemState.recordReplyStasher_recorded",
-          "line": 5376,
+          "line": 5364,
           "called": [
             "SeLe4n.Kernel.Reply",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -567022,7 +567005,7 @@
           "kind": "theorem",
           "name": "recordReplyStasher_getTcb?",
           "full_name": "SeLe4n.Model.SystemState.recordReplyStasher_getTcb?",
-          "line": 5384,
+          "line": 5372,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.SystemState",
@@ -567038,7 +567021,7 @@
           "kind": "theorem",
           "name": "recordReplyStasher_objects_invExt",
           "full_name": "SeLe4n.Model.SystemState.recordReplyStasher_objects_invExt",
-          "line": 5394,
+          "line": 5382,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.SystemState",
@@ -567051,7 +567034,7 @@
           "kind": "theorem",
           "name": "recordReplyStasher_getElem?_of_not_reply",
           "full_name": "SeLe4n.Model.SystemState.recordReplyStasher_getElem?_of_not_reply",
-          "line": 5401,
+          "line": 5389,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.SystemState",
@@ -567066,7 +567049,7 @@
           "kind": "theorem",
           "name": "recordReplyStasher_getElem?_tcb_iff",
           "full_name": "SeLe4n.Model.SystemState.recordReplyStasher_getElem?_tcb_iff",
-          "line": 5411,
+          "line": 5399,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.SystemState",
@@ -567083,7 +567066,7 @@
           "kind": "theorem",
           "name": "recordReplyStasher_getElem?_nonReply_iff",
           "full_name": "SeLe4n.Model.SystemState.recordReplyStasher_getElem?_nonReply_iff",
-          "line": 5424,
+          "line": 5412,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.KernelObject",
@@ -567100,7 +567083,7 @@
           "kind": "theorem",
           "name": "recordReplyStasher_getElem?_reply",
           "full_name": "SeLe4n.Model.SystemState.recordReplyStasher_getElem?_reply",
-          "line": 5437,
+          "line": 5425,
           "called": [
             "SeLe4n.Kernel.Reply",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -567117,7 +567100,7 @@
           "kind": "theorem",
           "name": "recordReplyStasher_getElem?_reply_fwd",
           "full_name": "SeLe4n.Model.SystemState.recordReplyStasher_getElem?_reply_fwd",
-          "line": 5451,
+          "line": 5439,
           "called": [
             "SeLe4n.Kernel.Reply",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -567134,7 +567117,7 @@
           "kind": "theorem",
           "name": "recordReplyStasher_of_not_reply",
           "full_name": "SeLe4n.Model.SystemState.recordReplyStasher_of_not_reply",
-          "line": 5465,
+          "line": 5453,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getReply?_eq_some_iff",
@@ -567147,7 +567130,7 @@
           "kind": "theorem",
           "name": "recordReplyStasher_getSchedContext?",
           "full_name": "SeLe4n.Model.SystemState.recordReplyStasher_getSchedContext?",
-          "line": 5475,
+          "line": 5463,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.SystemState",
@@ -567163,7 +567146,7 @@
           "kind": "theorem",
           "name": "recordReplyStasher_scheduler",
           "full_name": "SeLe4n.Model.SystemState.recordReplyStasher_scheduler",
-          "line": 5485,
+          "line": 5473,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.recordReplyStasher",
@@ -567175,7 +567158,7 @@
           "kind": "def",
           "name": "replyStashValid",
           "full_name": "SeLe4n.Model.SystemState.replyStashValid",
-          "line": 5508,
+          "line": 5496,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getReply?",
@@ -567187,7 +567170,7 @@
           "kind": "theorem",
           "name": "linkCallerReply_inUse_error",
           "full_name": "SeLe4n.Model.SystemState.linkCallerReply_inUse_error",
-          "line": 5521,
+          "line": 5509,
           "called": [
             "SeLe4n.Kernel.Reply",
             "SeLe4n.Kernel.Reply.caller",
@@ -567203,7 +567186,7 @@
           "kind": "theorem",
           "name": "linkReply_preserves_objects_invExt",
           "full_name": "SeLe4n.Model.SystemState.linkReply_preserves_objects_invExt",
-          "line": 5530,
+          "line": 5518,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.SystemState",
@@ -567218,7 +567201,7 @@
           "kind": "theorem",
           "name": "consumeReply_preserves_objects_invExt",
           "full_name": "SeLe4n.Model.SystemState.consumeReply_preserves_objects_invExt",
-          "line": 5550,
+          "line": 5538,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.SystemState",
@@ -567233,7 +567216,7 @@
           "kind": "theorem",
           "name": "getTcb?_getReply?_slot_ne",
           "full_name": "SeLe4n.Model.SystemState.getTcb?_getReply?_slot_ne",
-          "line": 5565,
+          "line": 5553,
           "called": [
             "SeLe4n.Kernel.Reply",
             "SeLe4n.Model.SystemState",
@@ -567250,7 +567233,7 @@
           "kind": "theorem",
           "name": "linkCallerReply_replyObject_some",
           "full_name": "SeLe4n.Model.SystemState.linkCallerReply_replyObject_some",
-          "line": 5578,
+          "line": 5566,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.SystemState",
@@ -567270,7 +567253,7 @@
           "kind": "theorem",
           "name": "linkCallerReply_caller_ipcState_preserved",
           "full_name": "SeLe4n.Model.SystemState.linkCallerReply_caller_ipcState_preserved",
-          "line": 5605,
+          "line": 5593,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.SystemState",
@@ -567295,7 +567278,7 @@
           "kind": "theorem",
           "name": "consumeCallerReply_replyObject_none",
           "full_name": "SeLe4n.Model.SystemState.consumeCallerReply_replyObject_none",
-          "line": 5650,
+          "line": 5638,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.SystemState",
@@ -567314,7 +567297,7 @@
           "kind": "theorem",
           "name": "linkCallerReply_getReply?_caller_some",
           "full_name": "SeLe4n.Model.SystemState.linkCallerReply_getReply?_caller_some",
-          "line": 5682,
+          "line": 5670,
           "called": [
             "SeLe4n.Kernel.Reply",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -567337,7 +567320,7 @@
           "kind": "theorem",
           "name": "consumeCallerReply_getReply?_caller_none",
           "full_name": "SeLe4n.Model.SystemState.consumeCallerReply_getReply?_caller_none",
-          "line": 5716,
+          "line": 5704,
           "called": [
             "SeLe4n.Kernel.Reply",
             "SeLe4n.Kernel.Reply.consumed",
@@ -567360,7 +567343,7 @@
           "kind": "theorem",
           "name": "consumeReply_isOk",
           "full_name": "SeLe4n.Model.SystemState.consumeReply_isOk",
-          "line": 5748,
+          "line": 5736,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.consumeReply",
@@ -567372,7 +567355,7 @@
           "kind": "theorem",
           "name": "consumeCallerReply_isOk",
           "full_name": "SeLe4n.Model.SystemState.consumeCallerReply_isOk",
-          "line": 5759,
+          "line": 5747,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.consumeCallerReply",
@@ -567386,7 +567369,7 @@
           "kind": "def",
           "name": "consumeCallerReplyLink",
           "full_name": "SeLe4n.Model.SystemState.consumeCallerReplyLink",
-          "line": 5791,
+          "line": 5779,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.consumeCallerReply",
@@ -567399,7 +567382,7 @@
           "kind": "theorem",
           "name": "consumeCallerReply_eq_link",
           "full_name": "SeLe4n.Model.SystemState.consumeCallerReply_eq_link",
-          "line": 5806,
+          "line": 5794,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.consumeCallerReply",
@@ -567413,7 +567396,7 @@
           "kind": "theorem",
           "name": "consumeCallerReply_tcb_other",
           "full_name": "SeLe4n.Model.SystemState.consumeCallerReply_tcb_other",
-          "line": 5825,
+          "line": 5813,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.SystemState",
@@ -567434,7 +567417,7 @@
           "kind": "theorem",
           "name": "consumeCallerReply_tcb_caller",
           "full_name": "SeLe4n.Model.SystemState.consumeCallerReply_tcb_caller",
-          "line": 5864,
+          "line": 5852,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.SystemState",
@@ -567456,7 +567439,7 @@
           "kind": "theorem",
           "name": "SeLe4n.Model.linkCallerReply_preserves_objects_invExt",
           "full_name": "SeLe4n.Model.linkCallerReply_preserves_objects_invExt",
-          "line": 5902,
+          "line": 5890,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.SystemState",
@@ -567473,7 +567456,7 @@
           "kind": "theorem",
           "name": "SeLe4n.Model.linkServerStashedReply_preserves_objects_invExt",
           "full_name": "SeLe4n.Model.linkServerStashedReply_preserves_objects_invExt",
-          "line": 5924,
+          "line": 5912,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.SystemState",
@@ -567490,7 +567473,7 @@
           "kind": "theorem",
           "name": "linkReply_kindPreservingWrite",
           "full_name": "SeLe4n.Model.SystemState.linkReply_kindPreservingWrite",
-          "line": 5949,
+          "line": 5937,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.KernelObject.objectType",
@@ -567508,7 +567491,7 @@
           "kind": "theorem",
           "name": "linkCallerReply_kindPreservingWrite",
           "full_name": "SeLe4n.Model.SystemState.linkCallerReply_kindPreservingWrite",
-          "line": 5972,
+          "line": 5960,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.KernelObject.objectType",
@@ -567530,7 +567513,7 @@
           "kind": "theorem",
           "name": "linkServerStashedReply_kindPreservingWrite",
           "full_name": "SeLe4n.Model.SystemState.linkServerStashedReply_kindPreservingWrite",
-          "line": 5995,
+          "line": 5983,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.KernelObject.objectType",
@@ -567551,7 +567534,7 @@
           "kind": "theorem",
           "name": "linkReply_cdt_eq",
           "full_name": "SeLe4n.Model.SystemState.linkReply_cdt_eq",
-          "line": 6022,
+          "line": 6010,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getReply?",
@@ -567565,7 +567548,7 @@
           "kind": "theorem",
           "name": "linkCallerReply_cdt_eq",
           "full_name": "SeLe4n.Model.SystemState.linkCallerReply_cdt_eq",
-          "line": 6039,
+          "line": 6027,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getTcb?",
@@ -567581,7 +567564,7 @@
           "kind": "theorem",
           "name": "linkServerStashedReply_cdt_eq",
           "full_name": "SeLe4n.Model.SystemState.linkServerStashedReply_cdt_eq",
-          "line": 6058,
+          "line": 6046,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getTcb?",
@@ -567596,7 +567579,7 @@
           "kind": "theorem",
           "name": "consumeReply_kindPreservingWrite",
           "full_name": "SeLe4n.Model.SystemState.consumeReply_kindPreservingWrite",
-          "line": 6083,
+          "line": 6071,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.KernelObject.objectType",
@@ -567614,7 +567597,7 @@
           "kind": "theorem",
           "name": "consumeCallerReply_kindPreservingWrite",
           "full_name": "SeLe4n.Model.SystemState.consumeCallerReply_kindPreservingWrite",
-          "line": 6101,
+          "line": 6089,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.KernelObject.objectType",
@@ -567636,7 +567619,7 @@
           "kind": "theorem",
           "name": "recordReplyStasher_kindPreservingWrite",
           "full_name": "SeLe4n.Model.SystemState.recordReplyStasher_kindPreservingWrite",
-          "line": 6127,
+          "line": 6115,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.KernelObject.objectType",
@@ -567652,7 +567635,7 @@
           "kind": "theorem",
           "name": "consumeReply_scheduler_eq",
           "full_name": "SeLe4n.Model.SystemState.consumeReply_scheduler_eq",
-          "line": 6137,
+          "line": 6125,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.consumeReply",
@@ -567666,7 +567649,7 @@
           "kind": "theorem",
           "name": "consumeCallerReply_scheduler_eq",
           "full_name": "SeLe4n.Model.SystemState.consumeCallerReply_scheduler_eq",
-          "line": 6151,
+          "line": 6139,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.consumeCallerReply",
@@ -567682,7 +567665,7 @@
           "kind": "theorem",
           "name": "consumeCallerReply_machine_eq",
           "full_name": "SeLe4n.Model.SystemState.consumeCallerReply_machine_eq",
-          "line": 6172,
+          "line": 6160,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.consumeCallerReply",
@@ -567698,7 +567681,7 @@
           "kind": "theorem",
           "name": "consumeCallerReply_preserves_objects_invExt",
           "full_name": "SeLe4n.Model.SystemState.consumeCallerReply_preserves_objects_invExt",
-          "line": 6199,
+          "line": 6187,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.SystemState",
@@ -567715,7 +567698,7 @@
           "kind": "theorem",
           "name": "consumeCallerReply_nonTcbNonReply_agree",
           "full_name": "SeLe4n.Model.SystemState.consumeCallerReply_nonTcbNonReply_agree",
-          "line": 6225,
+          "line": 6213,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.KernelObject",
@@ -567738,7 +567721,7 @@
           "kind": "theorem",
           "name": "consumeCallerReply_tcb_forward",
           "full_name": "SeLe4n.Model.SystemState.consumeCallerReply_tcb_forward",
-          "line": 6282,
+          "line": 6270,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.SystemState",
@@ -567765,7 +567748,7 @@
           "kind": "theorem",
           "name": "consumeCallerReply_tcb_backward",
           "full_name": "SeLe4n.Model.SystemState.consumeCallerReply_tcb_backward",
-          "line": 6342,
+          "line": 6330,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.SystemState",
@@ -567793,7 +567776,7 @@
           "kind": "theorem",
           "name": "consumeCallerReply_cdt_eq",
           "full_name": "SeLe4n.Model.SystemState.consumeCallerReply_cdt_eq",
-          "line": 6397,
+          "line": 6385,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.consumeCallerReply",
@@ -567809,7 +567792,7 @@
           "kind": "theorem",
           "name": "consumeCallerReply_objects_isSome",
           "full_name": "SeLe4n.Model.SystemState.consumeCallerReply_objects_isSome",
-          "line": 6422,
+          "line": 6410,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.SystemState",
@@ -567829,7 +567812,7 @@
           "kind": "theorem",
           "name": "consumeCallerReply_getReply?_isSome",
           "full_name": "SeLe4n.Model.SystemState.consumeCallerReply_getReply?_isSome",
-          "line": 6464,
+          "line": 6452,
           "called": [
             "SeLe4n.Kernel.Reply",
             "SeLe4n.Kernel.Reply.consumed",
@@ -567852,7 +567835,7 @@
           "kind": "theorem",
           "name": "getEndpoint?_eq_some_iff",
           "full_name": "SeLe4n.Model.SystemState.getEndpoint?_eq_some_iff",
-          "line": 6510,
+          "line": 6498,
           "called": [
             "SeLe4n.Model.Endpoint",
             "SeLe4n.Model.SystemState",
@@ -567864,7 +567847,7 @@
           "kind": "theorem",
           "name": "getNotification?_eq_some_iff",
           "full_name": "SeLe4n.Model.SystemState.getNotification?_eq_some_iff",
-          "line": 6524,
+          "line": 6512,
           "called": [
             "SeLe4n.Model.Notification",
             "SeLe4n.Model.SystemState",
@@ -567876,7 +567859,7 @@
           "kind": "theorem",
           "name": "getUntyped?_eq_some_iff",
           "full_name": "SeLe4n.Model.SystemState.getUntyped?_eq_some_iff",
-          "line": 6538,
+          "line": 6526,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getUntyped?",
@@ -567888,7 +567871,7 @@
           "kind": "theorem",
           "name": "getCNode?_eq_some_iff",
           "full_name": "SeLe4n.Model.SystemState.getCNode?_eq_some_iff",
-          "line": 6551,
+          "line": 6539,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.SystemState",
@@ -567900,7 +567883,7 @@
           "kind": "theorem",
           "name": "lookupCNode_eq_some_iff",
           "full_name": "SeLe4n.Model.SystemState.lookupCNode_eq_some_iff",
-          "line": 6567,
+          "line": 6555,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.SystemState",
@@ -567912,7 +567895,7 @@
           "kind": "theorem",
           "name": "getVSpaceRoot?_eq_some_iff",
           "full_name": "SeLe4n.Model.SystemState.getVSpaceRoot?_eq_some_iff",
-          "line": 6580,
+          "line": 6568,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getVSpaceRoot?",
@@ -567924,7 +567907,7 @@
           "kind": "theorem",
           "name": "getFrame?_eq_some_iff",
           "full_name": "SeLe4n.Model.SystemState.getFrame?_eq_some_iff",
-          "line": 6594,
+          "line": 6582,
           "called": [
             "SeLe4n.Model.FrameObject",
             "SeLe4n.Model.SystemState",
@@ -567936,7 +567919,7 @@
           "kind": "theorem",
           "name": "getPageTable?_eq_some_iff",
           "full_name": "SeLe4n.Model.SystemState.getPageTable?_eq_some_iff",
-          "line": 6608,
+          "line": 6596,
           "called": [
             "SeLe4n.Model.PageTableObject",
             "SeLe4n.Model.SystemState",
@@ -567948,7 +567931,7 @@
           "kind": "theorem",
           "name": "getTcb?_eq_none_iff",
           "full_name": "SeLe4n.Model.SystemState.getTcb?_eq_none_iff",
-          "line": 6624,
+          "line": 6612,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getTcb?",
@@ -567960,7 +567943,7 @@
           "kind": "def",
           "name": "lookupSlotCap",
           "full_name": "SeLe4n.Model.SystemState.lookupSlotCap",
-          "line": 6657,
+          "line": 6645,
           "called": [
             "SeLe4n.Model.Capability",
             "SeLe4n.Model.SlotRef",
@@ -567972,7 +567955,7 @@
           "kind": "def",
           "name": "ownerOfSlot",
           "full_name": "SeLe4n.Model.SystemState.ownerOfSlot",
-          "line": 6663,
+          "line": 6651,
           "called": [
             "SeLe4n.Model.CSpaceOwner",
             "SeLe4n.Model.SlotRef"
@@ -567982,7 +567965,7 @@
           "kind": "def",
           "name": "ownsSlot",
           "full_name": "SeLe4n.Model.SystemState.ownsSlot",
-          "line": 6667,
+          "line": 6655,
           "called": [
             "SeLe4n.Model.CSpaceOwner",
             "SeLe4n.Model.SlotRef",
@@ -567995,7 +567978,7 @@
           "kind": "def",
           "name": "ownedSlots",
           "full_name": "SeLe4n.Model.SystemState.ownedSlots",
-          "line": 6674,
+          "line": 6662,
           "called": [
             "SeLe4n.Model.CSpaceOwner",
             "SeLe4n.Model.Capability",
@@ -568008,7 +567991,7 @@
           "kind": "def",
           "name": "lookupObjectTypeMeta",
           "full_name": "SeLe4n.Model.SystemState.lookupObjectTypeMeta",
-          "line": 6680,
+          "line": 6668,
           "called": [
             "SeLe4n.Model.KernelObjectType",
             "SeLe4n.Model.LifecycleMetadata.objectTypes",
@@ -568020,7 +568003,7 @@
           "kind": "theorem",
           "name": "lookupSlotCap_eq_of_objects_eq",
           "full_name": "SeLe4n.Model.SystemState.lookupSlotCap_eq_of_objects_eq",
-          "line": 6684,
+          "line": 6672,
           "called": [
             "SeLe4n.Model.SlotRef",
             "SeLe4n.Model.SystemState",
@@ -568032,7 +568015,7 @@
           "kind": "theorem",
           "name": "lookupSlotCap_cnode",
           "full_name": "SeLe4n.Model.SystemState.lookupSlotCap_cnode",
-          "line": 6692,
+          "line": 6680,
           "called": [
             "SeLe4n.Model.Capability",
             "SeLe4n.Model.SlotRef",
@@ -568045,7 +568028,7 @@
           "kind": "def",
           "name": "objectTypeMetadataConsistent",
           "full_name": "SeLe4n.Model.SystemState.objectTypeMetadataConsistent",
-          "line": 6711,
+          "line": 6699,
           "called": [
             "SeLe4n.Model.KernelObject.objectType",
             "SeLe4n.Model.SystemState",
@@ -568056,7 +568039,7 @@
           "kind": "theorem",
           "name": "lookupSlotCap_eq_none_of_lookupCNode_eq_none",
           "full_name": "SeLe4n.Model.SystemState.lookupSlotCap_eq_none_of_lookupCNode_eq_none",
-          "line": 6714,
+          "line": 6702,
           "called": [
             "SeLe4n.Model.SlotRef",
             "SeLe4n.Model.SystemState",
@@ -568068,7 +568051,7 @@
           "kind": "theorem",
           "name": "ownsSlot_iff",
           "full_name": "SeLe4n.Model.SystemState.ownsSlot_iff",
-          "line": 6721,
+          "line": 6709,
           "called": [
             "SeLe4n.Model.CSpaceOwner",
             "SeLe4n.Model.SlotRef",
@@ -568082,7 +568065,7 @@
           "kind": "theorem",
           "name": "ownedSlots_eq_nil_of_not_holdsSlots",
           "full_name": "SeLe4n.Model.SystemState.ownedSlots_eq_nil_of_not_holdsSlots",
-          "line": 6729,
+          "line": 6717,
           "called": [
             "SeLe4n.Model.CSpaceOwner",
             "SeLe4n.Model.KernelObject.holdsSlots",
@@ -568095,7 +568078,7 @@
           "kind": "structure",
           "name": "ServiceRegistryView",
           "full_name": "SeLe4n.Model.ServiceRegistryView",
-          "line": 6745,
+          "line": 6733,
           "called": [
             "SeLe4n.Model.ServiceRegistration",
             "SeLe4n.ServiceId"
@@ -568105,14 +568088,14 @@
           "kind": "instance",
           "name": "",
           "full_name": null,
-          "line": 6749,
+          "line": 6737,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "ServiceRegistryView.getElem?_eq",
           "full_name": "SeLe4n.Model.ServiceRegistryView.getElem?_eq",
-          "line": 6754,
+          "line": 6742,
           "called": [
             "SeLe4n.Model.ServiceRegistryView",
             "SeLe4n.ServiceId"
@@ -568122,7 +568105,7 @@
           "kind": "theorem",
           "name": "ServiceRegistryView.ext",
           "full_name": "SeLe4n.Model.ServiceRegistryView.ext",
-          "line": 6758,
+          "line": 6746,
           "called": [
             "SeLe4n.Model.ServiceRegistryView",
             "SeLe4n.ServiceId"
@@ -568132,7 +568115,7 @@
           "kind": "def",
           "name": "SystemState.serviceRegistry",
           "full_name": "SeLe4n.Model.SystemState.serviceRegistry",
-          "line": 6769,
+          "line": 6757,
           "called": [
             "SeLe4n.Model.ServiceRegistryView",
             "SeLe4n.Model.SystemState",
@@ -568145,7 +568128,7 @@
           "kind": "theorem",
           "name": "SystemState.serviceRegistry_getElem?",
           "full_name": "SeLe4n.Model.SystemState.serviceRegistry_getElem?",
-          "line": 6778,
+          "line": 6766,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getEndpoint?",
@@ -568158,7 +568141,7 @@
           "kind": "theorem",
           "name": "SystemState.serviceRegistry_eq_of_objects",
           "full_name": "SeLe4n.Model.SystemState.serviceRegistry_eq_of_objects",
-          "line": 6796,
+          "line": 6784,
           "called": [
             "SeLe4n.Model.ServiceRegistryView.ext",
             "SeLe4n.Model.SystemState",
@@ -568170,7 +568153,7 @@
           "kind": "theorem",
           "name": "SystemState.serviceRegistry_getElem?_insert_ne",
           "full_name": "SeLe4n.Model.SystemState.serviceRegistry_getElem?_insert_ne",
-          "line": 6802,
+          "line": 6790,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_ne",
             "SeLe4n.Kernel.RobinHood.RHTable.insert",
@@ -568189,7 +568172,7 @@
           "kind": "theorem",
           "name": "SystemState.serviceRegistry_getElem?_insert_endpoint",
           "full_name": "SeLe4n.Model.SystemState.serviceRegistry_getElem?_insert_endpoint",
-          "line": 6814,
+          "line": 6802,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq",
             "SeLe4n.Kernel.RobinHood.RHTable.insert",
@@ -568209,7 +568192,7 @@
           "kind": "theorem",
           "name": "storeObject_preserves_objectTypeMetadataConsistent",
           "full_name": "SeLe4n.Model.storeObject_preserves_objectTypeMetadataConsistent",
-          "line": 6827,
+          "line": 6815,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq",
             "SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_ne",
@@ -568231,7 +568214,7 @@
           "kind": "theorem",
           "name": "storeObject_preserves_allTablesInvExtK",
           "full_name": "SeLe4n.Model.storeObject_preserves_allTablesInvExtK",
-          "line": 6874,
+          "line": 6862,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHSet",
             "SeLe4n.Kernel.RobinHood.RHSet.insert",
@@ -568256,7 +568239,7 @@
           "kind": "theorem",
           "name": "default_systemState_objectTypeMetadataConsistent",
           "full_name": "SeLe4n.Model.default_systemState_objectTypeMetadataConsistent",
-          "line": 6919,
+          "line": 6907,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.getElem?_empty",
             "SeLe4n.Model.LifecycleMetadata.objectTypes",
@@ -568270,7 +568253,7 @@
           "kind": "theorem",
           "name": "storeObject_metadata_sync_type_change",
           "full_name": "SeLe4n.Model.storeObject_metadata_sync_type_change",
-          "line": 6938,
+          "line": 6926,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.KernelObject",
@@ -568288,7 +568271,7 @@
           "kind": "theorem",
           "name": "storeObject_objectIndex_monotone",
           "full_name": "SeLe4n.Model.storeObject_objectIndex_monotone",
-          "line": 6957,
+          "line": 6945,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.SystemState",
@@ -568302,7 +568285,7 @@
           "kind": "def",
           "name": "objectIndexLive",
           "full_name": "SeLe4n.Model.objectIndexLive",
-          "line": 6981,
+          "line": 6969,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.objectIndex",
@@ -568313,7 +568296,7 @@
           "kind": "theorem",
           "name": "objectIndexLive_default",
           "full_name": "SeLe4n.Model.objectIndexLive_default",
-          "line": 6985,
+          "line": 6973,
           "called": [
             "SeLe4n.Model.objectIndexLive"
           ]
@@ -568322,7 +568305,7 @@
           "kind": "theorem",
           "name": "storeObject_preserves_objectIndexLive",
           "full_name": "SeLe4n.Model.storeObject_preserves_objectIndexLive",
-          "line": 6994,
+          "line": 6982,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq",
             "SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_ne",
@@ -568341,7 +568324,7 @@
           "kind": "structure",
           "name": "SystemState.bookkeepingAgreesUnbounded",
           "full_name": "SeLe4n.Model.SystemState.bookkeepingAgreesUnbounded",
-          "line": 7045,
+          "line": 7033,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHSet",
             "SeLe4n.Kernel.RobinHood.RHSet.contains",
@@ -568358,7 +568341,7 @@
           "kind": "theorem",
           "name": "SystemState.bookkeepingAgreesUnbounded.withIdPools",
           "full_name": "SeLe4n.Model.SystemState.bookkeepingAgreesUnbounded.withIdPools",
-          "line": 7055,
+          "line": 7043,
           "called": [
             "SeLe4n.Model.ObjIdPool",
             "SeLe4n.Model.SystemState",
@@ -568369,7 +568352,7 @@
           "kind": "structure",
           "name": "idPoolsPlaced",
           "full_name": "SeLe4n.Model.idPoolsPlaced",
-          "line": 7066,
+          "line": 7054,
           "called": [
             "SeLe4n.InterruptLineSet.capacity",
             "SeLe4n.Model.ObjIdPool",
@@ -568382,7 +568365,7 @@
           "kind": "theorem",
           "name": "idPoolsPlaced.of_extent",
           "full_name": "SeLe4n.Model.idPoolsPlaced.of_extent",
-          "line": 7074,
+          "line": 7062,
           "called": [
             "SeLe4n.Model.ObjIdPool",
             "SeLe4n.Model.ObjIdPool.extent",
@@ -568393,7 +568376,7 @@
           "kind": "def",
           "name": "SystemState.idPoolsFresh",
           "full_name": "SeLe4n.Model.SystemState.idPoolsFresh",
-          "line": 7097,
+          "line": 7085,
           "called": [
             "SeLe4n.Model.ObjIdPool",
             "SeLe4n.Model.SystemState"
@@ -568403,7 +568386,7 @@
           "kind": "theorem",
           "name": "SystemState.idPoolsFresh.of_absent",
           "full_name": "SeLe4n.Model.SystemState.idPoolsFresh.of_absent",
-          "line": 7103,
+          "line": 7091,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.idPoolsFresh",
@@ -568414,7 +568397,7 @@
           "kind": "def",
           "name": "SystemState.idPoolsCounted",
           "full_name": "SeLe4n.Model.SystemState.idPoolsCounted",
-          "line": 7113,
+          "line": 7101,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.objectIndex",
@@ -568426,7 +568409,7 @@
           "kind": "structure",
           "name": "SystemState.bookkeepingAgrees",
           "full_name": "SeLe4n.Model.SystemState.bookkeepingAgrees",
-          "line": 7129,
+          "line": 7117,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.bookkeepingAgreesUnbounded",
@@ -568439,7 +568422,7 @@
           "kind": "theorem",
           "name": "SystemState.bootEmpty_bookkeepingAgrees",
           "full_name": "SeLe4n.Model.SystemState.bootEmpty_bookkeepingAgrees",
-          "line": 7137,
+          "line": 7125,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHSet.contains_empty",
             "SeLe4n.Kernel.RobinHood.RHTable.getElem?_empty",
@@ -568464,7 +568447,7 @@
           "kind": "theorem",
           "name": "SystemState.bootEmpty_bookkeepingAgreesUnbounded",
           "full_name": "SeLe4n.Model.SystemState.bootEmpty_bookkeepingAgreesUnbounded",
-          "line": 7178,
+          "line": 7166,
           "called": [
             "SeLe4n.Model.SystemState.bookkeepingAgreesUnbounded",
             "SeLe4n.Model.SystemState.bootEmpty",
@@ -568475,7 +568458,7 @@
           "kind": "theorem",
           "name": "SystemState.bookkeepingAgreesUnbounded.objectIndex_length",
           "full_name": "SeLe4n.Model.SystemState.bookkeepingAgreesUnbounded.objectIndex_length",
-          "line": 7185,
+          "line": 7173,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable",
             "SeLe4n.Kernel.RobinHood.RHTable.invExtK",
@@ -568493,7 +568476,7 @@
           "kind": "theorem",
           "name": "SystemState.bookkeepingAgreesUnbounded.of_frame",
           "full_name": "SeLe4n.Model.SystemState.bookkeepingAgreesUnbounded.of_frame",
-          "line": 7201,
+          "line": 7189,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable",
             "SeLe4n.Model.LifecycleMetadata.objectTypes",
@@ -568509,7 +568492,7 @@
           "kind": "theorem",
           "name": "SystemState.bookkeepingAgrees.of_frame",
           "full_name": "SeLe4n.Model.SystemState.bookkeepingAgrees.of_frame",
-          "line": 7221,
+          "line": 7209,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable",
             "SeLe4n.Model.LifecycleMetadata.objectTypes",
@@ -568526,7 +568509,7 @@
           "kind": "def",
           "name": "SystemState.objectIds",
           "full_name": "SeLe4n.Model.SystemState.objectIds",
-          "line": 7242,
+          "line": 7230,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.toList",
             "SeLe4n.Model.SystemState",
@@ -568537,7 +568520,7 @@
           "kind": "theorem",
           "name": "SystemState.bookkeepingAgreesUnbounded.objectIds_perm",
           "full_name": "SeLe4n.Model.SystemState.bookkeepingAgreesUnbounded.objectIds_perm",
-          "line": 7245,
+          "line": 7233,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.SystemState",
@@ -568553,7 +568536,7 @@
           "kind": "theorem",
           "name": "SystemState.bookkeepingAgreesUnbounded.contains_iff",
           "full_name": "SeLe4n.Model.SystemState.bookkeepingAgreesUnbounded.contains_iff",
-          "line": 7255,
+          "line": 7243,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHSet.contains",
             "SeLe4n.Model.SystemState",
@@ -568566,7 +568549,7 @@
           "kind": "theorem",
           "name": "SystemState.bookkeepingAgreesUnbounded.objects_size_eq",
           "full_name": "SeLe4n.Model.SystemState.bookkeepingAgreesUnbounded.objects_size_eq",
-          "line": 7265,
+          "line": 7253,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -568582,7 +568565,7 @@
           "kind": "theorem",
           "name": "SystemState.bookkeepingAgrees.countBounded",
           "full_name": "SeLe4n.Model.SystemState.bookkeepingAgrees.countBounded",
-          "line": 7274,
+          "line": 7262,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.bookkeepingAgrees",
@@ -568594,7 +568577,7 @@
           "kind": "theorem",
           "name": "SystemState.bookkeepingAgrees.objects_size_le",
           "full_name": "SeLe4n.Model.SystemState.bookkeepingAgrees.objects_size_le",
-          "line": 7280,
+          "line": 7268,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -568608,7 +568591,7 @@
           "kind": "structure",
           "name": "SystemState.BookkeepingKept",
           "full_name": "SeLe4n.Model.SystemState.BookkeepingKept",
-          "line": 7290,
+          "line": 7278,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable",
             "SeLe4n.Model.KernelObject.objectType",
@@ -568623,7 +568606,7 @@
           "kind": "theorem",
           "name": "SystemState.BookkeepingKept.refl",
           "full_name": "SeLe4n.Model.SystemState.BookkeepingKept.refl",
-          "line": 7301,
+          "line": 7289,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.BookkeepingKept"
@@ -568633,7 +568616,7 @@
           "kind": "theorem",
           "name": "SystemState.BookkeepingKept.trans",
           "full_name": "SeLe4n.Model.SystemState.BookkeepingKept.trans",
-          "line": 7304,
+          "line": 7292,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.BookkeepingKept"
@@ -568643,7 +568626,7 @@
           "kind": "theorem",
           "name": "SystemState.BookkeepingKept.of_objects_eq",
           "full_name": "SeLe4n.Model.SystemState.BookkeepingKept.of_objects_eq",
-          "line": 7312,
+          "line": 7300,
           "called": [
             "SeLe4n.Model.LifecycleMetadata.objectTypes",
             "SeLe4n.Model.SystemState",
@@ -568656,7 +568639,7 @@
           "kind": "theorem",
           "name": "SystemState.BookkeepingKept.of_map",
           "full_name": "SeLe4n.Model.SystemState.BookkeepingKept.of_map",
-          "line": 7322,
+          "line": 7310,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable",
             "SeLe4n.Model.KernelObject",
@@ -568673,7 +568656,7 @@
           "kind": "theorem",
           "name": "SystemState.BookkeepingKept.of_kindPreserving",
           "full_name": "SeLe4n.Model.SystemState.BookkeepingKept.of_kindPreserving",
-          "line": 7334,
+          "line": 7322,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.BookkeepingKept",
@@ -568684,7 +568667,7 @@
           "kind": "theorem",
           "name": "SystemState.BookkeepingKept.absent",
           "full_name": "SeLe4n.Model.SystemState.BookkeepingKept.absent",
-          "line": 7342,
+          "line": 7330,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.BookkeepingKept",
@@ -568695,7 +568678,7 @@
           "kind": "theorem",
           "name": "SystemState.bookkeepingAgreesUnbounded.of_kept",
           "full_name": "SeLe4n.Model.SystemState.bookkeepingAgreesUnbounded.of_kept",
-          "line": 7353,
+          "line": 7341,
           "called": [
             "SeLe4n.Model.KernelObject.objectType",
             "SeLe4n.Model.SystemState",
@@ -568709,7 +568692,7 @@
           "kind": "theorem",
           "name": "SystemState.bookkeepingAgrees.of_kept",
           "full_name": "SeLe4n.Model.SystemState.bookkeepingAgrees.of_kept",
-          "line": 7373,
+          "line": 7361,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.BookkeepingKept",
@@ -568722,7 +568705,7 @@
           "kind": "theorem",
           "name": "SystemState.bookkeepingAgrees.of_objects_ghosts",
           "full_name": "SeLe4n.Model.SystemState.bookkeepingAgrees.of_objects_ghosts",
-          "line": 7382,
+          "line": 7370,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.bookkeepingAgrees",
@@ -568734,7 +568717,7 @@
           "kind": "theorem",
           "name": "storeObject_preserves_bookkeepingAgreesUnbounded",
           "full_name": "SeLe4n.Model.storeObject_preserves_bookkeepingAgreesUnbounded",
-          "line": 7388,
+          "line": 7376,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHSet.contains_insert_ne",
             "SeLe4n.Kernel.RobinHood.RHSet.contains_insert_self",
@@ -568761,7 +568744,7 @@
           "kind": "theorem",
           "name": "storeObject_absent_of_some",
           "full_name": "SeLe4n.Model.storeObject_absent_of_some",
-          "line": 7454,
+          "line": 7442,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.KernelObject",
@@ -568775,7 +568758,7 @@
           "kind": "theorem",
           "name": "storeObject_preserves_bookkeepingAgrees",
           "full_name": "SeLe4n.Model.storeObject_preserves_bookkeepingAgrees",
-          "line": 7465,
+          "line": 7453,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.KernelObject",
@@ -568794,7 +568777,7 @@
           "kind": "theorem",
           "name": "storeObject_preserves_bookkeepingAgrees_of_some",
           "full_name": "SeLe4n.Model.storeObject_preserves_bookkeepingAgrees_of_some",
-          "line": 7484,
+          "line": 7472,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.KernelObject",
@@ -568809,7 +568792,7 @@
           "kind": "theorem",
           "name": "SystemState.BookkeepingKept.storeObject_sameKind",
           "full_name": "SeLe4n.Model.SystemState.BookkeepingKept.storeObject_sameKind",
-          "line": 7493,
+          "line": 7481,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq",
             "SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_ne",
@@ -568833,7 +568816,7 @@
           "kind": "def",
           "name": "KernelObjectType.rewriteNeutral",
           "full_name": "SeLe4n.Model.KernelObjectType.rewriteNeutral",
-          "line": 7537,
+          "line": 7525,
           "called": [
             "SeLe4n.Model.KernelObjectType"
           ]
@@ -568842,7 +568825,7 @@
           "kind": "theorem",
           "name": "storeObject_isOk",
           "full_name": "SeLe4n.Model.storeObject_isOk",
-          "line": 7555,
+          "line": 7543,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.SystemState",
@@ -568854,7 +568837,7 @@
           "kind": "def",
           "name": "rewriteAdmissible",
           "full_name": "SeLe4n.Model.SystemState.rewriteAdmissible",
-          "line": 7571,
+          "line": 7559,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.KernelObject.objectType",
@@ -568866,7 +568849,7 @@
           "kind": "def",
           "name": "rewriteObject",
           "full_name": "SeLe4n.Model.SystemState.rewriteObject",
-          "line": 7591,
+          "line": 7579,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.insert",
             "SeLe4n.Model.KernelObject",
@@ -568879,7 +568862,7 @@
           "kind": "theorem",
           "name": "rewriteAdmissible_tcb",
           "full_name": "SeLe4n.Model.SystemState.rewriteAdmissible_tcb",
-          "line": 7597,
+          "line": 7585,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getTcb?",
@@ -568894,7 +568877,7 @@
           "kind": "theorem",
           "name": "rewriteAdmissible_schedContext",
           "full_name": "SeLe4n.Model.SystemState.rewriteAdmissible_schedContext",
-          "line": 7602,
+          "line": 7590,
           "called": [
             "SeLe4n.Kernel.SchedContext",
             "SeLe4n.Model.SystemState",
@@ -568909,7 +568892,7 @@
           "kind": "theorem",
           "name": "rewriteAdmissible_reply",
           "full_name": "SeLe4n.Model.SystemState.rewriteAdmissible_reply",
-          "line": 7608,
+          "line": 7596,
           "called": [
             "SeLe4n.Kernel.Reply",
             "SeLe4n.Model.SystemState",
@@ -568924,7 +568907,7 @@
           "kind": "theorem",
           "name": "rewriteAdmissible_endpoint",
           "full_name": "SeLe4n.Model.SystemState.rewriteAdmissible_endpoint",
-          "line": 7614,
+          "line": 7602,
           "called": [
             "SeLe4n.Model.Endpoint",
             "SeLe4n.Model.SystemState",
@@ -568938,7 +568921,7 @@
           "kind": "theorem",
           "name": "rewriteAdmissible_notification",
           "full_name": "SeLe4n.Model.SystemState.rewriteAdmissible_notification",
-          "line": 7619,
+          "line": 7607,
           "called": [
             "SeLe4n.Model.Notification",
             "SeLe4n.Model.SystemState",
@@ -568952,7 +568935,7 @@
           "kind": "theorem",
           "name": "rewriteAdmissible_untyped",
           "full_name": "SeLe4n.Model.SystemState.rewriteAdmissible_untyped",
-          "line": 7625,
+          "line": 7613,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getUntyped?",
@@ -568966,7 +568949,7 @@
           "kind": "theorem",
           "name": "rewriteAdmissible_pageTable",
           "full_name": "SeLe4n.Model.SystemState.rewriteAdmissible_pageTable",
-          "line": 7631,
+          "line": 7619,
           "called": [
             "SeLe4n.Model.PageTableObject",
             "SeLe4n.Model.SystemState",
@@ -568980,7 +568963,7 @@
           "kind": "theorem",
           "name": "rewriteObject_objects",
           "full_name": "SeLe4n.Model.SystemState.rewriteObject_objects",
-          "line": 7638,
+          "line": 7626,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.insert",
             "SeLe4n.Model.KernelObject",
@@ -568994,7 +568977,7 @@
           "kind": "theorem",
           "name": "le_rewriteObject_objects_capacity",
           "full_name": "SeLe4n.Model.SystemState.le_rewriteObject_objects_capacity",
-          "line": 7643,
+          "line": 7631,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable",
             "SeLe4n.Kernel.RobinHood.RHTable.le_capacity_insert",
@@ -569009,7 +568992,7 @@
           "kind": "theorem",
           "name": "rewriteObject_eq_objects_update",
           "full_name": "SeLe4n.Model.SystemState.rewriteObject_eq_objects_update",
-          "line": 7652,
+          "line": 7640,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.SystemState",
@@ -569022,7 +569005,7 @@
           "kind": "theorem",
           "name": "rewriteObject_scheduler",
           "full_name": "SeLe4n.Model.SystemState.rewriteObject_scheduler",
-          "line": 7656,
+          "line": 7644,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.SystemState",
@@ -569035,7 +569018,7 @@
           "kind": "theorem",
           "name": "rewriteObject_machine",
           "full_name": "SeLe4n.Model.SystemState.rewriteObject_machine",
-          "line": 7660,
+          "line": 7648,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.SystemState",
@@ -569048,7 +569031,7 @@
           "kind": "theorem",
           "name": "rewriteObject_lifecycle",
           "full_name": "SeLe4n.Model.SystemState.rewriteObject_lifecycle",
-          "line": 7664,
+          "line": 7652,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.SystemState",
@@ -569061,7 +569044,7 @@
           "kind": "theorem",
           "name": "rewriteObject_objectIndex",
           "full_name": "SeLe4n.Model.SystemState.rewriteObject_objectIndex",
-          "line": 7668,
+          "line": 7656,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.SystemState",
@@ -569075,7 +569058,7 @@
           "kind": "theorem",
           "name": "rewriteObject_objectIndexSet",
           "full_name": "SeLe4n.Model.SystemState.rewriteObject_objectIndexSet",
-          "line": 7672,
+          "line": 7660,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.SystemState",
@@ -569089,7 +569072,7 @@
           "kind": "theorem",
           "name": "rewriteObject_asidPools",
           "full_name": "SeLe4n.Model.SystemState.rewriteObject_asidPools",
-          "line": 7676,
+          "line": 7664,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.SystemState",
@@ -569102,7 +569085,7 @@
           "kind": "theorem",
           "name": "rewriteObject_preserves_objects_invExt",
           "full_name": "SeLe4n.Model.SystemState.rewriteObject_preserves_objects_invExt",
-          "line": 7682,
+          "line": 7670,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.insert_preserves_invExt",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -569117,7 +569100,7 @@
           "kind": "theorem",
           "name": "rewriteObject_objects_self",
           "full_name": "SeLe4n.Model.SystemState.rewriteObject_objects_self",
-          "line": 7687,
+          "line": 7675,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -569133,7 +569116,7 @@
           "kind": "theorem",
           "name": "rewriteObject_objects_ne",
           "full_name": "SeLe4n.Model.SystemState.rewriteObject_objects_ne",
-          "line": 7694,
+          "line": 7682,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_ne",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -569149,7 +569132,7 @@
           "kind": "theorem",
           "name": "rewriteObject_asidPoolAt?",
           "full_name": "SeLe4n.Model.SystemState.rewriteObject_asidPoolAt?",
-          "line": 7703,
+          "line": 7691,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.KernelObject",
@@ -569168,7 +569151,7 @@
           "kind": "theorem",
           "name": "rewriteObject_asidLookup",
           "full_name": "SeLe4n.Model.SystemState.rewriteObject_asidLookup",
-          "line": 7718,
+          "line": 7706,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.KernelObject",
@@ -569186,7 +569169,7 @@
           "kind": "theorem",
           "name": "poolsKeptFrom.rewriteObject",
           "full_name": "SeLe4n.Model.SystemState.poolsKeptFrom.rewriteObject",
-          "line": 7726,
+          "line": 7714,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.SystemState",
@@ -569202,7 +569185,7 @@
           "kind": "theorem",
           "name": "rewriteObject_kindPreservingWrite",
           "full_name": "SeLe4n.Model.SystemState.rewriteObject_kindPreservingWrite",
-          "line": 7745,
+          "line": 7733,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.KernelObject",
@@ -569223,7 +569206,7 @@
           "kind": "theorem",
           "name": "rewriteObject_tcb_kindPreservingWrite",
           "full_name": "SeLe4n.Model.SystemState.rewriteObject_tcb_kindPreservingWrite",
-          "line": 7772,
+          "line": 7760,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.KernelObject",
@@ -569246,7 +569229,7 @@
           "kind": "theorem",
           "name": "rewriteObject_preserves_objectCountBounded",
           "full_name": "SeLe4n.Model.SystemState.rewriteObject_preserves_objectCountBounded",
-          "line": 7793,
+          "line": 7781,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Kernel.RobinHood.RHTable.size_insert_le_of_get?",
@@ -569263,7 +569246,7 @@
           "kind": "theorem",
           "name": "rewriteObject_preserves_objectIndexSetSync",
           "full_name": "SeLe4n.Model.SystemState.rewriteObject_preserves_objectIndexSetSync",
-          "line": 7801,
+          "line": 7789,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.SystemState",
@@ -569277,7 +569260,7 @@
           "kind": "theorem",
           "name": "rewriteObject_preserves_objectIndexSetComplete",
           "full_name": "SeLe4n.Model.SystemState.rewriteObject_preserves_objectIndexSetComplete",
-          "line": 7807,
+          "line": 7795,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHSet.contains",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -569295,7 +569278,7 @@
           "kind": "theorem",
           "name": "rewriteObject_preserves_objectIndexLive",
           "full_name": "SeLe4n.Model.SystemState.rewriteObject_preserves_objectIndexLive",
-          "line": 7819,
+          "line": 7807,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.KernelObject",
@@ -569313,7 +569296,7 @@
           "kind": "theorem",
           "name": "rewriteObject_preserves_objectTypeMetadataConsistent",
           "full_name": "SeLe4n.Model.SystemState.rewriteObject_preserves_objectTypeMetadataConsistent",
-          "line": 7832,
+          "line": 7820,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.KernelObject",
@@ -569332,7 +569315,7 @@
           "kind": "theorem",
           "name": "rewriteObject_bookkeepingKept",
           "full_name": "SeLe4n.Model.SystemState.rewriteObject_bookkeepingKept",
-          "line": 7850,
+          "line": 7838,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.capacity_le_insert",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -569350,7 +569333,7 @@
           "kind": "theorem",
           "name": "rewriteObject_preserves_bookkeepingAgrees",
           "full_name": "SeLe4n.Model.SystemState.rewriteObject_preserves_bookkeepingAgrees",
-          "line": 7866,
+          "line": 7854,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.KernelObject",
@@ -569367,7 +569350,7 @@
           "kind": "def",
           "name": "getTcbWitnessed?",
           "full_name": "SeLe4n.Model.SystemState.getTcbWitnessed?",
-          "line": 7891,
+          "line": 7879,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getTcb?",
@@ -569381,7 +569364,7 @@
           "kind": "theorem",
           "name": "getTcbWitnessed?_eq_some",
           "full_name": "SeLe4n.Model.SystemState.getTcbWitnessed?_eq_some",
-          "line": 7897,
+          "line": 7885,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.SystemState",
@@ -569396,7 +569379,7 @@
           "kind": "theorem",
           "name": "getTcbWitnessed?_eq_none",
           "full_name": "SeLe4n.Model.SystemState.getTcbWitnessed?_eq_none",
-          "line": 7908,
+          "line": 7896,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getTcb?",
@@ -569409,7 +569392,7 @@
           "kind": "theorem",
           "name": "getTcbWitnessed?_val",
           "full_name": "SeLe4n.Model.SystemState.getTcbWitnessed?_val",
-          "line": 7917,
+          "line": 7905,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getTcb?",
@@ -569422,7 +569405,7 @@
           "kind": "def",
           "name": "getSchedContextWitnessed?",
           "full_name": "SeLe4n.Model.SystemState.getSchedContextWitnessed?",
-          "line": 7932,
+          "line": 7920,
           "called": [
             "SeLe4n.Kernel.SchedContext",
             "SeLe4n.Model.SystemState",
@@ -569436,7 +569419,7 @@
           "kind": "theorem",
           "name": "getSchedContextWitnessed?_eq_some",
           "full_name": "SeLe4n.Model.SystemState.getSchedContextWitnessed?_eq_some",
-          "line": 7938,
+          "line": 7926,
           "called": [
             "SeLe4n.Kernel.SchedContext",
             "SeLe4n.Model.KernelObject",
@@ -569451,7 +569434,7 @@
           "kind": "theorem",
           "name": "getSchedContextWitnessed?_eq_none",
           "full_name": "SeLe4n.Model.SystemState.getSchedContextWitnessed?_eq_none",
-          "line": 7950,
+          "line": 7938,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getSchedContext?",
@@ -569464,7 +569447,7 @@
           "kind": "theorem",
           "name": "getSchedContextWitnessed?_val",
           "full_name": "SeLe4n.Model.SystemState.getSchedContextWitnessed?_val",
-          "line": 7959,
+          "line": 7947,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getSchedContext?",
@@ -569477,7 +569460,7 @@
           "kind": "def",
           "name": "updateTcb",
           "full_name": "SeLe4n.Model.SystemState.updateTcb",
-          "line": 7982,
+          "line": 7970,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getTcbWitnessed?",
@@ -569492,7 +569475,7 @@
           "kind": "theorem",
           "name": "updateTcb_eq_of_some",
           "full_name": "SeLe4n.Model.SystemState.updateTcb_eq_of_some",
-          "line": 7988,
+          "line": 7976,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.insert",
             "SeLe4n.Model.SystemState",
@@ -569508,7 +569491,7 @@
           "kind": "theorem",
           "name": "rewriteObject_tcb_eq_updateTcb",
           "full_name": "SeLe4n.Model.SystemState.rewriteObject_tcb_eq_updateTcb",
-          "line": 7997,
+          "line": 7985,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getTcb?",
@@ -569525,7 +569508,7 @@
           "kind": "theorem",
           "name": "updateTcb_eq_self_of_none",
           "full_name": "SeLe4n.Model.SystemState.updateTcb_eq_self_of_none",
-          "line": 8003,
+          "line": 7991,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getTcb?",
@@ -569539,7 +569522,7 @@
           "kind": "def",
           "name": "modifyObject",
           "full_name": "SeLe4n.Model.SystemState.modifyObject",
-          "line": 8014,
+          "line": 8002,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.modify",
             "SeLe4n.Model.KernelObject",
@@ -569551,7 +569534,7 @@
           "kind": "def",
           "name": "modifyObjectInPlace",
           "full_name": "SeLe4n.Model.SystemState.modifyObjectInPlace",
-          "line": 8022,
+          "line": 8010,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.modifyInPlace",
             "SeLe4n.Model.KernelObject",
@@ -569563,7 +569546,7 @@
           "kind": "theorem",
           "name": "modifyObjectInPlace_of_id",
           "full_name": "SeLe4n.Model.SystemState.modifyObjectInPlace_of_id",
-          "line": 8026,
+          "line": 8014,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.modifyInPlace_of_id",
             "SeLe4n.Model.KernelObject",
@@ -569576,7 +569559,7 @@
           "kind": "def",
           "name": "mapTcbObject",
           "full_name": "SeLe4n.Model.SystemState.mapTcbObject",
-          "line": 8033,
+          "line": 8021,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.TCB"
@@ -569586,7 +569569,7 @@
           "kind": "def",
           "name": "updateTcbImpl",
           "full_name": "SeLe4n.Model.SystemState.updateTcbImpl",
-          "line": 8041,
+          "line": 8029,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.mapTcbObject",
@@ -569600,7 +569583,7 @@
           "kind": "theorem",
           "name": "updateTcb_eq_impl",
           "full_name": "SeLe4n.Model.SystemState.updateTcb_eq_impl",
-          "line": 8047,
+          "line": 8035,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.modify_of_get?",
             "SeLe4n.Model.SystemState.getTcb?",
@@ -569616,7 +569599,7 @@
           "kind": "def",
           "name": "mapCNodeObject",
           "full_name": "SeLe4n.Model.SystemState.mapCNodeObject",
-          "line": 8064,
+          "line": 8052,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.KernelObject"
@@ -569626,7 +569609,7 @@
           "kind": "def",
           "name": "storeCNodeWith",
           "full_name": "SeLe4n.Model.SystemState.storeCNodeWith",
-          "line": 8075,
+          "line": 8063,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.SystemState",
@@ -569641,7 +569624,7 @@
           "kind": "theorem",
           "name": "storeObject_cnode_eq_storeCNodeWith",
           "full_name": "SeLe4n.Model.SystemState.storeObject_cnode_eq_storeCNodeWith",
-          "line": 8086,
+          "line": 8074,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.modify_of_get?",
             "SeLe4n.Model.CNode",
@@ -569661,7 +569644,7 @@
           "kind": "theorem",
           "name": "storeCNodeWith_objects",
           "full_name": "SeLe4n.Model.SystemState.storeCNodeWith_objects",
-          "line": 8103,
+          "line": 8091,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.insert",
             "SeLe4n.Model.CNode",
@@ -569676,7 +569659,7 @@
           "kind": "theorem",
           "name": "storeCNodeWith_cases",
           "full_name": "SeLe4n.Model.SystemState.storeCNodeWith_cases",
-          "line": 8112,
+          "line": 8100,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.SystemState",
@@ -569690,7 +569673,7 @@
           "kind": "theorem",
           "name": "storeCNodeWith_scheduler",
           "full_name": "SeLe4n.Model.SystemState.storeCNodeWith_scheduler",
-          "line": 8123,
+          "line": 8111,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.SystemState",
@@ -569703,7 +569686,7 @@
           "kind": "theorem",
           "name": "storeCNodeWith_machine",
           "full_name": "SeLe4n.Model.SystemState.storeCNodeWith_machine",
-          "line": 8129,
+          "line": 8117,
           "called": [
             "SeLe4n.Model.CNode",
             "SeLe4n.Model.SystemState",
@@ -569716,7 +569699,7 @@
           "kind": "def",
           "name": "storeTcbWith",
           "full_name": "SeLe4n.Model.SystemState.storeTcbWith",
-          "line": 8138,
+          "line": 8126,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.mapTcbObject",
@@ -569731,7 +569714,7 @@
           "kind": "theorem",
           "name": "storeObject_tcb_eq_storeTcbWith",
           "full_name": "SeLe4n.Model.SystemState.storeObject_tcb_eq_storeTcbWith",
-          "line": 8149,
+          "line": 8137,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.modify_of_get?",
             "SeLe4n.Model.KernelObject",
@@ -569751,7 +569734,7 @@
           "kind": "def",
           "name": "mapReplyObject",
           "full_name": "SeLe4n.Model.SystemState.mapReplyObject",
-          "line": 8166,
+          "line": 8154,
           "called": [
             "SeLe4n.Kernel.Reply",
             "SeLe4n.Model.KernelObject"
@@ -569761,7 +569744,7 @@
           "kind": "def",
           "name": "storeReplyWith",
           "full_name": "SeLe4n.Model.SystemState.storeReplyWith",
-          "line": 8173,
+          "line": 8161,
           "called": [
             "SeLe4n.Kernel.Reply",
             "SeLe4n.Model.SystemState",
@@ -569776,7 +569759,7 @@
           "kind": "theorem",
           "name": "storeObject_reply_eq_storeReplyWith",
           "full_name": "SeLe4n.Model.SystemState.storeObject_reply_eq_storeReplyWith",
-          "line": 8184,
+          "line": 8172,
           "called": [
             "SeLe4n.Kernel.Reply",
             "SeLe4n.Kernel.RobinHood.RHTable.modify_of_get?",
@@ -569796,7 +569779,7 @@
           "kind": "def",
           "name": "recordReplyStasherImpl",
           "full_name": "SeLe4n.Model.SystemState.recordReplyStasherImpl",
-          "line": 8202,
+          "line": 8190,
           "called": [
             "SeLe4n.Kernel.Reply",
             "SeLe4n.Model.SystemState",
@@ -569809,7 +569792,7 @@
           "kind": "theorem",
           "name": "recordReplyStasher_eq_impl",
           "full_name": "SeLe4n.Model.SystemState.recordReplyStasher_eq_impl",
-          "line": 8210,
+          "line": 8198,
           "called": [
             "SeLe4n.Kernel.Reply",
             "SeLe4n.Model.SystemState",
@@ -569827,7 +569810,7 @@
           "kind": "def",
           "name": "mapVSpaceRootObject",
           "full_name": "SeLe4n.Model.SystemState.mapVSpaceRootObject",
-          "line": 8232,
+          "line": 8220,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.VSpaceRoot"
@@ -569837,7 +569820,7 @@
           "kind": "def",
           "name": "storeVSpaceRootWith",
           "full_name": "SeLe4n.Model.SystemState.storeVSpaceRootWith",
-          "line": 8243,
+          "line": 8231,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.mapVSpaceRootObject",
@@ -569850,7 +569833,7 @@
           "kind": "theorem",
           "name": "storeObject_vspaceRoot_eq_storeVSpaceRootWith",
           "full_name": "SeLe4n.Model.SystemState.storeObject_vspaceRoot_eq_storeVSpaceRootWith",
-          "line": 8249,
+          "line": 8237,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.modify_of_get?",
             "SeLe4n.Model.KernelObject",
@@ -569868,7 +569851,7 @@
           "kind": "theorem",
           "name": "storeVSpaceRootWith_objects",
           "full_name": "SeLe4n.Model.SystemState.storeVSpaceRootWith_objects",
-          "line": 8263,
+          "line": 8251,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.insert",
             "SeLe4n.Model.SystemState",
@@ -569883,7 +569866,7 @@
           "kind": "def",
           "name": "mapAsidPoolObject",
           "full_name": "SeLe4n.Model.SystemState.mapAsidPoolObject",
-          "line": 8272,
+          "line": 8260,
           "called": [
             "SeLe4n.Model.AsidPool",
             "SeLe4n.Model.KernelObject"
@@ -569893,7 +569876,7 @@
           "kind": "def",
           "name": "storeAsidPoolWith",
           "full_name": "SeLe4n.Model.SystemState.storeAsidPoolWith",
-          "line": 8281,
+          "line": 8269,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.mapValueAt",
             "SeLe4n.Model.AsidPool",
@@ -569906,7 +569889,7 @@
           "kind": "theorem",
           "name": "objects_storeAsidPoolWith",
           "full_name": "SeLe4n.Model.SystemState.objects_storeAsidPoolWith",
-          "line": 8285,
+          "line": 8273,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.get?_mapValueAt",
             "SeLe4n.Model.AsidPool",
@@ -569921,7 +569904,7 @@
           "kind": "theorem",
           "name": "storeAsidPoolWith_asidPoolAt?",
           "full_name": "SeLe4n.Model.SystemState.storeAsidPoolWith_asidPoolAt?",
-          "line": 8293,
+          "line": 8281,
           "called": [
             "SeLe4n.Model.AsidPool",
             "SeLe4n.Model.SystemState",
@@ -569935,7 +569918,7 @@
           "kind": "theorem",
           "name": "storeAsidPoolWith_objects_invExt",
           "full_name": "SeLe4n.Model.SystemState.storeAsidPoolWith_objects_invExt",
-          "line": 8306,
+          "line": 8294,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Kernel.RobinHood.RHTable.mapValueAt_invExt",
@@ -569949,7 +569932,7 @@
           "kind": "def",
           "name": "withAsidEntry",
           "full_name": "SeLe4n.Model.SystemState.withAsidEntry",
-          "line": 8318,
+          "line": 8306,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.ASID.invalid",
@@ -569963,7 +569946,7 @@
           "kind": "theorem",
           "name": "withAsidEntry_cases",
           "full_name": "SeLe4n.Model.SystemState.withAsidEntry_cases",
-          "line": 8332,
+          "line": 8320,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.ASID.invalid",
@@ -569978,7 +569961,7 @@
           "kind": "theorem",
           "name": "withAsidEntry_eq_objects",
           "full_name": "SeLe4n.Model.SystemState.withAsidEntry_eq_objects",
-          "line": 8357,
+          "line": 8345,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Model.SystemState",
@@ -569989,7 +569972,7 @@
           "kind": "theorem",
           "name": "withAsidEntry_asidPools",
           "full_name": "SeLe4n.Model.SystemState.withAsidEntry_asidPools",
-          "line": 8361,
+          "line": 8349,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Model.SystemState",
@@ -570001,7 +569984,7 @@
           "kind": "theorem",
           "name": "withAsidEntry_objects_capacity",
           "full_name": "SeLe4n.Model.SystemState.withAsidEntry_objects_capacity",
-          "line": 8365,
+          "line": 8353,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.RobinHood.RHTable",
@@ -570014,7 +569997,7 @@
           "kind": "theorem",
           "name": "withAsidEntry_objects_size",
           "full_name": "SeLe4n.Model.SystemState.withAsidEntry_objects_size",
-          "line": 8370,
+          "line": 8358,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.RobinHood.RHTable",
@@ -570027,7 +570010,7 @@
           "kind": "theorem",
           "name": "withAsidEntry_objects_invExt",
           "full_name": "SeLe4n.Model.SystemState.withAsidEntry_objects_invExt",
-          "line": 8376,
+          "line": 8364,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -570040,7 +570023,7 @@
           "kind": "theorem",
           "name": "withAsidEntry_objects",
           "full_name": "SeLe4n.Model.SystemState.withAsidEntry_objects",
-          "line": 8384,
+          "line": 8372,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Model.SystemState",
@@ -570053,7 +570036,7 @@
           "kind": "theorem",
           "name": "withAsidEntry_zero_objects",
           "full_name": "SeLe4n.Model.SystemState.withAsidEntry_zero_objects",
-          "line": 8400,
+          "line": 8388,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.ASID.invalid",
@@ -570069,7 +570052,7 @@
           "kind": "theorem",
           "name": "withAsidEntry_zero_poolsBindWithin",
           "full_name": "SeLe4n.Model.SystemState.withAsidEntry_zero_poolsBindWithin",
-          "line": 8421,
+          "line": 8409,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Model.AsidPool.bindsWithin.refl",
@@ -570083,7 +570066,7 @@
           "kind": "theorem",
           "name": "withAsidEntry_objects_of_kind",
           "full_name": "SeLe4n.Model.SystemState.withAsidEntry_objects_of_kind",
-          "line": 8430,
+          "line": 8418,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Model.KernelObject",
@@ -570097,7 +570080,7 @@
           "kind": "theorem",
           "name": "withAsidEntry_asidPoolView",
           "full_name": "SeLe4n.Model.SystemState.withAsidEntry_asidPoolView",
-          "line": 8440,
+          "line": 8428,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.ASID.invalid",
@@ -570114,7 +570097,7 @@
           "kind": "theorem",
           "name": "withAsidEntry_asidLookup_self",
           "full_name": "SeLe4n.Model.SystemState.withAsidEntry_asidLookup_self",
-          "line": 8498,
+          "line": 8486,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.ASID.invalid",
@@ -570131,7 +570114,7 @@
           "kind": "theorem",
           "name": "withAsidEntry_asidLookup_ne",
           "full_name": "SeLe4n.Model.SystemState.withAsidEntry_asidLookup_ne",
-          "line": 8508,
+          "line": 8496,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.ASID.eq_of_slot_entry",
@@ -570149,7 +570132,7 @@
           "kind": "def",
           "name": "mapFrameObject",
           "full_name": "SeLe4n.Model.SystemState.mapFrameObject",
-          "line": 8526,
+          "line": 8514,
           "called": [
             "SeLe4n.Model.FrameObject",
             "SeLe4n.Model.KernelObject"
@@ -570159,7 +570142,7 @@
           "kind": "def",
           "name": "storeFrameWith",
           "full_name": "SeLe4n.Model.SystemState.storeFrameWith",
-          "line": 8533,
+          "line": 8521,
           "called": [
             "SeLe4n.Model.FrameObject",
             "SeLe4n.Model.SystemState",
@@ -570174,7 +570157,7 @@
           "kind": "theorem",
           "name": "storeObject_frame_eq_storeFrameWith",
           "full_name": "SeLe4n.Model.SystemState.storeObject_frame_eq_storeFrameWith",
-          "line": 8544,
+          "line": 8532,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.modify_of_get?",
             "SeLe4n.Model.FrameObject",
@@ -570194,7 +570177,7 @@
           "kind": "theorem",
           "name": "storeFrameWith_objects",
           "full_name": "SeLe4n.Model.SystemState.storeFrameWith_objects",
-          "line": 8561,
+          "line": 8549,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.insert",
             "SeLe4n.Model.FrameObject",
@@ -570209,7 +570192,7 @@
           "kind": "def",
           "name": "mapPageTableObject",
           "full_name": "SeLe4n.Model.SystemState.mapPageTableObject",
-          "line": 8570,
+          "line": 8558,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.PageTableObject"
@@ -570219,7 +570202,7 @@
           "kind": "def",
           "name": "storePageTableWith",
           "full_name": "SeLe4n.Model.SystemState.storePageTableWith",
-          "line": 8582,
+          "line": 8570,
           "called": [
             "SeLe4n.Model.PageTableObject",
             "SeLe4n.Model.SystemState",
@@ -570232,7 +570215,7 @@
           "kind": "theorem",
           "name": "storeObject_pageTable_eq_storePageTableWith",
           "full_name": "SeLe4n.Model.SystemState.storeObject_pageTable_eq_storePageTableWith",
-          "line": 8588,
+          "line": 8576,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.modify_of_get?",
             "SeLe4n.Model.KernelObject",
@@ -570253,7 +570236,7 @@
           "kind": "theorem",
           "name": "storePageTableWith_objects",
           "full_name": "SeLe4n.Model.SystemState.storePageTableWith_objects",
-          "line": 8604,
+          "line": 8592,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.insert",
             "SeLe4n.Model.PageTableObject",
@@ -570268,7 +570251,7 @@
           "kind": "def",
           "name": "mapUntypedObject",
           "full_name": "SeLe4n.Model.SystemState.mapUntypedObject",
-          "line": 8613,
+          "line": 8601,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.UntypedObject"
@@ -570278,7 +570261,7 @@
           "kind": "def",
           "name": "storeUntypedWith",
           "full_name": "SeLe4n.Model.SystemState.storeUntypedWith",
-          "line": 8622,
+          "line": 8610,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.mapUntypedObject",
@@ -570293,7 +570276,7 @@
           "kind": "theorem",
           "name": "storeObject_untyped_eq_storeUntypedWith",
           "full_name": "SeLe4n.Model.SystemState.storeObject_untyped_eq_storeUntypedWith",
-          "line": 8633,
+          "line": 8621,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.modify_of_get?",
             "SeLe4n.Model.KernelObject",
@@ -570313,7 +570296,7 @@
           "kind": "def",
           "name": "modifyCdt",
           "full_name": "SeLe4n.Model.SystemState.modifyCdt",
-          "line": 8653,
+          "line": 8641,
           "called": [
             "SeLe4n.Model.CapDerivationTree",
             "SeLe4n.Model.SystemState"
@@ -570323,7 +570306,7 @@
           "kind": "theorem",
           "name": "modifyCdt_eq",
           "full_name": "SeLe4n.Model.SystemState.modifyCdt_eq",
-          "line": 8657,
+          "line": 8645,
           "called": [
             "SeLe4n.Model.CapDerivationTree",
             "SeLe4n.Model.SystemState",
@@ -570334,7 +570317,7 @@
           "kind": "theorem",
           "name": "updateTcb_eq_objects_update",
           "full_name": "SeLe4n.Model.SystemState.updateTcb_eq_objects_update",
-          "line": 8662,
+          "line": 8650,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.updateTcb",
@@ -570346,7 +570329,7 @@
           "kind": "theorem",
           "name": "updateTcb_scheduler",
           "full_name": "SeLe4n.Model.SystemState.updateTcb_scheduler",
-          "line": 8666,
+          "line": 8654,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.updateTcb",
@@ -570358,7 +570341,7 @@
           "kind": "theorem",
           "name": "updateTcb_machine",
           "full_name": "SeLe4n.Model.SystemState.updateTcb_machine",
-          "line": 8670,
+          "line": 8658,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.updateTcb",
@@ -570370,7 +570353,7 @@
           "kind": "theorem",
           "name": "updateTcb_lifecycle",
           "full_name": "SeLe4n.Model.SystemState.updateTcb_lifecycle",
-          "line": 8674,
+          "line": 8662,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.updateTcb",
@@ -570382,7 +570365,7 @@
           "kind": "theorem",
           "name": "updateTcb_objectIndex",
           "full_name": "SeLe4n.Model.SystemState.updateTcb_objectIndex",
-          "line": 8678,
+          "line": 8666,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.objectIndex",
@@ -570395,7 +570378,7 @@
           "kind": "theorem",
           "name": "updateTcb_objectIndexSet",
           "full_name": "SeLe4n.Model.SystemState.updateTcb_objectIndexSet",
-          "line": 8682,
+          "line": 8670,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.objectIndexSet",
@@ -570408,7 +570391,7 @@
           "kind": "theorem",
           "name": "updateTcb_asidPools",
           "full_name": "SeLe4n.Model.SystemState.updateTcb_asidPools",
-          "line": 8686,
+          "line": 8674,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.updateTcb",
@@ -570420,7 +570403,7 @@
           "kind": "theorem",
           "name": "updateTcb_cdt",
           "full_name": "SeLe4n.Model.SystemState.updateTcb_cdt",
-          "line": 8693,
+          "line": 8681,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.updateTcb",
@@ -570432,7 +570415,7 @@
           "kind": "theorem",
           "name": "updateTcb_kindPreservingWrite",
           "full_name": "SeLe4n.Model.SystemState.updateTcb_kindPreservingWrite",
-          "line": 8707,
+          "line": 8695,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.KernelObject.bindingCodes",
@@ -570452,7 +570435,7 @@
           "kind": "theorem",
           "name": "updateTcb_preserves_objects_invExt",
           "full_name": "SeLe4n.Model.SystemState.updateTcb_preserves_objects_invExt",
-          "line": 8729,
+          "line": 8717,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.SystemState",
@@ -570466,7 +570449,7 @@
           "kind": "theorem",
           "name": "updateTcb_getTcb?_self",
           "full_name": "SeLe4n.Model.SystemState.updateTcb_getTcb?_self",
-          "line": 8737,
+          "line": 8725,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -570485,7 +570468,7 @@
           "kind": "theorem",
           "name": "updateTcb_objects_ne",
           "full_name": "SeLe4n.Model.SystemState.updateTcb_objects_ne",
-          "line": 8748,
+          "line": 8736,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.SystemState",
@@ -570501,7 +570484,7 @@
           "kind": "theorem",
           "name": "updateTcb_asidPoolAt?",
           "full_name": "SeLe4n.Model.SystemState.updateTcb_asidPoolAt?",
-          "line": 8757,
+          "line": 8745,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -570524,7 +570507,7 @@
           "kind": "theorem",
           "name": "updateTcb_objects_size",
           "full_name": "SeLe4n.Model.SystemState.updateTcb_objects_size",
-          "line": 8775,
+          "line": 8763,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable",
             "SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq",
@@ -570548,7 +570531,7 @@
           "kind": "theorem",
           "name": "objects_size_insert_of_present",
           "full_name": "SeLe4n.Model.SystemState.objects_size_insert_of_present",
-          "line": 8793,
+          "line": 8781,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable",
             "SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq",
@@ -570566,7 +570549,7 @@
           "kind": "theorem",
           "name": "updateTcb_preserves_objectIndexSetComplete",
           "full_name": "SeLe4n.Model.SystemState.updateTcb_preserves_objectIndexSetComplete",
-          "line": 8806,
+          "line": 8794,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.SystemState",
@@ -570581,7 +570564,7 @@
           "kind": "theorem",
           "name": "updateTcb_preserves_objectIndexLive",
           "full_name": "SeLe4n.Model.SystemState.updateTcb_preserves_objectIndexLive",
-          "line": 8813,
+          "line": 8801,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.SystemState",
@@ -570596,7 +570579,7 @@
           "kind": "theorem",
           "name": "updateTcb_preserves_objectTypeMetadataConsistent",
           "full_name": "SeLe4n.Model.SystemState.updateTcb_preserves_objectTypeMetadataConsistent",
-          "line": 8820,
+          "line": 8808,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.SystemState",
@@ -570611,7 +570594,7 @@
           "kind": "theorem",
           "name": "BookkeepingKept.updateTcb",
           "full_name": "SeLe4n.Model.SystemState.BookkeepingKept.updateTcb",
-          "line": 8829,
+          "line": 8817,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.SystemState",
@@ -570627,7 +570610,7 @@
           "kind": "def",
           "name": "updateSchedContext",
           "full_name": "SeLe4n.Model.SystemState.updateSchedContext",
-          "line": 8837,
+          "line": 8825,
           "called": [
             "SeLe4n.Kernel.SchedContext",
             "SeLe4n.Model.SystemState",
@@ -570642,7 +570625,7 @@
           "kind": "theorem",
           "name": "updateSchedContext_eq_of_some",
           "full_name": "SeLe4n.Model.SystemState.updateSchedContext_eq_of_some",
-          "line": 8844,
+          "line": 8832,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.insert",
             "SeLe4n.Kernel.SchedContext",
@@ -570658,7 +570641,7 @@
           "kind": "theorem",
           "name": "updateSchedContext_eq_self_of_none",
           "full_name": "SeLe4n.Model.SystemState.updateSchedContext_eq_self_of_none",
-          "line": 8853,
+          "line": 8841,
           "called": [
             "SeLe4n.Kernel.SchedContext",
             "SeLe4n.Model.SystemState",
@@ -570672,7 +570655,7 @@
           "kind": "def",
           "name": "mapSchedContextObject",
           "full_name": "SeLe4n.Model.SystemState.mapSchedContextObject",
-          "line": 8862,
+          "line": 8850,
           "called": [
             "SeLe4n.Kernel.SchedContext",
             "SeLe4n.Model.KernelObject"
@@ -570682,7 +570665,7 @@
           "kind": "def",
           "name": "updateSchedContextImpl",
           "full_name": "SeLe4n.Model.SystemState.updateSchedContextImpl",
-          "line": 8869,
+          "line": 8857,
           "called": [
             "SeLe4n.Kernel.SchedContext",
             "SeLe4n.Model.SystemState",
@@ -570697,7 +570680,7 @@
           "kind": "theorem",
           "name": "updateSchedContext_eq_impl",
           "full_name": "SeLe4n.Model.SystemState.updateSchedContext_eq_impl",
-          "line": 8875,
+          "line": 8863,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.modify_of_get?",
             "SeLe4n.Model.SystemState.getSchedContext?_eq_some_iff",
@@ -570712,7 +570695,7 @@
           "kind": "theorem",
           "name": "updateSchedContext_eq_objects_update",
           "full_name": "SeLe4n.Model.SystemState.updateSchedContext_eq_objects_update",
-          "line": 8888,
+          "line": 8876,
           "called": [
             "SeLe4n.Kernel.SchedContext",
             "SeLe4n.Model.SystemState",
@@ -570724,7 +570707,7 @@
           "kind": "theorem",
           "name": "updateSchedContext_scheduler",
           "full_name": "SeLe4n.Model.SystemState.updateSchedContext_scheduler",
-          "line": 8894,
+          "line": 8882,
           "called": [
             "SeLe4n.Kernel.SchedContext",
             "SeLe4n.Model.SystemState",
@@ -570736,7 +570719,7 @@
           "kind": "theorem",
           "name": "updateSchedContext_machine",
           "full_name": "SeLe4n.Model.SystemState.updateSchedContext_machine",
-          "line": 8899,
+          "line": 8887,
           "called": [
             "SeLe4n.Kernel.SchedContext",
             "SeLe4n.Model.SystemState",
@@ -570748,7 +570731,7 @@
           "kind": "theorem",
           "name": "updateSchedContext_lifecycle",
           "full_name": "SeLe4n.Model.SystemState.updateSchedContext_lifecycle",
-          "line": 8904,
+          "line": 8892,
           "called": [
             "SeLe4n.Kernel.SchedContext",
             "SeLe4n.Model.SystemState",
@@ -570760,7 +570743,7 @@
           "kind": "theorem",
           "name": "updateSchedContext_objectIndex",
           "full_name": "SeLe4n.Model.SystemState.updateSchedContext_objectIndex",
-          "line": 8909,
+          "line": 8897,
           "called": [
             "SeLe4n.Kernel.SchedContext",
             "SeLe4n.Model.SystemState",
@@ -570773,7 +570756,7 @@
           "kind": "theorem",
           "name": "updateSchedContext_objectIndexSet",
           "full_name": "SeLe4n.Model.SystemState.updateSchedContext_objectIndexSet",
-          "line": 8914,
+          "line": 8902,
           "called": [
             "SeLe4n.Kernel.SchedContext",
             "SeLe4n.Model.SystemState",
@@ -570786,7 +570769,7 @@
           "kind": "theorem",
           "name": "updateSchedContext_asidPools",
           "full_name": "SeLe4n.Model.SystemState.updateSchedContext_asidPools",
-          "line": 8919,
+          "line": 8907,
           "called": [
             "SeLe4n.Kernel.SchedContext",
             "SeLe4n.Model.SystemState",
@@ -570798,7 +570781,7 @@
           "kind": "theorem",
           "name": "updateSchedContext_poolsKeptFrom",
           "full_name": "SeLe4n.Model.SystemState.updateSchedContext_poolsKeptFrom",
-          "line": 8925,
+          "line": 8913,
           "called": [
             "SeLe4n.Kernel.SchedContext",
             "SeLe4n.Model.SystemState",
@@ -570812,7 +570795,7 @@
           "kind": "theorem",
           "name": "updateSchedContext_preserves_objects_invExt",
           "full_name": "SeLe4n.Model.SystemState.updateSchedContext_preserves_objects_invExt",
-          "line": 8932,
+          "line": 8920,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Kernel.SchedContext",
@@ -570826,7 +570809,7 @@
           "kind": "theorem",
           "name": "updateSchedContext_objects_ne",
           "full_name": "SeLe4n.Model.SystemState.updateSchedContext_objects_ne",
-          "line": 8940,
+          "line": 8928,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Kernel.SchedContext",
@@ -570842,7 +570825,7 @@
           "kind": "theorem",
           "name": "updateSchedContext_preserves_objectIndexSetComplete",
           "full_name": "SeLe4n.Model.SystemState.updateSchedContext_preserves_objectIndexSetComplete",
-          "line": 8948,
+          "line": 8936,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Kernel.SchedContext",
@@ -570857,7 +570840,7 @@
           "kind": "theorem",
           "name": "updateSchedContext_preserves_objectTypeMetadataConsistent",
           "full_name": "SeLe4n.Model.SystemState.updateSchedContext_preserves_objectTypeMetadataConsistent",
-          "line": 8957,
+          "line": 8945,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Kernel.SchedContext",
@@ -570872,7 +570855,7 @@
           "kind": "theorem",
           "name": "BookkeepingKept.updateSchedContext",
           "full_name": "SeLe4n.Model.SystemState.BookkeepingKept.updateSchedContext",
-          "line": 8967,
+          "line": 8955,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Kernel.SchedContext",
@@ -570888,7 +570871,7 @@
           "kind": "def",
           "name": "getEndpointWitnessed?",
           "full_name": "SeLe4n.Model.SystemState.getEndpointWitnessed?",
-          "line": 8984,
+          "line": 8972,
           "called": [
             "SeLe4n.Model.Endpoint",
             "SeLe4n.Model.SystemState",
@@ -570901,7 +570884,7 @@
           "kind": "theorem",
           "name": "getEndpointWitnessed?_eq_some",
           "full_name": "SeLe4n.Model.SystemState.getEndpointWitnessed?_eq_some",
-          "line": 8990,
+          "line": 8978,
           "called": [
             "SeLe4n.Model.Endpoint",
             "SeLe4n.Model.KernelObject",
@@ -570916,7 +570899,7 @@
           "kind": "theorem",
           "name": "getEndpointWitnessed?_eq_none",
           "full_name": "SeLe4n.Model.SystemState.getEndpointWitnessed?_eq_none",
-          "line": 9001,
+          "line": 8989,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getEndpoint?",
@@ -570929,7 +570912,7 @@
           "kind": "def",
           "name": "getNotificationWitnessed?",
           "full_name": "SeLe4n.Model.SystemState.getNotificationWitnessed?",
-          "line": 9010,
+          "line": 8998,
           "called": [
             "SeLe4n.Model.Notification",
             "SeLe4n.Model.SystemState",
@@ -570942,7 +570925,7 @@
           "kind": "theorem",
           "name": "getNotificationWitnessed?_eq_some",
           "full_name": "SeLe4n.Model.SystemState.getNotificationWitnessed?_eq_some",
-          "line": 9016,
+          "line": 9004,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.Notification",
@@ -570957,7 +570940,7 @@
           "kind": "theorem",
           "name": "getNotificationWitnessed?_eq_none",
           "full_name": "SeLe4n.Model.SystemState.getNotificationWitnessed?_eq_none",
-          "line": 9028,
+          "line": 9016,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getNotification?",
@@ -570970,7 +570953,7 @@
           "kind": "theorem",
           "name": "getTcb?_getSchedContext?_keys_distinct",
           "full_name": "SeLe4n.Model.SystemState.getTcb?_getSchedContext?_keys_distinct",
-          "line": 9045,
+          "line": 9033,
           "called": [
             "SeLe4n.Kernel.SchedContext",
             "SeLe4n.Model.KernelObject",
@@ -570988,7 +570971,7 @@
           "kind": "theorem",
           "name": "rewriteObject_schedContext_getTcb?",
           "full_name": "SeLe4n.Model.SystemState.rewriteObject_schedContext_getTcb?",
-          "line": 9058,
+          "line": 9046,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Kernel.SchedContext",
@@ -571009,7 +570992,7 @@
           "kind": "theorem",
           "name": "rewriteObject_tcb_getSchedContext?",
           "full_name": "SeLe4n.Model.SystemState.rewriteObject_tcb_getSchedContext?",
-          "line": 9072,
+          "line": 9060,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.KernelObject",
@@ -571030,7 +571013,7 @@
           "kind": "theorem",
           "name": "rewriteObject_getTcb?_ne",
           "full_name": "SeLe4n.Model.SystemState.rewriteObject_getTcb?_ne",
-          "line": 9086,
+          "line": 9074,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.KernelObject",
@@ -571048,7 +571031,7 @@
           "kind": "theorem",
           "name": "rewriteObject_getSchedContext?_ne",
           "full_name": "SeLe4n.Model.SystemState.rewriteObject_getSchedContext?_ne",
-          "line": 9093,
+          "line": 9081,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.KernelObject",
@@ -571066,7 +571049,7 @@
           "kind": "theorem",
           "name": "rewriteObject_tcb_getTcb?_self",
           "full_name": "SeLe4n.Model.SystemState.rewriteObject_tcb_getTcb?_self",
-          "line": 9101,
+          "line": 9089,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.SystemState",
@@ -571083,7 +571066,7 @@
           "kind": "theorem",
           "name": "rewriteObject_schedContext_getSchedContext?_self",
           "full_name": "SeLe4n.Model.SystemState.rewriteObject_schedContext_getSchedContext?_self",
-          "line": 9107,
+          "line": 9095,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Kernel.SchedContext",
@@ -571100,7 +571083,7 @@
           "kind": "theorem",
           "name": "updateTcb_getSchedContext?",
           "full_name": "SeLe4n.Model.SystemState.updateTcb_getSchedContext?",
-          "line": 9116,
+          "line": 9104,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.SystemState",
@@ -571116,7 +571099,7 @@
           "kind": "theorem",
           "name": "updateTcb_getTcb?_ne",
           "full_name": "SeLe4n.Model.SystemState.updateTcb_getTcb?_ne",
-          "line": 9123,
+          "line": 9111,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.SystemState",
@@ -571132,7 +571115,7 @@
           "kind": "theorem",
           "name": "updateSchedContext_getTcb?",
           "full_name": "SeLe4n.Model.SystemState.updateSchedContext_getTcb?",
-          "line": 9135,
+          "line": 9123,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Kernel.SchedContext",
@@ -571148,7 +571131,7 @@
           "kind": "theorem",
           "name": "updateSchedContext_getSchedContext?_ne",
           "full_name": "SeLe4n.Model.SystemState.updateSchedContext_getSchedContext?_ne",
-          "line": 9143,
+          "line": 9131,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Kernel.SchedContext",
@@ -571164,7 +571147,7 @@
           "kind": "theorem",
           "name": "updateSchedContext_getSchedContext?_self",
           "full_name": "SeLe4n.Model.SystemState.updateSchedContext_getSchedContext?_self",
-          "line": 9154,
+          "line": 9142,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -571183,7 +571166,7 @@
           "kind": "theorem",
           "name": "updateTcb_after_rewriteObject_schedContext",
           "full_name": "SeLe4n.Model.SystemState.updateTcb_after_rewriteObject_schedContext",
-          "line": 9180,
+          "line": 9168,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.insert",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -571205,7 +571188,7 @@
           "kind": "theorem",
           "name": "updateTcb_after_rewriteObject_schedContext_objects",
           "full_name": "SeLe4n.Model.SystemState.updateTcb_after_rewriteObject_schedContext_objects",
-          "line": 9192,
+          "line": 9180,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.insert",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -571226,7 +571209,7 @@
           "kind": "theorem",
           "name": "updateSchedContext_after_rewriteObject_tcb",
           "full_name": "SeLe4n.Model.SystemState.updateSchedContext_after_rewriteObject_tcb",
-          "line": 9203,
+          "line": 9191,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.insert",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -571248,7 +571231,7 @@
           "kind": "theorem",
           "name": "updateSchedContext_after_rewriteObject_tcb_objects",
           "full_name": "SeLe4n.Model.SystemState.updateSchedContext_after_rewriteObject_tcb_objects",
-          "line": 9216,
+          "line": 9204,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.insert",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -571269,7 +571252,7 @@
           "kind": "theorem",
           "name": "updateSchedContext_after_rewriteObject_ne",
           "full_name": "SeLe4n.Model.SystemState.updateSchedContext_after_rewriteObject_ne",
-          "line": 9231,
+          "line": 9219,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.insert",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -571291,7 +571274,7 @@
           "kind": "theorem",
           "name": "updateTcb_after_rewriteObject_ne",
           "full_name": "SeLe4n.Model.SystemState.updateTcb_after_rewriteObject_ne",
-          "line": 9245,
+          "line": 9233,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.insert",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -571313,7 +571296,7 @@
           "kind": "def",
           "name": "withObjectStored",
           "full_name": "SeLe4n.Model.SystemState.withObjectStored",
-          "line": 9269,
+          "line": 9257,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.SystemState",
@@ -571326,7 +571309,7 @@
           "kind": "theorem",
           "name": "storeObject_eq_withObjectStored",
           "full_name": "SeLe4n.Model.SystemState.storeObject_eq_withObjectStored",
-          "line": 9280,
+          "line": 9268,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.SystemState",
@@ -571340,7 +571323,7 @@
           "kind": "theorem",
           "name": "withObjectStored_objects_self",
           "full_name": "SeLe4n.Model.SystemState.withObjectStored_objects_self",
-          "line": 9292,
+          "line": 9280,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.KernelObject",
@@ -571355,7 +571338,7 @@
           "kind": "theorem",
           "name": "withObjectStored_preserves_objects_invExt",
           "full_name": "SeLe4n.Model.SystemState.withObjectStored_preserves_objects_invExt",
-          "line": 9297,
+          "line": 9285,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.KernelObject",
@@ -571370,7 +571353,7 @@
           "kind": "theorem",
           "name": "withObjectStored_objects",
           "full_name": "SeLe4n.Model.SystemState.withObjectStored_objects",
-          "line": 9307,
+          "line": 9295,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.insert",
             "SeLe4n.Model.KernelObject",
@@ -571385,7 +571368,7 @@
           "kind": "theorem",
           "name": "withObjectStored_scheduler",
           "full_name": "SeLe4n.Model.SystemState.withObjectStored_scheduler",
-          "line": 9316,
+          "line": 9304,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.SystemState",
@@ -571399,7 +571382,7 @@
           "kind": "theorem",
           "name": "withObjectStored_preserves_objectIndexSet_invExt",
           "full_name": "SeLe4n.Model.SystemState.withObjectStored_preserves_objectIndexSet_invExt",
-          "line": 9321,
+          "line": 9309,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHSet",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -571416,7 +571399,7 @@
           "kind": "theorem",
           "name": "withObjectStored_preserves_objectIndexSetComplete",
           "full_name": "SeLe4n.Model.SystemState.withObjectStored_preserves_objectIndexSetComplete",
-          "line": 9327,
+          "line": 9315,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHSet",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -571434,7 +571417,7 @@
           "kind": "theorem",
           "name": "withObjectStored_preserves_objectIndexLive",
           "full_name": "SeLe4n.Model.SystemState.withObjectStored_preserves_objectIndexLive",
-          "line": 9334,
+          "line": 9322,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.KernelObject",
@@ -571450,7 +571433,7 @@
           "kind": "theorem",
           "name": "withObjectStored_preserves_objectTypeMetadataConsistent",
           "full_name": "SeLe4n.Model.SystemState.withObjectStored_preserves_objectTypeMetadataConsistent",
-          "line": 9340,
+          "line": 9328,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.KernelObject",
@@ -571467,7 +571450,7 @@
           "kind": "theorem",
           "name": "withObjectStored_preserves_bookkeepingAgreesUnbounded",
           "full_name": "SeLe4n.Model.SystemState.withObjectStored_preserves_bookkeepingAgreesUnbounded",
-          "line": 9348,
+          "line": 9336,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.SystemState",
@@ -571483,7 +571466,7 @@
           "kind": "theorem",
           "name": "withObjectStored_preserves_allTablesInvExtK",
           "full_name": "SeLe4n.Model.SystemState.withObjectStored_preserves_allTablesInvExtK",
-          "line": 9355,
+          "line": 9343,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.SystemState",
@@ -571498,7 +571481,7 @@
           "kind": "theorem",
           "name": "withObjectStored_objectIndex_length_le",
           "full_name": "SeLe4n.Model.SystemState.withObjectStored_objectIndex_length_le",
-          "line": 9360,
+          "line": 9348,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.SystemState",
@@ -571513,7 +571496,7 @@
           "kind": "theorem",
           "name": "le_modifyObject_objects_capacity",
           "full_name": "SeLe4n.Model.SystemState.le_modifyObject_objects_capacity",
-          "line": 9372,
+          "line": 9360,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable",
             "SeLe4n.Kernel.RobinHood.RHTable.le_capacity_modify",
@@ -571527,7 +571510,7 @@
           "kind": "theorem",
           "name": "modifyObject_asidPools",
           "full_name": "SeLe4n.Model.SystemState.modifyObject_asidPools",
-          "line": 9377,
+          "line": 9365,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.SystemState",
@@ -571539,7 +571522,7 @@
           "kind": "theorem",
           "name": "modifyObjectInPlace_objects_capacity",
           "full_name": "SeLe4n.Model.SystemState.modifyObjectInPlace_objects_capacity",
-          "line": 9380,
+          "line": 9368,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable",
             "SeLe4n.Kernel.RobinHood.RHTable.modifyInPlace_capacity",
@@ -571553,7 +571536,7 @@
           "kind": "theorem",
           "name": "modifyObjectInPlace_asidPools",
           "full_name": "SeLe4n.Model.SystemState.modifyObjectInPlace_asidPools",
-          "line": 9385,
+          "line": 9373,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.SystemState",
@@ -571565,7 +571548,7 @@
           "kind": "theorem",
           "name": "le_updateTcb_objects_capacity",
           "full_name": "SeLe4n.Model.SystemState.le_updateTcb_objects_capacity",
-          "line": 9389,
+          "line": 9377,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable",
             "SeLe4n.Kernel.RobinHood.RHTable.le_capacity_insert",
@@ -571579,7 +571562,7 @@
           "kind": "theorem",
           "name": "le_updateSchedContext_objects_capacity",
           "full_name": "SeLe4n.Model.SystemState.le_updateSchedContext_objects_capacity",
-          "line": 9397,
+          "line": 9385,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable",
             "SeLe4n.Kernel.RobinHood.RHTable.le_capacity_insert",
@@ -571593,7 +571576,7 @@
           "kind": "theorem",
           "name": "le_storeCNodeWith_objects_capacity",
           "full_name": "SeLe4n.Model.SystemState.le_storeCNodeWith_objects_capacity",
-          "line": 9406,
+          "line": 9394,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable",
             "SeLe4n.Kernel.RobinHood.RHTable.le_capacity_modify",
@@ -571608,7 +571591,7 @@
           "kind": "theorem",
           "name": "le_storeVSpaceRootWith_objects_capacity",
           "full_name": "SeLe4n.Model.SystemState.le_storeVSpaceRootWith_objects_capacity",
-          "line": 9417,
+          "line": 9405,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable",
             "SeLe4n.Kernel.RobinHood.RHTable.le_capacity_modify",
@@ -571622,7 +571605,7 @@
           "kind": "theorem",
           "name": "storeVSpaceRootWith_asidPools",
           "full_name": "SeLe4n.Model.SystemState.storeVSpaceRootWith_asidPools",
-          "line": 9426,
+          "line": 9414,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.storeVSpaceRootWith",

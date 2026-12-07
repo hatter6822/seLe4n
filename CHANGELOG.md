@@ -57,6 +57,7 @@ writes include the leaf entry.
 | `installRootServerAt_preserves_tableEntriesAgree`, `installRootServer_preserves_tableEntriesAgree` | references, coverage, alignment, agreement | adds every root's `mappingEpochs.invExt` |
 | `tablesAbsent` | no slot; with a table page, no translation and invalid top entries | adds: no epoch |
 | `withTopEntry_mappingEpochs` | duplicate of `mappingEpochs_withTopEntry` | removed; uses point to `Architecture.mappingEpochs_withTopEntry` |
+| `storeObject_objects_isSome_of_isSome` | a store keeps every stored key stored | removed: a helper whose one consumer, the tag's bookkeeping proof, now reads the frame from `tagFrameMapping_ok_objects` |
 
 ## v0.37.124 — seL4's bounded delete, part 3.5.3: the leaf entries agree with the translations (WS-SX SX53.3)
 
