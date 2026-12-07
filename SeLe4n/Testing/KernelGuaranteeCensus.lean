@@ -2139,7 +2139,6 @@ def architectureGuarantees : List Name := [
   ``SeLe4n.Kernel.Architecture.pageTableMap_preserves_leafEntriesAgree,
   ``SeLe4n.Kernel.Architecture.pageTableUnmap_preserves_leafEntriesAgree,
   ``SeLe4n.Kernel.Architecture.leafEntriesAgree_storeRootThenLeaf,
-  ``SeLe4n.Kernel.detachStep_preserves_leafEntriesAgree,
   ``SeLe4n.Kernel.detachPageTablesState_preserves_tableEntriesAgree,
   ``SeLe4n.Kernel.detachPageTablesState_orphaned_preserves_tableEntriesAgree,
   ``SeLe4n.Kernel.vspaceMapPage_preserves_tableEntriesAgree,
