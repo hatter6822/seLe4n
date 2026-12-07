@@ -1,0 +1,629 @@
+-- SPDX-License-Identifier: GPL-3.0-or-later
+/-
+  seLe4n  - A Lean Microkernel
+  Copyright (C) 2026  Adam Hall
+  This program comes with ABSOLUTELY NO WARRANTY.
+  This is free software, and you are welcome to redistribute it
+  under certain conditions. See: https://github.com/hatter6822/seLe4n/blob/main/LICENSE
+-/
+import SeLe4n.Kernel.TableEntryDetach
+import SeLe4n.Kernel.MappingCoverageLifecycle
+
+/-!
+# The frame steps, the retype and the delete keep the table entries agreeing
+
+WS-SX SX53.3 part 3.3, second half: `Architecture.tableEntriesAgree` kept by
+the writers the first half left out.
+
+* The frame map, the unmap, the remap and the epoch tag write a root's
+  translations and epochs, a frame, a CNode, and nothing a table entry reads:
+  every root keeps its slots, its table page and its top level, and every page
+  table is left as it was (`tableLinksKept`).
+* The carve stores its child at an id no object held: a root with no slot and
+  a fresh top level, or a table installed nowhere with every entry invalid
+  (`CarveRequest.object_pageTable_clear`); no slot names the id, since every
+  slot names a page table (`tableRefsRecorded`).
+* The finalising delete: the slot delete writes a CNode or a thread; the
+  finalisation's detach is covered by
+  `detachPageTablesState_orphaned_preserves_tableEntriesAgree`, and its unmap
+  pass is a frame step; the retire erases a page table only through its own
+  final capability, after its detach (`slotRetireTarget_pageTable`), so no
+  slot names it, and a retired root takes its slots with it.  The zombie and
+  the revoke loops are those steps repeated.
+-/
+
+namespace SeLe4n.Kernel
+
+open SeLe4n.Model
+open SeLe4n.Kernel.Architecture
+
+-- ============================================================================
+-- Steps that keep every table link
+-- ============================================================================
+
+/-- **A step that keeps every table link**: every root after it was a root
+before it, holding the same slots on the same table page with the same top
+level, and every page table is the same object before and after. -/
+def tableLinksKept (st st' : SystemState) : Prop :=
+  (∀ (id : SeLe4n.ObjId) (r' : VSpaceRoot), st'.objects[id]? = some (.vspaceRoot r') →
+    ∃ r, st.objects[id]? = some (.vspaceRoot r) ∧ r'.tables = r.tables ∧
+      r'.tableBase = r.tableBase ∧ r'.topEntries = r.topEntries) ∧
+  (∀ (id : SeLe4n.ObjId) (t : PageTableObject),
+    st'.objects[id]? = some (.pageTable t) ↔ st.objects[id]? = some (.pageTable t))
+
+theorem tableLinksKept.refl (st : SystemState) : tableLinksKept st st :=
+  ⟨fun _ r' h => ⟨r', h, rfl, rfl, rfl⟩, fun _ _ => Iff.rfl⟩
+
+theorem tableLinksKept.trans {s1 s2 s3 : SystemState} (h₁ : tableLinksKept s1 s2)
+    (h₂ : tableLinksKept s2 s3) : tableLinksKept s1 s3 := by
+  refine ⟨fun id r3 h3 => ?_, fun id t => (h₂.2 id t).trans (h₁.2 id t)⟩
+  obtain ⟨r2, h2, a1, a2, a3⟩ := h₂.1 id r3 h3
+  obtain ⟨r1, h1, b1, b2, b3⟩ := h₁.1 id r2 h2
+  exact ⟨r1, h1, a1.trans b1, a2.trans b2, a3.trans b3⟩
+
+theorem tableLinksKept_of_objects {st st' : SystemState} (h : st'.objects = st.objects) :
+    tableLinksKept st st' := by
+  refine ⟨fun id r' hr' => ⟨r', h ▸ hr', rfl, rfl, rfl⟩, fun id t => ?_⟩
+  rw [h]
+
+/-- Two states holding the same page tables at an id read the same table
+there. -/
+theorem getPageTable?_eq_of_iff {st st' : SystemState} {x : SeLe4n.ObjId}
+    (h : ∀ t, st'.objects[x]? = some (.pageTable t) ↔ st.objects[x]? = some (.pageTable t)) :
+    st'.getPageTable? x = st.getPageTable? x := by
+  cases hp : st.getPageTable? x with
+  | some t =>
+    exact (SystemState.getPageTable?_eq_some_iff _ _ t).2
+      ((h t).2 ((SystemState.getPageTable?_eq_some_iff _ _ t).1 hp))
+  | none =>
+    cases hp' : st'.getPageTable? x with
+    | none => rfl
+    | some t =>
+      rw [(SystemState.getPageTable?_eq_some_iff _ _ t).2
+        ((h t).1 ((SystemState.getPageTable?_eq_some_iff _ _ t).1 hp'))] at hp
+      cases hp
+
+/-- A step keeping every table link reads the same page table at every id. -/
+theorem tableLinksKept.getPageTable? {st st' : SystemState} (h : tableLinksKept st st')
+    (x : SeLe4n.ObjId) : st'.getPageTable? x = st.getPageTable? x :=
+  getPageTable?_eq_of_iff (h.2 x)
+
+/-- **A step keeping every table link keeps the agreement.** -/
+theorem tableEntriesAgree_of_tableLinksKept {st st' : SystemState} (hK : tableLinksKept st st')
+    (h : tableEntriesAgree st) : tableEntriesAgree st' :=
+  tableEntriesAgree_of_frame h hK.1 (fun x t' ht' => ⟨t', (hK.2 x t').1 ht', rfl, fun h => h⟩)
+    (fun _ _ s _ _ => by rw [hK.getPageTable? s.table])
+
+/-- **A store over no page table, of no page table, and of a root only where
+the root it replaces held the same slots, table page and top level, keeps every
+table link.** -/
+theorem tableLinksKept_store {st st' : SystemState} {oid : SeLe4n.ObjId} {obj : KernelObject}
+    (hObjInv : st.objects.invExt) (hOld : ∀ pt, st.objects[oid]? ≠ some (.pageTable pt))
+    (hNew : ∀ pt, obj ≠ .pageTable pt)
+    (hObj : ∀ r', obj = .vspaceRoot r' → ∃ r, st.objects[oid]? = some (.vspaceRoot r) ∧
+      r'.tables = r.tables ∧ r'.tableBase = r.tableBase ∧ r'.topEntries = r.topEntries)
+    (hStore : storeObject oid obj st = .ok ((), st')) : tableLinksKept st st' := by
+  refine ⟨fun id r' hr' => ?_, fun id t => ?_⟩
+  · by_cases hEq : id = oid
+    · subst hEq
+      rw [storeObject_objects_eq _ _ _ _ hObjInv hStore] at hr'
+      exact hObj r' (Option.some.inj hr')
+    · rw [storeObject_objects_ne _ _ _ _ _ hEq hObjInv hStore] at hr'
+      exact ⟨r', hr', rfl, rfl, rfl⟩
+  · by_cases hEq : id = oid
+    · subst hEq
+      rw [storeObject_objects_eq _ _ _ _ hObjInv hStore]
+      exact ⟨fun e => absurd (Option.some.inj e) (hNew t), fun e => absurd e (hOld t)⟩
+    · rw [storeObject_objects_ne _ _ _ _ _ hEq hObjInv hStore]
+
+/-- A store of a root over itself with only its translations or epochs
+changed keeps every table link. -/
+theorem tableLinksKept_storeRoot {st st' : SystemState} {oid : SeLe4n.ObjId} {r r' : VSpaceRoot}
+    (hObjInv : st.objects.invExt) (hR : st.objects[oid]? = some (.vspaceRoot r))
+    (hT : r'.tables = r.tables) (hB : r'.tableBase = r.tableBase)
+    (hE : r'.topEntries = r.topEntries)
+    (hStore : storeObject oid (.vspaceRoot r') st = .ok ((), st')) : tableLinksKept st st' :=
+  tableLinksKept_store hObjInv (fun pt e => by rw [hR] at e; cases e) (fun _ e => by cases e)
+    (fun r1 h1 => by cases h1; exact ⟨r, hR, hT, hB, hE⟩) hStore
+
+/-- **Objects agreeing off the derivation links keep every table link**: they
+differ only in CNodes and threads. -/
+theorem tableLinksKept_of_agree {st st' : SystemState}
+    (h : SystemState.objectsAgreeOffDerivationLinks st' st) : tableLinksKept st st' := by
+  refine ⟨fun id r' hr' => ⟨r', (vspaceRoot_iff_of_agree h id r').1 hr', rfl, rfl, rfl⟩,
+    fun oid t => ?_⟩
+  rcases h oid with hE | ⟨cn, cn', h1, h2, -⟩ | ⟨u, u', h1, h2, -⟩
+  · rw [hE]
+  all_goals exact ⟨fun hp => by first | (rw [h1] at hp; cases hp) | (rw [h2] at hp; cases hp),
+    fun hp => by first | (rw [h1] at hp; cases hp) | (rw [h2] at hp; cases hp)⟩
+
+/-- **A finalisation write keeps every table link**: it writes no root and no
+page table. -/
+theorem tableLinksKept_of_finaliseWriteAny {st st' : SystemState} (h : finaliseWriteAny st st') :
+    tableLinksKept st st' :=
+  ⟨fun id r' hr' => ⟨r', (h.roots_iff id r').1 hr', rfl, rfl, rfl⟩, fun _ t =>
+    ⟨fun hp => h.keeps' hp (not_finaliseWritableAny_pageTable t),
+     fun hp => h.keeps hp (not_finaliseWritableAny_pageTable t)⟩⟩
+
+-- ============================================================================
+-- The frame map, unmap, remap and epoch tag
+-- ============================================================================
+
+/-- **The map keeps every table link**: it rewrites the root's translations
+alone. -/
+theorem vspaceMapPage_tableLinksKept {asid : SeLe4n.ASID} {vaddr : SeLe4n.VAddr}
+    {paddr : SeLe4n.PAddr} {perms : PagePermissions} {st st' : SystemState}
+    (hObjInv : st.objects.invExt)
+    (h : vspaceMapPage asid vaddr paddr perms st = .ok ((), st')) : tableLinksKept st st' := by
+  unfold vspaceMapPage at h
+  cases hRes : resolveAsidRoot st asid with
+  | none => rw [hRes] at h; cases h
+  | some p =>
+  obtain ⟨rootId, root⟩ := p
+  rw [hRes] at h
+  simp only at h
+  obtain ⟨-, hObj, -⟩ := resolveAsidRoot_some_implies_obj st asid rootId root hRes
+  split at h
+  · cases h
+  · split at h
+    · cases h
+    · cases hM : root.mapPage vaddr paddr perms with
+      | none => rw [hM] at h; cases h
+      | some root' =>
+        rw [hM] at h
+        have hShape : root'.tables = root.tables ∧ root'.tableBase = root.tableBase ∧
+            root'.topEntries = root.topEntries := by
+          unfold VSpaceRoot.mapPage at hM
+          split at hM
+          · cases hM
+          · split at hM
+            · cases hM
+            · split at hM
+              · cases hM
+              · cases hM; exact ⟨rfl, rfl, rfl⟩
+        have hInv0 : (recordPhysicalWrites st (mappingStore? st root' vaddr).toList).objects.invExt := by
+          rw [recordPhysicalWrites_objects]; exact hObjInv
+        exact (tableLinksKept_of_objects (recordPhysicalWrites_objects _ _)).trans
+          (tableLinksKept_storeRoot hInv0 (by rw [recordPhysicalWrites_objects]; exact hObj)
+            hShape.1 hShape.2.1 hShape.2.2 h)
+
+/-- **The map keeps the table entries agreeing with the table links.** -/
+theorem vspaceMapPage_preserves_tableEntriesAgree {asid : SeLe4n.ASID} {vaddr : SeLe4n.VAddr}
+    {paddr : SeLe4n.PAddr} {perms : PagePermissions} {st st' : SystemState}
+    (hObjInv : st.objects.invExt) (hA : tableEntriesAgree st)
+    (h : vspaceMapPage asid vaddr paddr perms st = .ok ((), st')) : tableEntriesAgree st' :=
+  tableEntriesAgree_of_tableLinksKept (vspaceMapPage_tableLinksKept hObjInv h) hA
+
+/-- **The unmap keeps every table link**: it removes a translation and its
+epoch. -/
+theorem vspaceUnmapPage_tableLinksKept {asid : SeLe4n.ASID} {vaddr : SeLe4n.VAddr}
+    {st st' : SystemState} (hObjInv : st.objects.invExt)
+    (h : vspaceUnmapPage asid vaddr st = .ok ((), st')) : tableLinksKept st st' := by
+  unfold vspaceUnmapPage at h
+  cases hRes : resolveAsidRoot st asid with
+  | none => rw [hRes] at h; cases h
+  | some p =>
+  obtain ⟨rootId, root⟩ := p
+  rw [hRes] at h
+  simp only at h
+  obtain ⟨-, hObj, -⟩ := resolveAsidRoot_some_implies_obj st asid rootId root hRes
+  cases hU : root.unmapPage vaddr with
+  | none => rw [hU] at h; cases h
+  | some root' =>
+    rw [hU] at h
+    have hShape : root'.tables = root.tables ∧ root'.tableBase = root.tableBase ∧
+        root'.topEntries = root.topEntries := by
+      unfold VSpaceRoot.unmapPage at hU
+      split at hU
+      · cases hU
+      · cases hU; exact ⟨rfl, rfl, rfl⟩
+    have hInv0 : (recordPhysicalWrites st (mappingStore? st root' vaddr).toList).objects.invExt := by
+      rw [recordPhysicalWrites_objects]; exact hObjInv
+    exact (tableLinksKept_of_objects (recordPhysicalWrites_objects _ _)).trans
+      (tableLinksKept_storeRoot hInv0 (by rw [recordPhysicalWrites_objects]; exact hObj)
+        hShape.1 hShape.2.1 hShape.2.2 h)
+
+/-- **The unmap keeps the table entries agreeing with the table links.** -/
+theorem vspaceUnmapPage_preserves_tableEntriesAgree {asid : SeLe4n.ASID} {vaddr : SeLe4n.VAddr}
+    {st st' : SystemState} (hObjInv : st.objects.invExt) (hA : tableEntriesAgree st)
+    (h : vspaceUnmapPage asid vaddr st = .ok ((), st')) : tableEntriesAgree st' :=
+  tableEntriesAgree_of_tableLinksKept (vspaceUnmapPage_tableLinksKept hObjInv h) hA
+
+/-- **The epoch tag keeps every table link**: it writes the root's epochs and
+the frame. -/
+theorem tagFrameMapping_tableLinksKept {asid : SeLe4n.ASID} {vaddr : SeLe4n.VAddr}
+    {frameId : SeLe4n.ObjId} {perms : PagePermissions} {st st' : SystemState} {e : Nat}
+    (hObjInv : st.objects.invExt)
+    (h : tagFrameMapping asid vaddr frameId perms st = .ok (e, st')) :
+    tableLinksKept st st' ∧ st'.objects.invExt := by
+  obtain ⟨f, rootId, root, st1, hF, hRes, -, h1, h2⟩ := tagFrameMapping_ok asid vaddr frameId st st' e h
+  obtain ⟨-, hObj, -⟩ := resolveAsidRoot_some_implies_obj st asid rootId root hRes
+  have hFo := (SystemState.getFrame?_eq_some_iff _ _ f).1 hF
+  have k1 := tableLinksKept_storeRoot hObjInv hObj (by rfl) (by rfl) (by rfl) h1
+  have hI1 := storeObject_preserves_objects_invExt _ _ _ _ hObjInv h1
+  have hNoPT : ∀ pt, st1.objects[frameId]? ≠ some (.pageTable pt) := by
+    intro pt e
+    by_cases hk : frameId = rootId
+    · rw [hk, storeObject_objects_eq _ _ _ _ hObjInv h1] at e; cases e
+    · rw [storeObject_objects_ne _ _ _ _ _ hk hObjInv h1, hFo] at e; cases e
+  exact ⟨k1.trans (tableLinksKept_store hI1 hNoPT (fun _ e => by cases e)
+    (fun _ e => by cases e) h2), storeObject_preserves_objects_invExt _ _ _ _ hI1 h2⟩
+
+/-- **The epoch tag keeps the table entries agreeing with the table links.** -/
+theorem tagFrameMapping_preserves_tableEntriesAgree {asid : SeLe4n.ASID} {vaddr : SeLe4n.VAddr}
+    {frameId : SeLe4n.ObjId} {perms : PagePermissions} {st st' : SystemState} {e : Nat}
+    (hObjInv : st.objects.invExt) (hA : tableEntriesAgree st)
+    (h : tagFrameMapping asid vaddr frameId perms st = .ok (e, st')) : tableEntriesAgree st' :=
+  tableEntriesAgree_of_tableLinksKept (tagFrameMapping_tableLinksKept hObjInv h).1 hA
+
+/-- **The live frame map keeps every table link**: the map, the epoch tag and
+the capability's record. -/
+theorem vspaceMapFromFrameCap_tableLinksKept (tid : SeLe4n.ThreadId)
+    (ec : Concurrency.CoreId) (args : Architecture.SyscallArgDecode.VSpaceMapArgs)
+    {st st' : SystemState} (hObjInv : st.objects.invExt)
+    (h : vspaceMapFromFrameCap tid ec args st = .ok ((), st')) : tableLinksKept st st' := by
+  obtain ⟨frameSlot, frameCap, frame, st1, -, -, -, -, -, hMap, epoch, st2, hT, hRec⟩ :=
+    vspaceMapFromFrameCap_ok tid ec args st st' h
+  obtain ⟨stB, hB, hO1⟩ :=
+    vspaceMapPageCheckedWithShootdownFromStatePerCore_ok_objects _ _ _ _ _ st st1 hMap
+  have kB := vspaceMapPage_tableLinksKept hObjInv hB
+  have hIB : stB.objects.invExt := by
+    unfold vspaceMapPage at hB
+    split at hB
+    · cases hB
+    · split at hB
+      · cases hB
+      · split at hB
+        · cases hB
+        · split at hB
+          · cases hB
+          · exact storeObject_preserves_objects_invExt _ _ _ _
+              ((recordPhysicalWrites_objects _ _).symm ▸ hObjInv) hB
+  have k1 := kB.trans (tableLinksKept_of_objects hO1)
+  have hI1 : st1.objects.invExt := hO1 ▸ hIB
+  obtain ⟨k2, hI2⟩ := tagFrameMapping_tableLinksKept hI1 hT
+  obtain ⟨cn, cap, hCn, -, h3⟩ := cspaceRecordFrameMapping_ok_decompose _ _ st2 st' hRec
+  have hCno := (SystemState.getCNode?_eq_some_iff _ _ cn).1 hCn
+  exact (k1.trans k2).trans (tableLinksKept_store hI2 (fun pt e => by rw [hCno] at e; cases e)
+    (fun _ e => by cases e) (fun _ e => by cases e) h3)
+
+/-- **The live frame map keeps the table entries agreeing with the table
+links.** -/
+theorem vspaceMapFromFrameCap_preserves_tableEntriesAgree (tid : SeLe4n.ThreadId)
+    (ec : Concurrency.CoreId) (args : Architecture.SyscallArgDecode.VSpaceMapArgs)
+    {st st' : SystemState} (hObjInv : st.objects.invExt) (hA : tableEntriesAgree st)
+    (h : vspaceMapFromFrameCap tid ec args st = .ok ((), st')) : tableEntriesAgree st' :=
+  tableEntriesAgree_of_tableLinksKept (vspaceMapFromFrameCap_tableLinksKept tid ec args hObjInv h) hA
+
+/-- **The live `.vspaceUnmap` arm keeps every table link**: its objects are the
+unmap's. -/
+theorem vspaceUnmapPageWithShootdownAndIcacheBroadcast_tableLinksKept
+    (ec : Concurrency.CoreId) (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
+    {st st' : SystemState} (hObjInv : st.objects.invExt)
+    (h : Architecture.vspaceUnmapPageWithShootdownAndIcacheBroadcast ec asid vaddr st
+      = .ok ((), st')) : tableLinksKept st st' := by
+  obtain ⟨stU, hU, hO⟩ := vspaceUnmapPageWithShootdownAndIcacheBroadcast_ok_objects ec asid vaddr
+    st st' h
+  exact (vspaceUnmapPage_tableLinksKept hObjInv hU).trans (tableLinksKept_of_objects hO)
+
+/-- **The live `.vspaceUnmap` arm keeps the table entries agreeing with the
+table links.** -/
+theorem vspaceUnmapPageWithShootdownAndIcacheBroadcast_preserves_tableEntriesAgree
+    (ec : Concurrency.CoreId) (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
+    {st st' : SystemState} (hObjInv : st.objects.invExt) (hA : tableEntriesAgree st)
+    (h : Architecture.vspaceUnmapPageWithShootdownAndIcacheBroadcast ec asid vaddr st
+      = .ok ((), st')) : tableEntriesAgree st' :=
+  tableEntriesAgree_of_tableLinksKept
+    (vspaceUnmapPageWithShootdownAndIcacheBroadcast_tableLinksKept ec asid vaddr hObjInv h) hA
+
+/-- **The live `.vspaceMap` arm, map or remap, keeps the table entries agreeing
+with the table links**: a remap is the unmap of the address the frame
+capability records, then a fresh map. -/
+theorem vspaceMapOrRemapFromFrameCap_preserves_tableEntriesAgree {tid : SeLe4n.ThreadId}
+    {ec : Concurrency.CoreId} {args : Architecture.SyscallArgDecode.VSpaceMapArgs}
+    {st st' : SystemState} (hW : teardownWellFormed st) (hA : tableEntriesAgree st)
+    (h : vspaceMapOrRemapFromFrameCap tid ec args st = .ok ((), st')) : tableEntriesAgree st' := by
+  rcases vspaceMapOrRemapFromFrameCap_cases h with hM | ⟨st0, hU, hM⟩
+  · exact tableEntriesAgree_of_tableLinksKept
+      (vspaceMapFromFrameCap_tableLinksKept tid ec args hW.1 hM) hA
+  · exact tableEntriesAgree_of_tableLinksKept
+      ((vspaceUnmapPageWithShootdownAndIcacheBroadcast_tableLinksKept ec _ _ hW.1 hU).trans
+        (vspaceMapFromFrameCap_tableLinksKept tid ec args
+          (vspaceUnmap_preserves_teardownWellFormed hW hU).1 hM)) hA
+
+/-- **One page's unmap, as the teardown runs it, keeps every table link.** -/
+theorem unmapPageState_tableLinksKept (ec : Concurrency.CoreId) (asid : SeLe4n.ASID)
+    (vaddr : SeLe4n.VAddr) (st : SystemState) (hInv : st.objects.invExt) :
+    tableLinksKept st (unmapPageState ec asid vaddr st) := by
+  cases hR : Architecture.resolveAsidRoot st asid with
+  | none => unfold unmapPageState; rw [hR]; exact tableLinksKept.refl st
+  | some p =>
+  obtain ⟨rid, r⟩ := p
+  cases hU : r.unmapPage vaddr with
+  | none => unfold unmapPageState; rw [hR]; simp only [hU]; exact tableLinksKept.refl st
+  | some r' =>
+  obtain ⟨hO, -⟩ := unmapPageState_tables (ec := ec) hR hU
+  obtain ⟨-, hObj, -⟩ := Architecture.resolveAsidRoot_some_implies_obj st asid rid r hR
+  have hShape : r'.tables = r.tables ∧ r'.tableBase = r.tableBase ∧
+      r'.topEntries = r.topEntries := by
+    unfold VSpaceRoot.unmapPage at hU
+    split at hU
+    · cases hU
+    · cases hU; exact ⟨rfl, rfl, rfl⟩
+  have hInv0 : (Architecture.recordPhysicalWrites st
+      (Architecture.mappingStore? st r' vaddr).toList).objects.invExt := by
+    rw [Architecture.recordPhysicalWrites_objects]; exact hInv
+  exact ((tableLinksKept_of_objects (Architecture.recordPhysicalWrites_objects _ _)).trans
+    (tableLinksKept_storeRoot hInv0 (by rw [Architecture.recordPhysicalWrites_objects]; exact hObj)
+      hShape.1 hShape.2.1 hShape.2.2 (storeObject_eq_storeObjectState rid (.vspaceRoot r') _))).trans
+    (tableLinksKept_of_objects hO)
+
+/-- **The live pages' unmap keeps every table link.** -/
+theorem unmapLivePagesState_tableLinksKept (ec : Concurrency.CoreId) :
+    ∀ (ps : List MappedPage) (st : SystemState), st.objects.invExt →
+      tableLinksKept st (unmapLivePagesState ec ps st)
+  | [], st, _ => tableLinksKept.refl st
+  | p :: rest, st, hInv => by
+    unfold unmapLivePagesState
+    split
+    · obtain ⟨-, hI1⟩ := unmapPageState_keepsSlots ec p.asid p.vaddr st hInv
+      exact (unmapPageState_tableLinksKept ec p.asid p.vaddr st hInv).trans
+        (unmapLivePagesState_tableLinksKept ec rest _ hI1)
+    · exact unmapLivePagesState_tableLinksKept ec rest st hInv
+
+-- ============================================================================
+-- The retype
+-- ============================================================================
+
+/-- **A store at an id no object held, of a root with no slot and every top
+entry invalid, of a table installed nowhere with every entry invalid, or of
+anything else, keeps the agreement**: no slot names the id, since every slot
+names a page table. -/
+theorem tableEntriesAgree_storeFresh {st st' : SystemState} {oid : SeLe4n.ObjId}
+    {obj : KernelObject} (hObjInv : st.objects.invExt) (hRefs : tableRefsRecorded st)
+    (hA : tableEntriesAgree st) (hNone : st.objects[oid]? = none)
+    (hRoot : ∀ r, obj = .vspaceRoot r → r.tables = [] ∧ ∀ j, r.topEntries.entryIs j 0 0)
+    (hTab : ∀ t, obj = .pageTable t → t.installedIn = none ∧ ∀ j, t.entries.entryIs j 0 0)
+    (hStore : storeObject oid obj st = .ok ((), st')) : tableEntriesAgree st' := by
+  have hEq := storeObject_objects_eq _ _ _ _ hObjInv hStore
+  have hNe : ∀ k, k ≠ oid → st'.objects[k]? = st.objects[k]? := fun k hk =>
+    storeObject_objects_ne _ _ _ _ _ hk hObjInv hStore
+  have hSlotNe : ∀ (k : SeLe4n.ObjId) (r : VSpaceRoot), st.objects[k]? = some (.vspaceRoot r) →
+      ∀ s ∈ r.tables, s.table ≠ oid := fun k r hr s hs e => by
+    obtain ⟨pt, hpt, -⟩ := hRefs k r s hr hs
+    rw [e, hNone] at hpt; cases hpt
+  have hGet : ∀ x, x ≠ oid → st'.getPageTable? x = st.getPageTable? x := fun x hx => by
+    unfold SystemState.getPageTable?; rw [hNe x hx]
+  obtain ⟨hR, hC⟩ := hA
+  refine ⟨fun rootId r hr hBase => ?_, fun id t ht hI j => ?_⟩
+  · by_cases hk : rootId = oid
+    · subst hk
+      rw [hEq] at hr
+      obtain ⟨hT, hE⟩ := hRoot r (Option.some.inj hr)
+      have hW : ∀ l i, slotEntryWords st' r l i = (0, 0) := fun l i => by
+        unfold slotEntryWords VSpaceRoot.slotAt?; rw [hT]; rfl
+      refine ⟨by unfold VSpaceRoot.slotsTree; simp [hT], fun j _ => by rw [hW]; exact hE j,
+        fun s hs => by rw [hT] at hs; cases hs⟩
+    · rw [hNe rootId hk] at hr
+      have hW : ∀ l i, slotEntryWords st' r l i = slotEntryWords st r l i := fun l i =>
+        slotEntryWords_congr (fun s hs => by rw [hGet s.table (hSlotNe _ r hr s hs)]) l i
+      obtain ⟨h0, h1, h2⟩ := hR rootId r hr hBase
+      refine ⟨h0, fun j hj => by rw [hW]; exact h1 j hj, fun s hs hl t ht j hj => ?_⟩
+      rw [hW]
+      exact h2 s hs hl t (by rw [← hNe s.table (hSlotNe _ r hr s hs)]; exact ht) j hj
+  · by_cases hk : id = oid
+    · subst hk
+      rw [hEq] at ht
+      exact (hTab t (Option.some.inj ht)).2 j
+    · rw [hNe id hk] at ht
+      exact hC id t ht hI j
+
+/-- **A store over no root and no page table, of neither, keeps the
+agreement.** -/
+theorem tableEntriesAgree_storeOther {st st' : SystemState} {oid : SeLe4n.ObjId}
+    {obj : KernelObject} (hObjInv : st.objects.invExt) (hA : tableEntriesAgree st)
+    (hOld : ∀ pt, st.objects[oid]? ≠ some (.pageTable pt))
+    (hNewT : ∀ pt, obj ≠ .pageTable pt) (hNewR : ∀ r, obj ≠ .vspaceRoot r)
+    (hStore : storeObject oid obj st = .ok ((), st')) : tableEntriesAgree st' :=
+  tableEntriesAgree_of_tableLinksKept
+    (tableLinksKept_store hObjInv hOld hNewT (fun r e => absurd e (hNewR r)) hStore) hA
+
+/-- **The carve keeps the table entries agreeing with the table links**: its
+untyped's watermark, its child at an id no object held (a root with no slot and
+a fresh top level, or a clear table), the free index and the capability insert
+in CNodes, the scrub of memory alone, and the derivation edge's link words. -/
+theorem untypedRetypeObject_preserves_tableEntriesAgree {src dst : CSpaceAddr}
+    {childId : SeLe4n.ObjId} {req : CarveRequest} {st st' : SystemState}
+    (hInv : st.objects.invExt) (hRefs : tableRefsRecorded st) (hA : tableEntriesAgree st)
+    (hIdFresh : carveIdFresh st src childId)
+    (h : untypedRetypeObject src childId dst req st = .ok ((), st')) : tableEntriesAgree st' := by
+  obtain ⟨utCap, untypedId, ut, st1, st2, _, _, _, hRt, hIns, rfl⟩ :=
+    untypedRetypeObject_ok_decompose src dst childId req st st' hInv hIdFresh h
+  have hFresh := untypedStage_childId_fresh src untypedId childId _ _ st st1 hRt
+  obtain ⟨ut₀, ut', cap, stUt, _, stCh, cn, hUt, _, _, _, _, _, _, _, _, _, hStUt, hStCh, hOCh,
+    hStIdx⟩ := untypedStage_ok_stores st st1 src untypedId childId _ _ hInv hRt
+  have hNe : childId ≠ untypedId := by
+    intro h; rw [h, hUt] at hFresh; simp at hFresh
+  have hChildNone : stUt.objects[childId]? = none := by
+    rw [storeObject_objects_ne _ _ _ _ _ hNe hInv hStUt]
+    cases h : st.objects[childId]? with
+    | none => rfl
+    | some _ => rw [h] at hFresh; simp at hFresh
+  have hInvUt := storeObject_preserves_objects_invExt _ _ _ _ hInv hStUt
+  have hInvCh := storeObject_preserves_objects_invExt _ _ _ _ hInvUt hStCh
+  have hInv1 := storeObject_preserves_objects_invExt _ _ _ _ hInvCh hStIdx
+  have hRefsUt := tableRefsRecorded_store hRefs hInv (fun pt e => by rw [hUt] at e; cases e)
+    (fun r hr => by cases hr) hStUt
+  have a1 := tableEntriesAgree_storeOther hInv hA (fun pt e => by rw [hUt] at e; cases e)
+    (fun _ e => by cases e) (fun _ e => by cases e) hStUt
+  have a2 := tableEntriesAgree_storeFresh hInvUt hRefsUt a1 hChildNone
+    (fun r hr => by
+      cases req <;> simp only [CarveRequest.object, KernelObject.vspaceRoot.injEq,
+        reduceCtorEq] at hr
+      subst hr
+      exact ⟨rfl, fun j => TableEntries.fresh_entryIs () j⟩)
+    (fun t ht => CarveRequest.object_pageTable_clear ht) hStCh
+  have a3 := tableEntriesAgree_storeOther hInvCh a2 (fun pt e => by rw [hOCh] at e; cases e)
+    (fun _ e => by cases e) (fun _ e => by cases e) hStIdx
+  have hZ := CarveRequest.scrub_objects st1 ut (req.carveIndex ut (retypeFreeIndex st src utCap)) req
+  have hInvZ : (req.scrub st1 ut (req.carveIndex ut (retypeFreeIndex st src utCap))).objects.invExt := by
+    rw [hZ]; exact hInv1
+  have aZ := tableEntriesAgree_of_tableLinksKept (tableLinksKept_of_objects hZ) a3
+  obtain ⟨cnI, hCn, _, _, hS⟩ := cspaceInsertSlot_ok_decompose _ _ dst _ hIns
+  have hCnO := (SystemState.getCNode?_eq_some_iff _ _ cnI).mp hCn
+  have a4 := tableEntriesAgree_storeOther hInvZ aZ (fun pt e => by rw [hCnO] at e; cases e)
+    (fun _ e => by cases e) (fun _ e => by cases e) hS
+  have hInv2 := storeObject_preserves_objects_invExt _ _ _ _ hInvZ hS
+  exact tableEntriesAgree_of_tableLinksKept
+    (tableLinksKept_of_agree (SystemState.cdtAddChild_agreeObjects hInv2 src dst .retype).1) a4
+
+/-- **The live `.untypedRetype` arm keeps the table entries agreeing with the
+table links.** -/
+theorem untypedRetypeFromCap_preserves_tableEntriesAgree {tid : SeLe4n.ThreadId}
+    {ec : Concurrency.CoreId} {srcAddr : SeLe4n.CPtr} {root? : Option SeLe4n.CPtr}
+    {args? : Except KernelError SeLe4n.Kernel.Architecture.SyscallArgDecode.UntypedRetypeArgs}
+    {st st' : SystemState} (hReady : st.retypeReady) (hInv : st.objects.invExt)
+    (hRefs : tableRefsRecorded st) (hA : tableEntriesAgree st)
+    (h : untypedRetypeFromCap tid ec srcAddr root? args? st = .ok ((), st')) :
+    tableEntriesAgree st' :=
+  ((untypedRetypeFromCap_chain hReady h).preserves
+    (P := fun s => s.objects.invExt ∧ tableRefsRecorded s ∧ tableEntriesAgree s)
+    (fun hP hF hS => ⟨untypedRetypeObject_preserves_objects_invExt hP.1 hF hS,
+      (untypedRetypeObject_preserves_coverage hP.1 hF hS).2 hP.2.1,
+      untypedRetypeObject_preserves_tableEntriesAgree hP.1 hP.2.1 hP.2.2 hF hS⟩)
+    (fun _ hP => hP) ⟨hInv, hRefs, hA⟩).2.2
+
+-- ============================================================================
+-- The delete
+-- ============================================================================
+
+/-- **The slot delete keeps every table link**: it writes a CNode or a thread
+where one stands, then derivation links. -/
+theorem cspaceDeleteSlot_tableLinksKept {addr : CSpaceAddr} {st st' : SystemState}
+    (hObjInv : st.objects.invExt) (h : cspaceDeleteSlot addr st = .ok ((), st')) :
+    tableLinksKept st st' := by
+  obtain ⟨stC, hC, rfl⟩ := cspaceDeleteSlot_ok_decompose addr st st' h
+  obtain ⟨o, hO, hH, hS⟩ := cspaceDeleteSlotCore_ok hC
+  have hNR : ∀ r, o.removeSlotCap addr.slot ≠ .vspaceRoot r := by
+    intro r h; cases o <;> simp_all [KernelObject.holdsSlots, KernelObject.removeSlotCap]
+  have hNP : ∀ pt, o.removeSlotCap addr.slot ≠ .pageTable pt := by
+    intro pt h; cases o <;> simp_all [KernelObject.holdsSlots, KernelObject.removeSlotCap]
+  have k1 := tableLinksKept_store hObjInv
+    (fun pt e => by rw [hO] at e; cases e; simp [KernelObject.holdsSlots] at hH)
+    hNP (fun r hr => absurd hr (hNR r)) hS
+  have hInvC := storeObject_preserves_objects_invExt st _ _ _ hObjInv hS
+  exact k1.trans (tableLinksKept_of_agree ((spliceDeletedCdtNode_reach stC addr).agree hInvC))
+
+/-- **The finalisation keeps the table entries agreeing with the table links**:
+its detach (`detachPageTablesState_orphaned_preserves_tableEntriesAgree`), then
+its unmap pass, which keeps every table link. -/
+theorem finaliseDestroyedCapabilities_preserves_tableEntriesAgree (ec : Concurrency.CoreId)
+    (named : List SeLe4n.ObjId) (pages : List MappedPage) {st st' : SystemState}
+    (hW : teardownWellFormed st) (hRefs : tableRefsRecorded st) (hA : tableEntriesAgree st)
+    (h : finaliseDestroyedCapabilities ec named pages st = .ok ((), st')) :
+    tableEntriesAgree st' := by
+  rw [finaliseDestroyedCapabilities_eq_ok_state] at h
+  simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at h
+  subst h
+  unfold finaliseDestroyedCapabilitiesState
+  obtain ⟨hW1, -, -⟩ := detachPageTablesState_wellFormed (pageTablesOrphaned named st) st hW
+  exact tableEntriesAgree_of_tableLinksKept (unmapLivePagesState_tableLinksKept ec _ _ hW1.1)
+    (detachPageTablesState_orphaned_preserves_tableEntriesAgree named hW.1 hRefs hA).1
+
+/-- **The retire keeps the table entries agreeing with the table links when no
+slot names what it retires**: an interrupt node's retire writes no object; the
+release and the finalisation write no root and no page table; the object retire
+leaves every root and table it does not erase as it was, and erases a page
+table only at its target; a root it erases takes its slots with it. -/
+theorem retireFinalisedObject_preserves_tableEntriesAgree (ec : Concurrency.CoreId)
+    (target recorder : Nat) (st : SystemState) (hInv : st.objects.invExt)
+    (hX : retireTargetsIrqNode target = false → target ≠ 0 →
+      ∀ (r : SeLe4n.ObjId) (R : VSpaceRoot) (s : PageTableSlot),
+        st.objects[r]? = some (.vspaceRoot R) → s ∈ R.tables →
+        s.table ≠ SeLe4n.ObjId.ofNat (target - 1))
+    (hA : tableEntriesAgree st) : tableEntriesAgree (retireFinalisedObject ec target recorder st) := by
+  rcases retireFinalisedObject_cases ec target recorder st with ⟨-, hR⟩ | ⟨hIrq, hR⟩ <;> rw [hR]
+  · exact tableEntriesAgree_of_tableLinksKept (tableLinksKept_of_objects (retireIrqNode_objects _ _)) hA
+  have hFr := finaliseReleased_frame target st hInv
+  generalize finaliseFinalObject target (releaseFinalRegistration target st) = sf at hFr ⊢
+  have hAf := tableEntriesAgree_of_tableLinksKept (tableLinksKept_of_finaliseWriteAny hFr.write) hA
+  have hBack : ∀ (oid : SeLe4n.ObjId) (o : KernelObject),
+      (retireFinalObject ec target recorder sf).objects[oid]? = some o →
+      (∀ U, o ≠ .untyped U) → (∀ p, o ≠ .asidPool p) → sf.objects[oid]? = some o :=
+    fun _ _ h hU hP => retireFinalObject_back ec target recorder sf hFr.invExt h hU hP
+  refine tableEntriesAgree_of_frame hAf
+    (fun _ r' hr' => ⟨r', hBack _ _ hr' (fun _ e => by cases e) (fun _ e => by cases e), rfl, rfl, rfl⟩)
+    (fun _ t' ht' => ⟨t', hBack _ _ ht' (fun _ e => by cases e) (fun _ e => by cases e), rfl,
+      fun h => h⟩) ?_
+  intro r R s hr hs
+  have hr0 := hBack _ _ hr (fun _ e => by cases e) (fun _ e => by cases e)
+  have hrst : st.objects[r]? = some (.vspaceRoot R) := (hFr.write.roots_iff r R).1 hr0
+  rw [getPageTable?_eq_of_iff fun t => ⟨fun hp => hBack _ _ hp (fun _ e => by cases e)
+    (fun _ e => by cases e), fun hpf => ?_⟩]
+  by_cases h0 : target = 0
+  · subst h0; rw [retireFinalObject_zero]; exact hpf
+  rcases (retireFinalObject_frame ec target recorder sf hFr.invExt).2.2.2.2 s.table with
+    e | ⟨hx, -, -⟩ | ⟨U, U', -, hU, -, -⟩ | ⟨_, p, -, -, -, -, hp, -, -⟩
+  · rw [e]; exact hpf
+  · exact absurd hx (hX hIrq h0 r R s hrst hs)
+  · rw [hpf] at hU; cases hU
+  · rw [hpf] at hp; cases hp
+
+/-- **`.cspaceDelete` keeps the table entries agreeing with the table links**:
+the slot delete writes a CNode or a thread, the finalisation detaches the
+tables the destroyed capability named and unmaps the pages, and the retire
+erases a page table only where no slot names it
+(`cspaceDeleteSlotFinalising_retireUnnamed`). -/
+theorem cspaceDeleteSlotFinalising_preserves_tableEntriesAgree (ec : Concurrency.CoreId)
+    (addr : CSpaceAddr) {st st' : SystemState} (hW : teardownWellFormed st)
+    (hRefs : tableRefsRecorded st) (hA : tableEntriesAgree st)
+    (h : cspaceDeleteSlotFinalising ec addr st = .ok ((), st')) : tableEntriesAgree st' := by
+  obtain ⟨st1, st2, hD, hF, rfl⟩ := cspaceDeleteSlotFinalising_ok ec addr st st' h
+  obtain ⟨-, k1T, -⟩ := cspaceDeleteSlot_coverage hW.1 hD
+  have hW1 := cspaceDeleteSlot_preserves_teardownWellFormed hW hD
+  have hA1 := tableEntriesAgree_of_tableLinksKept (cspaceDeleteSlot_tableLinksKept hW.1 hD) hA
+  have hA2 := finaliseDestroyedCapabilities_preserves_tableEntriesAgree ec _ _ hW1 (k1T hRefs) hA1 hF
+  obtain ⟨hI2, -, -⟩ := finaliseDestroyedCapabilities_ok_frame ec _ _ st1 st2 hW1.1 hF
+  exact retireFinalisedObject_preserves_tableEntriesAgree ec _ _ st2 hI2
+    (cspaceDeleteSlotFinalising_retireUnnamed ec addr hW hRefs hD hF) hA2
+
+/-- What the delete loops carry: the teardown's well-formedness, every slot's
+table recorded, and the agreement. -/
+private def tableEntriesCarried (s : SystemState) : Prop :=
+  teardownWellFormed s ∧ tableRefsRecorded s ∧ tableEntriesAgree s
+
+private theorem tableEntriesCarried_delete (ec : Concurrency.CoreId) (c : CSpaceAddr)
+    (s s' : SystemState) (hQ : tableEntriesCarried s)
+    (hD : cspaceDeleteSlotFinalising ec c s = .ok ((), s')) : tableEntriesCarried s' :=
+  ⟨cspaceDeleteSlotFinalising_preserves_teardownWellFormed ec hQ.1 hD,
+    (cspaceDeleteSlotFinalising_preserves_coverage ec c hQ.1 hD).2 hQ.2.1,
+    cspaceDeleteSlotFinalising_preserves_tableEntriesAgree ec c hQ.1 hQ.2.1 hQ.2.2 hD⟩
+
+private theorem tableEntriesCarried_finalise (target : Nat) (s : SystemState)
+    (hQ : tableEntriesCarried s) : tableEntriesCarried (finaliseFinalObject target s) :=
+  ⟨(finaliseFinalObject_preserves_teardownWellFormed target s hQ.1).1,
+    (finaliseFinalObject_preserves_coverage target s hQ.1.1).2 hQ.2.1,
+    tableEntriesAgree_of_tableLinksKept
+      (tableLinksKept_of_finaliseWriteAny (finaliseFinalObject_frame target s hQ.1.1).write) hQ.2.2⟩
+
+/-- **The zombie delete keeps the table entries agreeing with the table
+links**: each of its steps is a finalising delete or an object's
+finalisation. -/
+theorem cspaceDeleteSlotZombie_preserves_tableEntriesAgree (ec : Concurrency.CoreId)
+    (addr : CSpaceAddr) {st st' : SystemState} (hW : teardownWellFormed st)
+    (hRefs : tableRefsRecorded st) (hA : tableEntriesAgree st)
+    (h : cspaceDeleteSlotZombie ec addr st = .ok ((), st')) : tableEntriesAgree st' :=
+  (cspaceDeleteSlotZombie_closed tableEntriesCarried (tableEntriesCarried_delete ec)
+    tableEntriesCarried_finalise ⟨hW, hRefs, hA⟩ h).2.2
+
+/-- **The finalising revocation keeps the table entries agreeing with the table
+links**: each of its steps is a finalising delete or an object's
+finalisation. -/
+theorem cspaceRevokeCdtFinalising_preserves_tableEntriesAgree (ec : Concurrency.CoreId)
+    (addr : CSpaceAddr) {st st' : SystemState} (hW : teardownWellFormed st)
+    (hRefs : tableRefsRecorded st) (hA : tableEntriesAgree st)
+    (h : cspaceRevokeCdtFinalising ec addr st = .ok ((), st')) : tableEntriesAgree st' :=
+  (cspaceRevokeCdtFinalising_closed tableEntriesCarried (tableEntriesCarried_delete ec)
+    tableEntriesCarried_finalise ⟨hW, hRefs, hA⟩ h).2.2
+
+end SeLe4n.Kernel

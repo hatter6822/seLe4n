@@ -351,52 +351,65 @@ theorem cspaceDeleteSlot_coverage {addr : CSpaceAddr} {st st' : SystemState}
     exact absurd (Option.some.inj hpC) (hNP pt)
   · rwa [storeObject_objects_ne st _ _ oid _ hK hObjInv hS] at hpC
 
+/-- **No slot names the page table the delete retires**: the retire erases a
+page table only through the final `.object` capability the delete destroyed
+(`slotRetireTarget_pageTable`), which named the table to the finalisation,
+whose detach took its slot out of its root
+(`finaliseDestroyedCapabilities_unnames`). -/
+theorem cspaceDeleteSlotFinalising_retireUnnamed (ec : Concurrency.CoreId) (addr : CSpaceAddr)
+    {st st1 st2 : SystemState} (hW : teardownWellFormed st) (hT : tableRefsRecorded st)
+    (hD : cspaceDeleteSlot addr st = .ok ((), st1))
+    (hF : finaliseDestroyedCapabilities ec (slotPageTables st addr) (slotMappedPages st addr)
+      st1 = .ok ((), st2)) :
+    retireTargetsIrqNode (slotRetireTarget st addr.cnode addr.slot) = false →
+      slotRetireTarget st addr.cnode addr.slot ≠ 0 →
+      ∀ (r : SeLe4n.ObjId) (R : VSpaceRoot) (s : PageTableSlot),
+        st2.objects[r]? = some (.vspaceRoot R) → s ∈ R.tables →
+        s.table ≠ SeLe4n.ObjId.ofNat (slotRetireTarget st addr.cnode addr.slot - 1) := by
+  obtain ⟨-, k1T, k1P⟩ := cspaceDeleteSlot_coverage hW.1 hD
+  have hW1 := cspaceDeleteSlot_preserves_teardownWellFormed hW hD
+  obtain ⟨-, hOnly, -⟩ := finaliseDestroyedCapabilities_ok_frame ec _ _ st1 st2 hW1.1 hF
+  have hT1 := k1T hT
+  intro hIrq h0 r R s hr hs hEq
+  have hT2 := finaliseDestroyedCapabilities_preserves_tableRefsRecorded ec _ _ hW1 hT1 hF
+  obtain ⟨pt, hpt, -⟩ := hT2 r R s hr hs
+  rw [hEq] at hpt
+  obtain ⟨pt1, hpt1, -⟩ := hOnly.pageTable_back hpt
+  have hpt0 := k1P _ pt1 hpt1
+  have hN : isIrqNodeObjId InterruptLineSet.capacity
+      (SeLe4n.ObjId.ofNat (slotRetireTarget st addr.cnode addr.slot - 1)) = false := by
+    unfold retireTargetsIrqNode at hIrq
+    simpa [h0] using hIrq
+  obtain ⟨c, hc, hFin, hTg⟩ := slotRetireTarget_pageTable h0 hpt0 hN
+  have hNamed : SeLe4n.ObjId.ofNat (slotRetireTarget st addr.cnode addr.slot - 1) ∈
+      slotPageTables st addr := by
+    have hG : (st.getPageTable? (SeLe4n.ObjId.ofNat
+        (slotRetireTarget st addr.cnode addr.slot - 1))).isSome = true := by
+      rw [(SystemState.getPageTable?_eq_some_iff _ _ pt1).2 hpt0]; rfl
+    unfold slotPageTables
+    rw [show st.slotCapAt addr = some c from hc]
+    simp [capabilityPageTable, hTg, hG, hFin]
+  exact finaliseDestroyedCapabilities_unnames ec hW1 hT1 hF hNamed r R s hr hs hEq
+
 /-- **`.cspaceDelete` keeps every mapping's tables and every slot's record**:
 the slot delete writes a CNode or a thread, the finalisation keeps both facts,
-and the retire erases a page table only through the final `.object` capability
-the delete destroyed (`slotRetireTarget_pageTable`), which named the table to
-the finalisation, whose detach took its slot out of its root
-(`finaliseDestroyedCapabilities_unnames`). -/
+and the retire erases a page table only where no slot names it
+(`cspaceDeleteSlotFinalising_retireUnnamed`). -/
 theorem cspaceDeleteSlotFinalising_preserves_coverage (ec : Concurrency.CoreId) (addr : CSpaceAddr)
     {st st' : SystemState} (hW : teardownWellFormed st)
     (h : cspaceDeleteSlotFinalising ec addr st = .ok ((), st')) :
     (mappingsCovered st → mappingsCovered st') ∧
       (tableRefsRecorded st → tableRefsRecorded st') := by
   obtain ⟨st1, st2, hD, hF, rfl⟩ := cspaceDeleteSlotFinalising_ok ec addr st st' h
-  obtain ⟨k1C, k1T, k1P⟩ := cspaceDeleteSlot_coverage hW.1 hD
+  obtain ⟨k1C, k1T, -⟩ := cspaceDeleteSlot_coverage hW.1 hD
   have hW1 := cspaceDeleteSlot_preserves_teardownWellFormed hW hD
-  obtain ⟨hI2, hOnly, -⟩ := finaliseDestroyedCapabilities_ok_frame ec _ _ st1 st2 hW1.1 hF
-  have hX : ∀ (_ : tableRefsRecorded st1), retireTargetsIrqNode (slotRetireTarget st addr.cnode addr.slot) = false →
-      slotRetireTarget st addr.cnode addr.slot ≠ 0 →
-      ∀ (r : SeLe4n.ObjId) (R : VSpaceRoot) (s : PageTableSlot),
-        st2.objects[r]? = some (.vspaceRoot R) → s ∈ R.tables →
-        s.table ≠ SeLe4n.ObjId.ofNat (slotRetireTarget st addr.cnode addr.slot - 1) := by
-    intro hT1 hIrq h0 r R s hr hs hEq
-    have hT2 := finaliseDestroyedCapabilities_preserves_tableRefsRecorded ec _ _ hW1 hT1 hF
-    obtain ⟨pt, hpt, -⟩ := hT2 r R s hr hs
-    rw [hEq] at hpt
-    obtain ⟨pt1, hpt1, -⟩ := hOnly.pageTable_back hpt
-    have hpt0 := k1P _ pt1 hpt1
-    have hN : isIrqNodeObjId InterruptLineSet.capacity
-        (SeLe4n.ObjId.ofNat (slotRetireTarget st addr.cnode addr.slot - 1)) = false := by
-      unfold retireTargetsIrqNode at hIrq
-      simpa [h0] using hIrq
-    obtain ⟨c, hc, hFin, hTg⟩ := slotRetireTarget_pageTable h0 hpt0 hN
-    have hNamed : SeLe4n.ObjId.ofNat (slotRetireTarget st addr.cnode addr.slot - 1) ∈
-        slotPageTables st addr := by
-      have hG : (st.getPageTable? (SeLe4n.ObjId.ofNat
-          (slotRetireTarget st addr.cnode addr.slot - 1))).isSome = true := by
-        rw [(SystemState.getPageTable?_eq_some_iff _ _ pt1).2 hpt0]; rfl
-      unfold slotPageTables
-      rw [show st.slotCapAt addr = some c from hc]
-      simp [capabilityPageTable, hTg, hG, hFin]
-    exact finaliseDestroyedCapabilities_unnames ec hW1 hT1 hF hNamed r R s hr hs hEq
+  obtain ⟨hI2, -, -⟩ := finaliseDestroyedCapabilities_ok_frame ec _ _ st1 st2 hW1.1 hF
   refine ⟨fun hC => ?_, fun hT => ?_⟩
   · exact retireFinalisedObject_preserves_mappingsCovered ec _ _ st2 hI2
       (finaliseDestroyedCapabilities_preserves_mappingsCovered ec _ _ hW1 (k1C hC) hF)
-  · have hT1 := k1T hT
-    exact (retireFinalisedObject_preserves_coverage ec _ _ st2 hI2 (hX hT1)).2
-      (finaliseDestroyedCapabilities_preserves_tableRefsRecorded ec _ _ hW1 hT1 hF)
+  · exact (retireFinalisedObject_preserves_coverage ec _ _ st2 hI2
+      (cspaceDeleteSlotFinalising_retireUnnamed ec addr hW hT hD hF)).2
+      (finaliseDestroyedCapabilities_preserves_tableRefsRecorded ec _ _ hW1 (k1T hT) hF)
 
 /-- The finalisation of one object alone keeps both facts: it writes no root
 and no page table. -/
