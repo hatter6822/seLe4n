@@ -614,6 +614,32 @@ theorem unmapPage_asid_eq
   | some _ =>
       simp [hLookup] at hUnmap; cases hUnmap; rfl
 
+/-- WS-SX SX53.3 part 3.5.2: `mapPage` keeps the root's tables. -/
+theorem mapPage_tables_eq
+    (root root' : VSpaceRoot) (vaddr : SeLe4n.VAddr) (paddr : SeLe4n.PAddr)
+    (perms : PagePermissions) (hMap : root.mapPage vaddr paddr perms = some root') :
+    root'.tables = root.tables := by
+  unfold mapPage at hMap
+  split at hMap
+  · simp at hMap
+  · split at hMap
+    · simp at hMap
+    · cases hLookup : root.mappings[vaddr]? with
+      | some _ => simp [hLookup] at hMap
+      | none =>
+          simp [hLookup] at hMap; cases hMap; rfl
+
+/-- WS-SX SX53.3 part 3.5.2: `unmapPage` keeps the root's tables. -/
+theorem unmapPage_tables_eq
+    (root root' : VSpaceRoot) (vaddr : SeLe4n.VAddr)
+    (hUnmap : root.unmapPage vaddr = some root') :
+    root'.tables = root.tables := by
+  unfold unmapPage at hUnmap
+  cases hLookup : root.mappings[vaddr]? with
+  | none => simp [hLookup] at hUnmap
+  | some _ =>
+      simp [hLookup] at hUnmap; cases hUnmap; rfl
+
 /-- WS-G6: If `lookup` returns `none`, the vaddr has no mapping in the RHTable. -/
 theorem lookup_eq_none_iff
     (root : VSpaceRoot)

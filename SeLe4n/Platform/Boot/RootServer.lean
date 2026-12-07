@@ -79,7 +79,10 @@ def rootServerFrame (r : RootServerReservation) : FrameObject :=
     `vsId` at the slot the walk to the buffer address takes.  WS-SX SX53.3 part
     3.3: at levels 1 and 2 the entry the walk takes holds the next level's table,
     its descriptor and its object, as `.pageTableMap` writes the parent's entry
-    (seL4's `create_it_pt_cap` stores the PDE); every other entry is invalid. -/
+    (seL4's `create_it_pt_cap` stores the PDE).  WS-SX SX53.3 part 3.5.2: at
+    level 3 the buffer's leaf entry holds the buffer page's descriptor and a
+    zero second word, as the frame map writes it (seL4's `map_it_frame_cap`
+    stores the PTE).  Every other entry is invalid. -/
 def rootServerTable (r : RootServerReservation) (vsId : SeLe4n.ObjId) (l : Nat) :
     PageTableObject :=
   let t := ({ base := r.pageAddr l } : PageTableObject).installedAt vsId l
@@ -87,7 +90,9 @@ def rootServerTable (r : RootServerReservation) (vsId : SeLe4n.ObjId) (l : Nat) 
   if l < 3 then
     t.withEntry (PageTableSlot.indexOf (l + 1) r.bufferVAddr)
       (tableDescriptorWord (r.pageAddr (l + 1))) (tableEntryObjectWord (r.objId (l + 1)))
-  else t
+  else
+    t.withEntry (leafEntryIndex r.bufferVAddr)
+      (userPageDescriptorValue (r.pageAddr 0) rootServerBufferPerms) 0
 
 /-- The level-`l` table sits on the reservation's page `l`. -/
 theorem rootServerTable_base (r : RootServerReservation) (vsId : SeLe4n.ObjId) (l : Nat) :

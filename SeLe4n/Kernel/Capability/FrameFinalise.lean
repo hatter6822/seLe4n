@@ -1209,29 +1209,6 @@ so neither copies a table (`vspaceUnmapFrameCap_eq_performAt`). -/
   (vspaceUnmapFrameCapTeardownAt executingCore cnode slot st).storeCNodeWith cnode
     (·.clearMappingCells slot)
 
-/-- WS-SX SX53.3 part 3.5.2: **a write below the top level leaves every key
-holding no page table as it was**, under no resize, on every table: it rewrites
-one table's slot in place. -/
-theorem writeSlotEntryState_get?_of_not_table {rootId : SeLe4n.ObjId} {level index : Nat}
-    {d e : UInt64} {st : SystemState} {x : SeLe4n.ObjId} (hL : 1 < level)
-    (hNo : st.objects.noResizeDue) (hX : ∀ t, st.objects[x]? ≠ some (.pageTable t)) :
-    (Architecture.writeSlotEntryState rootId level index d e st).objects[x]? = st.objects[x]? := by
-  unfold Architecture.writeSlotEntryState
-  rw [if_neg (by omega)]
-  split
-  · cases hT : st.objects[Architecture.parentSlotTable st rootId level index]? with
-    | none => unfold SystemState.storePageTableWith; rw [hT]
-    | some o =>
-      cases o with
-      | pageTable t =>
-        rw [SystemState.storePageTableWith_objects hT]
-        have hNe : Architecture.parentSlotTable st rootId level index ≠ x := by
-          intro h; rw [h] at hT; exact hX t hT
-        exact RobinHood.RHTable.get?_insert_ne_of_findsInPlace x _
-          (RobinHood.RHTable.findsInPlace_of_get? hNo hT) hNe
-      | _ => unfold SystemState.storePageTableWith; rw [hT]
-  · rfl
-
 /-- **The teardown leaves every object but the root and the leaf table it
 rewrites as it was** when no resize is due: one page's unmap stores the root
 over a present key and writes its leaf table's entry, each an in-place insert
@@ -1265,7 +1242,7 @@ theorem vspaceUnmapFrameCapTeardownAt_objects_ne (ec : Concurrency.CoreId)
             = st.objects[x]? := by
           rw [hS]
           exact RobinHood.RHTable.get?_insert_ne_of_findsInPlace x _ hIn hNe
-        rw [writeSlotEntryState_get?_of_not_table (by decide)
+        rw [Architecture.writeSlotEntryState_get?_of_not_table (by decide)
           (RobinHood.RHTable.noResizeDue_of_findsInPlace (k := rid) (by
             rw [hS, RobinHood.RHTable.findsInPlace_insert_of_findsInPlace _ _ hIn]; exact hIn))
           (fun t h => hXT t (hS0 ▸ h)), hS0]

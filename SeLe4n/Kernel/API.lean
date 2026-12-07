@@ -4743,7 +4743,7 @@ theorem vspaceMapFromFrameCap_ok_records (tid : SeLe4n.ThreadId) (executingCore 
     · rw [hCn2] at hr; cases hr
     · rw [hCn2] at hg; cases hg
   have hCnPre : st.objects[frameSlot.cnode]? = some (.cnode cn) := by
-    rw [← (vspaceObjectOnlyWrite.of_vspaceRootOnlyWrite hW).eq_of_not_translation'
+    rw [← hW.eq_of_not_translation'
       (fun r hr => by rw [hCn1] at hr; cases hr) (fun t ht => by rw [hCn1] at ht; cases ht)]
     exact hCn1
   have hCapEq : cap = frameCap := by

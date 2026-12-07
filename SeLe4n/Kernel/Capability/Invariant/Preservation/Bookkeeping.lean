@@ -249,7 +249,8 @@ theorem storeObjectState_ghostsKept {id : SeLe4n.ObjId} {obj old : KernelObject}
     SystemState.ghostsKept (storeObjectState id obj st) st :=
   .storeObject_sameKind (storeObject_eq_storeObjectState id obj st) hOld hK hNP
 
-/-- One page's unmap writes the root the ASID resolves to, as a root. -/
+/-- One page's unmap writes the root the ASID resolves to, as a root, and its
+leaf table, as a table. -/
 theorem unmapPageState_ghostsKept (ec : Concurrency.CoreId) (asid : SeLe4n.ASID)
     (vaddr : SeLe4n.VAddr) (st : SystemState) :
     SystemState.ghostsKept (unmapPageState ec asid vaddr st) st := by
@@ -267,7 +268,9 @@ theorem unmapPageState_ghostsKept (ec : Concurrency.CoreId) (asid : SeLe4n.ASID)
         (storeObjectState_ghostsKept (old := .vspaceRoot root) (obj := .vspaceRoot root')
           (st := Architecture.recordPhysicalWrites st (Architecture.mappingStore? st root' vaddr).toList)
           (by rw [Architecture.recordPhysicalWrites_objects]; exact hO) rfl).trans ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl, fun h => ⟨h, fun _ => rfl⟩⟩
+      have hG := (writeSlotEntryState_ghostsKept rootId 4 (Architecture.leafEntryIndex vaddr) 0 0 _).trans hG
       dsimp only
+      generalize Architecture.writeSlotEntryState rootId 4 (Architecture.leafEntryIndex vaddr) 0 0 _ = X at hG ⊢
       split <;> exact ⟨hG.index, hG.indexSet, hG.types, hG.objectsCapacity, hG.pools, hG.asidPools,
         hG.asidPoolObjects⟩
 

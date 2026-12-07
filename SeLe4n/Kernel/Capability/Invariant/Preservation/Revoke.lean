@@ -57,8 +57,8 @@ theorem storeObjectState_cdt (id : SeLe4n.ObjId) (obj : KernelObject) (st : Syst
     (storeObjectState id obj st).cdt = st.cdt :=
   storeObject_cdt_eq st _ id obj (storeObject_eq_storeObjectState id obj st)
 
-/-- One page's unmap writes a VSpace root and the hardware ledgers, never the
-tree. -/
+/-- One page's unmap writes a VSpace root, its leaf table and the hardware
+ledgers, never the tree. -/
 theorem unmapPageState_cdt (ec : Concurrency.CoreId) (asid : SeLe4n.ASID)
     (vaddr : SeLe4n.VAddr) (st : SystemState) :
     (unmapPageState ec asid vaddr st).cdt = st.cdt := by
@@ -70,9 +70,14 @@ theorem unmapPageState_cdt (ec : Concurrency.CoreId) (asid : SeLe4n.ASID)
     · rfl
     · next root' _ =>
       dsimp only
-      split <;>
+      have hW : (Architecture.writeSlotEntryState rootId 4 (Architecture.leafEntryIndex vaddr) 0 0
+          (storeObjectState rootId (.vspaceRoot root') (Architecture.recordPhysicalWrites st
+            (Architecture.mappingStore? st root' vaddr).toList))).cdt = st.cdt := by
+        rw [writeSlotEntryState_eq_with]
         exact storeObjectState_cdt rootId (.vspaceRoot root') (Architecture.recordPhysicalWrites st
           (Architecture.mappingStore? st root' vaddr).toList)
+      generalize Architecture.writeSlotEntryState rootId 4 (Architecture.leafEntryIndex vaddr) 0 0 _ = X at hW ⊢
+      split <;> exact hW
 
 theorem unmapLivePagesState_cdt (ec : Concurrency.CoreId) :
     ∀ (ps : List MappedPage) (st : SystemState), (unmapLivePagesState ec ps st).cdt = st.cdt
