@@ -1308,6 +1308,37 @@ private def runBootInterfaceChecks : IO Unit := do
     assertBool s!"...and by the checked boot ({name})"
       ((SeLe4n.Platform.Boot.bootFromPlatformChecked cfg).isOk == false)
 
+/-- WS-SX SX53.3 part 3.4: a configured address space names an object at each
+    table slot and at each top-level entry's second word, so the idle-slot
+    check reads both; the object check refuses a configured root with a valid
+    top-level entry, and the kernel root's check refuses a table page. -/
+def runBootVSpaceRootTableChecks : IO Unit := do
+  let idleObj : SeLe4n.ObjId := (idleThreadId ⟨0, by decide⟩).toObjId
+  let plain : VSpaceRoot := { asid := SeLe4n.ASID.ofNat 1, mappings := {} }
+  assertBool "a configured root with no slot and fresh entries references no idle slot"
+    (SeLe4n.Platform.Boot.bootObjectReferencesReservedIdleSlot (.vspaceRoot plain) == false)
+  assertBool "NEGATIVE: a root whose table slot names an idle object references the slot"
+    (SeLe4n.Platform.Boot.bootObjectReferencesReservedIdleSlot
+      (.vspaceRoot { plain with tables := [⟨1, 0, idleObj⟩] }) == true)
+  let named : VSpaceRoot := { plain with
+    topEntries := (TableEntries.fresh ()).writeEntry 3 3
+      (SeLe4n.Kernel.Architecture.tableEntryObjectWord idleObj) }
+  assertBool "NEGATIVE: a root whose top-level entry names an idle object references the slot"
+    (SeLe4n.Platform.Boot.bootObjectReferencesReservedIdleSlot (.vspaceRoot named) == true)
+  assertBool "a configured root with fresh entries passes the object check"
+    (SeLe4n.Platform.Boot.bootSafeObjectCheck (.vspaceRoot plain) == true)
+  let valid : VSpaceRoot := { plain with
+    topEntries := (TableEntries.fresh ()).writeEntry 5 3
+      (SeLe4n.Kernel.Architecture.tableEntryObjectWord ⟨9⟩) }
+  assertBool "NEGATIVE: a configured root with a valid top-level entry is refused"
+    (SeLe4n.Platform.Boot.bootSafeObjectCheck (.vspaceRoot valid) == false)
+  let kernelRoot := SeLe4n.Platform.RPi5.VSpaceBoot.rpi5BootVSpaceRoot
+  assertBool "the kernel's boot root passes its check"
+    (SeLe4n.Platform.RPi5.VSpaceBoot.bootSafeVSpaceRootCheck kernelRoot == true)
+  assertBool "NEGATIVE: the kernel's boot root with a table page is refused"
+    (SeLe4n.Platform.RPi5.VSpaceBoot.bootSafeVSpaceRootCheck
+      { kernelRoot with tableBase := some (SeLe4n.PAddr.ofNat 0x7F000) } == false)
+
 def runSmpIdleChecks : IO Unit := do
   IO.println "WS-SM SM5.E — Per-core idle thread suite"
   IO.println "===================================="
@@ -1328,6 +1359,7 @@ def runSmpIdleChecks : IO Unit := do
   runBootInterruptHandlerChecks
   runBootInterfaceChecks
   runInactiveFlagChecks
+  runBootVSpaceRootTableChecks
   IO.println "===================================="
   IO.println "All SM5.E per-core idle thread checks PASS."
 
