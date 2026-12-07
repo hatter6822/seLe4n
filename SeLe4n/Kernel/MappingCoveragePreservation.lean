@@ -25,16 +25,16 @@ open SeLe4n.Model
 open SeLe4n.Kernel.Architecture
 
 /-- **The epoch tag keeps the fact**: it writes the root's epoch table, which
-the fact does not read, and the frame. -/
+the fact does not read, a leaf entry and the frame. -/
 theorem tagFrameMapping_preserves_mappingsCovered {asid : SeLe4n.ASID} {vaddr : SeLe4n.VAddr}
     {frameId : SeLe4n.ObjId} {perms : PagePermissions} {st st' : SystemState} {e : Nat}
     (hObjInv : st.objects.invExt) (hInv : mappingsCovered st)
     (h : tagFrameMapping asid vaddr frameId perms st = .ok (e, st')) : mappingsCovered st' := by
-  obtain ⟨f, rootId, root, st1, -, hRes, -, h1, h2⟩ := tagFrameMapping_ok asid vaddr frameId st st' e h
-  obtain ⟨-, hObj, -⟩ := Architecture.resolveAsidRoot_some_implies_obj st asid rootId root hRes
+  obtain ⟨f, rootId, root, st1, stW, -, hObj, -, -, -, h1, hW, h2, hI1, hIW, -⟩ :=
+    tagFrameMapping_ok_objects asid vaddr frameId hObjInv h
   have hC1 := mappingsCovered_store hInv hObjInv
     (fun r hr => by cases hr; exact (hInv _ _ hObj : root.mappingsCovered)) h1
-  exact mappingsCovered_store hC1 (storeObject_preserves_objects_invExt _ _ _ _ hObjInv h1)
+  exact mappingsCovered_store (mappingsCovered_writeSlotEntry hI1 hC1 hW) hIW
     (fun r hr => by cases hr) h2
 
 /-- **The live frame map keeps the fact.** -/
@@ -66,9 +66,7 @@ theorem vspaceMapFromFrameCap_preserves_mappingsCovered (tid : SeLe4n.ThreadId)
   have hC1 : mappingsCovered st1 := fun r rt hr => hCB r rt (hO1 ▸ hr)
   have hI1 : st1.objects.invExt := hO1 ▸ hIB
   have hC2 := tagFrameMapping_preserves_mappingsCovered hI1 hC1 hT
-  obtain ⟨f, rootId, root, stT, -, -, -, h1, h2⟩ := tagFrameMapping_ok _ _ _ st1 st2 epoch hT
-  have hI2 := storeObject_preserves_objects_invExt _ _ _ _
-    (storeObject_preserves_objects_invExt _ _ _ _ hI1 h1) h2
+  have hI2 := (tagFrameMapping_ok_frame _ _ _ st1 st2 epoch hI1 hT).1
   obtain ⟨cn, cap, -, -, h3⟩ := cspaceRecordFrameMapping_ok_decompose _ _ st2 st' hRec
   exact mappingsCovered_store hC2 hI2 (fun r hr => by cases hr) h3
 

@@ -291,20 +291,26 @@ theorem vspaceObjectOnlyWrite_keyFrame {st st' : SystemState}
     capabilityKeyFrame st st' :=
   ⟨keyInputsEq_of_vspaceObjectOnlyWrite h.2.1, h.2.2, h.1⟩
 
+/-- WS-SX SX53.3 part 3.3: **the parent-entry write keeps the capability key
+frame**: it stores a root over a root or a table over a table, none of which
+holds a scheduling key. -/
+theorem writeSlotEntry_keyFrame {rootId : SeLe4n.ObjId} {level index : Nat} {d e : UInt64}
+    {st st' : SystemState} (hObjInv : st.objects.invExt)
+    (h : Architecture.writeSlotEntry rootId level index d e st = .ok ((), st')) :
+    capabilityKeyFrame st st' :=
+  Architecture.writeSlotEntry_stage (capabilityKeyFrame_of_objects_scheduler_eq hObjInv rfl rfl)
+    (fun _ _ _ ho hs => storeObject_inert_keyFrame hObjInv hs (by rw [ho]; rfl) rfl)
+    (fun _ _ _ ho hs => storeObject_inert_keyFrame hObjInv hs (by rw [ho]; rfl) rfl) h
+
 theorem tagFrameMapping_keyFrame (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
     (frameId : SeLe4n.ObjId) {perms : PagePermissions} (st st' : SystemState) (e : Nat) (hObjInv : st.objects.invExt)
     (hStep : tagFrameMapping asid vaddr frameId perms st = .ok (e, st')) :
     capabilityKeyFrame st st' := by
-  obtain ⟨f, rootId, root, st1, hF, hR, -, h1, h2⟩ :=
-    tagFrameMapping_ok asid vaddr frameId st st' e hStep
-  have hRootPre := (Architecture.resolveAsidRoot_some_implies_obj st asid rootId root hR).2.1
-  have hFramePre := (SystemState.getFrame?_eq_some_iff st frameId f).mp hF
-  have k1 := storeObject_inert_keyFrame hObjInv h1 (by rw [hRootPre]; rfl) rfl
-  have hNe : frameId ≠ rootId := by
-    intro hEq; rw [hEq, hRootPre] at hFramePre; cases hFramePre
-  have hFrame1 : st1.objects[frameId]? = some (.frame f) := by
-    rw [storeObject_objects_ne st st1 _ _ _ hNe hObjInv h1]; exact hFramePre
-  exact k1.trans (storeObject_inert_keyFrame k1.2.2 h2 (by rw [hFrame1]; rfl) rfl)
+  obtain ⟨f, rootId, root, st1, stW, -, hRootPre, -, -, -, h1, hW, h2, hI1, hIW, hFrW⟩ :=
+    tagFrameMapping_ok_objects asid vaddr frameId hObjInv hStep
+  exact ((storeObject_inert_keyFrame hObjInv h1 (by rw [hRootPre]; rfl) rfl).trans
+    (writeSlotEntry_keyFrame hI1 hW)).trans
+    (storeObject_inert_keyFrame hIW h2 (by rw [hFrW]; rfl) rfl)
 
 theorem cspaceRecordFrameMapping_keyFrame (addr : CSpaceAddr) (m : FrameMapping)
     (st st' : SystemState) (hObjInv : st.objects.invExt)
@@ -539,17 +545,6 @@ theorem performDetachWrites_keyFrame {st : SystemState} (hObjInv : st.objects.in
   capabilityKeyFrame_of_objects_scheduler_eq hObjInv
     (Architecture.performDetachWrites_objects _ _ _ _)
     (Architecture.performDetachWrites_scheduler _ _ _ _)
-
-/-- WS-SX SX53.3 part 3.3: **the parent-entry write keeps the capability key
-frame**: it stores a root over a root or a table over a table, none of which
-holds a scheduling key. -/
-theorem writeSlotEntry_keyFrame {rootId : SeLe4n.ObjId} {level index : Nat} {d e : UInt64}
-    {st st' : SystemState} (hObjInv : st.objects.invExt)
-    (h : Architecture.writeSlotEntry rootId level index d e st = .ok ((), st')) :
-    capabilityKeyFrame st st' :=
-  Architecture.writeSlotEntry_stage (capabilityKeyFrame_of_objects_scheduler_eq hObjInv rfl rfl)
-    (fun _ _ _ ho hs => storeObject_inert_keyFrame hObjInv hs (by rw [ho]; rfl) rfl)
-    (fun _ _ _ ho hs => storeObject_inert_keyFrame hObjInv hs (by rw [ho]; rfl) rfl) h
 
 theorem pageTableMap_keyFrame (tableId rootId : SeLe4n.ObjId) (vaddr : SeLe4n.VAddr)
     (st st' : SystemState) (hObjInv : st.objects.invExt)

@@ -621,22 +621,15 @@ theorem vspaceMapFromFrameCap_preserves_tableRefsRecorded (tid : SeLe4n.ThreadId
                 ((recordPhysicalWrites_objects _ _).symm ▸ hObjInv) hS) hWE
   have hC1 : tableRefsRecorded st1 := by unfold tableRefsRecorded; rw [hO1]; exact hCB
   have hI1 : st1.objects.invExt := hO1 ▸ hIB
-  obtain ⟨f, rootId, root, stT, hF, hRes, -, h1, h2⟩ := tagFrameMapping_ok _ _ _ st1 st2 epoch hT
-  obtain ⟨-, hObj, -⟩ := resolveAsidRoot_some_implies_obj st1 _ rootId root hRes
-  have hFo := (SystemState.getFrame?_eq_some_iff _ _ f).1 hF
+  obtain ⟨f, rootId, root, stT, stW, -, hObj, -, -, -, h1, hW, h2, hIT, hIW, hFW⟩ :=
+    tagFrameMapping_ok_objects _ _ _ hI1 hT
   have hCT := tableRefsRecorded_storeKeepingSlots hC1 hI1
     (fun pt e => by rw [hObj] at e; cases e)
     (fun R' hR' => ⟨root, hObj, by cases hR'; exact fun s hs => hs⟩) h1
-  have hIT := storeObject_preserves_objects_invExt _ _ _ _ hI1 h1
-  have hNoPT : ∀ (k : SeLe4n.ObjId) (fr : FrameObject), st1.objects[k]? = some (.frame fr) →
-      ∀ pt, stT.objects[k]? ≠ some (.pageTable pt) := by
-    intro k fr hk pt e
-    by_cases hk' : k = rootId
-    · rw [hk', storeObject_objects_eq _ _ _ _ hI1 h1] at e; cases e
-    · rw [storeObject_objects_ne _ _ _ _ _ hk' hI1 h1, hk] at e; cases e
-  have hC2 := tableRefsRecorded_storeKeepingSlots hCT hIT (hNoPT _ f hFo)
+  have hCW := tableRefsRecorded_writeSlotEntry hIT hCT hW
+  have hC2 := tableRefsRecorded_storeKeepingSlots hCW hIW (fun pt e => by rw [hFW] at e; cases e)
     (fun R' hR' => by cases hR') h2
-  have hI2 := storeObject_preserves_objects_invExt _ _ _ _ hIT h2
+  have hI2 := storeObject_preserves_objects_invExt _ _ _ _ hIW h2
   obtain ⟨cn, cap, hCn, -, h3⟩ := cspaceRecordFrameMapping_ok_decompose _ _ st2 st' hRec
   have hCno := (SystemState.getCNode?_eq_some_iff _ _ cn).1 hCn
   exact tableRefsRecorded_storeKeepingSlots hC2 hI2

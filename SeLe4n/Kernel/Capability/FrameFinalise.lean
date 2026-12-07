@@ -415,9 +415,6 @@ noncomputable def pageTablesDetached (st : SystemState) (orphans : List (SeLe4n.
 theorem withTopEntry_asid (r : VSpaceRoot) (j : Nat) (d e : UInt64) :
     (r.withTopEntry j d e).asid = r.asid := by cases r; rfl
 
-theorem withTopEntry_mappingEpochs (r : VSpaceRoot) (j : Nat) (d e : UInt64) :
-    (r.withTopEntry j d e).mappingEpochs = r.mappingEpochs := by cases r; rfl
-
 /-- **A write that keeps every root object and every ASID binding keeps the
 VSpace bundle**: the bundle reads the roots and the bindings alone. -/
 theorem vspaceInvariantBundle_of_roots_iff {st st' : SystemState}
@@ -461,8 +458,8 @@ theorem writeSlotEntry_preserves_teardownWellFormed {rootId : SeLe4n.ObjId} {lev
       hW.2 hW.1 hR (withTopEntry_asid r index d e) (fun _ _ hm => ?_) ?_
       (fun _ => ⟨fun _ _ he => ?_, fun _ hs => ?_⟩) hS
     · rwa [Architecture.mappings_withTopEntry] at hm
-    · rw [Architecture.mappings_withTopEntry, withTopEntry_mappingEpochs]; exact hK
-    · rwa [withTopEntry_mappingEpochs] at he
+    · rw [Architecture.mappings_withTopEntry, Architecture.mappingEpochs_withTopEntry]; exact hK
+    · rwa [Architecture.mappingEpochs_withTopEntry] at he
     · rwa [Architecture.tables_withTopEntry] at hs
   · refine vspaceInvariantBundle_of_roots_iff (fun oid r => ?_) (writeSlotEntry_asidLookup hW.1 h) hW.2
     by_cases hk : oid = Architecture.parentSlotTable st rootId level index

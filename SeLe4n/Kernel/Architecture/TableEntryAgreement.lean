@@ -106,17 +106,31 @@ below the level-3 slots (`leafEntryIndex`).  A name the leaf clause states
 over, which no kernel path computes, so it is not compiled. -/
 noncomputable def leafPageVAddr (k : Nat) : SeLe4n.VAddr := SeLe4n.VAddr.ofNat (k <<< 12)
 
+/-- **The epoch word `root` records for `vaddr`**: the epoch of its mapping
+there (`VSpaceRoot.mappingEpochs`, written by the tag), or zero where it
+records none.  A name the leaf clause states over; the tag writes the epoch it
+hands out, so it is not compiled. -/
+noncomputable def mappingEpochWord (root : VSpaceRoot) (vaddr : SeLe4n.VAddr) : UInt64 :=
+  match root.mappingEpochs[vaddr]? with
+  | some n => n.toUInt64
+  | none => 0
+
 /-- **The address space's leaf tables agree with its translations**: every
-translation sits at a page boundary, and entry `j` of each leaf table it holds,
-the table its level-3 slot names, holds the descriptor of the translation of
-the page the slot's index followed by `j` numbers, or zero where there is none,
-and a zero second word. -/
+translation sits at a page boundary, every recorded epoch is a translation's,
+and entry `j` of each leaf table it holds, the table its level-3 slot names,
+holds the descriptor of the translation of the page the slot's index followed
+by `j` numbers, or zero where there is none, and in its second word the epoch
+recorded for that page (WS-SX SX53.3 part 3.5.4, a seLe4n hardening beyond
+seL4's PTE), so (0, 0) where nothing is mapped. -/
 def _root_.SeLe4n.Model.VSpaceRoot.leavesAgree (st : SystemState) (root : VSpaceRoot) : Prop :=
   root.tableBase.isSome = true →
     (∀ (v : SeLe4n.VAddr) (e : SeLe4n.PAddr × PagePermissions),
       root.mappings[v]? = some e → v.toNat % SeLe4n.pageBytes = 0) ∧
+    (∀ (v : SeLe4n.VAddr) (n : Nat), root.mappingEpochs[v]? = some n →
+      ∃ e, root.mappings[v]? = some e) ∧
     (∀ s ∈ root.tables, s.level = 3 → ∀ t, st.objects[s.table]? = some (.pageTable t) →
-      ∀ j, j < 512 → t.entries.entryIs j (mappingDescriptorWord root (leafPageVAddr (s.index * 512 + j))) 0)
+      ∀ j, j < 512 → t.entries.entryIs j (mappingDescriptorWord root (leafPageVAddr (s.index * 512 + j)))
+        (mappingEpochWord root (leafPageVAddr (s.index * 512 + j))))
 
 /-- **Every address space's leaf tables agree with its translations.** -/
 def leafEntriesAgree (st : SystemState) : Prop :=
@@ -326,54 +340,113 @@ theorem mappingDescriptorWord_of_none {r : VSpaceRoot} {v : SeLe4n.VAddr}
   unfold mappingDescriptorWord VSpaceRoot.lookup
   rw [h]
 
+/-- The epoch word reads the root's epoch at the address alone. -/
+theorem mappingEpochWord_congr {r r' : VSpaceRoot} {v : SeLe4n.VAddr}
+    (h : r'.mappingEpochs[v]? = r.mappingEpochs[v]?) :
+    mappingEpochWord r' v = mappingEpochWord r v := by
+  unfold mappingEpochWord
+  rw [h]
+
+/-- The epoch word of an address with no epoch is zero. -/
+theorem mappingEpochWord_of_none {r : VSpaceRoot} {v : SeLe4n.VAddr}
+    (h : r.mappingEpochs[v]? = none) : mappingEpochWord r v = 0 := by
+  unfold mappingEpochWord
+  rw [h]
+
+/-- The epoch word of an address with an epoch is the epoch as a word. -/
+theorem mappingEpochWord_of_some {r : VSpaceRoot} {v : SeLe4n.VAddr} {n : Nat}
+    (h : r.mappingEpochs[v]? = some n) : mappingEpochWord r v = n.toUInt64 := by
+  unfold mappingEpochWord
+  rw [h]
+
+/-- **Where a root whose epochs are its translations' maps nothing, both words
+are zero.** -/
+theorem leafWords_of_unmapped {r : VSpaceRoot} {v : SeLe4n.VAddr}
+    (hE : ∀ (w : SeLe4n.VAddr) (n : Nat), r.mappingEpochs[w]? = some n →
+      ∃ e, r.mappings[w]? = some e)
+    (h : r.mappings[v]? = none) : mappingDescriptorWord r v = 0 ∧ mappingEpochWord r v = 0 := by
+  refine ⟨mappingDescriptorWord_of_none h, mappingEpochWord_of_none ?_⟩
+  cases hn : r.mappingEpochs[v]? with
+  | none => rfl
+  | some n =>
+    obtain ⟨e, he⟩ := hE v n hn
+    rw [h] at he; cases he
+
+/-- **An address the step keeps or erases**: its translation and its epoch
+are both as they were, or both gone. -/
+def _root_.SeLe4n.Model.VSpaceRoot.keepsOrErasesAt (r r' : VSpaceRoot) (v : SeLe4n.VAddr) : Prop :=
+  (r'.mappings[v]? = r.mappings[v]? ∧ r'.mappingEpochs[v]? = r.mappingEpochs[v]?) ∨
+    (r'.mappings[v]? = none ∧ r'.mappingEpochs[v]? = none)
+
+theorem keepsOrErasesAt_refl (r : VSpaceRoot) (v : SeLe4n.VAddr) : r.keepsOrErasesAt r v :=
+  .inl ⟨rfl, rfl⟩
+
 /-- **An address space whose kept leaf tables are as they were, and whose
-translations at their pages are as they were, agrees after as before**: every
-leaf slot it holds it held, the table there is the one it was, every
-translation it holds it held, and the translations at the slot's pages are
-unchanged. -/
+translations and epochs at their pages are as they were, agrees after as
+before**: every leaf slot it holds it held, the table there is the one it was,
+every address keeps or loses its translation and epoch together, and the
+translations and epochs at the slot's pages are unchanged. -/
 theorem leavesAgree_of_kept {st st' : SystemState} {r r' : VSpaceRoot} (h : r.leavesAgree st)
     (hB : r'.tableBase = r.tableBase)
-    (hSub : ∀ (v : SeLe4n.VAddr) (e : SeLe4n.PAddr × PagePermissions),
-      r'.mappings[v]? = some e → ∃ e', r.mappings[v]? = some e')
+    (hSub : ∀ v, r.keepsOrErasesAt r' v)
     (hS : ∀ s ∈ r'.tables, s.level = 3 → s ∈ r.tables ∧
       (∀ t', st'.objects[s.table]? = some (.pageTable t') →
         st.objects[s.table]? = some (.pageTable t')) ∧
       ∀ j, j < 512 → r'.mappings[leafPageVAddr (s.index * 512 + j)]? =
-        r.mappings[leafPageVAddr (s.index * 512 + j)]?) :
+        r.mappings[leafPageVAddr (s.index * 512 + j)]? ∧
+        r'.mappingEpochs[leafPageVAddr (s.index * 512 + j)]? =
+        r.mappingEpochs[leafPageVAddr (s.index * 512 + j)]?) :
     r'.leavesAgree st' := by
   intro hB'
-  obtain ⟨hAl, hL⟩ := h (hB ▸ hB')
-  refine ⟨fun v e hv => ?_, fun s hs hl t' ht' j hj => ?_⟩
-  · obtain ⟨e', he'⟩ := hSub v e hv
-    exact hAl v e' he'
+  obtain ⟨hAl, hEp, hL⟩ := h (hB ▸ hB')
+  refine ⟨fun v e hv => ?_, fun v n hv => ?_, fun s hs hl t' ht' j hj => ?_⟩
+  · rcases hSub v with ⟨hM, -⟩ | ⟨hM, -⟩ <;> rw [hM] at hv
+    · exact hAl v e hv
+    · cases hv
+  · rcases hSub v with ⟨hM, hE⟩ | ⟨-, hE⟩ <;> rw [hE] at hv
+    · rw [hM]; exact hEp v n hv
+    · cases hv
   · obtain ⟨hs0, hT, hM⟩ := hS s hs hl
-    rw [mappingDescriptorWord_congr (hM j hj)]
+    rw [mappingDescriptorWord_congr (hM j hj).1, mappingEpochWord_congr (hM j hj).2]
     exact hL s hs0 hl t' (hT t' ht') j hj
 
-/-- **A step that keeps every root's slots, table page and translations, and
-every table's entries, keeps the leaf agreement.** -/
+/-- **An address space whose leaf tables are as they were agrees after as
+before.** -/
+theorem leavesAgree_of_tablesKept {st st' : SystemState} {r : VSpaceRoot} (h : r.leavesAgree st)
+    (hS : ∀ s ∈ r.tables, s.level = 3 → ∀ t', st'.objects[s.table]? = some (.pageTable t') →
+        st.objects[s.table]? = some (.pageTable t')) :
+    r.leavesAgree st' :=
+  leavesAgree_of_kept h rfl (keepsOrErasesAt_refl r)
+    (fun s hs hl => ⟨hs, hS s hs hl, fun _ _ => ⟨rfl, rfl⟩⟩)
+
+/-- **A step that keeps every root's slots, table page, translations and
+epochs, and every table's entries, keeps the leaf agreement.** -/
 theorem leafEntriesAgree_of_frame {st st' : SystemState} (h : leafEntriesAgree st)
     (hR : ∀ (id : SeLe4n.ObjId) (r' : VSpaceRoot), st'.objects[id]? = some (.vspaceRoot r') →
       ∃ r, st.objects[id]? = some (.vspaceRoot r) ∧ r'.tables = r.tables ∧
-        r'.tableBase = r.tableBase ∧ r'.mappings = r.mappings)
+        r'.tableBase = r.tableBase ∧ r'.mappings = r.mappings ∧
+        r'.mappingEpochs = r.mappingEpochs)
     (hP : ∀ (id : SeLe4n.ObjId) (t' : PageTableObject), st'.objects[id]? = some (.pageTable t') →
       ∃ t, st.objects[id]? = some (.pageTable t) ∧ t'.entries = t.entries) :
     leafEntriesAgree st' := by
   intro rid r' hr' hB'
-  obtain ⟨r, hr, hT, hTB, hM⟩ := hR rid r' hr'
-  obtain ⟨hAl, hL⟩ := h rid r hr (hTB ▸ hB')
-  refine ⟨fun v e hv => hAl v e (hM ▸ hv), fun s hs hl t' ht' j hj => ?_⟩
-  obtain ⟨t, ht, hE⟩ := hP _ t' ht'
-  rw [hE, mappingDescriptorWord_congr (r := r) (r' := r') (by rw [hM])]
+  obtain ⟨r, hr, hT, hTB, hM, hEp⟩ := hR rid r' hr'
+  obtain ⟨hAl, hE, hL⟩ := h rid r hr (hTB ▸ hB')
+  refine ⟨fun v e hv => hAl v e (hM ▸ hv), fun v n hv => hM ▸ hE v n (hEp ▸ hv),
+    fun s hs hl t' ht' j hj => ?_⟩
+  obtain ⟨t, ht, hE'⟩ := hP _ t' ht'
+  rw [hE', mappingDescriptorWord_congr (r := r) (r' := r') (by rw [hM]),
+    mappingEpochWord_congr (r := r) (r' := r') (by rw [hEp])]
   exact hL s (hT ▸ hs) hl t ht j hj
 
-/-- **A step that keeps every root's slots, table page, top level and
-translations, every table's entries and clear record, and the base of every
-table a slot names, keeps the agreement.** -/
+/-- **A step that keeps every root's slots, table page, top level,
+translations and epochs, every table's entries and clear record, and the base
+of every table a slot names, keeps the agreement.** -/
 theorem tableEntriesAgree_of_frame {st st' : SystemState} (h : tableEntriesAgree st)
     (hR : ∀ (id : SeLe4n.ObjId) (r' : VSpaceRoot), st'.objects[id]? = some (.vspaceRoot r') →
       ∃ r, st.objects[id]? = some (.vspaceRoot r) ∧ r'.tables = r.tables ∧
-        r'.tableBase = r.tableBase ∧ r'.topEntries = r.topEntries ∧ r'.mappings = r.mappings)
+        r'.tableBase = r.tableBase ∧ r'.topEntries = r.topEntries ∧ r'.mappings = r.mappings ∧
+        r'.mappingEpochs = r.mappingEpochs)
     (hP : ∀ (id : SeLe4n.ObjId) (t' : PageTableObject), st'.objects[id]? = some (.pageTable t') →
       ∃ t, st.objects[id]? = some (.pageTable t) ∧ t'.entries = t.entries ∧
         (t'.installedIn = none → t.installedIn = none))
@@ -384,7 +457,7 @@ theorem tableEntriesAgree_of_frame {st st' : SystemState} (h : tableEntriesAgree
   ⟨tableLinkEntriesAgree_of_frame h.1
     (fun id r' hr' => let ⟨r, a, b, c, d, _⟩ := hR id r' hr'; ⟨r, a, b, c, d⟩) hP hB,
    leafEntriesAgree_of_frame h.2
-    (fun id r' hr' => let ⟨r, a, b, c, _, e⟩ := hR id r' hr'; ⟨r, a, b, c, e⟩)
+    (fun id r' hr' => let ⟨r, a, b, c, _, e, f⟩ := hR id r' hr'; ⟨r, a, b, c, e, f⟩)
     (fun id t' ht' => let ⟨t, a, b, _⟩ := hP id t' ht'; ⟨t, a, b⟩)⟩
 
 /-! ## The table install -/
@@ -800,9 +873,8 @@ theorem leafEntriesAgree_of_rootsKept {st st' : SystemState} (h : leafEntriesAgr
       st.objects[id]? = some (.vspaceRoot r) → s ∈ r.tables → s.level = 3 →
       st'.objects[s.table]? = st.objects[s.table]?) :
     leafEntriesAgree st' := fun id r hr =>
-  leavesAgree_of_kept (h id r (hR id r hr)) rfl (fun _ e he => ⟨e, he⟩)
-    (fun s hs hl => ⟨hs, fun t' ht' => by rw [← hS id r s (hR id r hr) hs hl]; exact ht',
-      fun _ _ => rfl⟩)
+  leavesAgree_of_tablesKept (h id r (hR id r hr))
+    (fun s hs hl t' ht' => by rw [← hS id r s (hR id r hr) hs hl]; exact ht')
 
 /-- **A table install keeps the leaf agreement**: the root gains one slot and
 no translation, the new table's entries, invalid while its record was clear,
@@ -817,6 +889,7 @@ theorem leafEntriesAgree_install {st st' : SystemState} {tableId rootId : SeLe4n
     (hRt : st'.objects[rootId]? = some (.vspaceRoot R0))
     (hR0 : R0.tables = (root.withTableSlot l idx tableId).tables)
     (hRB : R0.tableBase = root.tableBase) (hRM : R0.mappings = root.mappings)
+    (hRE : R0.mappingEpochs = root.mappingEpochs)
     (hT' : st'.objects[tableId]? = some (.pageTable t')) (hTE : t'.entries = table.entries)
     (hRoots : ∀ (x : SeLe4n.ObjId) (X : VSpaceRoot), x ≠ rootId →
       st'.objects[x]? = some (.vspaceRoot X) → st.objects[x]? = some (.vspaceRoot X))
@@ -829,12 +902,14 @@ theorem leafEntriesAgree_install {st st' : SystemState} {tableId rootId : SeLe4n
   · subst hr1
     rw [hRt] at hr; cases hr
     intro hB
-    obtain ⟨hAl, hL⟩ := hLeaf rid root hR (hRB ▸ hB)
-    refine ⟨fun v e hv => hAl v e (hRM ▸ hv), fun s hs hl t ht j hj => ?_⟩
+    obtain ⟨hAl, hEp, hL⟩ := hLeaf rid root hR (hRB ▸ hB)
+    refine ⟨fun v e hv => hAl v e (hRM ▸ hv), fun v n hv => hRM ▸ hEp v n (hRE ▸ hv),
+      fun s hs hl t ht j hj => ?_⟩
     rw [hR0] at hs
     simp only [VSpaceRoot.withTableSlot, List.mem_append, List.mem_singleton] at hs
     rcases hs with hs | rfl
-    · rw [mappingDescriptorWord_congr (r := root) (by rw [hRM])]
+    · rw [mappingDescriptorWord_congr (r := root) (by rw [hRM]),
+        mappingEpochWord_congr (r := root) (by rw [hRE])]
       rw [hKeep rid root s hR hs hl] at ht
       exact hL s hs hl t ht j hj
     · rw [hT'] at ht; cases ht
@@ -852,11 +927,11 @@ theorem leafEntriesAgree_install {st st' : SystemState} {tableId rootId : SeLe4n
           rw [hl3] at hMiss
           have := (slotAt?_isSome_iff root 3 idx).2 ⟨s, hs, hsl, hsi⟩
           rw [hMiss] at this; cases this
-      rw [mappingDescriptorWord_of_none hNone]
+      have hW := leafWords_of_unmapped (r := R0) (fun w n hw => hRM ▸ hEp w n (hRE ▸ hw)) hNone
+      rw [hW.1, hW.2]
       exact hZero j
-  · exact leavesAgree_of_kept (hLeaf rid R (hRoots rid R hr1 hr)) rfl (fun _ e he => ⟨e, he⟩)
-      (fun s hs hl => ⟨hs, fun u hu => by rw [← hKeep rid R s (hRoots rid R hr1 hr) hs hl]; exact hu,
-        fun _ _ => rfl⟩)
+  · exact leavesAgree_of_tablesKept (hLeaf rid R (hRoots rid R hr1 hr))
+      (fun s hs hl u hu => by rw [← hKeep rid R s (hRoots rid R hr1 hr) hs hl]; exact hu)
 
 /-- **The table install keeps the leaf agreement.** -/
 theorem pageTableMap_preserves_leafEntriesAgree {tableId rootId : SeLe4n.ObjId}
@@ -878,11 +953,11 @@ theorem pageTableMap_preserves_leafEntriesAgree {tableId rootId : SeLe4n.ObjId}
       table.entries := rfl
   rcases hCase with ⟨-, hRt, hOther⟩ | ⟨-, p, hpm, hpl, -, -, -, -, P0, -, hP', hRt, hOther⟩
   · refine leafEntriesAgree_install hCov hLeaf hR hZero hMiss hRt
-      (by rw [tables_withTopEntry]) (by cases root; rfl) (by cases root; rfl) hT' hTE (fun x X hx hX => ?_) (fun x X s hx hs _ => ?_)
+      (by rw [tables_withTopEntry]) (by cases root; rfl) (by cases root; rfl) (by cases root; rfl) hT' hTE (fun x X hx hX => ?_) (fun x X s hx hs _ => ?_)
     · have hxT : x ≠ tableId := fun e => by rw [e, hT'] at hX; cases hX
       rw [← hOther x hx hxT]; exact hX
     · exact hOther _ (hNamed x X s hx hs).2 (hNamed x X s hx hs).1
-  · refine leafEntriesAgree_install hCov hLeaf hR hZero hMiss hRt rfl rfl rfl hT' hTE
+  · refine leafEntriesAgree_install hCov hLeaf hR hZero hMiss hRt rfl rfl rfl rfl hT' hTE
       (fun x X hx hX => ?_) (fun x X s hx hs hl => ?_)
     · have hxT : x ≠ tableId := fun e => by rw [e, hT'] at hX; cases hX
       have hxP : x ≠ p.table := fun e => by rw [e, hP'] at hX; cases hX
@@ -1484,13 +1559,15 @@ all, keeps the root's leaves agreeing** where every table its kept leaf slots
 name is as it was. -/
 theorem leavesAgree_withoutSubtree {st st' : SystemState} {root R0 : VSpaceRoot}
     {inst : PageTableInstall} {t : SeLe4n.ObjId} (hA : root.entriesAgree st)
-    (hL : root.leavesAgree st) (hK : root.mappings.invExtK)
+    (hL : root.leavesAgree st) (hK : root.mappings.invExtK ∧ root.mappingEpochs.invExtK)
     (hHeld : root.tableBase.isSome = true → (inst.slotFor t ∈ root.tables ∨
       ∀ s ∈ root.tables, ¬ (s.level = inst.level ∧ s.index = inst.index)) ∧
       1 ≤ inst.level ∧ inst.level ≤ 3)
     (hRtab : R0.tables = (root.withoutTablesBeneath inst t).tables)
     (hRB : R0.tableBase = root.tableBase)
-    (hRM : R0.mappings = root.mappings ∨ R0.mappings = (root.withoutSubtree inst t).mappings)
+    (hRM : (R0.mappings = root.mappings ∧ R0.mappingEpochs = root.mappingEpochs) ∨
+      (R0.mappings = (root.withoutSubtree inst t).mappings ∧
+        R0.mappingEpochs = (root.withoutSubtree inst t).mappingEpochs))
     (hKeep : root.tableBase.isSome = true → ∀ s ∈ R0.tables, s.level = 3 →
       st'.objects[s.table]? = st.objects[s.table]?) :
     R0.leavesAgree st' := by
@@ -1498,16 +1575,19 @@ theorem leavesAgree_withoutSubtree {st st' : SystemState} {root R0 : VSpaceRoot}
   have hB0 : root.tableBase.isSome = true := hRB ▸ hB
   have hTree := (hA hB0).1
   obtain ⟨hPos, hl1, hl3⟩ := hHeld hB0
-  refine leavesAgree_of_kept hL hRB (fun v e hv => ?_) (fun s hs hl => ?_) hB
-  · rcases hRM with hM | hM <;> rw [hM] at hv
-    · exact ⟨e, hv⟩
-    · exact ⟨e, withoutSubtree_mappings_sub hK hv⟩
+  refine leavesAgree_of_kept hL hRB (fun v => ?_) (fun s hs hl => ?_) hB
+  · rcases hRM with ⟨hM, hE⟩ | ⟨hM, hE⟩ <;> rw [VSpaceRoot.keepsOrErasesAt, hM, hE]
+    · exact .inl ⟨rfl, rfl⟩
+    · cases hv : addressBeneath inst.level inst.index v
+      · exact .inl ⟨withoutSubtree_mappings_of_not hK.1 hv, withoutSubtree_mappingEpochs_of_not hK.2 hv⟩
+      · exact .inr ⟨withoutSubtree_mappings_beneath hK.1 hv, withoutSubtree_mappingEpochs_beneath hK.2 hv⟩
   · have hs' : s ∈ (root.withoutSubtree inst t).tables := hRtab ▸ hs
     obtain ⟨hs0, hsn, hsc⟩ := mem_withoutSubtree.1 hs'
     refine ⟨hs0, fun u hu => by rw [← hKeep hB0 s hs hl]; exact hu, fun j hj => ?_⟩
-    rcases hRM with hM | hM <;> rw [hM]
-    exact withoutSubtree_mappings_of_not hK (addressBeneath_leaf_kept hTree hPos ⟨hl1, hl3⟩ hs0 hsn
-      hsc hl hj)
+    rcases hRM with ⟨hM, hE⟩ | ⟨hM, hE⟩ <;> rw [hM, hE]
+    · exact ⟨rfl, rfl⟩
+    have hN := addressBeneath_leaf_kept hTree hPos ⟨hl1, hl3⟩ hs0 hsn hsc hl hj
+    exact ⟨withoutSubtree_mappings_of_not hK.1 hN, withoutSubtree_mappingEpochs_of_not hK.2 hN⟩
 
 /-- **The table removal keeps the leaf agreement**: a live removal takes the
 table, the slots beneath it and every translation beneath it out of the root
@@ -1519,7 +1599,7 @@ theorem pageTableUnmap_preserves_leafEntriesAgree {tableId : SeLe4n.ObjId}
     {st st' : SystemState} (hObjInv : st.objects.invExt) (hRefs : tableRefsRecorded st)
     (hLink : tableLinkEntriesAgree st)
     (hWF : ∀ (oid : SeLe4n.ObjId) (root : VSpaceRoot),
-      st.objects[oid]? = some (.vspaceRoot root) → root.mappings.invExtK)
+      st.objects[oid]? = some (.vspaceRoot root) → root.mappings.invExtK ∧ root.mappingEpochs.invExtK)
     (hLeaf : leafEntriesAgree st) (h : pageTableUnmap tableId st = .ok ((), st')) :
     leafEntriesAgree st' := by
   cases hT : st.getPageTable? tableId with
@@ -1564,10 +1644,11 @@ theorem pageTableUnmap_preserves_leafEntriesAgree {tableId : SeLe4n.ObjId}
   obtain ⟨hT', hCase⟩ := pageTableUnmap_objects_live hObjInv hRefs hTo hI hRo hLive h
   have hNe : inst.root ≠ tableId := fun e => by rw [e, hTo] at hRo; cases hRo
   -- the root left, the roots kept, and every table no parent entry names kept
-  obtain ⟨R0, hRt, hRtab, hRB, hRM, hBack, hKeepK⟩ : ∃ R0,
+  obtain ⟨R0, hRt, hRtab, hRB, hRM, hRE, hBack, hKeepK⟩ : ∃ R0,
       st'.objects[inst.root]? = some (.vspaceRoot R0) ∧
       R0.tables = (root.withoutTablesBeneath inst tableId).tables ∧
       R0.tableBase = root.tableBase ∧ R0.mappings = (root.withoutSubtree inst tableId).mappings ∧
+      R0.mappingEpochs = (root.withoutSubtree inst tableId).mappingEpochs ∧
       (∀ (x : SeLe4n.ObjId) (X : VSpaceRoot), x ≠ inst.root →
         st'.objects[x]? = some (.vspaceRoot X) → st.objects[x]? = some (.vspaceRoot X)) ∧
       (∀ k, k ≠ inst.root → k ≠ tableId →
@@ -1575,15 +1656,16 @@ theorem pageTableUnmap_preserves_leafEntriesAgree {tableId : SeLe4n.ObjId}
         st'.objects[k]? = st.objects[k]?) := by
     rcases hCase with ⟨-, hRt, hOther⟩ | ⟨hL2, hRt, ⟨p, hpm, hpl, -, -, -, P0, -, hP', hOther⟩ | ⟨-, hOther⟩⟩
     · refine ⟨_, hRt, by rw [tables_withTopEntry]; rfl, by rw [tableBase_withTopEntry]; rfl,
-        mappings_withTopEntry _ _ _ _, fun x X hx hX => ?_, fun k h1 h2 _ => hOther k h1 h2⟩
+        mappings_withTopEntry _ _ _ _, mappingEpochs_withTopEntry _ _ _ _, fun x X hx hX => ?_,
+        fun k h1 h2 _ => hOther k h1 h2⟩
       have hxT : x ≠ tableId := fun e => by rw [e, hT'] at hX; cases hX
       rw [← hOther x hx hxT]; exact hX
-    · refine ⟨_, hRt, rfl, tableBase_withoutSubtree _ _ _, rfl, fun x X hx hX => ?_,
+    · refine ⟨_, hRt, rfl, tableBase_withoutSubtree _ _ _, rfl, rfl, fun x X hx hX => ?_,
         fun k h1 h2 h3 => hOther k h1 h2 (h3 p hpm (by omega)).symm⟩
       have hxT : x ≠ tableId := fun e => by rw [e, hT'] at hX; cases hX
       have hxP : x ≠ p.table := fun e => by rw [e, hP'] at hX; cases hX
       rw [← hOther x hx hxT hxP]; exact hX
-    · refine ⟨_, hRt, rfl, tableBase_withoutSubtree _ _ _, rfl, fun x X hx hX => ?_,
+    · refine ⟨_, hRt, rfl, tableBase_withoutSubtree _ _ _, rfl, rfl, fun x X hx hX => ?_,
         fun k h1 h2 _ => hOther k h1 h2⟩
       have hxT : x ≠ tableId := fun e => by rw [e, hT'] at hX; cases hX
       rw [← hOther x hx hxT]; exact hX
@@ -1597,7 +1679,7 @@ theorem pageTableUnmap_preserves_leafEntriesAgree {tableId : SeLe4n.ObjId}
   · subst hr1
     rw [hRt] at hr; cases hr
     refine leavesAgree_withoutSubtree (hLink.1 _ root hRo) (hLeaf _ root hRo) (hWF _ root hRo)
-      (fun hB => ?_) hRtab hRB (.inr hRM) (fun hB s hs hl => ?_)
+      (fun hB => ?_) hRtab hRB (.inr ⟨hRM, hRE⟩) (fun hB s hs hl => ?_)
     · have hTree := (hLink.1 _ root hRo hB).1
       obtain ⟨h1, h3, -⟩ := hTree.2.2 _ hInstMem
       exact ⟨.inl hInstMem, h1, h3⟩
@@ -1611,8 +1693,7 @@ theorem pageTableUnmap_preserves_leafEntriesAgree {tableId : SeLe4n.ObjId}
       have : (inst.slotFor tableId).level = inst.level := rfl
       omega
   · have hX := hBack rid R hr1 hr
-    refine leavesAgree_of_kept (hLeaf rid R hX) rfl (fun _ e he => ⟨e, he⟩)
-      (fun s hs hl => ⟨hs, fun u hu => ?_, fun _ _ => rfl⟩)
+    refine leavesAgree_of_tablesKept (hLeaf rid R hX) (fun s hs hl u hu => ?_)
     rw [← hKeepK _ (hNotRoot rid R s hX hs)
       (fun e => hr1 (hRefs.named_is_record hTo hI hX hs e).1)
       (fun p hp _ e => hr1 (hRefs.unique hX hs hRo hp e.symm).1)]
@@ -1624,7 +1705,7 @@ theorem pageTableUnmap_preserves_leafEntriesAgree {tableId : SeLe4n.ObjId}
 theorem pageTableUnmap_preserves_tableEntriesAgree {tableId : SeLe4n.ObjId}
     {st st' : SystemState} (hObjInv : st.objects.invExt) (hRefs : tableRefsRecorded st)
     (hWF : ∀ (oid : SeLe4n.ObjId) (root : VSpaceRoot),
-      st.objects[oid]? = some (.vspaceRoot root) → root.mappings.invExtK)
+      st.objects[oid]? = some (.vspaceRoot root) → root.mappings.invExtK ∧ root.mappingEpochs.invExtK)
     (hInv : tableEntriesAgree st) (h : pageTableUnmap tableId st = .ok ((), st')) :
     tableEntriesAgree st' :=
   ⟨pageTableUnmap_preserves_tableLinkEntriesAgree hObjInv hRefs hInv.1 h,
@@ -1700,26 +1781,31 @@ theorem tableLinkEntriesAgree_writeSlotEntry_leaf {rootId : SeLe4n.ObjId} {index
     · rw [hO x hxt] at ht'
       exact hC x t' ht' hI j
 
-/-- WS-SX SX53.3 part 3.5.3: **a frame map's or unmap's write keeps the leaf
-agreement**: the root stored with its translation at `v` changed and nothing
-else (`hOther`), then the leaf entry of `v` written with the new translation's
-descriptor (`hD`) and a zero second word.  The entry written is the one the
+/-- WS-SX SX53.3 part 3.5.3: **a frame map's, unmap's or tag's write keeps the
+leaf agreement**: the root stored with its translation or epoch at `v` changed
+and nothing else (`hOther`), then the leaf entry of `v` written with the new
+translation's descriptor (`hD`) and, WS-SX SX53.3 part 3.5.4, the new epoch
+word (`hAl`'s last part).  The entry written is the one the
 leaf clause reads for `v`: the root's level-3 slot at `v`'s index names the
 table written, recorded there alone (`tableRefsRecorded`), and the entry is
 `v`'s page number, `v` being page aligned; where the root holds no such slot
 the write is nothing and no leaf entry reads `v`.  Every other root and table
 is as it was. -/
 theorem leafEntriesAgree_storeRootThenLeaf {rootId : SeLe4n.ObjId} {r r' : VSpaceRoot}
-    {v : SeLe4n.VAddr} {d : UInt64} {st st' : SystemState} (hObjInv : st.objects.invExt)
+    {v : SeLe4n.VAddr} {d x : UInt64} {st st' : SystemState} (hObjInv : st.objects.invExt)
     (hRefs : tableRefsRecorded st) (hLink : tableLinkEntriesAgree st) (hLeaf : leafEntriesAgree st)
     (hR : st.objects[rootId]? = some (.vspaceRoot r))
     (hT : r'.tables = r.tables) (hB : r'.tableBase = r.tableBase)
-    (hOther : ∀ w, w ≠ v → r'.mappings[w]? = r.mappings[w]?)
+    (hOther : ∀ w, w ≠ v → r'.mappings[w]? = r.mappings[w]? ∧
+      r'.mappingEpochs[w]? = r.mappingEpochs[w]?)
     (hD : mappingDescriptorWord r' v = d)
     (hAl : r.tableBase.isSome = true → v.toNat % SeLe4n.pageBytes = 0 ∧
-      ∀ (w : SeLe4n.VAddr) (e : SeLe4n.PAddr × PagePermissions),
-        r'.mappings[w]? = some e → w.toNat % SeLe4n.pageBytes = 0)
-    (h : storeThenWriteEntry rootId (.vspaceRoot r') rootId 4 (leafEntryIndex v) d 0 st =
+      (∀ (w : SeLe4n.VAddr) (e : SeLe4n.PAddr × PagePermissions),
+        r'.mappings[w]? = some e → w.toNat % SeLe4n.pageBytes = 0) ∧
+      (∀ (w : SeLe4n.VAddr) (n : Nat), r'.mappingEpochs[w]? = some n →
+        ∃ e, r'.mappings[w]? = some e) ∧
+      mappingEpochWord r' v = x)
+    (h : storeThenWriteEntry rootId (.vspaceRoot r') rootId 4 (leafEntryIndex v) d x st =
       .ok ((), st')) : leafEntriesAgree st' := by
   obtain ⟨st1, hS, hW⟩ := storeThenWriteEntry_ok h
   have hI1 := storeObject_preserves_objects_invExt _ _ _ _ hObjInv hS
@@ -1748,7 +1834,8 @@ theorem leafEntriesAgree_storeRootThenLeaf {rootId : SeLe4n.ObjId} {r r' : VSpac
         sF.objects[s.table]? = st.objects[s.table]?) →
       (r.tableBase.isSome = true → ∀ s ∈ r.tables, s.level = 3 →
         ∀ t, sF.objects[s.table]? = some (.pageTable t) → ∀ j, j < 512 →
-          t.entries.entryIs j (mappingDescriptorWord r' (leafPageVAddr (s.index * 512 + j))) 0) →
+          t.entries.entryIs j (mappingDescriptorWord r' (leafPageVAddr (s.index * 512 + j)))
+            (mappingEpochWord r' (leafPageVAddr (s.index * 512 + j)))) →
       leafEntriesAgree sF := by
     intro sF hBack hRF hKeep hMine rid R hr
     by_cases hr1 : rid = rootId
@@ -1756,10 +1843,9 @@ theorem leafEntriesAgree_storeRootThenLeaf {rootId : SeLe4n.ObjId} {r r' : VSpac
       rw [hRF] at hr; cases hr
       intro hB'
       have hB0 : r.tableBase.isSome = true := hB ▸ hB'
-      exact ⟨(hAl hB0).2, fun s hs hl t ht j hj => hMine hB0 s (hT ▸ hs) hl t ht j hj⟩
-    · exact leavesAgree_of_kept (hLeaf rid R (hBack rid R hr1 hr)) rfl (fun _ e he => ⟨e, he⟩)
-        (fun s hs hl => ⟨hs, fun u hu => by
-          rw [← hKeep rid R s hr1 (hBack rid R hr1 hr) hs hl]; exact hu, fun _ _ => rfl⟩)
+      exact ⟨(hAl hB0).2.1, (hAl hB0).2.2.1, fun s hs hl t ht j hj => hMine hB0 s (hT ▸ hs) hl t ht j hj⟩
+    · exact leavesAgree_of_tablesKept (hLeaf rid R (hBack rid R hr1 hr))
+        (fun s hs hl u hu => by rw [← hKeep rid R s hr1 (hBack rid R hr1 hr) hs hl]; exact hu)
   unfold writeSlotEntry at hW
   rw [if_neg (by decide : ¬ (4 ≤ 1))] at hW
   have hG1 := (SystemState.getVSpaceRoot?_eq_some_iff st1 rootId r').2 hO1
@@ -1774,7 +1860,7 @@ theorem leafEntriesAgree_storeRootThenLeaf {rootId : SeLe4n.ObjId} {r r' : VSpac
     have hpt1 : st1.objects[p.table]? = some (.pageTable pt) := by rw [hN1 _ hpR]; exact hpt
     rw [← he, (SystemState.getPageTable?_eq_some_iff st1 _ _).2 hpt1] at hW
     dsimp only at hW
-    have hFt : st'.objects[p.table]? = some (.pageTable (pt.withEntry (leafEntryIndex v) d 0)) :=
+    have hFt : st'.objects[p.table]? = some (.pageTable (pt.withEntry (leafEntryIndex v) d x)) :=
       storeObject_objects_eq _ _ _ _ hI1 hW
     have hFo : ∀ k, k ≠ p.table → st'.objects[k]? = st1.objects[k]? := fun k hk =>
       storeObject_objects_ne _ _ _ _ _ hk hI1 hW
@@ -1784,7 +1870,7 @@ theorem leafEntriesAgree_storeRootThenLeaf {rootId : SeLe4n.ObjId} {r r' : VSpac
       rw [hFo x hxP, hN1 x hx] at hX; exact hX
     · have hsP : s.table ≠ p.table := fun e => hx (hRefs.unique hX hs hR hpm0 e).1
       rw [hFo _ hsP, hN1 _ (hNotRoot x X s hX hs)]
-    · obtain ⟨-, hL⟩ := hLeaf rootId r hR hb
+    · obtain ⟨-, -, hL⟩ := hLeaf rootId r hR hb
       have hTree := (hLink.1 rootId r hR hb).1
       by_cases hsP : s.table = p.table
       · have hsp := (hRefs.unique hR hs hR hpm0 hsP).2
@@ -1794,29 +1880,29 @@ theorem leafEntriesAgree_storeRootThenLeaf {rootId : SeLe4n.ObjId} {r r' : VSpac
         by_cases hj' : j = leafEntryIndex v % 512
         · have hk : leafPageVAddr (s.index * 512 + j) = v :=
             (leafPageVAddr_eq_iff (hAl hb).1 hj).2 ⟨hpi.symm, hj'.symm⟩
-          rw [hk, hD, hj']
+          rw [hk, hD, (hAl hb).2.2.2, hj']
           exact (entryIs_mod _ _ _ _).2 (TableEntries.writeEntry_entryIs_self _ _ _ _)
         · have hne : leafPageVAddr (s.index * 512 + j) ≠ v := fun e => hj' (hKey hb s j hj e).2
           rw [TableEntries.entryIs_writeEntry_ne _ _ _ _ _ (by rw [Nat.mod_eq_of_lt hj]; omega),
-            mappingDescriptorWord_congr (hOther _ hne)]
+            mappingDescriptorWord_congr (hOther _ hne).1, mappingEpochWord_congr (hOther _ hne).2]
           exact hL s hs hl pt hpt j hj
       · rw [hFo _ hsP, hN1 _ (hNotRoot rootId r s hR hs)] at ht
         have hne : leafPageVAddr (s.index * 512 + j) ≠ v := fun e => hsP (by
           rw [hTree.1 s hs p hpm0 (by omega) (by rw [hpi]; exact (hKey hb s j hj e).1)])
-        rw [mappingDescriptorWord_congr (hOther _ hne)]
+        rw [mappingDescriptorWord_congr (hOther _ hne).1, mappingEpochWord_congr (hOther _ hne).2]
         exact hL s hs hl t ht j hj
   · -- no leaf slot at `v`'s position: nothing is written
     rename_i hP
     cases hW
     refine hOwn _ (fun x X hx hX => by rw [← hN1 x hx]; exact hX) hO1
       (fun x X s hx hX hs _ => hN1 _ (hNotRoot x X s hX hs)) (fun hb s hs hl t ht j hj => ?_)
-    obtain ⟨-, hL⟩ := hLeaf rootId r hR hb
+    obtain ⟨-, -, hL⟩ := hLeaf rootId r hR hb
     rw [hN1 _ (hNotRoot rootId r s hR hs)] at ht
     have hne : leafPageVAddr (s.index * 512 + j) ≠ v := fun e => hP (by
       unfold parentSlotPresent
       rw [hG1]
       exact slotPresentIn_of_mem (hT ▸ hs) (by show s.level = 4 - 1; omega) (hKey hb s j hj e).1)
-    rw [mappingDescriptorWord_congr (hOther _ hne)]
+    rw [mappingDescriptorWord_congr (hOther _ hne).1, mappingEpochWord_congr (hOther _ hne).2]
     exact hL s hs hl t ht j hj
 
 end SeLe4n.Kernel.Architecture

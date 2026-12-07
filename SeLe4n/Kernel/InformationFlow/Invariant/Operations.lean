@@ -952,6 +952,36 @@ theorem vspaceUnmapPage_preserves_tableLabelsFollowRoots {asid : SeLe4n.ASID}
         (by decide) hObjInv (Architecture.resolveAsidRoot_some_implies_obj st asid rootId root hRes).2.1
         (VSpaceRoot.unmapPage_tables_eq root root' vaddr hUn) hL h
 
+
+/-- WS-SX SX53.3 part 3.5.4: **the map keeps every table labelled as its
+root**: the root it stores keeps its tables (`VSpaceRoot.mapPage_tables_eq`),
+and the leaf entry write below the top level keeps every root. -/
+theorem vspaceMapPage_preserves_tableLabelsFollowRoots {asid : SeLe4n.ASID}
+    {vaddr : SeLe4n.VAddr} {paddr : SeLe4n.PAddr} {perms : PagePermissions}
+    {st st' : SystemState} (hObjInv : st.objects.invExt) (hL : tableLabelsFollowRoots ctx st)
+    (h : Architecture.vspaceMapPage asid vaddr paddr perms st = .ok ((), st')) :
+    tableLabelsFollowRoots ctx st' := by
+  unfold Architecture.vspaceMapPage at h
+  cases hRes : Architecture.resolveAsidRoot st asid with
+  | none => rw [hRes] at h; cases h
+  | some pr =>
+    obtain ⟨rootId, root⟩ := pr
+    rw [hRes] at h
+    simp only at h
+    split at h
+    · cases h
+    · split at h
+      · cases h
+      · cases hM : root.mapPage vaddr paddr perms with
+        | none => rw [hM] at h; cases h
+        | some root' =>
+          rw [hM] at h
+          simp only at h
+          exact tableLabelsFollowRoots_storeThenWriteEntry_root
+            (pre := Architecture.recordPhysicalWrites st _) (by decide) hObjInv
+            (Architecture.resolveAsidRoot_some_implies_obj st asid rootId root hRes).2.1
+            (VSpaceRoot.mapPage_tables_eq root root' vaddr paddr perms hM) hL h
+
 end EntryWriteProjection
 
 /-- WS-H9: vspaceMapPage at a non-observable VSpace root preserves projection,

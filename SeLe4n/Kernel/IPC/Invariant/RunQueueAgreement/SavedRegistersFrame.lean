@@ -276,22 +276,26 @@ theorem untypedRetypeFromCap_savedRegsKept {tid : SeLe4n.ThreadId} {ec : CoreId}
 
 /-! ### The VSpace arms -/
 
-/-- The mapping tag: a store of the address space's root over its root and of
-the frame over the frame. -/
+/-- WS-SX SX53.3 part 3.3: **the parent-entry write**: a store of a root over a
+root or a table over a table. -/
+theorem writeSlotEntry_savedRegsKept {rootId : SeLe4n.ObjId} {level index : Nat}
+    {d e : UInt64} {st st' : SystemState} (hInv : st.objects.invExt)
+    (h : Architecture.writeSlotEntry rootId level index d e st = .ok ((), st')) :
+    savedRegsKept st st' :=
+  Architecture.writeSlotEntry_stage (savedRegsKept.of_objects_eq rfl)
+    (fun _ _ _ ho hs => savedRegsKept.storeObject hInv hs fun x hx => by rw [ho] at hx; cases hx)
+    (fun _ _ _ ho hs => savedRegsKept.storeObject hInv hs fun x hx => by rw [ho] at hx; cases hx) h
+
+/-- The mapping tag: a store of the address space's root over its root, the
+leaf entry's write, and the frame over the frame. -/
 theorem tagFrameMapping_savedRegsKept {asid : SeLe4n.ASID} {vaddr : SeLe4n.VAddr}
     {frameId : SeLe4n.ObjId} {perms : PagePermissions} {st st' : SystemState} {e : Nat} (hInv : st.objects.invExt)
     (hStep : tagFrameMapping asid vaddr frameId perms st = .ok (e, st')) : savedRegsKept st st' := by
-  obtain ⟨f, rootId, root, st1, hF, hR, -, h1, h2⟩ :=
-    tagFrameMapping_ok asid vaddr frameId st st' e hStep
-  have hRootPre := (Architecture.resolveAsidRoot_some_implies_obj st asid rootId root hR).2.1
-  have hFramePre := (SystemState.getFrame?_eq_some_iff st frameId f).mp hF
-  have hNe : frameId ≠ rootId := by
-    intro hEq; rw [hEq, hRootPre] at hFramePre; cases hFramePre
-  have hFrame1 : st1.objects[frameId]? = some (.frame f) := by
-    rw [storeObject_objects_ne st st1 _ _ _ hNe hInv h1]; exact hFramePre
-  exact (savedRegsKept.storeObject hInv h1 fun x hx => by rw [hRootPre] at hx; cases hx).trans
-    (savedRegsKept.storeObject (storeObject_preserves_objects_invExt _ _ _ _ hInv h1) h2
-      fun x hx => by rw [hFrame1] at hx; cases hx)
+  obtain ⟨f, rootId, root, st1, stW, -, hRootPre, -, -, -, h1, hW, h2, hI1, hIW, hFrW⟩ :=
+    tagFrameMapping_ok_objects asid vaddr frameId hInv hStep
+  exact ((savedRegsKept.storeObject hInv h1 fun x hx => by rw [hRootPre] at hx; cases hx).trans
+    (writeSlotEntry_savedRegsKept hI1 hW)).trans
+    (savedRegsKept.storeObject hIW h2 fun x hx => by rw [hFrW] at hx; cases hx)
 
 /-- The mapping record: a store of a CNode over its CNode. -/
 theorem cspaceRecordFrameMapping_savedRegsKept {addr : CSpaceAddr} {m : FrameMapping}
@@ -362,16 +366,6 @@ theorem irqHandlerAck_savedRegsKept {line : Nat} {st st' : SystemState}
     (hStep : Architecture.irqHandlerAck line st = .ok ((), st')) : savedRegsKept st st' := by
   rw [Architecture.irqHandlerAck_ok hStep]
   exact savedRegsKept.of_objects_eq rfl
-
-/-- WS-SX SX53.3 part 3.3: **the parent-entry write**: a store of a root over a
-root or a table over a table. -/
-theorem writeSlotEntry_savedRegsKept {rootId : SeLe4n.ObjId} {level index : Nat}
-    {d e : UInt64} {st st' : SystemState} (hInv : st.objects.invExt)
-    (h : Architecture.writeSlotEntry rootId level index d e st = .ok ((), st')) :
-    savedRegsKept st st' :=
-  Architecture.writeSlotEntry_stage (savedRegsKept.of_objects_eq rfl)
-    (fun _ _ _ ho hs => savedRegsKept.storeObject hInv hs fun x hx => by rw [ho] at hx; cases hx)
-    (fun _ _ _ ho hs => savedRegsKept.storeObject hInv hs fun x hx => by rw [ho] at hx; cases hx) h
 
 /-- **The page-table map**: a store of the table over the table, the physical
 write ledger, and a store of the root over the root. -/

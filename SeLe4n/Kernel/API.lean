@@ -4734,14 +4734,16 @@ theorem vspaceMapFromFrameCap_ok_records (tid : SeLe4n.ThreadId) (executingCore 
     vspaceMapPageCheckedWithShootdownFromStatePerCore_ok_frame _ _ _ _ _ st st1 hObjInv hMap
   obtain ⟨hInv2, -, -, hTagW⟩ := tagFrameMapping_ok_frame _ _ _ st1 st2 epoch hInv1 hT
   have hAt := storeObject_objects_eq st2 st' frameSlot.cnode _ hInv2 hStore
-  -- The map writes VSpace roots only and the tag a root and a frame, so the slot
+  -- The map writes VSpace roots and a leaf entry only and the tag a root, a
+  -- leaf entry and a frame, so the slot
   -- held the resolved capability at `st` too.
   have hCn2 := (SystemState.getCNode?_eq_some_iff st2 frameSlot.cnode cn).mp hCn
   have hCn1 : st1.objects[frameSlot.cnode]? = some (.cnode cn) := by
-    rcases hTagW frameSlot.cnode with e | ⟨-, ⟨r, hr⟩⟩ | ⟨-, ⟨g, hg⟩⟩
+    rcases hTagW frameSlot.cnode with e | ⟨-, ⟨r, hr⟩⟩ | ⟨-, ⟨g, hg⟩⟩ | ⟨_, t, -, ht, -⟩
     · rw [← e]; exact hCn2
     · rw [hCn2] at hr; cases hr
     · rw [hCn2] at hg; cases hg
+    · rw [hCn2] at ht; cases ht
   have hCnPre : st.objects[frameSlot.cnode]? = some (.cnode cn) := by
     rw [← hW.eq_of_not_translation'
       (fun r hr => by rw [hCn1] at hr; cases hr) (fun t ht => by rw [hCn1] at ht; cases ht)]

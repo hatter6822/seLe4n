@@ -148,9 +148,7 @@ theorem vspaceMapFromFrameCap_objects_invExt {tid : SeLe4n.ThreadId} {ec : Concu
     vspaceMapFromFrameCap_ok tid ec args st st' h
   have hI1 := (vspaceMapPageCheckedWithShootdownFromStatePerCore_ok_frame _ _ _ _ _ st st1 hI
     hMap).1
-  obtain ⟨_, _, _, st3, -, -, -, h1, h2⟩ := tagFrameMapping_ok _ _ _ st1 st2 epoch hT
-  have hI2 := storeObject_preserves_objects_invExt _ _ _ _
-    (storeObject_preserves_objects_invExt _ _ _ _ hI1 h1) h2
+  have hI2 := (tagFrameMapping_ok_frame _ _ _ st1 st2 epoch hI1 hT).1
   obtain ⟨_, _, -, -, hS⟩ := cspaceRecordFrameMapping_ok_decompose _ _ st2 st' hRec
   exact storeObject_preserves_objects_invExt _ _ _ _ hI2 hS
 
@@ -254,7 +252,8 @@ theorem vspaceMapPage_preserves_bookkeepingAgrees {asid : SeLe4n.ASID} {vaddr : 
               hObjInv hS) hB1 hWE
 
 /-- **The map keeps the agreement**: the root's store, the frame's and the
-root's epoch stores, and the record on the capability are each a store. -/
+root's epoch stores, and the record on the capability are each a store, and
+the leaf entry's writes a store over a table. -/
 theorem vspaceMapFromFrameCap_preserves_bookkeepingAgrees {tid : SeLe4n.ThreadId}
     {ec : Concurrency.CoreId} {args : Architecture.SyscallArgDecode.VSpaceMapArgs}
     {st st' : SystemState} (hI : st.objects.invExt) (hB : st.bookkeepingAgrees)
@@ -271,16 +270,15 @@ theorem vspaceMapFromFrameCap_preserves_bookkeepingAgrees {tid : SeLe4n.ThreadId
   simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at hMB'
   subst hMB'
   have hB1 := (vspaceMapPage_preserves_bookkeepingAgrees hI hB hMB).of_objects_ghosts hO hG
-  obtain ⟨f, rootId, root, st3, hF, hR, -, h1, h2⟩ := tagFrameMapping_ok _ _ _ st1 st2 epoch hT
-  have hI3 := storeObject_preserves_objects_invExt _ _ _ _ hI1 h1
-  have hFP : (st3.objects[_]?).isSome := storeObject_objects_isSome_of_isSome h1 hI1
-    (by rw [(SystemState.getFrame?_eq_some_iff st1 _ f).mp hF]; rfl)
+  obtain ⟨f, rootId, root, st3, stW, -, hRo, -, -, -, h1, hW, h2, hI3, hIW, hFW⟩ :=
+    tagFrameMapping_ok_objects _ _ _ hI1 hT
   have hB2 := storeObject_preserves_bookkeepingAgrees _ _ _ _
-    (storeObject_preserves_bookkeepingAgrees_of_some hB1 hI1 h1
-      (Architecture.resolveAsidRoot_some_implies_obj st1 _ rootId root hR).2.1) hI3 h2 hFP
+    (writeSlotEntry_preserves_bookkeepingAgrees hI3
+      (storeObject_preserves_bookkeepingAgrees_of_some hB1 hI1 h1 hRo) hW) hIW h2
+      (by rw [hFW]; rfl)
   obtain ⟨cn, _, hCn, -, hS⟩ := cspaceRecordFrameMapping_ok_decompose _ _ st2 st' hRec
   exact storeObject_preserves_bookkeepingAgrees_of_some hB2
-    (storeObject_preserves_objects_invExt _ _ _ _ hI3 h2) hS
+    (storeObject_preserves_objects_invExt _ _ _ _ hIW h2) hS
     ((SystemState.getCNode?_eq_some_iff st2 _ cn).mp hCn)
 
 /-- **The unmap keeps the agreement**: it writes the root as a root

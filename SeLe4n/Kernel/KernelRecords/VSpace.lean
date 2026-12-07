@@ -446,27 +446,24 @@ theorem vspaceMapPageCheckedWithShootdownFromStatePerCore {ec : Concurrency.Core
     (by rw [(vspaceMapPageCheckedWithShootdownFromStatePerCore_framed ec asid vaddr paddr perms st st'
       h).2]) hK
 
-/-- **The frame's mapping tag**: the epoch written into the root, then the
-frame's counter advanced. -/
+/-- **The frame's mapping tag**: the epoch written into the root, the page's
+leaf entry written with it, then the frame's counter advanced. -/
 theorem tagFrameMapping {asid : SeLe4n.ASID} {vaddr : SeLe4n.VAddr} {frameId : SeLe4n.ObjId}
     {perms : PagePermissions}
     {e : Nat} {st st' : SystemState} (h : _root_.SeLe4n.Kernel.tagFrameMapping asid vaddr frameId perms st
       = .ok (e, st')) : RecordsStage st st' := by
-  obtain ⟨f, rootId, root, st1, hF, hR, -, h1, h2⟩ := tagFrameMapping_ok asid vaddr frameId st st' e h
-  have hRootPre := (Architecture.resolveAsidRoot_some_implies_obj st asid rootId root hR).2.1
-  have hFramePre := (SystemState.getFrame?_eq_some_iff st frameId f).mp hF
-  have hNe : frameId ≠ rootId := by intro hEq; rw [hEq, hRootPre] at hFramePre; cases hFramePre
   intro hK
   have hI := KernelRecords.objects_invExt hK
+  obtain ⟨f, rootId, root, st1, stW, hR, hRootPre, -, -, -, h1, hW, h2, -, -, hFW⟩ :=
+    tagFrameMapping_ok_objects asid vaddr frameId hI h
   have hRA := (Architecture.resolveAsidRoot_some_implies_obj st asid rootId root hR).2.2
   have hK1 := storeRoot (hS := h1) (r := root) (by exact hRootPre) (by rfl)
     (fun _ _ h => by exact h)
     (fun w => by exact ⟨w.1, RobinHood.RHTable.insert_preserves_invExtK _ _ _ w.2⟩)
     (fun hV => absurd (by rw [← hRA]; exact hV) (Architecture.resolveAsidRoot_some_ne_invalid hR))
     hK
-  have hF1 : st1.objects[frameId]? = some (.frame f) := by
-    rw [storeObject_objects_ne _ _ _ _ _ hNe hI h1]; exact hFramePre
-  exact (RecordsFrame.storeObject (KernelRecords.objects_invExt hK1) h2 (by rw [hF1]; rfl)).preserves hK1
+  have hKW := (writeSlotEntry_recordsFrame (KernelRecords.objects_invExt hK1) hW).preserves hK1
+  exact (RecordsFrame.storeObject (KernelRecords.objects_invExt hKW) h2 (by rw [hFW]; rfl)).preserves hKW
 
 /-- **The VSpace map**: the checked map, the tag, and the mapping recorded on
 the capability that made it. -/

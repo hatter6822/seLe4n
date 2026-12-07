@@ -233,7 +233,7 @@ theorem vspaceMapFromFrameCap_preserves_liveMappingsRecorded (tid : SeLe4n.Threa
       ∃ t', st1.objects[k]? = some (KernelObject.pageTable t') := fun k t hT => hO1 ▸ hTabB k t hT
   have hFR : fid ≠ rootId := fun e => by subst e; rw [hFr] at hRoot; cases hRoot
   -- The tag: the same root takes the epoch, the frame its next counter.
-  obtain ⟨f, rootId2, root2, stT, hF1, hRes1, hE, hS1, hS2⟩ :=
+  obtain ⟨f, rootId2, root2, stT, stW, hF1, hRes1, hE, hS1, hWr, hS2⟩ :=
     tagFrameMapping_ok _ _ _ st1 st2 epoch hT
   subst hE
   have hfEq : frame = f := by
@@ -259,18 +259,32 @@ theorem vspaceMapFromFrameCap_preserves_liveMappingsRecorded (tid : SeLe4n.Threa
   subst hId2
   rw [hAt1] at hRoot2; cases hRoot2
   have hIT := storeObject_preserves_objects_invExt _ _ _ _ hI1 hS1
-  have hI2 := storeObject_preserves_objects_invExt _ _ _ _ hIT hS2
+  have hIW := Architecture.writeSlotEntry_preserves_objects_invExt hIT hWr
+  have hI2 := storeObject_preserves_objects_invExt _ _ _ _ hIW hS2
+  -- WS-SX SX53.3 part 3.5.4: the tag's leaf entry write changes one table alone.
+  have hNTT : ∀ k, (∀ t, st.objects[k]? ≠ some (KernelObject.pageTable t)) →
+      ∀ t, stT.objects[k]? ≠ some (KernelObject.pageTable t) := fun k hX t ht => by
+    by_cases hk : k = rootId
+    · subst hk; rw [storeObject_objects_eq _ _ _ _ hI1 hS1] at ht; cases ht
+    · rw [storeObject_objects_ne _ _ _ _ _ hk hI1 hS1, hNe1 k hk hX] at ht; exact hX t ht
+  have hWk : ∀ k, (∀ t, st.objects[k]? ≠ some (KernelObject.pageTable t)) →
+      stW.objects[k]? = stT.objects[k]? := fun k hX =>
+    Architecture.writeSlotEntry_deep_eq_of_not_table (by decide) hIT hWr (hNTT k hX)
   -- The record: the resolved slot's capability takes the mapping.
   obtain ⟨cn, cap, hCn, hLk, hS3⟩ := cspaceRecordFrameMapping_ok_decompose _ _ st2 st' hRec
   have hCn2 := (SystemState.getCNode?_eq_some_iff _ _ _).1 hCn
-  have hCR : frameSlot.cnode ≠ rootId := fun e => by
-    rw [e, storeObject_objects_ne _ _ _ _ _ hFR.symm hIT hS2,
-      storeObject_objects_eq _ _ _ _ hI1 hS1] at hCn2; cases hCn2
   have hCF : frameSlot.cnode ≠ fid := fun e => by
-    rw [e, storeObject_objects_eq _ _ _ _ hIT hS2] at hCn2; cases hCn2
+    rw [e, storeObject_objects_eq _ _ _ _ hIW hS2] at hCn2; cases hCn2
+  rw [storeObject_objects_ne _ _ _ _ _ hCF hIW hS2] at hCn2
+  have hCnT : stT.objects[frameSlot.cnode]? = some (.cnode cn) := by
+    rcases Architecture.writeSlotEntry_deep_objects (by decide) hIT hWr frameSlot.cnode with e | ⟨t, -, ht⟩
+    · rw [← e]; exact hCn2
+    · rw [hCn2] at ht; cases ht
+  have hCR : frameSlot.cnode ≠ rootId := fun e => by
+    rw [e, storeObject_objects_eq _ _ _ _ hI1 hS1] at hCnT; cases hCnT
   have hCnPre : st.objects[frameSlot.cnode]? = some (.cnode cn) := by
-    rw [storeObject_objects_ne _ _ _ _ _ hCF hIT hS2,
-      storeObject_objects_ne _ _ _ _ _ hCR hI1 hS1] at hCn2
+    have hCn2 := hCnT
+    rw [storeObject_objects_ne _ _ _ _ _ hCR hI1 hS1] at hCn2
     rw [hNe1 _ hCR (fun t h => by
       obtain ⟨t1, h1⟩ := hTab1 _ t h
       rw [h1] at hCn2; cases hCn2)] at hCn2
@@ -295,8 +309,8 @@ theorem vspaceMapFromFrameCap_preserves_liveMappingsRecorded (tid : SeLe4n.Threa
     · subst h1; rw [if_pos rfl]; exact storeObject_objects_eq _ _ _ _ hI2 hS3
     rw [if_neg h1, storeObject_objects_ne _ _ _ _ _ h1 hI2 hS3]
     by_cases h2 : k = fid
-    · subst h2; rw [if_pos rfl]; exact storeObject_objects_eq _ _ _ _ hIT hS2
-    rw [if_neg h2, storeObject_objects_ne _ _ _ _ _ h2 hIT hS2]
+    · subst h2; rw [if_pos rfl]; exact storeObject_objects_eq _ _ _ _ hIW hS2
+    rw [if_neg h2, storeObject_objects_ne _ _ _ _ _ h2 hIW hS2, hWk k hX]
     by_cases h3 : k = rootId
     · subst h3; rw [if_pos rfl]; exact storeObject_objects_eq _ _ _ _ hI1 hS1
     rw [if_neg h3, storeObject_objects_ne _ _ _ _ _ h3 hI1 hS1, hNe1 _ h3 hX]
@@ -308,10 +322,12 @@ theorem vspaceMapFromFrameCap_preserves_liveMappingsRecorded (tid : SeLe4n.Threa
     have h1 : k ≠ frameSlot.cnode := fun e => by rw [e, hCnPre] at hT; cases hT
     have h2 : k ≠ fid := fun e => by rw [e, hFr] at hT; cases hT
     have h3 : k ≠ rootId := fun e => by rw [e, hRoot] at hT; cases hT
-    refine ⟨t1, ?_⟩
-    rw [storeObject_objects_ne _ _ _ _ _ h1 hI2 hS3, storeObject_objects_ne _ _ _ _ _ h2 hIT hS2,
-      storeObject_objects_ne _ _ _ _ _ h3 hI1 hS1]
-    exact hT1
+    have hTT : stT.objects[k]? = some (KernelObject.pageTable t1) := by
+      rw [storeObject_objects_ne _ _ _ _ _ h3 hI1 hS1]; exact hT1
+    rw [storeObject_objects_ne _ _ _ _ _ h1 hI2 hS3, storeObject_objects_ne _ _ _ _ _ h2 hIW hS2]
+    rcases Architecture.writeSlotEntry_deep_objects (by decide) hIT hWr k with e | ⟨u, -, hu⟩
+    · exact ⟨t1, by rw [e]; exact hTT⟩
+    · exact ⟨_, hu⟩
   have hNT : ∀ (k : SeLe4n.ObjId) (o : KernelObject), st'.objects[k]? = some o →
       (∀ t, o ≠ KernelObject.pageTable t) →
       ∀ t, st.objects[k]? ≠ some (KernelObject.pageTable t) := fun k o h ho t ht => by
@@ -321,7 +337,9 @@ theorem vspaceMapFromFrameCap_preserves_liveMappingsRecorded (tid : SeLe4n.Threa
   have hMI : root.mappings.invExt := hWF.1.1
   have hEI : root.mappingEpochs.invExt := hWF.2.1
   have hTab : st'.asidPools = st.asidPools := by
-    rw [storeObject_asidPools hS3, storeObject_asidPools hS2, storeObject_asidPools hS1,
+    rw [storeObject_asidPools hS3, storeObject_asidPools hS2,
+      show stW.asidPools = stT.asidPools by rw [Architecture.writeSlotEntry_ok_with hWr],
+      storeObject_asidPools hS1,
       vspaceMapPageCheckedWithShootdownFromStatePerCore_asidPools _ _ _ _ _ hMap]
   -- WS-SX SX53.2 part 8: the step rewrites a CNode, a frame and a root, no pool.
   have hP' : ∀ k, st'.asidPoolAt? k = st.asidPoolAt? k := fun k => by

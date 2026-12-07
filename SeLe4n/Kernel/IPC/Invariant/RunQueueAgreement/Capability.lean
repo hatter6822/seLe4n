@@ -366,19 +366,27 @@ theorem storeObject_inert_runQueueStage {st st' : SystemState} {oid : SeLe4n.Obj
     RunQueueStage st st' :=
   RunQueueStage.storeObject_nonTcb hStore hPre hObj hOld hR hV hY hN
 
+/-- WS-SX SX53.3 part 3.3: **the parent-entry write keeps the run queues in
+agreement**: it stores a root over a root or a table over a table. -/
+theorem writeSlotEntry_runQueueStage {rootId : SeLe4n.ObjId} {level index : Nat}
+    {d e : UInt64} {st st' : SystemState}
+    (h : Architecture.writeSlotEntry rootId level index d e st = .ok ((), st')) :
+    RunQueueStage st st' :=
+  Architecture.writeSlotEntry_stage (RunQueueStage.refl _)
+    (fun _ _ _ ho hs => storeObject_inert_runQueueStage hs ho
+      (fun _ h => KernelObject.noConfusion h) (fun _ h => KernelObject.noConfusion h))
+    (fun _ _ _ ho hs => storeObject_inert_runQueueStage hs ho
+      (fun _ h => KernelObject.noConfusion h) (fun _ h => KernelObject.noConfusion h)) h
+
 theorem tagFrameMapping_runQueueStage {asid : SeLe4n.ASID} {vaddr : SeLe4n.VAddr}
     {frameId : SeLe4n.ObjId} {perms : PagePermissions} {st st' : SystemState} {e : Nat}
     (h : tagFrameMapping asid vaddr frameId perms st = .ok (e, st')) : RunQueueStage st st' := by
-  obtain ⟨f, rootId, root, st1, hF, hR, -, h1, h2⟩ := tagFrameMapping_ok asid vaddr frameId st st' e h
-  have hRootPre := (Architecture.resolveAsidRoot_some_implies_obj st asid rootId root hR).2.1
-  have hFramePre := (SystemState.getFrame?_eq_some_iff st frameId f).mp hF
   refine RunQueueStage.of_invExt fun hInv => ?_
-  have hNe : frameId ≠ rootId := by
-    intro hEq; rw [hEq, hRootPre] at hFramePre; cases hFramePre
-  have hFrame1 : st1.objects[frameId]? = some (.frame f) := by
-    rw [storeObject_objects_ne st st1 _ _ _ hNe hInv h1]; exact hFramePre
-  exact (storeObject_inert_runQueueStage h1 hRootPre (fun _ h => KernelObject.noConfusion h) (fun _ h => KernelObject.noConfusion h)).trans
-    (storeObject_inert_runQueueStage h2 hFrame1 (fun _ h => KernelObject.noConfusion h) (fun _ h => KernelObject.noConfusion h))
+  obtain ⟨f, rootId, root, st1, stW, -, hRootPre, -, -, -, h1, hW, h2, -, -, hFrameW⟩ :=
+    tagFrameMapping_ok_objects asid vaddr frameId hInv h
+  exact ((storeObject_inert_runQueueStage h1 hRootPre (fun _ h => KernelObject.noConfusion h) (fun _ h => KernelObject.noConfusion h)).trans
+    (writeSlotEntry_runQueueStage hW)).trans
+    (storeObject_inert_runQueueStage h2 hFrameW (fun _ h => KernelObject.noConfusion h) (fun _ h => KernelObject.noConfusion h))
 
 theorem cspaceRecordFrameMapping_runQueueStage {addr : CSpaceAddr} {m : FrameMapping}
     {st st' : SystemState} (h : cspaceRecordFrameMapping addr m st = .ok ((), st')) :
@@ -1223,18 +1231,6 @@ theorem tlbInvalidateAsidBroadcast_runQueueStage (st : SystemState) (asid : SeLe
   RunQueueStage.of_frame (Architecture.tlbInvalidateAsidBroadcast_objects _ _)
     (by rw [Architecture.tlbInvalidateAsidBroadcast_scheduler])
     (by rw [Architecture.tlbInvalidateAsidBroadcast_scheduler])
-
-/-- WS-SX SX53.3 part 3.3: **the parent-entry write keeps the run queues in
-agreement**: it stores a root over a root or a table over a table. -/
-theorem writeSlotEntry_runQueueStage {rootId : SeLe4n.ObjId} {level index : Nat}
-    {d e : UInt64} {st st' : SystemState}
-    (h : Architecture.writeSlotEntry rootId level index d e st = .ok ((), st')) :
-    RunQueueStage st st' :=
-  Architecture.writeSlotEntry_stage (RunQueueStage.refl _)
-    (fun _ _ _ ho hs => storeObject_inert_runQueueStage hs ho
-      (fun _ h => KernelObject.noConfusion h) (fun _ h => KernelObject.noConfusion h))
-    (fun _ _ _ ho hs => storeObject_inert_runQueueStage hs ho
-      (fun _ h => KernelObject.noConfusion h) (fun _ h => KernelObject.noConfusion h)) h
 
 theorem pageTableMap_runQueueStage {tableId rootId : SeLe4n.ObjId} {vaddr : SeLe4n.VAddr}
     {st st' : SystemState} (h : Architecture.pageTableMap tableId rootId vaddr st = .ok ((), st')) :

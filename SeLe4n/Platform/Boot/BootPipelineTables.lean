@@ -45,13 +45,14 @@ open SeLe4n.Kernel.RobinHood
 -- ============================================================================
 
 /-- **No page table, and every address space holds no table**: no slot, and,
-where it has a table page, no translation and every top-level entry invalid. -/
+where it has a table page, no translation, no mapping epoch and every top-level
+entry invalid. -/
 def tablesAbsent (st : SystemState) : Prop :=
   (∀ (id : SeLe4n.ObjId) (t : PageTableObject), st.objects[id]? ≠ some (.pageTable t)) ∧
   ∀ (id : SeLe4n.ObjId) (r : VSpaceRoot), st.objects[id]? = some (.vspaceRoot r) →
     r.tables = [] ∧
       (r.tableBase.isSome = true → (∀ v : SeLe4n.VAddr, r.mappings[v]? = none) ∧
-        ∀ j, r.topEntries.entryIs j 0 0)
+        (∀ v : SeLe4n.VAddr, r.mappingEpochs[v]? = none) ∧ ∀ j, r.topEntries.entryIs j 0 0)
 
 /-- **A state with no table meets the three table facts.** -/
 theorem tableFacts_of_tablesAbsent {st : SystemState} (h : tablesAbsent st) :
@@ -68,10 +69,11 @@ theorem tableFacts_of_tablesAbsent {st : SystemState} (h : tablesAbsent st) :
     · unfold VSpaceRoot.slotsTree
       rw [hT]
       exact ⟨fun _ h => (by cases h), fun _ h => (by cases h), fun _ h => (by cases h)⟩
-    · rw [hW]; exact (hE hB).2 j
+    · rw [hW]; exact (hE hB).2.2 j
   · obtain ⟨hT, hE⟩ := hR id r hr
-    refine ⟨fun v e hv => ?_, fun s hs => by rw [hT] at hs; cases hs⟩
-    rw [(hE hB).1 v] at hv; cases hv
+    refine ⟨fun v e hv => ?_, fun v n hv => ?_, fun s hs => by rw [hT] at hs; cases hs⟩
+    · rw [(hE hB).1 v] at hv; cases hv
+    · rw [(hE hB).2.1 v] at hv; cases hv
 
 /-- **A step that stores only objects other than page tables, and only roots
 with no slot and no table page, keeps the state free of tables.** -/
@@ -107,11 +109,13 @@ theorem bootFromPlatform_tablesAbsent (config : PlatformConfig)
   · obtain ⟨-, -, -, hc⟩ := hE id _ ht
     cases hc
   · obtain ⟨e, -, hO, hc⟩ := hE id _ hr
-    obtain ⟨-, -, hSize, hT, -, -, hTop⟩ :=
+    obtain ⟨-, -, hSize, hT, -, hVac, hTop⟩ :=
       (SeLe4n.Platform.RPi5.VSpaceBoot.bootSafeUserVSpaceRootCheck_iff r).1 hc
-    refine ⟨hT, fun _ => ⟨fun v => ?_, hTop⟩⟩
-    rw [RHTable_getElem?_eq_get?]
-    exact RHTable.get?_none_of_size_zero r.mappings (e.hMappings r hO) hSize v
+    refine ⟨hT, fun _ => ⟨fun v => ?_, fun v => ?_, hTop⟩⟩
+    · rw [RHTable_getElem?_eq_get?]
+      exact RHTable.get?_none_of_size_zero r.mappings (e.hMappings r hO) hSize v
+    · rw [RHTable_getElem?_eq_get?]
+      exact RHTable.get?_none_of_vacant r.mappingEpochs hVac v
 
 /-- The kernel's root holds no slot and no table page, and the install stores
 it alone. -/
@@ -222,10 +226,16 @@ theorem bootFromPlatformCheckedStartedFor_tableFacts
     (fun i tid _ hP => startInitialThread_tablesAbsent i tid hP) _ _ _ hStart hBaseAbsent.1
   have hI := tableFacts_of_tablesAbsent
     (installIrqNodes_tablesAbsent (irqNodeLineCount config) started hStarted)
+  have hShapeI := installIrqNodes_bootStartShape
+    (bootFromPlatformCheckedStartedFor_irqNodesFresh cores config base started hBase hStart)
+    (startInitialThreads_induct bootStartShape
+      (fun ist tid hs hP => startInitialThread_preserves_bootStartShape ist tid hs hP)
+      _ _ _ hStart (bootFromPlatformCheckedWithIdleThreadsFor_bootStartShape cores config base hBase))
   exact linkBootCapabilities_tableFacts config _
     ⟨installRootServer_preserves_mappingsCovered config _ hI.1,
       installRootServer_preserves_tableRefsRecorded config _ hI.2.1,
       installRootServer_preserves_tableEntriesAgree config _ hI.2.1 hI.1
+        (fun _ vs h => ((hShapeI.1 _ _ h).1.2.2.2.2.1 vs rfl).2.2.2.1)
         (rootServerBufferAligned_of_wellFormed hBaseAbsent.2) hI.2.2⟩
 
 /-- **Every translation of the boot's address spaces has its tables.** -/
