@@ -9,6 +9,7 @@
 
 import SeLe4n.Model.State
 import SeLe4n.Kernel.Architecture.HardwareTables
+import SeLe4n.Kernel.Architecture.TableEntryWrite
 
 /-!
 WS-C3 proof-surface note:
@@ -51,6 +52,17 @@ def resolveAsidRoot (st : SystemState) (asid : SeLe4n.ASID) : Option (SeLe4n.Obj
     | some root => if root.asid = asid then some (oid, root) else none
     | none => none
   | none => none
+
+/-- WS-SX SX53.3 part 3.5.2: **a write below the top level resolves every ASID
+as before**: it stores a page table alone, so every binding and every root is
+kept (the frame map's and unmap's leaf entry write). -/
+theorem resolveAsidRoot_writeSlotEntry_deep {rootId : SeLe4n.ObjId} {level index : Nat}
+    {d e : UInt64} {st st' : SystemState} (hL : 1 < level) (hInv : st.objects.invExt)
+    (h : writeSlotEntry rootId level index d e st = .ok ((), st')) (asid : SeLe4n.ASID) :
+    resolveAsidRoot st' asid = resolveAsidRoot st asid := by
+  unfold resolveAsidRoot
+  rw [writeSlotEntry_deep_asidLookup hL hInv h]
+  simp only [writeSlotEntry_deep_getVSpaceRoot? hL hInv h]
 
 /-- WS-SX SX53.2 part 3: **an ASID that resolves is assigned.** -/
 theorem resolveAsidRoot_some_ne_invalid {st : SystemState} {asid : SeLe4n.ASID}
@@ -195,8 +207,11 @@ def vspaceMapPage (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr) (paddr : SeLe4n.PA
           | none => .error .targetSlotOccupied
           | some root' =>
               -- WS-BP BP7.2: the descriptor store that makes memory agree,
-              -- recorded for the syscall seam (`mappingStore?`).
-              storeObject rootId (.vspaceRoot root')
+              -- recorded for the syscall seam (`mappingStore?`).  WS-SX SX53.3
+              -- part 3.5.2: and the page's leaf entry written in place, its
+              -- descriptor and a zero second word, as seL4's `storePTE`.
+              storeThenWriteEntry rootId (.vspaceRoot root')
+                rootId 4 (leafEntryIndex vaddr) (userPageDescriptorValue paddr perms) 0
                 (recordPhysicalWrites st (mappingStore? st root' vaddr).toList)
 
 /-- WS-H11/A-05/S6-B/V4-E: Address-bounds-checked VSpace map — no TLB flush.
@@ -241,7 +256,9 @@ def vspaceUnmapPage (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr) : Kernel Unit :=
         | none => .error .translationFault
         | some root' =>
             -- WS-BP BP7.2: the invalid descriptor that makes memory agree.
-            storeObject rootId (.vspaceRoot root')
+            -- WS-SX SX53.3 part 3.5.2: and the page's leaf entry written
+            -- invalid in place, both words zero, as seL4's `InvalidPTE`.
+            storeThenWriteEntry rootId (.vspaceRoot root') rootId 4 (leafEntryIndex vaddr) 0 0
               (recordPhysicalWrites st (mappingStore? st root' vaddr).toList)
 
 /-- WS-H11: Deterministic VSpace translation helper returning physical address and permissions. -/
@@ -458,7 +475,8 @@ theorem vspaceUnmapPage_tlbShootdown_eq (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAd
   · cases hStep
   · split at hStep
     · cases hStep
-    · exact SeLe4n.Model.storeObject_tlbShootdown_eq _ _ _ _ hStep
+    · obtain ⟨st1, hS, hF⟩ := storeThenWriteEntry_field SystemState.tlbShootdown (fun _ _ => rfl) hStep
+      rw [hF]; exact SeLe4n.Model.storeObject_tlbShootdown_eq _ _ _ _ hS
 
 /-- WS-SM SM7.B: `vspaceMapPage` frames the TLB-shootdown state. -/
 theorem vspaceMapPage_tlbShootdown_eq (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
@@ -475,7 +493,8 @@ theorem vspaceMapPage_tlbShootdown_eq (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr
       · cases hStep
       · split at hStep
         · cases hStep
-        · exact SeLe4n.Model.storeObject_tlbShootdown_eq _ _ _ _ hStep
+        · obtain ⟨st1, hS, hF⟩ := storeThenWriteEntry_field SystemState.tlbShootdown (fun _ _ => rfl) hStep
+          rw [hF]; exact SeLe4n.Model.storeObject_tlbShootdown_eq _ _ _ _ hS
 
 /-- WS-SM SM7.B: `vspaceUnmapPageWithFlush` frames the TLB-shootdown
 state — the flush composition adds only a `tlb` write. -/
@@ -504,7 +523,8 @@ theorem vspaceUnmapPage_perCoreTlb_eq (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr
   · cases hStep
   · split at hStep
     · cases hStep
-    · exact SeLe4n.Model.storeObject_perCoreTlb_eq _ _ _ _ hStep
+    · obtain ⟨st1, hS, hF⟩ := storeThenWriteEntry_field SystemState.perCoreTlb (fun _ _ => rfl) hStep
+      rw [hF]; exact SeLe4n.Model.storeObject_perCoreTlb_eq _ _ _ _ hS
 
 /-- WS-SM SM7.F: `vspaceUnmapPageWithFlush` frames the per-core TLB views —
 the flush composition adds only a scalar `tlb` write, leaving every core's
@@ -539,7 +559,8 @@ theorem vspaceUnmapPage_perCoreICache_eq (asid : SeLe4n.ASID) (vaddr : SeLe4n.VA
   · cases hStep
   · split at hStep
     · cases hStep
-    · exact SeLe4n.Model.storeObject_perCoreICache_eq _ _ _ _ hStep
+    · obtain ⟨st1, hS, hF⟩ := storeThenWriteEntry_field SystemState.perCoreICache (fun _ _ => rfl) hStep
+      rw [hF]; exact SeLe4n.Model.storeObject_perCoreICache_eq _ _ _ _ hS
 
 /-- WS-SM SM7.D: `vspaceUnmapPageWithFlush` frames the per-core instruction
 caches — the flush composition adds only a scalar `tlb` write. -/
@@ -605,7 +626,8 @@ theorem vspaceMapPage_perCoreTlb_eq (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
       · cases hStep
       · split at hStep
         · cases hStep
-        · exact SeLe4n.Model.storeObject_perCoreTlb_eq _ _ _ _ hStep
+        · obtain ⟨st1, hS, hF⟩ := storeThenWriteEntry_field SystemState.perCoreTlb (fun _ _ => rfl) hStep
+          rw [hF]; exact SeLe4n.Model.storeObject_perCoreTlb_eq _ _ _ _ hS
 
 /-- WS-SM SM7.F: `vspaceMapPageWithFlush` frames the per-core TLB views —
 the flush composition adds only a scalar `tlb` write, leaving every core's
@@ -640,7 +662,8 @@ theorem vspaceMapPage_perCoreICache_eq (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAdd
       · cases hStep
       · split at hStep
         · cases hStep
-        · exact SeLe4n.Model.storeObject_perCoreICache_eq _ _ _ _ hStep
+        · obtain ⟨st1, hS, hF⟩ := storeThenWriteEntry_field SystemState.perCoreICache (fun _ _ => rfl) hStep
+          rw [hF]; exact SeLe4n.Model.storeObject_perCoreICache_eq _ _ _ _ hS
 
 /-- WS-SM SM7.D: `vspaceMapPageWithFlush` frames the per-core instruction
 caches. -/
@@ -799,7 +822,8 @@ theorem vspaceMapPage_tlb_eq
         | none => rw [hMap] at hStep; simp at hStep
         | some root' =>
           rw [hMap] at hStep; simp at hStep
-          unfold storeObject at hStep; cases hStep
+          obtain ⟨st1, hS, hF⟩ := storeThenWriteEntry_field SystemState.tlb (fun _ _ => rfl) hStep
+          rw [hF]; unfold storeObject at hS; cases hS
           rfl
 
 /-- AJ4-B: `vspaceUnmapPage` does not modify the TLB. -/
@@ -817,7 +841,8 @@ theorem vspaceUnmapPage_tlb_eq
     | none => rw [hUnmap] at hStep; simp at hStep
     | some root' =>
       rw [hUnmap] at hStep; simp at hStep
-      unfold storeObject at hStep; cases hStep
+      obtain ⟨st1, hS, hF⟩ := storeThenWriteEntry_field SystemState.tlb (fun _ _ => rfl) hStep
+      rw [hF]; unfold storeObject at hS; cases hS
       rfl
 
 -- ============================================================================
@@ -866,7 +891,11 @@ theorem vspaceMapPage_entry_consistent_frame
       | none => rw [hMapPage] at hStep; simp at hStep
       | some root' =>
         rw [hMapPage] at hStep; simp at hStep
-        -- hStep : storeObject rootId₀ (.vspaceRoot root') st = .ok ((), stMid)
+        obtain ⟨stS, hStep, hW⟩ := storeThenWriteEntry_ok hStep
+        have hResW := resolveAsidRoot_writeSlotEntry_deep (by decide)
+          (storeObject_preserves_objects_invExt (recordPhysicalWrites st _) _ _ _ hObjK.1 hStep) hW
+        simp only [hResW]
+        -- hStep : storeObject rootId₀ (.vspaceRoot root') st = .ok ((), stS)
         have hRoot'Asid : root'.asid = asid := by
           unfold VSpaceRoot.mapPage at hMapPage
           split at hMapPage
@@ -876,14 +905,14 @@ theorem vspaceMapPage_entry_consistent_frame
             · split at hMapPage
               · simp at hMapPage  -- already-mapped case
               · simp at hMapPage; subst hMapPage; exact hRootAsidEq
-        have hStoreObjSelf := storeObject_objects_eq (recordPhysicalWrites st _) stMid rootId₀
+        have hStoreObjSelf := storeObject_objects_eq (recordPhysicalWrites st _) stS rootId₀
           (KernelObject.vspaceRoot root') hObjK.1 hStep
         intro rid r hResolveMid
         by_cases hAsidEq : entry.asid = asid
         · -- Same ASID, different vaddr
           subst hAsidEq
           have hVaddrNe : entry.vaddr ≠ vaddr := fun h => hNotMatch ⟨rfl, h⟩
-          have hResolvePost : resolveAsidRoot stMid entry.asid = some (rootId₀, root') := by
+          have hResolvePost : resolveAsidRoot stS entry.asid = some (rootId₀, root') := by
             apply resolveAsidRoot_of_asidLookup
             · exact resolveAsidRoot_some_ne_invalid hRes
             · rw [storeObject_asidLookup hStep hObjK.1 (SystemState.asidPoolAt?_of_kind hObjRoot) (by simp [KernelObject.objectType])]; exact hAsidTbl
@@ -907,13 +936,13 @@ theorem vspaceMapPage_entry_consistent_frame
                     (hMappingsWF rootId₀ root₀ hObjRoot)
           rw [hLookupFrame]
           exact hConsistPre rootId₀ root₀ hRes
-        · -- Different ASID: prove resolveAsidRoot stMid = resolveAsidRoot st
+        · -- Different ASID: prove resolveAsidRoot stS = resolveAsidRoot st
           have hNeAsid : entry.asid ≠ root'.asid := fun h => hAsidEq (h.trans hRoot'Asid)
           -- Show ASID table lookup is preserved
-          have hAsidPreserved : stMid.asidLookup entry.asid = st.asidLookup entry.asid := by
+          have hAsidPreserved : stS.asidLookup entry.asid = st.asidLookup entry.asid := by
             rw [storeObject_asidLookup hStep hObjK.1 (SystemState.asidPoolAt?_of_kind hObjRoot) (by simp [KernelObject.objectType])]; rfl
           -- Show resolveAsidRoot is preserved for different ASIDs
-          have hResolveEq : resolveAsidRoot stMid entry.asid = resolveAsidRoot st entry.asid := by
+          have hResolveEq : resolveAsidRoot stS entry.asid = resolveAsidRoot st entry.asid := by
             simp only [resolveAsidRoot, SystemState.getVSpaceRoot?]; rw [hAsidPreserved]
             by_cases hVe : entry.asid = SeLe4n.ASID.invalid
             · simp only [hVe, ↓reduceIte]
@@ -929,7 +958,7 @@ theorem vspaceMapPage_entry_consistent_frame
                 have h1 : ¬(root'.asid = entry.asid) := by rw [hRoot'Asid]; exact fun h => hAsidEq h.symm
                 have h2 : ¬(root₀.asid = entry.asid) := by rw [hRootAsidEq]; exact fun h => hAsidEq h.symm
                 simp [h1, h2]
-              · rw [storeObject_objects_ne (recordPhysicalWrites st _) stMid rootId₀ oid
+              · rw [storeObject_objects_ne (recordPhysicalWrites st _) stS rootId₀ oid
                   (KernelObject.vspaceRoot root') hOidEq hObjK.1 hStep]; rfl
           rw [hResolveEq] at hResolveMid
           exact hConsistPre rid r hResolveMid
@@ -968,19 +997,23 @@ theorem vspaceUnmapPage_entry_consistent_frame
     | none => rw [hUnmapPage] at hStep; simp at hStep
     | some root' =>
       rw [hUnmapPage] at hStep; simp at hStep
-      -- hStep : storeObject rootId₀ (.vspaceRoot root') st = .ok ((), stMid)
+      obtain ⟨stS, hStep, hW⟩ := storeThenWriteEntry_ok hStep
+      have hResW := resolveAsidRoot_writeSlotEntry_deep (by decide)
+        (storeObject_preserves_objects_invExt (recordPhysicalWrites st _) _ _ _ hObjK.1 hStep) hW
+      simp only [hResW]
+      -- hStep : storeObject rootId₀ (.vspaceRoot root') st = .ok ((), stS)
       have hRoot'Asid : root'.asid = asid := by
         unfold VSpaceRoot.unmapPage at hUnmapPage
         split at hUnmapPage <;> simp at hUnmapPage
         subst hUnmapPage; exact hRootAsidEq
-      have hStoreObjSelf := storeObject_objects_eq (recordPhysicalWrites st _) stMid rootId₀
+      have hStoreObjSelf := storeObject_objects_eq (recordPhysicalWrites st _) stS rootId₀
         (KernelObject.vspaceRoot root') hObjK.1 hStep
       intro rid r hResolveMid
       by_cases hAsidEq : entry.asid = asid
       · -- Same ASID, different vaddr
         subst hAsidEq
         have hVaddrNe : entry.vaddr ≠ vaddr := fun h => hNotMatch ⟨rfl, h⟩
-        have hResolvePost : resolveAsidRoot stMid entry.asid = some (rootId₀, root') := by
+        have hResolvePost : resolveAsidRoot stS entry.asid = some (rootId₀, root') := by
           apply resolveAsidRoot_of_asidLookup
           · exact resolveAsidRoot_some_ne_invalid hRes
           · rw [storeObject_asidLookup hStep hObjK.1 (SystemState.asidPoolAt?_of_kind hObjRoot) (by simp [KernelObject.objectType])]; exact hAsidTbl
@@ -1001,13 +1034,13 @@ theorem vspaceUnmapPage_entry_consistent_frame
               (hMappingsSize rootId₀ root₀ hObjRoot)
         rw [hLookupFrame]
         exact hConsistPre rootId₀ root₀ hRes
-      · -- Different ASID: prove resolveAsidRoot stMid = resolveAsidRoot st
+      · -- Different ASID: prove resolveAsidRoot stS = resolveAsidRoot st
         have hNeAsid : entry.asid ≠ root'.asid := fun h => hAsidEq (h.trans hRoot'Asid)
         -- Show ASID table lookup is preserved
-        have hAsidPreserved : stMid.asidLookup entry.asid = st.asidLookup entry.asid := by
+        have hAsidPreserved : stS.asidLookup entry.asid = st.asidLookup entry.asid := by
           rw [storeObject_asidLookup hStep hObjK.1 (SystemState.asidPoolAt?_of_kind hObjRoot) (by simp [KernelObject.objectType])]; rfl
         -- Show resolveAsidRoot is preserved for different ASIDs
-        have hResolveEq : resolveAsidRoot stMid entry.asid = resolveAsidRoot st entry.asid := by
+        have hResolveEq : resolveAsidRoot stS entry.asid = resolveAsidRoot st entry.asid := by
           simp only [resolveAsidRoot, SystemState.getVSpaceRoot?]; rw [hAsidPreserved]
           by_cases hVe : entry.asid = SeLe4n.ASID.invalid
           · simp only [hVe, ↓reduceIte]
@@ -1023,7 +1056,7 @@ theorem vspaceUnmapPage_entry_consistent_frame
               have h1 : ¬(root'.asid = entry.asid) := by rw [hRoot'Asid]; exact fun h => hAsidEq h.symm
               have h2 : ¬(root₀.asid = entry.asid) := by rw [hRootAsidEq]; exact fun h => hAsidEq h.symm
               simp [h1, h2]
-            · rw [storeObject_objects_ne (recordPhysicalWrites st _) stMid rootId₀ oid
+            · rw [storeObject_objects_ne (recordPhysicalWrites st _) stS rootId₀ oid
                 (KernelObject.vspaceRoot root') hOidEq hObjK.1 hStep]; rfl
         rw [hResolveEq] at hResolveMid
         exact hConsistPre rid r hResolveMid
@@ -1051,15 +1084,19 @@ theorem vspaceUnmapPage_resolveAsidRoot_isSome
     | none => rw [hUnmapPage] at hStep; simp at hStep
     | some root' =>
       rw [hUnmapPage] at hStep; simp at hStep
+      obtain ⟨stS, hStep, hW⟩ := storeThenWriteEntry_ok hStep
+      have hResW := resolveAsidRoot_writeSlotEntry_deep (by decide)
+        (storeObject_preserves_objects_invExt (recordPhysicalWrites st _) _ _ _ hObjK.1 hStep) hW
+      rw [hResW]
       have hRoot'Asid : root'.asid = asid := by
         unfold VSpaceRoot.unmapPage at hUnmapPage
         split at hUnmapPage <;> simp at hUnmapPage
         subst hUnmapPage; exact hRootAsidEq
-      have hStoreObjSelf := storeObject_objects_eq (recordPhysicalWrites st _) stMid rootId₀
+      have hStoreObjSelf := storeObject_objects_eq (recordPhysicalWrites st _) stS rootId₀
         (KernelObject.vspaceRoot root') hObjK.1 hStep
       by_cases hAsidEq : a = asid
       · subst hAsidEq
-        have hResolvePost : resolveAsidRoot stMid a = some (rootId₀, root') := by
+        have hResolvePost : resolveAsidRoot stS a = some (rootId₀, root') := by
           apply resolveAsidRoot_of_asidLookup
           · exact resolveAsidRoot_some_ne_invalid hRes
           · rw [storeObject_asidLookup hStep hObjK.1 (SystemState.asidPoolAt?_of_kind hObjRoot) (by simp [KernelObject.objectType])]; exact hAsidTbl
@@ -1067,9 +1104,9 @@ theorem vspaceUnmapPage_resolveAsidRoot_isSome
           · exact hRoot'Asid
         rw [hResolvePost]; rfl
       · have hNeAsid : a ≠ root'.asid := fun hh => hAsidEq (hh.trans hRoot'Asid)
-        have hAsidPreserved : stMid.asidLookup a = st.asidLookup a := by
+        have hAsidPreserved : stS.asidLookup a = st.asidLookup a := by
           rw [storeObject_asidLookup hStep hObjK.1 (SystemState.asidPoolAt?_of_kind hObjRoot) (by simp [KernelObject.objectType])]; rfl
-        have hResolveEq : resolveAsidRoot stMid a = resolveAsidRoot st a := by
+        have hResolveEq : resolveAsidRoot stS a = resolveAsidRoot st a := by
           simp only [resolveAsidRoot, SystemState.getVSpaceRoot?]; rw [hAsidPreserved]
           by_cases hVe : a = SeLe4n.ASID.invalid
           · simp only [hVe, ↓reduceIte]
@@ -1085,7 +1122,7 @@ theorem vspaceUnmapPage_resolveAsidRoot_isSome
               have h1 : ¬(root'.asid = a) := by rw [hRoot'Asid]; exact fun hh => hAsidEq hh.symm
               have h2 : ¬(root₀.asid = a) := by rw [hRootAsidEq]; exact fun hh => hAsidEq hh.symm
               simp [h1, h2]
-            · rw [storeObject_objects_ne (recordPhysicalWrites st _) stMid rootId₀ oid
+            · rw [storeObject_objects_ne (recordPhysicalWrites st _) stS rootId₀ oid
                 (KernelObject.vspaceRoot root') hOidEq hObjK.1 hStep]; rfl
         rw [hResolveEq]; exact h
 
@@ -1118,6 +1155,10 @@ theorem vspaceMapPage_resolveAsidRoot_isSome
       | none => rw [hMapPage] at hStep; simp at hStep
       | some root' =>
         rw [hMapPage] at hStep; simp at hStep
+        obtain ⟨stS, hStep, hW⟩ := storeThenWriteEntry_ok hStep
+        have hResW := resolveAsidRoot_writeSlotEntry_deep (by decide)
+          (storeObject_preserves_objects_invExt (recordPhysicalWrites st _) _ _ _ hObjK.1 hStep) hW
+        rw [hResW]
         have hRoot'Asid : root'.asid = asid := by
           unfold VSpaceRoot.mapPage at hMapPage
           split at hMapPage
@@ -1127,11 +1168,11 @@ theorem vspaceMapPage_resolveAsidRoot_isSome
             · split at hMapPage
               · simp at hMapPage
               · simp at hMapPage; subst hMapPage; exact hRootAsidEq
-        have hStoreObjSelf := storeObject_objects_eq (recordPhysicalWrites st _) stMid rootId₀
+        have hStoreObjSelf := storeObject_objects_eq (recordPhysicalWrites st _) stS rootId₀
           (KernelObject.vspaceRoot root') hObjK.1 hStep
         by_cases hAsidEq : a = asid
         · subst hAsidEq
-          have hResolvePost : resolveAsidRoot stMid a = some (rootId₀, root') := by
+          have hResolvePost : resolveAsidRoot stS a = some (rootId₀, root') := by
             apply resolveAsidRoot_of_asidLookup
             · exact resolveAsidRoot_some_ne_invalid hRes
             · rw [storeObject_asidLookup hStep hObjK.1 (SystemState.asidPoolAt?_of_kind hObjRoot) (by simp [KernelObject.objectType])]; exact hAsidTbl
@@ -1139,9 +1180,9 @@ theorem vspaceMapPage_resolveAsidRoot_isSome
             · exact hRoot'Asid
           rw [hResolvePost]; rfl
         · have hNeAsid : a ≠ root'.asid := fun hh => hAsidEq (hh.trans hRoot'Asid)
-          have hAsidPreserved : stMid.asidLookup a = st.asidLookup a := by
+          have hAsidPreserved : stS.asidLookup a = st.asidLookup a := by
             rw [storeObject_asidLookup hStep hObjK.1 (SystemState.asidPoolAt?_of_kind hObjRoot) (by simp [KernelObject.objectType])]; rfl
-          have hResolveEq : resolveAsidRoot stMid a = resolveAsidRoot st a := by
+          have hResolveEq : resolveAsidRoot stS a = resolveAsidRoot st a := by
             simp only [resolveAsidRoot, SystemState.getVSpaceRoot?]; rw [hAsidPreserved]
             by_cases hVe : a = SeLe4n.ASID.invalid
             · simp only [hVe, ↓reduceIte]
@@ -1157,7 +1198,7 @@ theorem vspaceMapPage_resolveAsidRoot_isSome
                 have h1 : ¬(root'.asid = a) := by rw [hRoot'Asid]; exact fun hh => hAsidEq hh.symm
                 have h2 : ¬(root₀.asid = a) := by rw [hRootAsidEq]; exact fun hh => hAsidEq hh.symm
                 simp [h1, h2]
-              · rw [storeObject_objects_ne (recordPhysicalWrites st _) stMid rootId₀ oid
+              · rw [storeObject_objects_ne (recordPhysicalWrites st _) stS rootId₀ oid
                   (KernelObject.vspaceRoot root') hOidEq hObjK.1 hStep]; rfl
           rw [hResolveEq]; exact h
 
