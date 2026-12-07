@@ -132,6 +132,28 @@ theorem vspaceRootsShrink_of_pools_eq {st st' : SystemState}
   vspaceRootsShrink_of_tables_eq hO fun a oid h => by
     rw [SystemState.asidLookup_of_objects_eq hA hO] at h; exact h
 
+/-- WS-SX SX53.3 part 3.5.2: **a write below the top level shrinks the roots**:
+it keeps every root and every ASID binding (the unmap's leaf entry write). -/
+theorem vspaceRootsShrink_writeSlotEntry_deep {rootId : SeLe4n.ObjId} {level index : Nat}
+    {d e : UInt64} {st st' : SystemState} (hL : 1 < level) (hInv : st.objects.invExt)
+    (h : Architecture.writeSlotEntry rootId level index d e st = .ok ((), st')) :
+    vspaceRootsShrink st st' := by
+  intro oid r' hr
+  have hA := Architecture.writeSlotEntry_deep_asidLookup hL hInv h
+  refine ⟨r', (Architecture.writeSlotEntry_deep_root_iff hL hInv h oid r').1 hr, rfl,
+    fun _ _ hm => hm, fun _ _ he => he, fun _ hs => hs, fun hT => ?_⟩
+  rw [hA] at hT; exact hT
+
+/-- WS-SX SX53.3 part 3.5.2: **a write below the top level keeps the state well
+formed.** -/
+theorem teardownWellFormed_writeSlotEntry_deep {rootId : SeLe4n.ObjId} {level index : Nat}
+    {d e : UInt64} {st st' : SystemState} (hL : 1 < level)
+    (h : Architecture.writeSlotEntry rootId level index d e st = .ok ((), st'))
+    (hW : teardownWellFormed st) : teardownWellFormed st' :=
+  teardownWellFormed_of_roots_eq (Architecture.writeSlotEntry_preserves_objects_invExt hW.1 h)
+    (Architecture.writeSlotEntry_deep_asidLookup hL hW.1 h)
+    (Architecture.writeSlotEntry_deep_root_iff hL hW.1 h) hW
+
 /-- **A store of a root that only lost entries or tables shrinks the roots.** -/
 theorem vspaceRootsShrink_of_store {st st' : SystemState} {rootId : SeLe4n.ObjId}
     {root root' : VSpaceRoot} (hObjInv : st.objects.invExt)
@@ -216,18 +238,23 @@ theorem mappedPageLive_false_of_shrink {st st' : SystemState} (hW : teardownWell
 
 /-- The unmap's later steps — the flush, the shootdown round, the drain and the
 instruction-cache broadcast — write neither the object table nor the ASID
-table: those are the store's. -/
+table: those are the store's and the leaf entry write's. -/
 theorem unmapPageState_tables {ec : Concurrency.CoreId} {asid : SeLe4n.ASID}
     {vaddr : SeLe4n.VAddr} {st : SystemState} {rid : SeLe4n.ObjId} {r r' : VSpaceRoot}
     (hR : Architecture.resolveAsidRoot st asid = some (rid, r))
     (hU : r.unmapPage vaddr = some r') :
-    let sS := storeObjectState rid (.vspaceRoot r')
-      (Architecture.recordPhysicalWrites st (Architecture.mappingStore? st r' vaddr).toList)
+    let sS := Architecture.writeSlotEntryState rid 4 (Architecture.leafEntryIndex vaddr) 0 0
+      (storeObjectState rid (.vspaceRoot r')
+        (Architecture.recordPhysicalWrites st (Architecture.mappingStore? st r' vaddr).toList))
     (unmapPageState ec asid vaddr st).objects = sS.objects ∧
       (unmapPageState ec asid vaddr st).asidPools = sS.asidPools := by
+  intro sS
   unfold unmapPageState
   rw [hR]
   simp only [hU]
+  generalize hX : Architecture.writeSlotEntryState rid 4 (Architecture.leafEntryIndex vaddr) 0 0 _ = X
+  have hS : sS = X := hX
+  rw [hS]
   cases Architecture.unmapIcacheOperand st asid vaddr <;> exact ⟨rfl, rfl⟩
 
 /-- **One page's unmap keeps the state well formed, shrinks its root, and the
@@ -242,10 +269,13 @@ theorem unmapPageState_wellFormed {ec : Concurrency.CoreId} {asid : SeLe4n.ASID}
       Architecture.resolveAsidRoot (unmapPageState ec asid vaddr st) asid = some (rid, r') := by
   obtain ⟨-, hObj, hAsidR⟩ := Architecture.resolveAsidRoot_some_implies_obj st asid rid r hR
   let sR := Architecture.recordPhysicalWrites st (Architecture.mappingStore? st r' vaddr).toList
-  let sS := storeObjectState rid (.vspaceRoot r') sR
+  let sS0 := storeObjectState rid (.vspaceRoot r') sR
+  let sS := Architecture.writeSlotEntryState rid 4 (Architecture.leafEntryIndex vaddr) 0 0 sS0
+  have hWE : Architecture.writeSlotEntry rid 4 (Architecture.leafEntryIndex vaddr) 0 0 sS0 = .ok ((), sS) :=
+    Architecture.writeSlotEntry_eq_state _ _ _ _ _ _
   have hWR : teardownWellFormed sR := teardownWellFormed_of_tables_eq rfl rfl hW
   have hObjR : sR.objects[rid]? = some (.vspaceRoot r) := hObj
-  have hStore : storeObject rid (.vspaceRoot r') sR = .ok ((), sS) :=
+  have hStore : storeObject rid (.vspaceRoot r') sR = .ok ((), sS0) :=
     storeObject_eq_storeObjectState _ _ _
   have hKK := hW.2.2.2.2.2.2.2.2 rid r hObj
   have hK : r.mappings.invExtK := hKK.1
@@ -258,23 +288,29 @@ theorem unmapPageState_wellFormed {ec : Concurrency.CoreId} {asid : SeLe4n.ASID}
     | none => rw [hm] at hU; cases hU
     | some _ => rw [hm] at hU; cases hU; rfl
   have hB := Architecture.storeObject_shrunkRoot_preserves_vspaceInvariantBundle
-    sR sS rid r r' hWR.2 hWR.1 hObjR hAsid hSub
+    sR sS0 rid r r' hWR.2 hWR.1 hObjR hAsid hSub
     (Architecture.VSpaceRoot.unmapPage_tables_invExtK r r' vaddr hKK hU) (fun _ => ⟨hEpSub, fun s hs => hRest ▸ hs⟩) hStore
+  have hWStored0 : teardownWellFormed sS0 :=
+    ⟨storeObject_preserves_objects_invExt sR sS0 _ _ hWR.1 hStore, hB⟩
   have hWStored : teardownWellFormed sS :=
-    ⟨storeObject_preserves_objects_invExt sR sS _ _ hWR.1 hStore, hB⟩
+    teardownWellFormed_writeSlotEntry_deep (by decide) hWE hWStored0
   obtain ⟨hO, hT⟩ := unmapPageState_tables (ec := ec) hR hU
   have hW' : teardownWellFormed (unmapPageState ec asid vaddr st) :=
     teardownWellFormed_of_tables_eq hO hT hWStored
   have hShrink : vspaceRootsShrink st sS :=
-    (vspaceRootsShrink_of_pools_eq (st := st) (st' := sR) rfl rfl).trans
+    ((vspaceRootsShrink_of_pools_eq (st := st) (st' := sR) rfl rfl).trans
       (vspaceRootsShrink_of_store hWR.1 hObjR hStore hAsid hSub hEpSub
-        (fun s hs => hRest ▸ hs))
+        (fun s hs => hRest ▸ hs))).trans
+      (vspaceRootsShrink_writeSlotEntry_deep (by decide) hWStored0.1 hWE)
   have hObj' : (unmapPageState ec asid vaddr st).objects[rid]? = some (.vspaceRoot r') := by
-    rw [hO]; exact storeObject_objects_eq sR sS rid _ hWR.1 hStore
+    rw [hO]
+    exact (Architecture.writeSlotEntry_deep_root_iff (by decide) hWStored0.1 hWE rid r').2
+      (storeObject_objects_eq sR sS0 rid _ hWR.1 hStore)
   refine ⟨hW', hShrink.trans (vspaceRootsShrink_of_pools_eq hO hT), ?_⟩
   have := resolveAsidRoot_of_root hW' hObj'
     (by
       rw [hAsid, hAsidR, SystemState.asidLookup_of_objects_eq hT hO,
+        Architecture.writeSlotEntry_deep_asidLookup (by decide) hWStored0.1 hWE,
         storeObject_asidLookup hStore hWR.1 (SystemState.asidPoolAt?_of_kind hObjR)]
       exact (Architecture.resolveAsidRoot_some_implies_obj _ _ _ _ hR).1)
   rwa [hAsid, hAsidR] at this
