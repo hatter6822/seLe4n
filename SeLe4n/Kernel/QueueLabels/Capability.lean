@@ -470,17 +470,26 @@ theorem vspaceUnmapFrameCap {ec : CoreId} {addr : CSpaceAddr} {st st' : SystemSt
   exact (of_vspaceRootOnlyWrite hV hI1 (unmapLivePages_ok_asidPools ec _ hU)).andThen fun hI =>
     storeObject_other hI hS (fun _ e => by cases e)
 
+/-- WS-SX SX53.3 part 3.3: the parent-entry write stores a root or a table. -/
+theorem writeSlotEntry {rootId : SeLe4n.ObjId} {level index : Nat} {d e : UInt64}
+    {st st' : SystemState} (hInv : st.objects.invExt)
+    (h : Architecture.writeSlotEntry rootId level index d e st = .ok ((), st')) :
+    QueueLabelsFrame st st' :=
+  Architecture.writeSlotEntry_stage (refl hInv)
+    (fun _ _ _ _ hs => storeObject_other hInv hs (fun _ e => by cases e))
+    (fun _ _ _ _ hs => storeObject_other hInv hs (fun _ e => by cases e)) h
+
 theorem pageTableMap {tableId rootId : SeLe4n.ObjId} {vaddr : SeLe4n.VAddr} {st st' : SystemState}
     (hInv : st.objects.invExt)
     (h : Architecture.pageTableMap tableId rootId vaddr st = .ok ((), st')) :
     QueueLabelsFrame st st' := by
-  obtain ⟨table, root, level, st1, -, -, -, -, -, -, hS1, hS2⟩ :=
+  obtain ⟨table, root, level, st1, st2, -, -, -, -, -, -, hS1, hS2, hW⟩ :=
     Architecture.pageTableMap_ok tableId rootId vaddr st st' h
   have F1 := storeObject_other hInv hS1 (fun _ e => by cases e)
   have F2 : ∀ ws, QueueLabelsFrame st1 (Architecture.recordPhysicalWrites st1 ws) := fun _ =>
     of_objects_eq F1.invExt rfl (Architecture.recordPhysicalWrites_asidPools _ _)
-  exact (F1.andThen fun _ => F2 _).andThen fun hI =>
-    storeObject_other hI hS2 (fun _ e => by cases e)
+  exact ((F1.andThen fun _ => F2 _).andThen fun hI =>
+    storeObject_other hI hS2 (fun _ e => by cases e)).andThen fun hI => writeSlotEntry hI hW
 
 theorem pageTableUnmap {tableId : SeLe4n.ObjId} {st st' : SystemState} (hInv : st.objects.invExt)
     (h : Architecture.pageTableUnmap tableId st = .ok ((), st')) : QueueLabelsFrame st st' := by
@@ -518,8 +527,11 @@ theorem pageTableUnmap {tableId : SeLe4n.ObjId} {st st' : SystemState} (hInv : s
               fun _ _ => of_objects_eq F1.invExt (by
                 rw [Architecture.performDetachWrites_objects]) (by
                 rw [Architecture.performDetachWrites_asidPools])
-            exact (F1.andThen fun _ => F2 _ _).andThen fun hI =>
-              storeObject_other hI h (fun _ e => by cases e)
+            split at h
+            · cases h
+            next st2 hS2 =>
+            exact ((F1.andThen fun _ => F2 _ _).andThen fun hI =>
+              storeObject_other hI hS2 (fun _ e => by cases e)).andThen fun hI => writeSlotEntry hI h
         · exact Fz h
 
 end QueueLabelsFrame

@@ -78,6 +78,42 @@ theorem vspaceUnifyInstructionPage_preserves_projection {st st' : SystemState}
     · cases hStep
     · cases hStep; rfl
 
+/-- WS-SX SX53.3 part 3.3: **every table an address space holds carries the
+address space's label**, as l4v's `pas_refined` labels each page table with its
+VSpace's label.  The install of a table under a root of its own label
+establishes it for the new slot (`pageTableMap_preserves_tableLabelsFollowRoots`),
+and every other step that writes a root's slots only removes some. -/
+def tableLabelsFollowRoots (ctx : LabelingContext) (st : SystemState) : Prop :=
+  ∀ (rootId : SeLe4n.ObjId) (root : VSpaceRoot) (s : PageTableSlot),
+    st.objects[rootId]? = some (.vspaceRoot root) → s ∈ root.tables →
+      ctx.objectLabelOf s.table = ctx.objectLabelOf rootId
+
+/-- A table a hidden root holds is hidden, when tables follow their roots'
+labels. -/
+theorem tableLabelsFollowRoots.hidden {st : SystemState} (hL : tableLabelsFollowRoots ctx st)
+    {rootId : SeLe4n.ObjId} {root : VSpaceRoot} (hR : st.objects[rootId]? = some (.vspaceRoot root))
+    (hHigh : objectObservable ctx observer rootId = false) {s : PageTableSlot}
+    (hs : s ∈ root.tables) : objectObservable ctx observer s.table = false := by
+  unfold objectObservable at hHigh ⊢
+  rw [hL rootId root s hR hs]; exact hHigh
+
+/-- WS-SX SX53.3 part 3.3: **the parent-entry write is invisible** when the root
+and every table it holds are hidden: it stores the root's top level or one of
+those tables. -/
+theorem writeSlotEntry_preserves_projection {st st' : SystemState} {rootId : SeLe4n.ObjId}
+    {level index : Nat} {d e : UInt64} (hObjInv : st.objects.invExt)
+    (hRootHigh : objectObservable ctx observer rootId = false)
+    (hTabs : ∀ root, st.objects[rootId]? = some (.vspaceRoot root) → ∀ s ∈ root.tables,
+      objectObservable ctx observer s.table = false)
+    (h : Architecture.writeSlotEntry rootId level index d e st = .ok ((), st')) :
+    projectState ctx observer st' = projectState ctx observer st := by
+  rcases Architecture.writeSlotEntry_cases h with hE | ⟨r, -, -, hs⟩ | ⟨t, -, hP, -, hs⟩
+  · rw [hE]
+  · exact storeObject_preserves_projection ctx observer _ _ _ _ hRootHigh hObjInv hs
+  · obtain ⟨root, s, hR, hm, he⟩ := Architecture.parentSlotTable_mem hP
+    rw [← he] at hs
+    exact storeObject_preserves_projection ctx observer _ _ _ _ (hTabs root hR s hm) hObjInv hs
+
 /-- **`.pageTableMap` is invisible** when the table and the address space it is
 installed in are hidden: the install stores the table's record, then the root
 with its new slot, beside a physical-write record no view shows. -/
@@ -85,15 +121,31 @@ theorem pageTableMap_preserves_projection {st st' : SystemState}
     {tableId rootId : SeLe4n.ObjId} {vaddr : SeLe4n.VAddr}
     (hTableHigh : objectObservable ctx observer tableId = false)
     (hRootHigh : objectObservable ctx observer rootId = false)
+    (hLabels : tableLabelsFollowRoots ctx st)
     (hObjInv : st.objects.invExt)
     (hStep : Architecture.pageTableMap tableId rootId vaddr st = .ok ((), st')) :
     projectState ctx observer st' = projectState ctx observer st := by
-  obtain ⟨table, root, level, st1, -, -, -, -, -, -, hS1, hS2⟩ :=
+  obtain ⟨table, root, level, st1, st2, hT, hR, -, -, -, -, hS1, hS2, hW⟩ :=
     Architecture.pageTableMap_ok tableId rootId vaddr st st' hStep
+  have hTo := (SystemState.getPageTable?_eq_some_iff st tableId table).1 hT
+  have hRo := (SystemState.getVSpaceRoot?_eq_some_iff st rootId root).1 hR
   have h1 := storeObject_preserves_projection ctx observer st st1 _ _ hTableHigh hObjInv hS1
   have hInv1 := storeObject_preserves_objects_invExt' st _ _ _ hObjInv hS1
-  exact (storeObject_preserves_projection ctx observer (Architecture.recordPhysicalWrites st1 _)
-    st' rootId _ hRootHigh hInv1 hS2).trans h1
+  have h2 := storeObject_preserves_projection ctx observer (Architecture.recordPhysicalWrites st1 _)
+    st2 rootId _ hRootHigh hInv1 hS2
+  have hInvR : (Architecture.recordPhysicalWrites st1 (Architecture.slotStore? st1
+      (root.withTableSlot level (PageTableSlot.indexOf level vaddr) tableId) level
+      (PageTableSlot.indexOf level vaddr)).toList).objects.invExt := by
+    rw [Architecture.recordPhysicalWrites_objects]; exact hInv1
+  have hInv2 := storeObject_preserves_objects_invExt _ _ _ _ hInvR hS2
+  have hR2 := storeObject_objects_eq _ _ _ _ hInvR hS2
+  refine (writeSlotEntry_preserves_projection hInv2 hRootHigh (fun r hr s hs => ?_) hW).trans
+    (h2.trans h1)
+  rw [hR2] at hr; cases hr
+  simp only [VSpaceRoot.withTableSlot, List.mem_append, List.mem_singleton] at hs
+  rcases hs with hs | rfl
+  · exact hLabels.hidden hRo hRootHigh hs
+  · exact hTableHigh
 
 /-- The detach's writes (the write ledger, the scalar TLB view and every
 core's) are no view's. -/
@@ -115,6 +167,7 @@ theorem pageTableUnmap_preserves_projection {st st' : SystemState} {tableId : Se
     (hTableHigh : objectObservable ctx observer tableId = false)
     (hRootHigh : ∀ table inst, st.getPageTable? tableId = some table →
       table.installedIn = some inst → objectObservable ctx observer inst.root = false)
+    (hLabels : tableLabelsFollowRoots ctx st)
     (hObjInv : st.objects.invExt)
     (hStep : Architecture.pageTableUnmap tableId st = .ok ((), st')) :
     projectState ctx observer st' = projectState ctx observer st := by
@@ -150,9 +203,18 @@ theorem pageTableUnmap_preserves_projection {st st' : SystemState} {tableId : Se
             have hInvD : (Architecture.performDetachWrites st1 root inst tableId).objects.invExt := by
               rw [Architecture.performDetachWrites_objects]
               exact hInv1
-            rw [storeObject_preserves_projection ctx observer _ st' inst.root _
-              (hRootHigh table inst hT hI) hInvD hStep,
+            dsimp only at hStep
+            split at hStep
+            · cases hStep
+            next st2 hS2 =>
+            have hRH := hRootHigh table inst hT hI
+            have hRo := (SystemState.getVSpaceRoot?_eq_some_iff st inst.root root).1 hR
+            have hInv2 := storeObject_preserves_objects_invExt _ _ _ _ hInvD hS2
+            rw [writeSlotEntry_preserves_projection hInv2 hRH (fun r hr s hs => ?_) hStep,
+              storeObject_preserves_projection ctx observer _ st2 inst.root _ hRH hInvD hS2,
               performDetachWrites_preserves_projection, h1]
+            rw [storeObject_objects_eq _ _ _ _ hInvD hS2] at hr; cases hr
+            exact hLabels.hidden hRo hRH (Architecture.withoutSubtree_tables_sub hs)
         · rw [storeObject_preserves_projection ctx observer _ st' _ _ hTableHigh
             (by rw [Architecture.recordPhysicalWrites_objects]; exact hObjInv) hStep]
           rfl

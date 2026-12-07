@@ -74,6 +74,20 @@ theorem tableRefsRecorded_of_frame {st st' : SystemState} (h : tableRefsRecorded
   obtain ⟨pt, hpt, hi⟩ := h rootId root s (hR rootId root hr) hs
   exact ⟨pt, hP _ _ hpt, hi⟩
 
+/-- **The entry write keeps the fact**: it changes no root's slots and no
+table's record. -/
+theorem tableRefsRecorded_writeSlotEntry {rootId : SeLe4n.ObjId} {level index : Nat}
+    {d e : UInt64} {st st' : SystemState} (hObjInv : st.objects.invExt)
+    (hInv : tableRefsRecorded st) (h : writeSlotEntry rootId level index d e st = .ok ((), st')) :
+    tableRefsRecorded st' := by
+  intro r R s hr hs
+  obtain ⟨R0, hR0, hEq⟩ := writeSlotEntry_root_back hObjInv h hr
+  have hs0 : s ∈ R0.tables := by rw [← hEq]; exact hs
+  obtain ⟨pt, hpt, hi⟩ := hInv r R0 s hR0 hs0
+  obtain ⟨pt', hpt', hE⟩ := writeSlotEntry_table_fwd hObjInv h hpt
+  refine ⟨pt', hpt', ?_⟩
+  rw [← hi, ← hE]; rfl
+
 /-- A table whose record is clear is named by no slot. -/
 theorem tableRefsRecorded.not_named {st : SystemState} (h : tableRefsRecorded st)
     {tableId : SeLe4n.ObjId} {table : PageTableObject}
@@ -95,7 +109,7 @@ theorem pageTableMap_preserves_tableRefsRecorded {tableId rootId : SeLe4n.ObjId}
     {vaddr : SeLe4n.VAddr} {st st' : SystemState} (hObjInv : st.objects.invExt)
     (hInv : tableRefsRecorded st)
     (h : pageTableMap tableId rootId vaddr st = .ok ((), st')) : tableRefsRecorded st' := by
-  obtain ⟨table, root, level, st1, hT, hR, hNI, -, -, -, h1, h2⟩ :=
+  obtain ⟨table, root, level, st1, st2, hT, hR, hNI, -, -, -, h1, h2, hW⟩ :=
     pageTableMap_ok tableId rootId vaddr st st' h
   have hT' := (SystemState.getPageTable?_eq_some_iff st tableId table).1 hT
   have hR' := (SystemState.getVSpaceRoot?_eq_some_iff st rootId root).1 hR
@@ -107,22 +121,24 @@ theorem pageTableMap_preserves_tableRefsRecorded {tableId rootId : SeLe4n.ObjId}
       (PageTableSlot.indexOf level vaddr) tableId) level
       (PageTableSlot.indexOf level vaddr)).toList).objects.invExt := by
     rw [recordPhysicalWrites_objects]; exact hInv1
+  refine tableRefsRecorded_writeSlotEntry (storeObject_preserves_objects_invExt _ _ _ _ hInv1' h2)
+    ?_ hW
   -- what the two stores leave at every key
-  have hAt : ∀ oid, oid ≠ tableId → oid ≠ rootId → st'.objects[oid]? = st.objects[oid]? := by
+  have hAt : ∀ oid, oid ≠ tableId → oid ≠ rootId → st2.objects[oid]? = st.objects[oid]? := by
     intro oid h₁ h₂
     rw [storeObject_objects_ne _ _ _ _ _ h₂ hInv1' h2, recordPhysicalWrites_objects,
       storeObject_objects_ne _ _ _ _ _ h₁ hObjInv h1]
-  have hAtR : st'.objects[rootId]? = some (.vspaceRoot (root.withTableSlot level
+  have hAtR : st2.objects[rootId]? = some (.vspaceRoot (root.withTableSlot level
       (PageTableSlot.indexOf level vaddr) tableId)) :=
     storeObject_objects_eq _ _ _ _ hInv1' h2
-  have hAtT : st'.objects[tableId]? = some (.pageTable (table.installedAt rootId level
+  have hAtT : st2.objects[tableId]? = some (.pageTable (table.installedAt rootId level
       (PageTableSlot.indexOf level vaddr))) := by
     rw [storeObject_objects_ne _ _ _ _ _ hNe hInv1' h2, recordPhysicalWrites_objects]
     exact storeObject_objects_eq _ _ _ _ hObjInv h1
   -- a slot the pre-state held names neither stored key
   have hOld : ∀ (r : SeLe4n.ObjId) (rt : VSpaceRoot) (s : PageTableSlot),
       st.objects[r]? = some (KernelObject.vspaceRoot rt) →
-      s ∈ rt.tables → ∃ pt, st'.objects[s.table]? = some (.pageTable pt) ∧
+      s ∈ rt.tables → ∃ pt, st2.objects[s.table]? = some (.pageTable pt) ∧
         pt.installedIn = some ⟨r, s.level, s.index⟩ := by
     intro r rt s hr hs
     obtain ⟨pt, hpt, hi⟩ := hInv r rt s hr hs
@@ -221,25 +237,37 @@ theorem pageTableUnmap_preserves_tableRefsRecorded {tableId : SeLe4n.ObjId}
     obtain ⟨u, st1⟩ := p1; cases u
     rw [h1] at h
     simp only at h
+    cases h2 : storeObject inst.root (.vspaceRoot (root.withoutSubtree inst tableId))
+        (performDetachWrites st1 root inst tableId) with
+    | error e => rw [h2] at h; cases h
+    | ok p2 =>
+    obtain ⟨⟨⟩, st2⟩ := p2
+    rw [h2] at h
+    have hW := h
+    clear h
+    have h := h2
+    clear h2
     have hNe : tableId ≠ inst.root := by intro e; rw [e, hR'] at hT'; cases hT'
     have hInv1 := storeObject_preserves_objects_invExt st st1 _ _ hObjInv h1
     have hInv1' : (performDetachWrites st1 root inst tableId).objects.invExt := by
       rw [performDetachWrites_objects]; exact hInv1
+    refine tableRefsRecorded_writeSlotEntry (storeObject_preserves_objects_invExt _ _ _ _ hInv1' h)
+      ?_ hW
     have hAt : ∀ oid, oid ≠ tableId → oid ≠ inst.root →
-        st'.objects[oid]? = st.objects[oid]? := by
+        st2.objects[oid]? = st.objects[oid]? := by
       intro oid h₁ h₂
       rw [storeObject_objects_ne _ _ _ _ _ h₂ hInv1' h, performDetachWrites_objects,
         storeObject_objects_ne _ _ _ _ _ h₁ hObjInv h1]
-    have hAtT : st'.objects[tableId]? = some (.pageTable table.uninstalled) := by
+    have hAtT : st2.objects[tableId]? = some (.pageTable table.uninstalled) := by
       rw [storeObject_objects_ne _ _ _ _ _ hNe hInv1' h, performDetachWrites_objects]
       exact storeObject_objects_eq _ _ _ _ hObjInv h1
-    have hAtR : st'.objects[inst.root]? = some (.vspaceRoot (root.withoutSubtree inst tableId)) :=
+    have hAtR : st2.objects[inst.root]? = some (.vspaceRoot (root.withoutSubtree inst tableId)) :=
       storeObject_objects_eq _ _ _ _ hInv1' h
     -- a slot the unmap leaves, held before, names neither stored key
     have hKeep : ∀ (r : SeLe4n.ObjId) (rt : VSpaceRoot) (s : PageTableSlot),
         st.objects[r]? = some (KernelObject.vspaceRoot rt) →
         s ∈ rt.tables → (r = inst.root → s ≠ inst.slotFor tableId) →
-        ∃ pt, st'.objects[s.table]? = some (.pageTable pt) ∧
+        ∃ pt, st2.objects[s.table]? = some (.pageTable pt) ∧
           pt.installedIn = some ⟨r, s.level, s.index⟩ := by
       intro r rt s hr hs hNot
       obtain ⟨pt, hpt, hi⟩ := hInv r rt s hr hs

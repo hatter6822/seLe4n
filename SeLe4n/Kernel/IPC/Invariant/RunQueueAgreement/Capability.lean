@@ -1216,11 +1216,23 @@ theorem tlbInvalidateAsidBroadcast_runQueueStage (st : SystemState) (asid : SeLe
     (by rw [Architecture.tlbInvalidateAsidBroadcast_scheduler])
     (by rw [Architecture.tlbInvalidateAsidBroadcast_scheduler])
 
+/-- WS-SX SX53.3 part 3.3: **the parent-entry write keeps the run queues in
+agreement**: it stores a root over a root or a table over a table. -/
+theorem writeSlotEntry_runQueueStage {rootId : SeLe4n.ObjId} {level index : Nat}
+    {d e : UInt64} {st st' : SystemState}
+    (h : Architecture.writeSlotEntry rootId level index d e st = .ok ((), st')) :
+    RunQueueStage st st' :=
+  Architecture.writeSlotEntry_stage (RunQueueStage.refl _)
+    (fun _ _ _ ho hs => storeObject_inert_runQueueStage hs ho
+      (fun _ h => KernelObject.noConfusion h) (fun _ h => KernelObject.noConfusion h))
+    (fun _ _ _ ho hs => storeObject_inert_runQueueStage hs ho
+      (fun _ h => KernelObject.noConfusion h) (fun _ h => KernelObject.noConfusion h)) h
+
 theorem pageTableMap_runQueueStage {tableId rootId : SeLe4n.ObjId} {vaddr : SeLe4n.VAddr}
     {st st' : SystemState} (h : Architecture.pageTableMap tableId rootId vaddr st = .ok ((), st')) :
     RunQueueStage st st' := by
   refine RunQueueStage.of_invExt fun hInv => ?_
-  obtain ⟨table, root, level, st1, hT, hR, -, -, -, -, hS1, hS2⟩ :=
+  obtain ⟨table, root, level, st1, st2, hT, hR, -, -, -, -, hS1, hS2, hW⟩ :=
     Architecture.pageTableMap_ok tableId rootId vaddr st st' h
   have hT' := (SystemState.getPageTable?_eq_some_iff st tableId table).mp hT
   have hR' := (SystemState.getVSpaceRoot?_eq_some_iff st rootId root).mp hR
@@ -1233,6 +1245,7 @@ theorem pageTableMap_runQueueStage {tableId rootId : SeLe4n.ObjId} {vaddr : SeLe
   exact ((storeObject_inert_runQueueStage hS1 hT' (fun _ h => KernelObject.noConfusion h) (fun _ h => KernelObject.noConfusion h)).trans
     (recordPhysicalWrites_runQueueStage _ _)).trans
     (storeObject_inert_runQueueStage hS2 (hR1 _) (fun _ h => KernelObject.noConfusion h) (fun _ h => KernelObject.noConfusion h))
+    |>.trans (writeSlotEntry_runQueueStage hW)
 
 /-- WS-SX SX53.2 part 8: **an ASID entry write keeps the run queues in
 agreement**: it rewrites one ASID pool's array in place, and a pool is no
@@ -1321,9 +1334,16 @@ theorem pageTableUnmap_runQueueStage {tableId : SeLe4n.ObjId} {st st' : SystemSt
               · exact (recordPhysicalWrites_runQueueStage _ _).trans
                   (tlbInvalidateAsidBroadcast_runQueueStage _ _)
               · exact recordPhysicalWrites_runQueueStage _ _
-            exact ((storeObject_inert_runQueueStage hS1 hT' (fun _ h => KernelObject.noConfusion h) (fun _ h => KernelObject.noConfusion h)).trans
-              hP).trans
-              (storeObject_inert_runQueueStage h hR1 (fun _ h => KernelObject.noConfusion h) (fun _ h => KernelObject.noConfusion h))
+            cases hS2 : storeObject inst.root (.vspaceRoot (root.withoutSubtree inst tableId))
+                (Architecture.performDetachWrites st1 root inst tableId) with
+            | error e => rw [hS2] at h; cases h
+            | ok p2 =>
+              obtain ⟨⟨⟩, st2⟩ := p2
+              rw [hS2] at h
+              exact (((storeObject_inert_runQueueStage hS1 hT' (fun _ h => KernelObject.noConfusion h) (fun _ h => KernelObject.noConfusion h)).trans
+                hP).trans
+                (storeObject_inert_runQueueStage hS2 hR1 (fun _ h => KernelObject.noConfusion h) (fun _ h => KernelObject.noConfusion h))).trans
+                (writeSlotEntry_runQueueStage h)
         · exact (recordPhysicalWrites_runQueueStage _ _).trans
             (storeObject_inert_runQueueStage h
               (by rw [Architecture.recordPhysicalWrites_objects]; exact hT')

@@ -362,13 +362,23 @@ theorem irqHandlerAck_savedRegsKept {line : Nat} {st st' : SystemState}
   rw [Architecture.irqHandlerAck_ok hStep]
   exact savedRegsKept.of_objects_eq rfl
 
+/-- WS-SX SX53.3 part 3.3: **the parent-entry write**: a store of a root over a
+root or a table over a table. -/
+theorem writeSlotEntry_savedRegsKept {rootId : SeLe4n.ObjId} {level index : Nat}
+    {d e : UInt64} {st st' : SystemState} (hInv : st.objects.invExt)
+    (h : Architecture.writeSlotEntry rootId level index d e st = .ok ((), st')) :
+    savedRegsKept st st' :=
+  Architecture.writeSlotEntry_stage (savedRegsKept.of_objects_eq rfl)
+    (fun _ _ _ ho hs => savedRegsKept.storeObject hInv hs fun x hx => by rw [ho] at hx; cases hx)
+    (fun _ _ _ ho hs => savedRegsKept.storeObject hInv hs fun x hx => by rw [ho] at hx; cases hx) h
+
 /-- **The page-table map**: a store of the table over the table, the physical
 write ledger, and a store of the root over the root. -/
 theorem pageTableMap_savedRegsKept {tableId rootId : SeLe4n.ObjId} {vaddr : SeLe4n.VAddr}
     {st st' : SystemState} (hInv : st.objects.invExt)
     (hStep : Architecture.pageTableMap tableId rootId vaddr st = .ok ((), st')) :
     savedRegsKept st st' := by
-  obtain ⟨table, root, level, st1, hT, hR, -, -, -, -, hS1, hS2⟩ :=
+  obtain ⟨table, root, level, st1, st2, hT, hR, -, -, -, -, hS1, hS2, hW⟩ :=
     Architecture.pageTableMap_ok tableId rootId vaddr st st' hStep
   have hT' := (SystemState.getPageTable?_eq_some_iff st tableId table).mp hT
   have hR' := (SystemState.getVSpaceRoot?_eq_some_iff st rootId root).mp hR
@@ -377,6 +387,9 @@ theorem pageTableMap_savedRegsKept {tableId rootId : SeLe4n.ObjId} {vaddr : SeLe
   have hR1 : st1.objects[rootId]? = some (.vspaceRoot root) := by
     rw [storeObject_objects_ne _ _ _ _ _ hNe hInv hS1]; exact hR'
   have hInv1 := storeObject_preserves_objects_invExt _ _ _ _ hInv hS1
+  have hInv2 := storeObject_preserves_objects_invExt _ _ _ _
+    (by rw [Architecture.recordPhysicalWrites_objects]; exact hInv1) hS2
+  refine savedRegsKept.trans ?_ (writeSlotEntry_savedRegsKept hInv2 hW)
   exact ((savedRegsKept.storeObject hInv hS1 fun x hx => by rw [hT'] at hx; cases hx).trans
     (savedRegsKept.of_objects_eq (Architecture.recordPhysicalWrites_objects _ _))).trans
     (savedRegsKept.storeObject (by rw [Architecture.recordPhysicalWrites_objects]; exact hInv1) hS2
@@ -429,11 +442,17 @@ theorem pageTableUnmap_savedRegsKept {tableId : SeLe4n.ObjId} {st st' : SystemSt
             have hO2 : (Architecture.performDetachWrites st1 root inst tableId).objects =
                 st1.objects := by
               rw [Architecture.performDetachWrites_objects]
-            exact ((savedRegsKept.storeObject hInv hS1 hNT).trans
+            dsimp only at hStep
+            split at hStep
+            · cases hStep
+            next st2 hS2 =>
+            have hInv2 := storeObject_preserves_objects_invExt _ _ _ _ (by rw [hO2]; exact hInv1) hS2
+            exact (((savedRegsKept.storeObject hInv hS1 hNT).trans
               (savedRegsKept.of_objects_eq hO2)).trans
-              (savedRegsKept.storeObject (by rw [hO2]; exact hInv1) hStep
+              (savedRegsKept.storeObject (by rw [hO2]; exact hInv1) hS2
                 fun x hx => by
-                  simp only [hO2, hR1] at hx; cases hx)
+                  simp only [hO2, hR1] at hx; cases hx)).trans
+              (writeSlotEntry_savedRegsKept hInv2 hStep)
         · exact (savedRegsKept.of_objects_eq (Architecture.recordPhysicalWrites_objects _ _)).trans
             (savedRegsKept.storeObject (by rw [Architecture.recordPhysicalWrites_objects]; exact hInv)
               hStep (by rw [Architecture.recordPhysicalWrites_objects]; exact hNT))

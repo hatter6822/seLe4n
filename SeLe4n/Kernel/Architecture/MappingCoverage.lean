@@ -116,12 +116,24 @@ theorem mappingsCovered_of_frame {st st' : SystemState} (h : mappingsCovered st)
     mappingsCovered st' :=
   fun rootId root hr => h rootId root (hR rootId root hr)
 
+/-- **The entry write keeps the fact**: it changes no root's translations,
+slots or table page. -/
+theorem mappingsCovered_writeSlotEntry {rootId : SeLe4n.ObjId} {level index : Nat}
+    {d e : UInt64} {st st' : SystemState} (hObjInv : st.objects.invExt)
+    (hInv : mappingsCovered st) (h : writeSlotEntry rootId level index d e st = .ok ((), st')) :
+    mappingsCovered st' := by
+  intro r R hr
+  obtain ⟨R0, hR0, hEq⟩ := writeSlotEntry_root_back hObjInv h hr
+  have hC := hInv r R0 hR0
+  rw [← hEq] at hC
+  exact hC
+
 /-- **The install keeps the fact**: it adds a slot and no translation. -/
 theorem pageTableMap_preserves_mappingsCovered {tableId rootId : SeLe4n.ObjId}
     {vaddr : SeLe4n.VAddr} {st st' : SystemState} (hObjInv : st.objects.invExt)
     (hInv : mappingsCovered st)
     (h : pageTableMap tableId rootId vaddr st = .ok ((), st')) : mappingsCovered st' := by
-  obtain ⟨table, root, level, st1, hT, hR, -, -, -, -, h1, h2⟩ :=
+  obtain ⟨table, root, level, st1, st2, hT, hR, -, -, -, -, h1, h2, hW⟩ :=
     pageTableMap_ok tableId rootId vaddr st st' h
   have hT' := (SystemState.getPageTable?_eq_some_iff st tableId table).1 hT
   have hR' := (SystemState.getVSpaceRoot?_eq_some_iff st rootId root).1 hR
@@ -131,6 +143,8 @@ theorem pageTableMap_preserves_mappingsCovered {tableId rootId : SeLe4n.ObjId}
       (PageTableSlot.indexOf level vaddr) tableId) level
       (PageTableSlot.indexOf level vaddr)).toList).objects.invExt := by
     rw [recordPhysicalWrites_objects]; exact hInv1
+  refine mappingsCovered_writeSlotEntry (storeObject_preserves_objects_invExt _ _ _ _ hInv1' h2)
+    ?_ hW
   intro r rt hr
   by_cases hEq : r = rootId
   · subst hEq
@@ -209,10 +223,22 @@ theorem pageTableUnmap_preserves_mappingsCovered {tableId : SeLe4n.ObjId}
     obtain ⟨u, st1⟩ := p1; cases u
     rw [h1] at h
     simp only at h
+    cases h2 : storeObject inst.root (.vspaceRoot (root.withoutSubtree inst tableId))
+        (performDetachWrites st1 root inst tableId) with
+    | error e => rw [h2] at h; cases h
+    | ok p2 =>
+    obtain ⟨⟨⟩, st2⟩ := p2
+    rw [h2] at h
+    have hW := h
+    clear h
+    have h := h2
+    clear h2
     have hNe : tableId ≠ inst.root := by intro e; rw [e, hR'] at hT'; cases hT'
     have hInv1 := storeObject_preserves_objects_invExt st st1 _ _ hObjInv h1
     have hInv1' : (performDetachWrites st1 root inst tableId).objects.invExt := by
       rw [performDetachWrites_objects]; exact hInv1
+    refine mappingsCovered_writeSlotEntry (storeObject_preserves_objects_invExt _ _ _ _ hInv1' h)
+      ?_ hW
     intro r rt hr
     by_cases hEq : r = inst.root
     · subst hEq

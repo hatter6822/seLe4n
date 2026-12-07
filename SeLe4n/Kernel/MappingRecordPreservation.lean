@@ -514,11 +514,15 @@ theorem pageTableMap_preserves_liveMappingsRecorded {tableId rootId : SeLe4n.Obj
     (hL : st.liveMappingsRecorded)
     (h : Architecture.pageTableMap tableId rootId vaddr st = .ok ((), st')) :
     st'.liveMappingsRecorded := by
-  obtain ⟨table, root, level, st1, hT, hR, -, -, -, -, hS1, hS2⟩ :=
+  obtain ⟨table, root, level, st1, st2, hT, hR, -, -, -, -, hS1, hS2, hW⟩ :=
     Architecture.pageTableMap_ok tableId rootId vaddr st st' h
   have hTo := (SystemState.getPageTable?_eq_some_iff _ _ _).1 hT
   have hRo := (SystemState.getVSpaceRoot?_eq_some_iff _ _ _).1 hR
   have hI1 := storeObject_preserves_objects_invExt _ _ _ _ hObjInv hS1
+  have hI2 : st2.objects.invExt := storeObject_preserves_objects_invExt _ _ _ _
+    (by rw [Architecture.recordPhysicalWrites_objects]; exact hI1) hS2
+  refine SystemState.liveMappingsRecorded.of_kindPreservingWrite
+    (Architecture.writeSlotEntry_kindPreservingWrite hI2 hW) hI2 ?_
   have hNe : rootId ≠ tableId := fun e => by subst e; rw [hTo] at hRo; cases hRo
   have hR1 : st1.objects[rootId]? = some (.vspaceRoot root) := by
     rw [storeObject_objects_ne _ _ _ _ _ hNe hObjInv hS1]; exact hRo
@@ -526,11 +530,12 @@ theorem pageTableMap_preserves_liveMappingsRecorded {tableId rootId : SeLe4n.Obj
     SystemState.liveMappingsRecorded.of_kindPreservingWrite
       (storeObject_kindPreservingWrite hObjInv hS1 hTo rfl (by simp [KernelObject.objectType]))
       hObjInv hL
-  have key : ∀ st2 : SystemState, st2.objects = st1.objects → st2.asidPools = st1.asidPools →
+  have key : ∀ {stR : SystemState} (st2 : SystemState), st2.objects = st1.objects →
+      st2.asidPools = st1.asidPools →
       storeObject rootId (.vspaceRoot (root.withTableSlot level
-        (PageTableSlot.indexOf level vaddr) tableId)) st2 = .ok ((), st') →
-      st'.liveMappingsRecorded := by
-    intro st2 hO hP hS
+        (PageTableSlot.indexOf level vaddr) tableId)) st2 = .ok ((), stR) →
+      stR.liveMappingsRecorded := by
+    intro stR st2 hO hP hS
     have hI2 : st2.objects.invExt := by rw [hO]; exact hI1
     exact liveMappingsRecorded_of_rootShrinkStore (root := root)
       (root' := root.withTableSlot level (PageTableSlot.indexOf level vaddr) tableId)

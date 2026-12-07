@@ -4865,6 +4865,20 @@ theorem ipcInvariantFull_tlbInvalidateAsidBroadcast {st : SystemState} {asid : S
   ipcInvariantFull_of_vspaceRootOnlyWrite
     (fun _ => Or.inl (by rw [Architecture.tlbInvalidateAsidBroadcast_objects])) h
 
+/-- WS-SX SX53.3 part 3.3: the entry write naming a table slot preserves
+`ipcInvariantFull`: it stores a root over a root or a table over a table, kinds
+the bundle does not read. -/
+theorem writeSlotEntry_preserves_ipcInvariantFull {rootId : SeLe4n.ObjId} {level index : Nat}
+    {d e : UInt64} {st st' : SystemState} (hObjInv : st.objects.invExt) (hInv : ipcInvariantFull st)
+    (hW : Architecture.writeSlotEntry rootId level index d e st = .ok ((), st')) :
+    ipcInvariantFull st' := by
+  rcases Architecture.writeSlotEntry_cases hW with rfl | ⟨r, -, hR, hS⟩ | ⟨t, -, -, hT, hS⟩
+  · exact hInv
+  · exact storeObject_inertNonCNode_preserves_ipcInvariantFull _ _ _ _ hObjInv hInv
+      (Or.inr (by rw [hR]; trivial)) (by trivial) (fun _ h => KernelObject.noConfusion h) hS
+  · exact storeObject_inertNonCNode_preserves_ipcInvariantFull _ _ _ _ hObjInv hInv
+      (Or.inr (by rw [hT]; trivial)) (by trivial) (fun _ h => KernelObject.noConfusion h) hS
+
 /-- **WS-BP BP7.1 (`v0.36.12`)**: installing a page table preserves
 `ipcInvariantFull` — two stores, a page table over a page table and a VSpace
 root over a VSpace root, both kinds the bundle does not read. -/
@@ -4873,7 +4887,7 @@ theorem pageTableMap_preserves_ipcInvariantFull (tableId rootId : SeLe4n.ObjId)
     (hObjInv : st.objects.invExt) (hInv : ipcInvariantFull st)
     (hStep : Architecture.pageTableMap tableId rootId vaddr st = .ok ((), st')) :
     ipcInvariantFull st' := by
-  obtain ⟨table, root, level, st1, hT, hR, -, -, -, -, hS1, hS2⟩ :=
+  obtain ⟨table, root, level, st1, st2, hT, hR, -, -, -, -, hS1, hS2, hW⟩ :=
     Architecture.pageTableMap_ok tableId rootId vaddr st st' hStep
   have hT' := (SystemState.getPageTable?_eq_some_iff st tableId table).mp hT
   have hR' := (SystemState.getVSpaceRoot?_eq_some_iff st rootId root).mp hR
@@ -4885,8 +4899,11 @@ theorem pageTableMap_preserves_ipcInvariantFull (tableId rootId : SeLe4n.ObjId)
     intro hEq; subst hEq; rw [hT'] at hR'; cases hR'
   have hR1 : st1.objects[rootId]? = some (.vspaceRoot root) := by
     rw [storeObject_objects_ne _ _ _ _ _ hNe hObjInv hS1]; exact hR'
+  refine writeSlotEntry_preserves_ipcInvariantFull
+    (storeObject_preserves_objects_invExt _ _ _ _
+      (by rw [Architecture.recordPhysicalWrites_objects]; exact hObjInv1) hS2) ?_ hW
   exact storeObject_inertNonCNode_preserves_ipcInvariantFull
-    (Architecture.recordPhysicalWrites st1 _) st' rootId _
+    (Architecture.recordPhysicalWrites st1 _) st2 rootId _
     hObjInv1 (ipcInvariantFull_recordPhysicalWrites hInv1)
     (Or.inr (by simp only [Architecture.recordPhysicalWrites_objects, hR1]; trivial))
     (by trivial) (fun _ h => KernelObject.noConfusion h) hS2
@@ -4937,8 +4954,17 @@ theorem pageTableUnmap_preserves_ipcInvariantFull (tableId : SeLe4n.ObjId)
             have hR1 : st1.objects[inst.root]? = some (.vspaceRoot root) := by
               rw [storeObject_objects_ne _ _ _ _ _ hNe hObjInv hS1]; exact hR'
             dsimp only at hStep
+            cases hS2 : storeObject inst.root (.vspaceRoot (root.withoutSubtree inst tableId))
+                (Architecture.performDetachWrites st1 root inst tableId) with
+            | error e => rw [hS2] at hStep; cases hStep
+            | ok p2 =>
+            obtain ⟨⟨⟩, st2⟩ := p2
+            rw [hS2] at hStep
+            refine writeSlotEntry_preserves_ipcInvariantFull
+              (storeObject_preserves_objects_invExt _ _ _ _
+                (by rw [Architecture.performDetachWrites_objects]; exact hObjInv1) hS2) ?_ hStep
             exact storeObject_inertNonCNode_preserves_ipcInvariantFull
-              (Architecture.performDetachWrites st1 root inst tableId) st' inst.root _
+              (Architecture.performDetachWrites st1 root inst tableId) st2 inst.root _
               (by rw [Architecture.performDetachWrites_objects]; exact hObjInv1)
               (by
                 unfold Architecture.performDetachWrites
@@ -4947,7 +4973,7 @@ theorem pageTableUnmap_preserves_ipcInvariantFull (tableId : SeLe4n.ObjId)
                     (ipcInvariantFull_recordPhysicalWrites hInv1)
                 · exact ipcInvariantFull_recordPhysicalWrites hInv1)
               (Or.inr (by simp only [Architecture.performDetachWrites_objects, hR1]; trivial))
-              (by trivial) (fun _ h => KernelObject.noConfusion h) hStep
+              (by trivial) (fun _ h => KernelObject.noConfusion h) hS2
         · exact storeObject_inertNonCNode_preserves_ipcInvariantFull _ st' tableId _
             (by rw [Architecture.recordPhysicalWrites_objects]; exact hObjInv)
             (ipcInvariantFull_recordPhysicalWrites hInv)
