@@ -8074,7 +8074,7 @@ Every kernel object has a decidable well-formedness predicate:
   part 3.7.1).  The per-syscall ledger a committed transition records its
   physical writes in is a word buffer of `ledgerCapacity` = 1024 entries
   (`ledgerCapacityBytes`, 24 KiB), made once (`PhysicalWriteLedger.empty`,
-  `size_empty`) and copied once into the installed state at boot
+  `empty_bytes_size`) and copied once into the installed state at boot
   (`PhysicalWriteLedger.fresh`, `size_fresh`); each seam marks it drained and
   the next write starts it over.  A write recorded with fewer than
   `ledgerCapacity` entries before it is stored where the buffer lies, which
@@ -8086,7 +8086,7 @@ Every kernel object has a decidable well-formedness predicate:
   with its subtree installed and a page live beneath
   (`populated-table-delete-1`), reading 0.  The growth path (`roomFor`,
   `growZeros`) stays in `pushWords` until every arm's write bound is proved
-  (part 3.7.2) and `pushWords` takes a room proof (part 3.7.3).
+  (part 3.7.3) and `pushWords` takes a room proof (part 3.7.4).
 - **Table links agree with installed tables** (`v0.37.119`, `v0.37.120`, SX53.3
   part 3.3).  Each address space's top level and each installed table hold, at
   each slot the root's table links name, the child table's descriptor and

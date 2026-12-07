@@ -5,9 +5,9 @@
     "url": "https://github.com/hatter6822/seLe4n",
     "head": {
       "branch": "ledger-fixed-at-boot",
-      "commit_sha": "d9b399b77b2ef9527edc7314b98bdc30f2167698",
-      "tree_sha": "95780a0c1ffd5c547557cc5b1ec2e7c5509bcfa7",
-      "committed_at_utc": "2026-12-07T21:46:22+00:00"
+      "commit_sha": "58b8dd0d5cb1970b4021d1b1caa29567967a36b6",
+      "tree_sha": "cc341c9b797d3e1564d5e5cfd77f1700799d428e",
+      "committed_at_utc": "2026-12-07T22:34:05+00:00"
     }
   },
   "source_sync": {
@@ -17,7 +17,7 @@
       "tests/**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "b90cdf0427f6608c23f3a3ac7cc13c386db5cf277a5467922a3396a11d6f818d"
+    "source_digest": "1492b19c173eb8d25c1fd97ab7f6ce0ec5889ae4faf3eaf011ce5808a923fc11"
   },
   "summary": {
     "module_count": 840,
@@ -27614,8 +27614,8 @@
         },
         {
           "kind": "theorem",
-          "name": "size_empty",
-          "full_name": "SeLe4n.Kernel.Architecture.PhysicalWriteLedger.size_empty",
+          "name": "empty_bytes_size",
+          "full_name": "SeLe4n.Kernel.Architecture.PhysicalWriteLedger.empty_bytes_size",
           "line": 322,
           "called": [
             "SeLe4n.Kernel.Architecture.PhysicalWriteLedger",
@@ -612608,7 +612608,7 @@
             "SeLe4n.Kernel.Architecture.IpcBufferValidation.ipcBuffer_within_page",
             "SeLe4n.Kernel.Architecture.PhysicalWrite.icacheMaintenance_isSome_iff",
             "SeLe4n.Kernel.Architecture.PhysicalWrite.tag_le_five",
-            "SeLe4n.Kernel.Architecture.PhysicalWriteLedger.size_empty",
+            "SeLe4n.Kernel.Architecture.PhysicalWriteLedger.empty_bytes_size",
             "SeLe4n.Kernel.Architecture.PhysicalWriteLedger.size_fresh",
             "SeLe4n.Kernel.Architecture.PhysicalWriteLedger.size_pushWords_of_room",
             "SeLe4n.Kernel.Architecture.PhysicalWriteLedger.toList_push",

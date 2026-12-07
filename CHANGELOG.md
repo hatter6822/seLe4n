@@ -3,12 +3,18 @@
 - **The plan.** The owner decided on 2026-12-07 ("Ledger first") to run the
   fixed ledger, formerly part 4, as part 3.7, before the table walk, which
   becomes part 3.8. The walk's measured cut (about ten PRs) is recorded in the
-  plan row. The ledger part is cut in three: 3.7.1 the capacity at boot (this
-  PR), 3.7.2 the per-arm write bounds, and 3.7.3 the room proof that deletes
-  `roomFor` and `growZeros`.
+  plan row. The ledger part is cut, in order: 3.7.1 the capacity at boot (this
+  PR); 3.7.2 the refusal fallback (compiled arms answer refusals with
+  constants proved equal to the specification's, a Tier 1 check that no
+  compiled arm references `dispatchInvocationBy`, `dispatchCopyBy` or
+  `dispatchMintBy`, and a heap scenario for each refusal); 3.7.3 the per-arm
+  write bounds; 3.7.4 the room proof that deletes `roomFor` and `growZeros`;
+  and 3.7.5 the toolchain move to Lean 4.36 in four PRs (the owner's card of
+  2026-12-07), before the walk. The double-release row of
+  `docs/REGISTERED_DEBT.md` now points at 3.7.5.
 - **One capacity, provisioned at boot.** The per-syscall ledger is a buffer of
   `ledgerCapacity` = 1024 entries (`ledgerCapacityBytes`, 24 KiB), up from 128.
-  It is made once (`PhysicalWriteLedger.empty`, `size_empty`) and copied once
+  It is made once (`PhysicalWriteLedger.empty`, `empty_bytes_size`) and copied once
   into the installed state at boot (`PhysicalWriteLedger.fresh`,
   `size_fresh`). A write recorded with fewer than `ledgerCapacity` entries
   before it is stored where the buffer lies and never grows it
@@ -26,12 +32,12 @@
   live (`populated-table-delete-1`): one finalisation records the detach's
   writes and unmaps the page beneath. The stale tables and the frame are
   deleted after it. Every step reads 0.
-- **Moved to 3.7.2.** A bound on all of one unit's writes needs ledger frame
+- **Moved to 3.7.3.** A bound on all of one unit's writes needs ledger frame
   lemmas for the finalisers (`cancelAllIpc`, `cancelAllSignals`,
   `finaliseThread`, `finaliseSchedContext`, `finaliseReply`,
   `retireFinalObject`, `retireIrqNode`). It also needs a proof that the
   teardown's unmap pass beneath a detached table records nothing. None of
-  these exists today, and the other arms' bounds in 3.7.2 need the same
+  these exists today, and the other arms' bounds in 3.7.3 need the same
   lemmas.
 
 **D76: definitions and theorems restated by this part.** The reason for every
@@ -43,8 +49,8 @@ row: the ledger has one capacity, provisioned at boot.
 | `deleteLedgerCapacity`, `deleteLedgerCapacity_eq` | the delete loop's own capacity, 1024 | retired; the loop reads `ledgerCapacity` |
 | `decLtDeleteLedgerCapacity` | decides `deleteLedgerCapacity < n + deleteUnitLedgerMargin` | `decLtLedgerCapacity`: decides `ledgerCapacity < n + deleteUnitLedgerMargin` |
 | `deletePreemptAfter` | stops when the next unit could overrun `deleteLedgerCapacity` | stops when it could overrun `ledgerCapacity` |
-| `PhysicalWriteLedger.empty` | 128 entries | 1024 entries (`size_empty`) |
-| `PhysicalWriteLedger.size_empty`, `size_fresh`, `size_pushWords_of_room` | (new) | the provisioned size; kept by the boot's copy; kept by a write below the capacity |
+| `PhysicalWriteLedger.empty` | 128 entries | 1024 entries (`empty_bytes_size`) |
+| `PhysicalWriteLedger.empty_bytes_size`, `size_fresh`, `size_pushWords_of_room` | (new) | the provisioned size; kept by the boot's copy; kept by a write below the capacity |
 | `deletePreemptAfter_false_room` | (new) | a unit the loop goes on to has the margin's room |
 
 ## v0.37.126 — seL4's bounded delete, part 3.6: a frame map with no leaf table is seL4's failed lookup (WS-SX SX53.3)
