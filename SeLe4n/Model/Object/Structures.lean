@@ -902,9 +902,14 @@ namespace PageTableObject
 
 /-- The table's record once it is installed nowhere: the flag cleared and the
 slot words zeroed with it, so a removed table carries no trace of the slot that
-named it and every uninstalled table projects the same way. -/
+named it and every uninstalled table projects the same way.  WS-SX SX53.3 part
+3.3: and every entry cleared in place (`TableEntries.clearAll`), as seL4's
+`performPageTableInvocationUnmap` runs `unmapPageTable` then `clearMemory` over
+the table's page; the table unmap (`pageTableUnmap`) is the one writer, so a
+table whose record is clear has every entry invalid. -/
 @[inline] def uninstalled (p : PageTableObject) : PageTableObject :=
-  { p with installed := false, installRoot := ⟨0⟩, installLevel := 0, installIndex := 0 }
+  { p with installed := false, installRoot := ⟨0⟩, installLevel := 0, installIndex := 0,
+           entries := p.entries.clearAll }
 
 @[simp] theorem installedIn_uninstalled (p : PageTableObject) :
     p.uninstalled.installedIn = none := rfl
@@ -917,6 +922,9 @@ named it and every uninstalled table projects the same way. -/
   exact Subsingleton.elim _ _
 
 @[simp] theorem base_uninstalled (p : PageTableObject) : p.uninstalled.base = p.base := rfl
+
+@[simp] theorem entries_uninstalled (p : PageTableObject) :
+    p.uninstalled.entries = p.entries.clearAll := rfl
 
 /-- A table's page is page-aligned — the only shape a table descriptor can name,
 and the one every carve produces. -/

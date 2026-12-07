@@ -173,6 +173,62 @@ theorem fresh_entryIs (u : Unit) (j : Nat) : (fresh u).entryIs j 0 0 := by
     hr _ (show entryOffset j + 8 + 7 < 8192 by omega)]
   exact ⟨rfl, rfl⟩
 
+/-! ## Entries cleared -/
+
+/-- `b` with its bytes below `k` set to zero, from the top down, each in place
+when `b` is not shared. -/
+def zeroBelow (b : ByteArray) : Nat → ByteArray
+  | 0 => b
+  | k + 1 => zeroBelow (b.set! k 0) k
+
+theorem size_zeroBelow (b : ByteArray) (k : Nat) : (zeroBelow b k).size = b.size := by
+  induction k generalizing b with
+  | zero => rfl
+  | succ k ih => rw [zeroBelow, ih, SeLe4n.Kernel.Architecture.ByteArray.size_set!]
+
+theorem get!_zeroBelow (b : ByteArray) (k i : Nat) (hk : k ≤ b.size) :
+    (zeroBelow b k).get! i = if i < k then 0 else b.get! i := by
+  induction k generalizing b with
+  | zero => simp [zeroBelow]
+  | succ k ih =>
+    rw [zeroBelow, ih _ (by rw [SeLe4n.Kernel.Architecture.ByteArray.size_set!]; omega),
+      SeLe4n.Kernel.Architecture.ByteArray.get!_set!]
+    by_cases h1 : i < k
+    · rw [if_pos h1, if_pos (by omega)]
+    · rw [if_neg h1]
+      by_cases h2 : i = k
+      · subst h2; simp [show i < b.size by omega]
+      · rw [if_neg (by omega), if_neg (by omega)]
+
+/-- **Every entry cleared**: all of its bytes zeroed in place when the array is
+not shared, as seL4's `clearMemory` zeroes an unmapped table's page. -/
+def clearAll (t : TableEntries) : TableEntries :=
+  ⟨zeroBelow t.bytes t.bytes.size, by rw [size_zeroBelow]; exact t.size_eq⟩
+
+theorem clearAll_bytes (t : TableEntries) : t.clearAll.bytes = zeroBelow t.bytes t.bytes.size :=
+  rfl
+
+/-- **Every entry of a cleared array is invalid**: both words zero. -/
+theorem clearAll_entryIs (t : TableEntries) (j : Nat) : t.clearAll.entryIs j 0 0 := by
+  have hb := entryOffset_bound j
+  have hr : ∀ i, i < 8192 → t.clearAll.bytes.get! i = 0 := by
+    intro i hi
+    rw [clearAll_bytes, get!_zeroBelow _ _ _ (Nat.le_refl _), if_pos (by rw [t.size_eq]; exact hi)]
+  unfold entryIs le64At
+  simp only [hr _ (show entryOffset j < 8192 by omega),
+    hr _ (show entryOffset j + 1 < 8192 by omega), hr _ (show entryOffset j + 2 < 8192 by omega),
+    hr _ (show entryOffset j + 3 < 8192 by omega), hr _ (show entryOffset j + 4 < 8192 by omega),
+    hr _ (show entryOffset j + 5 < 8192 by omega), hr _ (show entryOffset j + 6 < 8192 by omega),
+    hr _ (show entryOffset j + 7 < 8192 by omega), hr _ (show entryOffset j + 8 < 8192 by omega),
+    hr _ (show entryOffset j + 8 + 1 < 8192 by omega),
+    hr _ (show entryOffset j + 8 + 2 < 8192 by omega),
+    hr _ (show entryOffset j + 8 + 3 < 8192 by omega),
+    hr _ (show entryOffset j + 8 + 4 < 8192 by omega),
+    hr _ (show entryOffset j + 8 + 5 < 8192 by omega),
+    hr _ (show entryOffset j + 8 + 6 < 8192 by omega),
+    hr _ (show entryOffset j + 8 + 7 < 8192 by omega)]
+  exact ⟨rfl, rfl⟩
+
 end TableEntries
 
 end SeLe4n.Model

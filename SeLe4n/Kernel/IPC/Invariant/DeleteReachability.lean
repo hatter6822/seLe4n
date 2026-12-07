@@ -268,15 +268,17 @@ theorem cspaceDeleteSlot {st st' : SystemState} {addr : CSpaceAddr} (hInv : st.o
   · exact storeObject hInv hS (by rw [hO]; rfl)
   · exact storeObject hInv hS (by rw [hO]; rfl)
 
-/-- The page teardown after a final delete writes VSpace roots alone. -/
+/-- The page teardown after a final delete writes VSpace roots and page-table
+entries alone. -/
 theorem finaliseDestroyedCapabilities {ec : CoreId} {named : List SeLe4n.ObjId}
     {pages : List MappedPage} {st st' : SystemState} (hInv : st.objects.invExt)
     (h : SeLe4n.Kernel.finaliseDestroyedCapabilities ec named pages st = .ok ((), st')) :
     ReachLinkFrame st st' := by
   have hF := finaliseDestroyedCapabilities_ok_frame ec named pages st st' hInv h
   refine ⟨fun oid => ?_, hF.2.2⟩
-  rcases hF.2.1 oid with e | ⟨⟨r, hr⟩, ⟨r', hr'⟩⟩
+  rcases hF.2.1 oid with e | ⟨⟨r, hr⟩, ⟨r', hr'⟩⟩ | ⟨_, _, hr, hr', -⟩
   · rw [e]
+  · rw [hr, hr']; rfl
   · rw [hr, hr']; rfl
 
 /-- A thread slot's copy: the slot's delete, the insert of the copied capability

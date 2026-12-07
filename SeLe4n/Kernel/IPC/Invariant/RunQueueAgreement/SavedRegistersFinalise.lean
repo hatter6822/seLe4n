@@ -936,12 +936,13 @@ theorem of_cspaceDeleteSlot {st st' : SystemState} {addr : CSpaceAddr} (hInv : s
   exact k1.trans ((of_objects_eq (pre := stC) (post := { stC with cdt := stC.cdt.spliceNode addr })
     rfl).trans (of_linkReach (spliceDeletedCdtNode_reach stC addr) hIC))
 
-/-- A write of VSpace roots alone. -/
-theorem of_vspaceRootOnlyWrite {st st' : SystemState} (h : vspaceRootOnlyWrite st st') :
+/-- A write of VSpace roots and page-table entries alone. -/
+theorem of_vspaceObjectOnlyWrite {st st' : SystemState} (h : vspaceObjectOnlyWrite st st') :
     savedRegsKeptExcept W st st' :=
   of_slots fun oid => by
-    rcases h oid with e | ⟨⟨r, hr⟩, ⟨r', hr'⟩⟩
+    rcases h oid with e | ⟨⟨r, hr⟩, ⟨r', hr'⟩⟩ | ⟨_, _, hr, hr', -⟩
     · exact .inl e
+    · exact .inr ⟨fun x hx => (by rw [hr] at hx; cases hx), fun x hx => (by rw [hr'] at hx; cases hx)⟩
     · exact .inr ⟨fun x hx => (by rw [hr] at hx; cases hx), fun x hx => (by rw [hr'] at hx; cases hx)⟩
 
 /-- The registry's one object write, an endpoint's service record. -/
@@ -1026,7 +1027,7 @@ theorem cspaceDeleteSlotFinalising_savedRegsWritten {e ec : CoreId} {addr : CSpa
   have k3 : savedRegsKeptExcept (fun _ => False) s
       (releaseFinalRegistration (slotRetireTarget s addr.cnode addr.slot) st2) :=
     ((savedRegsKeptExcept.of_cspaceDeleteSlot hB.1.2.1 hD).trans
-      (savedRegsKeptExcept.of_vspaceRootOnlyWrite hV)).trans
+      (savedRegsKeptExcept.of_vspaceObjectOnlyWrite hV)).trans
       (savedRegsKeptExcept.of_releaseFinalRegistration _ st2 hI2)
   have w4 := finaliseFinalObject_savedRegsWrittenFree (e := e) B hR3 hB3
     (slotRetireTarget s addr.cnode addr.slot)
@@ -1039,7 +1040,7 @@ theorem cspaceDeleteSlotFinalising_savedRegsWritten {e ec : CoreId} {addr : CSpa
     left
     have k2 : savedRegsKeptExcept (fun _ => False) s st2 :=
       (savedRegsKeptExcept.of_cspaceDeleteSlot hB.1.2.1 hD).trans
-        (savedRegsKeptExcept.of_vspaceRootOnlyWrite hV)
+        (savedRegsKeptExcept.of_vspaceObjectOnlyWrite hV)
     refine Eq.trans ?_ (k2 t id)
     simp only [SystemState.savedRegs, SystemState.getTcb?, retireIrqNode_objects]
   rw [hE]

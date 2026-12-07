@@ -192,13 +192,26 @@ end RecordsStage
 
 /-! ### The arms -/
 
+/-- WS-SX SX53.3 part 3.3: **the parent-entry write is no record**: it stores a
+root over a root with its top-level entries alone rewritten, or a table over a
+table. -/
+theorem writeSlotEntry_recordsFrame {rootId : SeLe4n.ObjId} {level index : Nat}
+    {d e : UInt64} {st st' : SystemState} (hInv : st.objects.invExt)
+    (h : Architecture.writeSlotEntry rootId level index d e st = .ok ((), st')) :
+    RecordsFrame st st' := by
+  rcases Architecture.writeSlotEntry_cases h with hE | ⟨r, -, hr, hs⟩ | ⟨t, -, -, ht, hs⟩
+  · rw [hE]; exact RecordsFrame.refl hInv
+  · exact RecordsFrame.storeObject hInv hs (by
+      rw [hr, recordViewOf_vspaceRoot, recordViewOf_vspaceRoot]; cases r; rfl)
+  · exact RecordsFrame.storeObject hInv hs (by rw [ht]; simp only [recordViewOf])
+
 namespace RecordsStage
 
 /-- **The page-table install**: the table, then the root gaining a table slot —
 its ASID, translations and epochs kept. -/
 theorem pageTableMap {tableId rootId : SeLe4n.ObjId} {vaddr : SeLe4n.VAddr} {st st' : SystemState}
     (h : Architecture.pageTableMap tableId rootId vaddr st = .ok ((), st')) : RecordsStage st st' := by
-  obtain ⟨table, root, level, st1, hT, hR, -, -, -, -, hS1, hS2⟩ :=
+  obtain ⟨table, root, level, st1, st2, hT, hR, -, -, -, -, hS1, hS2, hW⟩ :=
     Architecture.pageTableMap_ok tableId rootId vaddr st st' h
   have hTo := (SystemState.getPageTable?_eq_some_iff _ _ _).1 hT
   have hRo := (SystemState.getVSpaceRoot?_eq_some_iff _ _ _).1 hR
@@ -208,6 +221,8 @@ theorem pageTableMap {tableId rootId : SeLe4n.ObjId} {vaddr : SeLe4n.VAddr} {st 
   have F1 := RecordsFrame.storeObject hI hS1 (by rw [hTo]; rfl)
   have hR1 : st1.objects[rootId]? = some (.vspaceRoot root) := by
     rw [storeObject_objects_ne _ _ _ _ _ hNe hI hS1]; exact hRo
+  refine (fun hK2 => (writeSlotEntry_recordsFrame (KernelRecords.objects_invExt hK2) hW).preserves
+    hK2) ?_
   exact storeRoot (hS := hS2) (r := root) (by exact hR1) (by rfl) (fun _ _ h => by exact h)
     (fun w => by exact w)
     (fun hV => absurd hV (Architecture.pageTableMap_root_named h hR))
@@ -277,7 +292,12 @@ theorem pageTableUnmap {tableId : SeLe4n.ObjId} {st st' : SystemState}
             have hR2 : (Architecture.performDetachWrites st1 root inst tableId).objects[inst.root]? =
                 some (.vspaceRoot root) := by
               rw [Architecture.performDetachWrites_objects]; exact hR1
-            exact storeRoot (hS := h) (r := root) hR2 (by rfl)
+            split at h
+            · cases h
+            next st2 hS2 =>
+            refine (fun hK2 => (writeSlotEntry_recordsFrame (KernelRecords.objects_invExt hK2) h).preserves
+              hK2) ?_
+            exact storeRoot (hS := hS2) (r := root) hR2 (by rfl)
               (fun _ _ h => Architecture.withoutSubtree_mappings_sub hWF.1 h)
               Architecture.withoutSubtree_invExtK
               (fun _ => ⟨fun _ _ he => Architecture.withoutSubtree_mappingEpochs_sub hWF.2 he,

@@ -1962,22 +1962,24 @@ theorem cspaceDeleteSlot {st st' : SystemState} {addr : CSpaceAddr} (hInv : st.o
   · exact storeObject hInv hS (by rw [hO]; rfl) (by rw [hO]; rfl) (by rw [hO]; rfl)
   · exact storeObject hInv hS (by rw [hO]; rfl) (by rw [hO]; rfl) (by rw [hO]; rfl)
 
-/-- A write of VSpace roots alone, the scheduler untouched. -/
-theorem of_vspaceRootOnlyWrite {st st' : SystemState} (hW : vspaceRootOnlyWrite st st')
+/-- A write of address translation objects alone, the scheduler untouched. -/
+theorem of_vspaceObjectOnlyWrite {st st' : SystemState} (hW : vspaceObjectOnlyWrite st st')
     (hS : st'.scheduler = st.scheduler) : SchedLinkFrame st st' := by
   refine ⟨fun oid => ?_, fun oid => ?_, fun oid => ?_, by rw [hS]⟩
   all_goals
-    rcases hW oid with e | ⟨⟨r, hr⟩, ⟨r', hr'⟩⟩
+    rcases hW oid with e | ⟨⟨r, hr⟩, ⟨r', hr'⟩⟩ | ⟨_, _, hr, hr', -⟩
     · rw [e]
     · rw [hr, hr']; rfl
+    · rw [hr, hr']; rfl
 
-/-- The page teardown after a final delete writes VSpace roots alone. -/
+/-- The page teardown after a final delete writes VSpace roots and page tables'
+entries alone. -/
 theorem finaliseDestroyedCapabilities {ec : CoreId} {named : List SeLe4n.ObjId}
     {pages : List MappedPage} {st st' : SystemState} (hInv : st.objects.invExt)
     (h : SeLe4n.Kernel.finaliseDestroyedCapabilities ec named pages st = .ok ((), st')) :
     SchedLinkFrame st st' :=
   let hF := finaliseDestroyedCapabilities_ok_frame ec named pages st st' hInv h
-  of_vspaceRootOnlyWrite hF.2.1 hF.2.2
+  of_vspaceObjectOnlyWrite hF.2.1 hF.2.2
 
 /-- A thread slot's copy: the slot's delete, the insert of the copied capability
 into the thread's space slot, which keeps every projection, and the derivation

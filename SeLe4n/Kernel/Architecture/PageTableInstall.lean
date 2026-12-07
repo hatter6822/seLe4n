@@ -370,6 +370,313 @@ noncomputable def _root_.SeLe4n.Model.VSpaceRoot.withoutTableSlot (root : VSpace
     !(s.level == inst.level && s.index == inst.index && s.table == table)
   { root with tables := root.tables.filter keep }
 
+/-! ### WS-SX SX53.3 part 3.3: the entry naming a slot
+
+A table install writes the entry that names the new table, and a table removal
+clears it, as seL4's `performPageTableInvocationMap` stores the PDE/PTE in the
+parent table and `unmapPageTable` stores the invalid one: the entry sits in the
+root's top level for a level-1 slot (`VSpaceRoot.topEntries`) and in the table
+one level up for a deeper slot (`PageTableObject.entries`), at the slot index's
+nine low bits (`TableEntries.writeEntry`).  A table entry's words are the
+child's table descriptor and the child's object (`tableEntryObjectWord`). -/
+
+/-- The second word of a table entry: the object of the table it names. -/
+@[inline] def tableEntryObjectWord (table : SeLe4n.ObjId) : UInt64 := table.toNat.toUInt64
+
+/-- The root with entry `j` of its top level written. -/
+@[inline] def _root_.SeLe4n.Model.VSpaceRoot.withTopEntry (root : VSpaceRoot) (j : Nat)
+    (d e : UInt64) : VSpaceRoot :=
+  { root with topEntries := root.topEntries.writeEntry j d e }
+
+/-- The table with its entry `j` written. -/
+@[inline] def _root_.SeLe4n.Model.PageTableObject.withEntry (table : PageTableObject) (j : Nat)
+    (d e : UInt64) : PageTableObject :=
+  { table with entries := table.entries.writeEntry j d e }
+
+/-- Whether the root at `rootId` holds the slot one level above `(level, index)`. -/
+@[inline] def parentSlotPresent (st : SystemState) (rootId : SeLe4n.ObjId) (level index : Nat) :
+    Bool :=
+  match st.getVSpaceRoot? rootId with
+  | some root => VSpaceRoot.slotPresentIn (level - 1) (index >>> 9) root.tables
+  | none => false
+
+/-- The table the root at `rootId` holds one level above `(level, index)`. -/
+@[inline] def parentSlotTable (st : SystemState) (rootId : SeLe4n.ObjId) (level index : Nat) :
+    SeLe4n.ObjId :=
+  match st.getVSpaceRoot? rootId with
+  | some root => VSpaceRoot.slotTableIn (level - 1) (index >>> 9) root.tables
+  | none => ⟨0⟩
+
+/-- **The entry naming the slot `(level, index)` of the root at `rootId`,
+written with the words `d` and `e`**: the root's top-level entry for a level-1
+slot, else the entry of the table the root holds one level up.  Nothing is
+written where there is no such root or parent table. -/
+noncomputable def writeSlotEntry (rootId : SeLe4n.ObjId) (level index : Nat) (d e : UInt64) :
+    Kernel Unit :=
+  fun st =>
+    if level ≤ 1 then
+      match st.getVSpaceRoot? rootId with
+      | some root => storeObject rootId (.vspaceRoot (root.withTopEntry index d e)) st
+      | none => .ok ((), st)
+    else if parentSlotPresent st rootId level index then
+      match st.getPageTable? (parentSlotTable st rootId level index) with
+      | some t => storeObject (parentSlotTable st rootId level index)
+          (.pageTable (t.withEntry index d e)) st
+      | none => .ok ((), st)
+    else .ok ((), st)
+
+/-- The top-level entry write keeps the root's table links. -/
+theorem tables_withTopEntry (r : VSpaceRoot) (j : Nat) (d e : UInt64) :
+    (r.withTopEntry j d e).tables = r.tables := by cases r; rfl
+
+/-- `writeSlotEntry`'s state, each write in its object's slot
+(`storeVSpaceRootWith`, `storePageTableWith`), so on an exclusively owned state
+neither the object nor its entry array is copied. -/
+@[inline] def writeSlotEntryState (rootId : SeLe4n.ObjId) (level index : Nat) (d e : UInt64)
+    (st : SystemState) : SystemState :=
+  if level ≤ 1 then st.storeVSpaceRootWith rootId (·.withTopEntry index d e)
+  else if parentSlotPresent st rootId level index then
+    st.storePageTableWith (parentSlotTable st rootId level index) (·.withEntry index d e)
+  else st
+
+/-- The entry write never refuses: compiled, it is `writeSlotEntryState`. -/
+@[inline] def writeSlotEntryImpl (rootId : SeLe4n.ObjId) (level index : Nat) (d e : UInt64) :
+    Kernel Unit :=
+  fun st => .ok ((), writeSlotEntryState rootId level index d e st)
+
+theorem writeSlotEntry_eq_state (rootId : SeLe4n.ObjId) (level index : Nat) (d e : UInt64)
+    (st : SystemState) :
+    writeSlotEntry rootId level index d e st = .ok ((), writeSlotEntryState rootId level index d e st) := by
+  unfold writeSlotEntry writeSlotEntryState
+  split
+  · cases hR : st.getVSpaceRoot? rootId with
+    | none =>
+      have : ∀ o, st.objects[rootId]? = some o → ∀ r, o ≠ .vspaceRoot r := by
+        intro o ho r hr; subst hr
+        rw [(SystemState.getVSpaceRoot?_eq_some_iff st rootId r).2 ho] at hR; cases hR
+      unfold SystemState.storeVSpaceRootWith
+      cases ho : st.objects[rootId]? with
+      | none => rfl
+      | some o =>
+        cases o with
+        | vspaceRoot r => exact absurd rfl (this _ ho r)
+        | _ => rfl
+    | some root =>
+      exact SystemState.storeObject_vspaceRoot_eq_storeVSpaceRootWith
+        ((SystemState.getVSpaceRoot?_eq_some_iff st rootId root).1 hR) (·.withTopEntry index d e)
+  · split
+    · cases hT : st.getPageTable? (parentSlotTable st rootId level index) with
+      | none =>
+        unfold SystemState.storePageTableWith
+        cases ho : st.objects[parentSlotTable st rootId level index]? with
+        | none => rfl
+        | some o =>
+          cases o with
+          | pageTable t =>
+            rw [(SystemState.getPageTable?_eq_some_iff st _ t).2 ho] at hT; cases hT
+          | _ => rfl
+      | some t =>
+        exact SystemState.storeObject_pageTable_eq_storePageTableWith
+          ((SystemState.getPageTable?_eq_some_iff st _ t).1 hT) (·.withEntry index d e)
+    · rfl
+
+@[csimp] theorem writeSlotEntry_eq_impl : @writeSlotEntry = @writeSlotEntryImpl := by
+  funext rootId level index d e st
+  exact writeSlotEntry_eq_state rootId level index d e st
+
+/-- The table the loop reads is the table of a slot the list holds. -/
+theorem slotTableIn_mem {l i : Nat} :
+    ∀ {ts : List PageTableSlot}, VSpaceRoot.slotPresentIn l i ts = true →
+      ∃ s ∈ ts, s.table = VSpaceRoot.slotTableIn l i ts
+  | [], h => by cases h
+  | s :: rest, h => by
+    simp only [VSpaceRoot.slotPresentIn, VSpaceRoot.slotTableIn, Bool.or_eq_true] at h ⊢
+    by_cases hs : (s.level == l && s.index == i) = true
+    · exact ⟨s, List.mem_cons_self .., by rw [if_pos hs]⟩
+    · rw [if_neg hs]
+      obtain ⟨s', hm, he⟩ := slotTableIn_mem (h.resolve_left hs)
+      exact ⟨s', List.mem_cons_of_mem _ hm, he⟩
+
+/-- **The parent the entry write reads is a table the root holds.** -/
+theorem parentSlotTable_mem {st : SystemState} {rootId : SeLe4n.ObjId} {level index : Nat}
+    (h : parentSlotPresent st rootId level index = true) :
+    ∃ root s, st.objects[rootId]? = some (.vspaceRoot root) ∧ s ∈ root.tables ∧
+      s.table = parentSlotTable st rootId level index := by
+  unfold parentSlotPresent at h
+  unfold parentSlotTable
+  cases hR : st.getVSpaceRoot? rootId with
+  | none => rw [hR] at h; cases h
+  | some root =>
+    rw [hR] at h
+    obtain ⟨s, hm, he⟩ := slotTableIn_mem h
+    exact ⟨root, s, (SystemState.getVSpaceRoot?_eq_some_iff st rootId root).1 hR, hm, he⟩
+
+/-- With no root at `rootId` the entry write leaves the state as it is. -/
+theorem writeSlotEntryState_of_root_none {rootId : SeLe4n.ObjId} {level index : Nat}
+    {d e : UInt64} {st : SystemState} (hR : st.getVSpaceRoot? rootId = none) :
+    writeSlotEntryState rootId level index d e st = st := by
+  unfold writeSlotEntryState
+  split
+  · unfold SystemState.storeVSpaceRootWith
+    cases ho : st.objects[rootId]? with
+    | none => rfl
+    | some o =>
+      cases o with
+      | vspaceRoot r =>
+        rw [(SystemState.getVSpaceRoot?_eq_some_iff st rootId r).2 ho] at hR; cases hR
+      | _ => rfl
+  · have hP : parentSlotPresent st rootId level index = false := by
+      unfold parentSlotPresent; rw [hR]
+    rw [hP]; rfl
+
+/-- What the entry write leaves: one store of a root's top level or a parent
+table's entries, or nothing. -/
+theorem writeSlotEntry_cases {rootId : SeLe4n.ObjId} {level index : Nat} {d e : UInt64}
+    {st st' : SystemState} (h : writeSlotEntry rootId level index d e st = .ok ((), st')) :
+    st' = st ∨
+    (∃ root, level ≤ 1 ∧ st.objects[rootId]? = some (.vspaceRoot root) ∧
+      storeObject rootId (.vspaceRoot (root.withTopEntry index d e)) st = .ok ((), st')) ∨
+    (∃ t, 1 < level ∧ parentSlotPresent st rootId level index = true ∧
+      st.objects[parentSlotTable st rootId level index]? = some (.pageTable t) ∧
+      storeObject (parentSlotTable st rootId level index) (.pageTable (t.withEntry index d e)) st =
+        .ok ((), st')) := by
+  unfold writeSlotEntry at h
+  split at h
+  · rename_i hL
+    cases hR : st.getVSpaceRoot? rootId with
+    | none => rw [hR] at h; cases h; exact .inl rfl
+    | some root =>
+      rw [hR] at h
+      exact .inr (.inl ⟨root, hL, (SystemState.getVSpaceRoot?_eq_some_iff st _ _).1 hR, h⟩)
+  · rename_i hL
+    split at h
+    · rename_i hP
+      cases hT : st.getPageTable? (parentSlotTable st rootId level index) with
+      | none => rw [hT] at h; cases h; exact .inl rfl
+      | some t =>
+        rw [hT] at h
+        exact .inr (.inr ⟨t, by omega, hP, (SystemState.getPageTable?_eq_some_iff st _ _).1 hT, h⟩)
+    · cases h; exact .inl rfl
+
+/-- **A relation every same-kind store of a root or a page table satisfies
+holds across the entry write**: the write is one such store, or nothing. -/
+theorem writeSlotEntry_stage {R : SystemState → SystemState → Prop}
+    {rootId : SeLe4n.ObjId} {level index : Nat} {d e : UInt64} {st st' : SystemState}
+    (hRefl : R st st)
+    (hRoot : ∀ (id : SeLe4n.ObjId) (r r' : VSpaceRoot),
+      st.objects[id]? = some (.vspaceRoot r) → storeObject id (.vspaceRoot r') st = .ok ((), st') →
+      R st st')
+    (hTable : ∀ (id : SeLe4n.ObjId) (t t' : PageTableObject),
+      st.objects[id]? = some (.pageTable t) → storeObject id (.pageTable t') st = .ok ((), st') →
+      R st st')
+    (h : writeSlotEntry rootId level index d e st = .ok ((), st')) : R st st' := by
+  rcases writeSlotEntry_cases h with hE | ⟨r, -, hr, hs⟩ | ⟨t, -, -, ht, hs⟩
+  · rw [hE]; exact hRefl
+  · exact hRoot _ _ _ hr hs
+  · exact hTable _ _ _ ht hs
+
+/-- **The entry write changes the object table alone**: every store it makes is
+over an object of the same kind. -/
+theorem writeSlotEntry_ok_with {rootId : SeLe4n.ObjId} {level index : Nat} {d e : UInt64}
+    {st st' : SystemState} (h : writeSlotEntry rootId level index d e st = .ok ((), st')) :
+    st' = { st with objects := st'.objects } := by
+  rcases writeSlotEntry_cases h with rfl | ⟨root, -, hR, hS⟩ | ⟨t, -, -, hT, hS⟩
+  · rfl
+  · unfold storeObject at hS; cases hS
+    simp [hR, storeKeepsKind, KernelObject.objectType]
+  · unfold storeObject at hS; cases hS
+    simp [hT, storeKeepsKind, KernelObject.objectType]
+
+/-- The entry write leaves the machine as it was. -/
+theorem writeSlotEntry_machine {rootId : SeLe4n.ObjId} {level index : Nat} {d e : UInt64}
+    {st st' : SystemState} (h : writeSlotEntry rootId level index d e st = .ok ((), st')) :
+    st'.machine = st.machine := by
+  have hWith := writeSlotEntry_ok_with h
+  show st'.machine = st.machine
+  rw [hWith]
+
+/-- The entry write leaves the scheduler as it was. -/
+theorem writeSlotEntry_scheduler {rootId : SeLe4n.ObjId} {level index : Nat} {d e : UInt64}
+    {st st' : SystemState} (h : writeSlotEntry rootId level index d e st = .ok ((), st')) :
+    st'.scheduler = st.scheduler := by
+  have hWith := writeSlotEntry_ok_with h
+  rw [hWith]
+
+theorem writeSlotEntry_preserves_objects_invExt {rootId : SeLe4n.ObjId} {level index : Nat}
+    {d e : UInt64} {st st' : SystemState} (hInv : st.objects.invExt)
+    (h : writeSlotEntry rootId level index d e st = .ok ((), st')) : st'.objects.invExt := by
+  rcases writeSlotEntry_cases h with rfl | ⟨_, -, -, hS⟩ | ⟨_, -, -, -, hS⟩
+  · exact hInv
+  · exact storeObject_preserves_objects_invExt _ _ _ _ hInv hS
+  · exact storeObject_preserves_objects_invExt _ _ _ _ hInv hS
+
+/-- **The entry write rewrites a root's top-level entries or a table's entries
+and nothing else of any object**: every root it leaves is a root before with its
+top level alone changed, and every table a table before with its entries alone
+changed. -/
+theorem writeSlotEntry_objects_shape {rootId : SeLe4n.ObjId} {level index : Nat} {d e : UInt64}
+    {st st' : SystemState} (hInv : st.objects.invExt)
+    (h : writeSlotEntry rootId level index d e st = .ok ((), st')) (oid : SeLe4n.ObjId) :
+    st'.objects[oid]? = st.objects[oid]? ∨
+    (∃ r, st.objects[oid]? = some (.vspaceRoot r) ∧
+      st'.objects[oid]? = some (.vspaceRoot (r.withTopEntry index d e))) ∨
+    (∃ t, st.objects[oid]? = some (.pageTable t) ∧
+      st'.objects[oid]? = some (.pageTable (t.withEntry index d e))) := by
+  rcases writeSlotEntry_cases h with rfl | ⟨r, -, hR, hS⟩ | ⟨t, -, -, hT, hS⟩
+  · exact .inl rfl
+  · by_cases hE : oid = rootId
+    · subst hE; exact .inr (.inl ⟨r, hR, storeObject_objects_eq _ _ _ _ hInv hS⟩)
+    · exact .inl (storeObject_objects_ne _ _ _ _ _ hE hInv hS)
+  · by_cases hE : oid = parentSlotTable st rootId level index
+    · subst hE; exact .inr (.inr ⟨t, hT, storeObject_objects_eq _ _ _ _ hInv hS⟩)
+    · exact .inl (storeObject_objects_ne _ _ _ _ _ hE hInv hS)
+
+/-- **The entry write is a kind-preserving write**: a root over a root with
+its slots, translations and epochs kept, or a table over a table. -/
+theorem writeSlotEntry_kindPreservingWrite {rootId : SeLe4n.ObjId} {level index : Nat}
+    {d e : UInt64} {st st' : SystemState} (hInv : st.objects.invExt)
+    (h : writeSlotEntry rootId level index d e st = .ok ((), st')) :
+    kindPreservingWrite st st' := by
+  rcases writeSlotEntry_cases h with rfl | ⟨r, -, hR, hS⟩ | ⟨t, -, -, hT, hS⟩
+  · exact kindPreservingWrite.refl _
+  · exact storeObject_kindPreservingWrite (obj := .vspaceRoot (r.withTopEntry index d e))
+      (pre := .vspaceRoot r) hInv hS hR (by simp only [KernelObject.objectType])
+      (by simp only [KernelObject.objectType]; decide) (by simp only [KernelObject.tcbSlots])
+      (by simp only [KernelObject.untyped?]) (by simp only [KernelObject.bindingCodes])
+      (by simp only [KernelObject.tableBackLinks])
+      (by simp only [KernelObject.mappingView, VSpaceRoot.withTopEntry])
+      (by simp only [KernelObject.objectType]; decide)
+  · exact storeObject_kindPreservingWrite (obj := .pageTable (t.withEntry index d e))
+      (pre := .pageTable t) hInv hS hT (by simp only [KernelObject.objectType])
+      (by simp only [KernelObject.objectType]; decide) (by simp only [KernelObject.tcbSlots])
+      (by simp only [KernelObject.untyped?]) (by simp only [KernelObject.bindingCodes])
+      (by simp only [KernelObject.tableBackLinks])
+      (by simp only [KernelObject.mappingView])
+      (by simp only [KernelObject.objectType]; decide)
+
+/-- **A root the entry write leaves was a root before, with its top level alone
+changed; a table it leaves was a table before, with its entries alone
+changed.** -/
+theorem writeSlotEntry_root_back {rootId : SeLe4n.ObjId} {level index : Nat} {d e : UInt64}
+    {st st' : SystemState} (hInv : st.objects.invExt)
+    (h : writeSlotEntry rootId level index d e st = .ok ((), st')) {oid : SeLe4n.ObjId}
+    {r' : VSpaceRoot} (hr : st'.objects[oid]? = some (.vspaceRoot r')) :
+    ∃ r, st.objects[oid]? = some (.vspaceRoot r) ∧ { r' with topEntries := r.topEntries } = r := by
+  rcases writeSlotEntry_objects_shape hInv h oid with hE | ⟨r, h1, h2⟩ | ⟨t, -, h2⟩
+  · exact ⟨r', by rw [← hE]; exact hr, by cases r'; rfl⟩
+  · rw [h2] at hr; cases hr; exact ⟨r, h1, by cases r; rfl⟩
+  · rw [h2] at hr; cases hr
+
+theorem writeSlotEntry_table_fwd {rootId : SeLe4n.ObjId} {level index : Nat} {d e : UInt64}
+    {st st' : SystemState} (hInv : st.objects.invExt)
+    (h : writeSlotEntry rootId level index d e st = .ok ((), st')) {oid : SeLe4n.ObjId}
+    {t : PageTableObject} (ht : st.objects[oid]? = some (.pageTable t)) :
+    ∃ t', st'.objects[oid]? = some (.pageTable t') ∧ { t' with entries := t.entries } = t := by
+  rcases writeSlotEntry_objects_shape hInv h oid with hE | ⟨r, h1, -⟩ | ⟨t0, h1, h2⟩
+  · exact ⟨t, hE.trans ht, by cases t; rfl⟩
+  · rw [h1] at ht; cases ht
+  · rw [h1] at ht; cases ht; exact ⟨_, h2, by cases t; rfl⟩
+
 /-- The address space a `.pageTableMap` names at MR0: its argument capability
 `0` (seL4's `decodeARMPageTableInvocation` answers a VSpace capability that names
 no address space `invalidCapNumber = 1`). -/
@@ -411,9 +718,15 @@ def pageTableMap (tableId rootId : SeLe4n.ObjId) (vaddr : SeLe4n.VAddr) : Kernel
           | .error e => .error e
           | .ok ((), st1) =>
             -- WS-BP BP7.2: the parent entry now names the table's page.
-            storeObject rootId (.vspaceRoot (root.withTableSlot level index tableId))
+            match storeObject rootId (.vspaceRoot (root.withTableSlot level index tableId))
               (recordPhysicalWrites st1
-                (slotStore? st1 (root.withTableSlot level index tableId) level index).toList)
+                (slotStore? st1 (root.withTableSlot level index tableId) level index).toList) with
+            | .error e => .error e
+            | .ok ((), st2) =>
+              -- WS-SX SX53.3 part 3.3: and the parent's entry array names it
+              -- too, as seL4's `performPageTableInvocationMap` stores the entry.
+              writeSlotEntry rootId level index (tableDescriptorValue table.base)
+                (tableEntryObjectWord tableId) st2
 
 /-- WS-SX SX42.1: **the detach's writes performed** on the state the table's
 store left: recorded on the ledger (`detachWrites`), and the address space's
@@ -466,7 +779,16 @@ everything that translated through it (`VSpaceRoot.withoutSubtree`), its page
 and every detached table's page zeroed and the ASID invalidated
 (`detachWrites`), on the hardware and on every core's modelled view
 (`performDetachWrites`).  A table installed nowhere is left as it is — seL4 answers
-that call with success too. -/
+that call with success too.
+
+WS-SX SX53.3 part 3.3: seL4's `performPageTableInvocationUnmap` runs
+`unmapPageTable`, which stores the invalid entry in the parent, then
+`clearMemory` over the table's page, and clears `capPTIsMapped`.  So here the
+parent's entry array is cleared at the slot (`writeSlotEntry`), and on every arm
+with a record the table's own entries are cleared in place with the record
+(`PageTableObject.uninstalled`, `TableEntries.clearAll`): this unmap is the one
+step that clears a table's record, so a table with no record has every entry
+invalid. -/
 def pageTableUnmap (tableId : SeLe4n.ObjId) : Kernel Unit :=
   fun st =>
     match st.getPageTable? tableId with
@@ -492,8 +814,13 @@ def pageTableUnmap (tableId : SeLe4n.ObjId) : Kernel Unit :=
               -- it erased, and the walk caches the address space's
               -- intermediate levels, so its ASID is invalidated, on every core
               -- (`TLBI ASIDE1IS`), which the modelled views follow.
-              storeObject inst.root (.vspaceRoot (root.withoutSubtree inst tableId))
-                (performDetachWrites st1 root inst tableId)
+              match storeObject inst.root (.vspaceRoot (root.withoutSubtree inst tableId))
+                (performDetachWrites st1 root inst tableId) with
+              | .error e => .error e
+              | .ok ((), st2) =>
+                -- WS-SX SX53.3 part 3.3: the parent's entry cleared in its
+                -- array too, as `unmapPageTable` stores the invalid entry.
+                writeSlotEntry inst.root inst.level inst.index 0 0 st2
           else
             -- A stale record (`pageTableInstallLive`): the root no longer holds
             -- the table, so the record is cleared and the table's page zeroed,
@@ -528,10 +855,11 @@ theorem pageTableUnmap_of_stale {tableId : SeLe4n.ObjId} {st : SystemState}
     simp only [hLive, Bool.false_eq_true, ↓reduceIte]
 
 /-- A successful install is two stores: the table, recording where it now sits,
-then the root, gaining the slot. -/
+then the root, gaining the slot; then the parent's entry naming the table
+(`writeSlotEntry`). -/
 theorem pageTableMap_ok (tableId rootId : SeLe4n.ObjId) (vaddr : SeLe4n.VAddr)
     (st st' : SystemState) (h : pageTableMap tableId rootId vaddr st = .ok ((), st')) :
-    ∃ table root level st1,
+    ∃ table root level st1 st2,
       st.getPageTable? tableId = some table ∧ st.getVSpaceRoot? rootId = some root ∧
       table.installed = false ∧ root.tableBase.isSome ∧ pageTableAddressable vaddr = true ∧
       root.missingLevel? vaddr = some level ∧
@@ -541,7 +869,9 @@ theorem pageTableMap_ok (tableId rootId : SeLe4n.ObjId) (vaddr : SeLe4n.VAddr)
         (PageTableSlot.indexOf level vaddr) tableId))
         (recordPhysicalWrites st1 (slotStore? st1 (root.withTableSlot level
           (PageTableSlot.indexOf level vaddr) tableId) level
-          (PageTableSlot.indexOf level vaddr)).toList) = .ok ((), st') := by
+          (PageTableSlot.indexOf level vaddr)).toList) = .ok ((), st2) ∧
+      writeSlotEntry rootId level (PageTableSlot.indexOf level vaddr)
+        (tableDescriptorValue table.base) (tableEntryObjectWord tableId) st2 = .ok ((), st') := by
   unfold pageTableMap at h
   cases hT : st.getPageTable? tableId with
   | none => rw [hT] at h; cases h
@@ -590,7 +920,14 @@ theorem pageTableMap_ok (tableId rootId : SeLe4n.ObjId) (vaddr : SeLe4n.VAddr)
               | ok p =>
                 obtain ⟨⟨⟩, st1⟩ := p
                 rw [hS] at h
-                exact ⟨table, root, level, st1, rfl, rfl, hI, by simp [hB], rfl, hL, hS, h⟩
+                simp only at h
+                cases hS2 : storeObject rootId _ _ with
+                | error e => rw [hS2] at h; cases h
+                | ok p2 =>
+                  obtain ⟨⟨⟩, st2⟩ := p2
+                  rw [hS2] at h
+                  exact ⟨table, root, level, st1, st2, rfl, rfl, hI, by simp [hB], rfl, hL, hS,
+                    hS2, h⟩
 
 /-- WS-SX SX53.2 part 3: **a table is installed only in an address space an
 ASID names.** -/
@@ -625,42 +962,68 @@ theorem pageTableMap_of_recorded {tableId rootId : SeLe4n.ObjId} {vaddr : SeLe4n
 
 /-- **The install lands where the walk was missing**: after a successful
 `pageTableMap` the root holds the table at the level the walk to `vaddr` lacked,
-and the table records that slot. -/
+and the table records that slot; WS-SX SX53.3 part 3.3: each up to its entry
+array, which the parent's entry write may change (`writeSlotEntry`). -/
 theorem pageTableMap_ok_installed (tableId rootId : SeLe4n.ObjId) (vaddr : SeLe4n.VAddr)
     (st st' : SystemState) (hObjInv : st.objects.invExt)
     (h : pageTableMap tableId rootId vaddr st = .ok ((), st')) :
     ∃ table root level,
       st.getPageTable? tableId = some table ∧ st.getVSpaceRoot? rootId = some root ∧
       root.missingLevel? vaddr = some level ∧
-      st'.objects[rootId]? = some (.vspaceRoot (root.withTableSlot level
-        (PageTableSlot.indexOf level vaddr) tableId)) ∧
-      st'.objects[tableId]? = some (.pageTable (table.installedAt rootId level
-        (PageTableSlot.indexOf level vaddr))) := by
-  obtain ⟨table, root, level, st1, hT, hR, -, -, -, hL, hS1, hS2⟩ :=
+      (∃ r', st'.objects[rootId]? = some (.vspaceRoot r') ∧
+        { r' with topEntries := root.topEntries } = root.withTableSlot level
+          (PageTableSlot.indexOf level vaddr) tableId) ∧
+      (∃ t', st'.objects[tableId]? = some (.pageTable t') ∧
+        { t' with entries := table.entries } = table.installedAt rootId level
+          (PageTableSlot.indexOf level vaddr)) := by
+  obtain ⟨table, root, level, st1, st2, hT, hR, -, -, -, hL, hS1, hS2, hW⟩ :=
     pageTableMap_ok tableId rootId vaddr st st' h
   have hInv1 := storeObject_preserves_objects_invExt _ _ _ _ hObjInv hS1
+  have hInv1' : (recordPhysicalWrites st1 (slotStore? st1 (root.withTableSlot level
+      (PageTableSlot.indexOf level vaddr) tableId) level
+      (PageTableSlot.indexOf level vaddr)).toList).objects.invExt := by
+    rw [recordPhysicalWrites_objects]; exact hInv1
+  have hInv2 := storeObject_preserves_objects_invExt _ _ _ _ hInv1' hS2
   have hNe : tableId ≠ rootId := by
     intro hEq; subst hEq
     rw [SystemState.getPageTable?_eq_some_iff] at hT; rw [SystemState.getVSpaceRoot?_eq_some_iff] at hR
     rw [hT] at hR; cases hR
-  refine ⟨table, root, level, hT, hR, hL, storeObject_objects_eq (recordPhysicalWrites st1 _) _ _ _ hInv1 hS2, ?_⟩
-  rw [storeObject_objects_ne (recordPhysicalWrites st1 _) _ _ _ _ hNe hInv1 hS2]
-  have hTab := storeObject_objects_eq _ _ _ _ hObjInv hS1
-  exact hTab
+  have hR2 := storeObject_objects_eq _ _ _ _ hInv1' hS2
+  have hT2 : st2.objects[tableId]? = some (.pageTable (table.installedAt rootId level
+      (PageTableSlot.indexOf level vaddr))) := by
+    rw [storeObject_objects_ne _ _ _ _ _ hNe hInv1' hS2, recordPhysicalWrites_objects]
+    exact storeObject_objects_eq _ _ _ _ hObjInv hS1
+  refine ⟨table, root, level, hT, hR, hL, ?_, ?_⟩
+  · rcases writeSlotEntry_objects_shape hInv2 hW rootId with hE | ⟨r, hr, hr'⟩ | ⟨t, ht, -⟩
+    · exact ⟨_, hE.trans hR2, rfl⟩
+    · rw [hR2] at hr; cases hr
+      exact ⟨_, hr', rfl⟩
+    · rw [hR2] at ht; cases ht
+  · rcases writeSlotEntry_objects_shape hInv2 hW tableId with hE | ⟨r, hr, -⟩ | ⟨t, ht, ht'⟩
+    · exact ⟨_, hE.trans hT2, rfl⟩
+    · rw [hT2] at hr; cases hr
+    · rw [hT2] at ht; cases ht
+      exact ⟨_, ht', rfl⟩
 
 /-- **WS-SX SX42.1: what an unmap of an installed table writes**: the root
 the table was installed in, without the table, the tables beneath it and the
 translations that passed through it; the table, its record cleared; nothing
-else. -/
+else.  WS-SX SX53.3 part 3.3: each up to its entry array, and the parent's
+entry cleared (`writeSlotEntry`), so a third object, a table, may have one
+entry rewritten. -/
 theorem pageTableUnmap_ok_live {tableId : SeLe4n.ObjId} {st st' : SystemState}
     (hObjInv : st.objects.invExt) {table : PageTableObject} {inst : PageTableInstall}
     {root : VSpaceRoot} (hT : st.getPageTable? tableId = some table)
     (hI : table.installedIn = some inst) (hR : st.getVSpaceRoot? inst.root = some root)
     (hLive : root.tables.contains (inst.slotFor tableId) = true)
     (h : pageTableUnmap tableId st = .ok ((), st')) :
-    st'.objects[inst.root]? = some (.vspaceRoot (root.withoutSubtree inst tableId)) ∧
-      st'.objects[tableId]? = some (.pageTable table.uninstalled) ∧
-      ∀ k, k ≠ inst.root → k ≠ tableId → st'.objects[k]? = st.objects[k]? := by
+    (∃ r', st'.objects[inst.root]? = some (.vspaceRoot r') ∧
+      { r' with topEntries := root.topEntries } = root.withoutSubtree inst tableId) ∧
+    (∃ t', st'.objects[tableId]? = some (.pageTable t') ∧
+      { t' with entries := table.entries.clearAll } = table.uninstalled) ∧
+    ∀ k, k ≠ inst.root → k ≠ tableId → st'.objects[k]? = st.objects[k]? ∨
+      ∃ t, st.objects[k]? = some (.pageTable t) ∧
+        st'.objects[k]? = some (.pageTable (t.withEntry inst.index 0 0)) := by
   simp only [pageTableUnmap, hT, hI, hR, hLive, ↓reduceIte] at h
   cases hS1 : storeObject tableId (.pageTable table.uninstalled) st with
   | error e => rw [hS1] at h; cases h
@@ -676,11 +1039,39 @@ theorem pageTableUnmap_ok_live {tableId : SeLe4n.ObjId} {st st' : SystemState}
       rw [SystemState.getVSpaceRoot?_eq_some_iff] at hR
       rw [hEq, hR] at hT; cases hT
     dsimp only at h
-    refine ⟨storeObject_objects_eq _ _ _ _ hInv1' h, ?_, fun k hk1 hk2 => ?_⟩
-    · rw [storeObject_objects_ne _ _ _ _ _ hNe hInv1' h, performDetachWrites_objects]
+    cases h2 : storeObject inst.root (.vspaceRoot (root.withoutSubtree inst tableId))
+        (performDetachWrites st1 root inst tableId) with
+    | error e => rw [h2] at h; cases h
+    | ok p2 =>
+    obtain ⟨⟨⟩, st2⟩ := p2
+    rw [h2] at h
+    have hInv2 := storeObject_preserves_objects_invExt _ _ _ _ hInv1' h2
+    have hR2 := storeObject_objects_eq _ _ _ _ hInv1' h2
+    have hT2 : st2.objects[tableId]? = some (.pageTable table.uninstalled) := by
+      rw [storeObject_objects_ne _ _ _ _ _ hNe hInv1' h2, performDetachWrites_objects]
       exact storeObject_objects_eq _ _ _ _ hObjInv hS1
-    · rw [storeObject_objects_ne _ _ _ _ _ hk1 hInv1' h, performDetachWrites_objects]
-      exact storeObject_objects_ne _ _ _ _ _ hk2 hObjInv hS1
+    refine ⟨?_, ?_, fun k hk1 hk2 => ?_⟩
+    · rcases writeSlotEntry_objects_shape hInv2 h inst.root with hE | ⟨r, hr, hr'⟩ | ⟨t, ht, -⟩
+      · exact ⟨_, hE.trans hR2, rfl⟩
+      · rw [hR2] at hr; cases hr; exact ⟨_, hr', rfl⟩
+      · rw [hR2] at ht; cases ht
+    · rcases writeSlotEntry_objects_shape hInv2 h tableId with hE | ⟨r, hr, -⟩ | ⟨t, ht, ht'⟩
+      · exact ⟨_, hE.trans hT2, rfl⟩
+      · rw [hT2] at hr; cases hr
+      · rw [hT2] at ht; cases ht; exact ⟨_, ht', rfl⟩
+    · have hK : st2.objects[k]? = st.objects[k]? := by
+        rw [storeObject_objects_ne _ _ _ _ _ hk1 hInv1' h2, performDetachWrites_objects]
+        exact storeObject_objects_ne _ _ _ _ _ hk2 hObjInv hS1
+      rcases writeSlotEntry_objects_shape hInv2 h k with hE | ⟨r, hr, hr'⟩ | ⟨t, ht, ht'⟩
+      · exact .inl (hE.trans hK)
+      · -- a root's top level is written only at the unmapped root
+        rcases writeSlotEntry_cases h with hEq | ⟨r0, -, -, hS⟩ | ⟨t0, hL, -, -, hS⟩
+        · subst hEq; exact .inl hK
+        · exact .inl (by rw [storeObject_objects_ne _ _ _ _ _ hk1 hInv2 hS, hK])
+        · by_cases hk : k = parentSlotTable st2 inst.root inst.level inst.index
+          · subst hk; rw [storeObject_objects_eq _ _ _ _ hInv2 hS] at hr'; cases hr'
+          · exact .inl (by rw [storeObject_objects_ne _ _ _ _ _ hk hInv2 hS, hK])
+      · exact .inr ⟨t, hK ▸ ht, ht'⟩
 
 /-- A store over a page table, of a page table, leaves every ASID's resolution,
 the TLB views and the shootdown state as they are. -/
@@ -718,7 +1109,14 @@ theorem pageTableUnmap_ok_asidPools {tableId : SeLe4n.ObjId} {st st' : SystemSta
     obtain ⟨⟨⟩, st1⟩ := p
     rw [hS1] at h
     dsimp only at h
-    rw [storeObject_asidPools h, performDetachWrites_asidPools, storeObject_asidPools hS1]
+    cases h2 : storeObject inst.root _ _ with
+    | error e => rw [h2] at h; cases h
+    | ok p2 =>
+    obtain ⟨⟨⟩, st2⟩ := p2
+    rw [h2] at h
+    rw [writeSlotEntry_ok_with h]
+    show st2.asidPools = _
+    rw [storeObject_asidPools h2, performDetachWrites_asidPools, storeObject_asidPools hS1]
 
 /-- WS-SX SX53.2 part 8: an unmap writes a table and a root, no pool, so it binds
 every ASID as before. -/
@@ -728,7 +1126,7 @@ theorem pageTableUnmap_ok_asidLookup {tableId : SeLe4n.ObjId} {st st' : SystemSt
     (hI : table.installedIn = some inst) (hR : st.getVSpaceRoot? inst.root = some root)
     (hLive : root.tables.contains (inst.slotFor tableId) = true)
     (h : pageTableUnmap tableId st = .ok ((), st')) : st'.asidLookup = st.asidLookup := by
-  obtain ⟨hRoot', hTab', hOther⟩ := pageTableUnmap_ok_live hObjInv hT hI hR hLive h
+  obtain ⟨⟨r', hRoot', -⟩, ⟨t', hTab', -⟩, hOther⟩ := pageTableUnmap_ok_live hObjInv hT hI hR hLive h
   have hTo := (SystemState.getPageTable?_eq_some_iff _ _ _).1 hT
   have hRo := (SystemState.getVSpaceRoot?_eq_some_iff _ _ _).1 hR
   refine SystemState.asidLookup_congr (SystemState.asidPoolView_congr
@@ -739,7 +1137,9 @@ theorem pageTableUnmap_ok_asidLookup {tableId : SeLe4n.ObjId} {st st' : SystemSt
   · by_cases h2 : k = tableId
     · subst h2
       rw [SystemState.asidPoolAt?_of_kind hTab', SystemState.asidPoolAt?_of_kind hTo]
-    · unfold SystemState.asidPoolAt?; rw [hOther k h1 h2]
+    · rcases hOther k h1 h2 with hE | ⟨t, ht, ht'⟩
+      · unfold SystemState.asidPoolAt?; rw [hE]
+      · rw [SystemState.asidPoolAt?_of_kind ht', SystemState.asidPoolAt?_of_kind ht]
 
 /-- **WS-SX SX42.1: an unmap leaves every other ASID's resolution as it was.**
 The root the table was installed in keeps its ASID and its slot in the ASID
@@ -752,10 +1152,12 @@ theorem pageTableUnmap_ok_resolveAsidRoot_ne {tableId : SeLe4n.ObjId} {st st' : 
     (h : pageTableUnmap tableId st = .ok ((), st')) {a : SeLe4n.ASID}
     (ha : rootAsidLive st inst.root root = true → a ≠ root.asid) :
     resolveAsidRoot st' a = resolveAsidRoot st a := by
-  obtain ⟨hRoot', hTab', hOther⟩ := pageTableUnmap_ok_live hObjInv hT hI hR hLive h
+  obtain ⟨⟨r', hRoot', hr'⟩, ⟨t', hTab', -⟩, hOther⟩ := pageTableUnmap_ok_live hObjInv hT hI hR hLive h
   have hTo := (SystemState.getPageTable?_eq_some_iff _ _ _).1 hT
   have hRo := (SystemState.getVSpaceRoot?_eq_some_iff _ _ _).1 hR
   have hNe : tableId ≠ inst.root := by intro hEq; rw [hEq, hRo] at hTo; cases hTo
+  have hAs : r'.asid = root.asid := by
+    have := congrArg VSpaceRoot.asid hr'; rw [withoutSubtree_asid] at this; exact this
   have hA : st'.asidLookup a = st.asidLookup a := by
     rw [pageTableUnmap_ok_asidLookup hObjInv hT hI hR hLive h]
   unfold resolveAsidRoot SystemState.getVSpaceRoot?
@@ -770,10 +1172,12 @@ theorem pageTableUnmap_ok_resolveAsidRoot_ne {tableId : SeLe4n.ObjId} {st st' : 
       dsimp only
       have hne : root.asid ≠ a := fun hEq =>
         ha (SystemState.asidHolds_of_asidLookup (hEq ▸ hL)) hEq.symm
-      rw [withoutSubtree_asid, if_neg hne, if_neg hne]
+      rw [hAs, if_neg hne, if_neg hne]
     · by_cases h2 : oid = tableId
       · subst h2; rw [hTab', hTo]
-      · rw [hOther oid h1 h2]
+      · rcases hOther oid h1 h2 with hE | ⟨t, ht, ht'⟩
+        · rw [hE]
+        · rw [ht, ht']
 
 /-- **WS-SX SX42.1: an unmap keeps every core's cached translations
 admissible** (`tlbInvalidationConsistent_perCore`).  The unmap erases every
@@ -821,6 +1225,16 @@ theorem pageTableUnmap_preserves_tlbInvalidationConsistent_perCore {tableId : Se
       obtain ⟨⟨⟩, st1⟩ := p
       rw [hS1] at h
       dsimp only at h
+      cases h2 : storeObject inst.root (.vspaceRoot (root.withoutSubtree inst tableId))
+          (performDetachWrites st1 root inst tableId) with
+      | error e => rw [h2] at h; cases h
+      | ok p2 =>
+      obtain ⟨⟨⟩, st2⟩ := p2
+      rw [h2] at h
+      have hWith := writeSlotEntry_ok_with h
+      clear h
+      have h := h2
+      clear h2
       have hRL : rootAsidLive st1 inst.root root = rootAsidLive st inst.root root :=
         rootAsidLive_congr (storeObject_asidLookup hS1 hObjInv (SystemState.asidPoolAt?_of_kind
           ((SystemState.getPageTable?_eq_some_iff _ _ _).1 hT))) _ _
@@ -830,8 +1244,9 @@ theorem pageTableUnmap_preserves_tlbInvalidationConsistent_perCore {tableId : Se
       cases hLv : rootAsidLive st inst.root root with
       | true =>
         rw [performDetachWrites_of_live (hRL.trans hLv)] at h
-        have hV := storeObject_perCoreTlb_eq _ _ _ _ h
-        have hSh := storeObject_tlbShootdown_eq _ _ _ _ h
+        have hV := (congrArg SystemState.perCoreTlb hWith).trans (storeObject_perCoreTlb_eq _ _ _ _ h)
+        have hSh := (congrArg SystemState.tlbShootdown hWith).trans
+          (storeObject_tlbShootdown_eq _ _ _ _ h)
         have he1 : e ∈ (tlbOnCore (tlbInvalidateAsidBroadcast (recordPhysicalWrites st1
             (detachWrites st1 root inst tableId)) root.asid) c).entries := by
           unfold tlbOnCore at he ⊢; rw [← hV]; exact he
@@ -845,8 +1260,9 @@ theorem pageTableUnmap_preserves_tlbInvalidationConsistent_perCore {tableId : Se
           exact hd
       | false =>
         rw [performDetachWrites_of_not_live (hRL.trans hLv)] at h
-        have hV := storeObject_perCoreTlb_eq _ _ _ _ h
-        have hSh := storeObject_tlbShootdown_eq _ _ _ _ h
+        have hV := (congrArg SystemState.perCoreTlb hWith).trans (storeObject_perCoreTlb_eq _ _ _ _ h)
+        have hSh := (congrArg SystemState.tlbShootdown hWith).trans
+          (storeObject_tlbShootdown_eq _ _ _ _ h)
         have he3 : e ∈ (tlbOnCore st c).entries := by
           unfold tlbOnCore at he ⊢; rw [hV, recordPhysicalWrites_perCoreTlb, hV1] at he; exact he
         rcases hC c e he3 with ⟨rid, r, hr, hl⟩ | ⟨d, hd, hm⟩
@@ -896,6 +1312,16 @@ theorem pageTableUnmap_preserves_tlbConsistent {tableId : SeLe4n.ObjId} {st st' 
       obtain ⟨⟨⟩, st1⟩ := p
       rw [hS1] at h
       dsimp only at h
+      cases h2 : storeObject inst.root (.vspaceRoot (root.withoutSubtree inst tableId))
+          (performDetachWrites st1 root inst tableId) with
+      | error e => rw [h2] at h; cases h
+      | ok p2 =>
+      obtain ⟨⟨⟩, st2⟩ := p2
+      rw [h2] at h
+      have hWith := writeSlotEntry_ok_with h
+      clear h
+      have h := h2
+      clear h2
       have hRL : rootAsidLive st1 inst.root root = rootAsidLive st inst.root root :=
         rootAsidLive_congr (storeObject_asidLookup hS1 hObjInv (SystemState.asidPoolAt?_of_kind
           ((SystemState.getPageTable?_eq_some_iff _ _ _).1 hT))) _ _
@@ -904,6 +1330,7 @@ theorem pageTableUnmap_preserves_tlbConsistent {tableId : SeLe4n.ObjId} {st st' 
       | true =>
         rw [performDetachWrites_of_live (hRL.trans hLv)] at h
         have hTl : st'.tlb = adapterFlushTlbByAsid st.tlb root.asid := by
+          rw [show st'.tlb = st2.tlb by rw [hWith]]
           unfold storeObject at h; cases h
           rw [tlbInvalidateAsidBroadcast_tlb, recordPhysicalWrites_tlb, h1]
         intro e he rid r hr
@@ -915,6 +1342,7 @@ theorem pageTableUnmap_preserves_tlbConsistent {tableId : SeLe4n.ObjId} {st st' 
       | false =>
         rw [performDetachWrites_of_not_live (hRL.trans hLv)] at h
         have hTl : st'.tlb = st.tlb := by
+          rw [show st'.tlb = st2.tlb by rw [hWith]]
           unfold storeObject at h; cases h
           rw [recordPhysicalWrites_tlb, h1]
         intro e he rid r hr

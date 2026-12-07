@@ -49,10 +49,14 @@ theorem of_addressSpaceOnlyWrite {st st' : SystemState} (h : addressSpaceOnlyWri
     · rw [hr'] at hT; cases hT
     · rw [hp'] at hT; cases hT
 
-/-- A write of VSpace roots alone. -/
-theorem of_vspaceRootOnlyWrite {st st' : SystemState} (h : vspaceRootOnlyWrite st st') :
+/-- A write of VSpace roots and page-table entries alone. -/
+theorem of_vspaceObjectOnlyWrite {st st' : SystemState} (h : vspaceObjectOnlyWrite st st') :
     FaultsStayParked st st' :=
-  of_addressSpaceOnlyWrite h.addressSpace
+  of_tcb_back fun k t hT => by
+    rcases h k with e | ⟨-, r', hr'⟩ | ⟨_, _, -, hp', -⟩
+    · rw [← e]; exact hT
+    · rw [hr'] at hT; cases hT
+    · rw [hp'] at hT; cases hT
 
 end FaultsStayParked
 
@@ -116,7 +120,7 @@ theorem cspaceDeleteSlotFinalising_deleteRecordsCarried {ec : CoreId} {addr : CS
     (slotRetireRecorder st addr.cnode addr.slot) st2 hI2
   refine ⟨⟨hT, hB.1.2.2.2.2.2.2, ?_, ?_⟩, hB⟩
   · exact ((FaultsStayParked.of_frame F1).trans
-      ((FaultsStayParked.of_vspaceRootOnlyWrite hW2).trans R.1)).preserves hC.1.2.2.1
+      ((FaultsStayParked.of_vspaceObjectOnlyWrite hW2).trans R.1)).preserves hC.1.2.2.1
   · exact hC.1.2.2.2.of_eq
       (R.2.trans ((congrArg MachineState.physicalAddressWidth hM2).trans F1.width))
 

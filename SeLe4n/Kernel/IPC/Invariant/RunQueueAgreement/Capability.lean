@@ -50,38 +50,55 @@ theorem _root_.SeLe4n.Model.SystemState.RunQueueStage.of_slots {st st' : SystemS
       (hL hInv) (SystemState.StateMono.of_slots (h hInv).2.2.1) d,
     fun hInv _ => SystemState.StateMono.of_slots (h hInv).2.2.1⟩
 
+/-- A write confined to VSpace roots and page tables moves no thread's run-queue
+entry. -/
+theorem vspaceObjectOnlyWrite_runQueueStage {st st' : SystemState}
+    (h : st.objects.invExt →
+      st'.objects.invExt ∧ vspaceObjectOnlyWrite st st' ∧ st'.scheduler = st.scheduler)
+    (hRes : st'.machine.residentCode = st.machine.residentCode) :
+    RunQueueStage st st' :=
+  RunQueueStage.of_slots (fun hInv =>
+    have ⟨hI, hW, hS⟩ := h hInv
+    ⟨hI, fun oid c => by
+      rcases hW oid with e | ⟨⟨r, h1⟩, ⟨r', h2⟩⟩ | ⟨_, _, h1, h2, -⟩
+      · rw [e]
+      · rw [h1, h2]; rfl
+      · rw [h1, h2]; rfl, fun oid => by
+      rcases hW oid with e | ⟨⟨r, h1⟩, ⟨r', h2⟩⟩ | ⟨_, _, h1, h2, -⟩
+      · exact SystemState.slotStateMono.of_eq e
+      · exact SystemState.slotStateMono.of_obj h2
+          (SystemState.objStateMono_nonTcb (by rw [h1]; rfl) rfl)
+      · exact SystemState.slotStateMono.of_obj h2
+          (SystemState.objStateMono_nonTcb (by rw [h1]; rfl) rfl), hS⟩)
+    (fun hInv oid c => by
+      rcases (h hInv).2.1 oid with e | ⟨⟨r, h1⟩, ⟨r', h2⟩⟩ | ⟨_, _, h1, h2, -⟩
+      · rw [e]
+      · rw [h1, h2]; rfl
+      · rw [h1, h2]; rfl)
+    (fun hInv oid => by
+      rcases (h hInv).2.1 oid with e | ⟨⟨r, h1⟩, ⟨r', h2⟩⟩ | ⟨_, _, h1, h2, -⟩
+      · rw [e]
+      · rw [h1, h2]; rfl
+      · rw [h1, h2]; rfl)
+    (fun hInv oid => by
+      rcases (h hInv).2.1 oid with e | ⟨⟨r, h1⟩, ⟨r', h2⟩⟩ | ⟨_, _, h1, h2, -⟩
+      · rw [e]
+      · rw [h1, h2]; rfl
+      · rw [h1, h2]; rfl)
+    (fun hInv oid => by
+      rcases (h hInv).2.1 oid with e | ⟨⟨r, h1⟩, ⟨r', h2⟩⟩ | ⟨_, _, h1, h2, -⟩
+      · rw [e]
+      · rw [h1, h2]; rfl
+      · rw [h1, h2]; rfl) hRes
+
 /-- A write confined to VSpace roots moves no thread's run-queue entry. -/
 theorem vspaceRootOnlyWrite_runQueueStage {st st' : SystemState}
     (h : st.objects.invExt →
       st'.objects.invExt ∧ vspaceRootOnlyWrite st st' ∧ st'.scheduler = st.scheduler)
     (hRes : st'.machine.residentCode = st.machine.residentCode) :
     RunQueueStage st st' :=
-  RunQueueStage.of_slots (fun hInv =>
-    have ⟨hI, hW, hS⟩ := h hInv
-    ⟨hI, fun oid c => by
-      rcases hW oid with e | ⟨⟨r, h1⟩, ⟨r', h2⟩⟩
-      · rw [e]
-      · rw [h1, h2]; rfl, fun oid => by
-      rcases hW oid with e | ⟨⟨r, h1⟩, ⟨r', h2⟩⟩
-      · exact SystemState.slotStateMono.of_eq e
-      · exact SystemState.slotStateMono.of_obj h2
-          (SystemState.objStateMono_nonTcb (by rw [h1]; rfl) rfl), hS⟩)
-    (fun hInv oid c => by
-      rcases (h hInv).2.1 oid with e | ⟨⟨r, h1⟩, ⟨r', h2⟩⟩
-      · rw [e]
-      · rw [h1, h2]; rfl)
-    (fun hInv oid => by
-      rcases (h hInv).2.1 oid with e | ⟨⟨r, h1⟩, ⟨r', h2⟩⟩
-      · rw [e]
-      · rw [h1, h2]; rfl)
-    (fun hInv oid => by
-      rcases (h hInv).2.1 oid with e | ⟨⟨r, h1⟩, ⟨r', h2⟩⟩
-      · rw [e]
-      · rw [h1, h2]; rfl)
-    (fun hInv oid => by
-      rcases (h hInv).2.1 oid with e | ⟨⟨r, h1⟩, ⟨r', h2⟩⟩
-      · rw [e]
-      · rw [h1, h2]; rfl) hRes
+  vspaceObjectOnlyWrite_runQueueStage (fun hInv =>
+    ⟨(h hInv).1, .of_vspaceRootOnlyWrite (h hInv).2.1, (h hInv).2.2⟩) hRes
 
 /-- A write of the derivation tree alone. -/
 theorem withCdt_runQueueStage (st : SystemState) (cdt : CapDerivationTree) :
@@ -340,7 +357,7 @@ theorem retireFinalObject_runQueueStage (ec : Concurrency.CoreId) (target record
 theorem finaliseDestroyedCapabilities_runQueueStage {ec : Concurrency.CoreId} {named : List SeLe4n.ObjId}
     {pages : List MappedPage} {st st' : SystemState}
     (h : finaliseDestroyedCapabilities ec named pages st = .ok ((), st')) : RunQueueStage st st' :=
-  vspaceRootOnlyWrite_runQueueStage (fun hInv =>
+  vspaceObjectOnlyWrite_runQueueStage (fun hInv =>
     finaliseDestroyedCapabilities_ok_frame ec named pages st st' hInv h)
     (congrArg MachineState.residentCode (finaliseDestroyedCapabilities_framed ec named pages st st' h).2)
 
@@ -1216,11 +1233,23 @@ theorem tlbInvalidateAsidBroadcast_runQueueStage (st : SystemState) (asid : SeLe
     (by rw [Architecture.tlbInvalidateAsidBroadcast_scheduler])
     (by rw [Architecture.tlbInvalidateAsidBroadcast_scheduler])
 
+/-- WS-SX SX53.3 part 3.3: **the parent-entry write keeps the run queues in
+agreement**: it stores a root over a root or a table over a table. -/
+theorem writeSlotEntry_runQueueStage {rootId : SeLe4n.ObjId} {level index : Nat}
+    {d e : UInt64} {st st' : SystemState}
+    (h : Architecture.writeSlotEntry rootId level index d e st = .ok ((), st')) :
+    RunQueueStage st st' :=
+  Architecture.writeSlotEntry_stage (RunQueueStage.refl _)
+    (fun _ _ _ ho hs => storeObject_inert_runQueueStage hs ho
+      (fun _ h => KernelObject.noConfusion h) (fun _ h => KernelObject.noConfusion h))
+    (fun _ _ _ ho hs => storeObject_inert_runQueueStage hs ho
+      (fun _ h => KernelObject.noConfusion h) (fun _ h => KernelObject.noConfusion h)) h
+
 theorem pageTableMap_runQueueStage {tableId rootId : SeLe4n.ObjId} {vaddr : SeLe4n.VAddr}
     {st st' : SystemState} (h : Architecture.pageTableMap tableId rootId vaddr st = .ok ((), st')) :
     RunQueueStage st st' := by
   refine RunQueueStage.of_invExt fun hInv => ?_
-  obtain ⟨table, root, level, st1, hT, hR, -, -, -, -, hS1, hS2⟩ :=
+  obtain ⟨table, root, level, st1, st2, hT, hR, -, -, -, -, hS1, hS2, hW⟩ :=
     Architecture.pageTableMap_ok tableId rootId vaddr st st' h
   have hT' := (SystemState.getPageTable?_eq_some_iff st tableId table).mp hT
   have hR' := (SystemState.getVSpaceRoot?_eq_some_iff st rootId root).mp hR
@@ -1233,6 +1262,7 @@ theorem pageTableMap_runQueueStage {tableId rootId : SeLe4n.ObjId} {vaddr : SeLe
   exact ((storeObject_inert_runQueueStage hS1 hT' (fun _ h => KernelObject.noConfusion h) (fun _ h => KernelObject.noConfusion h)).trans
     (recordPhysicalWrites_runQueueStage _ _)).trans
     (storeObject_inert_runQueueStage hS2 (hR1 _) (fun _ h => KernelObject.noConfusion h) (fun _ h => KernelObject.noConfusion h))
+    |>.trans (writeSlotEntry_runQueueStage hW)
 
 /-- WS-SX SX53.2 part 8: **an ASID entry write keeps the run queues in
 agreement**: it rewrites one ASID pool's array in place, and a pool is no
@@ -1321,9 +1351,16 @@ theorem pageTableUnmap_runQueueStage {tableId : SeLe4n.ObjId} {st st' : SystemSt
               · exact (recordPhysicalWrites_runQueueStage _ _).trans
                   (tlbInvalidateAsidBroadcast_runQueueStage _ _)
               · exact recordPhysicalWrites_runQueueStage _ _
-            exact ((storeObject_inert_runQueueStage hS1 hT' (fun _ h => KernelObject.noConfusion h) (fun _ h => KernelObject.noConfusion h)).trans
-              hP).trans
-              (storeObject_inert_runQueueStage h hR1 (fun _ h => KernelObject.noConfusion h) (fun _ h => KernelObject.noConfusion h))
+            cases hS2 : storeObject inst.root (.vspaceRoot (root.withoutSubtree inst tableId))
+                (Architecture.performDetachWrites st1 root inst tableId) with
+            | error e => rw [hS2] at h; cases h
+            | ok p2 =>
+              obtain ⟨⟨⟩, st2⟩ := p2
+              rw [hS2] at h
+              exact (((storeObject_inert_runQueueStage hS1 hT' (fun _ h => KernelObject.noConfusion h) (fun _ h => KernelObject.noConfusion h)).trans
+                hP).trans
+                (storeObject_inert_runQueueStage hS2 hR1 (fun _ h => KernelObject.noConfusion h) (fun _ h => KernelObject.noConfusion h))).trans
+                (writeSlotEntry_runQueueStage h)
         · exact (recordPhysicalWrites_runQueueStage _ _).trans
             (storeObject_inert_runQueueStage h
               (by rw [Architecture.recordPhysicalWrites_objects]; exact hT')

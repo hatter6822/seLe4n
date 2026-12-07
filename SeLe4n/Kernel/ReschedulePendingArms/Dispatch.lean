@@ -181,9 +181,9 @@ theorem unbindNotification_machine_eq {st st' : SystemState} {tcbId : SeLe4n.Thr
 theorem pageTableMap_machine_eq {tableId rootId : SeLe4n.ObjId} {vaddr : SeLe4n.VAddr}
     {st st' : SystemState} (hStep : Architecture.pageTableMap tableId rootId vaddr st = .ok ((), st')) :
     st'.machine = st.machine := by
-  obtain ⟨_, _, _, _, -, -, -, -, -, -, hS1, hS2⟩ :=
+  obtain ⟨_, _, _, _, _, -, -, -, -, -, -, hS1, hS2, hW⟩ :=
     Architecture.pageTableMap_ok tableId rootId vaddr st st' hStep
-  rw [storeObject_machine_eq _ _ _ _ hS2, Architecture.recordPhysicalWrites_machine,
+  rw [Architecture.writeSlotEntry_machine hW, storeObject_machine_eq _ _ _ _ hS2, Architecture.recordPhysicalWrites_machine,
     storeObject_machine_eq _ _ _ _ hS1]
 
 theorem pageTableUnmap_machine_eq {tableId : SeLe4n.ObjId} {st st' : SystemState}
@@ -213,8 +213,12 @@ theorem pageTableUnmap_machine_eq {tableId : SeLe4n.ObjId} {st st' : SystemState
           | ok p =>
             obtain ⟨⟨⟩, st1⟩ := p
             rw [hS1] at hStep
-            rw [storeObject_machine_eq _ _ _ _ hStep, Architecture.performDetachWrites_machine,
-              storeObject_machine_eq _ _ _ _ hS1]
+            dsimp only at hStep
+            split at hStep
+            · cases hStep
+            next st2 hS2 =>
+            rw [Architecture.writeSlotEntry_machine hStep, storeObject_machine_eq _ _ _ _ hS2,
+              Architecture.performDetachWrites_machine, storeObject_machine_eq _ _ _ _ hS1]
         · rw [storeObject_machine_eq _ _ _ _ hStep, Architecture.recordPhysicalWrites_machine]
 
 theorem revokeServiceByRecordedRegistration_machine_eq {epId : SeLe4n.ObjId} {st st' : SystemState}

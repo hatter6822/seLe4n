@@ -8575,34 +8575,30 @@ theorem storeFrameWith_objects {st : SystemState} {id : SeLe4n.ObjId} {fr : Fram
 /-- WS-ZA ZA5.4: **the store of `f` of the page table at `id`, written in its
 slot** — `storeFrameWith` for a page table
 (`storeObject_pageTable_eq_storePageTableWith`).  The identity when `id` holds
-no page table. -/
+no page table.  A key holding a page table always passes the store check (a
+page table is not a root, and the kind is kept), so the slot is rewritten in
+place with no fallback holding the table: an entry write (`withEntry`) then
+updates the table's entry array in place. -/
 @[specialize] def storePageTableWith (st : SystemState) (id : SeLe4n.ObjId)
     (f : PageTableObject → PageTableObject) : SystemState :=
   match st.objects[id]? with
-  | some (.pageTable t) =>
-      if storeLeavesIndexAndTypes st id .pageTable then st.modifyObject id (mapPageTableObject f)
-      else
-        match storeObject id (.pageTable (f t)) st with
-        | .ok ((), st') => st'
-        | .error _ => st
+  | some (.pageTable _) => st.modifyObject id (mapPageTableObject f)
   | _ => st
 
 theorem storeObject_pageTable_eq_storePageTableWith {st : SystemState} {id : SeLe4n.ObjId}
     {t : PageTableObject} (h : st.objects[id]? = some (.pageTable t))
     (f : PageTableObject → PageTableObject) :
     storeObject id (.pageTable (f t)) st = .ok ((), st.storePageTableWith id f) := by
+  have hL : storeLeavesIndexAndTypes st id .pageTable = true := by
+    simp [storeLeavesIndexAndTypes, storeKeepsKind, h, KernelObject.objectType]
   unfold storePageTableWith
   rw [h]
   dsimp only
-  split
-  · next hL =>
-    rw [storeObject_eq_impl]
-    unfold storeObjectImpl modifyObject
-    rw [show (KernelObject.pageTable (f t)).objectType = .pageTable from rfl, if_pos hL,
-      RHTable.modify_of_get? h]
-    rfl
-  · obtain ⟨st', hS⟩ := storeObject_isOk st id (.pageTable (f t))
-    rw [hS]
+  rw [storeObject_eq_impl]
+  unfold storeObjectImpl modifyObject
+  rw [show (KernelObject.pageTable (f t)).objectType = .pageTable from rfl, if_pos hL,
+    RHTable.modify_of_get? h]
+  rfl
 
 /-- WS-ZA ZA5.4: what `storePageTableWith` writes into the object table. -/
 theorem storePageTableWith_objects {st : SystemState} {id : SeLe4n.ObjId} {t : PageTableObject}

@@ -35,12 +35,13 @@ theorem of_tcb_back {st st' : SystemState}
   ⟨t', (SystemState.getTcb?_eq_some_iff _ _ _).mpr
     (h _ _ ((SystemState.getTcb?_eq_some_iff _ _ _).mp hT)), hW⟩
 
-/-- A write of VSpace roots alone. -/
-theorem of_vspaceRootOnlyWrite {st st' : SystemState} (h : vspaceRootOnlyWrite st st') :
+/-- A write of VSpace roots and page-table entries alone. -/
+theorem of_vspaceObjectOnlyWrite {st st' : SystemState} (h : vspaceObjectOnlyWrite st st') :
     EndpointWaitersShrink st st' :=
   of_tcb_back fun k t hT => by
-    rcases h k with e | ⟨-, r', hr'⟩
+    rcases h k with e | ⟨-, r', hr'⟩ | ⟨_, _, -, hr', -⟩
     · rw [← e]; exact hT
+    · rw [hr'] at hT; cases hT
     · rw [hr'] at hT; cases hT
 
 /-- WS-SX SX53.2 part 8: a write of VSpace roots and ASID pools alone. -/
@@ -67,12 +68,13 @@ theorem of_back {st st' : SystemState}
   | notification n => exact H k _ (h k _ hO (.inr ⟨n, rfl⟩))
   | _ => trivial
 
-/-- A write of VSpace roots alone. -/
-theorem of_vspaceRootOnlyWrite {st st' : SystemState} (h : vspaceRootOnlyWrite st st') :
+/-- A write of VSpace roots and page-table entries alone. -/
+theorem of_vspaceObjectOnlyWrite {st st' : SystemState} (h : vspaceObjectOnlyWrite st st') :
     NtfnLabelsKept st st' :=
   of_back fun k o hO hK => by
-    rcases h k with e | ⟨-, r', hr'⟩
+    rcases h k with e | ⟨-, r', hr'⟩ | ⟨_, _, -, hr', -⟩
     · rw [← e]; exact hO
+    · rw [hr'] at hO; cases hO; rcases hK with ⟨_, e⟩ | ⟨_, e⟩ <;> cases e
     · rw [hr'] at hO; cases hO; rcases hK with ⟨_, e⟩ | ⟨_, e⟩ <;> cases e
 
 /-- WS-SX SX53.2 part 8: a write of VSpace roots and ASID pools alone. -/
@@ -177,12 +179,13 @@ theorem of_back {st st' : SystemState}
   | endpoint e => exact H k _ (h k _ hO (.inr ⟨e, rfl⟩))
   | _ => trivial
 
-/-- A write of VSpace roots alone. -/
-theorem of_vspaceRootOnlyWrite {st st' : SystemState} (h : vspaceRootOnlyWrite st st') :
+/-- A write of VSpace roots and page-table entries alone. -/
+theorem of_vspaceObjectOnlyWrite {st st' : SystemState} (h : vspaceObjectOnlyWrite st st') :
     EndpointQueueLabelsKept st st' :=
   of_back fun k o hO hK => by
-    rcases h k with e | ⟨-, r', hr'⟩
+    rcases h k with e | ⟨-, r', hr'⟩ | ⟨_, _, -, hr', -⟩
     · rw [← e]; exact hO
+    · rw [hr'] at hO; cases hO; rcases hK with ⟨_, e⟩ | ⟨_, e⟩ <;> cases e
     · rw [hr'] at hO; cases hO; rcases hK with ⟨_, e⟩ | ⟨_, e⟩ <;> cases e
 
 /-- WS-SX SX53.2 part 8: a write of VSpace roots and ASID pools alone. -/
@@ -364,10 +367,10 @@ theorem of_tcb_back {st st' : SystemState}
     (hA : SystemState.asidBindingsSub st st' := by asid_bindings_kept) : QueueLabelsFrame st st' :=
   ⟨.of_tcb_back h, hN, hQ, hI, hA⟩
 
-theorem of_vspaceRootOnlyWrite {st st' : SystemState} (h : vspaceRootOnlyWrite st st')
+theorem of_vspaceObjectOnlyWrite {st st' : SystemState} (h : vspaceObjectOnlyWrite st st')
     (hI : st'.objects.invExt) (hA : st'.asidPools = st.asidPools := by asid_pools_kept) :
     QueueLabelsFrame st st' :=
-  ⟨.of_vspaceRootOnlyWrite h, .of_vspaceRootOnlyWrite h, .of_vspaceRootOnlyWrite h, hI,
+  ⟨.of_vspaceObjectOnlyWrite h, .of_vspaceObjectOnlyWrite h, .of_vspaceObjectOnlyWrite h, hI,
     .of_pools_eq hA (h.asidPoolView hA)⟩
 
 theorem of_objects_eq {st st' : SystemState} (hInv : st.objects.invExt)
@@ -431,7 +434,7 @@ theorem vspaceUnmapPageWithShootdownAndIcacheBroadcast {ec : CoreId}
     (h : Architecture.vspaceUnmapPageWithShootdownAndIcacheBroadcast ec asid vaddr st
       = .ok ((), st')) : QueueLabelsFrame st st' :=
   have hF := vspaceUnmapPageWithShootdownAndIcacheBroadcast_ok_frame ec asid vaddr st st' hInv h
-  of_vspaceRootOnlyWrite hF.2.1 hF.1
+  of_vspaceObjectOnlyWrite (.of_vspaceRootOnlyWrite hF.2.1) hF.1
     (vspaceUnmapPageWithShootdownAndIcacheBroadcast_ok_asidPools ec asid vaddr h)
 
 theorem vspaceMapFromFrameCap {tid : SeLe4n.ThreadId} {ec : CoreId}
@@ -443,7 +446,7 @@ theorem vspaceMapFromFrameCap {tid : SeLe4n.ThreadId} {ec : CoreId}
     vspaceMapFromFrameCap_ok tid ec args st st' h
   obtain ⟨cn, _, -, -, hS⟩ := cspaceRecordFrameMapping_ok_decompose _ _ st2 st' hRec
   have hF := vspaceMapPageCheckedWithShootdownFromStatePerCore_ok_frame ec _ _ _ _ st st1 hInv hMap
-  have F1 := of_vspaceRootOnlyWrite hF.2.1 hF.1
+  have F1 := of_vspaceObjectOnlyWrite (.of_vspaceRootOnlyWrite hF.2.1) hF.1
     (vspaceMapPageCheckedWithShootdownFromStatePerCore_asidPools ec _ _ _ _ hMap)
   obtain ⟨f, rootId, root, stR, -, -, -, h1, h2⟩ := tagFrameMapping_ok _ _ _ st1 st2 epoch hT
   have F2 := F1.andThen fun hI => storeObject_other hI h1 (fun _ e => by cases e)
@@ -467,20 +470,30 @@ theorem vspaceUnmapFrameCap {ec : CoreId} {addr : CSpaceAddr} {st st' : SystemSt
   obtain ⟨st1, hU, hC⟩ := vspaceUnmapFrameCap_cases h
   obtain ⟨cn, _, -, -, hS⟩ := cspaceClearFrameMapping_ok_decompose _ st1 st' hC
   obtain ⟨hI1, hV, -⟩ := unmapLivePages_ok_frame ec _ st st1 hInv hU
-  exact (of_vspaceRootOnlyWrite hV hI1 (unmapLivePages_ok_asidPools ec _ hU)).andThen fun hI =>
+  exact (of_vspaceObjectOnlyWrite (.of_vspaceRootOnlyWrite hV) hI1
+    (unmapLivePages_ok_asidPools ec _ hU)).andThen fun hI =>
     storeObject_other hI hS (fun _ e => by cases e)
+
+/-- WS-SX SX53.3 part 3.3: the parent-entry write stores a root or a table. -/
+theorem writeSlotEntry {rootId : SeLe4n.ObjId} {level index : Nat} {d e : UInt64}
+    {st st' : SystemState} (hInv : st.objects.invExt)
+    (h : Architecture.writeSlotEntry rootId level index d e st = .ok ((), st')) :
+    QueueLabelsFrame st st' :=
+  Architecture.writeSlotEntry_stage (refl hInv)
+    (fun _ _ _ _ hs => storeObject_other hInv hs (fun _ e => by cases e))
+    (fun _ _ _ _ hs => storeObject_other hInv hs (fun _ e => by cases e)) h
 
 theorem pageTableMap {tableId rootId : SeLe4n.ObjId} {vaddr : SeLe4n.VAddr} {st st' : SystemState}
     (hInv : st.objects.invExt)
     (h : Architecture.pageTableMap tableId rootId vaddr st = .ok ((), st')) :
     QueueLabelsFrame st st' := by
-  obtain ⟨table, root, level, st1, -, -, -, -, -, -, hS1, hS2⟩ :=
+  obtain ⟨table, root, level, st1, st2, -, -, -, -, -, -, hS1, hS2, hW⟩ :=
     Architecture.pageTableMap_ok tableId rootId vaddr st st' h
   have F1 := storeObject_other hInv hS1 (fun _ e => by cases e)
   have F2 : ∀ ws, QueueLabelsFrame st1 (Architecture.recordPhysicalWrites st1 ws) := fun _ =>
     of_objects_eq F1.invExt rfl (Architecture.recordPhysicalWrites_asidPools _ _)
-  exact (F1.andThen fun _ => F2 _).andThen fun hI =>
-    storeObject_other hI hS2 (fun _ e => by cases e)
+  exact ((F1.andThen fun _ => F2 _).andThen fun hI =>
+    storeObject_other hI hS2 (fun _ e => by cases e)).andThen fun hI => writeSlotEntry hI hW
 
 theorem pageTableUnmap {tableId : SeLe4n.ObjId} {st st' : SystemState} (hInv : st.objects.invExt)
     (h : Architecture.pageTableUnmap tableId st = .ok ((), st')) : QueueLabelsFrame st st' := by
@@ -518,8 +531,11 @@ theorem pageTableUnmap {tableId : SeLe4n.ObjId} {st st' : SystemState} (hInv : s
               fun _ _ => of_objects_eq F1.invExt (by
                 rw [Architecture.performDetachWrites_objects]) (by
                 rw [Architecture.performDetachWrites_asidPools])
-            exact (F1.andThen fun _ => F2 _ _).andThen fun hI =>
-              storeObject_other hI h (fun _ e => by cases e)
+            split at h
+            · cases h
+            next st2 hS2 =>
+            exact ((F1.andThen fun _ => F2 _ _).andThen fun hI =>
+              storeObject_other hI hS2 (fun _ e => by cases e)).andThen fun hI => writeSlotEntry hI h
         · exact Fz h
 
 end QueueLabelsFrame
@@ -632,7 +648,7 @@ theorem retireFinalisedObject (ec : CoreId) (target recorder : Nat) (st : System
       retireFinalObject ec target recorder _ hI
 
 /-- **The finalising delete**: the slot's delete, the destroyed capabilities'
-finalisation (VSpace roots alone), then the retire. -/
+finalisation (VSpace roots and page-table entries alone), then the retire. -/
 theorem cspaceDeleteSlotFinalising {ec : CoreId} {addr : CSpaceAddr} {st st' : SystemState}
     (hInv : st.objects.invExt)
     (h : _root_.SeLe4n.Kernel.cspaceDeleteSlotFinalising ec addr st = .ok ((), st')) :
@@ -640,7 +656,7 @@ theorem cspaceDeleteSlotFinalising {ec : CoreId} {addr : CSpaceAddr} {st st' : S
   obtain ⟨st1, st2, hD, hF, rfl⟩ := cspaceDeleteSlotFinalising_ok ec addr st _ h
   have F1 := of_frame (RecordsFrame.cspaceDeleteSlot hInv hD)
   obtain ⟨hI2, hW2, -⟩ := finaliseDestroyedCapabilities_ok_frame ec _ _ st1 st2 F1.invExt hF
-  exact (F1.andThen fun _ => of_vspaceRootOnlyWrite hW2 hI2
+  exact (F1.andThen fun _ => of_vspaceObjectOnlyWrite hW2 hI2
     (finaliseDestroyedCapabilities_asidPools ec _ _ hF)).andThen fun hI =>
     retireFinalisedObject ec _ _ st2 hI
 

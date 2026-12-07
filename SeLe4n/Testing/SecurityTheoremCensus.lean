@@ -279,6 +279,8 @@ def noninterferenceTheorems : List Name := [
   ``SeLe4n.Kernel.vspaceUnifyInstructionPage_preserves_projection,
   ``SeLe4n.Kernel.pageTableMap_preserves_projection,
   ``SeLe4n.Kernel.pageTableUnmap_preserves_projection,
+  ``SeLe4n.Kernel.pageTableMap_preserves_tableLabelsFollowRoots,
+  ``SeLe4n.Kernel.tableLabelsFollowRoots.of_vspaceRootsShrink,
   ``SeLe4n.Kernel.mintReplyCapWithCdt_preserves_projection,
   ``SeLe4n.Kernel.irqControlGet_preserves_projection,
   ``SeLe4n.Kernel.irqControlGetFromCap_preserves_projection,

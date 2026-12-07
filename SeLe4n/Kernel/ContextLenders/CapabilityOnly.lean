@@ -698,11 +698,12 @@ end LendersFrame
 
 namespace chainObjectsKept
 
-/-- **A write of VSpace roots alone** rewrites no reply object and no context. -/
-theorem of_vspaceRootOnlyWrite {st st' : SystemState} (h : vspaceRootOnlyWrite st st') :
+/-- **A write of VSpace roots and page-table entries alone** rewrites no reply
+object and no context. -/
+theorem of_vspaceObjectOnlyWrite {st st' : SystemState} (h : vspaceObjectOnlyWrite st st') :
     chainObjectsKept st st' := by
   refine ⟨fun x r hx => ?_, fun x sc hx => ?_, bindingViewsShrink_of_objects fun x => .of_eq ?_⟩
-  all_goals rcases h x with e | ⟨⟨r0, hr0⟩, r', hr'⟩
+  all_goals rcases h x with e | ⟨⟨r0, hr0⟩, r', hr'⟩ | ⟨_, _, hr0, hr', -⟩
   all_goals first
     | (rw [← e]; exact hx)
     | (rw [hr'] at hx; cases hx)
@@ -745,9 +746,9 @@ theorem storeObject_other {st st' : SystemState} {k : SeLe4n.ObjId} {o : KernelO
   ⟨(chainObjectsKept.storeObject_other hInv h hRp hSc hB).linksShrink,
    storeObject_preserves_objects_invExt _ _ _ _ hInv h⟩
 
-theorem of_vspaceRootOnlyWrite {st st' : SystemState} (h : vspaceRootOnlyWrite st st')
+theorem of_vspaceObjectOnlyWrite {st st' : SystemState} (h : vspaceObjectOnlyWrite st st')
     (hI : st'.objects.invExt) : LendersFrame st st' :=
-  ⟨(chainObjectsKept.of_vspaceRootOnlyWrite h).linksShrink, hI⟩
+  ⟨(chainObjectsKept.of_vspaceObjectOnlyWrite h).linksShrink, hI⟩
 
 theorem of_addressSpaceOnlyWrite {st st' : SystemState} (h : addressSpaceOnlyWrite st st')
     (hI : st'.objects.invExt) : LendersFrame st st' :=
@@ -765,7 +766,7 @@ theorem vspaceUnmapPageWithShootdownAndIcacheBroadcast {ec : CoreId}
     (h : Architecture.vspaceUnmapPageWithShootdownAndIcacheBroadcast ec asid vaddr st
       = .ok ((), st')) : LendersFrame st st' :=
   have hF := vspaceUnmapPageWithShootdownAndIcacheBroadcast_ok_frame ec asid vaddr st st' hInv h
-  of_vspaceRootOnlyWrite hF.2.1 hF.1
+  of_vspaceObjectOnlyWrite (.of_vspaceRootOnlyWrite hF.2.1) hF.1
 
 theorem vspaceMapFromFrameCap {tid : SeLe4n.ThreadId} {ec : CoreId}
     {args : Architecture.SyscallArgDecode.VSpaceMapArgs} {st st' : SystemState}
@@ -776,7 +777,7 @@ theorem vspaceMapFromFrameCap {tid : SeLe4n.ThreadId} {ec : CoreId}
     vspaceMapFromFrameCap_ok tid ec args st st' h
   obtain ⟨cn, _, -, -, hS⟩ := cspaceRecordFrameMapping_ok_decompose _ _ st2 st' hRec
   have hF := vspaceMapPageCheckedWithShootdownFromStatePerCore_ok_frame ec _ _ _ _ st st1 hInv hMap
-  have F1 := of_vspaceRootOnlyWrite hF.2.1 hF.1
+  have F1 := of_vspaceObjectOnlyWrite (.of_vspaceRootOnlyWrite hF.2.1) hF.1
   obtain ⟨f, rootId, root, stR, -, -, -, h1, h2⟩ := tagFrameMapping_ok _ _ _ st1 st2 epoch hT
   have F2 := F1.andThen fun hI => storeObject_other hI h1 (fun _ e => by cases e) (fun _ e => by cases e)
   have F3 := F2.andThen fun hI => storeObject_other hI h2 (fun _ e => by cases e) (fun _ e => by cases e)
@@ -799,19 +800,29 @@ theorem vspaceUnmapFrameCap {ec : CoreId} {addr : CSpaceAddr} {st st' : SystemSt
   obtain ⟨st1, hU, hC⟩ := vspaceUnmapFrameCap_cases h
   obtain ⟨cn, _, -, -, hS⟩ := cspaceClearFrameMapping_ok_decompose _ st1 st' hC
   obtain ⟨hI1, hV, -⟩ := unmapLivePages_ok_frame ec _ st st1 hInv hU
-  exact (of_vspaceRootOnlyWrite hV hI1).andThen fun hI =>
+  exact (of_vspaceObjectOnlyWrite (.of_vspaceRootOnlyWrite hV) hI1).andThen fun hI =>
     storeObject_other hI hS (fun _ e => by cases e) (fun _ e => by cases e)
+
+/-- WS-SX SX53.3 part 3.3: the parent-entry write stores a root or a table. -/
+theorem writeSlotEntry {rootId : SeLe4n.ObjId} {level index : Nat} {d e : UInt64}
+    {st st' : SystemState} (hInv : st.objects.invExt)
+    (h : Architecture.writeSlotEntry rootId level index d e st = .ok ((), st')) :
+    LendersFrame st st' :=
+  Architecture.writeSlotEntry_stage (refl hInv)
+    (fun _ _ _ _ hs => storeObject_other hInv hs (fun _ e => by cases e) (fun _ e => by cases e))
+    (fun _ _ _ _ hs => storeObject_other hInv hs (fun _ e => by cases e) (fun _ e => by cases e)) h
 
 theorem pageTableMap {tableId rootId : SeLe4n.ObjId} {vaddr : SeLe4n.VAddr} {st st' : SystemState}
     (hInv : st.objects.invExt)
     (h : Architecture.pageTableMap tableId rootId vaddr st = .ok ((), st')) : LendersFrame st st' := by
-  obtain ⟨table, root, level, st1, -, -, -, -, -, -, hS1, hS2⟩ :=
+  obtain ⟨table, root, level, st1, st2, -, -, -, -, -, -, hS1, hS2, hW⟩ :=
     Architecture.pageTableMap_ok tableId rootId vaddr st st' h
   have F1 := storeObject_other hInv hS1 (fun _ e => by cases e) (fun _ e => by cases e)
   have F2 : ∀ ws, LendersFrame st1 (Architecture.recordPhysicalWrites st1 ws) := fun _ =>
     ⟨(chainObjectsKept.of_objects_eq (st := st1) (st' := Architecture.recordPhysicalWrites st1 _) rfl).linksShrink, F1.invExt⟩
-  exact (F1.andThen fun _ => F2 _).andThen fun hI =>
-    storeObject_other hI hS2 (fun _ e => by cases e) (fun _ e => by cases e)
+  exact ((F1.andThen fun _ => F2 _).andThen fun hI =>
+    storeObject_other hI hS2 (fun _ e => by cases e) (fun _ e => by cases e)).andThen fun hI =>
+    writeSlotEntry hI hW
 
 end LendersFrame
 
@@ -865,8 +876,12 @@ theorem pageTableUnmap {tableId : SeLe4n.ObjId} {st st' : SystemState} (hInv : s
               ⟨(chainObjectsKept.of_objects_eq (st := st1)
                 (st' := Architecture.performDetachWrites st1 r i tableId) hO).linksShrink,
                 by rw [hO]; exact F1.invExt⟩
-            exact (F1.andThen fun _ => F2 _ _).andThen fun hI =>
-              storeObject_other hI h (fun _ e => by cases e) (fun _ e => by cases e)
+            split at h
+            · cases h
+            next st2 hS2 =>
+            exact ((F1.andThen fun _ => F2 _ _).andThen fun hI =>
+              storeObject_other hI hS2 (fun _ e => by cases e) (fun _ e => by cases e)).andThen
+              fun hI => writeSlotEntry hI h
         · exact Fz h
 
 theorem irqControlGet {control dst : CSpaceAddr} {line : Nat} {st st' : SystemState}
@@ -1396,7 +1411,7 @@ theorem cspaceDeleteSlotFinalising {ec : CoreId} {addr : CSpaceAddr} {st st' : S
   obtain ⟨st1, st2, hD, hF, rfl⟩ := cspaceDeleteSlotFinalising_ok ec addr st _ h
   have F1 := LendersFrame.cspaceDeleteSlot hInv hD
   obtain ⟨hI2, hW2, -⟩ := finaliseDestroyedCapabilities_ok_frame ec _ _ st1 st2 F1.invExt hF
-  exact (F1.andThen fun _ => LendersFrame.of_vspaceRootOnlyWrite hW2 hI2).andThenStep fun hI =>
+  exact (F1.andThen fun _ => LendersFrame.of_vspaceObjectOnlyWrite hW2 hI2).andThenStep fun hI =>
     retireFinalisedObject ec _ _ st2 hI
 
 theorem cspaceDeleteSlotZombie {ec : CoreId} {addr : CSpaceAddr} {st st' : SystemState}

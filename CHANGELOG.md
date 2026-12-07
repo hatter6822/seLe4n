@@ -1,3 +1,85 @@
+## v0.37.119 — seL4's bounded delete, part 3.3: table links agree with installed tables (WS-SX SX53.3)
+
+- **Every table link agrees with the installed tables' entries.** Each address
+  space's top level and each installed table holds, at each slot its root's
+  table links name, the child table's descriptor and object; every other table
+  entry is invalid; and every table installed nowhere has every entry invalid
+  (`tableEntriesAgree`, `VSpaceRoot.entriesAgree`, `clearTablesInvalid`,
+  `TableEntryAgreement.lean`). This is not a whole-kernel invariant. This part
+  proves it kept by exactly three transitions: the table install
+  (`pageTableMap_preserves_tableEntriesAgree`), the table unmap, and the
+  finalisation's table detach (`detachPageTablesState_preserves_tableEntriesAgree`,
+  `TableEntryDetach.lean`). The other writers, the retype, the delete and the
+  boot pipeline follow in the next PR.
+- **The install, the unmap and the detach write the parent entry in place.**
+  `writeSlotEntry` writes the root's top-level entry for a level-1 slot and the
+  parent table's entry otherwise. `writeSlotEntryState` is its in-place form,
+  joined to it by `@[csimp]`. The detach now clears the parent entry naming
+  each orphan, in both the spec (`detachPageTables`, `detachPageTablesState`)
+  and the compiled form (`detachTableAt`). It leaves the orphan's own entries
+  and record stale, as seL4's `finaliseCap` clears nothing in a table it
+  detaches. The ledger's page zero (`tablePageZero?`) is a seLe4n hardening
+  beyond seL4's `finaliseCap`.
+- **The finalisation's frame is a write of roots and page-table entries.**
+  `vspaceObjectOnlyWrite` replaces `vspaceRootOnlyWrite` as the frame of the
+  detach and the finalisation. Every consumer moves to it; a root-only caller
+  wraps with `vspaceObjectOnlyWrite.of_vspaceRootOnlyWrite`.
+- **A stale orphan is never installed again.** The table install reads only a
+  table installed nowhere (`pageTableMap_ok_installedIn_none`,
+  `pageTableMap_refuses_recorded`). Where every uninstalled table is clear, the
+  table it installs has every entry invalid (`pageTableMap_installs_clear`).
+  The finalisation keeps every table's record
+  (`finaliseDestroyedCapabilities_keepsRecords`), and a carve builds every
+  table clear (`untypedNextPageTable_clear`, `CarveRequest.object_pageTable_clear`).
+- **Tables carry their root's label.** `tableLabelsFollowRoots` moves to
+  `Policy.lean` as the page-table clause of `pasRefined`, in the shape of
+  `asidControlConfined` (D81, D86). It is a state predicate, and its
+  preservation by the transitions that create or move a capability is the
+  obligation of the `pasRefined` row (SX53.7). It is kept by every step whose
+  roots only lose tables (`tableLabelsFollowRoots.of_vspaceRootsShrink`), and
+  by the table install of a table and a root that share a label
+  (`pageTableMap_preserves_tableLabelsFollowRoots`). The projection theorems of
+  the table install, the table unmap and the finalising delete take it as a
+  premise, since the detach now writes a table the root holds.
+- **A page table's entry write runs in place.** `storePageTableWith` drops
+  its store fallback. A key that holds a page table always passes the store
+  check, and the fallback kept the table alive while `withEntry` wrote the
+  entry array, so that write would have copied it. The state-hold gate found
+  the hold in `pageTableMap` and `pageTableUnmap`. The slot is now rewritten
+  in place (`storeObject_pageTable_eq_storePageTableWith`, statement
+  unchanged).
+- **Retired lemmas.** Two duplicates are folded into one copy each:
+  `Architecture.tables_withTopEntry`, now in `PageTableInstall.lean`, and
+  `Architecture.writeSlotEntry_eq_state`. The following had no consumer and
+  are deleted:
+  - `vspaceRootOnlyWrite.asidPoolAt?` and `.asidPoolView`;
+  - `writeSlotEntry_objects_ne` and `writeSlotEntry_table_back`;
+  - `TableEntries.entryIs_unique` and `Architecture.mul_add_mod512`.
+- The plan's SX53.3 row is renumbered:
+  - 3.3: table links agree, in two PRs (boot moved to the second).
+  - 3.4: leaf entries.
+  - 3.5: `seL4_FailedLookup`.
+  - 3.6: the walk and the kernel-window record.
+
+**D76: theorems restated by this part.** For every row, seL4's reason is the
+same: seL4's page tables hold their entries, and `unmapPageTable` writes the
+invalid entry into the parent slot in place. None is weakened. Where an
+object's entries now change, the statement fixes every other field of the
+object, and the entries follow from the agreement.
+
+| Theorem | Old statement | New statement |
+|---|---|---|
+| `pageTableMap_ok` | The table's store, then the root's | The same, then the parent-entry write `writeSlotEntry` to the final state |
+| `pageTableMap_ok_installed` | The root after is `root.withTableSlot …` and the table `table.installedAt …` | The same objects but for the entries just written: the root's top level and the table's entries |
+| `pageTableUnmap_ok_live` | The root after is `root.withoutSubtree …`, the table `table.uninstalled`, every other object unchanged | The same but for the entries written: the top level, the cleared table's entries, and one parent table's entry at the slot's index |
+| `pageTableMap_preserves_projection`, `pageTableUnmap_preserves_projection` | A hidden table and a hidden root | Also `tableLabelsFollowRoots`, which hides the parent table whose entry is written |
+| `detachPageTables_ok_frame`, `finaliseDestroyedCapabilities_ok_frame` | `vspaceRootOnlyWrite` | `vspaceObjectOnlyWrite`: a root or page table on both sides, a table changed only in its entries |
+| `detachTableAt_eq` | The compiled detach equals the root store | The same, then `writeSlotEntryState` clearing the parent entry |
+| `detachPageTablesState_preserves_projection` | `invExt` and every orphan's root hidden | `teardownWellFormed`, `tableLabelsFollowRoots` and every orphan's root hidden |
+| `cspaceDeleteSlotTeardown_preserves_projection`, `cspaceDeleteSlotFinalising_preserves_projection`, `cspaceDeleteSlotZombie_leaf_preserves_projection` | As before | Also `tableLabelsFollowRoots`, discharged by SX53.7 |
+| `spaceRootWrite` | CNodes, thread space slots and roots | Also page tables, on both sides |
+| `ipcInvariantFull_of_vspaceRootOnlyWrite`, `SchedLinkFrame.of_vspaceRootOnlyWrite`, `bookkeepingAgrees.of_vspaceRootOnlyWrite`, `keyInputsEq_of_vspaceRootOnlyWrite`, the `of_vspaceRootOnlyWrite` lemmas of `LendersFrame`, `chainObjectsKept`, `QueueLabelsFrame` and its three parts, `FaultsStayParked`, `savedRegsKeptExcept` and `spaceRootWrite`, and `vspaceRootOnlyWrite.getObjectType?`, `.threadSlotsDrawnFrom`, `.keeps_frame`, `.slotCapAt` | Over `vspaceRootOnlyWrite` | Renamed to the `vspaceObjectOnlyWrite` form and stated over it |
+
 ## v0.37.118 — seL4's bounded delete, part 3.2: every mapping has its tables (WS-SX SX53.3)
 
 - **A final delete retires only the kind its capability names.** A final

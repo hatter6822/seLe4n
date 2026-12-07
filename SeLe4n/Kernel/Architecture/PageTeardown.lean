@@ -541,19 +541,6 @@ theorem vspaceRootOnlyWrite.addressSpace {st st' : SystemState}
   · exact Or.inl e
   · exact Or.inr (Or.inl hr)
 
-/-- WS-SX SX53.2 part 8: **a write of roots alone keeps every pool object.** -/
-theorem vspaceRootOnlyWrite.asidPoolAt? {st st' : SystemState} (h : vspaceRootOnlyWrite st st')
-    (oid : SeLe4n.ObjId) : st'.asidPoolAt? oid = st.asidPoolAt? oid := by
-  unfold SystemState.asidPoolAt?
-  rcases h oid with e | ⟨⟨r, hr⟩, ⟨r', hr'⟩⟩
-  · rw [e]
-  · rw [hr, hr']
-
-/-- **A write of roots alone that keeps the table keeps the pool view.** -/
-theorem vspaceRootOnlyWrite.asidPoolView {st st' : SystemState} (h : vspaceRootOnlyWrite st st')
-    (hT : st'.asidPools = st.asidPools) : st'.asidPoolView = st.asidPoolView :=
-  SystemState.asidPoolView_congr hT h.asidPoolAt?
-
 /-- **One page-table unmap** stores a VSpace root at the key the ASID resolved
 to, which held a VSpace root; nothing else moves in the object store. -/
 theorem vspaceUnmapPage_ok_frame (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
@@ -815,7 +802,6 @@ theorem unmapLivePagesState_asidPools (ec : Concurrency.CoreId) :
     split
     · exact (unmapLivePagesState_asidPools ec rest _).trans (unmapPageState_asidPools ..)
     · exact unmapLivePagesState_asidPools ec rest st
-
 
 /-- The map writes no ASID pool slot. -/
 theorem vspaceMapPage_asidPools (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr) (paddr : SeLe4n.PAddr)

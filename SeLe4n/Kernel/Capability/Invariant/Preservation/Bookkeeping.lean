@@ -220,13 +220,15 @@ theorem mintReplyCapWithCdt_preserves_bookkeepingAgrees {src dst : CSpaceAddr}
 
 /-! ### The finalisation's teardown -/
 
-/-- A step that writes roots as roots and none of the ghosts keeps the agreement. -/
-theorem _root_.SeLe4n.Model.SystemState.bookkeepingAgrees.of_vspaceRootOnlyWrite
-    {st st' : SystemState} (h : st.bookkeepingAgrees) (hW : vspaceRootOnlyWrite st st')
+/-- A step that writes roots as roots, tables as tables and none of the ghosts
+keeps the agreement. -/
+theorem _root_.SeLe4n.Model.SystemState.bookkeepingAgrees.of_vspaceObjectOnlyWrite
+    {st st' : SystemState} (h : st.bookkeepingAgrees) (hW : vspaceObjectOnlyWrite st st')
     (hG : SystemState.ghostsKept st' st) : st'.bookkeepingAgrees :=
   h.of_kept ⟨hG.index, hG.indexSet, hG.types, fun x => by
-    rcases hW x with e | ⟨⟨r, hr⟩, ⟨r', hr'⟩⟩
+    rcases hW x with e | ⟨⟨r, hr⟩, ⟨r', hr'⟩⟩ | ⟨_, _, hr, hr', -⟩
     · rw [e]
+    · rw [hr, hr']; rfl
     · rw [hr, hr']; rfl, hG.objectsCapacity, hG.pools⟩
 
 /-- WS-SX SX53.2 part 8: **an ASID entry write moves no bookkeeping**: it
@@ -289,13 +291,15 @@ theorem detachPageTablesState_ghostsKept :
     · exact detachPageTablesState_ghostsKept rest st
     · next root hR =>
       have hO := (SystemState.getVSpaceRoot?_eq_some_iff st o.2.root root).mp hR
-      exact (detachPageTablesState_ghostsKept rest _).trans
+      exact ((detachPageTablesState_ghostsKept rest _).trans
+        (writeSlotEntryState_ghostsKept _ _ _ _ _ _)).trans
         ((storeObjectState_ghostsKept (old := .vspaceRoot root)
           (obj := .vspaceRoot (detachedRoot st o.2.root root o.2 o.1))
           (st := Architecture.recordPhysicalWrites st (Architecture.detachWrites st root o.2 o.1))
           (by rw [Architecture.recordPhysicalWrites_objects]; exact hO) rfl).trans ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl, fun h => ⟨h, fun _ => rfl⟩⟩)
 
-/-- **The teardown keeps the agreement**: it writes roots as roots and no ghost. -/
+/-- **The teardown keeps the agreement**: it writes roots as roots, tables as
+tables and no ghost. -/
 theorem finaliseDestroyedCapabilities_preserves_bookkeepingAgrees (ec : Concurrency.CoreId)
     (named : List SeLe4n.ObjId) (pages : List MappedPage) {st st' : SystemState}
     (hInv : st.objects.invExt) (hB : st.bookkeepingAgrees)
@@ -308,7 +312,7 @@ theorem finaliseDestroyedCapabilities_preserves_bookkeepingAgrees (ec : Concurre
     subst h
     unfold finaliseDestroyedCapabilitiesState
     exact (unmapLivePagesState_ghostsKept ec _ _).trans (detachPageTablesState_ghostsKept _ _)
-  exact ⟨hI', hB.of_vspaceRootOnlyWrite hV hG⟩
+  exact ⟨hI', hB.of_vspaceObjectOnlyWrite hV hG⟩
 
 /-- **The slot delete writes no id pool**: it empties the slot and splices its
 derivation node out. -/

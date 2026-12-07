@@ -38,12 +38,13 @@ theorem keyInputsEq_of_single_inert_write {st st' : SystemState} {k : SeLe4n.Obj
   · subst h; rw [hPre, hPost]
   · rw [hNe oid h]
 
-/-- A write of VSpace roots alone feeds no key. -/
-theorem keyInputsEq_of_vspaceRootOnlyWrite {st st' : SystemState}
-    (h : vspaceRootOnlyWrite st st') : keyInputsEq st st' := by
+/-- A write of VSpace roots and page tables alone feeds no key. -/
+theorem keyInputsEq_of_vspaceObjectOnlyWrite {st st' : SystemState}
+    (h : vspaceObjectOnlyWrite st st') : keyInputsEq st st' := by
   intro oid
-  rcases h oid with e | ⟨⟨r, hr⟩, ⟨r', hr'⟩⟩
+  rcases h oid with e | ⟨⟨r, hr⟩, ⟨r', hr'⟩⟩ | ⟨_, _, hr, hr', -⟩
   · rw [e]
+  · rw [hr, hr']; rfl
   · rw [hr, hr']; rfl
 
 /-- A store of a CNode over a CNode feeds no key. -/
@@ -253,7 +254,7 @@ theorem finaliseDestroyedCapabilities_keyFrame (ec : CoreId) (named : List SeLe4
     capabilityKeyFrame st st' := by
   obtain ⟨hExt, hW, hSched⟩ :=
     finaliseDestroyedCapabilities_ok_frame ec named pages st st' hObjInv hStep
-  exact ⟨keyInputsEq_of_vspaceRootOnlyWrite hW, hSched, hExt⟩
+  exact ⟨keyInputsEq_of_vspaceObjectOnlyWrite hW, hSched, hExt⟩
 
 /-- **A write of the kinds a retire touches moves no key input**: none of those
 kinds feeds a key (`retireTouched`).  The final-delete retire is such a
@@ -288,7 +289,7 @@ theorem storeObject_inert_keyFrame {st st' : SystemState} {oid : SeLe4n.ObjId}
 theorem vspaceRootOnlyWrite_keyFrame {st st' : SystemState}
     (h : st'.objects.invExt ∧ vspaceRootOnlyWrite st st' ∧ st'.scheduler = st.scheduler) :
     capabilityKeyFrame st st' :=
-  ⟨keyInputsEq_of_vspaceRootOnlyWrite h.2.1, h.2.2, h.1⟩
+  ⟨keyInputsEq_of_vspaceObjectOnlyWrite (.of_vspaceRootOnlyWrite h.2.1), h.2.2, h.1⟩
 
 theorem tagFrameMapping_keyFrame (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
     (frameId : SeLe4n.ObjId) {perms : PagePermissions} (st st' : SystemState) (e : Nat) (hObjInv : st.objects.invExt)
@@ -539,11 +540,22 @@ theorem performDetachWrites_keyFrame {st : SystemState} (hObjInv : st.objects.in
     (Architecture.performDetachWrites_objects _ _ _ _)
     (Architecture.performDetachWrites_scheduler _ _ _ _)
 
+/-- WS-SX SX53.3 part 3.3: **the parent-entry write keeps the capability key
+frame**: it stores a root over a root or a table over a table, none of which
+holds a scheduling key. -/
+theorem writeSlotEntry_keyFrame {rootId : SeLe4n.ObjId} {level index : Nat} {d e : UInt64}
+    {st st' : SystemState} (hObjInv : st.objects.invExt)
+    (h : Architecture.writeSlotEntry rootId level index d e st = .ok ((), st')) :
+    capabilityKeyFrame st st' :=
+  Architecture.writeSlotEntry_stage (capabilityKeyFrame_of_objects_scheduler_eq hObjInv rfl rfl)
+    (fun _ _ _ ho hs => storeObject_inert_keyFrame hObjInv hs (by rw [ho]; rfl) rfl)
+    (fun _ _ _ ho hs => storeObject_inert_keyFrame hObjInv hs (by rw [ho]; rfl) rfl) h
+
 theorem pageTableMap_keyFrame (tableId rootId : SeLe4n.ObjId) (vaddr : SeLe4n.VAddr)
     (st st' : SystemState) (hObjInv : st.objects.invExt)
     (hStep : Architecture.pageTableMap tableId rootId vaddr st = .ok ((), st')) :
     capabilityKeyFrame st st' := by
-  obtain ⟨table, root, level, st1, hT, hR, -, -, -, -, hS1, hS2⟩ :=
+  obtain ⟨table, root, level, st1, st2, hT, hR, -, -, -, -, hS1, hS2, hW⟩ :=
     Architecture.pageTableMap_ok tableId rootId vaddr st st' hStep
   have hT' := (SystemState.getPageTable?_eq_some_iff st tableId table).mp hT
   have hR' := (SystemState.getVSpaceRoot?_eq_some_iff st rootId root).mp hR
@@ -552,9 +564,10 @@ theorem pageTableMap_keyFrame (tableId rootId : SeLe4n.ObjId) (vaddr : SeLe4n.VA
     intro hEq; subst hEq; rw [hT'] at hR'; cases hR'
   have hR1 : st1.objects[rootId]? = some (.vspaceRoot root) := by
     rw [storeObject_objects_ne _ _ _ _ _ hNe hObjInv hS1]; exact hR'
-  exact (k1.trans (recordPhysicalWrites_keyFrame k1.2.2 _)).trans
+  have k2 := (k1.trans (recordPhysicalWrites_keyFrame k1.2.2 _)).trans
     (storeObject_inert_keyFrame (recordPhysicalWrites_keyFrame k1.2.2 _).2.2 hS2
     (by simp only [Architecture.recordPhysicalWrites_objects, hR1]; rfl) rfl)
+  exact k2.trans (writeSlotEntry_keyFrame k2.2.2 hW)
 
 /-- WS-SX SX53.2 part 3: **the ASID assign keeps the capability key frame**: it
 stores an address space over the address space it was. -/
@@ -617,9 +630,17 @@ theorem pageTableUnmap_keyFrame (tableId : SeLe4n.ObjId) (st st' : SystemState)
             have hR1 : st1.objects[inst.root]? = some (.vspaceRoot root) := by
               rw [storeObject_objects_ne _ _ _ _ _ hNe hObjInv hS1]; exact hR'
             have k3 := performDetachWrites_keyFrame k1.2.2 root inst tableId
-            exact (k1.trans k3).trans
-              (storeObject_inert_keyFrame k3.2.2 hStep
+            dsimp only at hStep
+            cases hS2 : storeObject inst.root (.vspaceRoot (root.withoutSubtree inst tableId))
+                (Architecture.performDetachWrites st1 root inst tableId) with
+            | error e => rw [hS2] at hStep; cases hStep
+            | ok p2 => ?_
+            obtain ⟨⟨⟩, st2⟩ := p2
+            rw [hS2] at hStep
+            have k4 := (k1.trans k3).trans
+              (storeObject_inert_keyFrame k3.2.2 hS2
               (by simp only [Architecture.performDetachWrites_objects, hR1]; rfl) rfl)
+            exact k4.trans (writeSlotEntry_keyFrame k4.2.2 hStep)
         · have k0 : capabilityKeyFrame st (Architecture.recordPhysicalWrites st [.zeroPage table.base]) :=
             capabilityKeyFrame_of_objects_scheduler_eq hObjInv rfl rfl
           exact k0.trans (storeObject_inert_keyFrame k0.2.2 hStep (by
