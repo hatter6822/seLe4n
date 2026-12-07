@@ -49,16 +49,14 @@ theorem invalidBelow_iff (t : TableEntries) (n : Nat) :
     · intro h
       exact ⟨h n (Nat.lt_succ_self n), fun j hj => h j (Nat.lt_succ_of_lt hj)⟩
 
-/-- Entry `j` reads as entry `j % 512`. -/
-theorem entryIs_mod_iff (t : TableEntries) (j : Nat) (d e : UInt64) :
-    t.entryIs (j % 512) d e ↔ t.entryIs j d e := by
-  unfold entryIs entryOffset; rw [Nat.mod_mod]
-
 /-- **An array the check admits has every entry invalid.** -/
 theorem allInvalid_iff (t : TableEntries) : t.allInvalid = true ↔ ∀ j, t.entryIs j 0 0 := by
   unfold allInvalid
   rw [invalidBelow_iff]
-  exact ⟨fun h j => (entryIs_mod_iff t j 0 0).1 (h _ (Nat.mod_lt _ (by decide))), fun h j _ => h j⟩
+  refine ⟨fun h j => ?_, fun h j _ => h j⟩
+  have hm := h (j % 512) (Nat.mod_lt _ (by decide))
+  unfold entryIs entryOffset at hm ⊢
+  rwa [Nat.mod_mod] at hm
 
 /-- **A fresh array passes the check**, read through `fresh_entryIs`, never
 evaluated. -/

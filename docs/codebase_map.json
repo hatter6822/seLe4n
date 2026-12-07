@@ -5,9 +5,9 @@
     "url": "https://github.com/hatter6822/seLe4n",
     "head": {
       "branch": "table-entries-boot",
-      "commit_sha": "9d9c9e25f8c2e2350da9d99e6e172e00f1037006",
-      "tree_sha": "f3cdf9b86b797005c80ddf3095ea4b632e2e88eb",
-      "committed_at_utc": "2026-12-07T05:46:29+00:00"
+      "commit_sha": "3e163bb70278b9f775a73caf050bf8031797aa28",
+      "tree_sha": "0413a85d59b583b570a5d3d07bc0b2d1672ed2cc",
+      "committed_at_utc": "2026-12-07T05:52:50+00:00"
     }
   },
   "source_sync": {
@@ -17,20 +17,20 @@
       "tests/**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "b32bb87eea31b203a1c2ed9d852f786ad6a273a29e324d9fc87116fd28339cde"
+    "source_digest": "2d620a85455f7834435cccd845887921238a1ad8455416123d9d35beb74c4930"
   },
   "summary": {
     "module_count": 838,
-    "declaration_count": 42105
+    "declaration_count": 42104
   },
   "readme_sync": {
     "version": "0.37.121",
     "lean_toolchain": "v4.28.0",
     "production_files": 764,
-    "production_loc": 745698,
+    "production_loc": 745696,
     "test_files": 74,
     "test_loc": 97053,
-    "proved_theorem_lemma_decls": 28003,
+    "proved_theorem_lemma_decls": 28002,
     "hardware_target": "Raspberry Pi 5 (BCM2712 / ARM Cortex-A76 / ARMv8-A)"
   },
   "modules": [
@@ -569962,7 +569962,7 @@
     {
       "module": "SeLe4n.Model.TableEntriesRead",
       "path": "SeLe4n/Model/TableEntriesRead.lean",
-      "declaration_count": 6,
+      "declaration_count": 5,
       "declarations": [
         {
           "kind": "def",
@@ -569998,25 +569998,14 @@
         },
         {
           "kind": "theorem",
-          "name": "entryIs_mod_iff",
-          "full_name": "SeLe4n.Model.TableEntries.entryIs_mod_iff",
-          "line": 53,
-          "called": [
-            "SeLe4n.Model.TableEntries",
-            "SeLe4n.Model.TableEntries.entryIs",
-            "SeLe4n.Model.TableEntries.entryOffset"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "allInvalid_iff",
           "full_name": "SeLe4n.Model.TableEntries.allInvalid_iff",
-          "line": 58,
+          "line": 53,
           "called": [
             "SeLe4n.Model.TableEntries",
             "SeLe4n.Model.TableEntries.allInvalid",
             "SeLe4n.Model.TableEntries.entryIs",
-            "SeLe4n.Model.TableEntries.entryIs_mod_iff",
+            "SeLe4n.Model.TableEntries.entryOffset",
             "SeLe4n.Model.TableEntries.invalidBelow_iff"
           ]
         },
@@ -570024,7 +570013,7 @@
           "kind": "theorem",
           "name": "fresh_allInvalid",
           "full_name": "SeLe4n.Model.TableEntries.fresh_allInvalid",
-          "line": 65,
+          "line": 63,
           "called": [
             "SeLe4n.Model.TableEntries.allInvalid",
             "SeLe4n.Model.TableEntries.allInvalid_iff",
