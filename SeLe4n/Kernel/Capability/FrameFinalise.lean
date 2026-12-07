@@ -336,11 +336,19 @@ theorem detachedRoot_mappings_beneath {st : SystemState} {rootId : SeLe4n.ObjId}
   exact Architecture.withoutSubtree_mappings_beneath hK hv
 
 /-- **Take each orphaned table, and every table beneath it, out of its root** —
-seL4's `unmapPageTable`.  One store per orphan, to the root alone: the tables'
-own records go stale rather than being written (`pageTableInstallLive`), which
-is what keeps the step a write to the address spaces it changes; the ledger
-gets the parent entry's store, the orphan's own page's zeroing and the ASID's
-invalidation, nothing for a table beneath it (`Architecture.detachWrites`). -/
+seL4's `unmapPageTable`.  Per orphan, the root is stored without the orphan's
+slots, then the entry naming the orphan is cleared in its parent
+(`Architecture.writeSlotEntry`: the root's top level for a level-1 table, else
+the parent table's entry), as `unmapPageTable` stores the invalid entry.  The
+orphan's own entries are not cleared and its record is not written: it goes
+stale (`pageTableInstallLive`), as seL4's `finaliseCap` clears nothing of the
+table it unmaps.  An orphan with a stale record is never installed again
+(`pageTableMap` installs only a table whose record is clear), and its entries
+are built afresh, every one invalid, by the untyped reset or retype that
+reuses its memory.  The ledger gets the parent entry's store, the orphan's own
+page's zeroing (`tablePageZero?`, a seLe4n hardening beyond seL4's
+`finaliseCap`) and the ASID's invalidation, nothing for a table beneath it
+(`Architecture.detachWrites`). -/
 noncomputable def detachPageTables : List (SeLe4n.ObjId × PageTableInstall) → Kernel Unit
   | [] => fun st => .ok ((), st)
   | o :: rest => fun st =>
@@ -350,7 +358,10 @@ noncomputable def detachPageTables : List (SeLe4n.ObjId × PageTableInstall) →
       match storeObject o.2.root (.vspaceRoot (detachedRoot st o.2.root root o.2 o.1))
           (Architecture.recordPhysicalWrites st (Architecture.detachWrites st root o.2 o.1)) with
       | .error e => .error e
-      | .ok ((), st1) => detachPageTables rest st1
+      | .ok ((), st1) =>
+        match Architecture.writeSlotEntry o.2.root o.2.level o.2.index 0 0 st1 with
+        | .error e => .error e
+        | .ok ((), st2) => detachPageTables rest st2
 
 /-- WS-ZA ZA5.3: **the table detach, as a step that cannot fail**: a store
 never refuses (`storeObject_isOk`), so the detach is its stores; the compiled
@@ -362,8 +373,9 @@ def detachPageTablesState : List (SeLe4n.ObjId × PageTableInstall) → SystemSt
     | none => detachPageTablesState rest st
     | some root =>
       detachPageTablesState rest
-        (storeObjectState o.2.root (.vspaceRoot (detachedRoot st o.2.root root o.2 o.1))
-          (Architecture.recordPhysicalWrites st (Architecture.detachWrites st root o.2 o.1)))
+        (Architecture.writeSlotEntryState o.2.root o.2.level o.2.index 0 0
+          (storeObjectState o.2.root (.vspaceRoot (detachedRoot st o.2.root root o.2 o.1))
+            (Architecture.recordPhysicalWrites st (Architecture.detachWrites st root o.2 o.1))))
 
 theorem detachPageTables_eq_ok_state :
     ∀ (os : List (SeLe4n.ObjId × PageTableInstall)) (st : SystemState),
@@ -374,7 +386,7 @@ theorem detachPageTables_eq_ok_state :
     cases st.getVSpaceRoot? o.2.root with
     | none => exact detachPageTables_eq_ok_state rest st
     | some root =>
-      simp only [storeObject_eq_storeObjectState]
+      simp only [storeObject_eq_storeObjectState, Architecture.writeSlotEntry_eq_state]
       exact detachPageTables_eq_ok_state rest _
 
 /-- The table detach never refuses: compiled, it is `detachPageTablesState`. -/
@@ -397,6 +409,213 @@ noncomputable def pageTablesDetached (st : SystemState) (orphans : List (SeLe4n.
     | none => true
 
 -- ============================================================================
+-- §2b  The parent-entry write keeps what the detach's proofs read
+-- ============================================================================
+
+theorem withTopEntry_asid (r : VSpaceRoot) (j : Nat) (d e : UInt64) :
+    (r.withTopEntry j d e).asid = r.asid := by cases r; rfl
+
+theorem withTopEntry_mappings (r : VSpaceRoot) (j : Nat) (d e : UInt64) :
+    (r.withTopEntry j d e).mappings = r.mappings := by cases r; rfl
+
+theorem withTopEntry_mappingEpochs (r : VSpaceRoot) (j : Nat) (d e : UInt64) :
+    (r.withTopEntry j d e).mappingEpochs = r.mappingEpochs := by cases r; rfl
+
+theorem withTopEntry_tables (r : VSpaceRoot) (j : Nat) (d e : UInt64) :
+    (r.withTopEntry j d e).tables = r.tables := by cases r; rfl
+
+/-- **A write that keeps every root object and every ASID binding keeps the
+VSpace bundle**: the bundle reads the roots and the bindings alone. -/
+theorem vspaceInvariantBundle_of_roots_iff {st st' : SystemState}
+    (hV : ∀ (oid : SeLe4n.ObjId) (r : VSpaceRoot), st'.objects[oid]? = some (KernelObject.vspaceRoot r) ↔
+      st.objects[oid]? = some (KernelObject.vspaceRoot r))
+    (hL : st'.asidLookup = st.asidLookup)
+    (h : Architecture.vspaceInvariantBundle st) : Architecture.vspaceInvariantBundle st' := by
+  obtain ⟨-, h2, h3, h4, h5, -, h7, h8⟩ := h
+  refine ⟨Architecture.vspaceAsidRootsUnique_holds _,
+    fun o r a => h2 o r ((hV _ _).mp a), ⟨fun asid oid hT => ?_,
+      by rw [hL]; exact h3.2.1, fun oid r a => h3.2.2 oid r ((hV _ _).mp a)⟩,
+    fun o r v p q a => h4 o r v p q ((hV _ _).mp a),
+    fun o r v p q a => h5 o r v p q ((hV _ _).mp a),
+    Architecture.vspaceCrossAsidIsolation_holds _,
+    fun o r v p q a => h7 o r v p q ((hV _ _).mp a),
+    fun o r a => h8 o r ((hV _ _).mp a)⟩
+  obtain ⟨r, hr, ha⟩ := h3.1 asid oid (by rw [hL] at hT; exact hT)
+  exact ⟨r, (hV _ _).mpr hr, ha⟩
+
+/-- The parent-entry write binds every ASID as before: it writes no pool and
+keeps the pool table. -/
+theorem writeSlotEntry_asidLookup {rootId : SeLe4n.ObjId} {level index : Nat} {d e : UInt64}
+    {st st' : SystemState} (hInv : st.objects.invExt)
+    (h : Architecture.writeSlotEntry rootId level index d e st = .ok ((), st')) :
+    st'.asidLookup = st.asidLookup := by
+  have hK := Architecture.writeSlotEntry_kindPreservingWrite hInv h
+  exact SystemState.asidLookup_congr (SystemState.asidPoolView_congr hK.ghosts.asidPools
+    (hK.ghosts.asidPoolObjects hInv).2)
+
+/-- **The parent-entry write keeps the teardown's well-formedness**: a root
+stored with its top level alone changed, or a table over a table. -/
+theorem writeSlotEntry_preserves_teardownWellFormed {rootId : SeLe4n.ObjId} {level index : Nat}
+    {d e : UInt64} {st st' : SystemState} (hW : teardownWellFormed st)
+    (h : Architecture.writeSlotEntry rootId level index d e st = .ok ((), st')) :
+    teardownWellFormed st' := by
+  refine ⟨Architecture.writeSlotEntry_preserves_objects_invExt hW.1 h, ?_⟩
+  rcases Architecture.writeSlotEntry_cases h with hE | ⟨r, -, hR, hS⟩ | ⟨t, -, -, hT, hS⟩
+  · rw [hE]; exact hW.2
+  · have hK := hW.2.2.2.2.2.2.2.2 _ r hR
+    refine Architecture.storeObject_shrunkRoot_preserves_vspaceInvariantBundle st st' rootId r _
+      hW.2 hW.1 hR (withTopEntry_asid r index d e) (fun _ _ hm => ?_) ?_
+      (fun _ => ⟨fun _ _ he => ?_, fun _ hs => ?_⟩) hS
+    · rwa [withTopEntry_mappings] at hm
+    · rw [withTopEntry_mappings, withTopEntry_mappingEpochs]; exact hK
+    · rwa [withTopEntry_mappingEpochs] at he
+    · rwa [withTopEntry_tables] at hs
+  · refine vspaceInvariantBundle_of_roots_iff (fun oid r => ?_) (writeSlotEntry_asidLookup hW.1 h) hW.2
+    by_cases hk : oid = Architecture.parentSlotTable st rootId level index
+    · rw [hk, storeObject_objects_eq _ _ _ _ hW.1 hS, hT]
+      exact ⟨fun h => (by cases h), fun h => (by cases h)⟩
+    · rw [storeObject_objects_ne _ _ _ _ _ hk hW.1 hS]
+
+/-- **The parent-entry write only shrinks roots**: a root it stores keeps its
+ASID, translations, epochs and slots. -/
+theorem writeSlotEntry_vspaceRootsShrink {rootId : SeLe4n.ObjId} {level index : Nat}
+    {d e : UInt64} {st st' : SystemState} (hInv : st.objects.invExt)
+    (h : Architecture.writeSlotEntry rootId level index d e st = .ok ((), st')) :
+    vspaceRootsShrink st st' := by
+  intro oid r' hr
+  obtain ⟨r, hR, hEq⟩ := Architecture.writeSlotEntry_root_back hInv h hr
+  refine ⟨r, hR, by rw [← hEq], fun _ _ hm => by rw [← hEq]; exact hm,
+    fun _ _ he => by rw [← hEq]; exact he, fun _ hs => by rw [← hEq]; exact hs, ?_⟩
+  rw [writeSlotEntry_asidLookup hInv h, ← hEq]; exact id
+
+/-- A table rewritten twice with its entries alone changed is rewritten once
+so. -/
+theorem pageTable_entriesOnly_trans {t1 t2 t3 : PageTableObject}
+    (hFirst : { t2 with entries := t1.entries } = t1) (hSecond : { t3 with entries := t2.entries } = t2) :
+    { t3 with entries := t1.entries } = t1 := by
+  cases t1; cases t2; cases t3
+  simp only [PageTableObject.mk.injEq] at hFirst hSecond ⊢
+  obtain ⟨a1, a2, a3, a4, a5, a6, -⟩ := hFirst
+  obtain ⟨b1, b2, b3, b4, b5, b6, -⟩ := hSecond
+  exact ⟨b1.trans a1, b2.trans a2, b3.trans a3, b4.trans a4, b5.trans a5, b6.trans a6, trivial⟩
+
+/-- **A write that touches address translation objects only**: at every key
+the object is unchanged, a VSpace root on both sides, or a page table on both
+sides with its entries alone changed.  What the table detach does — its root
+stores and its parent-entry writes — and, weaker than `vspaceRootOnlyWrite`,
+what every page teardown does too. -/
+def vspaceObjectOnlyWrite (st st' : SystemState) : Prop :=
+  ∀ oid : SeLe4n.ObjId, st'.objects[oid]? = st.objects[oid]? ∨
+    ((∃ r, st.objects[oid]? = some (.vspaceRoot r)) ∧
+     (∃ r', st'.objects[oid]? = some (.vspaceRoot r'))) ∨
+    (∃ t t', st.objects[oid]? = some (.pageTable t) ∧ st'.objects[oid]? = some (.pageTable t') ∧
+      { t' with entries := t.entries } = t)
+
+namespace vspaceObjectOnlyWrite
+
+theorem refl (st : SystemState) : vspaceObjectOnlyWrite st st := fun _ => Or.inl rfl
+
+theorem trans {s1 s2 s3 : SystemState} (hFirst : vspaceObjectOnlyWrite s1 s2)
+    (hSecond : vspaceObjectOnlyWrite s2 s3) : vspaceObjectOnlyWrite s1 s3 := by
+  intro oid
+  rcases hFirst oid with eFirst | ⟨r1, ⟨r2, h2⟩⟩ | ⟨t1, t2, h1, h2, qFirst⟩ <;>
+    rcases hSecond oid with eSecond | ⟨⟨r2', h2'⟩, r3⟩ | ⟨u2, u3, g2, g3, qSecond⟩
+  · exact Or.inl (eSecond.trans eFirst)
+  · exact Or.inr (Or.inl ⟨⟨r2', by rw [← eFirst]; exact h2'⟩, r3⟩)
+  · exact Or.inr (Or.inr ⟨u2, u3, by rw [← eFirst]; exact g2, g3, qSecond⟩)
+  · exact Or.inr (Or.inl ⟨r1, ⟨r2, by rw [eSecond]; exact h2⟩⟩)
+  · exact Or.inr (Or.inl ⟨r1, r3⟩)
+  · rw [h2] at g2; cases g2
+  · exact Or.inr (Or.inr ⟨t1, t2, h1, by rw [eSecond]; exact h2, qFirst⟩)
+  · rw [h2] at h2'; cases h2'
+  · rw [h2] at g2; cases g2
+    exact Or.inr (Or.inr ⟨t1, u3, h1, g3, pageTable_entriesOnly_trans qFirst qSecond⟩)
+
+/-- Every VSpace-root-only write touches address translation objects only. -/
+theorem of_vspaceRootOnlyWrite {st st' : SystemState} (h : vspaceRootOnlyWrite st st') :
+    vspaceObjectOnlyWrite st st' := fun oid => by
+  rcases h oid with e | hr
+  · exact Or.inl e
+  · exact Or.inr (Or.inl hr)
+
+/-- An address-translation-only write keeps every slot's binding words: a
+root or a table holds none. -/
+theorem objBindingWords {st st' : SystemState} (h : vspaceObjectOnlyWrite st st')
+    (oid : SeLe4n.ObjId) :
+    objBindingWords st'.objects[oid]? = objBindingWords st.objects[oid]? := by
+  rcases h oid with e | ⟨⟨_, h1⟩, ⟨_, h2⟩⟩ | ⟨_, _, h1, h2, -⟩
+  · rw [e]
+  · rw [h1, h2]; rfl
+  · rw [h1, h2]; rfl
+
+/-- A key that holds neither a root nor a table beforehand is unchanged. -/
+theorem eq_of_not_vspaceObject {st st' : SystemState} (h : vspaceObjectOnlyWrite st st')
+    {oid : SeLe4n.ObjId} (hNot : ∀ r, st.objects[oid]? ≠ some (.vspaceRoot r))
+    (hNotT : ∀ t, st.objects[oid]? ≠ some (.pageTable t)) :
+    st'.objects[oid]? = st.objects[oid]? := by
+  rcases h oid with e | ⟨⟨r, hr⟩, _⟩ | ⟨t, _, ht, _, _⟩
+  · exact e
+  · exact absurd hr (hNot r)
+  · exact absurd ht (hNotT t)
+
+/-- ...and one that holds neither afterwards is unchanged too. -/
+theorem eq_of_not_vspaceObject' {st st' : SystemState} (h : vspaceObjectOnlyWrite st st')
+    {oid : SeLe4n.ObjId} (hNot : ∀ r, st'.objects[oid]? ≠ some (.vspaceRoot r))
+    (hNotT : ∀ t, st'.objects[oid]? ≠ some (.pageTable t)) :
+    st'.objects[oid]? = st.objects[oid]? := by
+  rcases h oid with e | ⟨_, ⟨r, hr⟩⟩ | ⟨_, t, _, ht, _⟩
+  · exact e
+  · exact absurd hr (hNot r)
+  · exact absurd ht (hNotT t)
+
+/-- An address-translation-only write keeps every pool object. -/
+theorem asidPoolAt? {st st' : SystemState} (h : vspaceObjectOnlyWrite st st')
+    (oid : SeLe4n.ObjId) : st'.asidPoolAt? oid = st.asidPoolAt? oid := by
+  unfold SystemState.asidPoolAt?
+  rcases h oid with e | ⟨⟨r, hr⟩, ⟨r', hr'⟩⟩ | ⟨_, _, h1, h2, -⟩
+  · rw [e]
+  · rw [hr, hr']
+  · rw [h1, h2]
+
+/-- ...so, keeping the table, it keeps the pool view. -/
+theorem asidPoolView {st st' : SystemState} (h : vspaceObjectOnlyWrite st st')
+    (hT : st'.asidPools = st.asidPools) : st'.asidPoolView = st.asidPoolView :=
+  SystemState.asidPoolView_congr hT h.asidPoolAt?
+
+end vspaceObjectOnlyWrite
+
+/-- **The parent-entry write touches address translation objects only**: a root
+with its top level alone changed, or a table with its entries alone changed. -/
+theorem writeSlotEntry_vspaceObjectOnlyWrite {rootId : SeLe4n.ObjId} {level index : Nat}
+    {d e : UInt64} {st st' : SystemState} (hInv : st.objects.invExt)
+    (h : Architecture.writeSlotEntry rootId level index d e st = .ok ((), st')) :
+    vspaceObjectOnlyWrite st st' := fun oid => by
+  rcases Architecture.writeSlotEntry_objects_shape hInv h oid with hE | ⟨r, h1, h2⟩ | ⟨t, h1, h2⟩
+  · exact Or.inl hE
+  · exact Or.inr (Or.inl ⟨⟨r, h1⟩, ⟨_, h2⟩⟩)
+  · exact Or.inr (Or.inr ⟨t, _, h1, h2, by cases t; rfl⟩)
+
+theorem writeSlotEntryState_ok (rootId : SeLe4n.ObjId) (level index : Nat) (d e : UInt64)
+    (st : SystemState) :
+    Architecture.writeSlotEntry rootId level index d e st =
+      .ok ((), Architecture.writeSlotEntryState rootId level index d e st) :=
+  Architecture.writeSlotEntry_eq_state rootId level index d e st
+
+/-- The parent-entry write keeps the ASID pool table. -/
+theorem writeSlotEntryState_asidPools (rootId : SeLe4n.ObjId) (level index : Nat) (d e : UInt64)
+    (st : SystemState) :
+    (Architecture.writeSlotEntryState rootId level index d e st).asidPools = st.asidPools := by
+  have hWith := Architecture.writeSlotEntry_ok_with (writeSlotEntryState_ok rootId level index d e st)
+  rw [hWith]
+
+/-- The parent-entry write keeps every ASID pool object. -/
+theorem writeSlotEntryState_poolsKeptFrom (rootId : SeLe4n.ObjId) (level index : Nat) (d e : UInt64)
+    (st : SystemState) :
+    SystemState.poolsKeptFrom (Architecture.writeSlotEntryState rootId level index d e st) st :=
+  fun hI => (Architecture.writeSlotEntry_kindPreservingWrite hI
+    (writeSlotEntryState_ok rootId level index d e st)).ghosts.asidPoolObjects hI
+
+-- ============================================================================
 -- §2a  The detach and the unmap pass take the orphaned tables out
 -- ============================================================================
 
@@ -409,7 +628,8 @@ theorem detachPageTablesState_asidPools :
     unfold detachPageTablesState
     split
     · exact detachPageTablesState_asidPools rest st
-    · exact (detachPageTablesState_asidPools rest _).trans rfl
+    · exact (detachPageTablesState_asidPools rest _).trans
+        ((writeSlotEntryState_asidPools _ _ _ _ _ _).trans rfl)
 
 /-- WS-SX SX53.2 part 8: **the table detach keeps every ASID pool object**: it
 stores each root it detaches from, as a root. -/
@@ -423,7 +643,8 @@ theorem detachPageTablesState_poolsKeptFrom :
     · exact detachPageTablesState_poolsKeptFrom rest st
     · next root hR =>
       have hO := (SystemState.getVSpaceRoot?_eq_some_iff st o.2.root root).mp hR
-      exact (detachPageTablesState_poolsKeptFrom rest _).trans
+      exact ((detachPageTablesState_poolsKeptFrom rest _).trans
+        (writeSlotEntryState_poolsKeptFrom _ _ _ _ _ _)).trans
         ((SystemState.poolsKeptFrom.storeObject_of_kind (old := .vspaceRoot root)
           (obj := .vspaceRoot (detachedRoot st o.2.root root o.2 o.1))
           (storeObject_eq_storeObjectState _ _ _)
@@ -499,13 +720,21 @@ theorem detachPageTablesState_wellFormed :
             hEp (fun s hs => (hTab s hs).1))
       have hObjS : sS.objects[o.2.root]? = some (.vspaceRoot root') :=
         storeObject_objects_eq sR sS _ _ hWR.1 hStore
-      have hPoolsS : sS.asidLookup = st.asidLookup :=
+      have hPoolsS0 : sS.asidLookup = st.asidLookup :=
         SystemState.asidLookup_congr (SystemState.asidPoolView_congr
           (by rw [storeObject_asidPools hStore]; rfl)
           (((SystemState.poolsKeptFrom.storeObject_of_kind hStore hObjR rfl).trans
             (SystemState.poolsKeptFrom.of_objects_eq
               (Architecture.recordPhysicalWrites_objects _ _))) hW.1).2)
-      obtain ⟨hW2, hS2, hD2⟩ := detachPageTablesState_wellFormed rest sS hWStored
+      -- the parent entry cleared: a same-kind store of a root or a table
+      let sE := Architecture.writeSlotEntryState o.2.root o.2.level o.2.index 0 0 sS
+      have hEntry := writeSlotEntryState_ok o.2.root o.2.level o.2.index 0 0 sS
+      have hWE : teardownWellFormed sE := writeSlotEntry_preserves_teardownWellFormed hWStored hEntry
+      have hSE : vspaceRootsShrink sS sE := writeSlotEntry_vspaceRootsShrink hWStored.1 hEntry
+      have hPoolsS : sE.asidLookup = st.asidLookup :=
+        (writeSlotEntry_asidLookup hWStored.1 hEntry).trans hPoolsS0
+      obtain ⟨hW2, hS2', hD2⟩ := detachPageTablesState_wellFormed rest sE hWE
+      have hS2 := hSE.trans hS2'
       refine ⟨hW2, hS1.trans hS2, fun o' ho' R hR => ?_⟩
       rcases List.mem_cons.mp ho' with rfl | ho'
       · obtain ⟨R1, h1, hA1, hM1, -, hT1, -⟩ := hS2 _ R hR
@@ -675,17 +904,18 @@ theorem pageTablesDetached_of_teardown (ec : Concurrency.CoreId) (st : SystemSta
         intro s hs
         simp [(hKeep s (hT1 s hs)).2]
 
-/-- The table detach is a VSpace-root-only write that keeps the scheduler, the
-machine and the object table's invariant. -/
+/-- The table detach touches address translation objects only — its root
+stores and its parent-entry writes — and keeps the scheduler, the machine and
+the object table's invariant. -/
 theorem detachPageTables_ok_frame :
     ∀ (os : List (SeLe4n.ObjId × PageTableInstall)) (st st' : SystemState),
       st.objects.invExt → detachPageTables os st = .ok ((), st') →
-      st'.objects.invExt ∧ vspaceRootOnlyWrite st st' ∧ st'.scheduler = st.scheduler ∧
+      st'.objects.invExt ∧ vspaceObjectOnlyWrite st st' ∧ st'.scheduler = st.scheduler ∧
         st'.machine = st.machine
   | [], st, st', hInv, h => by
       simp only [detachPageTables, Except.ok.injEq, Prod.mk.injEq, true_and] at h
       subst h
-      exact ⟨hInv, vspaceRootOnlyWrite.refl _, rfl, rfl⟩
+      exact ⟨hInv, vspaceObjectOnlyWrite.refl _, rfl, rfl⟩
   | o :: rest, st, st', hInv, h => by
       simp only [detachPageTables] at h
       cases hR : st.getVSpaceRoot? o.2.root with
@@ -699,15 +929,23 @@ theorem detachPageTables_ok_frame :
         | ok pr =>
           obtain ⟨⟨⟩, st1⟩ := pr
           rw [hS] at h
+          simp only at h
+          rw [writeSlotEntryState_ok] at h
+          simp only at h
           have hObj := (SystemState.getVSpaceRoot?_eq_some_iff st o.2.root root).mp hR
           have hInv1 := storeObject_preserves_objects_invExt (Architecture.recordPhysicalWrites st (Architecture.detachWrites st root o.2 o.1)) _ _ _ hInv hS
-          obtain ⟨hI2, hW2, hS2, hM2⟩ := detachPageTables_ok_frame rest st1 st' hInv1 h
-          refine ⟨hI2, vspaceRootOnlyWrite.trans (fun oid => ?_) hW2,
-            hS2.trans (storeObject_scheduler_eq (Architecture.recordPhysicalWrites st (Architecture.detachWrites st root o.2 o.1)) _ _ _ hS),
-            hM2.trans (storeObject_machine_eq (Architecture.recordPhysicalWrites st (Architecture.detachWrites st root o.2 o.1)) _ _ _ hS)⟩
+          have hE := writeSlotEntryState_ok o.2.root o.2.level o.2.index 0 0 st1
+          have hInvE := Architecture.writeSlotEntry_preserves_objects_invExt hInv1 hE
+          obtain ⟨hI2, hW2, hS2, hM2⟩ := detachPageTables_ok_frame rest _ st' hInvE h
+          refine ⟨hI2, (vspaceObjectOnlyWrite.trans (fun oid => ?_)
+              (writeSlotEntry_vspaceObjectOnlyWrite hInv1 hE)).trans hW2,
+            hS2.trans ((Architecture.writeSlotEntry_scheduler hE).trans
+              (storeObject_scheduler_eq (Architecture.recordPhysicalWrites st (Architecture.detachWrites st root o.2 o.1)) _ _ _ hS)),
+            hM2.trans ((Architecture.writeSlotEntry_machine hE).trans
+              (storeObject_machine_eq (Architecture.recordPhysicalWrites st (Architecture.detachWrites st root o.2 o.1)) _ _ _ hS))⟩
           by_cases hK : oid = o.2.root
           · subst hK
-            exact Or.inr ⟨⟨root, hObj⟩, ⟨_, storeObject_objects_eq (Architecture.recordPhysicalWrites st (Architecture.detachWrites st root o.2 o.1)) _ _ _ hInv hS⟩⟩
+            exact Or.inr (Or.inl ⟨⟨root, hObj⟩, ⟨_, storeObject_objects_eq (Architecture.recordPhysicalWrites st (Architecture.detachWrites st root o.2 o.1)) _ _ _ hInv hS⟩⟩)
           · exact Or.inl (storeObject_objects_ne (Architecture.recordPhysicalWrites st (Architecture.detachWrites st root o.2 o.1)) _ _ _ _ hK hInv hS)
 
 /-- The table detach writes no scheduler and no machine state — needing none of
@@ -732,9 +970,15 @@ theorem detachPageTables_ok_scheduler_machine :
         | ok pr =>
           obtain ⟨⟨⟩, st1⟩ := pr
           rw [hS] at h
-          obtain ⟨hS2, hM2⟩ := detachPageTables_ok_scheduler_machine rest st1 st' h
-          exact ⟨hS2.trans (storeObject_scheduler_eq (Architecture.recordPhysicalWrites st (Architecture.detachWrites st root o.2 o.1)) _ _ _ hS),
-            hM2.trans (storeObject_machine_eq (Architecture.recordPhysicalWrites st (Architecture.detachWrites st root o.2 o.1)) _ _ _ hS)⟩
+          simp only at h
+          rw [writeSlotEntryState_ok] at h
+          simp only at h
+          have hE := writeSlotEntryState_ok o.2.root o.2.level o.2.index 0 0 st1
+          obtain ⟨hS2, hM2⟩ := detachPageTables_ok_scheduler_machine rest _ st' h
+          exact ⟨hS2.trans ((Architecture.writeSlotEntry_scheduler hE).trans
+              (storeObject_scheduler_eq (Architecture.recordPhysicalWrites st (Architecture.detachWrites st root o.2 o.1)) _ _ _ hS)),
+            hM2.trans ((Architecture.writeSlotEntry_machine hE).trans
+              (storeObject_machine_eq (Architecture.recordPhysicalWrites st (Architecture.detachWrites st root o.2 o.1)) _ _ _ hS))⟩
 
 /-- **Finalise what a destroying step destroyed**: take out the page tables it
 orphaned, then remove the pages its frame capabilities recorded and the pages
@@ -782,16 +1026,16 @@ theorem finaliseDestroyedCapabilities_ok (ec : Concurrency.CoreId) (named : List
   simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at h
   rw [← h]; rfl
 
-/-- **The finalisation is a VSpace-root-only write** that keeps the scheduler and
-the object table's invariant. -/
+/-- **The finalisation touches address translation objects only** and keeps the
+scheduler and the object table's invariant. -/
 theorem finaliseDestroyedCapabilities_ok_frame (ec : Concurrency.CoreId) (named : List SeLe4n.ObjId)
     (pages : List MappedPage) (st st' : SystemState) (hObjInv : st.objects.invExt)
     (h : finaliseDestroyedCapabilities ec named pages st = .ok ((), st')) :
-    st'.objects.invExt ∧ vspaceRootOnlyWrite st st' ∧ st'.scheduler = st.scheduler := by
+    st'.objects.invExt ∧ vspaceObjectOnlyWrite st st' ∧ st'.scheduler = st.scheduler := by
   obtain ⟨st1, hD, hF⟩ := finaliseDestroyedCapabilities_ok ec named pages st st' h
   obtain ⟨hI1, hW1, hS1, -⟩ := detachPageTables_ok_frame _ st st1 hObjInv hD
   obtain ⟨hI2, hW2, hS2⟩ := unmapLivePages_ok_frame ec _ st1 st' hI1 hF
-  exact ⟨hI2, hW1.trans hW2, hS2.trans hS1⟩
+  exact ⟨hI2, hW1.trans (.of_vspaceRootOnlyWrite hW2), hS2.trans hS1⟩
 
 /-- **The page teardown writes no ASID pool slot.** -/
 theorem finaliseDestroyedCapabilities_asidPools (ec : Concurrency.CoreId) (named : List SeLe4n.ObjId)
@@ -1768,9 +2012,10 @@ def handRootSpareCellsImpl (st : SystemState) (rootId : SeLe4n.ObjId) (fuel : Na
 /-- **The detach of `table`, installed at `(level, index)` of the root at
 `rootId`, written in place**: the parent entry's store, the table's own
 page's zeroing and the ASID invalidate recorded one by one, read off the root before
-the detach, then the root's slot list filtered in its slot.  Out of line, so
+the detach, then the root's slot list filtered in its slot, then the parent's
+entry cleared in its array (`Architecture.writeSlotEntryState`).  Out of line, so
 the state arrives exclusive.  Equal to the specification's store of the
-detached root over its writes (`detachTableAt_eq`). -/
+detached root over its writes, then the entry write (`detachTableAt_eq`). -/
 @[noinline] def detachTableAt (rootId : SeLe4n.ObjId) (dl di : Nat) (table : SeLe4n.ObjId)
     (st : SystemState) : SystemState :=
   match st.getVSpaceRoot? rootId with
@@ -1783,15 +2028,17 @@ detached root over its writes (`detachTableAt_eq`). -/
     let st3 := if live then
         st2.recordPhysicalWrite (.invalidateAsid root.asid)
       else st2
-    handRootSpareCells (st3.storeVSpaceRootWith rootId (rootWithoutTablesBeneathCell dl di table))
-      rootId fuel
+    Architecture.writeSlotEntryState rootId dl di 0 0
+      (handRootSpareCells (st3.storeVSpaceRootWith rootId (rootWithoutTablesBeneathCell dl di table))
+        rootId fuel)
   | none => st
 
 theorem detachTableAt_eq (inst : PageTableInstall) (table : SeLe4n.ObjId) (st : SystemState)
     (root : VSpaceRoot) (hR : st.getVSpaceRoot? inst.root = some root) :
     detachTableAt inst.root inst.level inst.index table st =
-      storeObjectState inst.root (.vspaceRoot (root.withoutTablesBeneath inst table))
-        (Architecture.recordPhysicalWrites st (Architecture.detachWrites st root inst table)) := by
+      Architecture.writeSlotEntryState inst.root inst.level inst.index 0 0
+        (storeObjectState inst.root (.vspaceRoot (root.withoutTablesBeneath inst table))
+          (Architecture.recordPhysicalWrites st (Architecture.detachWrites st root inst table))) := by
   have hO : st.objects[inst.root]? = some (.vspaceRoot root) :=
     (SystemState.getVSpaceRoot?_eq_some_iff st inst.root root).1 hR
   have hO2 : (Architecture.recordPhysicalWrites st (Architecture.detachWrites st root inst table)).objects[inst.root]? =
