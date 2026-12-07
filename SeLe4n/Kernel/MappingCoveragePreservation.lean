@@ -111,6 +111,16 @@ theorem rootsKeepSlotsExcept_store {os : List (SeLe4n.ObjId × PageTableInstall)
   · rw [storeObject_objects_ne _ _ _ _ _ hEq hInv hS, h0] at hr
     exact ⟨R', hr, rfl, fun s hs hn => absurd hs hn⟩
 
+/-- **The parent-entry write keeps every root's slots and table page**: it
+writes a root's top level alone. -/
+theorem writeSlotEntryState_keepsSlots (rootId : SeLe4n.ObjId) (level index : Nat) (d e : UInt64)
+    (st : SystemState) (hInv : st.objects.invExt) :
+    rootsKeepSlotsExcept [] st (Architecture.writeSlotEntryState rootId level index d e st) := by
+  intro id R' hR'
+  obtain ⟨R, hR, hEq⟩ := Architecture.writeSlotEntry_root_back hInv
+    (writeSlotEntryState_ok rootId level index d e st) hR'
+  refine ⟨R, hR, by rw [← hEq], fun s hs hn => absurd (by rw [← hEq] at hs; exact hs) hn⟩
+
 /-- **The detach keeps every slot but its orphans' and those beneath them.** -/
 theorem detachPageTablesState_keepsSlots :
     ∀ (os : List (SeLe4n.ObjId × PageTableInstall)) (st : SystemState), st.objects.invExt →
@@ -151,7 +161,11 @@ theorem detachPageTablesState_keepsSlots :
       have hInv1 := storeObject_preserves_objects_invExt _ _ _ _ hInv0
         (storeObject_eq_storeObjectState o.2.root
           (.vspaceRoot (detachedRoot st o.2.root root o.2 o.1)) _)
-      exact (hStep.trans (detachPageTablesState_keepsSlots rest _ hInv1))
+      have hInvE := Architecture.writeSlotEntry_preserves_objects_invExt hInv1
+        (writeSlotEntryState_ok o.2.root o.2.level o.2.index 0 0 _)
+      have := (hStep.trans (writeSlotEntryState_keepsSlots o.2.root o.2.level o.2.index 0 0 _ hInv1)).trans
+        (detachPageTablesState_keepsSlots rest _ hInvE)
+      simpa only [List.append_nil] using this
 
 /-- One page's unmap keeps every slot and every table page, and the object
 table's invariant. -/
@@ -249,9 +263,9 @@ theorem finaliseDestroyedCapabilities_preserves_mappingsCovered (ec : Concurrenc
     simp at hNB
 
 /-- **The finalisation keeps every slot's table recorded there**: it writes
-only roots, each keeping a subset of its slots (seL4's `unmapPageTable` clears
-the parent entry; the deeper tables' records go stale and no slot names them),
-and a slot it keeps names a table it does not write. -/
+roots, each keeping a subset of its slots, and the parent entries it clears
+(seL4's `unmapPageTable` clears the parent entry; the deeper tables' records go
+stale and no slot names them), and a table it writes keeps its record. -/
 theorem finaliseDestroyedCapabilities_preserves_tableRefsRecorded (ec : Concurrency.CoreId)
     (named : List SeLe4n.ObjId) (pages : List MappedPage) {st st' : SystemState}
     (hW : teardownWellFormed st) (hInv : tableRefsRecorded st)
@@ -268,8 +282,10 @@ theorem finaliseDestroyedCapabilities_preserves_tableRefsRecorded (ec : Concurre
   intro r R' s hR' hs
   obtain ⟨R, hR, -, -, -, hT, -⟩ := (hS1.trans hSF) r R' hR'
   obtain ⟨pt, hpt, hi⟩ := hInv r R s hR (hT s hs)
-  refine ⟨pt, ?_, hi⟩
-  rw [hOnly.eq_of_not_root (fun x hx => by rw [hpt] at hx; cases hx)]
-  exact hpt
+  rcases hOnly s.table with e | ⟨⟨x, hx⟩, -⟩ | ⟨t, t', ht, ht', hq⟩
+  · exact ⟨pt, by rw [e]; exact hpt, hi⟩
+  · rw [hpt] at hx; cases hx
+  · rw [hpt] at ht; cases ht
+    exact ⟨t', ht', by rw [← hi, ← hq]; rfl⟩
 
 end SeLe4n.Kernel

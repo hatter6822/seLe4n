@@ -403,13 +403,14 @@ theorem cspaceDeleteSlot_getObjectType? {addr : CSpaceAddr} {st st' : SystemStat
   · rw [ha, hb]; rfl
   · rw [ha, hb]; rfl
 
-/-- A write of VSpace roots alone keeps every object's kind. -/
-theorem vspaceRootOnlyWrite.getObjectType? {st st' : SystemState}
-    (h : vspaceRootOnlyWrite st st') (oid : SeLe4n.ObjId) :
+/-- A write of VSpace roots and page tables alone keeps every object's kind. -/
+theorem vspaceObjectOnlyWrite.getObjectType? {st st' : SystemState}
+    (h : vspaceObjectOnlyWrite st st') (oid : SeLe4n.ObjId) :
     st'.getObjectType? oid = st.getObjectType? oid := by
   unfold SystemState.getObjectType?
-  rcases h oid with e | ⟨⟨_, ha⟩, ⟨_, hb⟩⟩
+  rcases h oid with e | ⟨⟨_, ha⟩, ⟨_, hb⟩⟩ | ⟨_, _, ha, hb, -⟩
   · rw [e]
+  · rw [ha, hb]; rfl
   · rw [ha, hb]; rfl
 
 /-- **The retire of a final capability's object whose destroy writes no core

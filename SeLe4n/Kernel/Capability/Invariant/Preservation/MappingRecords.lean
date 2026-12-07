@@ -82,12 +82,14 @@ theorem cspaceDeleteSlot_threadSlotsDrawnFrom {addr : CSpaceAddr} {st st' : Syst
     SystemState.threadSlotsDrawnFrom.of_agreeOffLinks ((spliceDeletedCdtNode_reach stC addr).agree hIC)
   exact (cspaceDeleteSlotCore_threadSlotsDrawnFrom hInv hC).trans hSplice
 
-/-- **A teardown of roots alone draws every thread slot from the pre-state.** -/
-theorem vspaceRootOnlyWrite.threadSlotsDrawnFrom {st st' : SystemState}
-    (h : vspaceRootOnlyWrite st st') : SystemState.threadSlotsDrawnFrom st st' :=
+/-- **A teardown of address translation objects alone draws every thread slot
+from the pre-state.** -/
+theorem vspaceObjectOnlyWrite.threadSlotsDrawnFrom {st st' : SystemState}
+    (h : vspaceObjectOnlyWrite st st') : SystemState.threadSlotsDrawnFrom st st' :=
   fun tid t' s cap hT hC => by
-    rcases h tid with e | ⟨-, ⟨r', hr'⟩⟩
+    rcases h tid with e | ⟨-, ⟨r', hr'⟩⟩ | ⟨_, _, -, hr', -⟩
     · exact .inr ⟨t', e ▸ hT, hC⟩
+    · rw [hT] at hr'; cases hr'
     · rw [hT] at hr'; cases hr'
 
 /-- **The finalisation draws every thread slot from the pre-state**: it keeps
@@ -167,12 +169,13 @@ theorem cspaceDeleteSlot_keeps_frame {addr : CSpaceAddr} {st st' : SystemState}
   · rw [hE]; exact hfC
   all_goals first | (rw [h1] at hfC; cases hfC) | (rw [h2] at hfC; cases hfC)
 
-/-- **The teardown keeps every frame**: it writes roots only. -/
-theorem vspaceRootOnlyWrite.keeps_frame {st st' : SystemState} (h : vspaceRootOnlyWrite st st')
+/-- **The teardown keeps every frame**: it writes roots and tables only. -/
+theorem vspaceObjectOnlyWrite.keeps_frame {st st' : SystemState} (h : vspaceObjectOnlyWrite st st')
     {fid : SeLe4n.ObjId} {f : FrameObject} (hf : st.objects[fid]? = some (.frame f)) :
     st'.objects[fid]? = some (.frame f) := by
-  rcases h fid with e | ⟨⟨r, hr⟩, -⟩
+  rcases h fid with e | ⟨⟨r, hr⟩, -⟩ | ⟨_, _, hr, -, -⟩
   · rw [e]; exact hf
+  · rw [hf] at hr; cases hr
   · rw [hf] at hr; cases hr
 
 /-- **The retire keeps every frame but its target.** -/
@@ -291,13 +294,15 @@ theorem cspaceInsertSlot_preserves_liveMappingsRecorded {addr : CSpaceAddr} {cap
     rw [hNone] at hc; cases hc
   · rw [cspaceInsertSlot_slotCapAt_ne hInv h r hr]; exact hc
 
-/-- **A teardown of roots alone keeps every slot's capability**: a root holds no
-slot, so a key it rewrites read no slot before or after. -/
-theorem vspaceRootOnlyWrite.slotCapAt {st st' : SystemState} (h : vspaceRootOnlyWrite st st')
+/-- **A teardown of address translation objects alone keeps every slot's
+capability**: a root or a table holds no slot, so a key it rewrites read no slot
+before or after. -/
+theorem vspaceObjectOnlyWrite.slotCapAt {st st' : SystemState} (h : vspaceObjectOnlyWrite st st')
     (r : SlotRef) : st'.slotCapAt r = st.slotCapAt r := by
   rw [SystemState.slotCapAt_eq_bind, SystemState.slotCapAt_eq_bind]
-  rcases h r.cnode with e | ⟨⟨r1, h1⟩, ⟨r2, h2⟩⟩
+  rcases h r.cnode with e | ⟨⟨r1, h1⟩, ⟨r2, h2⟩⟩ | ⟨_, _, h1, h2, -⟩
   · rw [e]
+  · rw [h1, h2]; rfl
   · rw [h1, h2]; rfl
 
 /-- **Dropping a record that witnessed nothing keeps the mappings recorded**:
@@ -340,7 +345,8 @@ theorem vspaceUnmapFrameCap_preserves_liveMappingsRecorded (ec : Concurrency.Cor
     (hL : st.liveMappingsRecorded) (h : vspaceUnmapFrameCap ec addr st = .ok ((), st')) :
     st'.liveMappingsRecorded := by
   obtain ⟨st1, hU, hC⟩ := vspaceUnmapFrameCap_cases h
-  obtain ⟨-, hV, -⟩ := unmapLivePages_ok_frame ec _ st st1 hW.1 hU
+  obtain ⟨-, hVR, -⟩ := unmapLivePages_ok_frame ec _ st st1 hW.1 hU
+  have hV := vspaceObjectOnlyWrite.of_vspaceRootOnlyWrite hVR
   have hEq : st1 = unmapLivePagesState ec (slotMappedPages st addr) st := by
     rw [unmapLivePages_eq_ok_state] at hU; cases hU; rfl
   obtain ⟨hW1, hSh, hClr⟩ := unmapLivePagesState_clears ec (slotMappedPages st addr) st hW
@@ -362,7 +368,7 @@ theorem vspaceUnmapFrameCap_preserves_liveMappingsRecorded (ec : Concurrency.Cor
   intro cap fid f rid root v perms e hc ht hf hr hB hm he hmap
   have hc0 : st.slotCapAt addr = some cap := (hV.slotCapAt addr).symm.trans hc
   have hf0 : st.objects[fid]? = some (.frame f) := by
-    rw [← hV.eq_of_not_root' (fun r h => by rw [hf] at h; cases h)]; exact hf
+    rw [← hVR.eq_of_not_root' (fun r h => by rw [hf] at h; cases h)]; exact hf
   have hG : st.getFrame? fid = some f := (SystemState.getFrame?_eq_some_iff st fid f).2 hf0
   have hP : capabilityMappedPage st cap = some ⟨root.asid, v, f.base, some e⟩ := by
     simp [capabilityMappedPage, hmap, ht, hG]

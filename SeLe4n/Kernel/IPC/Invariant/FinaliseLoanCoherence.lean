@@ -892,8 +892,8 @@ theorem cspaceDeleteSlot_keepsLentContextHeads (st st' : SystemState) (addr : CS
   exact (hW.of_loanWrite hC).of_loanWrite (loanWrite.of_agreeOffDerivationLinks
     (spliceDeletedCdtNode_agree (cspaceDeleteSlotCore_invExt _ _ _ hInv hCore) addr).1)
 
-/-- **The page teardown keeps the fact**: it rewrites address-space roots
-alone. -/
+/-- **The page teardown keeps the fact**: it rewrites address-space roots and
+page tables' entries alone. -/
 theorem finaliseDestroyedCapabilities_keepsLentContextHeads (ec : Concurrency.CoreId)
     (named : List SeLe4n.ObjId) (pages : List MappedPage) (st st' : SystemState)
     (hInv : st.objects.invExt) (hW : lentContextHeadsLenderFrame st)
@@ -901,8 +901,10 @@ theorem finaliseDestroyedCapabilities_keepsLentContextHeads (ec : Concurrency.Co
     lentContextHeadsLenderFrame st' := by
   have hR := (finaliseDestroyedCapabilities_ok_frame ec named pages st st' hInv h).2.1
   refine hW.of_loanWrite fun oid => ?_
-  rcases hR oid with e | ⟨⟨r, hr⟩, ⟨r', hr'⟩⟩
+  rcases hR oid with e | ⟨⟨r, hr⟩, ⟨r', hr'⟩⟩ | ⟨t, t', hr, hr', -⟩
   · exact Or.inl e
   · exact Or.inr ⟨.vspaceRoot r, .vspaceRoot r', hr, hr',
+      objectLoanKept_of_inert (fun _ e => by cases e) (fun _ e => by cases e)⟩
+  · exact Or.inr ⟨.pageTable t, .pageTable t', hr, hr',
       objectLoanKept_of_inert (fun _ e => by cases e) (fun _ e => by cases e)⟩
 

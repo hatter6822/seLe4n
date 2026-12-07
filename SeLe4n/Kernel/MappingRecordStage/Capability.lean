@@ -277,7 +277,8 @@ theorem vspaceUnmapPageWithShootdownAndIcacheBroadcast_preserves_bookkeepingAgre
   obtain ⟨-, hW, -⟩ := vspaceUnmapPageWithShootdownAndIcacheBroadcast_ok_frame ec asid vaddr st st'
     hI h
   obtain ⟨-, -, -, -, -, e⟩ := vspaceUnmap_ok_unmapPageState h
-  exact hB.of_vspaceRootOnlyWrite hW (e ▸ unmapPageState_ghostsKept ec asid vaddr st)
+  exact hB.of_vspaceObjectOnlyWrite (.of_vspaceRootOnlyWrite hW)
+    (e ▸ unmapPageState_ghostsKept ec asid vaddr st)
 
 theorem vspaceMapFromFrameCap_mappingStage {tid : SeLe4n.ThreadId} {ec : Concurrency.CoreId}
     {args : Architecture.SyscallArgDecode.VSpaceMapArgs} {st st' : SystemState}
@@ -309,7 +310,8 @@ theorem vspaceUnmapFrameCap_preserves_bookkeepingAgrees {ec : Concurrency.CoreId
   have hG : SystemState.ghostsKept st1 st := by
     rw [unmapLivePages_eq_ok_state] at hU; cases hU; exact unmapLivePagesState_ghostsKept ec _ _
   obtain ⟨cn, _, hCn, -, hS⟩ := cspaceClearFrameMapping_ok_decompose _ st1 st' hC
-  exact storeObject_preserves_bookkeepingAgrees_of_some (hB.of_vspaceRootOnlyWrite hV hG) hI1 hS
+  exact storeObject_preserves_bookkeepingAgrees_of_some
+    (hB.of_vspaceObjectOnlyWrite (.of_vspaceRootOnlyWrite hV) hG) hI1 hS
     ((SystemState.getCNode?_eq_some_iff st1 _ cn).mp hCn)
 
 /-- **The live `.vspaceUnmap` arm (`Page_Unmap`) keeps the mappings recorded.** -/

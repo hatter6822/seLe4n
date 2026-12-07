@@ -568,6 +568,25 @@ theorem eq_of_not_vspaceObject' {st st' : SystemState} (h : vspaceObjectOnlyWrit
   · exact absurd hr (hNot r)
   · exact absurd ht (hNotT t)
 
+/-- A table after an address-translation-only write was a table before, with
+its entries alone changed. -/
+theorem pageTable_back {st st' : SystemState} (h : vspaceObjectOnlyWrite st st')
+    {oid : SeLe4n.ObjId} {t' : PageTableObject} (ht : st'.objects[oid]? = some (.pageTable t')) :
+    ∃ t, st.objects[oid]? = some (.pageTable t) ∧ { t' with entries := t.entries } = t := by
+  rcases h oid with e | ⟨-, ⟨r, hr⟩⟩ | ⟨t, t2, h1, h2, hq⟩
+  · exact ⟨t', by rw [← e]; exact ht, by cases t'; rfl⟩
+  · rw [ht] at hr; cases hr
+  · rw [ht] at h2; cases h2; exact ⟨t, h1, hq⟩
+
+/-- ...and a table before is a table after, with its entries alone changed. -/
+theorem pageTable_fwd {st st' : SystemState} (h : vspaceObjectOnlyWrite st st')
+    {oid : SeLe4n.ObjId} {t : PageTableObject} (ht : st.objects[oid]? = some (.pageTable t)) :
+    ∃ t', st'.objects[oid]? = some (.pageTable t') ∧ { t' with entries := t.entries } = t := by
+  rcases h oid with e | ⟨⟨r, hr⟩, -⟩ | ⟨t1, t2, h1, h2, hq⟩
+  · exact ⟨t, by rw [e]; exact ht, by cases t; rfl⟩
+  · rw [ht] at hr; cases hr
+  · rw [ht] at h1; cases h1; exact ⟨t2, h2, hq⟩
+
 /-- An address-translation-only write keeps every pool object. -/
 theorem asidPoolAt? {st st' : SystemState} (h : vspaceObjectOnlyWrite st st')
     (oid : SeLe4n.ObjId) : st'.asidPoolAt? oid = st.asidPoolAt? oid := by
@@ -600,6 +619,26 @@ theorem writeSlotEntryState_ok (rootId : SeLe4n.ObjId) (level index : Nat) (d e 
     Architecture.writeSlotEntry rootId level index d e st =
       .ok ((), Architecture.writeSlotEntryState rootId level index d e st) :=
   Architecture.writeSlotEntry_eq_state rootId level index d e st
+
+/-- **The parent-entry write writes the object table alone.** -/
+theorem writeSlotEntryState_eq_with (rootId : SeLe4n.ObjId) (level index : Nat) (d e : UInt64)
+    (st : SystemState) :
+    Architecture.writeSlotEntryState rootId level index d e st =
+      { st with objects := (Architecture.writeSlotEntryState rootId level index d e st).objects } :=
+  Architecture.writeSlotEntry_ok_with (writeSlotEntryState_ok rootId level index d e st)
+
+/-- The parent-entry write moves no bookkeeping ghost: it is one same-kind
+store, or nothing. -/
+theorem writeSlotEntryState_ghostsKept (rootId : SeLe4n.ObjId) (level index : Nat) (d e : UInt64)
+    (st : SystemState) :
+    SystemState.ghostsKept (Architecture.writeSlotEntryState rootId level index d e st) st := by
+  rcases Architecture.writeSlotEntry_cases (writeSlotEntryState_ok rootId level index d e st) with
+    hE | ⟨r, -, hR, hS⟩ | ⟨t, -, -, hT, hS⟩
+  · rw [hE]; exact .refl _
+  · exact .storeObject_sameKind hS hR (by simp only [KernelObject.objectType])
+      (by simp only [KernelObject.objectType]; decide)
+  · exact .storeObject_sameKind hS hT (by simp only [KernelObject.objectType])
+      (by simp only [KernelObject.objectType]; decide)
 
 /-- The parent-entry write keeps the ASID pool table. -/
 theorem writeSlotEntryState_asidPools (rootId : SeLe4n.ObjId) (level index : Nat) (d e : UInt64)

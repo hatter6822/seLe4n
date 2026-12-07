@@ -1358,47 +1358,53 @@ theorem ipcInvariantFull_of_memoryKindWrite {st st' : SystemState}
 -- WS-BP BP7.1 (`v0.36.7`): frame finalisation preserves `ipcInvariantFull`
 -- ============================================================================
 
-/-- **A VSpace-root-only write that keeps the scheduler preserves the bundle.**
-Every key it touches holds a VSpace root on both sides, which the read view does
-not read, and no TCB, CNode, endpoint, notification or Reply moves.  The shape of
-every page teardown (`vspaceRootOnlyWrite`), stated once so the reset and the
-finalising destroyers do not each re-derive it. -/
-theorem ipcInvariantFull_of_vspaceRootOnlyWrite {st st' : SystemState}
-    (hW : vspaceRootOnlyWrite st st')
+/-- **A write of address translation objects alone preserves the bundle.**
+Every key it touches holds a VSpace root or a page table on both sides, which
+the read view does not read, and no TCB, CNode, endpoint, notification or Reply
+moves.  The shape of every page teardown and table detach
+(`vspaceObjectOnlyWrite`), stated once so the reset and the finalising
+destroyers do not each re-derive it. -/
+theorem ipcInvariantFull_of_vspaceObjectOnlyWrite {st st' : SystemState}
+    (hW : vspaceObjectOnlyWrite st st')
     (hInv : ipcInvariantFull st) : ipcInvariantFull st' := by
   have hView : ipcReadViewAgreement st st' :=
     ipcReadViewAgreement.of_inertOrAbsentWrites fun oid => by
-      rcases hW oid with e | ⟨⟨r, hr⟩, ⟨r', hr'⟩⟩
+      rcases hW oid with e | ⟨⟨r, hr⟩, ⟨r', hr'⟩⟩ | ⟨_, _, hr, hr', -⟩
       · exact Or.inl e
+      · exact Or.inr ⟨Or.inr (by rw [hr]; trivial), Or.inr (by rw [hr']; trivial)⟩
       · exact Or.inr ⟨Or.inr (by rw [hr]; trivial), Or.inr (by rw [hr']; trivial)⟩
   have hCodes : sameNotificationBindings st st' :=
     sameNotificationBindings.of_inertOrAbsentWrites fun oid => by
-      rcases hW oid with e | ⟨⟨r, hr⟩, ⟨r', hr'⟩⟩
+      rcases hW oid with e | ⟨⟨r, hr⟩, ⟨r', hr'⟩⟩ | ⟨_, _, hr, hr', -⟩
       · exact Or.inl e
       · exact Or.inr ⟨Or.inr (by rw [hr]; trivial), Or.inr (by rw [hr']; trivial)⟩
+      · exact Or.inr ⟨Or.inr (by rw [hr]; trivial), Or.inr (by rw [hr']; trivial)⟩
   have hBackObj : ∀ (oid : SeLe4n.ObjId) (o : KernelObject), (∀ r, o ≠ .vspaceRoot r) →
-      st'.objects[oid]? = some o → st.objects[oid]? = some o := by
-    intro oid o hNR hPost
-    rcases hW oid with e | ⟨_, ⟨r', hr'⟩⟩
+      (∀ t, o ≠ .pageTable t) → st'.objects[oid]? = some o → st.objects[oid]? = some o := by
+    intro oid o hNR hNT hPost
+    rcases hW oid with e | ⟨_, ⟨r', hr'⟩⟩ | ⟨_, t', -, hr', -⟩
     · rw [← e]; exact hPost
     · rw [hPost] at hr'; exact absurd (Option.some.inj hr') (hNR r')
+    · rw [hPost] at hr'; exact absurd (Option.some.inj hr') (hNT t')
   have hBack : ∀ (tid : SeLe4n.ThreadId) (tcb' : TCB),
       st'.objects[tid.toObjId]? = some (.tcb tcb') →
       ∃ tcb, st.objects[tid.toObjId]? = some (.tcb tcb) ∧
         tcb.ipcState = tcb'.ipcState ∧ tcb.schedContextBinding = tcb'.schedContextBinding :=
-    fun tid tcb' h => ⟨tcb', hBackObj _ _ (fun _ hx => KernelObject.noConfusion hx) h, rfl, rfl⟩
+    fun tid tcb' h => ⟨tcb', hBackObj _ _ (fun _ hx => KernelObject.noConfusion hx)
+      (fun _ hx => KernelObject.noConfusion hx) h, rfl, rfl⟩
   have hCap : capabilityBadgesWellFormed st' := by
     intro oid o slot cap badge hCn hLk hB
     cases o with
     | cnode _ | tcb _ =>
       exact hInv.badgeWellFormed.2 oid _ slot cap badge
-        (hBackObj _ _ (fun _ hx => KernelObject.noConfusion hx) hCn) hLk hB
+        (hBackObj _ _ (fun _ hx => KernelObject.noConfusion hx)
+          (fun _ hx => KernelObject.noConfusion hx) hCn) hLk hB
     | _ => simp [KernelObject.slotCap] at hLk
   exact ipcInvariantFull_of_readViewAgreement hView hCodes
     hCap hInv
 
 /-- **The whole finalisation preserves the bundle** — the table detach and the
-page teardown are both VSpace-root-only writes. -/
+page teardown write address translation objects alone. -/
 theorem finaliseDestroyedCapabilities_preserves_ipcInvariantFull
     (ec : Concurrency.CoreId) (named : List SeLe4n.ObjId) (pages : List MappedPage)
     (st st' : SystemState) (hObjInv : st.objects.invExt) (hInv : ipcInvariantFull st)
@@ -1406,7 +1412,7 @@ theorem finaliseDestroyedCapabilities_preserves_ipcInvariantFull
     ipcInvariantFull st' ∧ st'.objects.invExt := by
   obtain ⟨hExt, hW, hSched⟩ :=
     finaliseDestroyedCapabilities_ok_frame ec named pages st st' hObjInv hStep
-  exact ⟨ipcInvariantFull_of_vspaceRootOnlyWrite hW hInv, hExt⟩
+  exact ⟨ipcInvariantFull_of_vspaceObjectOnlyWrite hW hInv, hExt⟩
 
 /-- **PR #904 review (`v0.36.41`): the mapping-epoch tag preserves the bundle** —
 it stores back one VSpace root and one frame, both kinds the bundle never reads. -/
@@ -1471,7 +1477,7 @@ theorem vspaceUnmapFrameCap_preserves_ipcInvariantFull
   obtain ⟨st1, hU, hC⟩ := vspaceUnmapFrameCap_cases hStep
   obtain ⟨hI1, hW1, -⟩ := unmapLivePages_ok_frame ec _ st st1 hObjInv hU
   exact cspaceClearFrameMapping_preserves_ipcInvariantFull addr st1 st' hI1
-    (ipcInvariantFull_of_vspaceRootOnlyWrite hW1 hInv) hC
+    (ipcInvariantFull_of_vspaceObjectOnlyWrite (.of_vspaceRootOnlyWrite hW1) hInv) hC
 
 /-- **A free-index write preserves the bundle** (WS-ZA ZA5.4 part 13): the
 capability rewritten keeps its badge. -/
@@ -4856,13 +4862,13 @@ no conjunct of the bundle reads. -/
 theorem ipcInvariantFull_recordPhysicalWrites {st : SystemState}
     {ws : List Architecture.PhysicalWrite} (h : ipcInvariantFull st) :
     ipcInvariantFull (Architecture.recordPhysicalWrites st ws) :=
-  ipcInvariantFull_of_vspaceRootOnlyWrite (st := st)
+  ipcInvariantFull_of_vspaceObjectOnlyWrite (st := st)
     (st' := Architecture.recordPhysicalWrites st ws) (fun _ => Or.inl rfl) h
 
 /-- WS-SX SX42.1: an ASID invalidation writes the TLB views alone. -/
 theorem ipcInvariantFull_tlbInvalidateAsidBroadcast {st : SystemState} {asid : SeLe4n.ASID}
     (h : ipcInvariantFull st) : ipcInvariantFull (Architecture.tlbInvalidateAsidBroadcast st asid) :=
-  ipcInvariantFull_of_vspaceRootOnlyWrite
+  ipcInvariantFull_of_vspaceObjectOnlyWrite
     (fun _ => Or.inl (by rw [Architecture.tlbInvalidateAsidBroadcast_objects])) h
 
 /-- WS-SX SX53.3 part 3.3: the entry write naming a table slot preserves

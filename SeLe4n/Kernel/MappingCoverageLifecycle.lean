@@ -375,10 +375,8 @@ theorem cspaceDeleteSlotFinalising_preserves_coverage (ec : Concurrency.CoreId) 
     have hT2 := finaliseDestroyedCapabilities_preserves_tableRefsRecorded ec _ _ hW1 hT1 hF
     obtain ⟨pt, hpt, -⟩ := hT2 r R s hr hs
     rw [hEq] at hpt
-    have hpt1 : st1.objects[SeLe4n.ObjId.ofNat (slotRetireTarget st addr.cnode addr.slot - 1)]? =
-        some (.pageTable pt) := by
-      rw [← hOnly.eq_of_not_root' (fun r e => by rw [hpt] at e; cases e)]; exact hpt
-    have hpt0 := k1P _ pt hpt1
+    obtain ⟨pt1, hpt1, -⟩ := hOnly.pageTable_back hpt
+    have hpt0 := k1P _ pt1 hpt1
     have hN : isIrqNodeObjId InterruptLineSet.capacity
         (SeLe4n.ObjId.ofNat (slotRetireTarget st addr.cnode addr.slot - 1)) = false := by
       unfold retireTargetsIrqNode at hIrq
@@ -388,7 +386,7 @@ theorem cspaceDeleteSlotFinalising_preserves_coverage (ec : Concurrency.CoreId) 
         slotPageTables st addr := by
       have hG : (st.getPageTable? (SeLe4n.ObjId.ofNat
           (slotRetireTarget st addr.cnode addr.slot - 1))).isSome = true := by
-        rw [(SystemState.getPageTable?_eq_some_iff _ _ pt).2 hpt0]; rfl
+        rw [(SystemState.getPageTable?_eq_some_iff _ _ pt1).2 hpt0]; rfl
       unfold slotPageTables
       rw [show st.slotCapAt addr = some c from hc]
       simp [capabilityPageTable, hTg, hG, hFin]

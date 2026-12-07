@@ -38,12 +38,13 @@ theorem keyInputsEq_of_single_inert_write {st st' : SystemState} {k : SeLe4n.Obj
   · subst h; rw [hPre, hPost]
   · rw [hNe oid h]
 
-/-- A write of VSpace roots alone feeds no key. -/
-theorem keyInputsEq_of_vspaceRootOnlyWrite {st st' : SystemState}
-    (h : vspaceRootOnlyWrite st st') : keyInputsEq st st' := by
+/-- A write of VSpace roots and page tables alone feeds no key. -/
+theorem keyInputsEq_of_vspaceObjectOnlyWrite {st st' : SystemState}
+    (h : vspaceObjectOnlyWrite st st') : keyInputsEq st st' := by
   intro oid
-  rcases h oid with e | ⟨⟨r, hr⟩, ⟨r', hr'⟩⟩
+  rcases h oid with e | ⟨⟨r, hr⟩, ⟨r', hr'⟩⟩ | ⟨_, _, hr, hr', -⟩
   · rw [e]
+  · rw [hr, hr']; rfl
   · rw [hr, hr']; rfl
 
 /-- A store of a CNode over a CNode feeds no key. -/
@@ -253,7 +254,7 @@ theorem finaliseDestroyedCapabilities_keyFrame (ec : CoreId) (named : List SeLe4
     capabilityKeyFrame st st' := by
   obtain ⟨hExt, hW, hSched⟩ :=
     finaliseDestroyedCapabilities_ok_frame ec named pages st st' hObjInv hStep
-  exact ⟨keyInputsEq_of_vspaceRootOnlyWrite hW, hSched, hExt⟩
+  exact ⟨keyInputsEq_of_vspaceObjectOnlyWrite hW, hSched, hExt⟩
 
 /-- **A write of the kinds a retire touches moves no key input**: none of those
 kinds feeds a key (`retireTouched`).  The final-delete retire is such a
@@ -288,7 +289,7 @@ theorem storeObject_inert_keyFrame {st st' : SystemState} {oid : SeLe4n.ObjId}
 theorem vspaceRootOnlyWrite_keyFrame {st st' : SystemState}
     (h : st'.objects.invExt ∧ vspaceRootOnlyWrite st st' ∧ st'.scheduler = st.scheduler) :
     capabilityKeyFrame st st' :=
-  ⟨keyInputsEq_of_vspaceRootOnlyWrite h.2.1, h.2.2, h.1⟩
+  ⟨keyInputsEq_of_vspaceObjectOnlyWrite (.of_vspaceRootOnlyWrite h.2.1), h.2.2, h.1⟩
 
 theorem tagFrameMapping_keyFrame (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
     (frameId : SeLe4n.ObjId) {perms : PagePermissions} (st st' : SystemState) (e : Nat) (hObjInv : st.objects.invExt)

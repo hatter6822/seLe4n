@@ -78,16 +78,6 @@ theorem vspaceUnifyInstructionPage_preserves_projection {st st' : SystemState}
     · cases hStep
     · cases hStep; rfl
 
-/-- WS-SX SX53.3 part 3.3: **every table an address space holds carries the
-address space's label**, as l4v's `pas_refined` labels each page table with its
-VSpace's label.  The install of a table under a root of its own label
-establishes it for the new slot (`pageTableMap_preserves_tableLabelsFollowRoots`),
-and every other step that writes a root's slots only removes some. -/
-def tableLabelsFollowRoots (ctx : LabelingContext) (st : SystemState) : Prop :=
-  ∀ (rootId : SeLe4n.ObjId) (root : VSpaceRoot) (s : PageTableSlot),
-    st.objects[rootId]? = some (.vspaceRoot root) → s ∈ root.tables →
-      ctx.objectLabelOf s.table = ctx.objectLabelOf rootId
-
 /-- A table a hidden root holds is hidden, when tables follow their roots'
 labels. -/
 theorem tableLabelsFollowRoots.hidden {st : SystemState} (hL : tableLabelsFollowRoots ctx st)
@@ -96,6 +86,56 @@ theorem tableLabelsFollowRoots.hidden {st : SystemState} (hL : tableLabelsFollow
     (hs : s ∈ root.tables) : objectObservable ctx observer s.table = false := by
   unfold objectObservable at hHigh ⊢
   rw [hL rootId root s hR hs]; exact hHigh
+
+/-- **A step whose roots hold only tables they held before keeps every table
+labelled as its root**: each root after it was the same id's root before it. -/
+theorem tableLabelsFollowRoots.of_vspaceRootsShrink {st st' : SystemState}
+    (hL : tableLabelsFollowRoots ctx st) (hS : vspaceRootsShrink st st') :
+    tableLabelsFollowRoots ctx st' := fun rootId root' s hR hs => by
+  obtain ⟨root, h0, -, -, -, hT, -⟩ := hS rootId root' hR
+  exact hL rootId root s h0 (hT s hs)
+
+/-- **The table install keeps every table labelled as its root** when the table
+and the root share a label, which `pasRefined` (WS-SX SX53.7) gives from the
+PageTable and VSpace capabilities the install reads: it stores the table's
+record, adds the one slot naming the table to the root, and writes the parent
+entry, a root's top level or a table, adding no slot. -/
+theorem pageTableMap_preserves_tableLabelsFollowRoots {st st' : SystemState}
+    {tableId rootId : SeLe4n.ObjId} {vaddr : SeLe4n.VAddr}
+    (hL : tableLabelsFollowRoots ctx st)
+    (hSame : ctx.objectLabelOf tableId = ctx.objectLabelOf rootId)
+    (hObjInv : st.objects.invExt)
+    (hStep : Architecture.pageTableMap tableId rootId vaddr st = .ok ((), st')) :
+    tableLabelsFollowRoots ctx st' := by
+  obtain ⟨table, root, level, st1, st2, hT, hR, -, -, -, -, hS1, hS2, hW⟩ :=
+    Architecture.pageTableMap_ok tableId rootId vaddr st st' hStep
+  have hRo := (SystemState.getVSpaceRoot?_eq_some_iff st rootId root).1 hR
+  have hTo := (SystemState.getPageTable?_eq_some_iff st tableId table).1 hT
+  have hInv1 := storeObject_preserves_objects_invExt' st _ _ _ hObjInv hS1
+  have hInvR : (Architecture.recordPhysicalWrites st1 (Architecture.slotStore? st1
+      (root.withTableSlot level (PageTableSlot.indexOf level vaddr) tableId) level
+      (PageTableSlot.indexOf level vaddr)).toList).objects.invExt := by
+    rw [Architecture.recordPhysicalWrites_objects]; exact hInv1
+  have hInv2 := storeObject_preserves_objects_invExt _ _ _ _ hInvR hS2
+  have hL2 : tableLabelsFollowRoots ctx st2 := by
+    intro x r s hx hs
+    by_cases hK : x = rootId
+    · subst hK
+      rw [storeObject_objects_eq _ _ _ _ hInvR hS2] at hx
+      cases hx
+      simp only [VSpaceRoot.withTableSlot, List.mem_append, List.mem_singleton] at hs
+      rcases hs with hs | rfl
+      · exact hL _ root s hRo hs
+      · exact hSame
+    · rw [storeObject_objects_ne _ _ _ _ _ hK hInvR hS2,
+        Architecture.recordPhysicalWrites_objects] at hx
+      by_cases hX : x = tableId
+      · subst hX
+        rw [storeObject_objects_eq st st1 _ _ hObjInv hS1] at hx
+        cases hx
+      · rw [storeObject_objects_ne st st1 _ _ _ hX hObjInv hS1] at hx
+        exact hL _ _ s hx hs
+  exact hL2.of_vspaceRootsShrink (writeSlotEntry_vspaceRootsShrink hInv2 hW)
 
 /-- WS-SX SX53.3 part 3.3: **the parent-entry write is invisible** when the root
 and every table it holds are hidden: it stores the root's top level or one of

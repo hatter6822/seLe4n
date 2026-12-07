@@ -91,7 +91,9 @@ theorem detachPageTablesState_cdt :
     unfold detachPageTablesState
     split
     · exact detachPageTablesState_cdt rest st
-    · rw [detachPageTablesState_cdt rest, storeObjectState_cdt]; rfl
+    · rw [detachPageTablesState_cdt rest, writeSlotEntryState_eq_with]
+      dsimp only
+      rw [storeObjectState_cdt]; rfl
 
 /-- **The teardown writes no derivation edge.** -/
 theorem finaliseDestroyedCapabilitiesState_cdt (ec : Concurrency.CoreId)
@@ -105,13 +107,13 @@ theorem finaliseDestroyedCapabilitiesState_cdt (ec : Concurrency.CoreId)
 -- ============================================================================
 
 /-- **The teardown writes no slot and no untyped**: it writes address-space
-roots, which hold neither. -/
+roots and page tables' entries, which hold neither. -/
 theorem finaliseDestroyedCapabilities_slots (ec : Concurrency.CoreId)
     (named : List SeLe4n.ObjId) (pages : List MappedPage) (st st' : SystemState)
     (hObjInv : st.objects.invExt)
     (h : finaliseDestroyedCapabilities ec named pages st = .ok ((), st')) :
     st'.objects.invExt ∧ st'.cdt = st.cdt ∧ (∀ r, st'.slotCapAt r = st.slotCapAt r) ∧
-      st'.getUntyped? = st.getUntyped? ∧ vspaceRootOnlyWrite st st' := by
+      st'.getUntyped? = st.getUntyped? ∧ vspaceObjectOnlyWrite st st' := by
   obtain ⟨hI', hW, -⟩ := finaliseDestroyedCapabilities_ok_frame ec _ _ st st' hObjInv h
   have hCdt : st'.cdt = st.cdt := by
     rw [finaliseDestroyedCapabilities_eq_ok_state] at h
@@ -120,13 +122,15 @@ theorem finaliseDestroyedCapabilities_slots (ec : Concurrency.CoreId)
     exact finaliseDestroyedCapabilitiesState_cdt ec _ _ st
   refine ⟨hI', hCdt, fun r => ?_, ?_, hW⟩
   · rw [SystemState.slotCapAt_eq_bind, SystemState.slotCapAt_eq_bind]
-    rcases hW r.cnode with e | ⟨⟨q, hq⟩, ⟨q', hq'⟩⟩
+    rcases hW r.cnode with e | ⟨⟨q, hq⟩, ⟨q', hq'⟩⟩ | ⟨_, _, hq, hq', -⟩
     · rw [e]
+    · rw [hq, hq']; rfl
     · rw [hq, hq']; rfl
   · funext o
     rw [SystemState.getUntyped?_eq_bind, SystemState.getUntyped?_eq_bind]
-    rcases hW o with e | ⟨⟨q, hq⟩, ⟨q', hq'⟩⟩
+    rcases hW o with e | ⟨⟨q, hq⟩, ⟨q', hq'⟩⟩ | ⟨_, _, hq, hq', -⟩
     · rw [e]
+    · rw [hq, hq']; rfl
     · rw [hq, hq']; rfl
 
 /-- **The teardown keeps the capability invariants**: it writes neither the
@@ -140,25 +144,30 @@ theorem finaliseDestroyedCapabilities_preserves_capabilityInvariantBundle
   obtain ⟨hI', hCdt, -, hUt, hW⟩ := finaliseDestroyedCapabilities_slots ec _ _ st1 st' h1.2.2.2.2.1 hF
   refine capabilityInvariantBundle_of_frame h1 hCdt ?_ ?_ ?_ ?_ hI' ?_ hUt
   · intro oid cn hC
-    rcases hW oid with e | ⟨-, ⟨r, hr⟩⟩
+    rcases hW oid with e | ⟨-, ⟨r, hr⟩⟩ | ⟨_, _, -, hr, -⟩
     · rwa [← e]
     · rw [hr] at hC; cases hC
+    · rw [hr] at hC; cases hC
   · intro oid cn hC
-    rcases hW oid with e | ⟨⟨r, hr⟩, -⟩
+    rcases hW oid with e | ⟨⟨r, hr⟩, -⟩ | ⟨_, _, hr, -, -⟩
     · rwa [e]
     · rw [hr] at hC; cases hC
+    · rw [hr] at hC; cases hC
   · intro oid
-    rcases hW oid with e | ⟨⟨r, hr⟩, ⟨r', hr'⟩⟩
+    rcases hW oid with e | ⟨⟨r, hr⟩, ⟨r', hr'⟩⟩ | ⟨_, _, hr, hr', -⟩
     · rw [e]
+    · rw [hr, hr']; rfl
     · rw [hr, hr']; rfl
   · intro rid hR
     unfold SystemState.getReply? at hR ⊢
-    rcases hW rid.toObjId with e | ⟨⟨r, hr⟩, -⟩
+    rcases hW rid.toObjId with e | ⟨⟨r, hr⟩, -⟩ | ⟨_, _, hr, -, -⟩
     · rwa [e]
     · rw [hr] at hR; exact absurd rfl hR
+    · rw [hr] at hR; exact absurd rfl hR
   · intro o hp
-    rcases hW o with e | ⟨-, ⟨r, hr⟩⟩
+    rcases hW o with e | ⟨-, ⟨r, hr⟩⟩ | ⟨_, _, -, hr, -⟩
     · exact ⟨by rw [e]; exact hp.1, SystemState.irqNodeIssued_of_lines (SystemState.irqSignalLines_of_cdt hCdt) o hp.2⟩
+    · exact ⟨by rw [hr]; exact Option.some_ne_none _, SystemState.irqNodeIssued_of_lines (SystemState.irqSignalLines_of_cdt hCdt) o hp.2⟩
     · exact ⟨by rw [hr]; exact Option.some_ne_none _, SystemState.irqNodeIssued_of_lines (SystemState.irqSignalLines_of_cdt hCdt) o hp.2⟩
 
 /-- Whether an untyped records a child reads the untyped records alone. -/

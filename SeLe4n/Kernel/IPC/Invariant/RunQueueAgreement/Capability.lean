@@ -50,38 +50,55 @@ theorem _root_.SeLe4n.Model.SystemState.RunQueueStage.of_slots {st st' : SystemS
       (hL hInv) (SystemState.StateMono.of_slots (h hInv).2.2.1) d,
     fun hInv _ => SystemState.StateMono.of_slots (h hInv).2.2.1⟩
 
+/-- A write confined to VSpace roots and page tables moves no thread's run-queue
+entry. -/
+theorem vspaceObjectOnlyWrite_runQueueStage {st st' : SystemState}
+    (h : st.objects.invExt →
+      st'.objects.invExt ∧ vspaceObjectOnlyWrite st st' ∧ st'.scheduler = st.scheduler)
+    (hRes : st'.machine.residentCode = st.machine.residentCode) :
+    RunQueueStage st st' :=
+  RunQueueStage.of_slots (fun hInv =>
+    have ⟨hI, hW, hS⟩ := h hInv
+    ⟨hI, fun oid c => by
+      rcases hW oid with e | ⟨⟨r, h1⟩, ⟨r', h2⟩⟩ | ⟨_, _, h1, h2, -⟩
+      · rw [e]
+      · rw [h1, h2]; rfl
+      · rw [h1, h2]; rfl, fun oid => by
+      rcases hW oid with e | ⟨⟨r, h1⟩, ⟨r', h2⟩⟩ | ⟨_, _, h1, h2, -⟩
+      · exact SystemState.slotStateMono.of_eq e
+      · exact SystemState.slotStateMono.of_obj h2
+          (SystemState.objStateMono_nonTcb (by rw [h1]; rfl) rfl)
+      · exact SystemState.slotStateMono.of_obj h2
+          (SystemState.objStateMono_nonTcb (by rw [h1]; rfl) rfl), hS⟩)
+    (fun hInv oid c => by
+      rcases (h hInv).2.1 oid with e | ⟨⟨r, h1⟩, ⟨r', h2⟩⟩ | ⟨_, _, h1, h2, -⟩
+      · rw [e]
+      · rw [h1, h2]; rfl
+      · rw [h1, h2]; rfl)
+    (fun hInv oid => by
+      rcases (h hInv).2.1 oid with e | ⟨⟨r, h1⟩, ⟨r', h2⟩⟩ | ⟨_, _, h1, h2, -⟩
+      · rw [e]
+      · rw [h1, h2]; rfl
+      · rw [h1, h2]; rfl)
+    (fun hInv oid => by
+      rcases (h hInv).2.1 oid with e | ⟨⟨r, h1⟩, ⟨r', h2⟩⟩ | ⟨_, _, h1, h2, -⟩
+      · rw [e]
+      · rw [h1, h2]; rfl
+      · rw [h1, h2]; rfl)
+    (fun hInv oid => by
+      rcases (h hInv).2.1 oid with e | ⟨⟨r, h1⟩, ⟨r', h2⟩⟩ | ⟨_, _, h1, h2, -⟩
+      · rw [e]
+      · rw [h1, h2]; rfl
+      · rw [h1, h2]; rfl) hRes
+
 /-- A write confined to VSpace roots moves no thread's run-queue entry. -/
 theorem vspaceRootOnlyWrite_runQueueStage {st st' : SystemState}
     (h : st.objects.invExt →
       st'.objects.invExt ∧ vspaceRootOnlyWrite st st' ∧ st'.scheduler = st.scheduler)
     (hRes : st'.machine.residentCode = st.machine.residentCode) :
     RunQueueStage st st' :=
-  RunQueueStage.of_slots (fun hInv =>
-    have ⟨hI, hW, hS⟩ := h hInv
-    ⟨hI, fun oid c => by
-      rcases hW oid with e | ⟨⟨r, h1⟩, ⟨r', h2⟩⟩
-      · rw [e]
-      · rw [h1, h2]; rfl, fun oid => by
-      rcases hW oid with e | ⟨⟨r, h1⟩, ⟨r', h2⟩⟩
-      · exact SystemState.slotStateMono.of_eq e
-      · exact SystemState.slotStateMono.of_obj h2
-          (SystemState.objStateMono_nonTcb (by rw [h1]; rfl) rfl), hS⟩)
-    (fun hInv oid c => by
-      rcases (h hInv).2.1 oid with e | ⟨⟨r, h1⟩, ⟨r', h2⟩⟩
-      · rw [e]
-      · rw [h1, h2]; rfl)
-    (fun hInv oid => by
-      rcases (h hInv).2.1 oid with e | ⟨⟨r, h1⟩, ⟨r', h2⟩⟩
-      · rw [e]
-      · rw [h1, h2]; rfl)
-    (fun hInv oid => by
-      rcases (h hInv).2.1 oid with e | ⟨⟨r, h1⟩, ⟨r', h2⟩⟩
-      · rw [e]
-      · rw [h1, h2]; rfl)
-    (fun hInv oid => by
-      rcases (h hInv).2.1 oid with e | ⟨⟨r, h1⟩, ⟨r', h2⟩⟩
-      · rw [e]
-      · rw [h1, h2]; rfl) hRes
+  vspaceObjectOnlyWrite_runQueueStage (fun hInv =>
+    ⟨(h hInv).1, .of_vspaceRootOnlyWrite (h hInv).2.1, (h hInv).2.2⟩) hRes
 
 /-- A write of the derivation tree alone. -/
 theorem withCdt_runQueueStage (st : SystemState) (cdt : CapDerivationTree) :
@@ -340,7 +357,7 @@ theorem retireFinalObject_runQueueStage (ec : Concurrency.CoreId) (target record
 theorem finaliseDestroyedCapabilities_runQueueStage {ec : Concurrency.CoreId} {named : List SeLe4n.ObjId}
     {pages : List MappedPage} {st st' : SystemState}
     (h : finaliseDestroyedCapabilities ec named pages st = .ok ((), st')) : RunQueueStage st st' :=
-  vspaceRootOnlyWrite_runQueueStage (fun hInv =>
+  vspaceObjectOnlyWrite_runQueueStage (fun hInv =>
     finaliseDestroyedCapabilities_ok_frame ec named pages st st' hInv h)
     (congrArg MachineState.residentCode (finaliseDestroyedCapabilities_framed ec named pages st st' h).2)
 
