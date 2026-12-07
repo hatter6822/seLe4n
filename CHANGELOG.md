@@ -1,3 +1,54 @@
+## v0.37.120 — seL4's bounded delete, part 3.3 second half: table entries agree across every writer and the root-server stage (WS-SX SX53.3)
+
+- **The frame steps keep every table link.** The frame map, the unmap, the
+  remap and the epoch tag write a root's translations and epochs, a frame and
+  a CNode, and nothing a table entry reads (`tableLinksKept`,
+  `TableEntryLifecycle.lean`). So each keeps `tableEntriesAgree`
+  (`vspaceMapPage_preserves_tableEntriesAgree`,
+  `vspaceUnmapPage_preserves_tableEntriesAgree`,
+  `tagFrameMapping_preserves_tableEntriesAgree`,
+  `vspaceMapFromFrameCap_preserves_tableEntriesAgree`,
+  `vspaceUnmapPageWithShootdownAndIcacheBroadcast_preserves_tableEntriesAgree`,
+  `vspaceMapOrRemapFromFrameCap_preserves_tableEntriesAgree`), and so does the
+  teardown's unmap pass (`unmapLivePagesState_tableLinksKept`).
+- **The retype keeps the agreement.** The carve stores its child at an id no
+  object held: a clear table (`CarveRequest.object_pageTable_clear`) or a root
+  with no slot and fresh top entries. No slot names the id, since every slot
+  names a page table (`tableEntriesAgree_storeFresh`,
+  `untypedRetypeObject_preserves_tableEntriesAgree`,
+  `untypedRetypeFromCap_preserves_tableEntriesAgree`).
+- **The delete keeps the agreement.** The slot delete writes a CNode or a
+  thread; the finalisation's detach is covered by
+  `detachPageTablesState_orphaned_preserves_tableEntriesAgree` and its unmap
+  pass keeps every table link
+  (`finaliseDestroyedCapabilities_preserves_tableEntriesAgree`); the retire
+  erases a page table only where no slot names it, and a retired root takes
+  its slots with it (`retireFinalisedObject_preserves_tableEntriesAgree`). The
+  finalising delete, the zombie delete and the finalising revocation follow
+  (`cspaceDeleteSlotFinalising_preserves_tableEntriesAgree`,
+  `cspaceDeleteSlotZombie_preserves_tableEntriesAgree`,
+  `cspaceRevokeCdtFinalising_preserves_tableEntriesAgree`). The argument that
+  no slot names the retired table is now one lemma,
+  `finaliseDestroyedCapabilities_retireUnnamed`, shared with the coverage proof
+  (`cspaceDeleteSlotFinalising_preserves_coverage`, statement unchanged).
+- **The root-server stage writes its tables' entries.** `rootServerTableLinks`
+  writes the top-level entry naming the level-1 table, and `rootServerTable`
+  writes the level-1 and level-2 tables' entries naming the next level, as
+  seL4's `create_it_pt_cap` stores each table's entry; `rootServerVSpace` is
+  built on `rootServerTableLinks`, and so is the fixtures'
+  `fixtureMappableRoot`. The stage keeps the agreement
+  (`installRootServer_preserves_tableEntriesAgree`, `rootServerVSpace_entriesAgree`,
+  `BootTableCoverage.lean`).
+- **Still not a whole-kernel invariant.** The transitions covered are exactly
+  the table install, the table unmap, the detach, the frame steps above, the
+  retype, the finalising delete and its loops, and the root-server stage. The
+  other boot stages, with two boot checks (configured user roots' top entries
+  all invalid; the kernel's boot root holding no table page) and the idle-slot
+  reader of a root's slots and entries, are SX53.3 part 3.4, cut from this
+  part with the owner's approval; the plan's later sub-parts move to 3.5–3.7.
+- **D76:** no theorem is restated. The builders' definitions change, and every
+  theorem about them keeps its statement.
+
 ## v0.37.119 — seL4's bounded delete, part 3.3: table links agree with installed tables (WS-SX SX53.3)
 
 - **Every table link agrees with the installed tables' entries.** Each address

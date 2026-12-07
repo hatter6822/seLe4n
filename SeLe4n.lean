@@ -57,6 +57,7 @@ import SeLe4n.Kernel.Scheduler.Operations.ResumeDelivery
 import SeLe4n.Platform.Contract
 import SeLe4n.Platform.Boot
 import SeLe4n.Platform.Boot.RootServerCoverage
+import SeLe4n.Platform.Boot.BootTableCoverage
 import SeLe4n.Platform.FFI
 import SeLe4n.Platform.Sim.Contract
 import SeLe4n.Platform.RPi5.Contract
@@ -347,6 +348,7 @@ import SeLe4n.Kernel.MappingCoverageLifecycle
 -- The table links agree with the installed tables' entries (WS-SX SX53.3 part
 -- 3.3): kept by the table install, the table unmap and the finalisation's detach.
 import SeLe4n.Kernel.TableEntryDetach
+import SeLe4n.Kernel.TableEntryLifecycle
 -- The stages (`Kernel.MappingRecordStage.*`, WS-ZA ZA5.4 parts 38 and 40): every
 -- arm's steps, the dispatchers and the kernel entries keep the mappings
 -- recorded.  The entries' module imports every other stage module.

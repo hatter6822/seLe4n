@@ -458,11 +458,13 @@ rather than the walk starts from this.  WS-SX SX53.3 part 3.2: its slots are
 the boot's (`Platform.Boot.rootServerTableSlot`) and name the tables
 `withMappableRoot` installs beside it, each recorded at its slot
 (`Platform.Boot.rootServerTable`), as the boot's root-server stage installs
-them; a fixture stores the root through `withMappableRoot`, never alone. -/
+them; a fixture stores the root through `withMappableRoot`, never alone.  WS-SX
+SX53.3 part 3.3: it is built by the boot's builder (`Platform.Boot.rootServerTableLinks`),
+so its top level and its tables' entries name the tables beneath them. -/
 def fixtureMappableRoot (asid : SeLe4n.ASID)
     (tableBase : SeLe4n.PAddr := SeLe4n.PAddr.ofNat 0x7F000) : VSpaceRoot :=
-  { asid := asid, mappings := {}, tableBase := some tableBase,
-    tables := [1, 2, 3].map (SeLe4n.Platform.Boot.rootServerTableSlot (fixtureTableReservation tableBase)) }
+  SeLe4n.Platform.Boot.rootServerTableLinks (fixtureTableReservation tableBase)
+    { asid := asid, mappings := {}, tableBase := some tableBase }
 
 /-- **A fixture address space with its tables**: `fixtureMappableRoot` at
 `rootId`, and the level-1 to level-3 tables its slots name, each built by the

@@ -36,13 +36,14 @@ theorem rootServerVSpace_walkComplete (r : RootServerReservation) (vs : VSpaceRo
   intro l hl
   simp only [VSpaceRoot.translationLevels, List.mem_cons, List.not_mem_nil, or_false] at hl
   refine ⟨rootServerTableSlot r l, ?_, rfl, rfl⟩
-  simp only [rootServerVSpace, List.mem_append, List.mem_cons, List.not_mem_nil, or_false]
+  simp only [rootServerVSpace, rootServerTableLinks, List.mem_append, List.mem_cons, List.not_mem_nil, or_false]
   rcases hl with rfl | rfl | rfl <;> simp
 
 /-- A table recorded by the stage is recorded at its own slot. -/
 theorem rootServerTable_installedIn (r : RootServerReservation) (vsId : SeLe4n.ObjId) (l : Nat) :
     (rootServerTable r vsId l).installedIn = some ⟨vsId, l, PageTableSlot.indexOf l r.bufferVAddr⟩ := by
-  simp [rootServerTable, PageTableObject.installedAt, PageTableObject.installedIn]
+  unfold rootServerTable
+  split <;> simp [PageTableObject.withEntry, PageTableObject.installedAt, PageTableObject.installedIn]
 
 /-- What the stage stores, when it runs: its objects over the state's. -/
 theorem installRootServer_objects_when_run (config : PlatformConfig) (ist : IntermediateState) :
@@ -146,7 +147,7 @@ theorem installRootServer_preserves_tableRefsRecorded (config : PlatformConfig)
   · next hk =>
     cases hr
     subst hk
-    simp only [rootServerVSpace, hNoSlot, List.nil_append, List.mem_cons, List.not_mem_nil,
+    simp only [rootServerVSpace, rootServerTableLinks, hNoSlot, List.nil_append, List.mem_cons, List.not_mem_nil,
       or_false] at hs
     have hTab : ∀ l, 1 ≤ l → l ≤ 3 →
         ∃ pt, (installRootServer config ist).state.objects[(rootServerTableSlot r l).table]? =
