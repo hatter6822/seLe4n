@@ -377,19 +377,13 @@ address, and a frame unmap stores the invalid entry there, as seL4's `storePTE`
 writes the PTE `lookupPTSlot` found: the entry of the leaf table the root's
 level-3 slot names, at the address's page number.  Through `writeSlotEntry`
 that entry is the slot `(4, leafEntryIndex vaddr)`, whose parent is the level-3
-slot (`leafEntryIndex_parent`); its second word is 0, a page entry naming no
-table. -/
+slot (`leafEntryIndex vaddr >>> 9` is the level-3 index of `vaddr`); its second
+word is 0, a page entry naming no table. -/
 
 /-- **The page number of `vaddr`**: the index of its entry below the level-3
 slot, whose nine low bits select the entry in the leaf table, as the descriptor
 store `mappingStore?` reads it. -/
 @[inline] def leafEntryIndex (vaddr : SeLe4n.VAddr) : Nat := vaddr.toNat >>> 12
-
-/-- The leaf entry's parent is the level-3 slot the walk to `vaddr` takes. -/
-theorem leafEntryIndex_parent (vaddr : SeLe4n.VAddr) :
-    leafEntryIndex vaddr >>> 9 = PageTableSlot.indexOf 3 vaddr := by
-  unfold leafEntryIndex PageTableSlot.indexOf PageTableSlot.shift
-  rw [← Nat.shiftRight_add]
 
 /-- **A store, then an entry write**: what a frame map or unmap leaves, the
 root stored and then the page's leaf entry written.  The store never refuses,

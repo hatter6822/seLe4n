@@ -53,9 +53,6 @@ def tableLinksKept (st st' : SystemState) : Prop :=
   (∀ (id : SeLe4n.ObjId) (t : PageTableObject),
     st'.objects[id]? = some (.pageTable t) ↔ st.objects[id]? = some (.pageTable t))
 
-theorem tableLinksKept.refl (st : SystemState) : tableLinksKept st st :=
-  ⟨fun _ r' h => ⟨r', h, rfl, rfl, rfl⟩, fun _ _ => Iff.rfl⟩
-
 theorem tableLinksKept.trans {s1 s2 s3 : SystemState} (h₁ : tableLinksKept s1 s2)
     (h₂ : tableLinksKept s2 s3) : tableLinksKept s1 s3 := by
   refine ⟨fun id r3 h3 => ?_, fun id t => (h₂.2 id t).trans (h₁.2 id t)⟩
