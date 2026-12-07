@@ -51,12 +51,13 @@ noncomputable def slotEntryWords (st : SystemState) (root : VSpaceRoot) (level i
 /-- **The address space's slots form a tree**: one slot at each level and
 index, and every slot below level 1 has its parent, the slot one level up at
 its index's upper bits, as every seL4 page table is reached through the entry
-of the table above it; every slot is at a level of the walk, 1 to 3. -/
+of the table above it; every slot is at a level of the walk, 1 to 3, and a
+top-level slot names one of the top level's 512 entries. -/
 def _root_.SeLe4n.Model.VSpaceRoot.slotsTree (root : VSpaceRoot) : Prop :=
   (∀ s₁ ∈ root.tables, ∀ s₂ ∈ root.tables, s₁.level = s₂.level → s₁.index = s₂.index → s₁ = s₂) ∧
   (∀ s ∈ root.tables, 1 < s.level →
     ∃ p ∈ root.tables, p.level = s.level - 1 ∧ p.index = s.index >>> 9) ∧
-  (∀ s ∈ root.tables, 1 ≤ s.level ∧ s.level ≤ 3)
+  (∀ s ∈ root.tables, 1 ≤ s.level ∧ s.level ≤ 3 ∧ (s.level = 1 → s.index < 512))
 
 /-- **The address space's table entries agree with its table links**: its slots
 form a tree, its top level's entry `j` names its level-1 slot `j`, and the entry
@@ -365,7 +366,8 @@ theorem pageTableMap_objects {tableId rootId : SeLe4n.ObjId} {vaddr : SeLe4n.VAd
 tree.** -/
 theorem slotsTree_withTableSlot {root : VSpaceRoot} {l i : Nat} {t : SeLe4n.ObjId}
     (hT : root.slotsTree) (hMiss : root.slotAt? l i = none) (hl : 1 ≤ l ∧ l ≤ 3)
-    (hPar : 1 < l → ∃ p ∈ root.tables, p.level = l - 1 ∧ p.index = i >>> 9) :
+    (hPar : 1 < l → ∃ p ∈ root.tables, p.level = l - 1 ∧ p.index = i >>> 9)
+    (hTop : l = 1 → i < 512) :
     (root.withTableSlot l i t).slotsTree := by
   have hNot : ∀ s ∈ root.tables, ¬ (s.level = l ∧ s.index = i) := by
     rintro s hs ⟨rfl, rfl⟩
@@ -384,7 +386,7 @@ theorem slotsTree_withTableSlot {root : VSpaceRoot} {l i : Nat} {t : SeLe4n.ObjI
       exact ⟨p, .inl hp, h1, h2⟩
   · rcases hs with hs | rfl
     · exact hT.2.2 s hs
-    · exact hl
+    · exact ⟨hl.1, hl.2, hTop⟩
 
 /-- **Below a missing slot no slot sits**, in a tree. -/
 theorem slotAt?_below_missing {root : VSpaceRoot} {l i : Nat} (hT : root.slotsTree)
@@ -491,7 +493,7 @@ theorem pageTableMap_preserves_tableEntriesAgree {tableId rootId : SeLe4n.ObjId}
     rcases hCase with ⟨hL1, -⟩ | ⟨-, p, hpm, hpl, hpi, -⟩
     · omega
     · exact ⟨p, hpm, hpl, hpi⟩
-  have hTree' := slotsTree_withTableSlot (t := tableId) hTree hMiss hLvB hPar
+  have hTree' := slotsTree_withTableSlot (t := tableId) hTree hMiss hLvB hPar hIdx1
   have hMemNew : ∀ s ∈ (root.withTableSlot level idx tableId).tables,
       s ∈ root.tables ∨ s = ⟨level, idx, tableId⟩ := by
     intro s hs
@@ -539,7 +541,7 @@ theorem pageTableMap_preserves_tableEntriesAgree {tableId rootId : SeLe4n.ObjId}
           rcases hMemNew s hs with hs | rfl
           · obtain ⟨hn1, hn2, -⟩ := hKind rootId root s hR hs
             rw [hOther _ hn2 hn1] at ht
-            rw [slotEntryWords_withTableSlot hMiss, if_neg (by have := hTree.2.2 s hs; omega)]
+            rw [slotEntryWords_withTableSlot hMiss, if_neg (by have := (hTree.2.2 s hs).1; omega)]
             exact hTabs s hs hl t ht j hj
           · rw [hT'] at ht; cases ht
             rw [hBelowW hl j hj]
@@ -634,5 +636,226 @@ theorem pageTableMap_preserves_tableEntriesAgree {tableId rootId : SeLe4n.ObjId}
         exfalso
         rw [installedIn_withEntry] at hI
         rw [hI] at hsome; cases hsome
+
+/-! ## The table removal -/
+
+/-- The table the loop reads, with the slot it reads it from. -/
+theorem slotTableIn_spec {l i : Nat} :
+    ∀ {ts : List PageTableSlot}, VSpaceRoot.slotPresentIn l i ts = true →
+      ∃ s ∈ ts, s.level = l ∧ s.index = i ∧ s.table = VSpaceRoot.slotTableIn l i ts
+  | [], h => by cases h
+  | s :: rest, h => by
+    simp only [VSpaceRoot.slotPresentIn, VSpaceRoot.slotTableIn, Bool.or_eq_true] at h ⊢
+    by_cases hs : (s.level == l && s.index == i) = true
+    · have hs' := hs
+      simp only [Bool.and_eq_true, beq_iff_eq] at hs'
+      exact ⟨s, List.mem_cons_self .., hs'.1, hs'.2, by rw [if_pos hs]⟩
+    · rw [if_neg hs]
+      obtain ⟨s', hm, h1, h2, he⟩ := slotTableIn_spec (h.resolve_left hs)
+      exact ⟨s', List.mem_cons_of_mem _ hm, h1, h2, he⟩
+
+/-- A slot the list holds makes the loop find one at its level and index. -/
+theorem slotPresentIn_of_mem {l i : Nat} {ts : List PageTableSlot} {s : PageTableSlot}
+    (hs : s ∈ ts) (hl : s.level = l) (hi : s.index = i) :
+    VSpaceRoot.slotPresentIn l i ts = true := by
+  induction ts with
+  | nil => cases hs
+  | cons t rest ih =>
+    simp only [VSpaceRoot.slotPresentIn, Bool.or_eq_true]
+    rcases List.mem_cons.1 hs with rfl | hm
+    · left; simp [hl, hi]
+    · right; exact ih hm
+
+/-- **The parent the entry write reads, with its level and index.** -/
+theorem parentSlotTable_spec {st : SystemState} {rootId : SeLe4n.ObjId} {level index : Nat}
+    (h : parentSlotPresent st rootId level index = true) :
+    ∃ root s, st.objects[rootId]? = some (.vspaceRoot root) ∧ s ∈ root.tables ∧
+      s.level = level - 1 ∧ s.index = index >>> 9 ∧
+      s.table = parentSlotTable st rootId level index := by
+  unfold parentSlotPresent at h
+  unfold parentSlotTable
+  cases hR : st.getVSpaceRoot? rootId with
+  | none => rw [hR] at h; cases h
+  | some root =>
+    rw [hR] at h
+    obtain ⟨s, hm, h1, h2, he⟩ := slotTableIn_spec h
+    exact ⟨root, s, (SystemState.getVSpaceRoot?_eq_some_iff st rootId root).1 hR, hm, h1, h2, he⟩
+
+theorem mem_withoutSubtree {root : VSpaceRoot} {inst : PageTableInstall} {t : SeLe4n.ObjId}
+    {s : PageTableSlot} :
+    s ∈ (root.withoutSubtree inst t).tables ↔
+      s ∈ root.tables ∧ s ≠ inst.slotFor t ∧ inst.coversSlot s = false := by
+  simp [VSpaceRoot.withoutSubtree, VSpaceRoot.withoutTablesBeneath, List.mem_filter]
+
+theorem tableBase_withoutSubtree (root : VSpaceRoot) (inst : PageTableInstall) (t : SeLe4n.ObjId) :
+    (root.withoutSubtree inst t).tableBase = root.tableBase := by
+  simp [VSpaceRoot.withoutSubtree, VSpaceRoot.withoutTablesBeneath]
+
+theorem tables_withTopEntry (r : VSpaceRoot) (j : Nat) (d e : UInt64) :
+    (r.withTopEntry j d e).tables = r.tables := by cases r; rfl
+
+theorem tableBase_withTopEntry (r : VSpaceRoot) (j : Nat) (d e : UInt64) :
+    (r.withTopEntry j d e).tableBase = r.tableBase := by cases r; rfl
+
+theorem base_withEntry (t : PageTableObject) (j : Nat) (d e : UInt64) :
+    (t.withEntry j d e).base = t.base := by
+  unfold PageTableObject.withEntry; dsimp only
+
+/-- A search over a filtered list that keeps every slot the search could find. -/
+theorem find?_filter_of {p q : PageTableSlot → Bool} :
+    ∀ {l : List PageTableSlot}, (∀ x ∈ l, p x = true → q x = true) →
+      (l.filter q).find? p = l.find? p
+  | [], _ => rfl
+  | a :: rest, h => by
+    have ih := find?_filter_of (l := rest) (fun x hx => h x (List.mem_cons_of_mem _ hx))
+    by_cases hq : q a = true
+    · rw [List.filter_cons_of_pos hq, List.find?_cons, List.find?_cons, ih]
+    · rw [List.filter_cons_of_neg hq, ih, List.find?_cons]
+      have hp : p a = false := by
+        cases hpa : p a
+        · rfl
+        · exact absurd (h a (List.mem_cons_self ..) hpa) hq
+      rw [hp]
+
+/-- **A child position the removal takes away has its parent taken away, or
+its parent is the removed slot itself.** -/
+theorem covers_child {inst : PageTableInstall} {l i j : Nat} (hj : j < 512)
+    (h1 : inst.level < l + 1) (h2 : (i * 512 + j) >>> (9 * (l + 1 - inst.level)) = inst.index) :
+    (l = inst.level ∧ i = inst.index) ∨ (inst.level < l ∧ i >>> (9 * (l - inst.level)) = inst.index) := by
+  by_cases hl : l = inst.level
+  · rw [hl, show 9 * (inst.level + 1 - inst.level) = 9 by omega, mul_add_shiftRight9 _ _ hj] at h2
+    exact .inl ⟨hl, h2⟩
+  · rw [show 9 * (l + 1 - inst.level) = 9 + 9 * (l - inst.level) by omega, Nat.shiftRight_add,
+      mul_add_shiftRight9 _ _ hj] at h2
+    exact .inr ⟨by omega, h2⟩
+
+/-- The words at a position the removal leaves alone are as they were. -/
+theorem slotEntryWords_withoutSubtree_kept {st : SystemState} {root : VSpaceRoot}
+    {inst : PageTableInstall} {t : SeLe4n.ObjId} {l i : Nat}
+    (hPos : ¬ (l = inst.level ∧ i = inst.index))
+    (hCov : ¬ (inst.level < l ∧ i >>> (9 * (l - inst.level)) = inst.index)) :
+    slotEntryWords st (root.withoutSubtree inst t) l i = slotEntryWords st root l i := by
+  unfold slotEntryWords
+  have : (root.withoutSubtree inst t).slotAt? l i = root.slotAt? l i := by
+    unfold VSpaceRoot.slotAt?
+    show (root.tables.filter _).find? _ = _
+    refine find?_filter_of fun x _ hx => ?_
+    simp only [Bool.and_eq_true, beq_iff_eq] at hx
+    obtain ⟨rfl, rfl⟩ := hx
+    simp only [Bool.and_eq_true, Bool.not_eq_true', beq_eq_false_iff_ne, ne_eq]
+    refine ⟨fun e => hPos ?_, ?_⟩
+    · rw [e]; exact ⟨rfl, rfl⟩
+    · unfold PageTableInstall.coversSlot
+      cases hc : (inst.level < x.level && x.index >>> (9 * (x.level - inst.level)) == inst.index)
+      · rfl
+      · simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at hc
+        exact absurd hc hCov
+  rw [this]
+
+/-- The words at a slot the removal takes away are zero. -/
+theorem slotEntryWords_withoutSubtree_removed {st : SystemState} {root : VSpaceRoot}
+    (hT : root.slotsTree) {inst : PageTableInstall} {t : SeLe4n.ObjId} {x : PageTableSlot}
+    (hx : x ∈ root.tables) (hRem : x = inst.slotFor t ∨ inst.coversSlot x = true) :
+    slotEntryWords st (root.withoutSubtree inst t) x.level x.index = (0, 0) := by
+  unfold slotEntryWords
+  cases hS : (root.withoutSubtree inst t).slotAt? x.level x.index with
+  | none => rfl
+  | some y =>
+    obtain ⟨hy, h1, h2⟩ := slotAt?_some hS
+    obtain ⟨hy', hyn, hyc⟩ := mem_withoutSubtree.1 hy
+    have hxy := hT.1 y hy' x hx h1 h2
+    subst hxy
+    rcases hRem with e | e
+    · exact absurd e hyn
+    · rw [hyc] at e; cases e
+
+/-- **What the live table removal leaves in the object table**: the table
+uninstalled with its entries cleared; the root without the subtree and, for a
+level-1 slot, its top-level entry cleared; for a deeper slot, the parent table
+the root holds with its entry cleared; every other object as it was. -/
+theorem pageTableUnmap_objects_live {tableId : SeLe4n.ObjId} {st st' : SystemState}
+    (hObjInv : st.objects.invExt) (hRefs : tableRefsRecorded st) {table : PageTableObject}
+    {inst : PageTableInstall} {root : VSpaceRoot}
+    (hT : st.objects[tableId]? = some (.pageTable table)) (hI : table.installedIn = some inst)
+    (hR : st.objects[inst.root]? = some (.vspaceRoot root))
+    (hLive : root.tables.contains (inst.slotFor tableId) = true)
+    (h : pageTableUnmap tableId st = .ok ((), st')) :
+    st'.objects[tableId]? = some (.pageTable table.uninstalled) ∧
+    ((inst.level ≤ 1 ∧
+      st'.objects[inst.root]? = some (.vspaceRoot
+        ((root.withoutSubtree inst tableId).withTopEntry inst.index 0 0)) ∧
+      ∀ k, k ≠ inst.root → k ≠ tableId → st'.objects[k]? = st.objects[k]?) ∨
+     (1 < inst.level ∧
+      st'.objects[inst.root]? = some (.vspaceRoot (root.withoutSubtree inst tableId)) ∧
+      ((∃ p ∈ root.tables, p.level = inst.level - 1 ∧ p.index = inst.index >>> 9 ∧
+          p.table ≠ tableId ∧ p.table ≠ inst.root ∧ ∃ P0,
+          st.objects[p.table]? = some (.pageTable P0) ∧
+          st'.objects[p.table]? = some (.pageTable (P0.withEntry inst.index 0 0)) ∧
+          ∀ k, k ≠ inst.root → k ≠ tableId → k ≠ p.table → st'.objects[k]? = st.objects[k]?) ∨
+       ((∀ p ∈ (root.withoutSubtree inst tableId).tables,
+          ¬ (p.level = inst.level - 1 ∧ p.index = inst.index >>> 9)) ∧
+        ∀ k, k ≠ inst.root → k ≠ tableId → st'.objects[k]? = st.objects[k]?)))) := by
+  have hNe : inst.root ≠ tableId := fun e => by rw [e, hT] at hR; cases hR
+  unfold pageTableUnmap at h
+  rw [(SystemState.getPageTable?_eq_some_iff _ _ _).2 hT] at h
+  dsimp only at h
+  rw [hI] at h
+  dsimp only at h
+  rw [(SystemState.getVSpaceRoot?_eq_some_iff _ _ _).2 hR] at h
+  dsimp only at h
+  rw [if_pos hLive] at h
+  cases hS1 : storeObject tableId (.pageTable table.uninstalled) st with
+  | error e => rw [hS1] at h; cases h
+  | ok p1 => ?_
+  obtain ⟨⟨⟩, st1⟩ := p1
+  rw [hS1] at h
+  dsimp only at h
+  split at h
+  · cases h
+  next st2 hS2 =>
+  have hI1 := storeObject_preserves_objects_invExt _ _ _ _ hObjInv hS1
+  have hID : (performDetachWrites st1 root inst tableId).objects.invExt := by
+    rw [performDetachWrites_objects]; exact hI1
+  have hI2 := storeObject_preserves_objects_invExt _ _ _ _ hID hS2
+  have hR2 : st2.objects[inst.root]? = some (.vspaceRoot (root.withoutSubtree inst tableId)) :=
+    storeObject_objects_eq _ _ _ _ hID hS2
+  have hAt2 : ∀ k, k ≠ inst.root → k ≠ tableId → st2.objects[k]? = st.objects[k]? :=
+    fun k h1 h2 => by
+      rw [storeObject_objects_ne _ _ _ _ _ h1 hID hS2, performDetachWrites_objects,
+        storeObject_objects_ne _ _ _ _ _ h2 hObjInv hS1]
+  have hT2 : st2.objects[tableId]? = some (.pageTable table.uninstalled) := by
+    rw [storeObject_objects_ne _ _ _ _ _ (Ne.symm hNe) hID hS2, performDetachWrites_objects]
+    exact storeObject_objects_eq _ _ _ _ hObjInv hS1
+  have hG2 := (SystemState.getVSpaceRoot?_eq_some_iff st2 inst.root _).2 hR2
+  unfold writeSlotEntry at h
+  by_cases hL1 : inst.level ≤ 1
+  · rw [if_pos hL1, hG2] at h
+    dsimp only at h
+    refine ⟨by rw [storeObject_objects_ne _ _ _ _ _ (Ne.symm hNe) hI2 h]; exact hT2,
+      .inl ⟨hL1, storeObject_objects_eq _ _ _ _ hI2 h, fun k h1 h2 => ?_⟩⟩
+    rw [storeObject_objects_ne _ _ _ _ _ h1 hI2 h, hAt2 k h1 h2]
+  · rw [if_neg hL1] at h
+    by_cases hP : parentSlotPresent st2 inst.root inst.level inst.index = true
+    · rw [if_pos hP] at h
+      obtain ⟨r2, s, hr2, hm, hsl, hsi, he⟩ := parentSlotTable_spec hP
+      rw [hR2] at hr2; cases hr2
+      have hm' := mem_withoutSubtree.1 hm
+      obtain ⟨P0, hP0, -⟩ := hRefs inst.root root s hR hm'.1
+      have hsT : s.table ≠ tableId := fun e => hm'.2.1 (hRefs.named_is_record hT hI hR hm'.1 e).2
+      have hsR : s.table ≠ inst.root := fun e => by rw [e, hR] at hP0; cases hP0
+      have hP2 : st2.objects[s.table]? = some (.pageTable P0) := by rw [hAt2 _ hsR hsT]; exact hP0
+      rw [← he, (SystemState.getPageTable?_eq_some_iff st2 _ _).2 hP2] at h
+      dsimp only at h
+      refine ⟨by rw [storeObject_objects_ne _ _ _ _ _ (Ne.symm hsT) hI2 h]; exact hT2,
+        .inr ⟨by omega, by rw [storeObject_objects_ne _ _ _ _ _ (Ne.symm hsR) hI2 h]; exact hR2,
+          .inl ⟨s, hm'.1, hsl, hsi, hsT, hsR, P0, hP0, storeObject_objects_eq _ _ _ _ hI2 h,
+            fun k h1 h2 h3 => ?_⟩⟩⟩
+      rw [storeObject_objects_ne _ _ _ _ _ h3 hI2 h, hAt2 k h1 h2]
+    · rw [if_neg hP] at h
+      cases h
+      refine ⟨hT2, .inr ⟨by omega, hR2, .inr ⟨fun p hp ⟨h1, h2⟩ => hP ?_, hAt2⟩⟩⟩
+      unfold parentSlotPresent
+      rw [hG2]
+      exact slotPresentIn_of_mem hp h1 h2
 
 end SeLe4n.Kernel.Architecture
