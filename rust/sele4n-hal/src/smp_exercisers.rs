@@ -18165,7 +18165,7 @@ fn preempted_deletes(which: &str) -> Option<bool> {
 /// measured; the last rewinds the boot untyped, so the steady-state run
 /// starts where the first did.
 #[cfg(feature = "hw_target")]
-static LIFECYCLE_SCENARIO: [RoundTrip; 94] = [
+static LIFECYCLE_SCENARIO: [RoundTrip; 106] = [
     // A child untyped carved, and an endpoint carved from it (its recorder a
     // carved untyped, not the boot one); its revoke, which deletes
     // that capability, the endpoint's last, so finalises and retires it; a
@@ -18660,6 +18660,87 @@ static LIFECYCLE_SCENARIO: [RoundTrip; 94] = [
         CSPACE_DELETE,
         CNODE_CAP,
         [PAGE_TABLE_SLOTS[0], 0, 0, 0],
+    ),
+    // WS-SX SX53.3 part 3.7.1: the largest single unit a delete runs, on the
+    // ledger provisioned at boot: three tables installed in the root task's
+    // space and a frame mapped beneath them, then the first table's last
+    // capability deleted while the page is live, so the one finalisation
+    // records the detach's writes (the parent entry, the table's page zero,
+    // the ASID invalidation) and unmaps the page beneath; the stale tables and
+    // the frame are then deleted, leaving the root task's tables gone.
+    retype(
+        "untyped-retype-populated-table-1",
+        UNTYPED_CAP,
+        [PAGE_TABLE_TYPE, CNODE_CAP, PAGE_TABLE_SLOTS[0]],
+        ROOT_IPC_BUFFER,
+    ),
+    page_table_map(
+        "populated-table-map-1",
+        PAGE_TABLE_CAPS[0],
+        VSPACE_CAP,
+        ROOT_IPC_BUFFER,
+    ),
+    retype(
+        "untyped-retype-populated-table-2",
+        UNTYPED_CAP,
+        [PAGE_TABLE_TYPE, CNODE_CAP, PAGE_TABLE_SLOTS[1]],
+        ROOT_IPC_BUFFER,
+    ),
+    page_table_map(
+        "populated-table-map-2",
+        PAGE_TABLE_CAPS[1],
+        VSPACE_CAP,
+        ROOT_IPC_BUFFER,
+    ),
+    retype(
+        "untyped-retype-populated-table-3",
+        UNTYPED_CAP,
+        [PAGE_TABLE_TYPE, CNODE_CAP, PAGE_TABLE_SLOTS[2]],
+        ROOT_IPC_BUFFER,
+    ),
+    page_table_map(
+        "populated-table-map-3",
+        PAGE_TABLE_CAPS[2],
+        VSPACE_CAP,
+        ROOT_IPC_BUFFER,
+    ),
+    retype(
+        "untyped-retype-populated-frame",
+        UNTYPED_CAP,
+        [FRAME_TYPE, CNODE_CAP, MOVE_SLOT],
+        ROOT_IPC_BUFFER,
+    ),
+    page_map(
+        "populated-frame-map",
+        MOVE_CAP,
+        VSPACE_CAP,
+        FRAME_VADDR,
+        FRAME_PERMS,
+        ROOT_IPC_BUFFER,
+    ),
+    invocation(
+        "populated-table-delete-1",
+        CSPACE_DELETE,
+        CNODE_CAP,
+        [PAGE_TABLE_SLOTS[0], 0, 0, 0],
+    ),
+    invocation(
+        "populated-stale-table-delete-2",
+        CSPACE_DELETE,
+        CNODE_CAP,
+        [PAGE_TABLE_SLOTS[1], 0, 0, 0],
+    ),
+    invocation(
+        "populated-stale-table-delete-3",
+        CSPACE_DELETE,
+        CNODE_CAP,
+        [PAGE_TABLE_SLOTS[2], 0, 0, 0],
+    ),
+    invocation(
+        "populated-frame-delete",
+        CSPACE_DELETE,
+        CNODE_CAP,
+        [MOVE_SLOT, 0, 0, 0],
     ),
     // A carved VSpace root with three tables installed and a frame mapped, its
     // last capability deleted: the ASID released with its tables attached; the
