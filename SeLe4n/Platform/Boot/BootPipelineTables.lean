@@ -17,7 +17,8 @@ ends in a state where every translation has its tables
 (`bootFromPlatformCheckedStartedFor_mappingsCovered`), every slot names a table
 recorded there (`bootFromPlatformCheckedStartedFor_tableRefsRecorded`) and every
 address space's table entries agree with its table links
-(`bootFromPlatformCheckedStartedFor_tableEntriesAgree`).
+(`bootFromPlatformCheckedStartedFor_tableEntriesAgree`), the last with its
+leaf clause (WS-SX SX53.3 part 3.5.3).
 
 Up to the root-server stage no page table exists and every address space holds
 no table (`tablesAbsent`): a configured root passes `bootSafeUserVSpaceRootCheck`

@@ -255,7 +255,7 @@ theorem slotEntryWords_congr {st st' : SystemState} {r : VSpaceRoot}
 
 /-- **A step that keeps every root's slots, table page and top level, every
 table's entries and clear record, and the base of every table a slot names,
-keeps the agreement.** -/
+keeps the link agreement.** -/
 theorem tableLinkEntriesAgree_of_frame {st st' : SystemState} (h : tableLinkEntriesAgree st)
     (hR : ∀ (id : SeLe4n.ObjId) (r' : VSpaceRoot), st'.objects[id]? = some (.vspaceRoot r') →
       ∃ r, st.objects[id]? = some (.vspaceRoot r) ∧ r'.tables = r.tables ∧
@@ -593,7 +593,7 @@ theorem entriesAgree_of_objects {st st' : SystemState} {r : VSpaceRoot} (h : r.e
   · rw [hW]; exact h1 j hj
   · rw [hW]; exact h2 s hs hl t (hS s hs t ht) j hj
 
-/-- **The table install keeps the agreement**: the parent's entry it writes
+/-- **The table install keeps the link agreement**: the parent's entry it writes
 names the new table, the new table's entries, invalid while its record was
 clear, agree with the slots beneath it, none (it installs only where the walk
 was missing), and no other entry or slot changes. -/
@@ -1120,7 +1120,7 @@ theorem pageTableUnmap_objects_live {tableId : SeLe4n.ObjId} {st st' : SystemSta
       rw [hG2]
       exact slotPresentIn_of_mem hp h1 h2
 
-/-- **Uninstalling a table no address space names keeps the agreement**: its
+/-- **Uninstalling a table no address space names keeps the link agreement**: its
 record is cleared with its entries, and no slot reads it. -/
 theorem tableLinkEntriesAgree_of_uninstall {st st' : SystemState} {tableId : SeLe4n.ObjId}
     {table : PageTableObject} (hInv : tableLinkEntriesAgree st)
@@ -1200,7 +1200,7 @@ theorem slotEntryWords_child_kept {st : SystemState} {root : VSpaceRoot}
       exact ⟨e1, e2⟩
     rw [hsc] at hc; cases hc
 
-/-- **The table removal keeps the agreement**: the parent entry it clears names
+/-- **The table removal keeps the link agreement**: the parent entry it clears names
 the slot it removes, the removed table's entries are cleared with its record,
 every slot it removes beneath reads zero and is read by no entry it keeps, and
 nothing else changes.  A stale record's removal, and one whose root is gone,
@@ -1634,7 +1634,7 @@ theorem pageTableUnmap_preserves_tableEntriesAgree {tableId : SeLe4n.ObjId}
 
 /-! ## A leaf entry's write -/
 
-/-- WS-SX SX53.3 part 3.5.2: **a leaf entry's write keeps the agreement** when
+/-- WS-SX SX53.3 part 3.5.2: **a leaf entry's write keeps the link agreement** when
 every slot's table is recorded: the table it writes is the one the root's
 level-3 slot names, recorded there (`tableRefsRecorded`), so no slot names it
 above the leaves, where the agreement reads a table's entries, and it is

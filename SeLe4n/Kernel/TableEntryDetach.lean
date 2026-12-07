@@ -22,6 +22,13 @@ naming the orphan's position, which no slot holds afterwards
 (`tableLinkEntriesAgree_of_clearEntry`).  An orphan an earlier one took out with
 its subtree holds no position by then, and its entry already reads invalid.
 
+WS-SX SX53.3 part 3.5.3: the leaf clause is kept too
+(`detachStep_preserves_leafEntriesAgree`).  The root keeps only level-3 slots
+outside the detached subtree, whose tables and translations the detach leaves
+as they were; a live root keeps the translations beneath until the teardown's
+unmap pass, but no slot it keeps reads them, and a dead root's are erased with
+the subtree.
+
 The orphan itself is left as it was, its entries and its record stale, as
 seL4's `finaliseCap` clears nothing in a table it detaches
 (`finaliseDestroyedCapabilities_keepsRecords`).  A stale orphan is never
@@ -234,7 +241,7 @@ theorem withoutSubtree_tables_of_empty {root : VSpaceRoot} {inst : PageTableInst
   simp only [Bool.and_eq_true, Bool.not_eq_true', beq_eq_false_iff_ne, ne_eq]
   exact ⟨fun e => hE s hs ⟨by rw [e]; rfl, by rw [e]; rfl⟩, hC s hs⟩
 
-/-- **The detach's root store keeps the agreement but at the entry naming the
+/-- **The detach's root store keeps the link agreement but at the entry naming the
 orphan's position**: the root, its orphan's slot and every slot beneath it
 removed, agrees everywhere else and holds that position no more; every other
 root and table is as it was. -/

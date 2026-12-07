@@ -16,13 +16,17 @@ WS-SX SX53.3 part 3.3, second half: `Architecture.tableEntriesAgree` kept by
 the writers the first half left out.
 
 * The epoch tag writes a root's epochs, a frame and a CNode, and nothing a
-  table entry reads: every root keeps its slots, its table page and its top
-  level, and every page table is left as it was (`tableLinksKept`).  The frame
-  map, the unmap and the remap do that too, then write the page's leaf entry
-  (WS-SX SX53.3 part 3.5.2), which the agreement does not read: they keep every
-  slot recorded and the agreement (`tableFactsKept`).
-* The carve stores its child at an id no object held: a root with no slot and
-  a fresh top level, or a table installed nowhere with every entry invalid
+  table entry reads: every root keeps its slots, its table page, its top level
+  and its translations, and every page table is left as it was
+  (`tableLinksKept`).  The frame map, the unmap and the remap change one
+  translation, then write the page's leaf entry to its descriptor, or to the
+  invalid entry (WS-SX SX53.3 part 3.5.2), which is the one entry the leaf
+  clause reads at that address (WS-SX SX53.3 part 3.5.3,
+  `tableFactsKept_storeRootThenLeaf`): they keep every slot recorded and the
+  agreement (`tableFactsKept`).  The map inserts only a page-aligned address
+  and the unmap only removes one, so every translation stays page aligned.
+* The carve stores its child at an id no object held: a root with no slot,
+  a fresh top level and no translation, or a table installed nowhere with every entry invalid
   (`CarveRequest.object_pageTable_clear`); no slot names the id, since every
   slot names a page table (`tableRefsRecorded`).
 * The finalising delete: the slot delete writes a CNode or a thread; the
@@ -515,8 +519,8 @@ theorem unmapLivePagesState_tableFactsKept (ec : Concurrency.CoreId) :
 -- The retype
 -- ============================================================================
 
-/-- **A store at an id no object held, of a root with no slot and every top
-entry invalid, of a table installed nowhere with every entry invalid, or of
+/-- **A store at an id no object held, of a root with no slot, every top
+entry invalid and no translation, of a table installed nowhere with every entry invalid, or of
 anything else, keeps the agreement**: no slot names the id, since every slot
 names a page table. -/
 theorem tableEntriesAgree_storeFresh {st st' : SystemState} {oid : SeLe4n.ObjId}

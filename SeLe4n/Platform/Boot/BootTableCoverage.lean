@@ -20,6 +20,14 @@ the stage keeps the table entries agreeing with the table links
 held no slot, so every top entry was invalid, and gains its three tables with
 the walk's entries written; every other root's slots name tables the stage
 does not write.
+
+WS-SX SX53.3 part 3.5.3: the leaf clause too
+(`rootServerVSpace_leavesAgree`): the address space, its translations having
+their tables (`mappingsCovered`), mapped nothing before the stage, and gains
+the buffer's translation, whose descriptor the level-3 table holds at the
+buffer's leaf entry, as seL4's `map_it_frame_cap` stores the PTE; the buffer is
+page aligned by the configuration's placement check
+(`rootServerBufferAligned_of_wellFormed`).
 -/
 
 namespace SeLe4n.Platform.Boot
