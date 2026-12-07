@@ -1,3 +1,65 @@
+## v0.37.122 — seL4's bounded delete, part 3.5.1: the frame map's and unmap's footprints lock the leaf table (WS-SX SX53.3)
+
+- **The plan's part 3.5 is cut in three.** Measured 2026-12-07: every frame
+  step stores the root alone and the map's and unmap's footprints hold no lock
+  on the leaf table, so 3.5 is now 3.5.1 (the frames and the lock), 3.5.2 (the
+  descriptor word) and 3.5.3 (the epoch word), each consuming the one before
+  (`docs/planning/SEL4_ABI_FIDELITY_PLAN.md`, the SX53.3 row).
+- **The leaf table, named.** `leafTableAt?` (`VSpace.lean`) is the table the
+  root an ASID resolves to holds at its level-3 slot for an address: the page
+  table whose entry seL4's `performPageInvocationMap` writes (`storePTE`) and
+  its unmap invalidates.
+- **Both footprints lock it for write.** `lockSet_vspaceMap` takes the leaf
+  table's `pageLock` (write), the lock a page table's own install takes;
+  `lockSet_vspaceUnmap` takes it when the root holds one
+  (`lockSetExtendOpt`). The kinds each syscall may lock are unchanged (`.page`
+  was already admitted), and both sets stay within `maxLockSetSize`.
+- **The derivation is total where the arm writes.** The map's arm already
+  refuses, before any write, a root whose walk to the address is incomplete
+  (`asidTranslationReady`), so a map that succeeds resolved its leaf table on
+  the state it was called in (`vspaceMapFromFrameCap_leafTable`,
+  `vspaceMapFromFrameCap_refuses_without_leafTable`); a remap's unmap keeps the
+  root and its tables, so the map after it resolves the same leaf table
+  (`vspaceMapOrRemapFromFrameCap_leafTable`,
+  `vspaceUnmapPage_resolveAsidRoot_tables`); an unmap on a state whose
+  translations have their tables has its leaf table
+  (`vspaceUnmapPage_leafTable`). The leaf table is a page table distinct from
+  the root wherever table links are recorded (`leafTableAt?_pageTable`).
+- **Each footprint covers every object the leaf write will touch**: the root,
+  the leaf table, the frame and the frame capability's CNode, each for write
+  (`vspaceMapFromFrameCap_footprint_covers`,
+  `vspaceMapOrRemapFromFrameCap_footprint_covers`,
+  `vspaceUnmapPage_footprint_covers`, `LeafTableFootprint.lean`), rooted in
+  `KernelGuaranteeCensus`.
+- **The consumers that read a root-only write read an address-translation-only
+  write.** The saved-register frame, the kernel-records stage, the remap's
+  projection proof and the two record proofs that read a CNode back through a
+  frame step now take `vspaceObjectOnlyWrite`
+  (`savedRegsKept.of_vspaceObjectOnlyWrite`,
+  `RecordsStage.of_vspaceObjectOnlyWrite`,
+  `vspaceObjectOnlyWrite_keepsSlotsAndFrames`,
+  `vspaceObjectOnlyWrite.eq_of_not_translation'`), so 3.5.2's steps can write a
+  page table; the root-only readers they replace are deleted. The frame steps
+  still store the root alone; no transition, no non-interference theorem and no
+  compiled path changes in this part.
+- **Tests.** `lock_set_suite` checks the leaf table's write member in both
+  sets and the sets' sizes.
+
+**D76: definitions and theorems restated by this part.** seL4's reason for
+every row: the map writes the PTE in the leaf page table (`storePTE`) and the
+unmap writes `InvalidPTE` there, so both write that table.
+
+| Theorem or definition | Old statement | New statement |
+|---|---|---|
+| `lockSet_vspaceMap` | Six members: caller, CSpace root, VSpace root, frame CNode, frame, CDT subject | And the leaf table's `pageLock` for write (a sixth `ObjId` argument) |
+| `lockSet_vspaceUnmap` | Six members, as the map's with the frame read | And the leaf table's `pageLock` for write when one resolves (an `Option ObjId` argument) |
+| `lockSet_vspaceMap_frameCnode_write_mem`, `lockSet_vspaceMap_frame_write_mem`, `lockSet_vspaceMap_stateLevel_mem`, `vspaceMap_capabilityOps_share_serialization`, `lockSet_consistent_vspaceMap`, `lockSet_vspaceMap_size_le` | Over the five-argument set | Text unchanged, over the six-argument set |
+| `lockSet_consistent_vspaceUnmap`, `lockSet_vspaceUnmap_size_le` | Over the set without the leaf table | Over the set with the optional leaf table |
+| `savedRegsKept.of_vspaceRootOnlyWrite` | From a root-only write | `savedRegsKept.of_vspaceObjectOnlyWrite`: from a write of roots and page-table entries |
+| `RecordsStage.of_vspaceRootOnlyWrite` | From a root-only write | `RecordsStage.of_vspaceObjectOnlyWrite`: from a write of roots and page-table entries |
+| `vspaceRootOnlyWrite_keepsSlotsAndFrames` | From a root-only write | `vspaceObjectOnlyWrite_keepsSlotsAndFrames`: from a write of roots and page-table entries |
+| `vspaceRootOnlyWrite.eq_of_not_root'` | A key with no root after a root-only write is unchanged | `vspaceObjectOnlyWrite.eq_of_not_translation'`: a key with neither a root nor a page table after an address-translation-only write is unchanged |
+
 ## v0.37.121 — seL4's bounded delete, part 3.4: the checked boot establishes table coverage and agreement (WS-SX SX53.3)
 
 - **Two boot refusals.** A configured address space's top-level entries must
