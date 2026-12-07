@@ -1,3 +1,63 @@
+## v0.37.125 — seL4's bounded delete, part 3.5.4: the leaf entry carries the mapping epoch (WS-SX SX53.3)
+
+- **The epoch tag writes the leaf entry.** `tagFrameMapping` stores the root
+  with the epoch beside the translation, then writes the page's leaf entry in
+  place (`storeThenWriteEntry`), its descriptor (`mappingDescriptorWord`) and
+  the epoch in its second word, then advances the frame's counter. The
+  compiled map does the same: `vspaceMapPerformAt` reads the root's descriptor
+  word (`rootDescriptorWordOf`) and writes it with the epoch through the
+  in-place entry write (`writeSlotEntryState`). `tagFrameMapping_eq_inSlot`
+  joins the two, and `vspaceMapFromFrameCap_of_admitted` carries it. The epoch
+  in the PTE is seLe4n hardening beyond seL4, whose PTE has no epoch.
+- **The leaf clause gains the epoch.** `VSpaceRoot.leavesAgree` now also
+  states that every recorded epoch is a translation's, and that the second word
+  of each level-3 entry is the epoch the root records for that page
+  (`mappingEpochWord`, the flat epoch store's reading), zero where it records
+  none. Where nothing is mapped the entry is still (0, 0)
+  (`leafWords_of_unmapped`). The first conjunct is needed because a map keeps
+  the epoch table as it was: only the unmap erases an epoch, together with its
+  translation.
+- **Re-proved over every transition 3.5.3 covered:** the map (it keeps the
+  epoch table, and the fresh address had no epoch), the unmap (translation and
+  epoch erased together), the remap, the epoch tag (`tagFrameMapping_tableFactsKept`,
+  at a root that maps the address, which the map before it leaves), the table
+  install, unmap and detach, the teardown's unmap pass, the retype (a carved
+  root has no epoch), the finalising delete, the root-server stage (the buffer's
+  epoch 0 is a zero word) and the checked boot (a configured root's epoch table
+  is vacant).
+- **Non-interference.** The tag now writes a leaf table, so its projection
+  theorem takes `tableLabelsFollowRoots`: the leaf table carries the hidden
+  root's label. The map keeps the labels (`vspaceMapPage_preserves_tableLabelsFollowRoots`,
+  `vspaceMapPageCheckedWithShootdownFromStatePerCore_preserves_tableLabelsFollowRoots`),
+  so the live map's projection theorem supplies them after the map.
+
+**D76: definitions and theorems restated by this part.** The reason for every
+row: the leaf entry's second word now holds the mapping's epoch, so the
+agreement reads the epochs, every proof of it carries them, and the tag's
+writes include the leaf entry.
+
+| Theorem or definition | Old statement | New statement |
+|---|---|---|
+| `VSpaceRoot.leavesAgree` | aligned translations; level-3 entry `j` holds the descriptor and 0 | adds: every epoch is a translation's; the second word is `mappingEpochWord` |
+| `tagFrameMapping_ok` | root store then frame store | root store, the leaf entry write (descriptor, epoch), frame store |
+| `tagFrameMapping_ok_frame` | root or frame changed | adds: a page table with only its entries changed |
+| `tagFrameMapping_eq_inSlot` | root and frame stores in place | adds the descriptor premise and the in-place leaf write |
+| `tagFrameMapping_tableLinksKept` | the tag keeps every table link | removed: the tag writes a leaf entry; replaced by `tagFrameMapping_tableFactsKept` |
+| `tagFrameMapping_preserves_tableEntriesAgree` | object table, references, agreement | adds `asidRootMaps st asid vaddr` (the resolved root maps the address and its epoch table is well formed) |
+| `tagFrameMapping_preserves_projection` | hidden root and frame, object table | adds `tableLabelsFollowRoots ctx st` |
+| `tableLinksKept`, `tableEntriesAgree_of_frame`, `leafEntriesAgree_of_frame` | each root keeps its slots, table page, top level and translations | each root also keeps its epochs |
+| `tableLinksKept_storeRoot` | a root store keeping slots, table page, top level and translations | removed: no consumer remains |
+| `leavesAgree_of_kept` | translations kept or erased; translations at slot pages kept | translation and epoch kept or erased together (`keepsOrErasesAt`); both kept at slot pages |
+| `leafEntriesAgree_install` | the root's translations kept | adds: its epochs kept |
+| `leavesAgree_withoutSubtree`, `pageTableUnmap_preserves_leafEntriesAgree`, `pageTableUnmap_preserves_tableEntriesAgree`, `detachStep_preserves_leafEntriesAgree`, `detachStep_preserves_tableEntriesAgree` | the root's `mappings.invExtK` | adds `mappingEpochs.invExtK` |
+| `leafEntriesAgree_storeRootThenLeaf`, `tableFactsKept_storeRootThenLeaf` | second word 0; other translations kept | second word `x`; other translations and epochs kept; the new root's epochs are translations' and its epoch word is `x` (`leafStepFacts`) |
+| `unmapPage_leafFacts` | `mappings.invExtK` | adds `mappingEpochs.invExtK`; concludes the epoch erased and `leafStepFacts` at 0 |
+| `tableEntriesAgree_storeFresh` | a fresh root has no slot, fresh top entries, no translation | adds: no epoch |
+| `rootServerVSpace_leavesAgree` | the address space's translations invExt and empty | adds its epoch table invExt and empty |
+| `installRootServerAt_preserves_tableEntriesAgree`, `installRootServer_preserves_tableEntriesAgree` | references, coverage, alignment, agreement | adds every root's `mappingEpochs.invExt` |
+| `tablesAbsent` | no slot; with a table page, no translation and invalid top entries | adds: no epoch |
+| `withTopEntry_mappingEpochs` | duplicate of `mappingEpochs_withTopEntry` | removed; uses point to `Architecture.mappingEpochs_withTopEntry` |
+
 ## v0.37.124 — seL4's bounded delete, part 3.5.3: the leaf entries agree with the translations (WS-SX SX53.3)
 
 - **The agreement gains its leaf clause.** `tableEntriesAgree` is now the link
