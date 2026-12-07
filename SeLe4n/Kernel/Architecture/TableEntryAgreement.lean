@@ -28,8 +28,9 @@ memory as it was) keeps its old words while seLe4n's hardening zeroes its page,
 until its own unmap clears both or its untyped is reset or retyped.  Nothing
 reads such a table's array as the page's contents.
 
-Not a whole-kernel invariant: the theorems here and in
-`SeLe4n.Kernel.TableEntryPreservation` name each transition they cover.
+Not a whole-kernel invariant: each theorem here names the transition it
+covers (`pageTableMap_preserves_tableEntriesAgree`,
+`pageTableUnmap_preserves_tableEntriesAgree`).
 -/
 
 namespace SeLe4n.Kernel.Architecture
