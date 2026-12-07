@@ -526,12 +526,6 @@ def addressSpaceOnlyWrite (st st' : SystemState) : Prop :=
     ((∃ p, st.objects[oid]? = some (.asidPool p)) ∧
      (∃ p', st'.objects[oid]? = some (.asidPool p')))
 
-theorem vspaceRootOnlyWrite.addressSpace {st st' : SystemState}
-    (h : vspaceRootOnlyWrite st st') : addressSpaceOnlyWrite st st' := fun oid => by
-  rcases h oid with e | hr
-  · exact Or.inl e
-  · exact Or.inr (Or.inl hr)
-
 /-- **One page-table unmap** stores a VSpace root at the key the ASID resolved
 to, which held a VSpace root; nothing else moves in the object store. -/
 theorem vspaceUnmapPage_ok_frame (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)

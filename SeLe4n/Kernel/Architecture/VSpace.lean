@@ -76,8 +76,11 @@ resolves to holds at its level-3 slot for the address, the table whose entry
 for the page seL4's `storePTE` writes on a map and invalidates on an unmap;
 `none` where the ASID resolves to no root or the root holds no such table.
 What a frame map's or unmap's footprint locks beside the root
-(`Concurrency.lockSet_vspaceMap`, `Concurrency.lockSet_vspaceUnmap`). -/
-def leafTableAt? (st : SystemState) (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr) :
+(`Concurrency.lockSet_vspaceMap`, `Concurrency.lockSet_vspaceUnmap`).  It
+names the footprint the specification proves the map and unmap stay inside; no
+compiled path computes it, since the live seam derives no map or unmap lock set
+at decode time. -/
+noncomputable def leafTableAt? (st : SystemState) (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr) :
     Option SeLe4n.ObjId :=
   match resolveAsidRoot st asid with
   | some (_, root) => (root.slotAt? 3 (PageTableSlot.indexOf 3 vaddr)).map (·.table)

@@ -171,6 +171,16 @@ open SeLe4n.Kernel.Concurrency
 /-! ### Empty lock-set -/
 
 example : LockSet.empty.pairs = [] := by decide
+-- The unmap declares the leaf table it resolves for write, and nothing for a
+-- root with no leaf table at the address (checked at elaboration, so the suite
+-- binary does not call the unmap's lock set).
+example : (pageLock (ObjId.ofNat 50), AccessMode.write)
+    ∈ (lockSet_vspaceUnmap ⟨1⟩ (ObjId.ofNat 10) (ObjId.ofNat 20)
+        (ObjId.ofNat 10) (ObjId.ofNat 30) (some (ObjId.ofNat 50))).pairs := by decide
+example : (lockSet_vspaceUnmap ⟨1⟩ (ObjId.ofNat 10) (ObjId.ofNat 20)
+      (ObjId.ofNat 10) (ObjId.ofNat 30) none).size = 5 ∧
+    (lockSet_vspaceUnmap ⟨1⟩ (ObjId.ofNat 10) (ObjId.ofNat 20)
+      (ObjId.ofNat 10) (ObjId.ofNat 30) (some (ObjId.ofNat 50))).size = 6 := by decide
 example : LockSet.empty.size = 0 := by decide
 example : LockSet.empty.containsKey (.object ⟨.tcb, ObjId.ofNat 1⟩) = false := by decide
 -- lockAcquireSequence uses List.mergeSort whose internal `O(n log n)` recursion
@@ -979,17 +989,6 @@ private def runPerTransitionShapeChecks : IO Unit := do
     (decide ((pageLock (ObjId.ofNat 50), AccessMode.write)
         ∈ (lockSet_vspaceMap ⟨1⟩ (ObjId.ofNat 10) (ObjId.ofNat 20)
             (ObjId.ofNat 10) (ObjId.ofNat 30) (ObjId.ofNat 50)).pairs))
-  -- The unmap declares the leaf table it resolves for write, and nothing for a
-  -- root with no leaf table at the address.
-  assertBool "vspaceUnmap declares the leaf table for write (its entry)"
-    (decide ((pageLock (ObjId.ofNat 50), AccessMode.write)
-        ∈ (lockSet_vspaceUnmap ⟨1⟩ (ObjId.ofNat 10) (ObjId.ofNat 20)
-            (ObjId.ofNat 10) (ObjId.ofNat 30) (some (ObjId.ofNat 50))).pairs))
-  assertBool "vspaceUnmap size = 5 with no leaf table, 6 with one"
-    (decide ((lockSet_vspaceUnmap ⟨1⟩ (ObjId.ofNat 10) (ObjId.ofNat 20)
-              (ObjId.ofNat 10) (ObjId.ofNat 30) none).size = 5 ∧
-             (lockSet_vspaceUnmap ⟨1⟩ (ObjId.ofNat 10) (ObjId.ofNat 20)
-              (ObjId.ofNat 10) (ObjId.ofNat 30) (some (ObjId.ofNat 50))).size = 6))
   -- The delete of a capability whose mapping record resolves to a VSpace root
   -- declares that root for write (the unmap `cspaceDeleteSlotFinalising`
   -- performs); a capability with no live record declares the pre-BP7.1 four.

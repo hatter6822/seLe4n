@@ -1527,8 +1527,8 @@ def lockSet_vspaceMap (callerTid : ThreadId)
      (vspaceRootLock vspaceRootObjId, .write),
      (cnodeLock frameCnodeObjId, .write),
      (pageLock frameObjId, .write),
-     (stateLevelLock, .read),
-     (pageLock leafTableObjId, .write)]
+     (pageLock leafTableObjId, .write),
+     (stateLevelLock, .read)]
 
 /-- WS-SM SM3.B.3: `lockSet` for `vspaceUnmap`.
 
@@ -2001,7 +2001,8 @@ theorem lockSet_vspaceMap_leafTable_write_mem (callerTid : ThreadId)
           frameCnodeObjId frameObjId leafTableObjId).pairs := by
   unfold lockSet_vspaceMap lockSetOfList
   simp only [List.foldl]
-  exact LockSet.mem_insertOrMerge_write_self _ _
+  exact LockSet.mem_insertOrMerge_write_of_mem_write _ _ _ _
+    (LockSet.mem_insertOrMerge_write_self _ _)
 
 /-- `vspaceUnmap` declares the VSpace root for **write**. -/
 theorem lockSet_vspaceUnmap_root_write_mem (callerTid : ThreadId)
@@ -2042,13 +2043,7 @@ theorem lockSet_vspaceMap_stateLevel_mem (callerTid : ThreadId)
           frameCnodeObjId frameObjId leafTableObjId).pairs := by
   unfold lockSet_vspaceMap lockSetOfList
   simp only [List.foldl]
-  obtain ⟨m, hm⟩ := LockSet.mem_insertOrMerge_self
-    ((((((LockSet.empty.insertOrMerge (tcbLock callerTid) .read).insertOrMerge
-      (cnodeLock cnodeRootObjId) .read).insertOrMerge (vspaceRootLock vspaceRootObjId) .write).insertOrMerge
-      (cnodeLock frameCnodeObjId) .write).insertOrMerge (pageLock frameObjId) .write))
-    stateLevelLock .read
-  exact ⟨m, LockSet.mem_insertOrMerge_of_mem_of_ne _ _ _ _ hm (by
-    simp [stateLevelLock, pageLock])⟩
+  exact LockSet.mem_insertOrMerge_self _ _ _
 
 /-- **WS-ZA ZA5.3 part 4 (PR #956 review)**: a map and any of the four
 capability operations share `stateLevelLock` with the capability operation
@@ -6580,9 +6575,9 @@ theorem lockSet_consistent_vspaceMap (callerTid : ThreadId)
         rcases List.mem_cons.mp hMem with h | hMem
         · rw [h]; simp [pageLock]; decide
         rcases List.mem_cons.mp hMem with h | hMem
-        · rw [h]; simp [stateLevelLock]; decide
-        rcases List.mem_cons.mp hMem with h | hMem
         · rw [h]; simp [pageLock]; decide
+        rcases List.mem_cons.mp hMem with h | hMem
+        · rw [h]; simp [stateLevelLock]; decide
         exact absurd hMem (by intro h; cases h))
 
 /-- WS-SM SM7.D for `.vspaceUnifyInstruction`. -/
