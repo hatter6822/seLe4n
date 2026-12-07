@@ -305,7 +305,7 @@ namespace PhysicalWriteLedger
 noncomputable def toList (l : PhysicalWriteLedger) : List PhysicalWrite := l.ghost.out
 
 /-- An empty ledger provisioned with `ledgerCapacity` entries
-(`size_empty`). -/
+(`empty_bytes_size`). -/
 def empty : PhysicalWriteLedger where
   ghost := SeLe4n.Erased.mk []
   bytes := growZeros ByteArray.empty 24576
@@ -319,7 +319,7 @@ instance : Inhabited PhysicalWriteLedger := ⟨empty⟩
 
 /-- WS-SX SX53.3 part 3.7.1: **the empty ledger is provisioned with
 `ledgerCapacity` entries.** -/
-theorem size_empty : empty.bytes.size = ledgerCapacityBytes := by
+theorem empty_bytes_size : empty.bytes.size = ledgerCapacityBytes := by
   rw [ledgerCapacityBytes_eq]
   simp only [empty, size_growZeros]
   rfl

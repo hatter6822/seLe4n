@@ -5727,7 +5727,7 @@ run_check "INVARIANT" rg -n -U '^  decidable_of_iff \(1024 < n \+ 512\)\n    \(b
 run_check "INVARIANT" rg -n '^noncomputable def ledgerCapacity : Nat := 1024$' SeLe4n/Kernel/Architecture/PhysicalWrite.lean
 run_check "INVARIANT" rg -n '^noncomputable def ledgerCapacityBytes : Nat := ledgerEntryBytes \* ledgerCapacity$' SeLe4n/Kernel/Architecture/PhysicalWrite.lean
 run_check "INVARIANT" rg -n -U '^def empty : PhysicalWriteLedger where\n  ghost := SeLe4n\.Erased\.mk \[\]\n  bytes := growZeros ByteArray\.empty 24576$' SeLe4n/Kernel/Architecture/PhysicalWrite.lean
-run_check "INVARIANT" rg -n '^theorem size_empty : empty\.bytes\.size = ledgerCapacityBytes := by$' SeLe4n/Kernel/Architecture/PhysicalWrite.lean
+run_check "INVARIANT" rg -n '^theorem empty_bytes_size : empty\.bytes\.size = ledgerCapacityBytes := by$' SeLe4n/Kernel/Architecture/PhysicalWrite.lean
 run_check "INVARIANT" rg -n -U '^    Architecture\.ledgerCapacity < st\.physicalWrites\.baseCount st\.physicalWritesDrained \+\n      deleteUnitLedgerMargin$' SeLe4n/Kernel/Capability/FrameFinalise.lean
 run_negative_check "INVARIANT" rg -n '(deleteLedgerCapacity|ledgerInitialEntries)' SeLe4n
 run_check "INVARIANT" rg -n '^@\[csimp\] theorem cspaceRevokeRunR_eq_reported : @cspaceRevokeRunR = @cspaceRevokeRunReported :=' SeLe4n/Kernel/Capability/FrameFinalise.lean

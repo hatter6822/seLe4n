@@ -2220,7 +2220,7 @@ def architectureGuarantees : List Name := [
   ``SeLe4n.Kernel.Architecture.PhysicalWriteLedger.toList_push,
   ``SeLe4n.Kernel.Architecture.PhysicalWriteLedger.toList_pushAll,
   ``SeLe4n.Kernel.Architecture.PhysicalWriteLedger.toList_pushAllAfter_cons,
-  ``SeLe4n.Kernel.Architecture.PhysicalWriteLedger.size_empty,
+  ``SeLe4n.Kernel.Architecture.PhysicalWriteLedger.empty_bytes_size,
   ``SeLe4n.Kernel.Architecture.PhysicalWriteLedger.size_fresh,
   ``SeLe4n.Kernel.Architecture.PhysicalWriteLedger.size_pushWords_of_room,
   ``SeLe4n.Kernel.Architecture.ledgerCapacity_eq,
