@@ -3009,6 +3009,8 @@ def platformGuarantees : List Name := [
   ``SeLe4n.Platform.Boot.installRootServer_preserves_mappingsCovered,
   ``SeLe4n.Platform.Boot.installRootServer_preserves_tableRefsRecorded,
   ``SeLe4n.Platform.Boot.rootServerVSpace_walkComplete,
+  ``SeLe4n.Platform.Boot.installRootServer_preserves_tableEntriesAgree,
+  ``SeLe4n.Platform.Boot.rootServerVSpace_entriesAgree,
   ``SeLe4n.Platform.Boot.PlatformConfig.fromDeviceTree_deployment,
   ``SeLe4n.Platform.Boot.PlatformConfig.wellFormed_bootInterfacesWellFormed,
   ``SeLe4n.Platform.Boot.PlatformConfig.wellFormed_bootIssuesNoInterruptHandler,

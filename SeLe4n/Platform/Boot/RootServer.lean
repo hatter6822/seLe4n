@@ -76,21 +76,44 @@ def rootServerFrame (r : RootServerReservation) : FrameObject :=
   { base := r.pageAddr 0, mapEpoch := 1, writeMode := true }
 
 /-- The level-`l` table: the reservation's page `l`, installed in address space
-    `vsId` at the slot the walk to the buffer address takes. -/
+    `vsId` at the slot the walk to the buffer address takes.  WS-SX SX53.3 part
+    3.3: at levels 1 and 2 the entry the walk takes holds the next level's table,
+    its descriptor and its object, as `.pageTableMap` writes the parent's entry
+    (seL4's `create_it_pt_cap` stores the PDE); every other entry is invalid. -/
 def rootServerTable (r : RootServerReservation) (vsId : SeLe4n.ObjId) (l : Nat) :
     PageTableObject :=
-  ({ base := r.pageAddr l } : PageTableObject).installedAt vsId l
+  let t := ({ base := r.pageAddr l } : PageTableObject).installedAt vsId l
     (PageTableSlot.indexOf l r.bufferVAddr)
+  if l < 3 then
+    t.withEntry (PageTableSlot.indexOf (l + 1) r.bufferVAddr)
+      (tableDescriptorWord (r.pageAddr (l + 1))) (tableEntryObjectWord (r.objId (l + 1)))
+  else t
+
+/-- The level-`l` table sits on the reservation's page `l`. -/
+theorem rootServerTable_base (r : RootServerReservation) (vsId : SeLe4n.ObjId) (l : Nat) :
+    (rootServerTable r vsId l).base = r.pageAddr l := by
+  unfold rootServerTable
+  split <;> rfl
 
 /-- The table slot of level `l` on the walk to the buffer address. -/
 def rootServerTableSlot (r : RootServerReservation) (l : Nat) : PageTableSlot :=
   ⟨l, PageTableSlot.indexOf l r.bufferVAddr, r.objId l⟩
 
-/-- The root task's address space once the stage has run: the three table slots
-    after its own, the buffer's translation, and its mapping epoch 0. -/
-def rootServerVSpace (r : RootServerReservation) (vs : VSpaceRoot) : VSpaceRoot :=
+/-- The root task's address space with its three tables linked: the three table
+    slots after its own, and (WS-SX SX53.3 part 3.3) the top-level entry the walk
+    to the buffer address takes holding the level-1 table, its descriptor and
+    its object. -/
+def rootServerTableLinks (r : RootServerReservation) (vs : VSpaceRoot) : VSpaceRoot :=
   { vs with
     tables := vs.tables ++ [rootServerTableSlot r 1, rootServerTableSlot r 2, rootServerTableSlot r 3]
+    topEntries := vs.topEntries.writeEntry (PageTableSlot.indexOf 1 r.bufferVAddr)
+      (tableDescriptorWord (r.pageAddr 1)) (tableEntryObjectWord (r.objId 1)) }
+
+/-- The root task's address space once the stage has run: its three tables
+    linked (`rootServerTableLinks`), the buffer's translation, and its mapping
+    epoch 0. -/
+def rootServerVSpace (r : RootServerReservation) (vs : VSpaceRoot) : VSpaceRoot :=
+  { rootServerTableLinks r vs with
     mappings := vs.mappings.insert r.bufferVAddr (r.pageAddr 0, rootServerBufferPerms)
     mappingEpochs := vs.mappingEpochs.insert r.bufferVAddr 0 }
 
@@ -897,7 +920,9 @@ theorem rootServerTable_bootObjectShape {r : RootServerReservation} {vsId : SeLe
     bootObjectShape (.pageTable (rootServerTable r vsId l)) :=
   ⟨⟨fun _ e => (by cases e), fun _ e => (by cases e), fun _ e => (by cases e),
     fun _ e => (by cases e), fun _ e => (by cases e), fun _ e => (by cases e),
-    fun _ e => (by cases e), fun _ e => (by cases e), fun p e => by cases e; exact h⟩,
+    fun _ e => (by cases e), fun _ e => (by cases e), fun p e => by
+      cases e; show (rootServerTable r vsId l).base.toNat % SeLe4n.pageBytes = 0
+      rw [rootServerTable_base]; exact h⟩,
    fun _ e => (by cases e), fun _ e => (by cases e)⟩
 
 /-- **The root task's address space keeps its mapping facts**: the buffer's

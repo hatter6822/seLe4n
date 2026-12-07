@@ -57,6 +57,7 @@ import SeLe4n.Kernel.Scheduler.Operations.ResumeDelivery
 import SeLe4n.Platform.Contract
 import SeLe4n.Platform.Boot
 import SeLe4n.Platform.Boot.RootServerCoverage
+import SeLe4n.Platform.Boot.BootTableCoverage
 import SeLe4n.Platform.FFI
 import SeLe4n.Platform.Sim.Contract
 import SeLe4n.Platform.RPi5.Contract
