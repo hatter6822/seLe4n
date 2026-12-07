@@ -1497,15 +1497,15 @@ theorem lockSet_untypedRetype_size_le (a : ThreadId) (b c d : ObjId) (e : Nat �
     maxLockSetSize] at h ⊢
   omega
 
-theorem lockSet_vspaceMap_size_le (a : ThreadId) (b c d e : ObjId) :
-    (lockSet_vspaceMap a b c d e).size ≤ maxLockSetSize := by
+theorem lockSet_vspaceMap_size_le (a : ThreadId) (b c d e f : ObjId) :
+    (lockSet_vspaceMap a b c d e f).size ≤ maxLockSetSize := by
   unfold lockSet_vspaceMap maxLockSetSize
   exact Nat.le_trans (lockSetOfList_size_le _) (by size_bound)
 
-theorem lockSet_vspaceUnmap_size_le (a : ThreadId) (b c d e : ObjId) :
-    (lockSet_vspaceUnmap a b c d e).size ≤ maxLockSetSize := by
+theorem lockSet_vspaceUnmap_size_le (a : ThreadId) (b c d e : ObjId) (f : Option ObjId) :
+    (lockSet_vspaceUnmap a b c d e f).size ≤ maxLockSetSize := by
   unfold lockSet_vspaceUnmap maxLockSetSize
-  exact Nat.le_trans (lockSetOfList_size_le _) (by size_bound)
+  exact Nat.le_trans (size_le_1 _ _) (by size_bound)
 
 /-- **PR #845 review (P2)**: `.vspaceUnifyInstruction` (WS-SM SM7.D) is within
 the deadlock bound.  Same three-lock footprint as its VSpace siblings, differing
@@ -1776,8 +1776,8 @@ theorem lockSetTransitions_within_bound :
     (∀ a b c, (lockSet_cspaceMove a b c).size ≤ maxLockSetSize) ∧
     (∀ a b c d, (lockSet_cspaceDelete a b c d).size ≤ maxLockSetSize) ∧
     (∀ a b c d e g f n, (lockSet_untypedRetype a b c d e g f n).size ≤ maxLockSetSize) ∧
-    (∀ a b c d e, (lockSet_vspaceMap a b c d e).size ≤ maxLockSetSize) ∧
-    (∀ a b c d e, (lockSet_vspaceUnmap a b c d e).size ≤ maxLockSetSize) ∧
+    (∀ a b c d e f, (lockSet_vspaceMap a b c d e f).size ≤ maxLockSetSize) ∧
+    (∀ a b c d e f, (lockSet_vspaceUnmap a b c d e f).size ≤ maxLockSetSize) ∧
     (∀ a b c, (lockSet_vspaceUnifyInstruction a b c).size ≤ maxLockSetSize) ∧
     (∀ a b t, (lockSet_declassify a b t).size ≤ maxLockSetSize) ∧
     (∀ a b c d e f, (lockSet_declassifySignal a b c d e f).size ≤ maxLockSetSize) ∧

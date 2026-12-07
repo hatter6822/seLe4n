@@ -1508,17 +1508,27 @@ does, at the ASID and address it records — the unmap of that address followed
 by the fresh mapping.  The unmap writes the root the ASID resolves to (this
 set's write member), and the TLB, shootdown and instruction-cache state the
 fresh mapping's own shootdown also writes, none a lock subject; its footprint
-is `lockSet_vspaceUnmap`'s, which this set contains. -/
+is `lockSet_vspaceUnmap`'s, which this set contains.
+
+**The leaf table.**  seL4's `performPageInvocationMap` writes the page's entry
+in the leaf page table (`storePTE`), so the map writes a page table beside the
+root: the table the root's level-3 slot names for the address
+(`Architecture.leafTableAt?`), declared for **write** under its `pageLock`, the
+lock a page table's own install takes (`lockSet_pageTableMap`).  The map's arm
+refuses a root with no leaf table for the address before any write
+(`asidTranslationReady`), so the member is always resolved where the arm writes
+(`vspaceMapFromFrameCap_leafTable`). -/
 def lockSet_vspaceMap (callerTid : ThreadId)
     (cnodeRootObjId : ObjId) (vspaceRootObjId : ObjId)
-    (frameCnodeObjId frameObjId : ObjId) : LockSet :=
+    (frameCnodeObjId frameObjId leafTableObjId : ObjId) : LockSet :=
   lockSetOfList
     [(tcbLock callerTid, .read),
      (cnodeLock cnodeRootObjId, .read),
      (vspaceRootLock vspaceRootObjId, .write),
      (cnodeLock frameCnodeObjId, .write),
      (pageLock frameObjId, .write),
-     (stateLevelLock, .read)]
+     (stateLevelLock, .read),
+     (pageLock leafTableObjId, .write)]
 
 /-- WS-SM SM3.B.3: `lockSet` for `vspaceUnmap`.
 
@@ -1528,17 +1538,24 @@ mapping is removed only while the entry still holds that frame's page), writes
 the root its recorded ASID resolves to, and clears the capability's mapping
 record by rewriting the capability's CNode — link words included, read and
 written back unchanged, so the CDT subject is held in read mode exactly as the
-map's record write holds it. -/
+map's record write holds it.
+
+**The leaf table.**  seL4's unmap writes the invalid entry into the leaf page
+table, so the set declares for **write** the table the root's level-3 slot
+names for the recorded address (`Architecture.leafTableAt?`), when the root
+holds one; a root with none has no leaf entry to write. -/
 def lockSet_vspaceUnmap (callerTid : ThreadId)
     (cnodeRootObjId : ObjId) (vspaceRootObjId : ObjId)
-    (frameCnodeObjId frameObjId : ObjId) : LockSet :=
-  lockSetOfList
-    [(tcbLock callerTid, .read),
-     (cnodeLock cnodeRootObjId, .read),
-     (vspaceRootLock vspaceRootObjId, .write),
-     (cnodeLock frameCnodeObjId, .write),
-     (pageLock frameObjId, .read),
-     (stateLevelLock, .read)]
+    (frameCnodeObjId frameObjId : ObjId) (leafTableObjId : Option ObjId) : LockSet :=
+  lockSetExtendOpt
+    (lockSetOfList
+      [(tcbLock callerTid, .read),
+       (cnodeLock cnodeRootObjId, .read),
+       (vspaceRootLock vspaceRootObjId, .write),
+       (cnodeLock frameCnodeObjId, .write),
+       (pageLock frameObjId, .read),
+       (stateLevelLock, .read)])
+    (leafTableObjId.map fun l => (pageLock l, .write))
 
 /-- WS-SM SM7.D: `lockSet` for `vspaceUnifyInstruction`.
 
@@ -1936,27 +1953,81 @@ theorem lockSet_cspaceDelete_unmappedRoot_write_mem (callerTid : ThreadId)
 CNode in **write** mode — the CNode `cspaceRecordFrameMapping` rewrites to
 carry the mapping record. -/
 theorem lockSet_vspaceMap_frameCnode_write_mem (callerTid : ThreadId)
-    (cnodeRootObjId vspaceRootObjId frameCnodeObjId frameObjId : ObjId) :
+    (cnodeRootObjId vspaceRootObjId frameCnodeObjId frameObjId leafTableObjId : ObjId) :
     (cnodeLock frameCnodeObjId, AccessMode.write)
       ∈ (lockSet_vspaceMap callerTid cnodeRootObjId vspaceRootObjId
-          frameCnodeObjId frameObjId).pairs := by
+          frameCnodeObjId frameObjId leafTableObjId).pairs := by
+  unfold lockSet_vspaceMap lockSetOfList
+  simp only [List.foldl]
+  exact LockSet.mem_insertOrMerge_write_of_mem_write _ _ _ _
+    (LockSet.mem_insertOrMerge_write_of_mem_write _ _ _ _
+      (LockSet.mem_insertOrMerge_write_of_mem_write _ _ _ _
+        (LockSet.mem_insertOrMerge_write_self _ _)))
+
+/-- **PR #904 review (`v0.36.41`)**: `vspaceMap` declares the frame in **write**
+mode — the frame `tagFrameMapping` rewrites to advance its mapping epoch. -/
+theorem lockSet_vspaceMap_frame_write_mem (callerTid : ThreadId)
+    (cnodeRootObjId vspaceRootObjId frameCnodeObjId frameObjId leafTableObjId : ObjId) :
+    (pageLock frameObjId, AccessMode.write)
+      ∈ (lockSet_vspaceMap callerTid cnodeRootObjId vspaceRootObjId
+          frameCnodeObjId frameObjId leafTableObjId).pairs := by
   unfold lockSet_vspaceMap lockSetOfList
   simp only [List.foldl]
   exact LockSet.mem_insertOrMerge_write_of_mem_write _ _ _ _
     (LockSet.mem_insertOrMerge_write_of_mem_write _ _ _ _
       (LockSet.mem_insertOrMerge_write_self _ _))
 
-/-- **PR #904 review (`v0.36.41`)**: `vspaceMap` declares the frame in **write**
-mode — the frame `tagFrameMapping` rewrites to advance its mapping epoch. -/
-theorem lockSet_vspaceMap_frame_write_mem (callerTid : ThreadId)
-    (cnodeRootObjId vspaceRootObjId frameCnodeObjId frameObjId : ObjId) :
-    (pageLock frameObjId, AccessMode.write)
+/-- `vspaceMap` declares the VSpace root for **write** — the root the map
+stores its translation in. -/
+theorem lockSet_vspaceMap_root_write_mem (callerTid : ThreadId)
+    (cnodeRootObjId vspaceRootObjId frameCnodeObjId frameObjId leafTableObjId : ObjId) :
+    (vspaceRootLock vspaceRootObjId, AccessMode.write)
       ∈ (lockSet_vspaceMap callerTid cnodeRootObjId vspaceRootObjId
-          frameCnodeObjId frameObjId).pairs := by
+          frameCnodeObjId frameObjId leafTableObjId).pairs := by
   unfold lockSet_vspaceMap lockSetOfList
   simp only [List.foldl]
   exact LockSet.mem_insertOrMerge_write_of_mem_write _ _ _ _
-    (LockSet.mem_insertOrMerge_write_self _ _)
+    (LockSet.mem_insertOrMerge_write_of_mem_write _ _ _ _
+      (LockSet.mem_insertOrMerge_write_of_mem_write _ _ _ _
+        (LockSet.mem_insertOrMerge_write_of_mem_write _ _ _ _
+          (LockSet.mem_insertOrMerge_write_self _ _))))
+
+/-- `vspaceMap` declares the leaf table for **write** — the page table whose
+entry for the address seL4's `storePTE` writes. -/
+theorem lockSet_vspaceMap_leafTable_write_mem (callerTid : ThreadId)
+    (cnodeRootObjId vspaceRootObjId frameCnodeObjId frameObjId leafTableObjId : ObjId) :
+    (pageLock leafTableObjId, AccessMode.write)
+      ∈ (lockSet_vspaceMap callerTid cnodeRootObjId vspaceRootObjId
+          frameCnodeObjId frameObjId leafTableObjId).pairs := by
+  unfold lockSet_vspaceMap lockSetOfList
+  simp only [List.foldl]
+  exact LockSet.mem_insertOrMerge_write_self _ _
+
+/-- `vspaceUnmap` declares the VSpace root for **write**. -/
+theorem lockSet_vspaceUnmap_root_write_mem (callerTid : ThreadId)
+    (cnodeRootObjId vspaceRootObjId frameCnodeObjId frameObjId : ObjId)
+    (leafTableObjId : Option ObjId) :
+    (vspaceRootLock vspaceRootObjId, AccessMode.write)
+      ∈ (lockSet_vspaceUnmap callerTid cnodeRootObjId vspaceRootObjId
+          frameCnodeObjId frameObjId leafTableObjId).pairs := by
+  unfold lockSet_vspaceUnmap
+  refine mem_write_lockSetExtendOpt _ _ _ ?_
+  unfold lockSetOfList
+  simp only [List.foldl]
+  exact LockSet.mem_insertOrMerge_write_of_mem_write _ _ _ _
+    (LockSet.mem_insertOrMerge_write_of_mem_write _ _ _ _
+      (LockSet.mem_insertOrMerge_write_of_mem_write _ _ _ _
+        (LockSet.mem_insertOrMerge_write_self _ _)))
+
+/-- `vspaceUnmap` declares the leaf table it resolves for **write** — the page
+table whose entry for the address the unmap invalidates. -/
+theorem lockSet_vspaceUnmap_leafTable_write_mem (callerTid : ThreadId)
+    (cnodeRootObjId vspaceRootObjId frameCnodeObjId frameObjId leafTableObjId : ObjId) :
+    (pageLock leafTableObjId, AccessMode.write)
+      ∈ (lockSet_vspaceUnmap callerTid cnodeRootObjId vspaceRootObjId
+          frameCnodeObjId frameObjId (some leafTableObjId)).pairs := by
+  unfold lockSet_vspaceUnmap lockSetExtendOpt
+  exact LockSet.mem_insertOrMerge_write_self _ _
 
 /-- **WS-ZA ZA5.3 part 4 (PR #956 review)**: `vspaceMap` declares the
 derivation tree's subject, so it meets every operation that rewrites slot links
@@ -1965,26 +2036,32 @@ capability's whole CNode, and a link writer may rewrite the link words of a slot
 in that same CNode without naming it; this is the member that makes the two
 conflict rather than run concurrently. -/
 theorem lockSet_vspaceMap_stateLevel_mem (callerTid : ThreadId)
-    (cnodeRootObjId vspaceRootObjId frameCnodeObjId frameObjId : ObjId) :
+    (cnodeRootObjId vspaceRootObjId frameCnodeObjId frameObjId leafTableObjId : ObjId) :
     ∃ m, (stateLevelLock, m)
       ∈ (lockSet_vspaceMap callerTid cnodeRootObjId vspaceRootObjId
-          frameCnodeObjId frameObjId).pairs := by
+          frameCnodeObjId frameObjId leafTableObjId).pairs := by
   unfold lockSet_vspaceMap lockSetOfList
   simp only [List.foldl]
-  exact LockSet.mem_insertOrMerge_self _ _ _
+  obtain ⟨m, hm⟩ := LockSet.mem_insertOrMerge_self
+    ((((((LockSet.empty.insertOrMerge (tcbLock callerTid) .read).insertOrMerge
+      (cnodeLock cnodeRootObjId) .read).insertOrMerge (vspaceRootLock vspaceRootObjId) .write).insertOrMerge
+      (cnodeLock frameCnodeObjId) .write).insertOrMerge (pageLock frameObjId) .write))
+    stateLevelLock .read
+  exact ⟨m, LockSet.mem_insertOrMerge_of_mem_of_ne _ _ _ _ hm (by
+    simp [stateLevelLock, pageLock])⟩
 
 /-- **WS-ZA ZA5.3 part 4 (PR #956 review)**: a map and any of the four
 capability operations share `stateLevelLock` with the capability operation
 holding it for write, so no two-phase-locking consumer may run them
 concurrently. -/
 theorem vspaceMap_capabilityOps_share_serialization (callerA callerB : ThreadId)
-    (cnRoot vRoot frameCn frame src dst : ObjId) :
-    (∃ m, (stateLevelLock, m) ∈ (lockSet_vspaceMap callerA cnRoot vRoot frameCn frame).pairs) ∧
+    (cnRoot vRoot frameCn frame leaf src dst : ObjId) :
+    (∃ m, (stateLevelLock, m) ∈ (lockSet_vspaceMap callerA cnRoot vRoot frameCn frame leaf).pairs) ∧
     (stateLevelLock, AccessMode.write) ∈ (lockSet_cspaceMint callerB src dst).pairs ∧
     (stateLevelLock, AccessMode.write) ∈ (lockSet_cspaceCopy callerB src dst).pairs ∧
     (stateLevelLock, AccessMode.write) ∈ (lockSet_cspaceMove callerB src dst).pairs ∧
     (stateLevelLock, AccessMode.write) ∈ (lockSet_cspaceDelete callerB src dst none).pairs :=
-  ⟨lockSet_vspaceMap_stateLevel_mem callerA cnRoot vRoot frameCn frame,
+  ⟨lockSet_vspaceMap_stateLevel_mem callerA cnRoot vRoot frameCn frame leaf,
    lockSet_cspaceMint_stateLevel_write_mem callerB src dst,
    lockSet_cspaceCopy_stateLevel_write_mem callerB src dst,
    lockSet_cspaceMove_stateLevel_write_mem callerB src dst,
@@ -6487,8 +6564,8 @@ theorem lockSet_consistent_untypedRetype (callerTid : ThreadId)
 
 /-- WS-SM SM3.B.4 for `.vspaceMap`. -/
 theorem lockSet_consistent_vspaceMap (callerTid : ThreadId)
-    (cnRoot vId frameCn frameId : ObjId) :
-    ∀ p ∈ (lockSet_vspaceMap callerTid cnRoot vId frameCn frameId).pairs,
+    (cnRoot vId frameCn frameId leafId : ObjId) :
+    ∀ p ∈ (lockSet_vspaceMap callerTid cnRoot vId frameCn frameId leafId).pairs,
       p.fst.kind ∈ permittedKinds .vspaceMap :=
   lockSet_consistent_of_extended_base _ _
     (by intro p hMem
@@ -6504,6 +6581,8 @@ theorem lockSet_consistent_vspaceMap (callerTid : ThreadId)
         · rw [h]; simp [pageLock]; decide
         rcases List.mem_cons.mp hMem with h | hMem
         · rw [h]; simp [stateLevelLock]; decide
+        rcases List.mem_cons.mp hMem with h | hMem
+        · rw [h]; simp [pageLock]; decide
         exact absurd hMem (by intro h; cases h))
 
 /-- WS-SM SM7.D for `.vspaceUnifyInstruction`. -/
@@ -6523,10 +6602,10 @@ theorem lockSet_consistent_vspaceUnifyInstruction (callerTid : ThreadId)
 
 /-- WS-SM SM3.B.4 for `.vspaceUnmap`. -/
 theorem lockSet_consistent_vspaceUnmap (callerTid : ThreadId)
-    (cnRoot vId frameCn frameId : ObjId) :
-    ∀ p ∈ (lockSet_vspaceUnmap callerTid cnRoot vId frameCn frameId).pairs,
+    (cnRoot vId frameCn frameId : ObjId) (leafId : Option ObjId) :
+    ∀ p ∈ (lockSet_vspaceUnmap callerTid cnRoot vId frameCn frameId leafId).pairs,
       p.fst.kind ∈ permittedKinds .vspaceUnmap :=
-  lockSet_consistent_of_extended_base _ _
+  lockSet_consistent_base_plus_opt _ _ _
     (by intro p hMem
         rcases List.mem_cons.mp hMem with h | hMem
         · rw [h]; simp; decide
@@ -6541,6 +6620,12 @@ theorem lockSet_consistent_vspaceUnmap (callerTid : ThreadId)
         rcases List.mem_cons.mp hMem with h | hMem
         · rw [h]; simp [stateLevelLock]; decide
         exact absurd hMem (by intro h; cases h))
+    (by intro pp hpp
+        cases leafId with
+        | none => cases hpp
+        | some l =>
+            cases hpp
+            simp [pageLock]; decide)
 
 /-- WS-SM SM3.B.4 for `.serviceRegister`.
 

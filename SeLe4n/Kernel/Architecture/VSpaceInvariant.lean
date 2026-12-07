@@ -1109,6 +1109,40 @@ theorem vspaceUnmapPage_resolveAsidRoot_agreement
               (hAsidEq ▸ hTablePost) hObjEq hAsidEq
           exact ⟨rootId, root', hResolve'⟩
 
+/-- **The unmap keeps the root its ASID resolves to, and that root's tables**:
+it rewrites only the root's translation and epoch tables, so every leaf table
+the root resolves for any address is the one it resolved before
+(`leafTableAt?`). -/
+theorem vspaceUnmapPage_resolveAsidRoot_tables
+    {st st' : SystemState} {asid : SeLe4n.ASID} {vaddr : SeLe4n.VAddr}
+    (hObjInv : st.objects.invExt)
+    (hStep : vspaceUnmapPage asid vaddr st = .ok ((), st'))
+    {rootId : SeLe4n.ObjId} {root : VSpaceRoot}
+    (hResolve : resolveAsidRoot st asid = some (rootId, root)) :
+    ∃ root', resolveAsidRoot st' asid = some (rootId, root') ∧ root'.tables = root.tables := by
+  unfold vspaceUnmapPage at hStep
+  rw [hResolve] at hStep
+  cases hUnmapRoot : root.unmapPage vaddr with
+  | none => simp [hUnmapRoot] at hStep
+  | some root' =>
+      have hStore : storeObject rootId (.vspaceRoot root') (recordPhysicalWrites st (mappingStore? st root' vaddr).toList) = .ok ((), st') := by
+        simpa [hUnmapRoot] using hStep
+      rcases resolveAsidRoot_some_implies_obj st asid rootId root hResolve with ⟨hTblRoot, hObjRoot, hAsidRoot⟩
+      have hAsidPreserved : root'.asid = root.asid :=
+        VSpaceRoot.unmapPage_asid_eq root root' vaddr hUnmapRoot
+      have hObjEq : st'.objects[rootId]? = some (.vspaceRoot root') :=
+        storeObject_objects_eq (recordPhysicalWrites st _) st' rootId (.vspaceRoot root') hObjInv hStore
+      have hTablePost : st'.asidLookup root'.asid = some rootId :=
+        by rw [storeObject_asidLookup hStore (by simpa using hObjInv)
+            (SystemState.asidPoolAt?_of_kind (by simpa using hObjRoot)), hAsidPreserved, hAsidRoot]; exact hTblRoot
+      have hAsidEq : root'.asid = asid := hAsidPreserved.trans hAsidRoot
+      refine ⟨root', resolveAsidRoot_of_asidLookup st' asid rootId root'
+        (resolveAsidRoot_some_ne_invalid hResolve) (hAsidEq ▸ hTablePost) hObjEq hAsidEq, ?_⟩
+      unfold VSpaceRoot.unmapPage at hUnmapRoot
+      split at hUnmapRoot
+      · cases hUnmapRoot
+      · cases hUnmapRoot; rfl
+
 -- ============================================================================
 -- AK3-B.5 (A-H01 / HIGH): W^X four-layer defense composition theorem
 -- ============================================================================

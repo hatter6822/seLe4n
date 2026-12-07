@@ -71,6 +71,37 @@ def asidTranslationReady (st : SystemState) (asid : SeLe4n.ASID) (vaddr : SeLe4n
   | some (_, root) => root.translationReady vaddr
   | none => true
 
+/-- **The leaf table of the walk to `vaddr`**: the page table the root `asid`
+resolves to holds at its level-3 slot for the address, the table whose entry
+for the page seL4's `storePTE` writes on a map and invalidates on an unmap;
+`none` where the ASID resolves to no root or the root holds no such table.
+What a frame map's or unmap's footprint locks beside the root
+(`Concurrency.lockSet_vspaceMap`, `Concurrency.lockSet_vspaceUnmap`). -/
+def leafTableAt? (st : SystemState) (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr) :
+    Option SeLe4n.ObjId :=
+  match resolveAsidRoot st asid with
+  | some (_, root) => (root.slotAt? 3 (PageTableSlot.indexOf 3 vaddr)).map (·.table)
+  | none => none
+
+/-- **A root ready for a mapping at `vaddr` has its leaf table**: the walk is
+complete, so its level-3 slot for the address is present. -/
+theorem leafTableAt?_of_translationReady {st : SystemState} {asid : SeLe4n.ASID}
+    {vaddr : SeLe4n.VAddr} {rootId : SeLe4n.ObjId} {root : VSpaceRoot}
+    (hR : resolveAsidRoot st asid = some (rootId, root))
+    (hReady : asidTranslationReady st asid vaddr = true) :
+    ∃ s, root.slotAt? 3 (PageTableSlot.indexOf 3 vaddr) = some s ∧
+      leafTableAt? st asid vaddr = some s.table := by
+  unfold asidTranslationReady at hReady
+  rw [hR] at hReady
+  unfold VSpaceRoot.translationReady VSpaceRoot.walkComplete VSpaceRoot.translationLevels at hReady
+  simp only [Bool.and_eq_true, List.all_cons, List.all_nil, Bool.and_true] at hReady
+  obtain ⟨-, -, -, h3⟩ := hReady
+  obtain ⟨s, hs⟩ := Option.isSome_iff_exists.1 h3
+  refine ⟨s, hs, ?_⟩
+  unfold leafTableAt?
+  rw [hR]
+  simp [hs]
+
 /-- WS-H11/A-05: Default physical address space bound (ARM64 52-bit LPA maximum).
     Used as the upper bound for model-level reasoning. Platform-specific bounds
     (e.g., 40-bit for the RPi5's Cortex-A76) are enforced via `physicalAddressBoundForConfig`.
