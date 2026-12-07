@@ -5,9 +5,9 @@
     "url": "https://github.com/hatter6822/seLe4n",
     "head": {
       "branch": "table-entries-in-step-writers",
-      "commit_sha": "64f8bbac80f4dc86e42bbb6649088dabf5ecbd7c",
-      "tree_sha": "4b7ec825d35760b08e363eeccbab446979807c15",
-      "committed_at_utc": "2026-12-07T04:14:12+00:00"
+      "commit_sha": "c2582e626dcf43777d36c0fa4d18f7f24d6bdeea",
+      "tree_sha": "6358c1e7d041878216edc1fd867af46e268a6726",
+      "committed_at_utc": "2026-12-07T04:26:35+00:00"
     }
   },
   "source_sync": {
@@ -17,7 +17,7 @@
       "tests/**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "7fc15800335dbb73d1de4fccd123fb907818a071d4f6a1b02a372228993edf01"
+    "source_digest": "c8eccb76f8f7b490431ca227f92dee74bcc9ad2c1324f4d92f8f4e0aaa097d47"
   },
   "summary": {
     "module_count": 836,
@@ -375180,8 +375180,8 @@
         },
         {
           "kind": "theorem",
-          "name": "cspaceDeleteSlotFinalising_retireUnnamed",
-          "full_name": "SeLe4n.Kernel.cspaceDeleteSlotFinalising_retireUnnamed",
+          "name": "finaliseDestroyedCapabilities_retireUnnamed",
+          "full_name": "SeLe4n.Kernel.finaliseDestroyedCapabilities_retireUnnamed",
           "line": 359,
           "called": [
             "SeLe4n.InterruptLineSet.capacity",
@@ -375225,12 +375225,12 @@
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.cspaceDeleteSlotFinalising",
             "SeLe4n.Kernel.cspaceDeleteSlotFinalising_ok",
-            "SeLe4n.Kernel.cspaceDeleteSlotFinalising_retireUnnamed",
             "SeLe4n.Kernel.cspaceDeleteSlot_coverage",
             "SeLe4n.Kernel.cspaceDeleteSlot_preserves_teardownWellFormed",
             "SeLe4n.Kernel.finaliseDestroyedCapabilities_ok_frame",
             "SeLe4n.Kernel.finaliseDestroyedCapabilities_preserves_mappingsCovered",
             "SeLe4n.Kernel.finaliseDestroyedCapabilities_preserves_tableRefsRecorded",
+            "SeLe4n.Kernel.finaliseDestroyedCapabilities_retireUnnamed",
             "SeLe4n.Kernel.retireFinalisedObject_preserves_coverage",
             "SeLe4n.Kernel.retireFinalisedObject_preserves_mappingsCovered",
             "SeLe4n.Kernel.teardownWellFormed",
@@ -524133,12 +524133,12 @@
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.cspaceDeleteSlotFinalising",
             "SeLe4n.Kernel.cspaceDeleteSlotFinalising_ok",
-            "SeLe4n.Kernel.cspaceDeleteSlotFinalising_retireUnnamed",
             "SeLe4n.Kernel.cspaceDeleteSlot_coverage",
             "SeLe4n.Kernel.cspaceDeleteSlot_preserves_teardownWellFormed",
             "SeLe4n.Kernel.cspaceDeleteSlot_tableLinksKept",
             "SeLe4n.Kernel.finaliseDestroyedCapabilities_ok_frame",
             "SeLe4n.Kernel.finaliseDestroyedCapabilities_preserves_tableEntriesAgree",
+            "SeLe4n.Kernel.finaliseDestroyedCapabilities_retireUnnamed",
             "SeLe4n.Kernel.retireFinalisedObject_preserves_tableEntriesAgree",
             "SeLe4n.Kernel.tableEntriesAgree_of_tableLinksKept",
             "SeLe4n.Kernel.teardownWellFormed",

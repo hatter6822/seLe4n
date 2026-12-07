@@ -356,7 +356,7 @@ page table only through the final `.object` capability the delete destroyed
 (`slotRetireTarget_pageTable`), which named the table to the finalisation,
 whose detach took its slot out of its root
 (`finaliseDestroyedCapabilities_unnames`). -/
-theorem cspaceDeleteSlotFinalising_retireUnnamed (ec : Concurrency.CoreId) (addr : CSpaceAddr)
+theorem finaliseDestroyedCapabilities_retireUnnamed (ec : Concurrency.CoreId) (addr : CSpaceAddr)
     {st st1 st2 : SystemState} (hW : teardownWellFormed st) (hT : tableRefsRecorded st)
     (hD : cspaceDeleteSlot addr st = .ok ((), st1))
     (hF : finaliseDestroyedCapabilities ec (slotPageTables st addr) (slotMappedPages st addr)
@@ -394,7 +394,7 @@ theorem cspaceDeleteSlotFinalising_retireUnnamed (ec : Concurrency.CoreId) (addr
 /-- **`.cspaceDelete` keeps every mapping's tables and every slot's record**:
 the slot delete writes a CNode or a thread, the finalisation keeps both facts,
 and the retire erases a page table only where no slot names it
-(`cspaceDeleteSlotFinalising_retireUnnamed`). -/
+(`finaliseDestroyedCapabilities_retireUnnamed`). -/
 theorem cspaceDeleteSlotFinalising_preserves_coverage (ec : Concurrency.CoreId) (addr : CSpaceAddr)
     {st st' : SystemState} (hW : teardownWellFormed st)
     (h : cspaceDeleteSlotFinalising ec addr st = .ok ((), st')) :
@@ -408,7 +408,7 @@ theorem cspaceDeleteSlotFinalising_preserves_coverage (ec : Concurrency.CoreId) 
   · exact retireFinalisedObject_preserves_mappingsCovered ec _ _ st2 hI2
       (finaliseDestroyedCapabilities_preserves_mappingsCovered ec _ _ hW1 (k1C hC) hF)
   · exact (retireFinalisedObject_preserves_coverage ec _ _ st2 hI2
-      (cspaceDeleteSlotFinalising_retireUnnamed ec addr hW hT hD hF)).2
+      (finaliseDestroyedCapabilities_retireUnnamed ec addr hW hT hD hF)).2
       (finaliseDestroyedCapabilities_preserves_tableRefsRecorded ec _ _ hW1 (k1T hT) hF)
 
 /-- The finalisation of one object alone keeps both facts: it writes no root

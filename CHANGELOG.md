@@ -29,7 +29,7 @@
   `cspaceDeleteSlotZombie_preserves_tableEntriesAgree`,
   `cspaceRevokeCdtFinalising_preserves_tableEntriesAgree`). The argument that
   no slot names the retired table is now one lemma,
-  `cspaceDeleteSlotFinalising_retireUnnamed`, shared with the coverage proof
+  `finaliseDestroyedCapabilities_retireUnnamed`, shared with the coverage proof
   (`cspaceDeleteSlotFinalising_preserves_coverage`, statement unchanged).
 - **The root-server stage writes its tables' entries.** `rootServerTableLinks`
   writes the top-level entry naming the level-1 table, and `rootServerTable`

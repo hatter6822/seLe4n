@@ -573,7 +573,7 @@ theorem retireFinalisedObject_preserves_tableEntriesAgree (ec : Concurrency.Core
 the slot delete writes a CNode or a thread, the finalisation detaches the
 tables the destroyed capability named and unmaps the pages, and the retire
 erases a page table only where no slot names it
-(`cspaceDeleteSlotFinalising_retireUnnamed`). -/
+(`finaliseDestroyedCapabilities_retireUnnamed`). -/
 theorem cspaceDeleteSlotFinalising_preserves_tableEntriesAgree (ec : Concurrency.CoreId)
     (addr : CSpaceAddr) {st st' : SystemState} (hW : teardownWellFormed st)
     (hRefs : tableRefsRecorded st) (hA : tableEntriesAgree st)
@@ -585,7 +585,7 @@ theorem cspaceDeleteSlotFinalising_preserves_tableEntriesAgree (ec : Concurrency
   have hA2 := finaliseDestroyedCapabilities_preserves_tableEntriesAgree ec _ _ hW1 (k1T hRefs) hA1 hF
   obtain ⟨hI2, -, -⟩ := finaliseDestroyedCapabilities_ok_frame ec _ _ st1 st2 hW1.1 hF
   exact retireFinalisedObject_preserves_tableEntriesAgree ec _ _ st2 hI2
-    (cspaceDeleteSlotFinalising_retireUnnamed ec addr hW hRefs hD hF) hA2
+    (finaliseDestroyedCapabilities_retireUnnamed ec addr hW hRefs hD hF) hA2
 
 /-- What the delete loops carry: the teardown's well-formedness, every slot's
 table recorded, and the agreement. -/

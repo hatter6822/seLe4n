@@ -7968,7 +7968,7 @@ Every kernel object has a decidable well-formedness predicate:
   `retireFinalisedObject`, `cspaceDeleteSlotFinalising`,
   `cspaceDeleteSlotZombie`, `cspaceRevokeCdtFinalising`), whose retire erases a
   page table only where no slot names it
-  (`cspaceDeleteSlotFinalising_retireUnnamed`); and the boot's root-server
+  (`finaliseDestroyedCapabilities_retireUnnamed`); and the boot's root-server
   stage (`installRootServer`), whose builders write the entries of the tables
   they install (`rootServerTableLinks`, `rootServerTable`), as seL4's
   `create_it_pt_cap` stores each table's entry.  It is not a whole-kernel

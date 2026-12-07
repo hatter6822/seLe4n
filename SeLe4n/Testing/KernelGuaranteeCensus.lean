@@ -2147,7 +2147,7 @@ def architectureGuarantees : List Name := [
   ``SeLe4n.Kernel.untypedRetypeFromCap_preserves_tableEntriesAgree,
   ``SeLe4n.Kernel.finaliseDestroyedCapabilities_preserves_tableEntriesAgree,
   ``SeLe4n.Kernel.retireFinalisedObject_preserves_tableEntriesAgree,
-  ``SeLe4n.Kernel.cspaceDeleteSlotFinalising_retireUnnamed,
+  ``SeLe4n.Kernel.finaliseDestroyedCapabilities_retireUnnamed,
   ``SeLe4n.Kernel.cspaceDeleteSlotFinalising_preserves_tableEntriesAgree,
   ``SeLe4n.Kernel.cspaceDeleteSlotZombie_preserves_tableEntriesAgree,
   ``SeLe4n.Kernel.cspaceRevokeCdtFinalising_preserves_tableEntriesAgree,
