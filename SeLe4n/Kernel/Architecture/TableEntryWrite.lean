@@ -167,6 +167,37 @@ theorem parentSlotTable_mem {st : SystemState} {rootId : SeLe4n.ObjId} {level in
     obtain ⟨s, hm, he⟩ := slotTableIn_mem h
     exact ⟨root, s, (SystemState.getVSpaceRoot?_eq_some_iff st rootId root).1 hR, hm, he⟩
 
+/-- The table the loop reads is the table of a slot the list holds at the
+level it asks for. -/
+theorem slotTableIn_mem_level {l i : Nat} :
+    ∀ {ts : List PageTableSlot}, VSpaceRoot.slotPresentIn l i ts = true →
+      ∃ s ∈ ts, s.level = l ∧ s.table = VSpaceRoot.slotTableIn l i ts
+  | [], h => by cases h
+  | s :: rest, h => by
+    simp only [VSpaceRoot.slotPresentIn, VSpaceRoot.slotTableIn, Bool.or_eq_true] at h ⊢
+    by_cases hs : (s.level == l && s.index == i) = true
+    · have hl : s.level = l := by
+        simp only [Bool.and_eq_true, beq_iff_eq] at hs; exact hs.1
+      exact ⟨s, List.mem_cons_self .., hl, by rw [if_pos hs]⟩
+    · rw [if_neg hs]
+      obtain ⟨s', hm, hl, he⟩ := slotTableIn_mem_level (h.resolve_left hs)
+      exact ⟨s', List.mem_cons_of_mem _ hm, hl, he⟩
+
+/-- **The parent the entry write reads is a table the root holds one level
+up.** -/
+theorem parentSlotTable_mem_level {st : SystemState} {rootId : SeLe4n.ObjId} {level index : Nat}
+    (h : parentSlotPresent st rootId level index = true) :
+    ∃ root s, st.objects[rootId]? = some (.vspaceRoot root) ∧ s ∈ root.tables ∧
+      s.level = level - 1 ∧ s.table = parentSlotTable st rootId level index := by
+  unfold parentSlotPresent at h
+  unfold parentSlotTable
+  cases hR : st.getVSpaceRoot? rootId with
+  | none => rw [hR] at h; cases h
+  | some root =>
+    rw [hR] at h
+    obtain ⟨s, hm, hl, he⟩ := slotTableIn_mem_level h
+    exact ⟨root, s, (SystemState.getVSpaceRoot?_eq_some_iff st rootId root).1 hR, hm, hl, he⟩
+
 /-- With no root at `rootId` the entry write leaves the state as it is. -/
 theorem writeSlotEntryState_of_root_none {rootId : SeLe4n.ObjId} {level index : Nat}
     {d e : UInt64} {st : SystemState} (hR : st.getVSpaceRoot? rootId = none) :

@@ -91,15 +91,6 @@ theorem vspaceObjectOnlyWrite_runQueueStage {st st' : SystemState}
       · rw [h1, h2]; rfl
       · rw [h1, h2]; rfl) hRes
 
-/-- A write confined to VSpace roots moves no thread's run-queue entry. -/
-theorem vspaceRootOnlyWrite_runQueueStage {st st' : SystemState}
-    (h : st.objects.invExt →
-      st'.objects.invExt ∧ vspaceRootOnlyWrite st st' ∧ st'.scheduler = st.scheduler)
-    (hRes : st'.machine.residentCode = st.machine.residentCode) :
-    RunQueueStage st st' :=
-  vspaceObjectOnlyWrite_runQueueStage (fun hInv =>
-    ⟨(h hInv).1, .of_vspaceRootOnlyWrite (h hInv).2.1, (h hInv).2.2⟩) hRes
-
 /-- A write of the derivation tree alone. -/
 theorem withCdt_runQueueStage (st : SystemState) (cdt : CapDerivationTree) :
     RunQueueStage st { st with cdt := cdt } :=
@@ -401,7 +392,7 @@ theorem vspaceMapFromFrameCap_runQueueStage {tid : SeLe4n.ThreadId} {ec : Concur
     (h : vspaceMapFromFrameCap tid ec args st = .ok ((), st')) : RunQueueStage st st' := by
   obtain ⟨_, _, _, st1, _, _, _, _, _, hMap, epoch, st2, hT, hRec⟩ :=
     vspaceMapFromFrameCap_ok tid ec args st st' h
-  exact ((vspaceRootOnlyWrite_runQueueStage (fun hInv =>
+  exact ((vspaceObjectOnlyWrite_runQueueStage (fun hInv =>
       vspaceMapPageCheckedWithShootdownFromStatePerCore_ok_frame _ _ _ _ _ st st1 hInv hMap)
       (congrArg MachineState.residentCode
         (vspaceMapPageCheckedWithShootdownFromStatePerCore_framed _ _ _ _ _ st st1 hMap).2)).trans
@@ -411,7 +402,7 @@ theorem vspaceUnmapPageWithShootdownAndIcacheBroadcast_runQueueStage {ec : Concu
     {asid : SeLe4n.ASID} {vaddr : SeLe4n.VAddr} {st st' : SystemState}
     (h : Architecture.vspaceUnmapPageWithShootdownAndIcacheBroadcast ec asid vaddr st
       = .ok ((), st')) : RunQueueStage st st' :=
-  vspaceRootOnlyWrite_runQueueStage (fun hInv =>
+  vspaceObjectOnlyWrite_runQueueStage (fun hInv =>
     vspaceUnmapPageWithShootdownAndIcacheBroadcast_ok_frame ec asid vaddr st st' hInv h)
     (congrArg MachineState.residentCode
       (vspaceUnmapPageWithShootdownAndIcacheBroadcast_framed ec asid vaddr st st' h).2)
@@ -429,7 +420,7 @@ theorem vspaceUnmapFrameCap_runQueueStage {ec : Concurrency.CoreId} {addr : CSpa
     {st st' : SystemState} (h : vspaceUnmapFrameCap ec addr st = .ok ((), st')) :
     RunQueueStage st st' :=
   vspaceUnmapFrameCap_closed RunQueueStage
-    (fun _ _ hU => vspaceRootOnlyWrite_runQueueStage
+    (fun _ _ hU => vspaceObjectOnlyWrite_runQueueStage
       (fun hInv => unmapLivePages_ok_frame ec _ _ _ hInv hU)
       (congrArg MachineState.residentCode (unmapLivePages_framed ec _ _ _ hU).2))
     (fun _ _ hC => cspaceClearFrameMapping_runQueueStage hC)

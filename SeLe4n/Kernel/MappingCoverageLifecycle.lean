@@ -548,11 +548,15 @@ theorem vspaceMapPage_preserves_tableRefsRecorded {asid : SeLe4n.ASID} {vaddr : 
               · cases hM; rfl
         have hInv0 : (recordPhysicalWrites st (mappingStore? st root' vaddr).toList).objects.invExt := by
           rw [recordPhysicalWrites_objects]; exact hObjInv
-        refine tableRefsRecorded_storeKeepingSlots (st := recordPhysicalWrites st _)
-          (by unfold tableRefsRecorded; rw [recordPhysicalWrites_objects]; exact hInv) hInv0
-          (fun pt e => by rw [recordPhysicalWrites_objects, hObj] at e; cases e)
-          (fun R' hR' => ⟨root, by rw [recordPhysicalWrites_objects]; exact hObj, by
-            cases hR'; rw [hT]; exact fun s hs => hs⟩) h
+        simp only at h
+        obtain ⟨s1, hS, hWE⟩ := storeThenWriteEntry_ok h
+        exact tableRefsRecorded_writeSlotEntry
+          (storeObject_preserves_objects_invExt _ _ _ _ hInv0 hS)
+          (tableRefsRecorded_storeKeepingSlots (st := recordPhysicalWrites st _)
+            (by unfold tableRefsRecorded; rw [recordPhysicalWrites_objects]; exact hInv) hInv0
+            (fun pt e => by rw [recordPhysicalWrites_objects, hObj] at e; cases e)
+            (fun R' hR' => ⟨root, by rw [recordPhysicalWrites_objects]; exact hObj, by
+              cases hR'; rw [hT]; exact fun s hs => hs⟩) hS) hWE
 
 /-- **The unmap keeps every slot recorded**: it removes a translation and no
 slot. -/
@@ -578,15 +582,20 @@ theorem vspaceUnmapPage_preserves_tableRefsRecorded {asid : SeLe4n.ASID} {vaddr 
       · cases hU; rfl
     have hInv0 : (recordPhysicalWrites st (mappingStore? st root' vaddr).toList).objects.invExt := by
       rw [recordPhysicalWrites_objects]; exact hObjInv
-    exact tableRefsRecorded_storeKeepingSlots (st := recordPhysicalWrites st _)
-      (by unfold tableRefsRecorded; rw [recordPhysicalWrites_objects]; exact hInv) hInv0
-      (fun pt e => by rw [recordPhysicalWrites_objects, hObj] at e; cases e)
-      (fun R' hR' => ⟨root, by rw [recordPhysicalWrites_objects]; exact hObj, by
-        cases hR'; rw [hT]; exact fun s hs => hs⟩) h
+    simp only at h
+    obtain ⟨s1, hS, hWE⟩ := storeThenWriteEntry_ok h
+    exact tableRefsRecorded_writeSlotEntry
+      (storeObject_preserves_objects_invExt _ _ _ _ hInv0 hS)
+      (tableRefsRecorded_storeKeepingSlots (st := recordPhysicalWrites st _)
+        (by unfold tableRefsRecorded; rw [recordPhysicalWrites_objects]; exact hInv) hInv0
+        (fun pt e => by rw [recordPhysicalWrites_objects, hObj] at e; cases e)
+        (fun R' hR' => ⟨root, by rw [recordPhysicalWrites_objects]; exact hObj, by
+          cases hR'; rw [hT]; exact fun s hs => hs⟩) hS) hWE
 
-/-- **The live frame map keeps every slot recorded**: the map, the epoch tag
-(the root's epochs and the frame) and the capability's record write no slot and
-no page table. -/
+/-- **The live frame map keeps every slot recorded**: the map writes the page's
+leaf entry and no slot (WS-SX SX53.3 part 3.5.2), and the epoch tag (the root's
+epochs and the frame) and the capability's record write no slot and no page
+table. -/
 theorem vspaceMapFromFrameCap_preserves_tableRefsRecorded (tid : SeLe4n.ThreadId)
     (ec : Concurrency.CoreId) (args : Architecture.SyscallArgDecode.VSpaceMapArgs)
     {st st' : SystemState} (hObjInv : st.objects.invExt) (hInv : tableRefsRecorded st)
@@ -606,8 +615,10 @@ theorem vspaceMapFromFrameCap_preserves_tableRefsRecorded (tid : SeLe4n.ThreadId
         · cases hB
         · split at hB
           · cases hB
-          · exact storeObject_preserves_objects_invExt _ _ _ _
-              ((recordPhysicalWrites_objects _ _).symm ▸ hObjInv) hB
+          · obtain ⟨s1, hS, hWE⟩ := storeThenWriteEntry_ok hB
+            exact writeSlotEntry_preserves_objects_invExt
+              (storeObject_preserves_objects_invExt _ _ _ _
+                ((recordPhysicalWrites_objects _ _).symm ▸ hObjInv) hS) hWE
   have hC1 : tableRefsRecorded st1 := by unfold tableRefsRecorded; rw [hO1]; exact hCB
   have hI1 : st1.objects.invExt := hO1 ▸ hIB
   obtain ⟨f, rootId, root, stT, hF, hRes, -, h1, h2⟩ := tagFrameMapping_ok _ _ _ st1 st2 epoch hT

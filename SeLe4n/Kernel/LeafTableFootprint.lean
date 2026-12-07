@@ -156,7 +156,8 @@ theorem vspaceUnmapPageWithShootdownAndIcacheBroadcast_resolveAsidRoot_tables
     dsimp only at hU
     split at hU
     · cases hU
-    · exact ((storeObject_asidPools hU).trans (recordPhysicalWrites_asidPools _ _)).symm
+    · obtain ⟨s1, hS, hF⟩ := storeThenWriteEntry_field SystemState.asidPools (fun _ _ => rfl) hU
+      exact (hF.trans ((storeObject_asidPools hS).trans (recordPhysicalWrites_asidPools _ _))).symm
   rw [resolveAsidRoot_of_objects_asidPools hO hP]
   exact vspaceUnmapPage_resolveAsidRoot_tables hObjInv hU hR
 

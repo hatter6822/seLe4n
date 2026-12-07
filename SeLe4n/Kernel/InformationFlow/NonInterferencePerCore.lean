@@ -1557,7 +1557,8 @@ theorem cspaceMutate_confinedToCore (st st' : SystemState) (addr : CSpaceAddr)
           | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ => simp [hObj] at hStep
       · simp at hStep
 
-/-- SM8.B.3: `vspaceMapPage` writes only the VSpace root object. -/
+/-- SM8.B.3: `vspaceMapPage` writes the VSpace root and its leaf table's entry
+(WS-SX SX53.3 part 3.5.2): neither the scheduler nor the machine. -/
 theorem vspaceMapPage_confinedToCore (st st' : SystemState) (asid : SeLe4n.ASID)
     (vaddr : SeLe4n.VAddr) (paddr : SeLe4n.PAddr) (perms : PagePermissions) (c₀ : CoreId)
     (hStep : Architecture.vspaceMapPage asid vaddr paddr perms st = .ok ((), st')) :
@@ -1576,11 +1577,16 @@ theorem vspaceMapPage_confinedToCore (st st' : SystemState) (asid : SeLe4n.ASID)
         | none => simp [hMap] at hStep
         | some root' =>
           simp only [hMap] at hStep
+          obtain ⟨s1, hS1, hF1⟩ := Architecture.storeThenWriteEntry_field SystemState.scheduler
+            (fun _ _ => rfl) hStep
+          obtain ⟨s2, hS2, hF2⟩ := Architecture.storeThenWriteEntry_field SystemState.machine
+            (fun _ _ => rfl) hStep
           exact observableSlotsConfinedToCore_of_scheduler_machine_eq c₀
-            (storeObject_scheduler_eq (Architecture.recordPhysicalWrites st _) st' rootId _ hStep)
-            (storeObject_machine_eq (Architecture.recordPhysicalWrites st _) st' rootId _ hStep)
+            (hF1.trans (storeObject_scheduler_eq (Architecture.recordPhysicalWrites st _) s1 rootId _ hS1))
+            (hF2.trans (storeObject_machine_eq (Architecture.recordPhysicalWrites st _) s2 rootId _ hS2))
 
-/-- SM8.B.3: `vspaceUnmapPage` writes only the VSpace root object. -/
+/-- SM8.B.3: `vspaceUnmapPage` writes the VSpace root and its leaf table's entry
+(WS-SX SX53.3 part 3.5.2): neither the scheduler nor the machine. -/
 theorem vspaceUnmapPage_confinedToCore (st st' : SystemState) (asid : SeLe4n.ASID)
     (vaddr : SeLe4n.VAddr) (c₀ : CoreId)
     (hStep : Architecture.vspaceUnmapPage asid vaddr st = .ok ((), st')) :
@@ -1595,9 +1601,13 @@ theorem vspaceUnmapPage_confinedToCore (st st' : SystemState) (asid : SeLe4n.ASI
     | none => simp [hUnmap] at hStep
     | some root' =>
       simp only [hUnmap] at hStep
+      obtain ⟨s1, hS1, hF1⟩ := Architecture.storeThenWriteEntry_field SystemState.scheduler
+        (fun _ _ => rfl) hStep
+      obtain ⟨s2, hS2, hF2⟩ := Architecture.storeThenWriteEntry_field SystemState.machine
+        (fun _ _ => rfl) hStep
       exact observableSlotsConfinedToCore_of_scheduler_machine_eq c₀
-            (storeObject_scheduler_eq (Architecture.recordPhysicalWrites st _) st' rootId _ hStep)
-            (storeObject_machine_eq (Architecture.recordPhysicalWrites st _) st' rootId _ hStep)
+        (hF1.trans (storeObject_scheduler_eq (Architecture.recordPhysicalWrites st _) s1 rootId _ hS1))
+        (hF2.trans (storeObject_machine_eq (Architecture.recordPhysicalWrites st _) s2 rootId _ hS2))
 
 /-- SM8.B.3: `vspaceLookup` is a pure read. -/
 theorem vspaceLookup_confinedToCore (st st' : SystemState) (asid : SeLe4n.ASID)
@@ -1817,10 +1827,11 @@ theorem nonInterference_perCore_vspaceMapPage (ctx : LabelingContext) (observer 
     (hBind : bindingLabelsEqual ctx st)
     (hRootHigh : ∀ rootId root, Architecture.resolveAsidRoot st asid = some (rootId, root) →
       objectObservable ctx observer rootId = false)
+    (hLabels : tableLabelsFollowRoots ctx st)
     (hStep : Architecture.vspaceMapPage asid vaddr paddr default st = .ok ((), st')) :
     lowEquivalent_smp ctx observer st' st :=
   nonInterference_perCore ctx observer st st' hObjInv hIdxComplete hObjSetInv hBind
-    (.vspaceMapPage asid vaddr paddr hRootHigh hStep)
+    (.vspaceMapPage asid vaddr paddr hRootHigh hLabels hStep)
     (vspaceMapPage_confinedToCore st st' asid vaddr paddr default bootCoreId hStep)
 
 theorem nonInterference_perCore_vspaceUnmapPage (ctx : LabelingContext) (observer : IfObserver)
@@ -1830,10 +1841,11 @@ theorem nonInterference_perCore_vspaceUnmapPage (ctx : LabelingContext) (observe
     (hBind : bindingLabelsEqual ctx st)
     (hRootHigh : ∀ rootId root, Architecture.resolveAsidRoot st asid = some (rootId, root) →
       objectObservable ctx observer rootId = false)
+    (hLabels : tableLabelsFollowRoots ctx st)
     (hStep : Architecture.vspaceUnmapPage asid vaddr st = .ok ((), st')) :
     lowEquivalent_smp ctx observer st' st :=
   nonInterference_perCore ctx observer st st' hObjInv hIdxComplete hObjSetInv hBind
-    (.vspaceUnmapPage asid vaddr hRootHigh hStep)
+    (.vspaceUnmapPage asid vaddr hRootHigh hLabels hStep)
     (vspaceUnmapPage_confinedToCore st st' asid vaddr bootCoreId hStep)
 
 theorem nonInterference_perCore_vspaceLookup (ctx : LabelingContext) (observer : IfObserver)

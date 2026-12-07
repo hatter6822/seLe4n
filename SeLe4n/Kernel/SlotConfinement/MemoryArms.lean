@@ -70,7 +70,8 @@ theorem observableSlotsConfinedToCores_nil_of_framed {st st' : SystemState}
     observableSlotsConfinedToCores st st' [] :=
   observableSlotsConfinedToCores_nil_of_scheduler_machine_eq h.1 h.2
 
-/-- SM8.B.2: unmapping a page is one `storeObject` of the rewritten root. -/
+/-- SM8.B.2: unmapping a page is one `storeObject` of the rewritten root, then
+(WS-SX SX53.3 part 3.5.2) the write of its leaf entry. -/
 theorem vspaceUnmapPage_framed (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
     (st st' : SystemState)
     (h : Architecture.vspaceUnmapPage asid vaddr st = .ok ((), st')) :
@@ -80,8 +81,12 @@ theorem vspaceUnmapPage_framed (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
   · exact absurd h (by simp)
   · split at h
     · exact absurd h (by simp)
-    · exact ⟨storeObject_scheduler_eq (Architecture.recordPhysicalWrites st _) _ _ _ h,
-        storeObject_machine_eq (Architecture.recordPhysicalWrites st _) _ _ _ h⟩
+    · obtain ⟨s1, hS1, hF1⟩ := Architecture.storeThenWriteEntry_field SystemState.scheduler
+        (fun _ _ => rfl) h
+      obtain ⟨s2, hS2, hF2⟩ := Architecture.storeThenWriteEntry_field SystemState.machine
+        (fun _ _ => rfl) h
+      exact ⟨hF1.trans (storeObject_scheduler_eq (Architecture.recordPhysicalWrites st _) _ _ _ hS1),
+        hF2.trans (storeObject_machine_eq (Architecture.recordPhysicalWrites st _) _ _ _ hS2)⟩
 
 /-- SM8.B.2: the TLB flush the unmap appends writes only `tlb`. -/
 theorem vspaceUnmapPageWithFlush_framed (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
@@ -153,7 +158,8 @@ theorem vspaceUnmapPageWithShootdownPerCore_framed (executingCore : CoreId)
   unfold Architecture.tlbFillOnCore
   split <;> simp
 
-/-- SM8.B.2: mapping a page is one `storeObject` of the rewritten root. -/
+/-- SM8.B.2: mapping a page is one `storeObject` of the rewritten root, then
+(WS-SX SX53.3 part 3.5.2) the write of its leaf entry. -/
 theorem vspaceMapPage_framed (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
     (paddr : SeLe4n.PAddr) (perms : PagePermissions) (st st' : SystemState)
     (h : Architecture.vspaceMapPage asid vaddr paddr perms st = .ok ((), st')) :
@@ -162,8 +168,12 @@ theorem vspaceMapPage_framed (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
   repeat' split at h
   all_goals first
     | exact absurd h (by simp)
-    | exact ⟨storeObject_scheduler_eq (Architecture.recordPhysicalWrites st _) _ _ _ h,
-        storeObject_machine_eq (Architecture.recordPhysicalWrites st _) _ _ _ h⟩
+    | (obtain ⟨s1, hS1, hF1⟩ := Architecture.storeThenWriteEntry_field SystemState.scheduler
+          (fun _ _ => rfl) h
+       obtain ⟨s2, hS2, hF2⟩ := Architecture.storeThenWriteEntry_field SystemState.machine
+          (fun _ _ => rfl) h
+       exact ⟨hF1.trans (storeObject_scheduler_eq (Architecture.recordPhysicalWrites st _) _ _ _ hS1),
+        hF2.trans (storeObject_machine_eq (Architecture.recordPhysicalWrites st _) _ _ _ hS2)⟩)
 
 /-- SM8.B.2: the checked map wrapper adds only guards and a `tlb` write. -/
 theorem vspaceMapPageCheckedWithFlushFromState_framed (asid : SeLe4n.ASID)

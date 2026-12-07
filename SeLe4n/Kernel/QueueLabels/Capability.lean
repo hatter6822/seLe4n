@@ -434,7 +434,7 @@ theorem vspaceUnmapPageWithShootdownAndIcacheBroadcast {ec : CoreId}
     (h : Architecture.vspaceUnmapPageWithShootdownAndIcacheBroadcast ec asid vaddr st
       = .ok ((), st')) : QueueLabelsFrame st st' :=
   have hF := vspaceUnmapPageWithShootdownAndIcacheBroadcast_ok_frame ec asid vaddr st st' hInv h
-  of_vspaceObjectOnlyWrite (.of_vspaceRootOnlyWrite hF.2.1) hF.1
+  of_vspaceObjectOnlyWrite hF.2.1 hF.1
     (vspaceUnmapPageWithShootdownAndIcacheBroadcast_ok_asidPools ec asid vaddr h)
 
 theorem vspaceMapFromFrameCap {tid : SeLe4n.ThreadId} {ec : CoreId}
@@ -446,7 +446,7 @@ theorem vspaceMapFromFrameCap {tid : SeLe4n.ThreadId} {ec : CoreId}
     vspaceMapFromFrameCap_ok tid ec args st st' h
   obtain ⟨cn, _, -, -, hS⟩ := cspaceRecordFrameMapping_ok_decompose _ _ st2 st' hRec
   have hF := vspaceMapPageCheckedWithShootdownFromStatePerCore_ok_frame ec _ _ _ _ st st1 hInv hMap
-  have F1 := of_vspaceObjectOnlyWrite (.of_vspaceRootOnlyWrite hF.2.1) hF.1
+  have F1 := of_vspaceObjectOnlyWrite hF.2.1 hF.1
     (vspaceMapPageCheckedWithShootdownFromStatePerCore_asidPools ec _ _ _ _ hMap)
   obtain ⟨f, rootId, root, stR, -, -, -, h1, h2⟩ := tagFrameMapping_ok _ _ _ st1 st2 epoch hT
   have F2 := F1.andThen fun hI => storeObject_other hI h1 (fun _ e => by cases e)
@@ -470,7 +470,7 @@ theorem vspaceUnmapFrameCap {ec : CoreId} {addr : CSpaceAddr} {st st' : SystemSt
   obtain ⟨st1, hU, hC⟩ := vspaceUnmapFrameCap_cases h
   obtain ⟨cn, _, -, -, hS⟩ := cspaceClearFrameMapping_ok_decompose _ st1 st' hC
   obtain ⟨hI1, hV, -⟩ := unmapLivePages_ok_frame ec _ st st1 hInv hU
-  exact (of_vspaceObjectOnlyWrite (.of_vspaceRootOnlyWrite hV) hI1
+  exact (of_vspaceObjectOnlyWrite hV hI1
     (unmapLivePages_ok_asidPools ec _ hU)).andThen fun hI =>
     storeObject_other hI hS (fun _ e => by cases e)
 

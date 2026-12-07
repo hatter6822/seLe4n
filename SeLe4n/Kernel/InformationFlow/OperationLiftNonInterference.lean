@@ -362,13 +362,16 @@ theorem schedContextUnbindAllOnCore_preserves_projection {st st' : SystemState}
       (Or.inl hScHigh)).projection).trans hPU.1)
 
 /-- **One page's unmap is invisible** when the root its ASID resolves to is
-hidden: the root is stored without the page in its hidden slot; the
+hidden: the root is stored without the page in its hidden slot, and (WS-SX
+SX53.3 part 3.5.2) the page's leaf entry is invalidated in a table that root
+holds, which carries the root's label (`tableLabelsFollowRoots`); the
 physical-write ledger, the TLB, the shootdown round, the initiator's drain and
 the instruction-cache broadcast write state no view shows. -/
 theorem unmapPageState_preserves_projection (ec : CoreId) (asid : SeLe4n.ASID)
     (vaddr : SeLe4n.VAddr) (st : SystemState) (hObjInv : st.objects.invExt)
     (hRootHigh : ∀ rootId root, Architecture.resolveAsidRoot st asid = some (rootId, root) →
-      objectObservable ctx observer rootId = false) :
+      objectObservable ctx observer rootId = false)
+    (hLabels : tableLabelsFollowRoots ctx st) :
     projectState ctx observer (unmapPageState ec asid vaddr st) = projectState ctx observer st := by
   cases hR : Architecture.resolveAsidRoot st asid with
   | none => unfold unmapPageState; rw [hR]
@@ -377,21 +380,42 @@ theorem unmapPageState_preserves_projection (ec : CoreId) (asid : SeLe4n.ASID)
     cases hU : root.unmapPage vaddr with
     | none => unfold unmapPageState; rw [hR]; simp only [hU]
     | some root' =>
-      have hS := storeObject_preserves_projection ctx observer
-        (Architecture.recordPhysicalWrites st (Architecture.mappingStore? st root' vaddr).toList) _
-        rootId (.vspaceRoot root') (hRootHigh rootId root hR) (by simpa using hObjInv)
-        (storeObject_eq_storeObjectState _ _ _)
-      refine Eq.trans ?_ (hS.trans rfl)
+      obtain ⟨-, hObj, -⟩ := Architecture.resolveAsidRoot_some_implies_obj st asid rootId root hR
+      have hInv0 : (Architecture.recordPhysicalWrites st
+          (Architecture.mappingStore? st root' vaddr).toList).objects.invExt := by
+        simpa using hObjInv
+      have hSt := storeObject_eq_storeObjectState rootId (.vspaceRoot root')
+        (Architecture.recordPhysicalWrites st (Architecture.mappingStore? st root' vaddr).toList)
+      have hS := storeObject_preserves_projection ctx observer _ _
+        rootId (.vspaceRoot root') (hRootHigh rootId root hR) hInv0 hSt
+      have hInv1 := storeObject_preserves_objects_invExt _ _ _ _ hInv0 hSt
+      have hTabs : ∀ r, (storeObjectState rootId (.vspaceRoot root')
+          (Architecture.recordPhysicalWrites st
+            (Architecture.mappingStore? st root' vaddr).toList)).objects[rootId]?
+            = some (.vspaceRoot r) → ∀ s ∈ r.tables, objectObservable ctx observer s.table = false := by
+        intro r hr s hs
+        rw [storeObject_objects_eq _ _ _ _ hInv0 hSt] at hr
+        cases hr
+        rw [VSpaceRoot.unmapPage_tables_eq _ _ _ hU] at hs
+        exact tableLabelsFollowRoots.hidden hLabels hObj (hRootHigh rootId root hR) hs
+      have hW := writeSlotEntry_preserves_projection (ctx := ctx) (observer := observer) hInv1
+        (hRootHigh rootId root hR) hTabs
+        (Architecture.writeSlotEntry_eq_state rootId 4 (Architecture.leafEntryIndex vaddr) 0 0 _)
+      refine Eq.trans ?_ (hW.trans (hS.trans rfl))
       unfold unmapPageState
       rw [hR]
       simp only [hU]
+      generalize Architecture.writeSlotEntryState rootId 4 (Architecture.leafEntryIndex vaddr) 0 0
+        (storeObjectState rootId (.vspaceRoot root') (Architecture.recordPhysicalWrites st
+          (Architecture.mappingStore? st root' vaddr).toList)) = X
       cases Architecture.unmapIcacheOperand st asid vaddr <;> rfl
 
 /-- **The live `.vspaceUnmap` arm (`vspaceUnmapFrameCap`) preserves the
 projection** when the CNode holding the frame capability is hidden, and the
-root the recorded page's ASID resolves to: the capability records at most one
-page (`slotMappedPages`), whose unmap, when it is still live, is
-`unmapPageState_preserves_projection`; the record's clear is a store of the
+root the recorded page's ASID resolves to, with every table a root holds
+labelled as its root (`tableLabelsFollowRoots`, for the leaf entry the unmap
+invalidates): the capability records at most one page (`slotMappedPages`),
+whose unmap, when it is still live, is `unmapPageState_preserves_projection`; the record's clear is a store of the
 hidden CNode. -/
 theorem vspaceUnmapFrameCap_preserves_projection {ec : CoreId} {addr : CSpaceAddr}
     {st st' : SystemState}
@@ -399,6 +423,7 @@ theorem vspaceUnmapFrameCap_preserves_projection {ec : CoreId} {addr : CSpaceAdd
     (hRootHigh : ∀ p ∈ slotMappedPages st addr, ∀ rootId root,
       Architecture.resolveAsidRoot st p.asid = some (rootId, root) →
         objectObservable ctx observer rootId = false)
+    (hLabels : tableLabelsFollowRoots ctx st)
     (hObjInv : st.objects.invExt)
     (hStep : vspaceUnmapFrameCap ec addr st = .ok ((), st')) :
     projectState ctx observer st' = projectState ctx observer st := by
@@ -419,7 +444,7 @@ theorem vspaceUnmapFrameCap_preserves_projection {ec : CoreId} {addr : CSpaceAdd
     rw [h1]
     unfold unmapLivePagesState
     split
-    · exact unmapPageState_preserves_projection ec p.asid p.vaddr st hObjInv hP
+    · exact unmapPageState_preserves_projection ec p.asid p.vaddr st hObjInv hP hLabels
     · rfl
 
 /-- **The live `.notificationSignal` arm's transition

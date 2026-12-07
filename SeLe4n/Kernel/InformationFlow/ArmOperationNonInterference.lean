@@ -134,14 +134,16 @@ theorem schedContextUnbindThreadObjectOnCore_preserves_projection
 
 /-! ## The `.vspaceMap` arm -/
 
-/-- **A page-table map rewrites one key**, the root its ASID resolves to; every
-other object is as it was. -/
-theorem vspaceMapPage_objects_offRoot {asid : SeLe4n.ASID} {vaddr : SeLe4n.VAddr}
+/-- **A page-table map rewrites one root**, the one its ASID resolves to (WS-SX
+SX53.3 part 3.5.2: beside it, the leaf table's entry); every other root is as it
+was. -/
+theorem vspaceMapPage_roots_offRoot {asid : SeLe4n.ASID} {vaddr : SeLe4n.VAddr}
     {paddr : SeLe4n.PAddr} {perms : PagePermissions} {st st' : SystemState}
     (hObjInv : st.objects.invExt)
     (h : Architecture.vspaceMapPage asid vaddr paddr perms st = .ok ((), st')) :
     ∃ rootId root, Architecture.resolveAsidRoot st asid = some (rootId, root) ∧
-      ∀ oid, oid ≠ rootId → st'.objects[oid]? = st.objects[oid]? := by
+      ∀ oid r, oid ≠ rootId → st'.objects[oid]? = some (.vspaceRoot r) →
+        st.objects[oid]? = some (.vspaceRoot r) := by
   unfold Architecture.vspaceMapPage at h
   cases hRes : Architecture.resolveAsidRoot st asid with
   | none => rw [hRes] at h; cases h
@@ -158,15 +160,22 @@ theorem vspaceMapPage_objects_offRoot {asid : SeLe4n.ASID} {vaddr : SeLe4n.VAddr
         | some root' =>
           rw [hMp] at h
           simp only at h
-          exact ⟨rootId, root, rfl, fun oid hK =>
-            storeObject_objects_ne (Architecture.recordPhysicalWrites st _) _ _ _ _ hK hObjInv h⟩
+          obtain ⟨stS, hS, hW⟩ := Architecture.storeThenWriteEntry_ok h
+          have hInvS := storeObject_preserves_objects_invExt (Architecture.recordPhysicalWrites st _)
+            _ _ _ hObjInv hS
+          refine ⟨rootId, root, rfl, fun oid r hK hO => ?_⟩
+          rw [Architecture.writeSlotEntry_deep_root_iff (by decide) hInvS hW,
+            storeObject_objects_ne (Architecture.recordPhysicalWrites st _) _ _ _ _ hK hObjInv hS] at hO
+          exact hO
 
-/-- **A page-table unmap rewrites one key**, the root its ASID resolves to. -/
-theorem vspaceUnmapPage_objects_offRoot {asid : SeLe4n.ASID} {vaddr : SeLe4n.VAddr}
+/-- **A page-table unmap rewrites one root**, the one its ASID resolves to (WS-SX
+SX53.3 part 3.5.2: beside it, the leaf table's entry). -/
+theorem vspaceUnmapPage_roots_offRoot {asid : SeLe4n.ASID} {vaddr : SeLe4n.VAddr}
     {st st' : SystemState} (hObjInv : st.objects.invExt)
     (h : Architecture.vspaceUnmapPage asid vaddr st = .ok ((), st')) :
     ∃ rootId root, Architecture.resolveAsidRoot st asid = some (rootId, root) ∧
-      ∀ oid, oid ≠ rootId → st'.objects[oid]? = st.objects[oid]? := by
+      ∀ oid r, oid ≠ rootId → st'.objects[oid]? = some (.vspaceRoot r) →
+        st.objects[oid]? = some (.vspaceRoot r) := by
   unfold Architecture.vspaceUnmapPage at h
   cases hRes : Architecture.resolveAsidRoot st asid with
   | none => rw [hRes] at h; cases h
@@ -179,8 +188,13 @@ theorem vspaceUnmapPage_objects_offRoot {asid : SeLe4n.ASID} {vaddr : SeLe4n.VAd
     | some root' =>
       rw [hUn] at h
       simp only at h
-      exact ⟨rootId, root, rfl, fun oid hK =>
-        storeObject_objects_ne (Architecture.recordPhysicalWrites st _) _ _ _ _ hK hObjInv h⟩
+      obtain ⟨stS, hS, hW⟩ := Architecture.storeThenWriteEntry_ok h
+      have hInvS := storeObject_preserves_objects_invExt (Architecture.recordPhysicalWrites st _)
+        _ _ _ hObjInv hS
+      refine ⟨rootId, root, rfl, fun oid r hK hO => ?_⟩
+      rw [Architecture.writeSlotEntry_deep_root_iff (by decide) hInvS hW,
+        storeObject_objects_ne (Architecture.recordPhysicalWrites st _) _ _ _ _ hK hObjInv hS] at hO
+      exact hO
 
 /-- A root the ASID resolves to is hidden when every root of that ASID is. -/
 theorem resolveAsidRoot_hidden_of_rootsHidden {st : SystemState} {asid : SeLe4n.ASID}
@@ -317,6 +331,7 @@ theorem vspaceMapPageCheckedWithShootdownFromStatePerCore_preserves_projection {
     {perms : PagePermissions} {st st' : SystemState}
     (hRootHigh : ∀ rootId root, Architecture.resolveAsidRoot st asid = some (rootId, root) →
       objectObservable ctx observer rootId = false)
+    (hLabels : tableLabelsFollowRoots ctx st)
     (hObjInv : st.objects.invExt)
     (h : Architecture.vspaceMapPageCheckedWithShootdownFromStatePerCore ec asid vaddr paddr
       perms st = .ok ((), st')) :
@@ -324,13 +339,14 @@ theorem vspaceMapPageCheckedWithShootdownFromStatePerCore_preserves_projection {
   obtain ⟨stV, hV, -, hP⟩ :=
     vspaceMapPageCheckedWithShootdownFromStatePerCore_ok_map (ctx := ctx) (observer := observer) h
   exact hP.trans (vspaceMapPage_preserves_projection ctx observer asid vaddr paddr st stV
-    hRootHigh hObjInv hV)
+    hRootHigh hLabels hObjInv hV)
 
 /-- **The remap's unmap is invisible** at a hidden root. -/
 theorem vspaceUnmapPageWithShootdownAndIcacheBroadcast_preserves_projection {ec : CoreId}
     {asid : SeLe4n.ASID} {vaddr : SeLe4n.VAddr} {st st' : SystemState}
     (hRootHigh : ∀ rootId root, Architecture.resolveAsidRoot st asid = some (rootId, root) →
       objectObservable ctx observer rootId = false)
+    (hLabels : tableLabelsFollowRoots ctx st)
     (hObjInv : st.objects.invExt)
     (h : Architecture.vspaceUnmapPageWithShootdownAndIcacheBroadcast ec asid vaddr st
       = .ok ((), st')) :
@@ -338,7 +354,22 @@ theorem vspaceUnmapPageWithShootdownAndIcacheBroadcast_preserves_projection {ec 
   obtain ⟨stU, hU, -, hP⟩ :=
     vspaceUnmapPageWithShootdownAndIcacheBroadcast_ok_unmap (ctx := ctx) (observer := observer) h
   exact hP.trans (vspaceUnmapPage_preserves_projection ctx observer asid vaddr st stU
-    hRootHigh hObjInv hU)
+    hRootHigh hLabels hObjInv hU)
+
+/-- WS-SX SX53.3 part 3.5.2: **the remap's unmap keeps every table labelled as
+its root**: it is the page-table erase beside writes no object. -/
+theorem vspaceUnmapPageWithShootdownAndIcacheBroadcast_preserves_tableLabelsFollowRoots {ec : CoreId}
+    {asid : SeLe4n.ASID} {vaddr : SeLe4n.VAddr} {st st' : SystemState}
+    (hObjInv : st.objects.invExt) (hL : tableLabelsFollowRoots ctx st)
+    (h : Architecture.vspaceUnmapPageWithShootdownAndIcacheBroadcast ec asid vaddr st
+      = .ok ((), st')) :
+    tableLabelsFollowRoots ctx st' := by
+  obtain ⟨stU, hU, hObj⟩ :=
+    vspaceUnmapPageWithShootdownAndIcacheBroadcast_ok_objects ec asid vaddr st st' h
+  have hLU := vspaceUnmapPage_preserves_tableLabelsFollowRoots hObjInv hL hU
+  intro x r s hx hs
+  rw [hObj] at hx
+  exact hLU x r s hx hs
 
 /-- **The map keeps every root of its ASID hidden**: the one root it rewrites is
 the one the ASID resolves to, hidden before it; every other object is as it was. -/
@@ -354,12 +385,12 @@ theorem vspaceMapPageCheckedWithShootdownFromStatePerCore_keepsRootsHidden {ec :
       objectObservable ctx observer oid = false := by
   obtain ⟨stV, hV, hObj, -⟩ :=
     vspaceMapPageCheckedWithShootdownFromStatePerCore_ok_map (ctx := ctx) (observer := observer) h
-  obtain ⟨rootId, root, hRes, hOff⟩ := vspaceMapPage_objects_offRoot hObjInv hV
+  obtain ⟨rootId, root, hRes, hOff⟩ := vspaceMapPage_roots_offRoot hObjInv hV
   intro oid r hO hA
   by_cases hk : oid = rootId
   · subst hk; exact resolveAsidRoot_hidden_of_rootsHidden hRoots oid root hRes
-  · rw [hObj, hOff oid hk] at hO
-    exact hRoots oid r hO hA
+  · rw [hObj] at hO
+    exact hRoots oid r (hOff oid r hk hO) hA
 
 /-- **The remap's unmap keeps every root of its ASID hidden.** -/
 theorem vspaceUnmapPageWithShootdownAndIcacheBroadcast_keepsRootsHidden {ec : CoreId}
@@ -373,12 +404,12 @@ theorem vspaceUnmapPageWithShootdownAndIcacheBroadcast_keepsRootsHidden {ec : Co
       objectObservable ctx observer oid = false := by
   obtain ⟨stU, hU, hObj, -⟩ :=
     vspaceUnmapPageWithShootdownAndIcacheBroadcast_ok_unmap (ctx := ctx) (observer := observer) h
-  obtain ⟨rootId, root, hRes, hOff⟩ := vspaceUnmapPage_objects_offRoot hObjInv hU
+  obtain ⟨rootId, root, hRes, hOff⟩ := vspaceUnmapPage_roots_offRoot hObjInv hU
   intro oid r hO hA
   by_cases hk : oid = rootId
   · subst hk; exact resolveAsidRoot_hidden_of_rootsHidden hRoots oid root hRes
-  · rw [hObj, hOff oid hk] at hO
-    exact hRoots oid r hO hA
+  · rw [hObj] at hO
+    exact hRoots oid r (hOff oid r hk hO) hA
 
 /-- **The mapping's epoch tag is invisible** at a hidden root and a hidden
 frame: two stores, the root's epoch table and the frame's counter. -/
@@ -449,6 +480,7 @@ theorem vspaceMapFromFrameCap_preserves_projection {tid : SeLe4n.ThreadId} {ec :
     (hFrameHigh : ∀ slot cap frame, resolveVSpaceMapFrame tid args st = .ok (slot, cap, frame) →
       objectObservable ctx observer slot.cnode = false ∧
         objectObservable ctx observer (frameCapObjId cap) = false)
+    (hLabels : tableLabelsFollowRoots ctx st)
     (hObjInv : st.objects.invExt)
     (h : vspaceMapFromFrameCap tid ec args st = .ok ((), st')) :
     projectState ctx observer st' = projectState ctx observer st := by
@@ -493,7 +525,7 @@ theorem vspaceMapFromFrameCap_preserves_projection {tid : SeLe4n.ThreadId} {ec :
             rw [hT] at h
             simp only at h
             have hP1 := vspaceMapPageCheckedWithShootdownFromStatePerCore_preserves_projection
-              (resolveAsidRoot_hidden_of_rootsHidden hRoots) hObjInv hM
+              (resolveAsidRoot_hidden_of_rootsHidden hRoots) hLabels hObjInv hM
             have hInv1 := (vspaceMapPageCheckedWithShootdownFromStatePerCore_ok_frame ec _ _ _ _
               st st1 hObjInv hM).1
             have hRoots1 :=
@@ -517,22 +549,25 @@ theorem vspaceMapOrRemapFromFrameCap_preserves_projection {tid : SeLe4n.ThreadId
     (hFrameHigh : ∀ slot cap frame, resolveVSpaceMapFrame tid args st = .ok (slot, cap, frame) →
       objectObservable ctx observer slot.cnode = false ∧
         objectObservable ctx observer (frameCapObjId cap) = false)
+    (hLabels : tableLabelsFollowRoots ctx st)
     (hObjInv : st.objects.invExt)
     (h : vspaceMapOrRemapFromFrameCap tid ec args st = .ok ((), st')) :
     projectState ctx observer st' = projectState ctx observer st := by
   rcases vspaceMapOrRemapFromFrameCap_cases h with hM | ⟨st0, hU, hM⟩
-  · exact vspaceMapFromFrameCap_preserves_projection hRoots hFrameHigh hObjInv hM
+  · exact vspaceMapFromFrameCap_preserves_projection hRoots hFrameHigh hLabels hObjInv hM
   · obtain ⟨hInv0, hW0, -⟩ :=
       vspaceUnmapPageWithShootdownAndIcacheBroadcast_ok_frame ec _ _ st st0 hObjInv hU
     have hP0 := vspaceUnmapPageWithShootdownAndIcacheBroadcast_preserves_projection
-      (resolveAsidRoot_hidden_of_rootsHidden hRoots) hObjInv hU
+      (resolveAsidRoot_hidden_of_rootsHidden hRoots) hLabels hObjInv hU
     have hRoots0 :=
       vspaceUnmapPageWithShootdownAndIcacheBroadcast_keepsRootsHidden hRoots hObjInv hU
-    obtain ⟨hT, hC, hF⟩ := vspaceObjectOnlyWrite_keepsSlotsAndFrames (.of_vspaceRootOnlyWrite hW0)
+    obtain ⟨hT, hC, hF⟩ := vspaceObjectOnlyWrite_keepsSlotsAndFrames hW0
     have hRes : resolveVSpaceMapFrame tid args st0 = resolveVSpaceMapFrame tid args st :=
       resolveVSpaceMapFrame_congr tid args hT hC hF
     exact (vspaceMapFromFrameCap_preserves_projection hRoots0
-      (fun slot cap frame hr => hFrameHigh slot cap frame (hRes ▸ hr)) hInv0 hM).trans hP0
+      (fun slot cap frame hr => hFrameHigh slot cap frame (hRes ▸ hr))
+      (vspaceUnmapPageWithShootdownAndIcacheBroadcast_preserves_tableLabelsFollowRoots hObjInv hLabels hU)
+      hInv0 hM).trans hP0
 
 end ArmOperationProjection
 

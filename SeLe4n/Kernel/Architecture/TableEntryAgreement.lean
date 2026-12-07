@@ -1178,4 +1178,74 @@ theorem pageTableUnmap_preserves_tableEntriesAgree {tableId : SeLe4n.ObjId}
           rw [PageTableObject.entries_uninstalled]; exact TableEntries.clearAll_entryIs _ _
         · rw [hOther x h1 h2] at ht; exact hInv.2 x t ht hIx j
 
+/-! ## A leaf entry's write -/
+
+/-- WS-SX SX53.3 part 3.5.2: **a leaf entry's write keeps the agreement** when
+every slot's table is recorded: the table it writes is the one the root's
+level-3 slot names, recorded there (`tableRefsRecorded`), so no slot names it
+above the leaves, where the agreement reads a table's entries, and it is
+installed, so the clause on tables installed nowhere does not read it; it keeps
+its base, every root and every other object. -/
+theorem tableEntriesAgree_writeSlotEntry_leaf {rootId : SeLe4n.ObjId} {index : Nat}
+    {d e : UInt64} {st st' : SystemState} (hObjInv : st.objects.invExt)
+    (hRefs : tableRefsRecorded st) (hA : tableEntriesAgree st)
+    (h : writeSlotEntry rootId 4 index d e st = .ok ((), st')) : tableEntriesAgree st' := by
+  rcases writeSlotEntry_cases h with rfl | ⟨_, hL, -, -⟩ | ⟨t, -, hP, hT, hS⟩
+  · exact hA
+  · omega
+  obtain ⟨root, sl, hRo, hm, hl, hEq⟩ := parentSlotTable_mem_level hP
+  generalize parentSlotTable st rootId 4 index = tid at hT hS hEq
+  obtain ⟨pt, hpt, hIn⟩ := hRefs rootId root sl hRo hm
+  rw [hEq, hT] at hpt
+  cases hpt
+  have hO : ∀ x, x ≠ tid → st'.objects[x]? = st.objects[x]? := fun x hx =>
+    storeObject_objects_ne _ _ _ _ _ hx hObjInv hS
+  have hOt : st'.objects[tid]? = some (.pageTable (t.withEntry index d e)) :=
+    storeObject_objects_eq _ _ _ _ hObjInv hS
+  have hLvl : ∀ (rid : SeLe4n.ObjId) (R : VSpaceRoot) (s : PageTableSlot),
+      st.objects[rid]? = some (KernelObject.vspaceRoot R) → s ∈ R.tables →
+      s.table = tid → s.level = 3 := by
+    intro rid R s hR hs hst
+    obtain ⟨pt, hpt, hIn'⟩ := hRefs rid R s hR hs
+    rw [hst, hT] at hpt
+    cases hpt
+    rw [hIn] at hIn'
+    injection hIn' with h1
+    injection h1 with _ h2 _
+    omega
+  have hRoot : ∀ (x : SeLe4n.ObjId) (r : VSpaceRoot),
+      st'.objects[x]? = some (KernelObject.vspaceRoot r) →
+      st.objects[x]? = some (KernelObject.vspaceRoot r) := fun x r hx => by
+    by_cases hxt : x = tid
+    · subst hxt; rw [hOt] at hx; cases hx
+    · rwa [hO x hxt] at hx
+  have hBase : ∀ x, (st'.getPageTable? x).map (·.base) = (st.getPageTable? x).map (·.base) := by
+    intro x
+    unfold SystemState.getPageTable?
+    by_cases hxt : x = tid
+    · subst hxt
+      rw [hOt, hT]
+      simp only [Option.map_some, base_withEntry]
+    · rw [hO x hxt]
+  obtain ⟨hAR, hC⟩ := hA
+  refine ⟨fun rid r' hr' hB => ?_, fun x t' ht' hI j => ?_⟩
+  · have hr := hRoot rid r' hr'
+    have hW : ∀ l i, slotEntryWords st' r' l i = slotEntryWords st r' l i := fun l i =>
+      slotEntryWords_congr (fun s _ => hBase s.table) l i
+    obtain ⟨h0, h1, h2⟩ := hAR rid r' hr hB
+    refine ⟨h0, fun j hj => by rw [hW]; exact h1 j hj, fun s hs hsl t' ht' j hj => ?_⟩
+    rw [hW]
+    by_cases hxt : s.table = tid
+    · exact absurd (hLvl rid r' s hr hs hxt) (by omega)
+    · rw [hO _ hxt] at ht'
+      exact h2 s hs hsl t' ht' j hj
+  · by_cases hxt : x = tid
+    · subst hxt
+      rw [hOt] at ht'
+      cases ht'
+      rw [installedIn_withEntry, hIn] at hI
+      cases hI
+    · rw [hO x hxt] at ht'
+      exact hC x t' ht' hI j
+
 end SeLe4n.Kernel.Architecture

@@ -766,7 +766,7 @@ theorem vspaceUnmapPageWithShootdownAndIcacheBroadcast {ec : CoreId}
     (h : Architecture.vspaceUnmapPageWithShootdownAndIcacheBroadcast ec asid vaddr st
       = .ok ((), st')) : LendersFrame st st' :=
   have hF := vspaceUnmapPageWithShootdownAndIcacheBroadcast_ok_frame ec asid vaddr st st' hInv h
-  of_vspaceObjectOnlyWrite (.of_vspaceRootOnlyWrite hF.2.1) hF.1
+  of_vspaceObjectOnlyWrite hF.2.1 hF.1
 
 theorem vspaceMapFromFrameCap {tid : SeLe4n.ThreadId} {ec : CoreId}
     {args : Architecture.SyscallArgDecode.VSpaceMapArgs} {st st' : SystemState}
@@ -777,7 +777,7 @@ theorem vspaceMapFromFrameCap {tid : SeLe4n.ThreadId} {ec : CoreId}
     vspaceMapFromFrameCap_ok tid ec args st st' h
   obtain ⟨cn, _, -, -, hS⟩ := cspaceRecordFrameMapping_ok_decompose _ _ st2 st' hRec
   have hF := vspaceMapPageCheckedWithShootdownFromStatePerCore_ok_frame ec _ _ _ _ st st1 hInv hMap
-  have F1 := of_vspaceObjectOnlyWrite (.of_vspaceRootOnlyWrite hF.2.1) hF.1
+  have F1 := of_vspaceObjectOnlyWrite hF.2.1 hF.1
   obtain ⟨f, rootId, root, stR, -, -, -, h1, h2⟩ := tagFrameMapping_ok _ _ _ st1 st2 epoch hT
   have F2 := F1.andThen fun hI => storeObject_other hI h1 (fun _ e => by cases e) (fun _ e => by cases e)
   have F3 := F2.andThen fun hI => storeObject_other hI h2 (fun _ e => by cases e) (fun _ e => by cases e)
@@ -800,7 +800,7 @@ theorem vspaceUnmapFrameCap {ec : CoreId} {addr : CSpaceAddr} {st st' : SystemSt
   obtain ⟨st1, hU, hC⟩ := vspaceUnmapFrameCap_cases h
   obtain ⟨cn, _, -, -, hS⟩ := cspaceClearFrameMapping_ok_decompose _ st1 st' hC
   obtain ⟨hI1, hV, -⟩ := unmapLivePages_ok_frame ec _ st st1 hInv hU
-  exact (of_vspaceObjectOnlyWrite (.of_vspaceRootOnlyWrite hV) hI1).andThen fun hI =>
+  exact (of_vspaceObjectOnlyWrite hV hI1).andThen fun hI =>
     storeObject_other hI hS (fun _ e => by cases e) (fun _ e => by cases e)
 
 /-- WS-SX SX53.3 part 3.3: the parent-entry write stores a root or a table. -/
