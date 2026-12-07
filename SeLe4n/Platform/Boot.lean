@@ -1062,21 +1062,55 @@ theorem tcbReferencesReservedIdleSlot_def (tcb : TCB) :
        tcb.replyWaitersHead.any SeLe4n.Kernel.isIdleThreadId) :=
   rfl
 
+/-- **WS-SX SX53.3 part 3.4: some top-level entry below `n` names an idle
+    slot** in its second word (`tableEntryObjectWord`), read in place, one entry
+    a turn. -/
+def topEntriesNameIdleSlotBelow (t : TableEntries) : Nat → Bool
+  | 0 => false
+  | n + 1 =>
+    SeLe4n.Kernel.isIdleObjId
+        ⟨(SeLe4n.Kernel.Architecture.le64At t.bytes (TableEntries.entryOffset n + 8)).toNat⟩ ||
+      topEntriesNameIdleSlotBelow t n
+
+/-- Entries all invalid name no idle slot: an invalid entry's object word is
+    zero, and object 0 is no idle slot. -/
+theorem topEntriesNameIdleSlotBelow_of_allInvalid {t : TableEntries} (h : t.allInvalid = true)
+    (n : Nat) : topEntriesNameIdleSlotBelow t n = false := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    rw [topEntriesNameIdleSlotBelow, ih, Bool.or_false, ((TableEntries.allInvalid_iff t).1 h n).2]
+    decide
+
 /-- PR #889 review round 8: a **VSpace root** — an ASID, a virtual-to-physical
-    map, its table's physical base (WS-BP BP7.1 slice 4b), its tables
-    its mapping epochs (PR #904 review), its spare mapping and epoch
-    cells (`MappingSpare`, `EpochSpare`) and its slot cell in transit
-    (`TableSlotCell`) — holds no
-    object, thread or scheduling-context id.  The answer is by inspection of the
-    constructor's fields, and the pattern fails when a field is added. -/
+    map, its table's physical base (WS-BP BP7.1 slice 4b), its mapping epochs
+    (PR #904 review), its spare mapping and epoch cells (`MappingSpare`,
+    `EpochSpare`) and its slot cell in transit (`TableSlotCell`, which holds
+    nothing a proof reads) — holds no object, thread or scheduling-context id.
+    WS-SX SX53.3 part 3.4: two fields do: each table slot names the page table
+    it holds (`PageTableSlot.table`), and each top-level entry's second word
+    names the table beneath it (`tableEntryObjectWord`, zero at an invalid
+    entry, and object 0 is no idle slot).  Pinned by arity, so the pattern
+    fails when a field is added. -/
 def vspaceRootReferencesReservedIdleSlot (vsr : VSpaceRoot) : Bool :=
   match vsr with
-  -- WS-SX SX53.3 part 3.1: a configured root's top-level entries are fresh,
-  -- all invalid, so they name no object; part 3.3's boot table builders write
-  -- table entries, whose second word names a table, and this arm reads them
-  -- then (SEL4_ABI_FIDELITY_PLAN.md, SX53.3 part 3.3).
-  | ⟨_asid, _mappings, _tableBase, _tables, _mappingEpochs, _mappingSpare,
-      _epochSpare, _topEntries, _tableSlotSpare⟩ => false
+  | ⟨_asid, _mappings, _tableBase, tables, _mappingEpochs, _mappingSpare,
+      _epochSpare, topEntries, _tableSlotSpare⟩ =>
+    tables.any (fun s => SeLe4n.Kernel.isIdleObjId s.table) ||
+      topEntriesNameIdleSlotBelow topEntries 512
+
+/-- **WS-SX SX53.3 part 3.4**: a root whose top-level entries are all invalid
+    names an idle slot only through its table slots — the entries read through
+    `topEntriesNameIdleSlotBelow_of_allInvalid`, so a proof about a concrete root
+    built with fresh entries decides the rest without evaluating them. -/
+theorem vspaceRootReferencesReservedIdleSlot_of_allInvalid {vsr : VSpaceRoot}
+    (h : vsr.topEntries.allInvalid = true) :
+    vspaceRootReferencesReservedIdleSlot vsr = vsr.tables.any (fun s => SeLe4n.Kernel.isIdleObjId s.table) := by
+  cases vsr with
+  | mk asid mappings tableBase tables mappingEpochs mappingSpare epochSpare topEntries tableSlotSpare =>
+    show (tables.any (fun s => SeLe4n.Kernel.isIdleObjId s.table) ||
+      topEntriesNameIdleSlotBelow topEntries 512) = _
+    rw [topEntriesNameIdleSlotBelow_of_allInvalid (t := topEntries) h, Bool.or_false]
 
 /-- **WS-BP BP7.1**: a **frame** — a physical address, a memory kind,
     a mapping epoch counter (PR #904 review) and a write-or-execute mode
@@ -2960,6 +2994,27 @@ def bootSafeObjectCheck (obj : KernelObject) : Bool :=
   -- checked by `bootAsidsPooled`, which admits only the configured address
   -- spaces of its slot.
   | .asidPool _ => true
+
+/-- **WS-SX SX53.3 part 3.4: the object check on a root built with fresh top
+    entries**, its entries read through `TableEntries.fresh_allInvalid`
+    (`bootSafeUserVSpaceRootCheck_of_freshTop`): what a deployment rewrites its
+    configured roots with before it decides the check, since the kernel cannot
+    evaluate an entry array. -/
+theorem bootSafeObjectCheck_vspaceRoot_of_freshTop {r : VSpaceRoot}
+    (h : r.topEntries = TableEntries.fresh ()) :
+    bootSafeObjectCheck (.vspaceRoot r) =
+      (decide (0 < r.asid.val) && decide (r.asid.val ≤ asidPoolCount * asidPoolSize) &&
+        decide (r.mappings.size = 0) && r.tables.isEmpty &&
+        decide (4 ≤ r.mappings.capacity) && r.mappingEpochs.vacant) :=
+  SeLe4n.Platform.RPi5.VSpaceBoot.bootSafeUserVSpaceRootCheck_of_freshTop h
+
+/-- **WS-SX SX53.3 part 3.4: the idle-slot check on a root built with fresh top
+    entries** reads its table slots alone (`vspaceRootReferencesReservedIdleSlot_of_allInvalid`). -/
+theorem bootObjectReferencesReservedIdleSlot_vspaceRoot_of_freshTop {r : VSpaceRoot}
+    (h : r.topEntries = TableEntries.fresh ()) :
+    bootObjectReferencesReservedIdleSlot (.vspaceRoot r) =
+      r.tables.any (fun s => SeLe4n.Kernel.isIdleObjId s.table) :=
+  vspaceRootReferencesReservedIdleSlot_of_allInvalid (by rw [h]; exact TableEntries.fresh_allInvalid ())
 
 set_option maxHeartbeats 400000 in
 /-- AJ3-C (M-16), completed at **WS-BP BP3.5**: `bootSafeObjectCheck = true`
@@ -8134,7 +8189,7 @@ theorem bootFromPlatformChecked_ok_epochsVacant (config : PlatformConfig)
     intro oid vs hObj
     have hSafe := bootFromPlatform_objects_bootSafe config (fun e hMem =>
       bootSafeObjectCheck_sound _ (List.all_eq_true.mp hSafeChk e hMem)) oid _ hObj
-    exact (hSafe.2.2.2.2.1 vs rfl).2.2.2.2.2
+    exact (hSafe.2.2.2.2.1 vs rfl).2.2.2.2.2.1
   intro oid vs hObj
   rcases hShape with ⟨_, rfl⟩ | ⟨entry, hSome, rfl⟩
   · rw [bootEnableInterruptsOp_objects_eq] at hObj

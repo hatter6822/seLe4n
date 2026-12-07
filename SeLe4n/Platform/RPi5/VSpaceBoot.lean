@@ -10,6 +10,7 @@
 import SeLe4n.Platform.RPi5.Board
 import SeLe4n.Kernel.Architecture.VSpace
 import SeLe4n.Model.Object.Structures
+import SeLe4n.Model.TableEntriesRead
 
 /-!
 # AN7-D.2 (PLT-M02 / PLT-M03) — RPi5 Boot VSpaceRoot
@@ -268,6 +269,15 @@ epoch and no installed table. -/
 def VSpaceRootNoTables (root : VSpaceRoot) : Prop :=
   root.tables = []
 
+/-- **WS-SX SX53.3 part 3.4: the kernel's root carries no table page.**  It is
+the kernel's global address space, which the boot installs in no `TTBR0_EL1`
+of a thread and no ASID names, so no walk starts at it; a configured page would
+name memory no untyped owns, and the table facts the boot establishes
+(`mappingsCovered`, `tableEntriesAgree`) hold of the root because no walk
+reads its translations or its top level. -/
+def VSpaceRootNoTablePage (root : VSpaceRoot) : Prop :=
+  root.tableBase = none
+
 /-- **AN7-D.2.2 / WS-RC R3**: structural well-formedness predicate for a
     VSpaceRoot used at kernel boot.  Five conjuncts:
 
@@ -289,7 +299,8 @@ def VSpaceRootWellFormed (root : VSpaceRoot) : Prop :=
   VSpaceRootPaddrBounded root ∧
   VSpaceRootVaddrCanonical root ∧
   VSpaceRootTableRoom root ∧
-  VSpaceRootNoTables root
+  VSpaceRootNoTables root ∧
+  VSpaceRootNoTablePage root
 
 /-- **AN7-D.2.3**: The canonical RPi5 boot root satisfies per-root W^X.
 
@@ -346,7 +357,7 @@ theorem rpi5BootVSpaceRoot_wellFormed :
     unfold VSpaceRootTableRoom
     exact ⟨by decide, by decide, RHTable.empty_vacant _ (by decide)⟩
   · -- `insertIdentity` writes the mappings alone
-    rfl
+    exact ⟨rfl, rfl⟩
 
 -- ============================================================================
 -- AN7-D.2.4 — `bootSafeVSpaceRoot` + `rpi5BootVSpaceRoot_bootSafe`
@@ -415,6 +426,8 @@ theorem rpi5BootVSpaceRoot_admits_bootSafe :
        (`VSpaceRootTableRoom`).
     7. **WS-SX SX53.2 part 3** — no intermediate table is installed
        (`VSpaceRootNoTables`): the kernel's root is named by no ASID.
+    8. **WS-SX SX53.3 part 3.4** — no table page (`VSpaceRootNoTablePage`):
+       no walk starts at the kernel's root.
 
     Companion equivalence theorem `bootSafeVSpaceRootCheck_iff` proves
     this Bool form coincides with the Prop-level `bootSafeVSpaceRoot`
@@ -427,7 +440,8 @@ def bootSafeVSpaceRootCheck (root : VSpaceRoot) : Bool :=
   (root.mappings.fold true (fun acc vaddr _ => acc && VAddr.isCanonical vaddr)) &&
   decide (root.mappings.size < root.mappings.capacity) && decide (4 ≤ root.mappings.capacity) &&
   root.mappingEpochs.vacant &&
-  root.tables.isEmpty
+  root.tables.isEmpty &&
+  root.tableBase.isNone
 
 /-- **WS-RC R3**: The Bool-valued check coincides with the Prop-level
     boot-safety predicate.  Both forms unfold to the same five
@@ -436,15 +450,21 @@ theorem bootSafeVSpaceRootCheck_iff (root : VSpaceRoot) :
     bootSafeVSpaceRootCheck root = true ↔ bootSafeVSpaceRoot root := by
   unfold bootSafeVSpaceRootCheck bootSafeVSpaceRoot VSpaceRootWellFormed
     VSpaceRootWxCompliant VSpaceRootPaddrBounded VSpaceRootVaddrCanonical VSpaceRootTableRoom
-    VSpaceRootNoTables
-  simp only [Bool.and_eq_true, decide_eq_true_eq, and_assoc, List.isEmpty_iff]
+    VSpaceRootNoTables VSpaceRootNoTablePage
+  simp only [Bool.and_eq_true, decide_eq_true_eq, and_assoc, List.isEmpty_iff, Option.isNone_iff_eq_none]
 
 /-- **WS-SX SX53.2 part 3**: a root the check admits installs no table —
     the soundness of its seventh conjunct, read back through
     `bootSafeVSpaceRootCheck_iff`. -/
 theorem bootSafeVSpaceRootCheck_noTables {root : VSpaceRoot}
     (h : bootSafeVSpaceRootCheck root = true) : root.tables = [] :=
-  ((bootSafeVSpaceRootCheck_iff root).mp h).2.2.2.2.2.2
+  ((bootSafeVSpaceRootCheck_iff root).mp h).2.2.2.2.2.2.1
+
+/-- **WS-SX SX53.3 part 3.4**: a root the check admits carries no table page —
+the soundness of its eighth conjunct. -/
+theorem bootSafeVSpaceRootCheck_noTablePage {root : VSpaceRoot}
+    (h : bootSafeVSpaceRootCheck root = true) : root.tableBase = none :=
+  ((bootSafeVSpaceRootCheck_iff root).mp h).2.2.2.2.2.2.2
 
 /-- **WS-RC R3**: The canonical RPi5 boot root passes the Bool-valued
     boot-safety check.  Direct consequence of `rpi5BootVSpaceRoot_bootSafe`
@@ -476,10 +496,15 @@ theorem rpi5BootVSpaceRoot_bootSafeCheck :
       mapping is exact rather than conservative for the root task this
       configuration boots, which has no image to map until the bootable image
       exists, and a later cut that maps one widens this predicate with the
-      placement check its frames need. -/
+      placement check its frames need.
+
+    WS-SX SX53.3 part 3.4: and every top-level entry is invalid, as the table
+    page of a seL4 address space is zeroed when it is created; with no slot and
+    no mapping, the root then meets every table fact the boot establishes. -/
 def bootSafeUserVSpaceRoot (root : VSpaceRoot) : Prop :=
   0 < root.asid.val ∧ root.asid.val ≤ asidPoolCount * asidPoolSize ∧ root.mappings.size = 0 ∧
-    root.tables = [] ∧ 4 ≤ root.mappings.capacity ∧ root.mappingEpochs.vacant = true
+    root.tables = [] ∧ 4 ≤ root.mappings.capacity ∧ root.mappingEpochs.vacant = true ∧
+    ∀ j, root.topEntries.entryIs j 0 0
 
 /-- **WS-BP BP3.2**: the Bool form the boot's object sweep evaluates.
 
@@ -488,17 +513,38 @@ def bootSafeUserVSpaceRoot (root : VSpaceRoot) : Prop :=
     memory-backed objects), so the walk would pass through memory nothing owns.
     Its *top-level* table page is placed by the configuration-level check
     (`Platform.Boot.bootRootTablesPlaced`), since whether two roots share a page
-    is a question about the configuration, not about one root. -/
+    is a question about the configuration, not about one root.
+
+    **WS-SX SX53.3 part 3.4**: and its top-level entries are all invalid — the
+    root holds no table, so a valid entry would name a table its slots do not,
+    and the walk from its page would reach memory nothing owns.  Read in place
+    (`TableEntries.allInvalid`); a proof about a concrete root reads its fresh
+    entries through `bootSafeUserVSpaceRootCheck_of_freshTop`. -/
 def bootSafeUserVSpaceRootCheck (root : VSpaceRoot) : Bool :=
   decide (0 < root.asid.val) && decide (root.asid.val ≤ asidPoolCount * asidPoolSize) &&
     decide (root.mappings.size = 0) && root.tables.isEmpty &&
-    decide (4 ≤ root.mappings.capacity) && root.mappingEpochs.vacant
+    decide (4 ≤ root.mappings.capacity) && root.mappingEpochs.vacant &&
+    root.topEntries.allInvalid
 
 /-- **WS-BP BP3.2**: the Bool check decides the predicate. -/
 theorem bootSafeUserVSpaceRootCheck_iff (root : VSpaceRoot) :
     bootSafeUserVSpaceRootCheck root = true ↔ bootSafeUserVSpaceRoot root := by
   unfold bootSafeUserVSpaceRootCheck bootSafeUserVSpaceRoot
-  simp only [Bool.and_eq_true, decide_eq_true_eq, and_assoc, List.isEmpty_iff]
+  simp only [Bool.and_eq_true, decide_eq_true_eq, and_assoc, List.isEmpty_iff,
+    TableEntries.allInvalid_iff]
+
+/-- **WS-SX SX53.3 part 3.4**: the check on a root built with fresh top
+entries is its other conjuncts — the entries read through
+`TableEntries.fresh_allInvalid`, so a proof about a concrete root decides the
+rest without evaluating an entry array. -/
+theorem bootSafeUserVSpaceRootCheck_of_freshTop {root : VSpaceRoot}
+    (h : root.topEntries = TableEntries.fresh ()) :
+    bootSafeUserVSpaceRootCheck root =
+      (decide (0 < root.asid.val) && decide (root.asid.val ≤ asidPoolCount * asidPoolSize) &&
+        decide (root.mappings.size = 0) && root.tables.isEmpty &&
+        decide (4 ≤ root.mappings.capacity) && root.mappingEpochs.vacant) := by
+  unfold bootSafeUserVSpaceRootCheck
+  rw [h, TableEntries.fresh_allInvalid, Bool.and_true]
 
 /-- **WS-BP BP3.2**: the kernel's own boot root is not a user root — its ASID
     is the kernel's.  So the two checks cannot be substituted for each other,
@@ -593,7 +639,7 @@ theorem bootSafeUserVSpaceRoot_mappingsSafe {root : VSpaceRoot}
     (h : bootSafeUserVSpaceRoot root) (hExt : root.mappings.invExt) :
     bootVSpaceRootMappingsSafe root := by
   refine ⟨?_, by rw [h.2.2.1]; exact root.mappings.hCapPos, h.2.2.2.2.1,
-    SeLe4n.Kernel.RobinHood.RHTable.vacant_invExtK _ h.2.2.2.2.2⟩
+    SeLe4n.Kernel.RobinHood.RHTable.vacant_invExtK _ h.2.2.2.2.2.1⟩
   intro v p perms hMap
   rw [RHTable_getElem?_eq_get?,
     RHTable.get?_none_of_size_zero root.mappings hExt h.2.2.1 v] at hMap

@@ -530,21 +530,32 @@ set_option maxRecDepth 8192 in
     hash set the kernel cannot reduce, so it is rewritten to its transparent
     form first (`objectIdsUnique_eq_transparent`); the boot pools' arrays are
     read through their construction (`rpi5_bootPoolsBound`,
-    `idleSlotsReserved_withBootAsidPools`), not evaluated; everything else is
-    `decide`. -/
+    `idleSlotsReserved_withBootAsidPools`), not evaluated, and (WS-SX SX53.3
+    part 3.4) each configured root's fresh top entries through
+    `bootObjectReferencesReservedIdleSlot_vspaceRoot_of_freshTop`; everything
+    else is `decide`. -/
 private theorem member_wellFormed :
     ∀ v ∈ rpi5Variants, (rpi5BoundPlatformConfigAt v).wellFormed = true := by
   apply rpi5Variants_cases <;>
     (unfold PlatformConfig.wellFormed bootAsidsPooled
      rw [objectIdsUnique_eq_transparent, rpi5_bootPoolsBound,
        idleSlotsReserved_withBootAsidPools (config := rpi5BoundPlatformConfigAt _) rfl]
+     simp only [rpi5ConfiguredObjectsFor, List.cons_append, List.all_cons, vspaceEntry,
+       rpi5InitialVSpace, bootObjectReferencesReservedIdleSlot_vspaceRoot_of_freshTop]
      decide +kernel)
 
 set_option maxRecDepth 8192 in
+/-- Every configured object passes the object check: each configured root's
+    fresh top entries are read through `bootSafeObjectCheck_vspaceRoot_of_freshTop`
+    (WS-SX SX53.3 part 3.4), and the rest is `decide`. -/
 private theorem member_bootSafe :
     ∀ v ∈ rpi5Variants, (rpi5BoundPlatformConfigAt v).initialObjects.all
       (fun entry => bootSafeObjectCheck entry.obj) = true := by
-  apply rpi5Variants_cases <;> decide
+  apply rpi5Variants_cases <;>
+    (simp only [rpi5BoundPlatformConfigAt, rpi5InitialObjectsFor, withBootAsidPools,
+       rpi5ConfiguredObjectsFor, List.cons_append, List.all_cons, vspaceEntry, rpi5InitialVSpace,
+       bootSafeObjectCheck_vspaceRoot_of_freshTop]
+     decide)
 
 set_option maxRecDepth 8192 in
 private theorem member_asidsDistinct :

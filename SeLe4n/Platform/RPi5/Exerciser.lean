@@ -202,12 +202,21 @@ theorem rpi5ExerciserMeasured_wellFormed :
   rw [objectIdsUnique_eq_transparent, hB,
     idleSlotsReserved_withBootAsidPools
       (config := rpi5ExerciserBoundPlatformConfigAt rpi5ExerciserMeasuredVariant) rfl]
+  -- WS-SX SX53.3 part 3.4: each configured root's fresh top entries are read
+  -- through their lemma, not evaluated.
+  simp only [Exerciser.configuredObjects, List.cons_append, List.all_cons,
+    Exerciser.bootObjectReferencesReservedIdleSlot_vspaceEntry]
   decide
 
 set_option maxRecDepth 8192 in
 theorem rpi5ExerciserMeasured_bootSafe :
     (rpi5ExerciserBoundPlatformConfigAt rpi5ExerciserMeasuredVariant).initialObjects.all
       (fun entry => bootSafeObjectCheck entry.obj) = true := by
+  -- WS-SX SX53.3 part 3.4: each configured root's fresh top entries are read
+  -- through `bootSafeObjectCheck_vspaceRoot_of_freshTop`, not evaluated.
+  simp only [rpi5ExerciserBoundPlatformConfigAt, rpi5ExerciserInitialObjectsFor, Exerciser.initialObjects, withBootAsidPools,
+    Exerciser.configuredObjects, List.cons_append, List.all_cons,
+    Exerciser.bootSafeObjectCheck_vspaceEntry]
   decide
 
 theorem rpi5ExerciserMeasured_asidsDistinct :
