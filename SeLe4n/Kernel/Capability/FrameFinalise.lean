@@ -421,9 +421,6 @@ theorem withTopEntry_mappings (r : VSpaceRoot) (j : Nat) (d e : UInt64) :
 theorem withTopEntry_mappingEpochs (r : VSpaceRoot) (j : Nat) (d e : UInt64) :
     (r.withTopEntry j d e).mappingEpochs = r.mappingEpochs := by cases r; rfl
 
-theorem withTopEntry_tables (r : VSpaceRoot) (j : Nat) (d e : UInt64) :
-    (r.withTopEntry j d e).tables = r.tables := by cases r; rfl
-
 /-- **A write that keeps every root object and every ASID binding keeps the
 VSpace bundle**: the bundle reads the roots and the bindings alone. -/
 theorem vspaceInvariantBundle_of_roots_iff {st st' : SystemState}
@@ -469,7 +466,7 @@ theorem writeSlotEntry_preserves_teardownWellFormed {rootId : SeLe4n.ObjId} {lev
     · rwa [withTopEntry_mappings] at hm
     · rw [withTopEntry_mappings, withTopEntry_mappingEpochs]; exact hK
     · rwa [withTopEntry_mappingEpochs] at he
-    · rwa [withTopEntry_tables] at hs
+    · rwa [Architecture.tables_withTopEntry] at hs
   · refine vspaceInvariantBundle_of_roots_iff (fun oid r => ?_) (writeSlotEntry_asidLookup hW.1 h) hW.2
     by_cases hk : oid = Architecture.parentSlotTable st rootId level index
     · rw [hk, storeObject_objects_eq _ _ _ _ hW.1 hS, hT]
@@ -538,36 +535,6 @@ theorem of_vspaceRootOnlyWrite {st st' : SystemState} (h : vspaceRootOnlyWrite s
   · exact Or.inl e
   · exact Or.inr (Or.inl hr)
 
-/-- An address-translation-only write keeps every slot's binding words: a
-root or a table holds none. -/
-theorem objBindingWords {st st' : SystemState} (h : vspaceObjectOnlyWrite st st')
-    (oid : SeLe4n.ObjId) :
-    objBindingWords st'.objects[oid]? = objBindingWords st.objects[oid]? := by
-  rcases h oid with e | ⟨⟨_, h1⟩, ⟨_, h2⟩⟩ | ⟨_, _, h1, h2, -⟩
-  · rw [e]
-  · rw [h1, h2]; rfl
-  · rw [h1, h2]; rfl
-
-/-- A key that holds neither a root nor a table beforehand is unchanged. -/
-theorem eq_of_not_vspaceObject {st st' : SystemState} (h : vspaceObjectOnlyWrite st st')
-    {oid : SeLe4n.ObjId} (hNot : ∀ r, st.objects[oid]? ≠ some (.vspaceRoot r))
-    (hNotT : ∀ t, st.objects[oid]? ≠ some (.pageTable t)) :
-    st'.objects[oid]? = st.objects[oid]? := by
-  rcases h oid with e | ⟨⟨r, hr⟩, _⟩ | ⟨t, _, ht, _, _⟩
-  · exact e
-  · exact absurd hr (hNot r)
-  · exact absurd ht (hNotT t)
-
-/-- ...and one that holds neither afterwards is unchanged too. -/
-theorem eq_of_not_vspaceObject' {st st' : SystemState} (h : vspaceObjectOnlyWrite st st')
-    {oid : SeLe4n.ObjId} (hNot : ∀ r, st'.objects[oid]? ≠ some (.vspaceRoot r))
-    (hNotT : ∀ t, st'.objects[oid]? ≠ some (.pageTable t)) :
-    st'.objects[oid]? = st.objects[oid]? := by
-  rcases h oid with e | ⟨_, ⟨r, hr⟩⟩ | ⟨_, t, _, ht, _⟩
-  · exact e
-  · exact absurd hr (hNot r)
-  · exact absurd ht (hNotT t)
-
 /-- A table after an address-translation-only write was a table before, with
 its entries alone changed. -/
 theorem pageTable_back {st st' : SystemState} (h : vspaceObjectOnlyWrite st st')
@@ -577,15 +544,6 @@ theorem pageTable_back {st st' : SystemState} (h : vspaceObjectOnlyWrite st st')
   · exact ⟨t', by rw [← e]; exact ht, by cases t'; rfl⟩
   · rw [ht] at hr; cases hr
   · rw [ht] at h2; cases h2; exact ⟨t, h1, hq⟩
-
-/-- ...and a table before is a table after, with its entries alone changed. -/
-theorem pageTable_fwd {st st' : SystemState} (h : vspaceObjectOnlyWrite st st')
-    {oid : SeLe4n.ObjId} {t : PageTableObject} (ht : st.objects[oid]? = some (.pageTable t)) :
-    ∃ t', st'.objects[oid]? = some (.pageTable t') ∧ { t' with entries := t.entries } = t := by
-  rcases h oid with e | ⟨⟨r, hr⟩, -⟩ | ⟨t1, t2, h1, h2, hq⟩
-  · exact ⟨t, by rw [e]; exact ht, by cases t; rfl⟩
-  · rw [ht] at hr; cases hr
-  · rw [ht] at h1; cases h1; exact ⟨t2, h2, hq⟩
 
 /-- An address-translation-only write keeps every pool object. -/
 theorem asidPoolAt? {st st' : SystemState} (h : vspaceObjectOnlyWrite st st')
@@ -614,25 +572,19 @@ theorem writeSlotEntry_vspaceObjectOnlyWrite {rootId : SeLe4n.ObjId} {level inde
   · exact Or.inr (Or.inl ⟨⟨r, h1⟩, ⟨_, h2⟩⟩)
   · exact Or.inr (Or.inr ⟨t, _, h1, h2, by cases t; rfl⟩)
 
-theorem writeSlotEntryState_ok (rootId : SeLe4n.ObjId) (level index : Nat) (d e : UInt64)
-    (st : SystemState) :
-    Architecture.writeSlotEntry rootId level index d e st =
-      .ok ((), Architecture.writeSlotEntryState rootId level index d e st) :=
-  Architecture.writeSlotEntry_eq_state rootId level index d e st
-
 /-- **The parent-entry write writes the object table alone.** -/
 theorem writeSlotEntryState_eq_with (rootId : SeLe4n.ObjId) (level index : Nat) (d e : UInt64)
     (st : SystemState) :
     Architecture.writeSlotEntryState rootId level index d e st =
       { st with objects := (Architecture.writeSlotEntryState rootId level index d e st).objects } :=
-  Architecture.writeSlotEntry_ok_with (writeSlotEntryState_ok rootId level index d e st)
+  Architecture.writeSlotEntry_ok_with (Architecture.writeSlotEntry_eq_state rootId level index d e st)
 
 /-- The parent-entry write moves no bookkeeping ghost: it is one same-kind
 store, or nothing. -/
 theorem writeSlotEntryState_ghostsKept (rootId : SeLe4n.ObjId) (level index : Nat) (d e : UInt64)
     (st : SystemState) :
     SystemState.ghostsKept (Architecture.writeSlotEntryState rootId level index d e st) st := by
-  rcases Architecture.writeSlotEntry_cases (writeSlotEntryState_ok rootId level index d e st) with
+  rcases Architecture.writeSlotEntry_cases (Architecture.writeSlotEntry_eq_state rootId level index d e st) with
     hE | ⟨r, -, hR, hS⟩ | ⟨t, -, -, hT, hS⟩
   · rw [hE]; exact .refl _
   · exact .storeObject_sameKind hS hR (by simp only [KernelObject.objectType])
@@ -644,7 +596,7 @@ theorem writeSlotEntryState_ghostsKept (rootId : SeLe4n.ObjId) (level index : Na
 theorem writeSlotEntryState_asidPools (rootId : SeLe4n.ObjId) (level index : Nat) (d e : UInt64)
     (st : SystemState) :
     (Architecture.writeSlotEntryState rootId level index d e st).asidPools = st.asidPools := by
-  have hWith := Architecture.writeSlotEntry_ok_with (writeSlotEntryState_ok rootId level index d e st)
+  have hWith := Architecture.writeSlotEntry_ok_with (Architecture.writeSlotEntry_eq_state rootId level index d e st)
   rw [hWith]
 
 /-- The parent-entry write keeps every ASID pool object. -/
@@ -652,7 +604,7 @@ theorem writeSlotEntryState_poolsKeptFrom (rootId : SeLe4n.ObjId) (level index :
     (st : SystemState) :
     SystemState.poolsKeptFrom (Architecture.writeSlotEntryState rootId level index d e st) st :=
   fun hI => (Architecture.writeSlotEntry_kindPreservingWrite hI
-    (writeSlotEntryState_ok rootId level index d e st)).ghosts.asidPoolObjects hI
+    (Architecture.writeSlotEntry_eq_state rootId level index d e st)).ghosts.asidPoolObjects hI
 
 -- ============================================================================
 -- §2a  The detach and the unmap pass take the orphaned tables out
@@ -767,7 +719,7 @@ theorem detachPageTablesState_wellFormed :
               (Architecture.recordPhysicalWrites_objects _ _))) hW.1).2)
       -- the parent entry cleared: a same-kind store of a root or a table
       let sE := Architecture.writeSlotEntryState o.2.root o.2.level o.2.index 0 0 sS
-      have hEntry := writeSlotEntryState_ok o.2.root o.2.level o.2.index 0 0 sS
+      have hEntry := Architecture.writeSlotEntry_eq_state o.2.root o.2.level o.2.index 0 0 sS
       have hWE : teardownWellFormed sE := writeSlotEntry_preserves_teardownWellFormed hWStored hEntry
       have hSE : vspaceRootsShrink sS sE := writeSlotEntry_vspaceRootsShrink hWStored.1 hEntry
       have hPoolsS : sE.asidLookup = st.asidLookup :=
@@ -969,11 +921,11 @@ theorem detachPageTables_ok_frame :
           obtain ⟨⟨⟩, st1⟩ := pr
           rw [hS] at h
           simp only at h
-          rw [writeSlotEntryState_ok] at h
+          rw [Architecture.writeSlotEntry_eq_state] at h
           simp only at h
           have hObj := (SystemState.getVSpaceRoot?_eq_some_iff st o.2.root root).mp hR
           have hInv1 := storeObject_preserves_objects_invExt (Architecture.recordPhysicalWrites st (Architecture.detachWrites st root o.2 o.1)) _ _ _ hInv hS
-          have hE := writeSlotEntryState_ok o.2.root o.2.level o.2.index 0 0 st1
+          have hE := Architecture.writeSlotEntry_eq_state o.2.root o.2.level o.2.index 0 0 st1
           have hInvE := Architecture.writeSlotEntry_preserves_objects_invExt hInv1 hE
           obtain ⟨hI2, hW2, hS2, hM2⟩ := detachPageTables_ok_frame rest _ st' hInvE h
           refine ⟨hI2, (vspaceObjectOnlyWrite.trans (fun oid => ?_)
@@ -1010,9 +962,9 @@ theorem detachPageTables_ok_scheduler_machine :
           obtain ⟨⟨⟩, st1⟩ := pr
           rw [hS] at h
           simp only at h
-          rw [writeSlotEntryState_ok] at h
+          rw [Architecture.writeSlotEntry_eq_state] at h
           simp only at h
-          have hE := writeSlotEntryState_ok o.2.root o.2.level o.2.index 0 0 st1
+          have hE := Architecture.writeSlotEntry_eq_state o.2.root o.2.level o.2.index 0 0 st1
           obtain ⟨hS2, hM2⟩ := detachPageTables_ok_scheduler_machine rest _ st' h
           exact ⟨hS2.trans ((Architecture.writeSlotEntry_scheduler hE).trans
               (storeObject_scheduler_eq (Architecture.recordPhysicalWrites st (Architecture.detachWrites st root o.2 o.1)) _ _ _ hS)),
@@ -1086,7 +1038,6 @@ theorem finaliseDestroyedCapabilities_asidPools (ec : Concurrency.CoreId) (named
   subst h
   unfold finaliseDestroyedCapabilitiesState
   exact (unmapLivePagesState_asidPools ec _ _).trans (detachPageTablesState_asidPools _ _)
-
 
 /-- **The payoff for frames**: on a well-formed state, no page a destroyed frame
 capability recorded survives the finalisation. -/
@@ -2292,7 +2243,6 @@ delete's branch is the dispatcher's own check and a call of
   if cspaceDeleteAdmitted ⟨cnode, slot⟩ st then cspaceDeletePerformAt cnode slot st
   else cspaceDeleteTeardownAt executingCore cnode slot st
 
-
 /-- The delete, when its address names an object that holds slots, is the slot
 emptied and spliced out. -/
 theorem cspaceDeleteSlot_of_slotHolder {addr : CSpaceAddr} {st : SystemState}
@@ -2716,7 +2666,6 @@ child has left the tree. -/
       | (apply Prod.Lex.left; omega)
       | (apply Prod.Lex.right; apply Prod.Lex.right; apply Prod.Lex.left; omega)
       | (apply Prod.Lex.right; apply Prod.Lex.left; simp [deletePhaseRank]; done)
-
 
 /-- WS-SX SX53.3 part 2: **the state the delete loop leaves**, at whichever
 exit. -/

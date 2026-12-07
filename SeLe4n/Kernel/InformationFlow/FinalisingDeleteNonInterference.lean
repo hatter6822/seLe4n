@@ -124,7 +124,7 @@ theorem detachPageTablesState_preserves_projection :
           cases hr
           simp only [detachedRoot_tables, VSpaceRoot.withoutTablesBeneath, List.mem_filter] at hs
           exact hL.hidden hObj (hO o List.mem_cons_self) hs.1)
-        (writeSlotEntryState_ok o.2.root o.2.level o.2.index 0 0 _)
+        (Architecture.writeSlotEntry_eq_state o.2.root o.2.level o.2.index 0 0 _)
       have hStep : detachPageTablesState [o] st =
           Architecture.writeSlotEntryState o.2.root o.2.level o.2.index 0 0
             (storeObjectState o.2.root (.vspaceRoot (detachedRoot st o.2.root root o.2 o.1))

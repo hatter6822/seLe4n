@@ -151,9 +151,6 @@ theorem shiftRight9_mul_add (i : Nat) : (i >>> 9) * 512 + i % 512 = i := by
 theorem mul_add_shiftRight9 (a j : Nat) (hj : j < 512) : (a * 512 + j) >>> 9 = a := by
   rw [Nat.shiftRight_eq_div_pow]; omega
 
-theorem mul_add_mod512 (a j : Nat) (hj : j < 512) : (a * 512 + j) % 512 = j := by
-  omega
-
 /-- The first-order loops read the slot the search finds. -/
 theorem slotLoops_of_slotAt? {root : VSpaceRoot} {l i : Nat} {s : PageTableSlot}
     (h : root.slotAt? l i = some s) :
@@ -691,9 +688,6 @@ theorem mem_withoutSubtree {root : VSpaceRoot} {inst : PageTableInstall} {t : Se
 theorem tableBase_withoutSubtree (root : VSpaceRoot) (inst : PageTableInstall) (t : SeLe4n.ObjId) :
     (root.withoutSubtree inst t).tableBase = root.tableBase := by
   simp [VSpaceRoot.withoutSubtree, VSpaceRoot.withoutTablesBeneath]
-
-theorem tables_withTopEntry (r : VSpaceRoot) (j : Nat) (d e : UInt64) :
-    (r.withTopEntry j d e).tables = r.tables := by cases r; rfl
 
 theorem tableBase_withTopEntry (r : VSpaceRoot) (j : Nat) (d e : UInt64) :
     (r.withTopEntry j d e).tableBase = r.tableBase := by cases r; rfl

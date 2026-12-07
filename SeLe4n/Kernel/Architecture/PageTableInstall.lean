@@ -425,6 +425,10 @@ noncomputable def writeSlotEntry (rootId : SeLe4n.ObjId) (level index : Nat) (d 
       | none => .ok ((), st)
     else .ok ((), st)
 
+/-- The top-level entry write keeps the root's table links. -/
+theorem tables_withTopEntry (r : VSpaceRoot) (j : Nat) (d e : UInt64) :
+    (r.withTopEntry j d e).tables = r.tables := by cases r; rfl
+
 /-- `writeSlotEntry`'s state, each write in its object's slot
 (`storeVSpaceRootWith`, `storePageTableWith`), so on an exclusively owned state
 neither the object nor its entry array is copied. -/
@@ -606,17 +610,6 @@ theorem writeSlotEntry_preserves_objects_invExt {rootId : SeLe4n.ObjId} {level i
   · exact storeObject_preserves_objects_invExt _ _ _ _ hInv hS
   · exact storeObject_preserves_objects_invExt _ _ _ _ hInv hS
 
-/-- **The entry write leaves every other object as it was.** -/
-theorem writeSlotEntry_objects_ne {rootId : SeLe4n.ObjId} {level index : Nat} {d e : UInt64}
-    {st st' : SystemState} (hInv : st.objects.invExt)
-    (h : writeSlotEntry rootId level index d e st = .ok ((), st')) {oid : SeLe4n.ObjId}
-    (h₁ : oid ≠ rootId) (h₂ : oid ≠ parentSlotTable st rootId level index) :
-    st'.objects[oid]? = st.objects[oid]? := by
-  rcases writeSlotEntry_cases h with rfl | ⟨_, -, -, hS⟩ | ⟨_, -, -, -, hS⟩
-  · rfl
-  · exact storeObject_objects_ne _ _ _ _ _ h₁ hInv hS
-  · exact storeObject_objects_ne _ _ _ _ _ h₂ hInv hS
-
 /-- **The entry write rewrites a root's top-level entries or a table's entries
 and nothing else of any object**: every root it leaves is a root before with its
 top level alone changed, and every table a table before with its entries alone
@@ -673,16 +666,6 @@ theorem writeSlotEntry_root_back {rootId : SeLe4n.ObjId} {level index : Nat} {d 
   · exact ⟨r', by rw [← hE]; exact hr, by cases r'; rfl⟩
   · rw [h2] at hr; cases hr; exact ⟨r, h1, by cases r; rfl⟩
   · rw [h2] at hr; cases hr
-
-theorem writeSlotEntry_table_back {rootId : SeLe4n.ObjId} {level index : Nat} {d e : UInt64}
-    {st st' : SystemState} (hInv : st.objects.invExt)
-    (h : writeSlotEntry rootId level index d e st = .ok ((), st')) {oid : SeLe4n.ObjId}
-    {t' : PageTableObject} (ht : st'.objects[oid]? = some (.pageTable t')) :
-    ∃ t, st.objects[oid]? = some (.pageTable t) ∧ { t' with entries := t.entries } = t := by
-  rcases writeSlotEntry_objects_shape hInv h oid with hE | ⟨r, -, h2⟩ | ⟨t, h1, h2⟩
-  · exact ⟨t', by rw [← hE]; exact ht, by cases t'; rfl⟩
-  · rw [h2] at ht; cases ht
-  · rw [h2] at ht; cases ht; exact ⟨t, h1, by cases t; rfl⟩
 
 theorem writeSlotEntry_table_fwd {rootId : SeLe4n.ObjId} {level index : Nat} {d e : UInt64}
     {st st' : SystemState} (hInv : st.objects.invExt)

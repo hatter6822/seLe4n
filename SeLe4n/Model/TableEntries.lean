@@ -229,11 +229,6 @@ theorem clearAll_entryIs (t : TableEntries) (j : Nat) : t.clearAll.entryIs j 0 0
     hr _ (show entryOffset j + 8 + 7 < 8192 by omega)]
   exact ⟨rfl, rfl⟩
 
-/-- An entry reads one pair of words. -/
-theorem entryIs_unique {t : TableEntries} {j : Nat} {d e d' e' : UInt64}
-    (h : t.entryIs j d e) (h' : t.entryIs j d' e') : d = d' ∧ e = e' :=
-  ⟨h.1.symm.trans h'.1, h.2.symm.trans h'.2⟩
-
 end TableEntries
 
 end SeLe4n.Model

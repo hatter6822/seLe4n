@@ -2134,6 +2134,7 @@ def architectureGuarantees : List Name := [
   ``SeLe4n.Kernel.cspaceDeleteSlot_coverage,
   ``SeLe4n.Kernel.Architecture.pageTableMap_preserves_tableEntriesAgree,
   ``SeLe4n.Kernel.Architecture.pageTableUnmap_preserves_tableEntriesAgree,
+  ``SeLe4n.Kernel.Architecture.tableEntriesAgree_of_frame,
   ``SeLe4n.Kernel.detachPageTablesState_preserves_tableEntriesAgree,
   ``SeLe4n.Kernel.detachPageTablesState_orphaned_preserves_tableEntriesAgree,
   ``SeLe4n.Kernel.pageTableMap_refuses_recorded,

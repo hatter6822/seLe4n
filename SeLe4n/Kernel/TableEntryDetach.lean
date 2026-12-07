@@ -59,12 +59,6 @@ theorem slotEntryWords_of_slotAt?_none {st : SystemState} {root : VSpaceRoot} {l
     (h : root.slotAt? l i = none) : slotEntryWords st root l i = (0, 0) := by
   unfold slotEntryWords; rw [h]
 
-/-- A slot at a position is found there, in a tree. -/
-theorem slotAt?_ne_none_of_mem {root : VSpaceRoot} (hT : root.slotsTree) {s : PageTableSlot}
-    (hs : s ∈ root.tables) {l i : Nat} (hl : s.level = l) (hi : s.index = i) :
-    root.slotAt? l i ≠ none := by
-  rw [← hl, ← hi, slotAt?_of_mem hT hs]; exact Option.some_ne_none _
-
 /-- **A store of a page table over a page table, keeping its base and its
 record, keeps the bases every slot reads.** -/
 theorem bases_of_tableStore {st st' : SystemState} {x0 : SeLe4n.ObjId} {P0 P1 : PageTableObject}
@@ -333,12 +327,6 @@ def rootTablesShrink (st st' : SystemState) : Prop :=
     ∃ R0, st.objects[x]? = some (.vspaceRoot R0) ∧ Rf.tableBase = R0.tableBase ∧
       ∀ s ∈ Rf.tables, s ∈ R0.tables
 
-theorem rootTablesShrink.trans {s1 s2 s3 : SystemState} (hFirst : rootTablesShrink s1 s2)
-    (hSecond : rootTablesShrink s2 s3) : rootTablesShrink s1 s3 := fun x R3 h3 => by
-  obtain ⟨R2, h2, hb2, hs2⟩ := hSecond x R3 h3
-  obtain ⟨R1, h1, hb1, hs1⟩ := hFirst x R2 h2
-  exact ⟨R1, h1, hb2.trans hb1, fun s hs => hs1 s (hs2 s hs)⟩
-
 /-- **The position an orphan's record names is held by the orphan's slot, or by
 no slot**, and is a level of the walk, wherever its root has a table page: the
 detach's precondition for each orphan it is yet to take out. -/
@@ -389,7 +377,7 @@ theorem detachStep_preserves_tableEntriesAgree {c : SystemState}
   obtain ⟨hOth, hClr1, hBut, hRefs1⟩ := detachStore_entriesAgree hRefs hA hR (hPos R hR)
     (detachedRoot_tables_eq _ _ _ _ _) (detachedRoot_tableBase _ _ _ _ _)
     (detachedRoot_topEntries _ _ _ _ _) hS1 hO1
-  have hE := writeSlotEntryState_ok o.2.root o.2.level o.2.index 0 0
+  have hE := Architecture.writeSlotEntry_eq_state o.2.root o.2.level o.2.index 0 0
     (storeObjectState o.2.root (.vspaceRoot (detachedRoot c o.2.root R o.2 o.1))
       (recordPhysicalWrites c ws))
   refine ⟨writeSlotEntry_preserves_objects_invExt hI1 hE,
