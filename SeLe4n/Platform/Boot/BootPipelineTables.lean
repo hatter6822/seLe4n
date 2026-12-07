@@ -56,8 +56,8 @@ def tablesAbsent (st : SystemState) : Prop :=
 theorem tableFacts_of_tablesAbsent {st : SystemState} (h : tablesAbsent st) :
     mappingsCovered st ∧ tableRefsRecorded st ∧ tableEntriesAgree st := by
   obtain ⟨hP, hR⟩ := h
-  refine ⟨fun id r hr hB v e hv => ?_, fun id r s hr hs => ?_, fun id r hr hB => ?_,
-    fun id t ht => absurd ht (hP id t)⟩
+  refine ⟨fun id r hr hB v e hv => ?_, fun id r s hr hs => ?_, ⟨fun id r hr hB => ?_,
+    fun id t ht => absurd ht (hP id t)⟩, fun id r hr hB => ?_⟩
   · rw [((hR id r hr).2 hB).1 v] at hv; cases hv
   · rw [(hR id r hr).1] at hs; cases hs
   · obtain ⟨hT, hE⟩ := hR id r hr
@@ -68,6 +68,9 @@ theorem tableFacts_of_tablesAbsent {st : SystemState} (h : tablesAbsent st) :
       rw [hT]
       exact ⟨fun _ h => (by cases h), fun _ h => (by cases h), fun _ h => (by cases h)⟩
     · rw [hW]; exact (hE hB).2 j
+  · obtain ⟨hT, hE⟩ := hR id r hr
+    refine ⟨fun v e hv => ?_, fun s hs => by rw [hT] at hs; cases hs⟩
+    rw [(hE hB).1 v] at hv; cases hv
 
 /-- **A step that stores only objects other than page tables, and only roots
 with no slot and no table page, keeps the state free of tables.** -/
@@ -201,7 +204,7 @@ theorem bootFromPlatformCheckedStartedFor_tableFacts
     (ist : IntermediateState) (h : bootFromPlatformCheckedStartedFor cores config = .ok ist) :
     mappingsCovered ist.state ∧ tableRefsRecorded ist.state ∧ tableEntriesAgree ist.state := by
   obtain ⟨base, started, hBase, hStart, rfl⟩ := bootFromPlatformCheckedStartedFor_ok cores config ist h
-  have hBaseAbsent : tablesAbsent base.state := by
+  have hBaseAbsent : tablesAbsent base.state ∧ config.wellFormed = true := by
     cases hChecked : bootFromPlatformChecked config with
     | error e =>
       rw [bootFromPlatformCheckedWithIdleThreadsFor_rejects_invalid cores config e hChecked] at hBase
@@ -212,15 +215,17 @@ theorem bootFromPlatformCheckedStartedFor_tableFacts
         (bootFromPlatformCheckedWithIdleThreadsFor_ok_nodup cores config base hBase)] at hBase
       injection hBase with hBase
       subst hBase
-      exact foldl_storeIdleThread_tablesAbsent _ _ (bootFromPlatformChecked_tablesAbsent config ist0 hChecked)
+      exact ⟨foldl_storeIdleThread_tablesAbsent _ _ (bootFromPlatformChecked_tablesAbsent config ist0 hChecked),
+        (bootFromPlatformChecked_ok_shape config ist0 hChecked).1⟩
   have hStarted := startInitialThreads_induct (fun i => tablesAbsent i.state)
-    (fun i tid _ hP => startInitialThread_tablesAbsent i tid hP) _ _ _ hStart hBaseAbsent
+    (fun i tid _ hP => startInitialThread_tablesAbsent i tid hP) _ _ _ hStart hBaseAbsent.1
   have hI := tableFacts_of_tablesAbsent
     (installIrqNodes_tablesAbsent (irqNodeLineCount config) started hStarted)
   exact linkBootCapabilities_tableFacts config _
     ⟨installRootServer_preserves_mappingsCovered config _ hI.1,
       installRootServer_preserves_tableRefsRecorded config _ hI.2.1,
-      installRootServer_preserves_tableEntriesAgree config _ hI.2.1 hI.2.2⟩
+      installRootServer_preserves_tableEntriesAgree config _ hI.2.1 hI.1
+        (rootServerBufferAligned_of_wellFormed hBaseAbsent.2) hI.2.2⟩
 
 /-- **Every translation of the boot's address spaces has its tables.** -/
 theorem bootFromPlatformCheckedStartedFor_mappingsCovered
