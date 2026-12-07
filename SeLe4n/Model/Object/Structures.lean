@@ -394,8 +394,11 @@ the walk starts at the root's entry with `9 * 3 + 12 = 39` bits left and each
 table it passes through takes 9, so it stops with 39 where the level-1 table is
 missing, 30 where the level-2 table is, 21 where the leaf (level-3) table is,
 and 12 (`seL4_PageBits`) at the leaf entry, where a 4 KiB frame is mapped.  A
-root with no table page has nowhere for the walk to start: 39. -/
-def walkBitsLeft (root : VSpaceRoot) (vaddr : SeLe4n.VAddr) : UInt8 :=
+root with no table page has nowhere for the walk to start: 39.  The
+specification of the refusal's bits; the kernel answers the refusal itself
+with a constant per branch (`Kernel.Architecture.mapWalkRefusal_eq`), so this
+is not compiled. -/
+noncomputable def walkBitsLeft (root : VSpaceRoot) (vaddr : SeLe4n.VAddr) : UInt8 :=
   if root.tableBase.isNone then 39
   else if !slotPresentIn 1 (PageTableSlot.indexOf 1 vaddr) root.tables then 39
   else if !slotPresentIn 2 (PageTableSlot.indexOf 2 vaddr) root.tables then 30
