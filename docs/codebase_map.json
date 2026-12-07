@@ -5,9 +5,9 @@
     "url": "https://github.com/hatter6822/seLe4n",
     "head": {
       "branch": "table-entries-in-step",
-      "commit_sha": "490e67ee2ea12d1a79693a101df4c3b34941a917",
-      "tree_sha": "39197a1cc766ae8ac5aea9b09f49a069394e37ad",
-      "committed_at_utc": "2026-12-07T02:33:49+00:00"
+      "commit_sha": "27cb0f1b02c8497ed9c199441a83e9a5adb56240",
+      "tree_sha": "af6911ee3efe32618b7aeb24876d8b26d866f4aa",
+      "committed_at_utc": "2026-12-07T03:27:16+00:00"
     }
   },
   "source_sync": {
@@ -17,20 +17,20 @@
       "tests/**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "21a7d5d4ff04701a3e8461561f49cf4c1cefe4ec788e2091e89f1f0cad92494c"
+    "source_digest": "f940b0d7babe3df021e2a2413ada977e41374e0b842d18f9b3818e73e12ddbfd"
   },
   "summary": {
     "module_count": 834,
-    "declaration_count": 42040
+    "declaration_count": 42026
   },
   "readme_sync": {
     "version": "0.37.119",
     "lean_toolchain": "v4.28.0",
     "production_files": 760,
-    "production_loc": 744379,
+    "production_loc": 744271,
     "test_files": 74,
     "test_loc": 97021,
-    "proved_theorem_lemma_decls": 27947,
+    "proved_theorem_lemma_decls": 27933,
     "hardware_target": "Raspberry Pi 5 (BCM2712 / ARM Cortex-A76 / ARMv8-A)"
   },
   "modules": [
@@ -19157,7 +19157,7 @@
     {
       "module": "SeLe4n.Kernel.Architecture.PageTableInstall",
       "path": "SeLe4n/Kernel/Architecture/PageTableInstall.lean",
-      "declaration_count": 82,
+      "declaration_count": 81,
       "declarations": [
         {
           "kind": "def",
@@ -19694,10 +19694,20 @@
           ]
         },
         {
+          "kind": "theorem",
+          "name": "tables_withTopEntry",
+          "full_name": "SeLe4n.Kernel.Architecture.tables_withTopEntry",
+          "line": 429,
+          "called": [
+            "SeLe4n.Model.VSpaceRoot",
+            "SeLe4n.Model.VSpaceRoot.withTopEntry"
+          ]
+        },
+        {
           "kind": "def",
           "name": "writeSlotEntryState",
           "full_name": "SeLe4n.Kernel.Architecture.writeSlotEntryState",
-          "line": 431,
+          "line": 435,
           "called": [
             "SeLe4n.Kernel.Architecture.parentSlotPresent",
             "SeLe4n.Kernel.Architecture.parentSlotTable",
@@ -19711,7 +19721,7 @@
           "kind": "def",
           "name": "writeSlotEntryImpl",
           "full_name": "SeLe4n.Kernel.Architecture.writeSlotEntryImpl",
-          "line": 439,
+          "line": 443,
           "called": [
             "SeLe4n.Kernel.Architecture.writeSlotEntryState",
             "SeLe4n.Model.Kernel",
@@ -19722,7 +19732,7 @@
           "kind": "theorem",
           "name": "writeSlotEntry_eq_state",
           "full_name": "SeLe4n.Kernel.Architecture.writeSlotEntry_eq_state",
-          "line": 443,
+          "line": 447,
           "called": [
             "SeLe4n.Kernel.Architecture.parentSlotTable",
             "SeLe4n.Kernel.Architecture.writeSlotEntry",
@@ -19743,7 +19753,7 @@
           "kind": "theorem",
           "name": "writeSlotEntry_eq_impl",
           "full_name": "SeLe4n.Kernel.Architecture.writeSlotEntry_eq_impl",
-          "line": 479,
+          "line": 483,
           "called": [
             "SeLe4n.Kernel.Architecture.writeSlotEntry",
             "SeLe4n.Kernel.Architecture.writeSlotEntryImpl",
@@ -19754,7 +19764,7 @@
           "kind": "theorem",
           "name": "slotTableIn_mem",
           "full_name": "SeLe4n.Kernel.Architecture.slotTableIn_mem",
-          "line": 484,
+          "line": 488,
           "called": [
             "SeLe4n.Model.PageTableSlot",
             "SeLe4n.Model.VSpaceRoot.slotPresentIn",
@@ -19765,7 +19775,7 @@
           "kind": "theorem",
           "name": "parentSlotTable_mem",
           "full_name": "SeLe4n.Kernel.Architecture.parentSlotTable_mem",
-          "line": 497,
+          "line": 501,
           "called": [
             "SeLe4n.Kernel.Architecture.parentSlotPresent",
             "SeLe4n.Kernel.Architecture.parentSlotTable",
@@ -19780,7 +19790,7 @@
           "kind": "theorem",
           "name": "writeSlotEntryState_of_root_none",
           "full_name": "SeLe4n.Kernel.Architecture.writeSlotEntryState_of_root_none",
-          "line": 511,
+          "line": 515,
           "called": [
             "SeLe4n.Kernel.Architecture.parentSlotPresent",
             "SeLe4n.Kernel.Architecture.writeSlotEntryState",
@@ -19795,7 +19805,7 @@
           "kind": "theorem",
           "name": "writeSlotEntry_cases",
           "full_name": "SeLe4n.Kernel.Architecture.writeSlotEntry_cases",
-          "line": 530,
+          "line": 534,
           "called": [
             "SeLe4n.Kernel.Architecture.parentSlotPresent",
             "SeLe4n.Kernel.Architecture.parentSlotTable",
@@ -19813,7 +19823,7 @@
           "kind": "theorem",
           "name": "writeSlotEntry_stage",
           "full_name": "SeLe4n.Kernel.Architecture.writeSlotEntry_stage",
-          "line": 559,
+          "line": 563,
           "called": [
             "SeLe4n.Kernel.Architecture.writeSlotEntry",
             "SeLe4n.Model.PageTableObject",
@@ -19827,7 +19837,7 @@
           "kind": "theorem",
           "name": "writeSlotEntry_ok_with",
           "full_name": "SeLe4n.Kernel.Architecture.writeSlotEntry_ok_with",
-          "line": 576,
+          "line": 580,
           "called": [
             "SeLe4n.Kernel.Architecture.writeSlotEntry",
             "SeLe4n.Model.KernelObject.objectType",
@@ -19841,7 +19851,7 @@
           "kind": "theorem",
           "name": "writeSlotEntry_machine",
           "full_name": "SeLe4n.Kernel.Architecture.writeSlotEntry_machine",
-          "line": 587,
+          "line": 591,
           "called": [
             "SeLe4n.Kernel.Architecture.writeSlotEntry",
             "SeLe4n.Kernel.Architecture.writeSlotEntry_ok_with",
@@ -19853,7 +19863,7 @@
           "kind": "theorem",
           "name": "writeSlotEntry_scheduler",
           "full_name": "SeLe4n.Kernel.Architecture.writeSlotEntry_scheduler",
-          "line": 595,
+          "line": 599,
           "called": [
             "SeLe4n.Kernel.Architecture.writeSlotEntry",
             "SeLe4n.Kernel.Architecture.writeSlotEntry_ok_with",
@@ -19865,7 +19875,7 @@
           "kind": "theorem",
           "name": "writeSlotEntry_preserves_objects_invExt",
           "full_name": "SeLe4n.Kernel.Architecture.writeSlotEntry_preserves_objects_invExt",
-          "line": 601,
+          "line": 605,
           "called": [
             "SeLe4n.Kernel.Architecture.writeSlotEntry",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -19876,23 +19886,9 @@
         },
         {
           "kind": "theorem",
-          "name": "writeSlotEntry_objects_ne",
-          "full_name": "SeLe4n.Kernel.Architecture.writeSlotEntry_objects_ne",
-          "line": 610,
-          "called": [
-            "SeLe4n.Kernel.Architecture.parentSlotTable",
-            "SeLe4n.Kernel.Architecture.writeSlotEntry",
-            "SeLe4n.Kernel.RobinHood.RHTable.invExt",
-            "SeLe4n.Model.SystemState",
-            "SeLe4n.Model.storeObject_objects_ne",
-            "SeLe4n.ObjId"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "writeSlotEntry_objects_shape",
           "full_name": "SeLe4n.Kernel.Architecture.writeSlotEntry_objects_shape",
-          "line": 624,
+          "line": 617,
           "called": [
             "SeLe4n.Kernel.Architecture.parentSlotTable",
             "SeLe4n.Kernel.Architecture.writeSlotEntry",
@@ -19907,7 +19903,7 @@
           "kind": "theorem",
           "name": "writeSlotEntry_kindPreservingWrite",
           "full_name": "SeLe4n.Kernel.Architecture.writeSlotEntry_kindPreservingWrite",
-          "line": 643,
+          "line": 636,
           "called": [
             "SeLe4n.Kernel.Architecture.writeSlotEntry",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -19930,7 +19926,7 @@
           "kind": "theorem",
           "name": "writeSlotEntry_root_back",
           "full_name": "SeLe4n.Kernel.Architecture.writeSlotEntry_root_back",
-          "line": 667,
+          "line": 660,
           "called": [
             "SeLe4n.Kernel.Architecture.writeSlotEntry",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -19941,22 +19937,9 @@
         },
         {
           "kind": "theorem",
-          "name": "writeSlotEntry_table_back",
-          "full_name": "SeLe4n.Kernel.Architecture.writeSlotEntry_table_back",
-          "line": 677,
-          "called": [
-            "SeLe4n.Kernel.Architecture.writeSlotEntry",
-            "SeLe4n.Kernel.RobinHood.RHTable.invExt",
-            "SeLe4n.Model.PageTableObject",
-            "SeLe4n.Model.SystemState",
-            "SeLe4n.ObjId"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "writeSlotEntry_table_fwd",
           "full_name": "SeLe4n.Kernel.Architecture.writeSlotEntry_table_fwd",
-          "line": 687,
+          "line": 670,
           "called": [
             "SeLe4n.Kernel.Architecture.writeSlotEntry",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -19969,14 +19952,14 @@
           "kind": "def",
           "name": "pageTableMapRootCapNumber",
           "full_name": "SeLe4n.Kernel.Architecture.pageTableMapRootCapNumber",
-          "line": 700,
+          "line": 683,
           "called": []
         },
         {
           "kind": "def",
           "name": "pageTableMap",
           "full_name": "SeLe4n.Kernel.Architecture.pageTableMap",
-          "line": 704,
+          "line": 687,
           "called": [
             "SeLe4n.ASID.invalid",
             "SeLe4n.Kernel.Architecture.pageTableAddressable",
@@ -20000,7 +19983,7 @@
           "kind": "def",
           "name": "performDetachWrites",
           "full_name": "SeLe4n.Kernel.Architecture.performDetachWrites",
-          "line": 754,
+          "line": 737,
           "called": [
             "SeLe4n.Kernel.Architecture.detachWrites",
             "SeLe4n.Kernel.Architecture.recordPhysicalWrites",
@@ -20016,7 +19999,7 @@
           "kind": "theorem",
           "name": "performDetachWrites_of_live",
           "full_name": "SeLe4n.Kernel.Architecture.performDetachWrites_of_live",
-          "line": 760,
+          "line": 743,
           "called": [
             "SeLe4n.Kernel.Architecture.detachWrites",
             "SeLe4n.Kernel.Architecture.performDetachWrites",
@@ -20033,7 +20016,7 @@
           "kind": "theorem",
           "name": "performDetachWrites_of_not_live",
           "full_name": "SeLe4n.Kernel.Architecture.performDetachWrites_of_not_live",
-          "line": 767,
+          "line": 750,
           "called": [
             "SeLe4n.Kernel.Architecture.detachWrites",
             "SeLe4n.Kernel.Architecture.performDetachWrites",
@@ -20049,7 +20032,7 @@
           "kind": "theorem",
           "name": "performDetachWrites_objects",
           "full_name": "SeLe4n.Kernel.Architecture.performDetachWrites_objects",
-          "line": 773,
+          "line": 756,
           "called": [
             "SeLe4n.Kernel.Architecture.performDetachWrites",
             "SeLe4n.Model.PageTableInstall",
@@ -20062,7 +20045,7 @@
           "kind": "theorem",
           "name": "performDetachWrites_asidPools",
           "full_name": "SeLe4n.Kernel.Architecture.performDetachWrites_asidPools",
-          "line": 778,
+          "line": 761,
           "called": [
             "SeLe4n.Kernel.Architecture.performDetachWrites",
             "SeLe4n.Model.PageTableInstall",
@@ -20075,7 +20058,7 @@
           "kind": "theorem",
           "name": "performDetachWrites_machine",
           "full_name": "SeLe4n.Kernel.Architecture.performDetachWrites_machine",
-          "line": 783,
+          "line": 766,
           "called": [
             "SeLe4n.Kernel.Architecture.performDetachWrites",
             "SeLe4n.Model.PageTableInstall",
@@ -20088,7 +20071,7 @@
           "kind": "theorem",
           "name": "performDetachWrites_scheduler",
           "full_name": "SeLe4n.Kernel.Architecture.performDetachWrites_scheduler",
-          "line": 788,
+          "line": 771,
           "called": [
             "SeLe4n.Kernel.Architecture.performDetachWrites",
             "SeLe4n.Kernel.Architecture.tlbInvalidateAsidBroadcast_scheduler",
@@ -20102,7 +20085,7 @@
           "kind": "def",
           "name": "pageTableUnmap",
           "full_name": "SeLe4n.Kernel.Architecture.pageTableUnmap",
-          "line": 809,
+          "line": 792,
           "called": [
             "SeLe4n.Kernel.Architecture.performDetachWrites",
             "SeLe4n.Kernel.Architecture.recordPhysicalWrites",
@@ -20116,7 +20099,7 @@
           "kind": "theorem",
           "name": "pageTableUnmap_of_stale",
           "full_name": "SeLe4n.Kernel.Architecture.pageTableUnmap_of_stale",
-          "line": 852,
+          "line": 835,
           "called": [
             "SeLe4n.Kernel.Architecture.pageTableInstallLive",
             "SeLe4n.Kernel.Architecture.pageTableUnmap",
@@ -20136,7 +20119,7 @@
           "kind": "theorem",
           "name": "pageTableMap_ok",
           "full_name": "SeLe4n.Kernel.Architecture.pageTableMap_ok",
-          "line": 877,
+          "line": 860,
           "called": [
             "SeLe4n.ASID.invalid",
             "SeLe4n.Kernel.Architecture.pageTableAddressable",
@@ -20162,7 +20145,7 @@
           "kind": "theorem",
           "name": "pageTableMap_root_named",
           "full_name": "SeLe4n.Kernel.Architecture.pageTableMap_root_named",
-          "line": 951,
+          "line": 934,
           "called": [
             "SeLe4n.ASID.invalid",
             "SeLe4n.Kernel.Architecture.pageTableMap",
@@ -20178,7 +20161,7 @@
           "kind": "theorem",
           "name": "pageTableMap_of_recorded",
           "full_name": "SeLe4n.Kernel.Architecture.pageTableMap_of_recorded",
-          "line": 971,
+          "line": 954,
           "called": [
             "SeLe4n.Kernel.Architecture.pageTableMap",
             "SeLe4n.Model.PageTableObject",
@@ -20194,7 +20177,7 @@
           "kind": "theorem",
           "name": "pageTableMap_ok_installed",
           "full_name": "SeLe4n.Kernel.Architecture.pageTableMap_ok_installed",
-          "line": 984,
+          "line": 967,
           "called": [
             "SeLe4n.Kernel.Architecture.pageTableMap",
             "SeLe4n.Kernel.Architecture.pageTableMap_ok",
@@ -20219,7 +20202,7 @@
           "kind": "theorem",
           "name": "pageTableUnmap_ok_live",
           "full_name": "SeLe4n.Kernel.Architecture.pageTableUnmap_ok_live",
-          "line": 1031,
+          "line": 1014,
           "called": [
             "SeLe4n.Kernel.Architecture.pageTableUnmap",
             "SeLe4n.Kernel.Architecture.parentSlotTable",
@@ -20251,7 +20234,7 @@
           "kind": "theorem",
           "name": "storeObject_pageTable_tlbFrame",
           "full_name": "SeLe4n.Kernel.Architecture.storeObject_pageTable_tlbFrame",
-          "line": 1095,
+          "line": 1078,
           "called": [
             "SeLe4n.Kernel.Architecture.resolveAsidRoot",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -20273,7 +20256,7 @@
           "kind": "theorem",
           "name": "pageTableUnmap_ok_asidPools",
           "full_name": "SeLe4n.Kernel.Architecture.pageTableUnmap_ok_asidPools",
-          "line": 1116,
+          "line": 1099,
           "called": [
             "SeLe4n.Kernel.Architecture.pageTableUnmap",
             "SeLe4n.Kernel.Architecture.performDetachWrites_asidPools",
@@ -20296,7 +20279,7 @@
           "kind": "theorem",
           "name": "pageTableUnmap_ok_asidLookup",
           "full_name": "SeLe4n.Kernel.Architecture.pageTableUnmap_ok_asidLookup",
-          "line": 1140,
+          "line": 1123,
           "called": [
             "SeLe4n.Kernel.Architecture.pageTableUnmap",
             "SeLe4n.Kernel.Architecture.pageTableUnmap_ok_asidPools",
@@ -20324,7 +20307,7 @@
           "kind": "theorem",
           "name": "pageTableUnmap_ok_resolveAsidRoot_ne",
           "full_name": "SeLe4n.Kernel.Architecture.pageTableUnmap_ok_resolveAsidRoot_ne",
-          "line": 1164,
+          "line": 1147,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.pageTableUnmap",
@@ -20353,7 +20336,7 @@
           "kind": "theorem",
           "name": "pageTableUnmap_preserves_tlbInvalidationConsistent_perCore",
           "full_name": "SeLe4n.Kernel.Architecture.pageTableUnmap_preserves_tlbInvalidationConsistent_perCore",
-          "line": 1205,
+          "line": 1188,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.PhysicalWrite",
@@ -20396,7 +20379,7 @@
           "kind": "theorem",
           "name": "pageTableUnmap_preserves_tlbConsistent",
           "full_name": "SeLe4n.Kernel.Architecture.pageTableUnmap_preserves_tlbConsistent",
-          "line": 1296,
+          "line": 1279,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.PhysicalWrite",
@@ -20436,7 +20419,7 @@
     {
       "module": "SeLe4n.Kernel.Architecture.PageTeardown",
       "path": "SeLe4n/Kernel/Architecture/PageTeardown.lean",
-      "declaration_count": 49,
+      "declaration_count": 47,
       "declarations": [
         {
           "kind": "def",
@@ -20906,34 +20889,9 @@
         },
         {
           "kind": "theorem",
-          "name": "vspaceRootOnlyWrite.asidPoolAt?",
-          "full_name": "SeLe4n.Kernel.vspaceRootOnlyWrite.asidPoolAt?",
-          "line": 545,
-          "called": [
-            "SeLe4n.Kernel.vspaceRootOnlyWrite",
-            "SeLe4n.Model.SystemState",
-            "SeLe4n.Model.SystemState.asidPoolAt?",
-            "SeLe4n.ObjId"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "vspaceRootOnlyWrite.asidPoolView",
-          "full_name": "SeLe4n.Kernel.vspaceRootOnlyWrite.asidPoolView",
-          "line": 553,
-          "called": [
-            "SeLe4n.Kernel.vspaceRootOnlyWrite",
-            "SeLe4n.Model.SystemState",
-            "SeLe4n.Model.SystemState.asidPoolAt?",
-            "SeLe4n.Model.SystemState.asidPoolView",
-            "SeLe4n.Model.SystemState.asidPoolView_congr"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "vspaceUnmapPage_ok_frame",
           "full_name": "SeLe4n.Kernel.vspaceUnmapPage_ok_frame",
-          "line": 559,
+          "line": 546,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.recordPhysicalWrites",
@@ -20954,7 +20912,7 @@
           "kind": "theorem",
           "name": "vspaceUnmapPageWithShootdownAndIcacheBroadcast_ok_frame",
           "full_name": "SeLe4n.Kernel.vspaceUnmapPageWithShootdownAndIcacheBroadcast_ok_frame",
-          "line": 589,
+          "line": 576,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.vspaceUnmapPage",
@@ -20977,7 +20935,7 @@
           "kind": "theorem",
           "name": "vspaceMapPage_ok_frame",
           "full_name": "SeLe4n.Kernel.vspaceMapPage_ok_frame",
-          "line": 637,
+          "line": 624,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.recordPhysicalWrites",
@@ -21000,7 +20958,7 @@
           "kind": "theorem",
           "name": "vspaceMapPageCheckedWithShootdownFromStatePerCore_ok_frame",
           "full_name": "SeLe4n.Kernel.vspaceMapPageCheckedWithShootdownFromStatePerCore_ok_frame",
-          "line": 672,
+          "line": 659,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.drainInitiatorPerCoreView",
@@ -21027,7 +20985,7 @@
           "kind": "theorem",
           "name": "unmapLivePages_ok_frame",
           "full_name": "SeLe4n.Kernel.unmapLivePages_ok_frame",
-          "line": 736,
+          "line": 723,
           "called": [
             "SeLe4n.Kernel.Architecture.vspaceUnmapPageWithShootdownAndIcacheBroadcast",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -21044,7 +21002,7 @@
           "kind": "theorem",
           "name": "unmapPageState_asidPools",
           "full_name": "SeLe4n.Kernel.unmapPageState_asidPools",
-          "line": 762,
+          "line": 749,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -21057,7 +21015,7 @@
           "kind": "theorem",
           "name": "unmapPageState_poolsKeptFrom",
           "full_name": "SeLe4n.Kernel.unmapPageState_poolsKeptFrom",
-          "line": 774,
+          "line": 761,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.mappingStore?",
@@ -21079,7 +21037,7 @@
           "kind": "theorem",
           "name": "unmapLivePagesState_poolsKeptFrom",
           "full_name": "SeLe4n.Kernel.unmapLivePagesState_poolsKeptFrom",
-          "line": 797,
+          "line": 784,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.unmapLivePagesState",
@@ -21093,7 +21051,7 @@
           "kind": "theorem",
           "name": "unmapLivePagesState_asidPools",
           "full_name": "SeLe4n.Kernel.unmapLivePagesState_asidPools",
-          "line": 809,
+          "line": 796,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.unmapLivePagesState",
@@ -21106,7 +21064,7 @@
           "kind": "theorem",
           "name": "vspaceMapPage_asidPools",
           "full_name": "SeLe4n.Kernel.vspaceMapPage_asidPools",
-          "line": 821,
+          "line": 807,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.vspaceMapPage",
@@ -21121,7 +21079,7 @@
           "kind": "theorem",
           "name": "vspaceUnmapPage_asidPools",
           "full_name": "SeLe4n.Kernel.vspaceUnmapPage_asidPools",
-          "line": 832,
+          "line": 818,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.vspaceUnmapPage",
@@ -21134,7 +21092,7 @@
           "kind": "theorem",
           "name": "vspaceMapPageCheckedWithShootdownFromStatePerCore_asidPools",
           "full_name": "SeLe4n.Kernel.vspaceMapPageCheckedWithShootdownFromStatePerCore_asidPools",
-          "line": 843,
+          "line": 829,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.tlbFillOnCore",
@@ -21156,7 +21114,7 @@
           "kind": "theorem",
           "name": "unmapLivePages_ok_asidPools",
           "full_name": "SeLe4n.Kernel.unmapLivePages_ok_asidPools",
-          "line": 893,
+          "line": 879,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.unmapLivePages",
@@ -21170,7 +21128,7 @@
           "kind": "theorem",
           "name": "vspaceUnmapPageWithShootdownAndIcacheBroadcast_ok_asidPools",
           "full_name": "SeLe4n.Kernel.vspaceUnmapPageWithShootdownAndIcacheBroadcast_ok_asidPools",
-          "line": 902,
+          "line": 888,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.vspaceUnmapPage",
@@ -35762,7 +35720,7 @@
     {
       "module": "SeLe4n.Kernel.Architecture.TableEntryAgreement",
       "path": "SeLe4n/Kernel/Architecture/TableEntryAgreement.lean",
-      "declaration_count": 47,
+      "declaration_count": 45,
       "declarations": [
         {
           "kind": "def",
@@ -35892,16 +35850,9 @@
         },
         {
           "kind": "theorem",
-          "name": "mul_add_mod512",
-          "full_name": "SeLe4n.Kernel.Architecture.mul_add_mod512",
-          "line": 154,
-          "called": []
-        },
-        {
-          "kind": "theorem",
           "name": "slotLoops_of_slotAt?",
           "full_name": "SeLe4n.Kernel.Architecture.slotLoops_of_slotAt?",
-          "line": 158,
+          "line": 155,
           "called": [
             "SeLe4n.Model.PageTableSlot",
             "SeLe4n.Model.VSpaceRoot",
@@ -35915,7 +35866,7 @@
           "kind": "theorem",
           "name": "parentSlot_of_slotAt?",
           "full_name": "SeLe4n.Kernel.Architecture.parentSlot_of_slotAt?",
-          "line": 171,
+          "line": 168,
           "called": [
             "SeLe4n.Kernel.Architecture.parentSlotPresent",
             "SeLe4n.Kernel.Architecture.parentSlotTable",
@@ -35932,7 +35883,7 @@
           "kind": "theorem",
           "name": "slotEntryWords_of_tables",
           "full_name": "SeLe4n.Kernel.Architecture.slotEntryWords_of_tables",
-          "line": 182,
+          "line": 179,
           "called": [
             "SeLe4n.Kernel.Architecture.slotEntryWords",
             "SeLe4n.Model.SystemState",
@@ -35944,7 +35895,7 @@
           "kind": "theorem",
           "name": "topEntries_withTopEntry",
           "full_name": "SeLe4n.Kernel.Architecture.topEntries_withTopEntry",
-          "line": 186,
+          "line": 183,
           "called": [
             "SeLe4n.Model.TableEntries.writeEntry",
             "SeLe4n.Model.VSpaceRoot",
@@ -35955,7 +35906,7 @@
           "kind": "theorem",
           "name": "entries_withEntry",
           "full_name": "SeLe4n.Kernel.Architecture.entries_withEntry",
-          "line": 189,
+          "line": 186,
           "called": [
             "SeLe4n.Model.PageTableObject",
             "SeLe4n.Model.PageTableObject.withEntry",
@@ -35966,7 +35917,7 @@
           "kind": "theorem",
           "name": "installedIn_withEntry",
           "full_name": "SeLe4n.Kernel.Architecture.installedIn_withEntry",
-          "line": 192,
+          "line": 189,
           "called": [
             "SeLe4n.Model.PageTableObject",
             "SeLe4n.Model.PageTableObject.installedIn",
@@ -35977,7 +35928,7 @@
           "kind": "theorem",
           "name": "slotEntryWords_withTopEntry",
           "full_name": "SeLe4n.Kernel.Architecture.slotEntryWords_withTopEntry",
-          "line": 198,
+          "line": 195,
           "called": [
             "SeLe4n.Kernel.Architecture.slotEntryWords",
             "SeLe4n.Kernel.Architecture.slotEntryWords_of_tables",
@@ -35990,7 +35941,7 @@
           "kind": "theorem",
           "name": "slotEntryWords_congr",
           "full_name": "SeLe4n.Kernel.Architecture.slotEntryWords_congr",
-          "line": 204,
+          "line": 201,
           "called": [
             "SeLe4n.Kernel.Architecture.slotEntryWords",
             "SeLe4n.Model.SystemState",
@@ -36003,7 +35954,7 @@
           "kind": "theorem",
           "name": "tableEntriesAgree_of_frame",
           "full_name": "SeLe4n.Kernel.Architecture.tableEntriesAgree_of_frame",
-          "line": 219,
+          "line": 216,
           "called": [
             "SeLe4n.Kernel.Architecture.slotEntryWords",
             "SeLe4n.Kernel.Architecture.slotEntryWords_congr",
@@ -36023,7 +35974,7 @@
           "kind": "theorem",
           "name": "getPageTable?_base_of",
           "full_name": "SeLe4n.Kernel.Architecture.getPageTable?_base_of",
-          "line": 249,
+          "line": 246,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getPageTable?",
@@ -36034,7 +35985,7 @@
           "kind": "theorem",
           "name": "pageTableMap_objects",
           "full_name": "SeLe4n.Kernel.Architecture.pageTableMap_objects",
-          "line": 281,
+          "line": 278,
           "called": [
             "SeLe4n.Kernel.Architecture.indexOf_shift",
             "SeLe4n.Kernel.Architecture.missingLevel?_some",
@@ -36073,7 +36024,7 @@
           "kind": "theorem",
           "name": "slotsTree_withTableSlot",
           "full_name": "SeLe4n.Kernel.Architecture.slotsTree_withTableSlot",
-          "line": 368,
+          "line": 365,
           "called": [
             "SeLe4n.Kernel.Architecture.slotAt?_of_mem",
             "SeLe4n.Model.VSpaceRoot",
@@ -36087,7 +36038,7 @@
           "kind": "theorem",
           "name": "slotAt?_below_missing",
           "full_name": "SeLe4n.Kernel.Architecture.slotAt?_below_missing",
-          "line": 393,
+          "line": 390,
           "called": [
             "SeLe4n.Kernel.Architecture.mul_add_shiftRight9",
             "SeLe4n.Kernel.Architecture.slotAt?_of_mem",
@@ -36101,7 +36052,7 @@
           "kind": "theorem",
           "name": "slotEntryWords_withTableSlot",
           "full_name": "SeLe4n.Kernel.Architecture.slotEntryWords_withTableSlot",
-          "line": 409,
+          "line": 406,
           "called": [
             "SeLe4n.Kernel.Architecture.slotAt?_withTableSlot",
             "SeLe4n.Kernel.Architecture.slotEntryWords",
@@ -36119,7 +36070,7 @@
           "kind": "theorem",
           "name": "indexOf_one_lt",
           "full_name": "SeLe4n.Kernel.Architecture.indexOf_one_lt",
-          "line": 424,
+          "line": 421,
           "called": [
             "SeLe4n.Model.PageTableSlot.indexOf",
             "SeLe4n.Model.PageTableSlot.shift",
@@ -36132,7 +36083,7 @@
           "kind": "theorem",
           "name": "entryIs_mod",
           "full_name": "SeLe4n.Kernel.Architecture.entryIs_mod",
-          "line": 433,
+          "line": 430,
           "called": [
             "SeLe4n.Model.TableEntries",
             "SeLe4n.Model.TableEntries.entryIs",
@@ -36143,7 +36094,7 @@
           "kind": "theorem",
           "name": "entriesAgree_of_objects",
           "full_name": "SeLe4n.Kernel.Architecture.entriesAgree_of_objects",
-          "line": 440,
+          "line": 437,
           "called": [
             "SeLe4n.Kernel.Architecture.slotEntryWords",
             "SeLe4n.Kernel.Architecture.slotEntryWords_congr",
@@ -36157,7 +36108,7 @@
           "kind": "theorem",
           "name": "pageTableMap_preserves_tableEntriesAgree",
           "full_name": "SeLe4n.Kernel.Architecture.pageTableMap_preserves_tableEntriesAgree",
-          "line": 456,
+          "line": 453,
           "called": [
             "SeLe4n.Kernel.Architecture.entriesAgree_of_objects",
             "SeLe4n.Kernel.Architecture.entries_withEntry",
@@ -36204,7 +36155,7 @@
           "kind": "theorem",
           "name": "slotTableIn_spec",
           "full_name": "SeLe4n.Kernel.Architecture.slotTableIn_spec",
-          "line": 644,
+          "line": 641,
           "called": [
             "SeLe4n.Model.PageTableSlot",
             "SeLe4n.Model.VSpaceRoot.slotPresentIn",
@@ -36215,7 +36166,7 @@
           "kind": "theorem",
           "name": "slotPresentIn_of_mem",
           "full_name": "SeLe4n.Kernel.Architecture.slotPresentIn_of_mem",
-          "line": 659,
+          "line": 656,
           "called": [
             "SeLe4n.Model.PageTableSlot",
             "SeLe4n.Model.VSpaceRoot.slotPresentIn"
@@ -36225,7 +36176,7 @@
           "kind": "theorem",
           "name": "parentSlotTable_spec",
           "full_name": "SeLe4n.Kernel.Architecture.parentSlotTable_spec",
-          "line": 671,
+          "line": 668,
           "called": [
             "SeLe4n.Kernel.Architecture.parentSlotPresent",
             "SeLe4n.Kernel.Architecture.parentSlotTable",
@@ -36240,7 +36191,7 @@
           "kind": "theorem",
           "name": "mem_withoutSubtree",
           "full_name": "SeLe4n.Kernel.Architecture.mem_withoutSubtree",
-          "line": 685,
+          "line": 682,
           "called": [
             "SeLe4n.Model.PageTableInstall",
             "SeLe4n.Model.PageTableInstall.coversSlot",
@@ -36256,7 +36207,7 @@
           "kind": "theorem",
           "name": "tableBase_withoutSubtree",
           "full_name": "SeLe4n.Kernel.Architecture.tableBase_withoutSubtree",
-          "line": 691,
+          "line": 688,
           "called": [
             "SeLe4n.Model.PageTableInstall",
             "SeLe4n.Model.VSpaceRoot",
@@ -36267,19 +36218,9 @@
         },
         {
           "kind": "theorem",
-          "name": "tables_withTopEntry",
-          "full_name": "SeLe4n.Kernel.Architecture.tables_withTopEntry",
-          "line": 695,
-          "called": [
-            "SeLe4n.Model.VSpaceRoot",
-            "SeLe4n.Model.VSpaceRoot.withTopEntry"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "tableBase_withTopEntry",
           "full_name": "SeLe4n.Kernel.Architecture.tableBase_withTopEntry",
-          "line": 698,
+          "line": 692,
           "called": [
             "SeLe4n.Model.VSpaceRoot",
             "SeLe4n.Model.VSpaceRoot.withTopEntry"
@@ -36289,7 +36230,7 @@
           "kind": "theorem",
           "name": "base_withEntry",
           "full_name": "SeLe4n.Kernel.Architecture.base_withEntry",
-          "line": 701,
+          "line": 695,
           "called": [
             "SeLe4n.Model.PageTableObject",
             "SeLe4n.Model.PageTableObject.withEntry"
@@ -36299,7 +36240,7 @@
           "kind": "theorem",
           "name": "find?_filter_of",
           "full_name": "SeLe4n.Kernel.Architecture.find?_filter_of",
-          "line": 706,
+          "line": 700,
           "called": [
             "SeLe4n.Model.PageTableSlot"
           ]
@@ -36308,7 +36249,7 @@
           "kind": "theorem",
           "name": "covers_child",
           "full_name": "SeLe4n.Kernel.Architecture.covers_child",
-          "line": 723,
+          "line": 717,
           "called": [
             "SeLe4n.Kernel.Architecture.mul_add_shiftRight9",
             "SeLe4n.Model.PageTableInstall"
@@ -36318,7 +36259,7 @@
           "kind": "theorem",
           "name": "slotEntryWords_withoutSubtree_kept",
           "full_name": "SeLe4n.Kernel.Architecture.slotEntryWords_withoutSubtree_kept",
-          "line": 734,
+          "line": 728,
           "called": [
             "SeLe4n.Kernel.Architecture.find?_filter_of",
             "SeLe4n.Kernel.Architecture.slotEntryWords",
@@ -36335,7 +36276,7 @@
           "kind": "theorem",
           "name": "slotEntryWords_withoutSubtree_removed",
           "full_name": "SeLe4n.Kernel.Architecture.slotEntryWords_withoutSubtree_removed",
-          "line": 757,
+          "line": 751,
           "called": [
             "SeLe4n.Kernel.Architecture.mem_withoutSubtree",
             "SeLe4n.Kernel.Architecture.slotAt?_some",
@@ -36356,7 +36297,7 @@
           "kind": "theorem",
           "name": "pageTableUnmap_objects_live",
           "full_name": "SeLe4n.Kernel.Architecture.pageTableUnmap_objects_live",
-          "line": 777,
+          "line": 771,
           "called": [
             "SeLe4n.Kernel.Architecture.mem_withoutSubtree",
             "SeLe4n.Kernel.Architecture.pageTableUnmap",
@@ -36391,7 +36332,7 @@
           "kind": "theorem",
           "name": "tableEntriesAgree_of_uninstall",
           "full_name": "SeLe4n.Kernel.Architecture.tableEntriesAgree_of_uninstall",
-          "line": 864,
+          "line": 858,
           "called": [
             "SeLe4n.Kernel.Architecture.entriesAgree_of_objects",
             "SeLe4n.Kernel.Architecture.getPageTable?_base_of",
@@ -36412,7 +36353,7 @@
           "kind": "theorem",
           "name": "slotsTree_withoutSubtree",
           "full_name": "SeLe4n.Kernel.Architecture.slotsTree_withoutSubtree",
-          "line": 893,
+          "line": 887,
           "called": [
             "SeLe4n.Kernel.Architecture.mem_withoutSubtree",
             "SeLe4n.Model.PageTableInstall",
@@ -36427,7 +36368,7 @@
           "kind": "theorem",
           "name": "slotEntryWords_child_kept",
           "full_name": "SeLe4n.Kernel.Architecture.slotEntryWords_child_kept",
-          "line": 925,
+          "line": 919,
           "called": [
             "SeLe4n.Kernel.Architecture.mem_withoutSubtree",
             "SeLe4n.Kernel.Architecture.slotEntryWords",
@@ -36447,7 +36388,7 @@
           "kind": "theorem",
           "name": "pageTableUnmap_preserves_tableEntriesAgree",
           "full_name": "SeLe4n.Kernel.Architecture.pageTableUnmap_preserves_tableEntriesAgree",
-          "line": 947,
+          "line": 941,
           "called": [
             "SeLe4n.Kernel.Architecture.base_withEntry",
             "SeLe4n.Kernel.Architecture.entriesAgree_of_objects",
@@ -51935,7 +51876,7 @@
     {
       "module": "SeLe4n.Kernel.Capability.FrameFinalise",
       "path": "SeLe4n/Kernel/Capability/FrameFinalise.lean",
-      "declaration_count": 251,
+      "declaration_count": 245,
       "declarations": [
         {
           "kind": "def",
@@ -52270,19 +52211,9 @@
         },
         {
           "kind": "theorem",
-          "name": "withTopEntry_tables",
-          "full_name": "SeLe4n.Kernel.withTopEntry_tables",
-          "line": 424,
-          "called": [
-            "SeLe4n.Model.VSpaceRoot",
-            "SeLe4n.Model.VSpaceRoot.withTopEntry"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "vspaceInvariantBundle_of_roots_iff",
           "full_name": "SeLe4n.Kernel.vspaceInvariantBundle_of_roots_iff",
-          "line": 429,
+          "line": 426,
           "called": [
             "SeLe4n.Kernel.Architecture.vspaceAsidRootsUnique_holds",
             "SeLe4n.Kernel.Architecture.vspaceCrossAsidIsolation_holds",
@@ -52298,7 +52229,7 @@
           "kind": "theorem",
           "name": "writeSlotEntry_asidLookup",
           "full_name": "SeLe4n.Kernel.writeSlotEntry_asidLookup",
-          "line": 448,
+          "line": 445,
           "called": [
             "SeLe4n.Kernel.Architecture.writeSlotEntry",
             "SeLe4n.Kernel.Architecture.writeSlotEntry_kindPreservingWrite",
@@ -52314,10 +52245,11 @@
           "kind": "theorem",
           "name": "writeSlotEntry_preserves_teardownWellFormed",
           "full_name": "SeLe4n.Kernel.writeSlotEntry_preserves_teardownWellFormed",
-          "line": 458,
+          "line": 455,
           "called": [
             "SeLe4n.Kernel.Architecture.parentSlotTable",
             "SeLe4n.Kernel.Architecture.storeObject_shrunkRoot_preserves_vspaceInvariantBundle",
+            "SeLe4n.Kernel.Architecture.tables_withTopEntry",
             "SeLe4n.Kernel.Architecture.writeSlotEntry",
             "SeLe4n.Kernel.Architecture.writeSlotEntry_cases",
             "SeLe4n.Kernel.Architecture.writeSlotEntry_preserves_objects_invExt",
@@ -52326,7 +52258,6 @@
             "SeLe4n.Kernel.withTopEntry_asid",
             "SeLe4n.Kernel.withTopEntry_mappingEpochs",
             "SeLe4n.Kernel.withTopEntry_mappings",
-            "SeLe4n.Kernel.withTopEntry_tables",
             "SeLe4n.Kernel.writeSlotEntry_asidLookup",
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.storeObject_objects_eq",
@@ -52338,7 +52269,7 @@
           "kind": "theorem",
           "name": "writeSlotEntry_vspaceRootsShrink",
           "full_name": "SeLe4n.Kernel.writeSlotEntry_vspaceRootsShrink",
-          "line": 481,
+          "line": 478,
           "called": [
             "SeLe4n.Kernel.Architecture.writeSlotEntry",
             "SeLe4n.Kernel.Architecture.writeSlotEntry_root_back",
@@ -52353,7 +52284,7 @@
           "kind": "theorem",
           "name": "pageTable_entriesOnly_trans",
           "full_name": "SeLe4n.Kernel.pageTable_entriesOnly_trans",
-          "line": 493,
+          "line": 490,
           "called": [
             "SeLe4n.Model.PageTableObject"
           ]
@@ -52362,7 +52293,7 @@
           "kind": "def",
           "name": "vspaceObjectOnlyWrite",
           "full_name": "SeLe4n.Kernel.vspaceObjectOnlyWrite",
-          "line": 507,
+          "line": 504,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.ObjId"
@@ -52372,7 +52303,7 @@
           "kind": "theorem",
           "name": "refl",
           "full_name": "SeLe4n.Kernel.vspaceObjectOnlyWrite.refl",
-          "line": 516,
+          "line": 513,
           "called": [
             "SeLe4n.Kernel.vspaceObjectOnlyWrite",
             "SeLe4n.Model.SystemState"
@@ -52382,7 +52313,7 @@
           "kind": "theorem",
           "name": "trans",
           "full_name": "SeLe4n.Kernel.vspaceObjectOnlyWrite.trans",
-          "line": 518,
+          "line": 515,
           "called": [
             "SeLe4n.Kernel.pageTable_entriesOnly_trans",
             "SeLe4n.Kernel.vspaceObjectOnlyWrite",
@@ -52393,7 +52324,7 @@
           "kind": "theorem",
           "name": "of_vspaceRootOnlyWrite",
           "full_name": "SeLe4n.Kernel.vspaceObjectOnlyWrite.of_vspaceRootOnlyWrite",
-          "line": 535,
+          "line": 532,
           "called": [
             "SeLe4n.Kernel.vspaceObjectOnlyWrite",
             "SeLe4n.Kernel.vspaceRootOnlyWrite",
@@ -52402,54 +52333,9 @@
         },
         {
           "kind": "theorem",
-          "name": "objBindingWords",
-          "full_name": "SeLe4n.Kernel.vspaceObjectOnlyWrite.objBindingWords",
-          "line": 543,
-          "called": [
-            "SeLe4n.Kernel.vspaceObjectOnlyWrite",
-            "SeLe4n.Model.SystemState",
-            "SeLe4n.ObjId"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "eq_of_not_vspaceObject",
-          "full_name": "SeLe4n.Kernel.vspaceObjectOnlyWrite.eq_of_not_vspaceObject",
-          "line": 552,
-          "called": [
-            "SeLe4n.Kernel.vspaceObjectOnlyWrite",
-            "SeLe4n.Model.SystemState",
-            "SeLe4n.ObjId"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "eq_of_not_vspaceObject'",
-          "full_name": "SeLe4n.Kernel.vspaceObjectOnlyWrite.eq_of_not_vspaceObject'",
-          "line": 562,
-          "called": [
-            "SeLe4n.Kernel.vspaceObjectOnlyWrite",
-            "SeLe4n.Model.SystemState",
-            "SeLe4n.ObjId"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "pageTable_back",
           "full_name": "SeLe4n.Kernel.vspaceObjectOnlyWrite.pageTable_back",
-          "line": 573,
-          "called": [
-            "SeLe4n.Kernel.vspaceObjectOnlyWrite",
-            "SeLe4n.Model.PageTableObject",
-            "SeLe4n.Model.SystemState",
-            "SeLe4n.ObjId"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "pageTable_fwd",
-          "full_name": "SeLe4n.Kernel.vspaceObjectOnlyWrite.pageTable_fwd",
-          "line": 582,
+          "line": 540,
           "called": [
             "SeLe4n.Kernel.vspaceObjectOnlyWrite",
             "SeLe4n.Model.PageTableObject",
@@ -52461,7 +52347,7 @@
           "kind": "theorem",
           "name": "asidPoolAt?",
           "full_name": "SeLe4n.Kernel.vspaceObjectOnlyWrite.asidPoolAt?",
-          "line": 591,
+          "line": 549,
           "called": [
             "SeLe4n.Kernel.vspaceObjectOnlyWrite",
             "SeLe4n.Model.SystemState",
@@ -52473,7 +52359,7 @@
           "kind": "theorem",
           "name": "asidPoolView",
           "full_name": "SeLe4n.Kernel.vspaceObjectOnlyWrite.asidPoolView",
-          "line": 600,
+          "line": 558,
           "called": [
             "SeLe4n.Kernel.vspaceObjectOnlyWrite",
             "SeLe4n.Model.SystemState",
@@ -52486,7 +52372,7 @@
           "kind": "theorem",
           "name": "writeSlotEntry_vspaceObjectOnlyWrite",
           "full_name": "SeLe4n.Kernel.writeSlotEntry_vspaceObjectOnlyWrite",
-          "line": 608,
+          "line": 566,
           "called": [
             "SeLe4n.Kernel.Architecture.writeSlotEntry",
             "SeLe4n.Kernel.Architecture.writeSlotEntry_objects_shape",
@@ -52498,26 +52384,13 @@
         },
         {
           "kind": "theorem",
-          "name": "writeSlotEntryState_ok",
-          "full_name": "SeLe4n.Kernel.writeSlotEntryState_ok",
-          "line": 617,
-          "called": [
-            "SeLe4n.Kernel.Architecture.writeSlotEntry",
-            "SeLe4n.Kernel.Architecture.writeSlotEntryState",
-            "SeLe4n.Kernel.Architecture.writeSlotEntry_eq_state",
-            "SeLe4n.Model.SystemState",
-            "SeLe4n.ObjId"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "writeSlotEntryState_eq_with",
           "full_name": "SeLe4n.Kernel.writeSlotEntryState_eq_with",
-          "line": 624,
+          "line": 576,
           "called": [
             "SeLe4n.Kernel.Architecture.writeSlotEntryState",
+            "SeLe4n.Kernel.Architecture.writeSlotEntry_eq_state",
             "SeLe4n.Kernel.Architecture.writeSlotEntry_ok_with",
-            "SeLe4n.Kernel.writeSlotEntryState_ok",
             "SeLe4n.Model.SystemState",
             "SeLe4n.ObjId"
           ]
@@ -52526,11 +52399,11 @@
           "kind": "theorem",
           "name": "writeSlotEntryState_ghostsKept",
           "full_name": "SeLe4n.Kernel.writeSlotEntryState_ghostsKept",
-          "line": 632,
+          "line": 584,
           "called": [
             "SeLe4n.Kernel.Architecture.writeSlotEntryState",
             "SeLe4n.Kernel.Architecture.writeSlotEntry_cases",
-            "SeLe4n.Kernel.writeSlotEntryState_ok",
+            "SeLe4n.Kernel.Architecture.writeSlotEntry_eq_state",
             "SeLe4n.Model.KernelObject.objectType",
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.ghostsKept",
@@ -52543,11 +52416,11 @@
           "kind": "theorem",
           "name": "writeSlotEntryState_asidPools",
           "full_name": "SeLe4n.Kernel.writeSlotEntryState_asidPools",
-          "line": 644,
+          "line": 596,
           "called": [
             "SeLe4n.Kernel.Architecture.writeSlotEntryState",
+            "SeLe4n.Kernel.Architecture.writeSlotEntry_eq_state",
             "SeLe4n.Kernel.Architecture.writeSlotEntry_ok_with",
-            "SeLe4n.Kernel.writeSlotEntryState_ok",
             "SeLe4n.Model.SystemState",
             "SeLe4n.ObjId"
           ]
@@ -52556,11 +52429,11 @@
           "kind": "theorem",
           "name": "writeSlotEntryState_poolsKeptFrom",
           "full_name": "SeLe4n.Kernel.writeSlotEntryState_poolsKeptFrom",
-          "line": 651,
+          "line": 603,
           "called": [
             "SeLe4n.Kernel.Architecture.writeSlotEntryState",
+            "SeLe4n.Kernel.Architecture.writeSlotEntry_eq_state",
             "SeLe4n.Kernel.Architecture.writeSlotEntry_kindPreservingWrite",
-            "SeLe4n.Kernel.writeSlotEntryState_ok",
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.poolsKeptFrom",
             "SeLe4n.ObjId"
@@ -52570,7 +52443,7 @@
           "kind": "theorem",
           "name": "detachPageTablesState_asidPools",
           "full_name": "SeLe4n.Kernel.detachPageTablesState_asidPools",
-          "line": 662,
+          "line": 614,
           "called": [
             "SeLe4n.Kernel.detachPageTablesState",
             "SeLe4n.Kernel.writeSlotEntryState_asidPools",
@@ -52583,7 +52456,7 @@
           "kind": "theorem",
           "name": "detachPageTablesState_poolsKeptFrom",
           "full_name": "SeLe4n.Kernel.detachPageTablesState_poolsKeptFrom",
-          "line": 675,
+          "line": 627,
           "called": [
             "SeLe4n.Kernel.Architecture.recordPhysicalWrites_objects",
             "SeLe4n.Kernel.detachPageTablesState",
@@ -52603,7 +52476,7 @@
           "kind": "theorem",
           "name": "unmapDetach_asidLookup",
           "full_name": "SeLe4n.Kernel.unmapDetach_asidLookup",
-          "line": 694,
+          "line": 646,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -52626,7 +52499,7 @@
           "kind": "theorem",
           "name": "detachPageTablesState_wellFormed",
           "full_name": "SeLe4n.Kernel.detachPageTablesState_wellFormed",
-          "line": 708,
+          "line": 660,
           "called": [
             "SeLe4n.Kernel.Architecture.addressBeneath",
             "SeLe4n.Kernel.Architecture.detachWrites",
@@ -52636,6 +52509,7 @@
             "SeLe4n.Kernel.Architecture.rootAsidLive_congr",
             "SeLe4n.Kernel.Architecture.storeObject_shrunkRoot_preserves_vspaceInvariantBundle",
             "SeLe4n.Kernel.Architecture.writeSlotEntryState",
+            "SeLe4n.Kernel.Architecture.writeSlotEntry_eq_state",
             "SeLe4n.Kernel.detachPageTablesState",
             "SeLe4n.Kernel.detachedRoot",
             "SeLe4n.Kernel.detachedRoot_asid",
@@ -52652,7 +52526,6 @@
             "SeLe4n.Kernel.vspaceRootsShrink.refl",
             "SeLe4n.Kernel.vspaceRootsShrink_of_pools_eq",
             "SeLe4n.Kernel.vspaceRootsShrink_of_store",
-            "SeLe4n.Kernel.writeSlotEntryState_ok",
             "SeLe4n.Kernel.writeSlotEntry_asidLookup",
             "SeLe4n.Kernel.writeSlotEntry_preserves_teardownWellFormed",
             "SeLe4n.Kernel.writeSlotEntry_vspaceRootsShrink",
@@ -52683,7 +52556,7 @@
           "kind": "theorem",
           "name": "mem_pageTableMappingsBeneath",
           "full_name": "SeLe4n.Kernel.mem_pageTableMappingsBeneath",
-          "line": 797,
+          "line": 749,
           "called": [
             "SeLe4n.Kernel.Architecture.pageTableMappingsBeneath",
             "SeLe4n.Kernel.RobinHood.RHTable.fold_pointwise",
@@ -52702,7 +52575,7 @@
           "kind": "theorem",
           "name": "pageTableInUse_mapping",
           "full_name": "SeLe4n.Kernel.pageTableInUse_mapping",
-          "line": 824,
+          "line": 776,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.fold",
             "SeLe4n.Kernel.RobinHood.RHTable.fold_preserves_of_lookup",
@@ -52717,7 +52590,7 @@
           "kind": "theorem",
           "name": "teardown_mapping_not_beneath",
           "full_name": "SeLe4n.Kernel.teardown_mapping_not_beneath",
-          "line": 843,
+          "line": 795,
           "called": [
             "SeLe4n.Kernel.Architecture.asidLookup_of_rootAsidLive",
             "SeLe4n.Kernel.Architecture.rootAsidLive",
@@ -52751,7 +52624,7 @@
           "kind": "theorem",
           "name": "pageTablesDetached_of_teardown",
           "full_name": "SeLe4n.Kernel.pageTablesDetached_of_teardown",
-          "line": 904,
+          "line": 856,
           "called": [
             "SeLe4n.Kernel.Architecture.pageTableInUse",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -52778,10 +52651,11 @@
           "kind": "theorem",
           "name": "detachPageTables_ok_frame",
           "full_name": "SeLe4n.Kernel.detachPageTables_ok_frame",
-          "line": 949,
+          "line": 901,
           "called": [
             "SeLe4n.Kernel.Architecture.detachWrites",
             "SeLe4n.Kernel.Architecture.recordPhysicalWrites",
+            "SeLe4n.Kernel.Architecture.writeSlotEntry_eq_state",
             "SeLe4n.Kernel.Architecture.writeSlotEntry_machine",
             "SeLe4n.Kernel.Architecture.writeSlotEntry_preserves_objects_invExt",
             "SeLe4n.Kernel.Architecture.writeSlotEntry_scheduler",
@@ -52791,7 +52665,6 @@
             "SeLe4n.Kernel.vspaceObjectOnlyWrite",
             "SeLe4n.Kernel.vspaceObjectOnlyWrite.refl",
             "SeLe4n.Kernel.vspaceObjectOnlyWrite.trans",
-            "SeLe4n.Kernel.writeSlotEntryState_ok",
             "SeLe4n.Kernel.writeSlotEntry_vspaceObjectOnlyWrite",
             "SeLe4n.Model.PageTableInstall",
             "SeLe4n.Model.SystemState",
@@ -52810,15 +52683,15 @@
           "kind": "theorem",
           "name": "detachPageTables_ok_scheduler_machine",
           "full_name": "SeLe4n.Kernel.detachPageTables_ok_scheduler_machine",
-          "line": 992,
+          "line": 944,
           "called": [
             "SeLe4n.Kernel.Architecture.detachWrites",
             "SeLe4n.Kernel.Architecture.recordPhysicalWrites",
+            "SeLe4n.Kernel.Architecture.writeSlotEntry_eq_state",
             "SeLe4n.Kernel.Architecture.writeSlotEntry_machine",
             "SeLe4n.Kernel.Architecture.writeSlotEntry_scheduler",
             "SeLe4n.Kernel.detachPageTables",
             "SeLe4n.Kernel.detachedRoot",
-            "SeLe4n.Kernel.writeSlotEntryState_ok",
             "SeLe4n.Model.PageTableInstall",
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getVSpaceRoot?",
@@ -52832,7 +52705,7 @@
           "kind": "def",
           "name": "finaliseDestroyedCapabilities",
           "full_name": "SeLe4n.Kernel.finaliseDestroyedCapabilities",
-          "line": 1031,
+          "line": 983,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.detachPageTables",
@@ -52848,7 +52721,7 @@
           "kind": "def",
           "name": "finaliseDestroyedCapabilitiesState",
           "full_name": "SeLe4n.Kernel.finaliseDestroyedCapabilitiesState",
-          "line": 1041,
+          "line": 993,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.detachPageTablesState",
@@ -52864,7 +52737,7 @@
           "kind": "theorem",
           "name": "finaliseDestroyedCapabilities_eq_ok_state",
           "full_name": "SeLe4n.Kernel.finaliseDestroyedCapabilities_eq_ok_state",
-          "line": 1048,
+          "line": 1000,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.detachPageTables_eq_ok_state",
@@ -52880,7 +52753,7 @@
           "kind": "theorem",
           "name": "finaliseDestroyedCapabilities_ok",
           "full_name": "SeLe4n.Kernel.finaliseDestroyedCapabilities_ok",
-          "line": 1056,
+          "line": 1008,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.detachPageTables",
@@ -52900,7 +52773,7 @@
           "kind": "theorem",
           "name": "finaliseDestroyedCapabilities_ok_frame",
           "full_name": "SeLe4n.Kernel.finaliseDestroyedCapabilities_ok_frame",
-          "line": 1070,
+          "line": 1022,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -52918,7 +52791,7 @@
           "kind": "theorem",
           "name": "finaliseDestroyedCapabilities_asidPools",
           "full_name": "SeLe4n.Kernel.finaliseDestroyedCapabilities_asidPools",
-          "line": 1080,
+          "line": 1032,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.detachPageTablesState_asidPools",
@@ -52935,7 +52808,7 @@
           "kind": "theorem",
           "name": "finaliseDestroyedCapabilities_ok_unmapped",
           "full_name": "SeLe4n.Kernel.finaliseDestroyedCapabilities_ok_unmapped",
-          "line": 1093,
+          "line": 1044,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.detachPageTablesState_wellFormed",
@@ -52954,7 +52827,7 @@
           "kind": "theorem",
           "name": "finaliseDestroyedCapabilities_ok_tables",
           "full_name": "SeLe4n.Kernel.finaliseDestroyedCapabilities_ok_tables",
-          "line": 1107,
+          "line": 1058,
           "called": [
             "SeLe4n.Kernel.Architecture.pageTableInUse",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -52974,7 +52847,7 @@
           "kind": "theorem",
           "name": "finaliseDestroyedCapabilities_ok_wellFormed",
           "full_name": "SeLe4n.Kernel.finaliseDestroyedCapabilities_ok_wellFormed",
-          "line": 1124,
+          "line": 1075,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.detachPageTablesState_wellFormed",
@@ -52992,7 +52865,7 @@
           "kind": "def",
           "name": "cspaceDeleteThenFinalise",
           "full_name": "SeLe4n.Kernel.cspaceDeleteThenFinalise",
-          "line": 1146,
+          "line": 1097,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -53008,7 +52881,7 @@
           "kind": "def",
           "name": "cspaceDeleteSlotFinalising",
           "full_name": "SeLe4n.Kernel.cspaceDeleteSlotFinalising",
-          "line": 1166,
+          "line": 1117,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -53024,7 +52897,7 @@
           "kind": "theorem",
           "name": "cspaceDeleteSlotFinalising_ok",
           "full_name": "SeLe4n.Kernel.cspaceDeleteSlotFinalising_ok",
-          "line": 1175,
+          "line": 1126,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -53045,7 +52918,7 @@
           "kind": "theorem",
           "name": "vspaceRoot_iff_of_agree",
           "full_name": "SeLe4n.Kernel.vspaceRoot_iff_of_agree",
-          "line": 1195,
+          "line": 1146,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.SystemState",
@@ -53058,7 +52931,7 @@
           "kind": "theorem",
           "name": "teardownWellFormed_of_linkReach",
           "full_name": "SeLe4n.Kernel.teardownWellFormed_of_linkReach",
-          "line": 1206,
+          "line": 1157,
           "called": [
             "SeLe4n.Kernel.teardownWellFormed",
             "SeLe4n.Kernel.teardownWellFormed_of_roots_eq",
@@ -53074,7 +52947,7 @@
           "kind": "theorem",
           "name": "cspaceDeleteSlotCore_preserves_teardownWellFormed",
           "full_name": "SeLe4n.Kernel.cspaceDeleteSlotCore_preserves_teardownWellFormed",
-          "line": 1214,
+          "line": 1165,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.cspaceDeleteSlotCore",
@@ -53097,7 +52970,7 @@
           "kind": "theorem",
           "name": "cspaceDeleteSlot_preserves_teardownWellFormed",
           "full_name": "SeLe4n.Kernel.cspaceDeleteSlot_preserves_teardownWellFormed",
-          "line": 1237,
+          "line": 1188,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.cspaceDeleteSlot",
@@ -53114,7 +52987,7 @@
           "kind": "theorem",
           "name": "cspaceDeleteSlotFinalising_ok_unmapped",
           "full_name": "SeLe4n.Kernel.cspaceDeleteSlotFinalising_ok_unmapped",
-          "line": 1248,
+          "line": 1199,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -53139,7 +53012,7 @@
           "kind": "theorem",
           "name": "cspaceDeleteSlotFinalising_preserves_teardownWellFormed",
           "full_name": "SeLe4n.Kernel.cspaceDeleteSlotFinalising_preserves_teardownWellFormed",
-          "line": 1263,
+          "line": 1214,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -53156,7 +53029,7 @@
           "kind": "def",
           "name": "vspaceUnmapFrameCap",
           "full_name": "SeLe4n.Kernel.vspaceUnmapFrameCap",
-          "line": 1280,
+          "line": 1231,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -53170,7 +53043,7 @@
           "kind": "theorem",
           "name": "vspaceUnmapFrameCap_cases",
           "full_name": "SeLe4n.Kernel.vspaceUnmapFrameCap_cases",
-          "line": 1289,
+          "line": 1240,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -53186,7 +53059,7 @@
           "kind": "theorem",
           "name": "vspaceUnmapFrameCap_objects_invExt",
           "full_name": "SeLe4n.Kernel.vspaceUnmapFrameCap_objects_invExt",
-          "line": 1299,
+          "line": 1250,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -53203,7 +53076,7 @@
           "kind": "def",
           "name": "vspaceUnmapFrameCapTeardownAt",
           "full_name": "SeLe4n.Kernel.vspaceUnmapFrameCapTeardownAt",
-          "line": 1311,
+          "line": 1262,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.mappedPageLiveWords",
@@ -53219,7 +53092,7 @@
           "kind": "theorem",
           "name": "unmapLivePagesState_slotMappedPages_eq",
           "full_name": "SeLe4n.Kernel.unmapLivePagesState_slotMappedPages_eq",
-          "line": 1327,
+          "line": 1278,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.capabilityMappedPage",
@@ -53238,7 +53111,7 @@
           "kind": "theorem",
           "name": "vspaceUnmapFrameCap_eq_teardownAt",
           "full_name": "SeLe4n.Kernel.vspaceUnmapFrameCap_eq_teardownAt",
-          "line": 1351,
+          "line": 1302,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.cspaceClearFrameMappingImpl",
@@ -53256,7 +53129,7 @@
           "kind": "def",
           "name": "vspaceUnmapFrameCapAdmittedAt",
           "full_name": "SeLe4n.Kernel.vspaceUnmapFrameCapAdmittedAt",
-          "line": 1364,
+          "line": 1315,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable",
             "SeLe4n.Model.SystemState",
@@ -53269,7 +53142,7 @@
           "kind": "def",
           "name": "vspaceUnmapFrameCapPerformAt",
           "full_name": "SeLe4n.Kernel.vspaceUnmapFrameCapPerformAt",
-          "line": 1376,
+          "line": 1327,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.vspaceUnmapFrameCapTeardownAt",
@@ -53283,7 +53156,7 @@
           "kind": "theorem",
           "name": "vspaceUnmapFrameCapTeardownAt_objects_ne",
           "full_name": "SeLe4n.Kernel.vspaceUnmapFrameCapTeardownAt_objects_ne",
-          "line": 1384,
+          "line": 1335,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.Architecture.resolveAsidRoot",
@@ -53307,7 +53180,7 @@
           "kind": "theorem",
           "name": "vspaceUnmapFrameCap_eq_performAt",
           "full_name": "SeLe4n.Kernel.vspaceUnmapFrameCap_eq_performAt",
-          "line": 1420,
+          "line": 1371,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.cspaceClearFrameMappingImpl",
@@ -53326,7 +53199,7 @@
           "kind": "theorem",
           "name": "vspaceUnmapFrameCap_closed",
           "full_name": "SeLe4n.Kernel.vspaceUnmapFrameCap_closed",
-          "line": 1443,
+          "line": 1394,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -53342,7 +53215,7 @@
           "kind": "theorem",
           "name": "cspaceClearFrameMapping_preserves_teardownWellFormed",
           "full_name": "SeLe4n.Kernel.cspaceClearFrameMapping_preserves_teardownWellFormed",
-          "line": 1454,
+          "line": 1405,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.cspaceClearFrameMapping",
@@ -53362,7 +53235,7 @@
           "kind": "def",
           "name": "capabilityFinalisesNothing",
           "full_name": "SeLe4n.Kernel.capabilityFinalisesNothing",
-          "line": 1471,
+          "line": 1422,
           "called": [
             "SeLe4n.Model.Capability",
             "SeLe4n.Model.Capability.mapping",
@@ -53374,7 +53247,7 @@
           "kind": "def",
           "name": "cspaceDeleteAdmitted",
           "full_name": "SeLe4n.Kernel.cspaceDeleteAdmitted",
-          "line": 1483,
+          "line": 1434,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.capabilityFinalisesNothing",
@@ -53387,7 +53260,7 @@
           "kind": "def",
           "name": "threadSlotDeleteAdmitted",
           "full_name": "SeLe4n.Kernel.threadSlotDeleteAdmitted",
-          "line": 1495,
+          "line": 1446,
           "called": [
             "SeLe4n.Kernel.capabilityFinalisesNothing",
             "SeLe4n.Kernel.capabilityRetiresNothing",
@@ -53401,7 +53274,7 @@
           "kind": "def",
           "name": "cspaceDeleteAdmittedImpl",
           "full_name": "SeLe4n.Kernel.cspaceDeleteAdmittedImpl",
-          "line": 1506,
+          "line": 1457,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.capabilityFinalisesNothing",
@@ -53415,7 +53288,7 @@
           "kind": "theorem",
           "name": "cspaceDeleteAdmitted_eq_impl",
           "full_name": "SeLe4n.Kernel.cspaceDeleteAdmitted_eq_impl",
-          "line": 1515,
+          "line": 1466,
           "called": [
             "SeLe4n.Kernel.cspaceDeleteAdmitted",
             "SeLe4n.Kernel.cspaceDeleteAdmittedImpl",
@@ -53432,7 +53305,7 @@
           "kind": "def",
           "name": "cspaceDeletePerform",
           "full_name": "SeLe4n.Kernel.cspaceDeletePerform",
-          "line": 1527,
+          "line": 1478,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.slotCleared",
@@ -53444,7 +53317,7 @@
           "kind": "theorem",
           "name": "finaliseDestroyedCapabilities_nil",
           "full_name": "SeLe4n.Kernel.finaliseDestroyedCapabilities_nil",
-          "line": 1531,
+          "line": 1482,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.detachPageTables",
@@ -53459,7 +53332,7 @@
           "kind": "theorem",
           "name": "cspaceDeleteSlotFinalising_of_admitted",
           "full_name": "SeLe4n.Kernel.cspaceDeleteSlotFinalising_of_admitted",
-          "line": 1537,
+          "line": 1488,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -53489,7 +53362,7 @@
           "kind": "def",
           "name": "cspaceDeleteFinalisingAdmitted",
           "full_name": "SeLe4n.Kernel.cspaceDeleteFinalisingAdmitted",
-          "line": 1577,
+          "line": 1528,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Model.SystemState",
@@ -53500,7 +53373,7 @@
           "kind": "theorem",
           "name": "cspaceDeleteFinalisingAdmitted_of_cnodeInvoked",
           "full_name": "SeLe4n.Kernel.cspaceDeleteFinalisingAdmitted_of_cnodeInvoked",
-          "line": 1583,
+          "line": 1534,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.cnodeInvoked",
@@ -53516,7 +53389,7 @@
           "kind": "theorem",
           "name": "slotCapAt_isSome_of_not_deleteAdmitted",
           "full_name": "SeLe4n.Kernel.slotCapAt_isSome_of_not_deleteAdmitted",
-          "line": 1593,
+          "line": 1544,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.cspaceDeleteAdmitted",
@@ -53530,7 +53403,7 @@
           "kind": "def",
           "name": "cspaceDeleteTeardownAt",
           "full_name": "SeLe4n.Kernel.cspaceDeleteTeardownAt",
-          "line": 1614,
+          "line": 1565,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -53550,7 +53423,7 @@
           "kind": "def",
           "name": "cspaceDeletePerformAt",
           "full_name": "SeLe4n.Kernel.cspaceDeletePerformAt",
-          "line": 1626,
+          "line": 1577,
           "called": [
             "SeLe4n.Kernel.cspaceDeletePerform",
             "SeLe4n.Model.SystemState",
@@ -53562,7 +53435,7 @@
           "kind": "def",
           "name": "cspaceDeleteTeardownAtFrame",
           "full_name": "SeLe4n.Kernel.cspaceDeleteTeardownAtFrame",
-          "line": 1638,
+          "line": 1589,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.cspaceDeletePerformAt",
@@ -53584,7 +53457,7 @@
           "kind": "theorem",
           "name": "finaliseDestroyedCapabilitiesState_nil",
           "full_name": "SeLe4n.Kernel.finaliseDestroyedCapabilitiesState_nil",
-          "line": 1673,
+          "line": 1624,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.detachPageTablesState",
@@ -53599,7 +53472,7 @@
           "kind": "theorem",
           "name": "cspaceDeleteTeardownAt_of_nothing",
           "full_name": "SeLe4n.Kernel.cspaceDeleteTeardownAt_of_nothing",
-          "line": 1681,
+          "line": 1632,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.cspaceDeletePerformAt",
@@ -53619,7 +53492,7 @@
           "kind": "theorem",
           "name": "cspaceDeleteTeardownAt_eq_frame",
           "full_name": "SeLe4n.Kernel.cspaceDeleteTeardownAt_eq_frame",
-          "line": 1694,
+          "line": 1645,
           "called": [
             "SeLe4n.Kernel.capabilityMappedPage",
             "SeLe4n.Kernel.capabilityPageTable",
@@ -53646,7 +53519,7 @@
           "kind": "def",
           "name": "detachKeepsSlot",
           "full_name": "SeLe4n.Kernel.detachKeepsSlot",
-          "line": 1790,
+          "line": 1741,
           "called": [
             "SeLe4n.Model.PageTableSlot",
             "SeLe4n.ObjId"
@@ -53656,7 +53529,7 @@
           "kind": "theorem",
           "name": "detachKeepsSlot_eq",
           "full_name": "SeLe4n.Kernel.detachKeepsSlot_eq",
-          "line": 1795,
+          "line": 1746,
           "called": [
             "SeLe4n.Kernel.detachKeepsSlot",
             "SeLe4n.Model.PageTableInstall",
@@ -53670,7 +53543,7 @@
           "kind": "def",
           "name": "slotPresentKeptIn",
           "full_name": "SeLe4n.Kernel.slotPresentKeptIn",
-          "line": 1805,
+          "line": 1756,
           "called": [
             "SeLe4n.Kernel.detachKeepsSlot",
             "SeLe4n.Model.PageTableSlot",
@@ -53681,7 +53554,7 @@
           "kind": "def",
           "name": "slotTableKeptIn",
           "full_name": "SeLe4n.Kernel.slotTableKeptIn",
-          "line": 1812,
+          "line": 1763,
           "called": [
             "SeLe4n.Kernel.detachKeepsSlot",
             "SeLe4n.Model.PageTableSlot",
@@ -53692,7 +53565,7 @@
           "kind": "theorem",
           "name": "slotPresentKeptIn_eq",
           "full_name": "SeLe4n.Kernel.slotPresentKeptIn_eq",
-          "line": 1819,
+          "line": 1770,
           "called": [
             "SeLe4n.Kernel.detachKeepsSlot",
             "SeLe4n.Kernel.slotPresentKeptIn",
@@ -53705,7 +53578,7 @@
           "kind": "theorem",
           "name": "slotTableKeptIn_eq",
           "full_name": "SeLe4n.Kernel.slotTableKeptIn_eq",
-          "line": 1831,
+          "line": 1782,
           "called": [
             "SeLe4n.Kernel.detachKeepsSlot",
             "SeLe4n.Kernel.slotTableKeptIn",
@@ -53718,7 +53591,7 @@
           "kind": "def",
           "name": "tablePageAtKept",
           "full_name": "SeLe4n.Kernel.tablePageAtKept",
-          "line": 1848,
+          "line": 1799,
           "called": [
             "SeLe4n.Kernel.slotPresentKeptIn",
             "SeLe4n.Kernel.slotTableKeptIn",
@@ -53733,7 +53606,7 @@
           "kind": "theorem",
           "name": "withoutTablesBeneath_keep",
           "full_name": "SeLe4n.Kernel.withoutTablesBeneath_keep",
-          "line": 1855,
+          "line": 1806,
           "called": [
             "SeLe4n.Kernel.detachKeepsSlot",
             "SeLe4n.Kernel.detachKeepsSlot_eq",
@@ -53748,7 +53621,7 @@
           "kind": "theorem",
           "name": "tablePageAtKept_eq",
           "full_name": "SeLe4n.Kernel.tablePageAtKept_eq",
-          "line": 1860,
+          "line": 1811,
           "called": [
             "SeLe4n.Kernel.Architecture.tablePageAt?",
             "SeLe4n.Kernel.Architecture.tablePageAt?_eq_loops",
@@ -53768,7 +53641,7 @@
           "kind": "def",
           "name": "detachDescriptorWord",
           "full_name": "SeLe4n.Kernel.detachDescriptorWord",
-          "line": 1870,
+          "line": 1821,
           "called": [
             "SeLe4n.Kernel.Architecture.tableDescriptorValue",
             "SeLe4n.Kernel.tablePageAtKept",
@@ -53781,7 +53654,7 @@
           "kind": "def",
           "name": "recordDetachSlotStore",
           "full_name": "SeLe4n.Kernel.recordDetachSlotStore",
-          "line": 1878,
+          "line": 1829,
           "called": [
             "SeLe4n.Kernel.Architecture.tableEntryAddress",
             "SeLe4n.Kernel.detachDescriptorWord",
@@ -53796,7 +53669,7 @@
           "kind": "theorem",
           "name": "recordDetachSlotStore_eq",
           "full_name": "SeLe4n.Kernel.recordDetachSlotStore_eq",
-          "line": 1886,
+          "line": 1837,
           "called": [
             "SeLe4n.Kernel.Architecture.recordPhysicalWrites",
             "SeLe4n.Kernel.Architecture.slotStore?",
@@ -53815,7 +53688,7 @@
           "kind": "def",
           "name": "recordTablePageZero",
           "full_name": "SeLe4n.Kernel.recordTablePageZero",
-          "line": 1900,
+          "line": 1851,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getPageTable?",
@@ -53827,7 +53700,7 @@
           "kind": "theorem",
           "name": "recordTablePageZero_eq",
           "full_name": "SeLe4n.Kernel.recordTablePageZero_eq",
-          "line": 1905,
+          "line": 1856,
           "called": [
             "SeLe4n.Kernel.Architecture.recordPhysicalWrites",
             "SeLe4n.Kernel.Architecture.tablePageZero?",
@@ -53841,7 +53714,7 @@
           "kind": "def",
           "name": "rootDetachSplitLoop",
           "full_name": "SeLe4n.Kernel.rootDetachSplitLoop",
-          "line": 1918,
+          "line": 1869,
           "called": [
             "SeLe4n.Kernel.detachKeepsSlot",
             "SeLe4n.Model.PageTableSlot",
@@ -53853,7 +53726,7 @@
           "kind": "theorem",
           "name": "rootDetachSplitLoop_eq",
           "full_name": "SeLe4n.Kernel.rootDetachSplitLoop_eq",
-          "line": 1927,
+          "line": 1878,
           "called": [
             "SeLe4n.Kernel.detachKeepsSlot",
             "SeLe4n.Kernel.rootDetachSplitLoop",
@@ -53866,7 +53739,7 @@
           "kind": "def",
           "name": "rootWithoutTablesBeneathCell",
           "full_name": "SeLe4n.Kernel.rootWithoutTablesBeneathCell",
-          "line": 1947,
+          "line": 1898,
           "called": [
             "SeLe4n.Kernel.rootDetachSplitLoop",
             "SeLe4n.Model.VSpaceRoot",
@@ -53877,7 +53750,7 @@
           "kind": "theorem",
           "name": "rootWithoutTablesBeneathCell_eq",
           "full_name": "SeLe4n.Kernel.rootWithoutTablesBeneathCell_eq",
-          "line": 1951,
+          "line": 1902,
           "called": [
             "SeLe4n.Kernel.rootDetachSplitLoop_eq",
             "SeLe4n.Kernel.rootWithoutTablesBeneathCell",
@@ -53891,7 +53764,7 @@
           "kind": "def",
           "name": "rootSlotSpareOf",
           "full_name": "SeLe4n.Kernel.rootSlotSpareOf",
-          "line": 1960,
+          "line": 1911,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getVSpaceRoot?",
@@ -53903,7 +53776,7 @@
           "kind": "def",
           "name": "handRootSpareCells",
           "full_name": "SeLe4n.Kernel.handRootSpareCells",
-          "line": 1971,
+          "line": 1922,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.ObjId"
@@ -53913,7 +53786,7 @@
           "kind": "def",
           "name": "rootSpareDropHead",
           "full_name": "SeLe4n.Kernel.rootSpareDropHead",
-          "line": 1976,
+          "line": 1927,
           "called": [
             "SeLe4n.Model.TableSlotCell",
             "SeLe4n.Model.VSpaceRoot"
@@ -53923,7 +53796,7 @@
           "kind": "def",
           "name": "tableCellKeepHead",
           "full_name": "SeLe4n.Kernel.tableCellKeepHead",
-          "line": 1983,
+          "line": 1934,
           "called": [
             "SeLe4n.Model.PageTableObject",
             "SeLe4n.Model.TableSlotCell"
@@ -53933,7 +53806,7 @@
           "kind": "def",
           "name": "handFirstSpareCellOn",
           "full_name": "SeLe4n.Kernel.handFirstSpareCellOn",
-          "line": 1993,
+          "line": 1944,
           "called": [
             "SeLe4n.Kernel.rootSpareDropHead",
             "SeLe4n.Kernel.tableCellKeepHead",
@@ -53950,7 +53823,7 @@
           "kind": "theorem",
           "name": "handFirstSpareCellOn_id",
           "full_name": "SeLe4n.Kernel.handFirstSpareCellOn_id",
-          "line": 2002,
+          "line": 1953,
           "called": [
             "SeLe4n.Kernel.handFirstSpareCellOn",
             "SeLe4n.Kernel.rootSpareDropHead",
@@ -53967,7 +53840,7 @@
           "kind": "def",
           "name": "handFirstSpareCell",
           "full_name": "SeLe4n.Kernel.handFirstSpareCell",
-          "line": 2018,
+          "line": 1969,
           "called": [
             "SeLe4n.Kernel.handFirstSpareCellOn",
             "SeLe4n.Kernel.handFirstSpareCellOn_id",
@@ -53980,7 +53853,7 @@
           "kind": "theorem",
           "name": "handFirstSpareCell_id",
           "full_name": "SeLe4n.Kernel.handFirstSpareCell_id",
-          "line": 2023,
+          "line": 1974,
           "called": [
             "SeLe4n.Kernel.handFirstSpareCell",
             "SeLe4n.Kernel.handFirstSpareCellOn_id",
@@ -53993,7 +53866,7 @@
           "kind": "def",
           "name": "handRootSpareCellsFuel",
           "full_name": "SeLe4n.Kernel.handRootSpareCellsFuel",
-          "line": 2032,
+          "line": 1983,
           "called": [
             "SeLe4n.Kernel.handFirstSpareCell",
             "SeLe4n.Model.SystemState",
@@ -54004,7 +53877,7 @@
           "kind": "theorem",
           "name": "handRootSpareCellsFuel_id",
           "full_name": "SeLe4n.Kernel.handRootSpareCellsFuel_id",
-          "line": 2036,
+          "line": 1987,
           "called": [
             "SeLe4n.Kernel.handFirstSpareCell_id",
             "SeLe4n.Kernel.handRootSpareCellsFuel",
@@ -54016,7 +53889,7 @@
           "kind": "def",
           "name": "handRootSpareCellsImpl",
           "full_name": "SeLe4n.Kernel.handRootSpareCellsImpl",
-          "line": 2043,
+          "line": 1994,
           "called": [
             "SeLe4n.Kernel.handRootSpareCellsFuel",
             "SeLe4n.Model.SystemState",
@@ -54027,7 +53900,7 @@
           "kind": "theorem",
           "name": "handRootSpareCells_eq_impl",
           "full_name": "SeLe4n.Kernel.handRootSpareCells_eq_impl",
-          "line": 2047,
+          "line": 1998,
           "called": [
             "SeLe4n.Kernel.handRootSpareCells",
             "SeLe4n.Kernel.handRootSpareCellsFuel_id",
@@ -54038,7 +53911,7 @@
           "kind": "def",
           "name": "detachTableAt",
           "full_name": "SeLe4n.Kernel.detachTableAt",
-          "line": 2058,
+          "line": 2009,
           "called": [
             "SeLe4n.Kernel.Architecture.rootAsidLive",
             "SeLe4n.Kernel.Architecture.writeSlotEntryState",
@@ -54057,7 +53930,7 @@
           "kind": "theorem",
           "name": "detachTableAt_eq",
           "full_name": "SeLe4n.Kernel.detachTableAt_eq",
-          "line": 2075,
+          "line": 2026,
           "called": [
             "SeLe4n.Kernel.Architecture.detachWrites",
             "SeLe4n.Kernel.Architecture.recordPhysicalWrites",
@@ -54085,7 +53958,7 @@
           "kind": "theorem",
           "name": "pageTableMappingsBeneath_nil",
           "full_name": "SeLe4n.Kernel.pageTableMappingsBeneath_nil",
-          "line": 2102,
+          "line": 2053,
           "called": [
             "SeLe4n.Kernel.Architecture.mappingsIndexedFrom",
             "SeLe4n.Kernel.Architecture.mappingsIndexedFrom_eq",
@@ -54102,7 +53975,7 @@
           "kind": "def",
           "name": "finaliseInstalledTableCells",
           "full_name": "SeLe4n.Kernel.finaliseInstalledTableCells",
-          "line": 2127,
+          "line": 2078,
           "called": [
             "SeLe4n.Kernel.Architecture.mappingsIndexedFrom",
             "SeLe4n.Kernel.Architecture.rootAsidLive",
@@ -54122,7 +53995,7 @@
           "kind": "theorem",
           "name": "finaliseInstalledTableCells_eq",
           "full_name": "SeLe4n.Kernel.finaliseInstalledTableCells_eq",
-          "line": 2143,
+          "line": 2094,
           "called": [
             "SeLe4n.Kernel.Architecture.pageTableInstallLive",
             "SeLe4n.Kernel.Architecture.pageTableInstallLiveLoop",
@@ -54150,7 +54023,7 @@
           "kind": "def",
           "name": "cspaceDeleteTeardownAtTable",
           "full_name": "SeLe4n.Kernel.cspaceDeleteTeardownAtTable",
-          "line": 2196,
+          "line": 2147,
           "called": [
             "SeLe4n.Kernel.Architecture.pageTableInstallLive",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -54172,7 +54045,7 @@
           "kind": "theorem",
           "name": "cspaceDeleteTeardownAt_eq_table",
           "full_name": "SeLe4n.Kernel.cspaceDeleteTeardownAt_eq_table",
-          "line": 2217,
+          "line": 2168,
           "called": [
             "SeLe4n.Kernel.capabilityMappedPage",
             "SeLe4n.Kernel.capabilityPageTable",
@@ -54200,7 +54073,7 @@
           "kind": "def",
           "name": "cspaceDeleteFinalisingPerformAt",
           "full_name": "SeLe4n.Kernel.cspaceDeleteFinalisingPerformAt",
-          "line": 2290,
+          "line": 2241,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.cspaceDeleteAdmitted",
@@ -54215,7 +54088,7 @@
           "kind": "theorem",
           "name": "cspaceDeleteSlot_of_slotHolder",
           "full_name": "SeLe4n.Kernel.cspaceDeleteSlot_of_slotHolder",
-          "line": 2298,
+          "line": 2248,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.cspaceDeleteFinalisingAdmitted",
@@ -54230,7 +54103,7 @@
           "kind": "theorem",
           "name": "cspaceDeleteSlotFinalising_of_slotHolder",
           "full_name": "SeLe4n.Kernel.cspaceDeleteSlotFinalising_of_slotHolder",
-          "line": 2311,
+          "line": 2261,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.cspaceDeleteFinalisingAdmitted",
@@ -54251,7 +54124,7 @@
           "kind": "theorem",
           "name": "vspaceRootsShrink_of_roots",
           "full_name": "SeLe4n.Kernel.vspaceRootsShrink_of_roots",
-          "line": 2331,
+          "line": 2281,
           "called": [
             "SeLe4n.Kernel.vspaceRootsShrink",
             "SeLe4n.Model.KernelObject",
@@ -54265,7 +54138,7 @@
           "kind": "theorem",
           "name": "cspaceDeleteSlotCore_shrinks",
           "full_name": "SeLe4n.Kernel.cspaceDeleteSlotCore_shrinks",
-          "line": 2342,
+          "line": 2292,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -54288,7 +54161,7 @@
           "kind": "theorem",
           "name": "cspaceDeleteSlot_shrinks",
           "full_name": "SeLe4n.Kernel.cspaceDeleteSlot_shrinks",
-          "line": 2360,
+          "line": 2310,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.cspaceDeleteSlot",
@@ -54309,7 +54182,7 @@
           "kind": "theorem",
           "name": "finaliseDestroyedCapabilities_shrinks",
           "full_name": "SeLe4n.Kernel.finaliseDestroyedCapabilities_shrinks",
-          "line": 2372,
+          "line": 2322,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.detachPageTablesState_wellFormed",
@@ -54328,7 +54201,7 @@
           "kind": "theorem",
           "name": "cspaceDeleteSlotFinalising_shrinks",
           "full_name": "SeLe4n.Kernel.cspaceDeleteSlotFinalising_shrinks",
-          "line": 2384,
+          "line": 2334,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -54348,7 +54221,7 @@
           "kind": "inductive",
           "name": "FinalisingDeleteChain",
           "full_name": "SeLe4n.Kernel.FinalisingDeleteChain",
-          "line": 2398,
+          "line": 2348,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -54361,7 +54234,7 @@
           "kind": "theorem",
           "name": "FinalisingDeleteChain.closed",
           "full_name": "SeLe4n.Kernel.FinalisingDeleteChain.closed",
-          "line": 2409,
+          "line": 2359,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -54375,7 +54248,7 @@
           "kind": "theorem",
           "name": "FinalisingDeleteChain.trans",
           "full_name": "SeLe4n.Kernel.FinalisingDeleteChain.trans",
-          "line": 2420,
+          "line": 2370,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.FinalisingDeleteChain",
@@ -54386,7 +54259,7 @@
           "kind": "theorem",
           "name": "FinalisingDeleteChain.wellFormed",
           "full_name": "SeLe4n.Kernel.FinalisingDeleteChain.wellFormed",
-          "line": 2428,
+          "line": 2378,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.FinalisingDeleteChain",
@@ -54404,7 +54277,7 @@
           "kind": "theorem",
           "name": "FinalisingDeleteChain.unmapped",
           "full_name": "SeLe4n.Kernel.FinalisingDeleteChain.unmapped",
-          "line": 2445,
+          "line": 2395,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -54427,7 +54300,7 @@
           "kind": "def",
           "name": "zombieNextSlot",
           "full_name": "SeLe4n.Kernel.zombieNextSlot",
-          "line": 2469,
+          "line": 2419,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.SlotOccupancy.nextWord"
@@ -54437,7 +54310,7 @@
           "kind": "def",
           "name": "zombieThreadFinalised",
           "full_name": "SeLe4n.Kernel.zombieThreadFinalised",
-          "line": 2484,
+          "line": 2434,
           "called": [
             "SeLe4n.Kernel.threadHeldOnSomeCore",
             "SeLe4n.Kernel.threadLinksQuiescent",
@@ -54449,7 +54322,7 @@
           "kind": "def",
           "name": "zombieSkip",
           "full_name": "SeLe4n.Kernel.zombieSkip",
-          "line": 2489,
+          "line": 2439,
           "called": [
             "SeLe4n.ObjId",
             "SeLe4n.Slot"
@@ -54459,7 +54332,7 @@
           "kind": "def",
           "name": "zombieSlotClass",
           "full_name": "SeLe4n.Kernel.zombieSlotClass",
-          "line": 2498,
+          "line": 2448,
           "called": [
             "SeLe4n.Kernel.slotRetireTarget",
             "SeLe4n.Kernel.zombieNextSlot",
@@ -54476,7 +54349,7 @@
           "kind": "def",
           "name": "zombieDeleteSlot",
           "full_name": "SeLe4n.Kernel.zombieDeleteSlot",
-          "line": 2516,
+          "line": 2466,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.cspaceDeleteFinalisingAdmitted",
@@ -54490,7 +54363,7 @@
           "kind": "def",
           "name": "zombieObjectSlots",
           "full_name": "SeLe4n.Kernel.zombieObjectSlots",
-          "line": 2524,
+          "line": 2474,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getObject?",
@@ -54501,7 +54374,7 @@
           "kind": "def",
           "name": "zombieDepth",
           "full_name": "SeLe4n.Kernel.zombieDepth",
-          "line": 2535,
+          "line": 2485,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable",
             "SeLe4n.Model.SystemState"
@@ -54511,14 +54384,14 @@
           "kind": "def",
           "name": "deleteWorkUnitLimit",
           "full_name": "SeLe4n.Kernel.deleteWorkUnitLimit",
-          "line": 2544,
+          "line": 2494,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "deleteWorkUnitLimit_eq",
           "full_name": "SeLe4n.Kernel.deleteWorkUnitLimit_eq",
-          "line": 2546,
+          "line": 2496,
           "called": [
             "SeLe4n.Kernel.deleteWorkUnitLimit"
           ]
@@ -54527,14 +54400,14 @@
           "kind": "def",
           "name": "deleteUnitLedgerMargin",
           "full_name": "SeLe4n.Kernel.deleteUnitLedgerMargin",
-          "line": 2551,
+          "line": 2501,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "deleteUnitLedgerMargin_eq",
           "full_name": "SeLe4n.Kernel.deleteUnitLedgerMargin_eq",
-          "line": 2553,
+          "line": 2503,
           "called": [
             "SeLe4n.Kernel.deleteUnitLedgerMargin"
           ]
@@ -54543,14 +54416,14 @@
           "kind": "def",
           "name": "deleteLedgerCapacity",
           "full_name": "SeLe4n.Kernel.deleteLedgerCapacity",
-          "line": 2557,
+          "line": 2507,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "deleteLedgerCapacity_eq",
           "full_name": "SeLe4n.Kernel.deleteLedgerCapacity_eq",
-          "line": 2559,
+          "line": 2509,
           "called": [
             "SeLe4n.Kernel.deleteLedgerCapacity"
           ]
@@ -54559,7 +54432,7 @@
           "kind": "instance",
           "name": "decLeDeleteWorkUnitLimit",
           "full_name": "SeLe4n.Kernel.decLeDeleteWorkUnitLimit",
-          "line": 2565,
+          "line": 2515,
           "called": [
             "SeLe4n.Kernel.deleteWorkUnitLimit",
             "SeLe4n.Kernel.deleteWorkUnitLimit_eq"
@@ -54569,7 +54442,7 @@
           "kind": "instance",
           "name": "decLtDeleteLedgerCapacity",
           "full_name": "SeLe4n.Kernel.decLtDeleteLedgerCapacity",
-          "line": 2573,
+          "line": 2523,
           "called": [
             "SeLe4n.Kernel.deleteLedgerCapacity",
             "SeLe4n.Kernel.deleteLedgerCapacity_eq",
@@ -54581,7 +54454,7 @@
           "kind": "def",
           "name": "deletePreemptAfter",
           "full_name": "SeLe4n.Kernel.deletePreemptAfter",
-          "line": 2581,
+          "line": 2531,
           "called": [
             "SeLe4n.Kernel.Architecture.PhysicalWriteLedger.baseCount",
             "SeLe4n.Kernel.deleteLedgerCapacity",
@@ -54594,14 +54467,14 @@
           "kind": "def",
           "name": "deletePhaseRank",
           "full_name": "SeLe4n.Kernel.deletePhaseRank",
-          "line": 2588,
+          "line": 2538,
           "called": []
         },
         {
           "kind": "def",
           "name": "deleteGoalReached",
           "full_name": "SeLe4n.Kernel.deleteGoalReached",
-          "line": 2593,
+          "line": 2543,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.slotCapAt",
@@ -54614,7 +54487,7 @@
           "kind": "def",
           "name": "deletePreemptionExit",
           "full_name": "SeLe4n.Kernel.deletePreemptionExit",
-          "line": 2601,
+          "line": 2551,
           "called": [
             "SeLe4n.Kernel.deleteGoalReached",
             "SeLe4n.Model.SystemState",
@@ -54626,7 +54499,7 @@
           "kind": "def",
           "name": "deleteLoopK",
           "full_name": "SeLe4n.Kernel.deleteLoopK",
-          "line": 2631,
+          "line": 2581,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.cspaceDeleteAdmitted",
@@ -54656,7 +54529,7 @@
           "kind": "def",
           "name": "deleteLoop",
           "full_name": "SeLe4n.Kernel.deleteLoop",
-          "line": 2723,
+          "line": 2672,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.deleteLoopK",
@@ -54669,7 +54542,7 @@
           "kind": "def",
           "name": "deleteLoopStops",
           "full_name": "SeLe4n.Kernel.deleteLoopStops",
-          "line": 2732,
+          "line": 2681,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.deleteLoopK",
@@ -54682,7 +54555,7 @@
           "kind": "def",
           "name": "deleteLoopIllegal",
           "full_name": "SeLe4n.Kernel.deleteLoopIllegal",
-          "line": 2741,
+          "line": 2690,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.deleteLoopK",
@@ -54695,7 +54568,7 @@
           "kind": "theorem",
           "name": "deletePreemptionExit_same",
           "full_name": "SeLe4n.Kernel.deletePreemptionExit_same",
-          "line": 2748,
+          "line": 2697,
           "called": [
             "SeLe4n.Kernel.deletePreemptionExit",
             "SeLe4n.Model.SystemState",
@@ -54707,7 +54580,7 @@
           "kind": "theorem",
           "name": "deletePreemptionExit_of",
           "full_name": "SeLe4n.Kernel.deletePreemptionExit_of",
-          "line": 2756,
+          "line": 2705,
           "called": [
             "SeLe4n.Kernel.deleteGoalReached",
             "SeLe4n.Kernel.deletePreemptionExit",
@@ -54720,7 +54593,7 @@
           "kind": "theorem",
           "name": "deleteLoopK_map",
           "full_name": "SeLe4n.Kernel.deleteLoopK_map",
-          "line": 2768,
+          "line": 2717,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.deleteLoopK",
@@ -54734,7 +54607,7 @@
           "kind": "def",
           "name": "deleteExitReported",
           "full_name": "SeLe4n.Kernel.deleteExitReported",
-          "line": 2800,
+          "line": 2749,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.pushEntryReport"
@@ -54744,7 +54617,7 @@
           "kind": "def",
           "name": "deleteLoopReported",
           "full_name": "SeLe4n.Kernel.deleteLoopReported",
-          "line": 2806,
+          "line": 2755,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.deleteExitReported",
@@ -54758,7 +54631,7 @@
           "kind": "theorem",
           "name": "popEntryReport_deleteExitReported",
           "full_name": "SeLe4n.Kernel.popEntryReport_deleteExitReported",
-          "line": 2814,
+          "line": 2763,
           "called": [
             "SeLe4n.Kernel.deleteExitReported",
             "SeLe4n.Kernel.entryReportBase",
@@ -54770,7 +54643,7 @@
           "kind": "def",
           "name": "deleteLoopPopped",
           "full_name": "SeLe4n.Kernel.deleteLoopPopped",
-          "line": 2820,
+          "line": 2769,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.deleteLoopReported",
@@ -54784,7 +54657,7 @@
           "kind": "theorem",
           "name": "deleteLoop_eq_popped",
           "full_name": "SeLe4n.Kernel.deleteLoop_eq_popped",
-          "line": 2827,
+          "line": 2776,
           "called": [
             "SeLe4n.Kernel.deleteLoop",
             "SeLe4n.Kernel.deleteLoopK_map",
@@ -54799,7 +54672,7 @@
           "kind": "theorem",
           "name": "deleteLoopK_eq",
           "full_name": "SeLe4n.Kernel.deleteLoopK_eq",
-          "line": 2838,
+          "line": 2787,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.deleteLoop",
@@ -54816,7 +54689,7 @@
           "kind": "theorem",
           "name": "deleteLoopK_revoke_exits",
           "full_name": "SeLe4n.Kernel.deleteLoopK_revoke_exits",
-          "line": 2879,
+          "line": 2828,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.deleteGoalReached",
@@ -54832,7 +54705,7 @@
           "kind": "theorem",
           "name": "deleteLoop_revoke_goal",
           "full_name": "SeLe4n.Kernel.deleteLoop_revoke_goal",
-          "line": 2899,
+          "line": 2848,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.deleteLoop",
@@ -54850,7 +54723,7 @@
           "kind": "def",
           "name": "zombieDeleteRun",
           "full_name": "SeLe4n.Kernel.zombieDeleteRun",
-          "line": 2922,
+          "line": 2871,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.cspaceDeleteAdmitted",
@@ -54865,7 +54738,7 @@
           "kind": "def",
           "name": "zombieDeleteRunK",
           "full_name": "SeLe4n.Kernel.zombieDeleteRunK",
-          "line": 2931,
+          "line": 2880,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.cspaceDeleteAdmitted",
@@ -54880,7 +54753,7 @@
           "kind": "def",
           "name": "zombieDeleteStops",
           "full_name": "SeLe4n.Kernel.zombieDeleteStops",
-          "line": 2939,
+          "line": 2888,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.zombieDeleteRunK",
@@ -54893,7 +54766,7 @@
           "kind": "def",
           "name": "zombieDeleteIllegal",
           "full_name": "SeLe4n.Kernel.zombieDeleteIllegal",
-          "line": 2944,
+          "line": 2893,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.zombieDeleteRunK",
@@ -54906,7 +54779,7 @@
           "kind": "theorem",
           "name": "zombieDeleteRunK_eq",
           "full_name": "SeLe4n.Kernel.zombieDeleteRunK_eq",
-          "line": 2950,
+          "line": 2899,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.cspaceDeleteAdmitted",
@@ -54924,7 +54797,7 @@
           "kind": "abbrev",
           "name": "DeleteRunResult",
           "full_name": "SeLe4n.Kernel.DeleteRunResult",
-          "line": 2963,
+          "line": 2912,
           "called": [
             "SeLe4n.Model.KernelError",
             "SeLe4n.Model.SystemState"
@@ -54934,7 +54807,7 @@
           "kind": "def",
           "name": "deleteRunDone",
           "full_name": "SeLe4n.Kernel.deleteRunDone",
-          "line": 2966,
+          "line": 2915,
           "called": [
             "SeLe4n.Kernel.DeleteRunResult",
             "SeLe4n.Model.SystemState"
@@ -54944,7 +54817,7 @@
           "kind": "def",
           "name": "deleteRunPreempted",
           "full_name": "SeLe4n.Kernel.deleteRunPreempted",
-          "line": 2970,
+          "line": 2919,
           "called": [
             "SeLe4n.Kernel.DeleteRunResult",
             "SeLe4n.Model.SystemState"
@@ -54954,7 +54827,7 @@
           "kind": "def",
           "name": "deleteRunStuck",
           "full_name": "SeLe4n.Kernel.deleteRunStuck",
-          "line": 2975,
+          "line": 2924,
           "called": [
             "SeLe4n.Kernel.DeleteRunResult",
             "SeLe4n.Model.SystemState"
@@ -54964,7 +54837,7 @@
           "kind": "def",
           "name": "zombieDeleteRunR",
           "full_name": "SeLe4n.Kernel.zombieDeleteRunR",
-          "line": 2979,
+          "line": 2928,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.DeleteRunResult",
@@ -54981,7 +54854,7 @@
           "kind": "def",
           "name": "deleteReportK",
           "full_name": "SeLe4n.Kernel.deleteReportK",
-          "line": 2986,
+          "line": 2935,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.entryReportCode",
@@ -54992,7 +54865,7 @@
           "kind": "theorem",
           "name": "deleteReportK_exit",
           "full_name": "SeLe4n.Kernel.deleteReportK_exit",
-          "line": 2994,
+          "line": 2943,
           "called": [
             "SeLe4n.Kernel.deleteExitReported",
             "SeLe4n.Kernel.deleteReportK",
@@ -55006,7 +54879,7 @@
           "kind": "theorem",
           "name": "deleteReportK_map",
           "full_name": "SeLe4n.Kernel.deleteReportK_map",
-          "line": 3008,
+          "line": 2957,
           "called": [
             "SeLe4n.Kernel.deleteReportK",
             "SeLe4n.Model.SystemState",
@@ -55017,7 +54890,7 @@
           "kind": "def",
           "name": "deleteRunOfReport",
           "full_name": "SeLe4n.Kernel.deleteRunOfReport",
-          "line": 3021,
+          "line": 2970,
           "called": [
             "SeLe4n.Kernel.DeleteRunResult",
             "SeLe4n.Kernel.deleteReportK",
@@ -55031,7 +54904,7 @@
           "kind": "theorem",
           "name": "deleteRunOfReport_done",
           "full_name": "SeLe4n.Kernel.deleteRunOfReport_done",
-          "line": 3024,
+          "line": 2973,
           "called": [
             "SeLe4n.Kernel.deleteExitReported",
             "SeLe4n.Kernel.deleteReportK_exit",
@@ -55045,7 +54918,7 @@
           "kind": "theorem",
           "name": "deleteRunOfReport_preempted",
           "full_name": "SeLe4n.Kernel.deleteRunOfReport_preempted",
-          "line": 3027,
+          "line": 2976,
           "called": [
             "SeLe4n.Kernel.deleteExitReported",
             "SeLe4n.Kernel.deleteReportK_exit",
@@ -55059,7 +54932,7 @@
           "kind": "theorem",
           "name": "deleteRunOfReport_stuck",
           "full_name": "SeLe4n.Kernel.deleteRunOfReport_stuck",
-          "line": 3031,
+          "line": 2980,
           "called": [
             "SeLe4n.Kernel.deleteExitReported",
             "SeLe4n.Kernel.deleteReportK_exit",
@@ -55073,7 +54946,7 @@
           "kind": "def",
           "name": "zombieDeleteReported",
           "full_name": "SeLe4n.Kernel.zombieDeleteReported",
-          "line": 3036,
+          "line": 2985,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.cspaceDeleteAdmitted",
@@ -55089,7 +54962,7 @@
           "kind": "theorem",
           "name": "zombieDeleteRunK_eq_report",
           "full_name": "SeLe4n.Kernel.zombieDeleteRunK_eq_report",
-          "line": 3042,
+          "line": 2991,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.deleteLoopK_map",
@@ -55107,7 +54980,7 @@
           "kind": "def",
           "name": "zombieDeleteRunReported",
           "full_name": "SeLe4n.Kernel.zombieDeleteRunReported",
-          "line": 3054,
+          "line": 3003,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.DeleteRunResult",
@@ -55122,7 +54995,7 @@
           "kind": "theorem",
           "name": "zombieDeleteRunR_eq_reported",
           "full_name": "SeLe4n.Kernel.zombieDeleteRunR_eq_reported",
-          "line": 3058,
+          "line": 3007,
           "called": [
             "SeLe4n.Kernel.deleteLoopK_map",
             "SeLe4n.Kernel.deleteLoopReported",
@@ -55140,7 +55013,7 @@
           "kind": "def",
           "name": "cspaceDeleteSlotZombie",
           "full_name": "SeLe4n.Kernel.cspaceDeleteSlotZombie",
-          "line": 3070,
+          "line": 3019,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -55154,7 +55027,7 @@
           "kind": "theorem",
           "name": "zombieDeleteSlot_chain",
           "full_name": "SeLe4n.Kernel.zombieDeleteSlot_chain",
-          "line": 3078,
+          "line": 3027,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.FinalisingDeleteChain",
@@ -55169,7 +55042,7 @@
           "kind": "theorem",
           "name": "cspaceDeletePerformAt_chain",
           "full_name": "SeLe4n.Kernel.cspaceDeletePerformAt_chain",
-          "line": 3088,
+          "line": 3037,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.FinalisingDeleteChain",
@@ -55185,7 +55058,7 @@
           "kind": "theorem",
           "name": "deleteLoop_chain",
           "full_name": "SeLe4n.Kernel.deleteLoop_chain",
-          "line": 3096,
+          "line": 3045,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.FinalisingDeleteChain",
@@ -55204,7 +55077,7 @@
           "kind": "theorem",
           "name": "deleteLoopK_pass_class_zero",
           "full_name": "SeLe4n.Kernel.deleteLoopK_pass_class_zero",
-          "line": 3157,
+          "line": 3106,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.deleteLoopK",
@@ -55219,7 +55092,7 @@
           "kind": "theorem",
           "name": "deleteLoop_pass_class_zero",
           "full_name": "SeLe4n.Kernel.deleteLoop_pass_class_zero",
-          "line": 3168,
+          "line": 3117,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.deleteLoop",
@@ -55235,7 +55108,7 @@
           "kind": "theorem",
           "name": "deleteLoopK_final_delete",
           "full_name": "SeLe4n.Kernel.deleteLoopK_final_delete",
-          "line": 3179,
+          "line": 3128,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.deleteLoopK",
@@ -55253,7 +55126,7 @@
           "kind": "theorem",
           "name": "deleteLoop_final_delete",
           "full_name": "SeLe4n.Kernel.deleteLoop_final_delete",
-          "line": 3203,
+          "line": 3152,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.deleteLoop",
@@ -55271,7 +55144,7 @@
           "kind": "theorem",
           "name": "zombieDeleteRun_chain",
           "full_name": "SeLe4n.Kernel.zombieDeleteRun_chain",
-          "line": 3218,
+          "line": 3167,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.FinalisingDeleteChain",
@@ -55287,7 +55160,7 @@
           "kind": "theorem",
           "name": "cspaceDeleteSlotZombie_chain",
           "full_name": "SeLe4n.Kernel.cspaceDeleteSlotZombie_chain",
-          "line": 3227,
+          "line": 3176,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -55301,7 +55174,7 @@
           "kind": "theorem",
           "name": "cspaceDeleteSlotZombie_closed",
           "full_name": "SeLe4n.Kernel.cspaceDeleteSlotZombie_closed",
-          "line": 3239,
+          "line": 3188,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -55316,7 +55189,7 @@
           "kind": "theorem",
           "name": "cspaceDeleteSlotZombie_of_admitted",
           "full_name": "SeLe4n.Kernel.cspaceDeleteSlotZombie_of_admitted",
-          "line": 3248,
+          "line": 3197,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -55330,7 +55203,7 @@
           "kind": "theorem",
           "name": "cspaceDeleteSlotZombie_of_class_zero",
           "full_name": "SeLe4n.Kernel.cspaceDeleteSlotZombie_of_class_zero",
-          "line": 3257,
+          "line": 3206,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -55351,7 +55224,7 @@
           "kind": "def",
           "name": "finalObjectWritesCores",
           "full_name": "SeLe4n.Kernel.finalObjectWritesCores",
-          "line": 3281,
+          "line": 3230,
           "called": [
             "SeLe4n.Model.KernelObjectType"
           ]
@@ -55360,7 +55233,7 @@
           "kind": "def",
           "name": "cspaceDeleteSlotFinalisingCores",
           "full_name": "SeLe4n.Kernel.cspaceDeleteSlotFinalisingCores",
-          "line": 3297,
+          "line": 3246,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -55377,7 +55250,7 @@
           "kind": "theorem",
           "name": "cspaceDeleteSlotFinalisingCores_cases",
           "full_name": "SeLe4n.Kernel.cspaceDeleteSlotFinalisingCores_cases",
-          "line": 3307,
+          "line": 3256,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.allCores",
@@ -55389,7 +55262,7 @@
           "kind": "theorem",
           "name": "cspaceDeleteSlotFinalisingCores_quiet",
           "full_name": "SeLe4n.Kernel.cspaceDeleteSlotFinalisingCores_quiet",
-          "line": 3320,
+          "line": 3269,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.bootCoreId",
@@ -55407,7 +55280,7 @@
           "kind": "theorem",
           "name": "zombieSlotClass_eq_zero_of_cores_nil",
           "full_name": "SeLe4n.Kernel.zombieSlotClass_eq_zero_of_cores_nil",
-          "line": 3337,
+          "line": 3286,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.cspaceDeleteSlotFinalisingCores",
@@ -55426,7 +55299,7 @@
           "kind": "def",
           "name": "copyThreadSpacesAfterDelete",
           "full_name": "SeLe4n.Kernel.copyThreadSpacesAfterDelete",
-          "line": 3356,
+          "line": 3305,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.copyThreadSpacesAdmitted",
@@ -55443,7 +55316,7 @@
           "kind": "def",
           "name": "copyThreadSpacesAfterZombie",
           "full_name": "SeLe4n.Kernel.copyThreadSpacesAfterZombie",
-          "line": 3382,
+          "line": 3331,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.copyThreadSpacesAfterDelete",
@@ -55459,7 +55332,7 @@
           "kind": "def",
           "name": "copyThreadSpacesZombieRunR",
           "full_name": "SeLe4n.Kernel.copyThreadSpacesZombieRunR",
-          "line": 3397,
+          "line": 3346,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.DeleteRunResult",
@@ -55481,7 +55354,7 @@
           "kind": "def",
           "name": "copyThreadSpacesZombieReported",
           "full_name": "SeLe4n.Kernel.copyThreadSpacesZombieReported",
-          "line": 3413,
+          "line": 3362,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.copyThreadSpacesAfterDelete",
@@ -55501,7 +55374,7 @@
           "kind": "def",
           "name": "copyThreadSpacesZombieRunReportedR",
           "full_name": "SeLe4n.Kernel.copyThreadSpacesZombieRunReportedR",
-          "line": 3428,
+          "line": 3377,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.DeleteRunResult",
@@ -55517,7 +55390,7 @@
           "kind": "theorem",
           "name": "copyThreadSpacesZombieRunR_eq_reported",
           "full_name": "SeLe4n.Kernel.copyThreadSpacesZombieRunR_eq_reported",
-          "line": 3435,
+          "line": 3384,
           "called": [
             "SeLe4n.Kernel.copyThreadSpacesZombieReported",
             "SeLe4n.Kernel.copyThreadSpacesZombieRunR",
@@ -55535,7 +55408,7 @@
           "kind": "def",
           "name": "copyThreadSpacesZombiePerform",
           "full_name": "SeLe4n.Kernel.copyThreadSpacesZombiePerform",
-          "line": 3454,
+          "line": 3403,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.copyThreadSpacesAfterZombie",
@@ -55552,7 +55425,7 @@
           "kind": "def",
           "name": "copyThreadSpacesZombie",
           "full_name": "SeLe4n.Kernel.copyThreadSpacesZombie",
-          "line": 3470,
+          "line": 3419,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -55568,7 +55441,7 @@
           "kind": "theorem",
           "name": "copyThreadSpacesZombie_of_admitted",
           "full_name": "SeLe4n.Kernel.copyThreadSpacesZombie_of_admitted",
-          "line": 3479,
+          "line": 3428,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -55583,7 +55456,7 @@
           "kind": "theorem",
           "name": "copyThreadSpacesZombie_cases",
           "full_name": "SeLe4n.Kernel.copyThreadSpacesZombie_cases",
-          "line": 3492,
+          "line": 3441,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -55605,7 +55478,7 @@
           "kind": "theorem",
           "name": "copyThreadSpacesZombie_closed",
           "full_name": "SeLe4n.Kernel.copyThreadSpacesZombie_closed",
-          "line": 3524,
+          "line": 3473,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -55621,7 +55494,7 @@
           "kind": "def",
           "name": "cspaceRevokeAdmitted",
           "full_name": "SeLe4n.Kernel.cspaceRevokeAdmitted",
-          "line": 3540,
+          "line": 3489,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Model.SystemState",
@@ -55632,7 +55505,7 @@
           "kind": "def",
           "name": "cspaceRevokePerformAt",
           "full_name": "SeLe4n.Kernel.cspaceRevokePerformAt",
-          "line": 3548,
+          "line": 3497,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.deleteLoop",
@@ -55645,7 +55518,7 @@
           "kind": "def",
           "name": "cspaceRevokeRunR",
           "full_name": "SeLe4n.Kernel.cspaceRevokeRunR",
-          "line": 3555,
+          "line": 3504,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.DeleteRunResult",
@@ -55662,7 +55535,7 @@
           "kind": "theorem",
           "name": "cspaceRevokeRunR_eq",
           "full_name": "SeLe4n.Kernel.cspaceRevokeRunR_eq",
-          "line": 3561,
+          "line": 3510,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.cspaceRevokePerformAt",
@@ -55682,7 +55555,7 @@
           "kind": "def",
           "name": "cspaceRevokeRunReported",
           "full_name": "SeLe4n.Kernel.cspaceRevokeRunReported",
-          "line": 3573,
+          "line": 3522,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.DeleteRunResult",
@@ -55697,7 +55570,7 @@
           "kind": "theorem",
           "name": "cspaceRevokeRunR_eq_reported",
           "full_name": "SeLe4n.Kernel.cspaceRevokeRunR_eq_reported",
-          "line": 3578,
+          "line": 3527,
           "called": [
             "SeLe4n.Kernel.cspaceRevokeRunR",
             "SeLe4n.Kernel.cspaceRevokeRunReported",
@@ -55713,7 +55586,7 @@
           "kind": "def",
           "name": "cspaceRevokeCdtFinalising",
           "full_name": "SeLe4n.Kernel.cspaceRevokeCdtFinalising",
-          "line": 3592,
+          "line": 3541,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -55727,7 +55600,7 @@
           "kind": "theorem",
           "name": "cspaceRevokeCdtFinalising_of_admitted",
           "full_name": "SeLe4n.Kernel.cspaceRevokeCdtFinalising_of_admitted",
-          "line": 3603,
+          "line": 3552,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -55742,7 +55615,7 @@
           "kind": "theorem",
           "name": "cspaceRevokeCdtFinalising_ok_implies_slot_occupied",
           "full_name": "SeLe4n.Kernel.cspaceRevokeCdtFinalising_ok_implies_slot_occupied",
-          "line": 3616,
+          "line": 3565,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -55755,7 +55628,7 @@
           "kind": "theorem",
           "name": "cdtNodeIsRevocable_false_revoke_refuses",
           "full_name": "SeLe4n.Kernel.cdtNodeIsRevocable_false_revoke_refuses",
-          "line": 3629,
+          "line": 3578,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.cdtNodeIsRevocable",
@@ -55769,7 +55642,7 @@
           "kind": "theorem",
           "name": "cspaceRevokeCdtFinalising_chain",
           "full_name": "SeLe4n.Kernel.cspaceRevokeCdtFinalising_chain",
-          "line": 3640,
+          "line": 3589,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -55783,7 +55656,7 @@
           "kind": "theorem",
           "name": "cspaceRevokeCdtFinalising_closed",
           "full_name": "SeLe4n.Kernel.cspaceRevokeCdtFinalising_closed",
-          "line": 3652,
+          "line": 3601,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -55798,7 +55671,7 @@
           "kind": "theorem",
           "name": "cspaceRevokeCdtFinalising_ok_unmapped",
           "full_name": "SeLe4n.Kernel.cspaceRevokeCdtFinalising_ok_unmapped",
-          "line": 3665,
+          "line": 3614,
           "called": [
             "SeLe4n.Kernel.CSpaceAddr",
             "SeLe4n.Kernel.Concurrency.CoreId",
@@ -309492,6 +309365,7 @@
             "SeLe4n.Kernel.Architecture.recordPhysicalWrites",
             "SeLe4n.Kernel.Architecture.recordPhysicalWrites_objects",
             "SeLe4n.Kernel.Architecture.writeSlotEntryState",
+            "SeLe4n.Kernel.Architecture.writeSlotEntry_eq_state",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Kernel.detachPageTablesState",
             "SeLe4n.Kernel.detachPageTablesState_wellFormed",
@@ -309504,7 +309378,6 @@
             "SeLe4n.Kernel.storeObject_preserves_projection",
             "SeLe4n.Kernel.tableLabelsFollowRoots",
             "SeLe4n.Kernel.teardownWellFormed",
-            "SeLe4n.Kernel.writeSlotEntryState_ok",
             "SeLe4n.Kernel.writeSlotEntry_preserves_projection",
             "SeLe4n.Model.PageTableInstall",
             "SeLe4n.Model.SystemState",
@@ -375716,10 +375589,10 @@
           "line": 116,
           "called": [
             "SeLe4n.Kernel.Architecture.writeSlotEntryState",
+            "SeLe4n.Kernel.Architecture.writeSlotEntry_eq_state",
             "SeLe4n.Kernel.Architecture.writeSlotEntry_root_back",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Kernel.rootsKeepSlotsExcept",
-            "SeLe4n.Kernel.writeSlotEntryState_ok",
             "SeLe4n.Model.SystemState",
             "SeLe4n.ObjId"
           ]
@@ -375733,6 +375606,7 @@
             "SeLe4n.Kernel.Architecture.detachWrites",
             "SeLe4n.Kernel.Architecture.recordPhysicalWrites",
             "SeLe4n.Kernel.Architecture.recordPhysicalWrites_objects",
+            "SeLe4n.Kernel.Architecture.writeSlotEntry_eq_state",
             "SeLe4n.Kernel.Architecture.writeSlotEntry_preserves_objects_invExt",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Kernel.detachPageTablesState",
@@ -375743,7 +375617,6 @@
             "SeLe4n.Kernel.storeObjectState",
             "SeLe4n.Kernel.storeObject_eq_storeObjectState",
             "SeLe4n.Kernel.writeSlotEntryState_keepsSlots",
-            "SeLe4n.Kernel.writeSlotEntryState_ok",
             "SeLe4n.Model.PageTableInstall",
             "SeLe4n.Model.PageTableInstall.coversSlot",
             "SeLe4n.Model.PageTableInstall.slotFor",
@@ -523191,7 +523064,7 @@
     {
       "module": "SeLe4n.Kernel.TableEntryDetach",
       "path": "SeLe4n/Kernel/TableEntryDetach.lean",
-      "declaration_count": 28,
+      "declaration_count": 26,
       "declarations": [
         {
           "kind": "def",
@@ -523221,22 +523094,9 @@
         },
         {
           "kind": "theorem",
-          "name": "slotAt?_ne_none_of_mem",
-          "full_name": "SeLe4n.Kernel.slotAt?_ne_none_of_mem",
-          "line": 63,
-          "called": [
-            "SeLe4n.Kernel.Architecture.slotAt?_of_mem",
-            "SeLe4n.Model.PageTableSlot",
-            "SeLe4n.Model.VSpaceRoot",
-            "SeLe4n.Model.VSpaceRoot.slotAt?",
-            "SeLe4n.Model.VSpaceRoot.slotsTree"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "bases_of_tableStore",
           "full_name": "SeLe4n.Kernel.bases_of_tableStore",
-          "line": 70,
+          "line": 64,
           "called": [
             "SeLe4n.Kernel.Architecture.getPageTable?_base_of",
             "SeLe4n.Model.PageTableObject",
@@ -523249,7 +523109,7 @@
           "kind": "theorem",
           "name": "bases_of_rootStore",
           "full_name": "SeLe4n.Kernel.bases_of_rootStore",
-          "line": 85,
+          "line": 79,
           "called": [
             "SeLe4n.Kernel.Architecture.getPageTable?_base_of",
             "SeLe4n.Model.SystemState",
@@ -523262,7 +523122,7 @@
           "kind": "theorem",
           "name": "tableEntriesAgree_of_clearEntry",
           "full_name": "SeLe4n.Kernel.tableEntriesAgree_of_clearEntry",
-          "line": 103,
+          "line": 97,
           "called": [
             "SeLe4n.Kernel.Architecture.base_withEntry",
             "SeLe4n.Kernel.Architecture.clearTablesInvalid",
@@ -523307,7 +523167,7 @@
           "kind": "theorem",
           "name": "not_covers_of_position_empty",
           "full_name": "SeLe4n.Kernel.not_covers_of_position_empty",
-          "line": 210,
+          "line": 204,
           "called": [
             "SeLe4n.Model.PageTableInstall",
             "SeLe4n.Model.PageTableInstall.coversSlot",
@@ -523319,7 +523179,7 @@
           "kind": "theorem",
           "name": "withoutSubtree_tables_of_empty",
           "full_name": "SeLe4n.Kernel.withoutSubtree_tables_of_empty",
-          "line": 231,
+          "line": 225,
           "called": [
             "SeLe4n.Model.PageTableInstall",
             "SeLe4n.Model.PageTableInstall.coversSlot",
@@ -523333,7 +523193,7 @@
           "kind": "theorem",
           "name": "detachStore_entriesAgree",
           "full_name": "SeLe4n.Kernel.detachStore_entriesAgree",
-          "line": 245,
+          "line": 239,
           "called": [
             "SeLe4n.Kernel.Architecture.clearTablesInvalid",
             "SeLe4n.Kernel.Architecture.entriesAgree_of_objects",
@@ -523367,7 +523227,7 @@
           "kind": "theorem",
           "name": "detachedRoot_tables_eq",
           "full_name": "SeLe4n.Kernel.detachedRoot_tables_eq",
-          "line": 314,
+          "line": 308,
           "called": [
             "SeLe4n.Kernel.detachedRoot",
             "SeLe4n.Kernel.detachedRoot_tables",
@@ -523382,7 +523242,7 @@
           "kind": "theorem",
           "name": "detachedRoot_tableBase",
           "full_name": "SeLe4n.Kernel.detachedRoot_tableBase",
-          "line": 319,
+          "line": 313,
           "called": [
             "SeLe4n.Kernel.detachedRoot",
             "SeLe4n.Model.PageTableInstall",
@@ -523395,7 +523255,7 @@
           "kind": "theorem",
           "name": "detachedRoot_topEntries",
           "full_name": "SeLe4n.Kernel.detachedRoot_topEntries",
-          "line": 324,
+          "line": 318,
           "called": [
             "SeLe4n.Kernel.detachedRoot",
             "SeLe4n.Model.PageTableInstall",
@@ -523408,7 +523268,7 @@
           "kind": "def",
           "name": "rootTablesShrink",
           "full_name": "SeLe4n.Kernel.rootTablesShrink",
-          "line": 331,
+          "line": 325,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.VSpaceRoot",
@@ -523416,20 +523276,10 @@
           ]
         },
         {
-          "kind": "theorem",
-          "name": "rootTablesShrink.trans",
-          "full_name": "SeLe4n.Kernel.rootTablesShrink.trans",
-          "line": 336,
-          "called": [
-            "SeLe4n.Kernel.rootTablesShrink",
-            "SeLe4n.Model.SystemState"
-          ]
-        },
-        {
           "kind": "def",
           "name": "orphanPositionHeld",
           "full_name": "SeLe4n.Kernel.orphanPositionHeld",
-          "line": 345,
+          "line": 333,
           "called": [
             "SeLe4n.Model.PageTableInstall",
             "SeLe4n.Model.PageTableInstall.slotFor",
@@ -523441,7 +523291,7 @@
           "kind": "theorem",
           "name": "orphanPositionHeld.of_shrink",
           "full_name": "SeLe4n.Kernel.orphanPositionHeld.of_shrink",
-          "line": 352,
+          "line": 340,
           "called": [
             "SeLe4n.Kernel.Architecture.tableEntriesAgree",
             "SeLe4n.Kernel.orphanPositionHeld",
@@ -523456,7 +523306,7 @@
           "kind": "theorem",
           "name": "detachStep_preserves_tableEntriesAgree",
           "full_name": "SeLe4n.Kernel.detachStep_preserves_tableEntriesAgree",
-          "line": 370,
+          "line": 358,
           "called": [
             "SeLe4n.Kernel.Architecture.PhysicalWrite",
             "SeLe4n.Kernel.Architecture.mem_withoutSubtree",
@@ -523466,6 +523316,7 @@
             "SeLe4n.Kernel.Architecture.tableRefsRecorded",
             "SeLe4n.Kernel.Architecture.tableRefsRecorded_writeSlotEntry",
             "SeLe4n.Kernel.Architecture.writeSlotEntryState",
+            "SeLe4n.Kernel.Architecture.writeSlotEntry_eq_state",
             "SeLe4n.Kernel.Architecture.writeSlotEntry_preserves_objects_invExt",
             "SeLe4n.Kernel.Architecture.writeSlotEntry_root_back",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -523479,7 +523330,6 @@
             "SeLe4n.Kernel.storeObjectState",
             "SeLe4n.Kernel.storeObject_eq_storeObjectState",
             "SeLe4n.Kernel.tableEntriesAgree_of_clearEntry",
-            "SeLe4n.Kernel.writeSlotEntryState_ok",
             "SeLe4n.Model.PageTableInstall",
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.VSpaceRoot",
@@ -523493,7 +523343,7 @@
           "kind": "theorem",
           "name": "detachPageTablesState_preserves_tableEntriesAgree",
           "full_name": "SeLe4n.Kernel.detachPageTablesState_preserves_tableEntriesAgree",
-          "line": 412,
+          "line": 400,
           "called": [
             "SeLe4n.Kernel.Architecture.detachWrites",
             "SeLe4n.Kernel.Architecture.tableEntriesAgree",
@@ -523513,7 +523363,7 @@
           "kind": "theorem",
           "name": "pageTablesOrphaned_live",
           "full_name": "SeLe4n.Kernel.pageTablesOrphaned_live",
-          "line": 433,
+          "line": 421,
           "called": [
             "SeLe4n.Kernel.Architecture.pageTableInstallLive",
             "SeLe4n.Kernel.pageTablesOrphaned",
@@ -523531,7 +523381,7 @@
           "kind": "theorem",
           "name": "pageTablesOrphaned_positionHeld",
           "full_name": "SeLe4n.Kernel.pageTablesOrphaned_positionHeld",
-          "line": 486,
+          "line": 474,
           "called": [
             "SeLe4n.Kernel.Architecture.tableEntriesAgree",
             "SeLe4n.Kernel.orphanPositionHeld",
@@ -523546,7 +523396,7 @@
           "kind": "theorem",
           "name": "detachPageTablesState_orphaned_preserves_tableEntriesAgree",
           "full_name": "SeLe4n.Kernel.detachPageTablesState_orphaned_preserves_tableEntriesAgree",
-          "line": 502,
+          "line": 490,
           "called": [
             "SeLe4n.Kernel.Architecture.tableEntriesAgree",
             "SeLe4n.Kernel.Architecture.tableRefsRecorded",
@@ -523563,7 +523413,7 @@
           "kind": "theorem",
           "name": "pageTableMap_ok_installedIn_none",
           "full_name": "SeLe4n.Kernel.pageTableMap_ok_installedIn_none",
-          "line": 516,
+          "line": 504,
           "called": [
             "SeLe4n.Kernel.Architecture.pageTableMap",
             "SeLe4n.Kernel.Architecture.pageTableMap_ok",
@@ -523578,7 +523428,7 @@
           "kind": "theorem",
           "name": "pageTableMap_refuses_recorded",
           "full_name": "SeLe4n.Kernel.pageTableMap_refuses_recorded",
-          "line": 525,
+          "line": 513,
           "called": [
             "SeLe4n.Kernel.Architecture.pageTableMap",
             "SeLe4n.Kernel.pageTableMap_ok_installedIn_none",
@@ -523594,7 +523444,7 @@
           "kind": "theorem",
           "name": "pageTableMap_installs_clear",
           "full_name": "SeLe4n.Kernel.pageTableMap_installs_clear",
-          "line": 537,
+          "line": 525,
           "called": [
             "SeLe4n.Kernel.Architecture.clearTablesInvalid",
             "SeLe4n.Kernel.Architecture.pageTableMap",
@@ -523610,7 +523460,7 @@
           "kind": "theorem",
           "name": "vspaceObjectOnlyWrite.installedIn_back",
           "full_name": "SeLe4n.Kernel.vspaceObjectOnlyWrite.installedIn_back",
-          "line": 546,
+          "line": 534,
           "called": [
             "SeLe4n.Kernel.vspaceObjectOnlyWrite",
             "SeLe4n.Model.PageTableObject",
@@ -523623,7 +523473,7 @@
           "kind": "theorem",
           "name": "finaliseDestroyedCapabilities_keepsRecords",
           "full_name": "SeLe4n.Kernel.finaliseDestroyedCapabilities_keepsRecords",
-          "line": 559,
+          "line": 547,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -523640,7 +523490,7 @@
           "kind": "theorem",
           "name": "untypedNextPageTable_clear",
           "full_name": "SeLe4n.Kernel.untypedNextPageTable_clear",
-          "line": 569,
+          "line": 557,
           "called": [
             "SeLe4n.Kernel.untypedNextPageTable",
             "SeLe4n.Model.TableEntries.fresh_entryIs",
@@ -523651,7 +523501,7 @@
           "kind": "theorem",
           "name": "CarveRequest.object_pageTable_clear",
           "full_name": "SeLe4n.Kernel.CarveRequest.object_pageTable_clear",
-          "line": 575,
+          "line": 563,
           "called": [
             "SeLe4n.Kernel.CarveRequest",
             "SeLe4n.Kernel.CarveRequest.object",
@@ -567696,14 +567546,12 @@
           "kind": "def",
           "name": "storePageTableWith",
           "full_name": "SeLe4n.Model.SystemState.storePageTableWith",
-          "line": 8579,
+          "line": 8582,
           "called": [
             "SeLe4n.Model.PageTableObject",
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.mapPageTableObject",
             "SeLe4n.Model.SystemState.modifyObject",
-            "SeLe4n.Model.storeLeavesIndexAndTypes",
-            "SeLe4n.Model.storeObject",
             "SeLe4n.ObjId"
           ]
         },
@@ -567711,7 +567559,7 @@
           "kind": "theorem",
           "name": "storeObject_pageTable_eq_storePageTableWith",
           "full_name": "SeLe4n.Model.SystemState.storeObject_pageTable_eq_storePageTableWith",
-          "line": 8590,
+          "line": 8588,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.modify_of_get?",
             "SeLe4n.Model.KernelObject",
@@ -567720,10 +567568,11 @@
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.modifyObject",
             "SeLe4n.Model.SystemState.storePageTableWith",
+            "SeLe4n.Model.storeKeepsKind",
+            "SeLe4n.Model.storeLeavesIndexAndTypes",
             "SeLe4n.Model.storeObject",
             "SeLe4n.Model.storeObjectImpl",
             "SeLe4n.Model.storeObject_eq_impl",
-            "SeLe4n.Model.storeObject_isOk",
             "SeLe4n.ObjId"
           ]
         },
@@ -567731,7 +567580,7 @@
           "kind": "theorem",
           "name": "storePageTableWith_objects",
           "full_name": "SeLe4n.Model.SystemState.storePageTableWith_objects",
-          "line": 8608,
+          "line": 8604,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.insert",
             "SeLe4n.Model.PageTableObject",
@@ -567746,7 +567595,7 @@
           "kind": "def",
           "name": "mapUntypedObject",
           "full_name": "SeLe4n.Model.SystemState.mapUntypedObject",
-          "line": 8617,
+          "line": 8613,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.UntypedObject"
@@ -567756,7 +567605,7 @@
           "kind": "def",
           "name": "storeUntypedWith",
           "full_name": "SeLe4n.Model.SystemState.storeUntypedWith",
-          "line": 8626,
+          "line": 8622,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.mapUntypedObject",
@@ -567771,7 +567620,7 @@
           "kind": "theorem",
           "name": "storeObject_untyped_eq_storeUntypedWith",
           "full_name": "SeLe4n.Model.SystemState.storeObject_untyped_eq_storeUntypedWith",
-          "line": 8637,
+          "line": 8633,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.modify_of_get?",
             "SeLe4n.Model.KernelObject",
@@ -567791,7 +567640,7 @@
           "kind": "def",
           "name": "modifyCdt",
           "full_name": "SeLe4n.Model.SystemState.modifyCdt",
-          "line": 8657,
+          "line": 8653,
           "called": [
             "SeLe4n.Model.CapDerivationTree",
             "SeLe4n.Model.SystemState"
@@ -567801,7 +567650,7 @@
           "kind": "theorem",
           "name": "modifyCdt_eq",
           "full_name": "SeLe4n.Model.SystemState.modifyCdt_eq",
-          "line": 8661,
+          "line": 8657,
           "called": [
             "SeLe4n.Model.CapDerivationTree",
             "SeLe4n.Model.SystemState",
@@ -567812,7 +567661,7 @@
           "kind": "theorem",
           "name": "updateTcb_eq_objects_update",
           "full_name": "SeLe4n.Model.SystemState.updateTcb_eq_objects_update",
-          "line": 8666,
+          "line": 8662,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.updateTcb",
@@ -567824,7 +567673,7 @@
           "kind": "theorem",
           "name": "updateTcb_scheduler",
           "full_name": "SeLe4n.Model.SystemState.updateTcb_scheduler",
-          "line": 8670,
+          "line": 8666,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.updateTcb",
@@ -567836,7 +567685,7 @@
           "kind": "theorem",
           "name": "updateTcb_machine",
           "full_name": "SeLe4n.Model.SystemState.updateTcb_machine",
-          "line": 8674,
+          "line": 8670,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.updateTcb",
@@ -567848,7 +567697,7 @@
           "kind": "theorem",
           "name": "updateTcb_lifecycle",
           "full_name": "SeLe4n.Model.SystemState.updateTcb_lifecycle",
-          "line": 8678,
+          "line": 8674,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.updateTcb",
@@ -567860,7 +567709,7 @@
           "kind": "theorem",
           "name": "updateTcb_objectIndex",
           "full_name": "SeLe4n.Model.SystemState.updateTcb_objectIndex",
-          "line": 8682,
+          "line": 8678,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.objectIndex",
@@ -567873,7 +567722,7 @@
           "kind": "theorem",
           "name": "updateTcb_objectIndexSet",
           "full_name": "SeLe4n.Model.SystemState.updateTcb_objectIndexSet",
-          "line": 8686,
+          "line": 8682,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.objectIndexSet",
@@ -567886,7 +567735,7 @@
           "kind": "theorem",
           "name": "updateTcb_asidPools",
           "full_name": "SeLe4n.Model.SystemState.updateTcb_asidPools",
-          "line": 8690,
+          "line": 8686,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.updateTcb",
@@ -567898,7 +567747,7 @@
           "kind": "theorem",
           "name": "updateTcb_cdt",
           "full_name": "SeLe4n.Model.SystemState.updateTcb_cdt",
-          "line": 8697,
+          "line": 8693,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.updateTcb",
@@ -567910,7 +567759,7 @@
           "kind": "theorem",
           "name": "updateTcb_kindPreservingWrite",
           "full_name": "SeLe4n.Model.SystemState.updateTcb_kindPreservingWrite",
-          "line": 8711,
+          "line": 8707,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.KernelObject.bindingCodes",
@@ -567930,7 +567779,7 @@
           "kind": "theorem",
           "name": "updateTcb_preserves_objects_invExt",
           "full_name": "SeLe4n.Model.SystemState.updateTcb_preserves_objects_invExt",
-          "line": 8733,
+          "line": 8729,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.SystemState",
@@ -567944,7 +567793,7 @@
           "kind": "theorem",
           "name": "updateTcb_getTcb?_self",
           "full_name": "SeLe4n.Model.SystemState.updateTcb_getTcb?_self",
-          "line": 8741,
+          "line": 8737,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -567963,7 +567812,7 @@
           "kind": "theorem",
           "name": "updateTcb_objects_ne",
           "full_name": "SeLe4n.Model.SystemState.updateTcb_objects_ne",
-          "line": 8752,
+          "line": 8748,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.SystemState",
@@ -567979,7 +567828,7 @@
           "kind": "theorem",
           "name": "updateTcb_asidPoolAt?",
           "full_name": "SeLe4n.Model.SystemState.updateTcb_asidPoolAt?",
-          "line": 8761,
+          "line": 8757,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -568002,7 +567851,7 @@
           "kind": "theorem",
           "name": "updateTcb_objects_size",
           "full_name": "SeLe4n.Model.SystemState.updateTcb_objects_size",
-          "line": 8779,
+          "line": 8775,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable",
             "SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq",
@@ -568026,7 +567875,7 @@
           "kind": "theorem",
           "name": "objects_size_insert_of_present",
           "full_name": "SeLe4n.Model.SystemState.objects_size_insert_of_present",
-          "line": 8797,
+          "line": 8793,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable",
             "SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq",
@@ -568044,7 +567893,7 @@
           "kind": "theorem",
           "name": "updateTcb_preserves_objectIndexSetComplete",
           "full_name": "SeLe4n.Model.SystemState.updateTcb_preserves_objectIndexSetComplete",
-          "line": 8810,
+          "line": 8806,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.SystemState",
@@ -568059,7 +567908,7 @@
           "kind": "theorem",
           "name": "updateTcb_preserves_objectIndexLive",
           "full_name": "SeLe4n.Model.SystemState.updateTcb_preserves_objectIndexLive",
-          "line": 8817,
+          "line": 8813,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.SystemState",
@@ -568074,7 +567923,7 @@
           "kind": "theorem",
           "name": "updateTcb_preserves_objectTypeMetadataConsistent",
           "full_name": "SeLe4n.Model.SystemState.updateTcb_preserves_objectTypeMetadataConsistent",
-          "line": 8824,
+          "line": 8820,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.SystemState",
@@ -568089,7 +567938,7 @@
           "kind": "theorem",
           "name": "BookkeepingKept.updateTcb",
           "full_name": "SeLe4n.Model.SystemState.BookkeepingKept.updateTcb",
-          "line": 8833,
+          "line": 8829,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.SystemState",
@@ -568105,7 +567954,7 @@
           "kind": "def",
           "name": "updateSchedContext",
           "full_name": "SeLe4n.Model.SystemState.updateSchedContext",
-          "line": 8841,
+          "line": 8837,
           "called": [
             "SeLe4n.Kernel.SchedContext",
             "SeLe4n.Model.SystemState",
@@ -568120,7 +567969,7 @@
           "kind": "theorem",
           "name": "updateSchedContext_eq_of_some",
           "full_name": "SeLe4n.Model.SystemState.updateSchedContext_eq_of_some",
-          "line": 8848,
+          "line": 8844,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.insert",
             "SeLe4n.Kernel.SchedContext",
@@ -568136,7 +567985,7 @@
           "kind": "theorem",
           "name": "updateSchedContext_eq_self_of_none",
           "full_name": "SeLe4n.Model.SystemState.updateSchedContext_eq_self_of_none",
-          "line": 8857,
+          "line": 8853,
           "called": [
             "SeLe4n.Kernel.SchedContext",
             "SeLe4n.Model.SystemState",
@@ -568150,7 +567999,7 @@
           "kind": "def",
           "name": "mapSchedContextObject",
           "full_name": "SeLe4n.Model.SystemState.mapSchedContextObject",
-          "line": 8866,
+          "line": 8862,
           "called": [
             "SeLe4n.Kernel.SchedContext",
             "SeLe4n.Model.KernelObject"
@@ -568160,7 +568009,7 @@
           "kind": "def",
           "name": "updateSchedContextImpl",
           "full_name": "SeLe4n.Model.SystemState.updateSchedContextImpl",
-          "line": 8873,
+          "line": 8869,
           "called": [
             "SeLe4n.Kernel.SchedContext",
             "SeLe4n.Model.SystemState",
@@ -568175,7 +568024,7 @@
           "kind": "theorem",
           "name": "updateSchedContext_eq_impl",
           "full_name": "SeLe4n.Model.SystemState.updateSchedContext_eq_impl",
-          "line": 8879,
+          "line": 8875,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.modify_of_get?",
             "SeLe4n.Model.SystemState.getSchedContext?_eq_some_iff",
@@ -568190,7 +568039,7 @@
           "kind": "theorem",
           "name": "updateSchedContext_eq_objects_update",
           "full_name": "SeLe4n.Model.SystemState.updateSchedContext_eq_objects_update",
-          "line": 8892,
+          "line": 8888,
           "called": [
             "SeLe4n.Kernel.SchedContext",
             "SeLe4n.Model.SystemState",
@@ -568202,7 +568051,7 @@
           "kind": "theorem",
           "name": "updateSchedContext_scheduler",
           "full_name": "SeLe4n.Model.SystemState.updateSchedContext_scheduler",
-          "line": 8898,
+          "line": 8894,
           "called": [
             "SeLe4n.Kernel.SchedContext",
             "SeLe4n.Model.SystemState",
@@ -568214,7 +568063,7 @@
           "kind": "theorem",
           "name": "updateSchedContext_machine",
           "full_name": "SeLe4n.Model.SystemState.updateSchedContext_machine",
-          "line": 8903,
+          "line": 8899,
           "called": [
             "SeLe4n.Kernel.SchedContext",
             "SeLe4n.Model.SystemState",
@@ -568226,7 +568075,7 @@
           "kind": "theorem",
           "name": "updateSchedContext_lifecycle",
           "full_name": "SeLe4n.Model.SystemState.updateSchedContext_lifecycle",
-          "line": 8908,
+          "line": 8904,
           "called": [
             "SeLe4n.Kernel.SchedContext",
             "SeLe4n.Model.SystemState",
@@ -568238,7 +568087,7 @@
           "kind": "theorem",
           "name": "updateSchedContext_objectIndex",
           "full_name": "SeLe4n.Model.SystemState.updateSchedContext_objectIndex",
-          "line": 8913,
+          "line": 8909,
           "called": [
             "SeLe4n.Kernel.SchedContext",
             "SeLe4n.Model.SystemState",
@@ -568251,7 +568100,7 @@
           "kind": "theorem",
           "name": "updateSchedContext_objectIndexSet",
           "full_name": "SeLe4n.Model.SystemState.updateSchedContext_objectIndexSet",
-          "line": 8918,
+          "line": 8914,
           "called": [
             "SeLe4n.Kernel.SchedContext",
             "SeLe4n.Model.SystemState",
@@ -568264,7 +568113,7 @@
           "kind": "theorem",
           "name": "updateSchedContext_asidPools",
           "full_name": "SeLe4n.Model.SystemState.updateSchedContext_asidPools",
-          "line": 8923,
+          "line": 8919,
           "called": [
             "SeLe4n.Kernel.SchedContext",
             "SeLe4n.Model.SystemState",
@@ -568276,7 +568125,7 @@
           "kind": "theorem",
           "name": "updateSchedContext_poolsKeptFrom",
           "full_name": "SeLe4n.Model.SystemState.updateSchedContext_poolsKeptFrom",
-          "line": 8929,
+          "line": 8925,
           "called": [
             "SeLe4n.Kernel.SchedContext",
             "SeLe4n.Model.SystemState",
@@ -568290,7 +568139,7 @@
           "kind": "theorem",
           "name": "updateSchedContext_preserves_objects_invExt",
           "full_name": "SeLe4n.Model.SystemState.updateSchedContext_preserves_objects_invExt",
-          "line": 8936,
+          "line": 8932,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Kernel.SchedContext",
@@ -568304,7 +568153,7 @@
           "kind": "theorem",
           "name": "updateSchedContext_objects_ne",
           "full_name": "SeLe4n.Model.SystemState.updateSchedContext_objects_ne",
-          "line": 8944,
+          "line": 8940,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Kernel.SchedContext",
@@ -568320,7 +568169,7 @@
           "kind": "theorem",
           "name": "updateSchedContext_preserves_objectIndexSetComplete",
           "full_name": "SeLe4n.Model.SystemState.updateSchedContext_preserves_objectIndexSetComplete",
-          "line": 8952,
+          "line": 8948,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Kernel.SchedContext",
@@ -568335,7 +568184,7 @@
           "kind": "theorem",
           "name": "updateSchedContext_preserves_objectTypeMetadataConsistent",
           "full_name": "SeLe4n.Model.SystemState.updateSchedContext_preserves_objectTypeMetadataConsistent",
-          "line": 8961,
+          "line": 8957,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Kernel.SchedContext",
@@ -568350,7 +568199,7 @@
           "kind": "theorem",
           "name": "BookkeepingKept.updateSchedContext",
           "full_name": "SeLe4n.Model.SystemState.BookkeepingKept.updateSchedContext",
-          "line": 8971,
+          "line": 8967,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Kernel.SchedContext",
@@ -568366,7 +568215,7 @@
           "kind": "def",
           "name": "getEndpointWitnessed?",
           "full_name": "SeLe4n.Model.SystemState.getEndpointWitnessed?",
-          "line": 8988,
+          "line": 8984,
           "called": [
             "SeLe4n.Model.Endpoint",
             "SeLe4n.Model.SystemState",
@@ -568379,7 +568228,7 @@
           "kind": "theorem",
           "name": "getEndpointWitnessed?_eq_some",
           "full_name": "SeLe4n.Model.SystemState.getEndpointWitnessed?_eq_some",
-          "line": 8994,
+          "line": 8990,
           "called": [
             "SeLe4n.Model.Endpoint",
             "SeLe4n.Model.KernelObject",
@@ -568394,7 +568243,7 @@
           "kind": "theorem",
           "name": "getEndpointWitnessed?_eq_none",
           "full_name": "SeLe4n.Model.SystemState.getEndpointWitnessed?_eq_none",
-          "line": 9005,
+          "line": 9001,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getEndpoint?",
@@ -568407,7 +568256,7 @@
           "kind": "def",
           "name": "getNotificationWitnessed?",
           "full_name": "SeLe4n.Model.SystemState.getNotificationWitnessed?",
-          "line": 9014,
+          "line": 9010,
           "called": [
             "SeLe4n.Model.Notification",
             "SeLe4n.Model.SystemState",
@@ -568420,7 +568269,7 @@
           "kind": "theorem",
           "name": "getNotificationWitnessed?_eq_some",
           "full_name": "SeLe4n.Model.SystemState.getNotificationWitnessed?_eq_some",
-          "line": 9020,
+          "line": 9016,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.Notification",
@@ -568435,7 +568284,7 @@
           "kind": "theorem",
           "name": "getNotificationWitnessed?_eq_none",
           "full_name": "SeLe4n.Model.SystemState.getNotificationWitnessed?_eq_none",
-          "line": 9032,
+          "line": 9028,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getNotification?",
@@ -568448,7 +568297,7 @@
           "kind": "theorem",
           "name": "getTcb?_getSchedContext?_keys_distinct",
           "full_name": "SeLe4n.Model.SystemState.getTcb?_getSchedContext?_keys_distinct",
-          "line": 9049,
+          "line": 9045,
           "called": [
             "SeLe4n.Kernel.SchedContext",
             "SeLe4n.Model.KernelObject",
@@ -568466,7 +568315,7 @@
           "kind": "theorem",
           "name": "rewriteObject_schedContext_getTcb?",
           "full_name": "SeLe4n.Model.SystemState.rewriteObject_schedContext_getTcb?",
-          "line": 9062,
+          "line": 9058,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Kernel.SchedContext",
@@ -568487,7 +568336,7 @@
           "kind": "theorem",
           "name": "rewriteObject_tcb_getSchedContext?",
           "full_name": "SeLe4n.Model.SystemState.rewriteObject_tcb_getSchedContext?",
-          "line": 9076,
+          "line": 9072,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.KernelObject",
@@ -568508,7 +568357,7 @@
           "kind": "theorem",
           "name": "rewriteObject_getTcb?_ne",
           "full_name": "SeLe4n.Model.SystemState.rewriteObject_getTcb?_ne",
-          "line": 9090,
+          "line": 9086,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.KernelObject",
@@ -568526,7 +568375,7 @@
           "kind": "theorem",
           "name": "rewriteObject_getSchedContext?_ne",
           "full_name": "SeLe4n.Model.SystemState.rewriteObject_getSchedContext?_ne",
-          "line": 9097,
+          "line": 9093,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.KernelObject",
@@ -568544,7 +568393,7 @@
           "kind": "theorem",
           "name": "rewriteObject_tcb_getTcb?_self",
           "full_name": "SeLe4n.Model.SystemState.rewriteObject_tcb_getTcb?_self",
-          "line": 9105,
+          "line": 9101,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.SystemState",
@@ -568561,7 +568410,7 @@
           "kind": "theorem",
           "name": "rewriteObject_schedContext_getSchedContext?_self",
           "full_name": "SeLe4n.Model.SystemState.rewriteObject_schedContext_getSchedContext?_self",
-          "line": 9111,
+          "line": 9107,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Kernel.SchedContext",
@@ -568578,7 +568427,7 @@
           "kind": "theorem",
           "name": "updateTcb_getSchedContext?",
           "full_name": "SeLe4n.Model.SystemState.updateTcb_getSchedContext?",
-          "line": 9120,
+          "line": 9116,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.SystemState",
@@ -568594,7 +568443,7 @@
           "kind": "theorem",
           "name": "updateTcb_getTcb?_ne",
           "full_name": "SeLe4n.Model.SystemState.updateTcb_getTcb?_ne",
-          "line": 9127,
+          "line": 9123,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.SystemState",
@@ -568610,7 +568459,7 @@
           "kind": "theorem",
           "name": "updateSchedContext_getTcb?",
           "full_name": "SeLe4n.Model.SystemState.updateSchedContext_getTcb?",
-          "line": 9139,
+          "line": 9135,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Kernel.SchedContext",
@@ -568626,7 +568475,7 @@
           "kind": "theorem",
           "name": "updateSchedContext_getSchedContext?_ne",
           "full_name": "SeLe4n.Model.SystemState.updateSchedContext_getSchedContext?_ne",
-          "line": 9147,
+          "line": 9143,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Kernel.SchedContext",
@@ -568642,7 +568491,7 @@
           "kind": "theorem",
           "name": "updateSchedContext_getSchedContext?_self",
           "full_name": "SeLe4n.Model.SystemState.updateSchedContext_getSchedContext?_self",
-          "line": 9158,
+          "line": 9154,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -568661,7 +568510,7 @@
           "kind": "theorem",
           "name": "updateTcb_after_rewriteObject_schedContext",
           "full_name": "SeLe4n.Model.SystemState.updateTcb_after_rewriteObject_schedContext",
-          "line": 9184,
+          "line": 9180,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.insert",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -568683,7 +568532,7 @@
           "kind": "theorem",
           "name": "updateTcb_after_rewriteObject_schedContext_objects",
           "full_name": "SeLe4n.Model.SystemState.updateTcb_after_rewriteObject_schedContext_objects",
-          "line": 9196,
+          "line": 9192,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.insert",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -568704,7 +568553,7 @@
           "kind": "theorem",
           "name": "updateSchedContext_after_rewriteObject_tcb",
           "full_name": "SeLe4n.Model.SystemState.updateSchedContext_after_rewriteObject_tcb",
-          "line": 9207,
+          "line": 9203,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.insert",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -568726,7 +568575,7 @@
           "kind": "theorem",
           "name": "updateSchedContext_after_rewriteObject_tcb_objects",
           "full_name": "SeLe4n.Model.SystemState.updateSchedContext_after_rewriteObject_tcb_objects",
-          "line": 9220,
+          "line": 9216,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.insert",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -568747,7 +568596,7 @@
           "kind": "theorem",
           "name": "updateSchedContext_after_rewriteObject_ne",
           "full_name": "SeLe4n.Model.SystemState.updateSchedContext_after_rewriteObject_ne",
-          "line": 9235,
+          "line": 9231,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.insert",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -568769,7 +568618,7 @@
           "kind": "theorem",
           "name": "updateTcb_after_rewriteObject_ne",
           "full_name": "SeLe4n.Model.SystemState.updateTcb_after_rewriteObject_ne",
-          "line": 9249,
+          "line": 9245,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.insert",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -568791,7 +568640,7 @@
           "kind": "def",
           "name": "withObjectStored",
           "full_name": "SeLe4n.Model.SystemState.withObjectStored",
-          "line": 9273,
+          "line": 9269,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.SystemState",
@@ -568804,7 +568653,7 @@
           "kind": "theorem",
           "name": "storeObject_eq_withObjectStored",
           "full_name": "SeLe4n.Model.SystemState.storeObject_eq_withObjectStored",
-          "line": 9284,
+          "line": 9280,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.SystemState",
@@ -568818,7 +568667,7 @@
           "kind": "theorem",
           "name": "withObjectStored_objects_self",
           "full_name": "SeLe4n.Model.SystemState.withObjectStored_objects_self",
-          "line": 9296,
+          "line": 9292,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.KernelObject",
@@ -568833,7 +568682,7 @@
           "kind": "theorem",
           "name": "withObjectStored_preserves_objects_invExt",
           "full_name": "SeLe4n.Model.SystemState.withObjectStored_preserves_objects_invExt",
-          "line": 9301,
+          "line": 9297,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.KernelObject",
@@ -568848,7 +568697,7 @@
           "kind": "theorem",
           "name": "withObjectStored_objects",
           "full_name": "SeLe4n.Model.SystemState.withObjectStored_objects",
-          "line": 9311,
+          "line": 9307,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.insert",
             "SeLe4n.Model.KernelObject",
@@ -568863,7 +568712,7 @@
           "kind": "theorem",
           "name": "withObjectStored_scheduler",
           "full_name": "SeLe4n.Model.SystemState.withObjectStored_scheduler",
-          "line": 9320,
+          "line": 9316,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.SystemState",
@@ -568877,7 +568726,7 @@
           "kind": "theorem",
           "name": "withObjectStored_preserves_objectIndexSet_invExt",
           "full_name": "SeLe4n.Model.SystemState.withObjectStored_preserves_objectIndexSet_invExt",
-          "line": 9325,
+          "line": 9321,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHSet",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -568894,7 +568743,7 @@
           "kind": "theorem",
           "name": "withObjectStored_preserves_objectIndexSetComplete",
           "full_name": "SeLe4n.Model.SystemState.withObjectStored_preserves_objectIndexSetComplete",
-          "line": 9331,
+          "line": 9327,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHSet",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -568912,7 +568761,7 @@
           "kind": "theorem",
           "name": "withObjectStored_preserves_objectIndexLive",
           "full_name": "SeLe4n.Model.SystemState.withObjectStored_preserves_objectIndexLive",
-          "line": 9338,
+          "line": 9334,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.KernelObject",
@@ -568928,7 +568777,7 @@
           "kind": "theorem",
           "name": "withObjectStored_preserves_objectTypeMetadataConsistent",
           "full_name": "SeLe4n.Model.SystemState.withObjectStored_preserves_objectTypeMetadataConsistent",
-          "line": 9344,
+          "line": 9340,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.KernelObject",
@@ -568945,7 +568794,7 @@
           "kind": "theorem",
           "name": "withObjectStored_preserves_bookkeepingAgreesUnbounded",
           "full_name": "SeLe4n.Model.SystemState.withObjectStored_preserves_bookkeepingAgreesUnbounded",
-          "line": 9352,
+          "line": 9348,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.SystemState",
@@ -568961,7 +568810,7 @@
           "kind": "theorem",
           "name": "withObjectStored_preserves_allTablesInvExtK",
           "full_name": "SeLe4n.Model.SystemState.withObjectStored_preserves_allTablesInvExtK",
-          "line": 9359,
+          "line": 9355,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.SystemState",
@@ -568976,7 +568825,7 @@
           "kind": "theorem",
           "name": "withObjectStored_objectIndex_length_le",
           "full_name": "SeLe4n.Model.SystemState.withObjectStored_objectIndex_length_le",
-          "line": 9364,
+          "line": 9360,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.SystemState",
@@ -568991,7 +568840,7 @@
           "kind": "theorem",
           "name": "le_modifyObject_objects_capacity",
           "full_name": "SeLe4n.Model.SystemState.le_modifyObject_objects_capacity",
-          "line": 9376,
+          "line": 9372,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable",
             "SeLe4n.Kernel.RobinHood.RHTable.le_capacity_modify",
@@ -569005,7 +568854,7 @@
           "kind": "theorem",
           "name": "modifyObject_asidPools",
           "full_name": "SeLe4n.Model.SystemState.modifyObject_asidPools",
-          "line": 9381,
+          "line": 9377,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.SystemState",
@@ -569017,7 +568866,7 @@
           "kind": "theorem",
           "name": "modifyObjectInPlace_objects_capacity",
           "full_name": "SeLe4n.Model.SystemState.modifyObjectInPlace_objects_capacity",
-          "line": 9384,
+          "line": 9380,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable",
             "SeLe4n.Kernel.RobinHood.RHTable.modifyInPlace_capacity",
@@ -569031,7 +568880,7 @@
           "kind": "theorem",
           "name": "modifyObjectInPlace_asidPools",
           "full_name": "SeLe4n.Model.SystemState.modifyObjectInPlace_asidPools",
-          "line": 9389,
+          "line": 9385,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.SystemState",
@@ -569043,7 +568892,7 @@
           "kind": "theorem",
           "name": "le_updateTcb_objects_capacity",
           "full_name": "SeLe4n.Model.SystemState.le_updateTcb_objects_capacity",
-          "line": 9393,
+          "line": 9389,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable",
             "SeLe4n.Kernel.RobinHood.RHTable.le_capacity_insert",
@@ -569057,7 +568906,7 @@
           "kind": "theorem",
           "name": "le_updateSchedContext_objects_capacity",
           "full_name": "SeLe4n.Model.SystemState.le_updateSchedContext_objects_capacity",
-          "line": 9401,
+          "line": 9397,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable",
             "SeLe4n.Kernel.RobinHood.RHTable.le_capacity_insert",
@@ -569071,7 +568920,7 @@
           "kind": "theorem",
           "name": "le_storeCNodeWith_objects_capacity",
           "full_name": "SeLe4n.Model.SystemState.le_storeCNodeWith_objects_capacity",
-          "line": 9410,
+          "line": 9406,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable",
             "SeLe4n.Kernel.RobinHood.RHTable.le_capacity_modify",
@@ -569086,7 +568935,7 @@
           "kind": "theorem",
           "name": "le_storeVSpaceRootWith_objects_capacity",
           "full_name": "SeLe4n.Model.SystemState.le_storeVSpaceRootWith_objects_capacity",
-          "line": 9421,
+          "line": 9417,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable",
             "SeLe4n.Kernel.RobinHood.RHTable.le_capacity_modify",
@@ -569100,7 +568949,7 @@
           "kind": "theorem",
           "name": "storeVSpaceRootWith_asidPools",
           "full_name": "SeLe4n.Model.SystemState.storeVSpaceRootWith_asidPools",
-          "line": 9430,
+          "line": 9426,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.storeVSpaceRootWith",
@@ -569113,7 +568962,7 @@
     {
       "module": "SeLe4n.Model.TableEntries",
       "path": "SeLe4n/Model/TableEntries.lean",
-      "declaration_count": 27,
+      "declaration_count": 26,
       "declarations": [
         {
           "kind": "structure",
@@ -569390,16 +569239,6 @@
             "SeLe4n.Model.TableEntries.entryOffset",
             "SeLe4n.Model.TableEntries.entryOffset_bound",
             "SeLe4n.Model.TableEntries.get!_zeroBelow"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "entryIs_unique",
-          "full_name": "SeLe4n.Model.TableEntries.entryIs_unique",
-          "line": 233,
-          "called": [
-            "SeLe4n.Model.TableEntries",
-            "SeLe4n.Model.TableEntries.entryIs"
           ]
         }
       ]
@@ -609331,7 +609170,7 @@
           "kind": "def",
           "name": "capabilityGuarantees",
           "full_name": "SeLe4n.Testing.KernelGuaranteeCensus.capabilityGuarantees",
-          "line": 2537,
+          "line": 2538,
           "called": [
             "SeLe4n.Kernel.CNode.remove_radixWidth_eq",
             "SeLe4n.Kernel.CNode.remove_slots_sub",
@@ -609474,7 +609313,7 @@
           "kind": "def",
           "name": "lifecycleGuarantees",
           "full_name": "SeLe4n.Testing.KernelGuaranteeCensus.lifecycleGuarantees",
-          "line": 2675,
+          "line": 2676,
           "called": [
             "SeLe4n.Kernel.CarveRequest.heapAdmittedW_words",
             "SeLe4n.Kernel.Lifecycle.Suspend.cancelledCallerDonation?_eq_unguarded_of_linkage",
@@ -609593,7 +609432,7 @@
           "kind": "def",
           "name": "serviceGuarantees",
           "full_name": "SeLe4n.Testing.KernelGuaranteeCensus.serviceGuarantees",
-          "line": 2789,
+          "line": 2790,
           "called": [
             "SeLe4n.Kernel.clearServiceRecord_cases",
             "SeLe4n.Kernel.clearServiceRecord_eq_withObjects",
@@ -609622,7 +609461,7 @@
           "kind": "def",
           "name": "dispatchGuarantees",
           "full_name": "SeLe4n.Testing.KernelGuaranteeCensus.dispatchGuarantees",
-          "line": 2813,
+          "line": 2814,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable_BEq_requires_lawfulBEq_of_value",
             "SeLe4n.Kernel.SecurityDomain.ext",
@@ -609752,7 +609591,7 @@
           "kind": "def",
           "name": "recordsGuarantees",
           "full_name": "SeLe4n.Testing.KernelGuaranteeCensus.recordsGuarantees",
-          "line": 2938,
+          "line": 2939,
           "called": [
             "SeLe4n.Kernel.NoFaultAt.frame",
             "SeLe4n.Kernel.RecordsEndpointFrame.of_frame",
@@ -609801,7 +609640,7 @@
           "kind": "def",
           "name": "platformGuarantees",
           "full_name": "SeLe4n.Testing.KernelGuaranteeCensus.platformGuarantees",
-          "line": 2992,
+          "line": 2993,
           "called": [
             "SeLe4n.Platform.Boot.PlatformConfig.fromDeviceTree_deployment",
             "SeLe4n.Platform.Boot.PlatformConfig.wellFormed_bootInterfacesWellFormed",
@@ -610061,7 +609900,7 @@
           "kind": "def",
           "name": "modelGuarantees",
           "full_name": "SeLe4n.Testing.KernelGuaranteeCensus.modelGuarantees",
-          "line": 3269,
+          "line": 3270,
           "called": [
             "SeLe4n.ASID.ext",
             "SeLe4n.ASID.ofNat_injective",
@@ -610675,7 +610514,7 @@
           "kind": "def",
           "name": "otherGuarantees",
           "full_name": "SeLe4n.Testing.KernelGuaranteeCensus.otherGuarantees",
-          "line": 3878,
+          "line": 3879,
           "called": [
             "SeLe4n.Kernel.footprintCoversWrites_of_table",
             "SeLe4n.Kernel.interruptBracket_run",
@@ -610687,7 +610526,7 @@
           "kind": "def",
           "name": "guaranteeTheorems",
           "full_name": "SeLe4n.Testing.KernelGuaranteeCensus.guaranteeTheorems",
-          "line": 3885,
+          "line": 3886,
           "called": [
             "SeLe4n.Testing.KernelGuaranteeCensus.architectureGuarantees",
             "SeLe4n.Testing.KernelGuaranteeCensus.capabilityGuarantees",
@@ -610707,7 +610546,7 @@
           "kind": "def",
           "name": "permittedAxioms",
           "full_name": "SeLe4n.Testing.KernelGuaranteeCensus.permittedAxioms",
-          "line": 3900,
+          "line": 3901,
           "called": [
             "SeLe4n.Testing.KernelGuaranteeCensus.guaranteeTheorems",
             "SeLe4n.Testing.TheoremLiveness.isTheoremInfo"

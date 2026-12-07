@@ -41,6 +41,20 @@
   (`pageTableMap_preserves_tableLabelsFollowRoots`). The projection theorems of
   the table install, the table unmap and the finalising delete take it as a
   premise, since the detach now writes a table the root holds.
+- **A page table's entry write runs in place.** `storePageTableWith` drops
+  its store fallback. A key that holds a page table always passes the store
+  check, and the fallback kept the table alive while `withEntry` wrote the
+  entry array, so that write would have copied it. The state-hold gate found
+  the hold in `pageTableMap` and `pageTableUnmap`. The slot is now rewritten
+  in place (`storeObject_pageTable_eq_storePageTableWith`, statement
+  unchanged).
+- **Retired lemmas.** Two duplicates are folded into one copy each:
+  `Architecture.tables_withTopEntry`, now in `PageTableInstall.lean`, and
+  `Architecture.writeSlotEntry_eq_state`. The following had no consumer and
+  are deleted:
+  - `vspaceRootOnlyWrite.asidPoolAt?` and `.asidPoolView`;
+  - `writeSlotEntry_objects_ne` and `writeSlotEntry_table_back`;
+  - `TableEntries.entryIs_unique` and `Architecture.mul_add_mod512`.
 - The plan's SX53.3 row is renumbered:
   - 3.3: table links agree, in two PRs (boot moved to the second).
   - 3.4: leaf entries.
