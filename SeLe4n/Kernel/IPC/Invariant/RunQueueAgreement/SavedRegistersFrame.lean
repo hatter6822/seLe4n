@@ -18,7 +18,7 @@ slot) but no write to an existing one's registers.  It composes
 (`savedRegsKept.trans`) and is built per write: a store over a slot that held no
 TCB (`savedRegsKept.storeObject`), a slot-link write, which rewrites a thread's
 space-slot links alone (`savedRegsKept.of_linkReach`), and the frames the arms
-already state (`vspaceRootOnlyWrite`, `ServiceRecordRewrite`).  Under the
+already state (`vspaceObjectOnlyWrite`, `ServiceRecordRewrite`).  Under the
 syscall's premises every thread another core holds has a TCB (a current thread
 is active, `currentDequeuedUnique.currentActive`; a resident has one,
 `residentsHaveTcbs`), so the frame gives the census
@@ -119,12 +119,13 @@ theorem cdtAddChild (st : SystemState) (src dst : CSpaceAddr) (kind : Derivation
     (hInv : st.objects.invExt) : savedRegsKept st (st.cdtAddChild src dst kind) :=
   of_withCdt_linkReach (SystemState.cdtAddChild_reach st src dst kind) hInv
 
-/-- A write of VSpace roots alone. -/
-theorem of_vspaceRootOnlyWrite {st st' : SystemState} (h : vspaceRootOnlyWrite st st') :
+/-- A write of VSpace roots and page-table entries alone. -/
+theorem of_vspaceObjectOnlyWrite {st st' : SystemState} (h : vspaceObjectOnlyWrite st st') :
     savedRegsKept st st' :=
   of_unchangedOrNoTcb fun oid => by
-    rcases h oid with e | ⟨⟨r, hr⟩, -⟩
+    rcases h oid with e | ⟨⟨r, hr⟩, -⟩ | ⟨_, _, hr, -, -⟩
     · exact .inl e
+    · exact .inr fun x hx => by rw [hr] at hx; cases hx
     · exact .inr fun x hx => by rw [hr] at hx; cases hx
 
 /-- WS-SX SX53.2 part 8: a write of VSpace roots and ASID pools alone. -/
@@ -311,7 +312,7 @@ theorem vspaceMapFromFrameCap_savedRegsKept {tid : SeLe4n.ThreadId} {ec : CoreId
     vspaceMapFromFrameCap_ok tid ec args st st' hStep
   have k1 := vspaceMapPageCheckedWithShootdownFromStatePerCore_ok_frame _ _ _ _ _ st st1 hInv hMap
   have hInv2 := (tagFrameMapping_keyFrame _ _ _ st1 st2 epoch k1.1 hT).2.2
-  exact ((savedRegsKept.of_vspaceRootOnlyWrite k1.2.1).trans
+  exact ((savedRegsKept.of_vspaceObjectOnlyWrite (.of_vspaceRootOnlyWrite k1.2.1)).trans
     (tagFrameMapping_savedRegsKept k1.1 hT)).trans (cspaceRecordFrameMapping_savedRegsKept hInv2 hRec)
 
 /-- **The VSpace unmap** writes VSpace roots alone. -/
@@ -319,8 +320,8 @@ theorem vspaceUnmapPageWithShootdownAndIcacheBroadcast_savedRegsKept {ec : CoreI
     {asid : SeLe4n.ASID} {vaddr : SeLe4n.VAddr} {st st' : SystemState} (hInv : st.objects.invExt)
     (hStep : Architecture.vspaceUnmapPageWithShootdownAndIcacheBroadcast ec asid vaddr st
       = .ok ((), st')) : savedRegsKept st st' :=
-  savedRegsKept.of_vspaceRootOnlyWrite
-    (vspaceUnmapPageWithShootdownAndIcacheBroadcast_ok_frame _ _ _ _ _ hInv hStep).2.1
+  savedRegsKept.of_vspaceObjectOnlyWrite (.of_vspaceRootOnlyWrite
+    (vspaceUnmapPageWithShootdownAndIcacheBroadcast_ok_frame _ _ _ _ _ hInv hStep).2.1)
 
 /-- **`Page_Unmap`**: the teardown writes VSpace roots alone, then the record
 clear stores a CNode over its CNode. -/
@@ -332,7 +333,7 @@ theorem vspaceUnmapFrameCap_savedRegsKept {ec : CoreId} {addr : CSpaceAddr}
   obtain ⟨cn, _, hCn, -, hStore⟩ := cspaceClearFrameMapping_ok_decompose addr st1 st' hC
   have hPre : st1.objects[addr.cnode]? = some (.cnode cn) :=
     (SystemState.getCNode?_eq_some_iff st1 addr.cnode cn).mp hCn
-  exact (savedRegsKept.of_vspaceRootOnlyWrite hV).trans
+  exact (savedRegsKept.of_vspaceObjectOnlyWrite (.of_vspaceRootOnlyWrite hV)).trans
     (savedRegsKept.storeObject hInv1 hStore fun x hx => by rw [hPre] at hx; cases hx)
 
 /-- **The VSpace map or seL4's remap**: the unmap and the fresh map, each

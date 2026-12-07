@@ -415,24 +415,27 @@ theorem cspaceRecordFrameMapping_preserves_projection {addr : CSpaceAddr} {m : F
       rw [hL] at h
       exact storeObject_preserves_projection ctx observer st st' addr.cnode _ hCNodeHigh hObjInv h
 
-/-- **A root-only write keeps every thread, CNode and frame**, so a frame
-capability resolves after it as before. -/
-theorem vspaceRootOnlyWrite_keepsSlotsAndFrames {st st' : SystemState}
-    (hW : vspaceRootOnlyWrite st st') :
+/-- **An address-translation-only write keeps every thread, CNode and frame**,
+so a frame capability resolves after it as before. -/
+theorem vspaceObjectOnlyWrite_keepsSlotsAndFrames {st st' : SystemState}
+    (hW : vspaceObjectOnlyWrite st st') :
     (∀ id, st'.getTcb? id = st.getTcb? id) ∧ (∀ id, st'.getCNode? id = st.getCNode? id) ∧
       (∀ id, st'.getFrame? id = st.getFrame? id) := by
   refine ⟨fun id => ?_, fun id => ?_, fun id => ?_⟩
   · unfold SystemState.getTcb?
-    rcases hW id.toObjId with e | ⟨⟨r, p⟩, ⟨r', q⟩⟩
+    rcases hW id.toObjId with e | ⟨⟨r, p⟩, ⟨r', q⟩⟩ | ⟨_, _, p, q, -⟩
     · rw [e]
+    · rw [p, q]
     · rw [p, q]
   · unfold SystemState.getCNode?
-    rcases hW id with e | ⟨⟨r, p⟩, ⟨r', q⟩⟩
+    rcases hW id with e | ⟨⟨r, p⟩, ⟨r', q⟩⟩ | ⟨_, _, p, q, -⟩
     · rw [e]
     · rw [p, q]
+    · rw [p, q]
   · unfold SystemState.getFrame?
-    rcases hW id with e | ⟨⟨r, p⟩, ⟨r', q⟩⟩
+    rcases hW id with e | ⟨⟨r, p⟩, ⟨r', q⟩⟩ | ⟨_, _, p, q, -⟩
     · rw [e]
+    · rw [p, q]
     · rw [p, q]
 
 /-- **A fresh frame mapping (`vspaceMapFromFrameCap`) is invisible** when every
@@ -525,7 +528,7 @@ theorem vspaceMapOrRemapFromFrameCap_preserves_projection {tid : SeLe4n.ThreadId
       (resolveAsidRoot_hidden_of_rootsHidden hRoots) hObjInv hU
     have hRoots0 :=
       vspaceUnmapPageWithShootdownAndIcacheBroadcast_keepsRootsHidden hRoots hObjInv hU
-    obtain ⟨hT, hC, hF⟩ := vspaceRootOnlyWrite_keepsSlotsAndFrames hW0
+    obtain ⟨hT, hC, hF⟩ := vspaceObjectOnlyWrite_keepsSlotsAndFrames (.of_vspaceRootOnlyWrite hW0)
     have hRes : resolveVSpaceMapFrame tid args st0 = resolveVSpaceMapFrame tid args st :=
       resolveVSpaceMapFrame_congr tid args hT hC hF
     exact (vspaceMapFromFrameCap_preserves_projection hRoots0

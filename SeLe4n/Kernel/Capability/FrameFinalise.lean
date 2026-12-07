@@ -545,6 +545,17 @@ theorem pageTable_back {st st' : SystemState} (h : vspaceObjectOnlyWrite st st')
   · rw [ht] at hr; cases hr
   · rw [ht] at h2; cases h2; exact ⟨t, h1, hq⟩
 
+/-- A key holding neither a VSpace root nor a page table after an
+address-translation-only write is unchanged. -/
+theorem eq_of_not_translation' {st st' : SystemState} (h : vspaceObjectOnlyWrite st st')
+    {oid : SeLe4n.ObjId} (hNotRoot : ∀ r, st'.objects[oid]? ≠ some (.vspaceRoot r))
+    (hNotTable : ∀ t, st'.objects[oid]? ≠ some (.pageTable t)) :
+    st'.objects[oid]? = st.objects[oid]? := by
+  rcases h oid with e | ⟨-, ⟨r, hr⟩⟩ | ⟨_, t', -, ht', -⟩
+  · exact e
+  · exact absurd hr (hNotRoot r)
+  · exact absurd ht' (hNotTable t')
+
 /-- An address-translation-only write keeps every pool object. -/
 theorem asidPoolAt? {st st' : SystemState} (h : vspaceObjectOnlyWrite st st')
     (oid : SeLe4n.ObjId) : st'.asidPoolAt? oid = st.asidPoolAt? oid := by

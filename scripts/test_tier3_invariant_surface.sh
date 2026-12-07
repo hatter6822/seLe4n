@@ -9962,7 +9962,7 @@ run_prose_check "INVARIANT" rg -n 'RETIRED: without the deferral core 1 resumes 
 # frame is written by the map, so it is a write member of the footprint.
 run_check "INVARIANT" rg -n -U '^      match p\.epoch with\n      \| none => true\n      \| some e => root\.mappingEpochs\[p\.vaddr\]\? == some e$' SeLe4n/Kernel/Architecture/PageTeardown.lean
 run_check "INVARIANT" rg -n '^            match tagFrameMapping args\.asid args\.vaddr \(frameCapObjId frameCap\) args\.perms st1 with$' SeLe4n/Kernel/API.lean
-run_check "INVARIANT" rg -n -U '^     \(pageLock frameObjId, \.write\),\n     \(stateLevelLock, \.read\)\]$' SeLe4n/Kernel/Concurrency/Locks/LockSetTransitions.lean
+run_check "INVARIANT" rg -n -U '^     \(pageLock frameObjId, \.write\),\n     \(stateLevelLock, \.read\),\n     \(pageLock leafTableObjId, \.write\)\]$' SeLe4n/Kernel/Concurrency/Locks/LockSetTransitions.lean
 run_negative_check "INVARIANT" rg -n -U 'def lockSet_vspaceMap[^\n]*(\n([ \t][^\n]*)?)*\(pageLock frameObjId, \.read\)' SeLe4n/Kernel/Concurrency/Locks/LockSetTransitions.lean
 # PR #904 (v0.36.41): the HAL validates what a descriptor says; a table store is
 # its own tag, because the walker reads 0b11 by level.
@@ -21372,4 +21372,15 @@ run_check "INVARIANT" rg -n '^theorem tagFrameMapping_epoch_lt($|[ ({:\[\]])' Se
 run_check "INVARIANT" rg -n '^theorem tagFrameMapping_word_fresh($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/PageTeardown.lean
 run_check "INVARIANT" rg -n -U '^  st\.objects\.findsInPlace \(frameCapObjId frameCap\) &&\n  mapEpochRoomFor frame\.mapEpoch\n\n' SeLe4n/Kernel/VSpacePerform.lean
 run_check "INVARIANT" rg -n -U '^            else if !args\.perms\.wxCompliant then \.error \.policyDenied\n( *\n)*            else if !mapEpochRoomFor frame\.mapEpoch then \.error \.resourceExhausted\n            else \.ok \(\)$' SeLe4n/Kernel/API.lean
+# WS-SX SX53.3 part 3.5.1 (D101): the leaf table a frame map or unmap writes is
+# the one the root's level-3 slot names for the address, and both footprints
+# declare it for write -- the map always, the unmap when one resolves.
+run_check "INVARIANT" rg -n -U '^def leafTableAt\? \(st : SystemState\) \(asid : SeLe4n\.ASID\) \(vaddr : SeLe4n\.VAddr\) :\n    Option SeLe4n\.ObjId :=\n  match resolveAsidRoot st asid with\n  \| some \(_, root\) => \(root\.slotAt\? 3 \(PageTableSlot\.indexOf 3 vaddr\)\)\.map \(·\.table\)\n  \| none => none$' SeLe4n/Kernel/Architecture/VSpace.lean
+run_check "INVARIANT" rg -n -U '^    \(leafTableObjId\.map fun l => \(pageLock l, \.write\)\)$' SeLe4n/Kernel/Concurrency/Locks/LockSetTransitions.lean
+run_check "INVARIANT" rg -n '^theorem lockSet_vspaceMap_leafTable_write_mem($|[ ({:\[\]])' SeLe4n/Kernel/Concurrency/Locks/LockSetTransitions.lean
+run_check "INVARIANT" rg -n '^theorem lockSet_vspaceUnmap_leafTable_write_mem($|[ ({:\[\]])' SeLe4n/Kernel/Concurrency/Locks/LockSetTransitions.lean
+run_check "INVARIANT" rg -n '^theorem vspaceMapFromFrameCap_footprint_covers($|[ ({:\[\]])' SeLe4n/Kernel/LeafTableFootprint.lean
+run_check "INVARIANT" rg -n '^theorem vspaceMapOrRemapFromFrameCap_footprint_covers($|[ ({:\[\]])' SeLe4n/Kernel/LeafTableFootprint.lean
+run_check "INVARIANT" rg -n '^theorem vspaceUnmapPage_footprint_covers($|[ ({:\[\]])' SeLe4n/Kernel/LeafTableFootprint.lean
+run_check "INVARIANT" rg -n '^theorem vspaceMapFromFrameCap_refuses_without_leafTable($|[ ({:\[\]])' SeLe4n/Kernel/LeafTableFootprint.lean
 finalize_report
