@@ -2383,16 +2383,10 @@ theorem deleteWorkUnitLimit_eq : deleteWorkUnitLimit = 100 := rfl
 
 /-- WS-SX SX53.3 part 2: **the ledger entries the delete loop keeps free for
 its next unit**: a call stops before a unit when fewer remain below
-`deleteLedgerCapacity`. -/
+`Architecture.ledgerCapacity`. -/
 noncomputable def deleteUnitLedgerMargin : Nat := 512
 
 theorem deleteUnitLedgerMargin_eq : deleteUnitLedgerMargin = 512 := rfl
-
-/-- WS-SX SX53.3 part 2: **the per-call ledger's capacity** the delete loop
-plans against (SX53.3 part 3.7 provisions it at boot). -/
-noncomputable def deleteLedgerCapacity : Nat := 1024
-
-theorem deleteLedgerCapacity_eq : deleteLedgerCapacity = 1024 := rfl
 
 /-- WS-SX SX53.3 part 2: **the compiled decision of `deleteWorkUnitLimit ≤
 units`**: against the literal (`deleteWorkUnitLimit_eq`), so compiled code holds
@@ -2403,21 +2397,34 @@ Its priority puts it ahead of `Nat.decLe` wherever the limit is compared. -/
   decidable_of_iff (100 ≤ units) (by rw [deleteWorkUnitLimit_eq])
 
 /-- WS-SX SX53.3 part 2: **the compiled decision of the ledger check**
-`deleteLedgerCapacity < n + deleteUnitLedgerMargin`, against the literals
-(`deleteLedgerCapacity_eq`, `deleteUnitLedgerMargin_eq`), as
-`decLeDeleteWorkUnitLimit`. -/
-@[inline] instance (priority := high) decLtDeleteLedgerCapacity (n : Nat) :
-    Decidable (deleteLedgerCapacity < n + deleteUnitLedgerMargin) :=
+`ledgerCapacity < n + deleteUnitLedgerMargin`, against the literals
+(`ledgerCapacity_eq`, `deleteUnitLedgerMargin_eq`), as
+`decLeDeleteWorkUnitLimit`; part 3.7.1: the capacity is the one the ledger is
+provisioned with at boot (`Architecture.ledgerCapacity`). -/
+@[inline] instance (priority := high) decLtLedgerCapacity (n : Nat) :
+    Decidable (Architecture.ledgerCapacity < n + deleteUnitLedgerMargin) :=
   decidable_of_iff (1024 < n + 512)
-    (by rw [deleteLedgerCapacity_eq, deleteUnitLedgerMargin_eq])
+    (by rw [Architecture.ledgerCapacity_eq, deleteUnitLedgerMargin_eq])
 
 /-- WS-SX SX53.3 part 2: **whether the delete loop stops after a unit**: the
 call has run `deleteWorkUnitLimit` units, or the next could overrun the
-per-call ledger (D91: no interrupt is read). -/
+per-call ledger, the buffer provisioned at boot (D91: no interrupt is read). -/
 @[inline] def deletePreemptAfter (units : Nat) (st : SystemState) : Bool :=
   deleteWorkUnitLimit ≤ units ||
-    deleteLedgerCapacity < st.physicalWrites.baseCount st.physicalWritesDrained +
+    Architecture.ledgerCapacity < st.physicalWrites.baseCount st.physicalWritesDrained +
       deleteUnitLedgerMargin
+
+/-- WS-SX SX53.3 part 3.7.1: **a unit the delete loop goes on to has the
+margin's room in the provisioned ledger**: when the loop does not stop after a
+unit, the entries owed plus `deleteUnitLedgerMargin` fit in
+`ledgerCapacity`. -/
+theorem deletePreemptAfter_false_room {units : Nat} {st : SystemState}
+    (h : deletePreemptAfter units st = false) :
+    st.physicalWrites.baseCount st.physicalWritesDrained + deleteUnitLedgerMargin ≤
+      Architecture.ledgerCapacity := by
+  unfold deletePreemptAfter at h
+  simp only [Bool.or_eq_false_iff, decide_eq_false_iff_not] at h
+  exact Nat.le_of_not_lt h.2
 
 /-- WS-SX SX53.3 part 2: **the rank of a phase of the delete loop**: each move
 between phases that runs no unit goes to a lower rank. -/

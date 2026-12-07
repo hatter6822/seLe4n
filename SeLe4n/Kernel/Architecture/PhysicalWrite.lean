@@ -189,9 +189,22 @@ end PhysicalWrite
 /-- The bytes one ledger entry takes: its tag, address and value words. -/
 def ledgerEntryBytes : Nat := 24
 
-/-- The entries a ledger is made with room for; a transition that owes more
-grows the buffer (a scrub of a large region). -/
-def ledgerInitialEntries : Nat := 128
+/-- WS-SX SX53.3 part 3.7.1: **the entries the per-syscall ledger is
+provisioned with at boot** — its one allocation (`PhysicalWriteLedger.empty`,
+copied once into the installed state by `PhysicalWriteLedger.fresh`).  The
+delete loop plans against it (`deletePreemptAfter`): it stops before a unit
+when fewer than `deleteUnitLedgerMargin` entries remain.  A write recorded
+below it is stored where the buffer lies (`size_pushWords_of_room`).
+Noncomputable, so compiled code holds no constant for it: the buffer's size is
+the literal (`ledgerCapacity_eq`). -/
+noncomputable def ledgerCapacity : Nat := 1024
+
+theorem ledgerCapacity_eq : ledgerCapacity = 1024 := rfl
+
+/-- The bytes the provisioned buffer takes: `ledgerCapacity` entries. -/
+noncomputable def ledgerCapacityBytes : Nat := ledgerEntryBytes * ledgerCapacity
+
+theorem ledgerCapacityBytes_eq : ledgerCapacityBytes = 24576 := rfl
 
 /-- The first `n` entries of a ledger buffer, as the HAL reads them. -/
 def decodeLedger (b : ByteArray) : Nat → List (UInt64 × UInt64 × UInt64)
@@ -291,10 +304,11 @@ namespace PhysicalWriteLedger
 /-- The writes the ledger holds, in record order. -/
 noncomputable def toList (l : PhysicalWriteLedger) : List PhysicalWrite := l.ghost.out
 
-/-- An empty ledger with room for `ledgerInitialEntries` writes. -/
+/-- An empty ledger provisioned with `ledgerCapacity` entries
+(`size_empty`). -/
 def empty : PhysicalWriteLedger where
   ghost := SeLe4n.Erased.mk []
-  bytes := growZeros ByteArray.empty (ledgerEntryBytes * ledgerInitialEntries)
+  bytes := growZeros ByteArray.empty 24576
   count := 0
   encodes := by simp [decodeLedger]
   room := Nat.zero_le _
@@ -302,6 +316,13 @@ def empty : PhysicalWriteLedger where
 instance : Inhabited PhysicalWriteLedger := ⟨empty⟩
 
 @[simp] theorem toList_empty : empty.toList = [] := by simp [toList, empty]
+
+/-- WS-SX SX53.3 part 3.7.1: **the empty ledger is provisioned with
+`ledgerCapacity` entries.** -/
+theorem size_empty : empty.bytes.size = ledgerCapacityBytes := by
+  rw [ledgerCapacityBytes_eq]
+  simp only [empty, size_growZeros]
+  rfl
 
 /-- The buffer with room for one more entry. -/
 @[inline] def roomFor (b : ByteArray) (n : Nat) : ByteArray :=
@@ -396,6 +417,20 @@ ledger over and the state is written in its cell rather than copied. -/
     have := size_roomFor l.bytes (l.baseCount drained)
     simp only [ledgerEntryBytes] at this ⊢
     omega
+
+/-- WS-SX SX53.3 part 3.7.1: **a write recorded below the capacity is stored
+where the buffer lies**: on a provisioned buffer, with fewer than
+`ledgerCapacity` entries before it, `pushWords` neither grows nor reallocates
+the buffer — its size is the provisioned size after the write. -/
+theorem size_pushWords_of_room (l : PhysicalWriteLedger) (drained : Bool)
+    (w : SeLe4n.Erased PhysicalWrite) (t a v : UInt64) (h : w.out.words = (t, a, v))
+    (hSize : l.bytes.size = ledgerCapacityBytes) (hRoom : l.baseCount drained < ledgerCapacity) :
+    (l.pushWords drained w t a v h).bytes.size = ledgerCapacityBytes := by
+  have hFits : ledgerEntryBytes * l.baseCount drained + ledgerEntryBytes ≤ l.bytes.size := by
+    rw [hSize]; unfold ledgerCapacityBytes ledgerEntryBytes
+    rw [ledgerCapacity_eq] at hRoom ⊢; omega
+  simp only [pushWords, writeEntry, size_setLe64, roomFor]
+  rw [if_pos hFits, hSize]
 
 /-- **Record one write after `baseCount`'s entries**: its three words, through
 `pushWords`, so the write is never built. -/

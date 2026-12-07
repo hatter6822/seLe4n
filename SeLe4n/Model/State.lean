@@ -1970,6 +1970,12 @@ theorem _root_.SeLe4n.Kernel.Architecture.PhysicalWriteLedger.fresh_eq
   cases l
   simp only [SeLe4n.Kernel.Architecture.PhysicalWriteLedger.fresh, ByteArray.empty_append]
 
+/-- WS-SX SX53.3 part 3.7.1: **the boot's copy keeps the provisioned size**:
+the installed state's buffer is `ledgerCapacity` entries, allocated here once. -/
+theorem _root_.SeLe4n.Kernel.Architecture.PhysicalWriteLedger.size_fresh
+    (l : SeLe4n.Kernel.Architecture.PhysicalWriteLedger) : l.fresh.bytes.size = l.bytes.size := by
+  rw [SeLe4n.Kernel.Architecture.PhysicalWriteLedger.fresh_eq]
+
 /-- WS-ZA ZA6.32: **the physical-write ledger prepared at boot** — the installed
 state's ledger gets its own record and buffer
 (`PhysicalWriteLedger.fresh`), so the first write recorded after boot is stored
