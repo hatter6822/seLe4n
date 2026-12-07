@@ -108,8 +108,9 @@ theorem simBootVSpaceRoot_bootSafe :
     SeLe4n.Platform.RPi5.VSpaceBoot.VSpaceRootVaddrCanonical
     SeLe4n.Platform.RPi5.VSpaceBoot.VSpaceRootTableRoom
     SeLe4n.Platform.RPi5.VSpaceBoot.VSpaceRootNoTables
+    SeLe4n.Platform.RPi5.VSpaceBoot.VSpaceRootNoTablePage
     simBootVSpaceRoot simBootPerms
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · -- asid = 0 ≤ asidPoolCount * asidPoolSize
     exact Nat.zero_le _
   · -- W^X compliance over the single mapping
@@ -123,6 +124,8 @@ theorem simBootVSpaceRoot_bootSafe :
   · -- one entry in sixteen slots
     decide
   · -- no intermediate table
+    rfl
+  · -- no table page
     rfl
 
 /-- **WS-RC R3**: The simulation boot root passes the runtime-decidable

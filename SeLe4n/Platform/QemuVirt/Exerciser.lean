@@ -178,6 +178,10 @@ theorem qemuVirtExerciserBoundPlatformConfig_wellFormed :
   unfold PlatformConfig.wellFormed bootAsidsPooled
   rw [objectIdsUnique_eq_transparent, hB,
     idleSlotsReserved_withBootAsidPools (config := qemuVirtExerciserBoundPlatformConfig) rfl]
+  -- WS-SX SX53.3 part 3.4: each configured root's fresh top entries are read
+  -- through their lemma, not evaluated.
+  simp only [Exerciser.configuredObjects, List.cons_append, List.all_cons,
+    Exerciser.bootObjectReferencesReservedIdleSlot_vspaceEntry]
   decide
 
 -- WS-ZA ZA6.4: the root CNode's cells, in a 64-slot geometry.
@@ -185,6 +189,11 @@ set_option maxRecDepth 8192 in
 theorem qemuVirtExerciserBoundPlatformConfig_bootSafe :
     qemuVirtExerciserBoundPlatformConfig.initialObjects.all
       (fun entry => bootSafeObjectCheck entry.obj) = true := by
+  -- WS-SX SX53.3 part 3.4: each configured root's fresh top entries are read
+  -- through `bootSafeObjectCheck_vspaceRoot_of_freshTop`, not evaluated.
+  simp only [qemuVirtExerciserBoundPlatformConfig, qemuVirtExerciserInitialObjects, Exerciser.initialObjects, withBootAsidPools,
+    Exerciser.configuredObjects, List.cons_append, List.all_cons,
+    Exerciser.bootSafeObjectCheck_vspaceEntry]
   decide
 
 theorem qemuVirtExerciserBoundPlatformConfig_asidsDistinct :

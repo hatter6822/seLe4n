@@ -1,3 +1,50 @@
+## v0.37.121 — seL4's bounded delete, part 3.4: the checked boot establishes table coverage and agreement (WS-SX SX53.3)
+
+- **Two boot refusals.** A configured address space's top-level entries must
+  all be invalid (`bootSafeUserVSpaceRootCheck`, read in place, one entry a
+  turn, by `TableEntries.allInvalid`, `TableEntriesRead.lean`), as seL4 zeroes
+  a new address space's page; and the kernel's boot root must carry no table
+  page (`bootSafeVSpaceRootCheck`'s eighth conjunct, `VSpaceRootNoTablePage`).
+  Each refuses trusted platform configuration, of the same kind as the checks
+  beside it; neither is an ABI change.
+- **The idle-slot check reads a root's slots and entries.**
+  `vspaceRootReferencesReservedIdleSlot` reads each table slot's table and each
+  top-level entry's object word (`topEntriesNameIdleSlotBelow`).
+- **The deployment proofs never evaluate an entry array.** The QEMU and RPi5
+  deployments, both exercisers and the simulation contract rewrite each
+  configured root through `bootSafeObjectCheck_vspaceRoot_of_freshTop` and
+  `bootObjectReferencesReservedIdleSlot_vspaceRoot_of_freshTop` (fresh entries
+  read through `TableEntries.fresh_allInvalid`) before `decide`; `native_decide`
+  is not used.
+- **The checked boot establishes the three table facts.** Up to the
+  root-server stage no page table exists and every address space holds no
+  table (`tablesAbsent`, `bootFromPlatformChecked_tablesAbsent`); the idle
+  threads, the starts and the interrupt nodes keep that; the root-server stage
+  keeps the facts and the linking writes derivation links alone. So the
+  started stage, `bootFromPlatform` through `linkBootCapabilities`, meets
+  `mappingsCovered`, `tableRefsRecorded` and `tableEntriesAgree`
+  (`bootFromPlatformCheckedStartedFor_mappingsCovered`,
+  `bootFromPlatformCheckedStartedFor_tableRefsRecorded`,
+  `bootFromPlatformCheckedStartedFor_tableEntriesAgree`,
+  `BootPipelineTables.lean`), rooted in `KernelGuaranteeCensus`.
+- **Still not a whole-kernel invariant.** These are facts of the boot's result,
+  the base case of the per-transition theorems; the transitions covered are
+  those listed at v0.37.118–v0.37.120 and no others.
+- **Tests.** `smp_idle_suite` checks the idle-slot reader on a root's slot and
+  entry, and both refusals.
+
+**D76: definitions restated by this part, and the theorems whose statements
+read them.** For every row, seL4's reason is the same: a new address space's
+page is zeroed (`createNewObjects` clears the memory of a `PageDirectory`), and
+the kernel's global address space is no thread's and has no ASID.
+
+| Theorem or definition | Old statement | New statement |
+|---|---|---|
+| `VSpaceRootWellFormed`, `bootSafeVSpaceRootCheck` | Seven conjuncts | An eighth: no table page (`VSpaceRootNoTablePage`) |
+| `bootSafeUserVSpaceRoot`, `bootSafeUserVSpaceRootCheck` | A user ASID, no mapping, no slot, room, vacant epochs | And every top-level entry invalid |
+| `bootSafeVSpaceRootCheck_iff`, `bootSafeUserVSpaceRootCheck_iff`, `rpi5BootVSpaceRoot_wellFormed`, `simBootVSpaceRoot_bootSafe` | Over the old predicates | Text unchanged, over the strengthened predicates |
+| `vspaceRootReferencesReservedIdleSlot` | `false` by inspection | Reads the table slots and every top-level entry's object word |
+
 ## v0.37.120 — seL4's bounded delete, part 3.3 second half: table entries agree across every writer and the root-server stage (WS-SX SX53.3)
 
 - **The frame steps keep every table link.** The frame map, the unmap, the

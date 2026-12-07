@@ -370,6 +370,10 @@ theorem qemuVirtBoundPlatformConfig_wellFormed :
   unfold PlatformConfig.wellFormed bootAsidsPooled
   rw [objectIdsUnique_eq_transparent, hB,
     idleSlotsReserved_withBootAsidPools (config := qemuVirtBoundPlatformConfig) rfl]
+  -- WS-SX SX53.3 part 3.4: each configured root's fresh top entries are read
+  -- through their lemma, not evaluated.
+  simp only [qemuVirtConfiguredObjects, List.all_cons, vspaceEntry, qemuVirtInitialVSpace,
+    bootObjectReferencesReservedIdleSlot_vspaceRoot_of_freshTop]
   decide
 
 -- WS-ZA ZA6.4: the root CNode's 32 cells (each core's scheduling control above
@@ -378,6 +382,11 @@ set_option maxRecDepth 8192 in
 theorem qemuVirtBoundPlatformConfig_bootSafe :
     qemuVirtBoundPlatformConfig.initialObjects.all
       (fun entry => bootSafeObjectCheck entry.obj) = true := by
+  -- WS-SX SX53.3 part 3.4: each configured root's fresh top entries are read
+  -- through `bootSafeObjectCheck_vspaceRoot_of_freshTop`, not evaluated.
+  simp only [qemuVirtBoundPlatformConfig, qemuVirtInitialObjects, withBootAsidPools,
+    qemuVirtConfiguredObjects, List.cons_append, List.all_cons, vspaceEntry, qemuVirtInitialVSpace,
+    bootSafeObjectCheck_vspaceRoot_of_freshTop]
   decide
 
 theorem qemuVirtBoundPlatformConfig_asidsDistinct :

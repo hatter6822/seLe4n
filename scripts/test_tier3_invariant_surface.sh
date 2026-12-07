@@ -6017,7 +6017,14 @@ run_check "INVARIANT" rg -n '^theorem PlatformConfig\.wellFormed_untypedCapabili
 run_check "INVARIANT" rg -n 'runBootUntypedCapabilityChecks$' tests/SmpIdleSuite.lean
 run_check "INVARIANT" rg -n -U 'def bootRootTablesPlaced [^\n]*(\n([ \t][^\n]*)?)*  decide \(\(configuredRootTableBases config\)\.filterMap id\)\.Nodup &&' SeLe4n/Platform/Boot.lean
 run_check "INVARIANT" rg -n '^theorem bootRootTablesPlaced_withoutExtents($|[ ({:\[\]])' SeLe4n/Platform/Boot.lean
-run_check "INVARIANT" rg -n -U '^    decide \(root\.mappings\.size = 0\) && root\.tables\.isEmpty &&\n    decide \(4 ≤ root\.mappings\.capacity\) && root\.mappingEpochs\.vacant$' SeLe4n/Platform/RPi5/VSpaceBoot.lean
+run_check "INVARIANT" rg -n -U '^    decide \(root\.mappings\.size = 0\) && root\.tables\.isEmpty &&\n    decide \(4 ≤ root\.mappings\.capacity\) && root\.mappingEpochs\.vacant &&\n    root\.topEntries\.allInvalid$' SeLe4n/Platform/RPi5/VSpaceBoot.lean
+# WS-SX SX53.3 part 3.4: the kernel's boot root carries no table page, the
+# idle-slot check reads a root's slots and entries, and the started boot meets
+# the three table facts.
+run_check "INVARIANT" rg -n -U '^  root\.tables\.isEmpty &&\n  root\.tableBase\.isNone$' SeLe4n/Platform/RPi5/VSpaceBoot.lean
+run_check "INVARIANT" rg -n -U '^    tables\.any \(fun s => SeLe4n\.Kernel\.isIdleObjId s\.table\) \|\|\n      topEntriesNameIdleSlotBelow topEntries 512$' SeLe4n/Platform/Boot.lean
+run_check "INVARIANT" rg -n '^theorem bootFromPlatformCheckedStartedFor_tableEntriesAgree($|[ ({:\[\]])' SeLe4n/Platform/Boot/BootPipelineTables.lean
+run_check "INVARIANT" rg -n 'runBootVSpaceRootTableChecks$' tests/SmpIdleSuite.lean
 run_check "INVARIANT" rg -n '^    tableBase := some \(rpi5BootTablePage page\) \}$' SeLe4n/Platform/RPi5/Deployment.lean
 run_check "INVARIANT" rg -n '^BOOT_TABLE_POOL_PAGES = 0x10;$' rust/sele4n-hal/link.ld
 run_check "INVARIANT" rg -n '^    crate::mmu::zero_boot_table_pool\(\);$' rust/sele4n-hal/src/lean_entry.rs

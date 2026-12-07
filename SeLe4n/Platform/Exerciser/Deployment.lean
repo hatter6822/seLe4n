@@ -483,6 +483,29 @@ private def vspaceEntry (tablePage : Nat → SeLe4n.PAddr) (id : SeLe4n.ObjId)
     hMappings := fun _ h => by
       cases h; exact SeLe4n.Kernel.RobinHood.RHTable.empty_invExt 16 (by omega) }
 
+/-- WS-SX SX53.3 part 3.4: a configured address space passes the object check
+    by its other conjuncts, its fresh top entries read through
+    `bootSafeObjectCheck_vspaceRoot_of_freshTop`, so a board's proof decides
+    the rest without evaluating them. -/
+theorem bootSafeObjectCheck_vspaceEntry (tablePage : Nat → SeLe4n.PAddr) (id : SeLe4n.ObjId)
+    (asid : SeLe4n.ASID) (page : Nat) :
+    bootSafeObjectCheck (vspaceEntry tablePage id asid page).obj =
+      (decide (0 < (initialVSpace tablePage asid page).asid.val) &&
+        decide ((initialVSpace tablePage asid page).asid.val ≤ asidPoolCount * asidPoolSize) &&
+        decide ((initialVSpace tablePage asid page).mappings.size = 0) &&
+        (initialVSpace tablePage asid page).tables.isEmpty &&
+        decide (4 ≤ (initialVSpace tablePage asid page).mappings.capacity) &&
+        (initialVSpace tablePage asid page).mappingEpochs.vacant) :=
+  bootSafeObjectCheck_vspaceRoot_of_freshTop rfl
+
+/-- WS-SX SX53.3 part 3.4: a configured address space names no idle slot — it
+    holds no table slot, and its fresh top entries are read through
+    `bootObjectReferencesReservedIdleSlot_vspaceRoot_of_freshTop`. -/
+theorem bootObjectReferencesReservedIdleSlot_vspaceEntry (tablePage : Nat → SeLe4n.PAddr)
+    (id : SeLe4n.ObjId) (asid : SeLe4n.ASID) (page : Nat) :
+    bootObjectReferencesReservedIdleSlot (vspaceEntry tablePage id asid page).obj = false :=
+  bootObjectReferencesReservedIdleSlot_vspaceRoot_of_freshTop rfl
+
 private def untypedEntry (id : SeLe4n.ObjId) (ut : UntypedObject) : ObjectEntry :=
   { id := id, obj := .untyped ut
     hSlots := fun _ h => nomatch h
