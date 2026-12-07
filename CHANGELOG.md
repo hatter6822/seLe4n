@@ -1,3 +1,64 @@
+## v0.37.124 — seL4's bounded delete, part 3.5.3: the leaf entries agree with the translations (WS-SX SX53.3)
+
+- **The agreement gains its leaf clause.** `tableEntriesAgree` is now the link
+  agreement 3.3 and 3.4 proved (`tableLinkEntriesAgree`, renamed) and the leaf
+  agreement (`leafEntriesAgree`, `VSpaceRoot.leavesAgree`). For every address
+  space with a table page, every translation sits at a page boundary, and
+  every level-3 table the address space holds carries, at entry `j` of the
+  slot at index `i`, the descriptor of the translation at page `i * 512 + j`
+  (`mappingDescriptorWord`, the word `mappingStore?` writes) and a zero second
+  word. Where the address space maps nothing, the entry is (0, 0). This is
+  seL4's page table holding each mapped frame's PTE and `InvalidPTE`
+  elsewhere.
+- **Stated over the tables a root holds.** A table the finalisation detached
+  keeps its stale words, as seL4's `finaliseCap` leaves a detached table's
+  memory. The clear-record facts cover it: it is never installed again until
+  it is retired or rebuilt clear. The clause does not cover it. A live root
+  keeps its translations beneath a detached table until the teardown's unmap
+  pass, and no slot the root keeps reads them.
+- **Re-proved over every transition 3.3 and 3.4 covered:**
+  - the table install (`pageTableMap_preserves_leafEntriesAgree`: a fresh
+    leaf table covers no translation, by `mappingsCovered`);
+  - the table unmap (`pageTableUnmap_preserves_leafEntriesAgree`);
+  - the detach (`detachStep_preserves_leafEntriesAgree`);
+  - the frame map, unmap and remap, each a root store then a leaf write that
+    together keep the clause (`leafEntriesAgree_storeRootThenLeaf`,
+    `tableFactsKept_storeRootThenLeaf`); the map inserts only a page-aligned
+    address;
+  - the epoch tag and the teardown's unmap pass;
+  - the retype, since a carved root maps nothing;
+  - the finalising delete and its zombie and revoke loops;
+  - the root-server stage (`rootServerVSpace_leavesAgree`): its address space
+    maps only the buffer, the buffer is page aligned by the configuration's
+    placement check (`rootServerBufferAligned_of_wellFormed`), and the stage
+    is stated at its reservation (`installRootServerAt_preserves_tableEntriesAgree`);
+  - the whole checked boot
+    (`bootFromPlatformCheckedStartedFor_tableEntriesAgree`).
+- No transition changes. The epoch word is part 3.5.4.
+
+**D76: definitions and theorems restated by this part.** seL4's reason for
+every row: each mapped frame's PTE sits in the page table the walk reaches for
+its address, and every other PTE there is `InvalidPTE`. So the agreement reads
+the leaf tables, and every proof of it carries the translations.
+
+| Theorem or definition | Old statement | New statement |
+|---|---|---|
+| `tableEntriesAgree` | the link agreement | the link agreement (`tableLinkEntriesAgree`) and the leaf agreement (`leafEntriesAgree`) |
+| `tableEntriesAgree_of_frame`, `tableLinksKept` | each root keeps its slots, table page and top level | each root also keeps its translations |
+| `tableLinksKept_storeRoot` | slots, table page and top level kept | adds `r'.mappings = r.mappings` |
+| `tableEntriesAgree_of_frame` (old), `pageTableMap_preserves_tableEntriesAgree` (old), `tableEntriesAgree_of_uninstall`, `pageTableUnmap_preserves_tableEntriesAgree` (old), `tableEntriesAgree_writeSlotEntry_leaf`, `tableEntriesAgree_of_clearEntry` | concluded the agreement | renamed `tableLinkEntriesAgree*`, concluding the link agreement |
+| `pageTableMap_preserves_tableEntriesAgree` | object table, references, agreement | adds `mappingsCovered st` |
+| `pageTableUnmap_preserves_tableEntriesAgree` | object table, references, agreement | adds every root's `mappings.invExtK` |
+| `detachStep_preserves_tableEntriesAgree` | object table, references, agreement | adds the root's `mappings.invExtK` |
+| `detachPageTablesState_preserves_tableEntriesAgree`, `detachPageTablesState_orphaned_preserves_tableEntriesAgree` | `st.objects.invExt` | `teardownWellFormed st` |
+| `orphanPositionHeld` | position held or empty, level-1 index in range | adds `1 ≤ level ≤ 3` |
+| `detachStore_entriesAgree`, `orphanPositionHeld.of_shrink`, `pageTablesOrphaned_positionHeld` | take the agreement | take the link agreement |
+| `vspaceMapPage_tableFactsKept`, `vspaceUnmapPage_tableFactsKept`, `vspaceMapFromFrameCap_tableFactsKept`, `vspaceUnmapPageWithShootdownAndIcacheBroadcast_tableFactsKept` and their `_preserves_tableEntriesAgree` forms | object table, references, agreement | adds `vspaceMappingsWellFormed st` |
+| `unmapPageState_tableFactsKept`, `unmapLivePagesState_tableFactsKept` | `st.objects.invExt` | `teardownWellFormed st` |
+| `tableFactsKept_writeSlotEntry_leaf` | a leaf write keeps both facts | removed: a leaf write alone breaks the leaf clause; replaced by `tableFactsKept_storeRootThenLeaf` (the root store and leaf write together, given the one changed translation's descriptor and alignment) |
+| `tableEntriesAgree_storeFresh` | a fresh root has no slot and fresh top entries | adds: and no translation |
+| `installRootServer_preserves_tableEntriesAgree` | references and agreement | adds `mappingsCovered ist.state` and the reservation's buffer alignment |
+
 ## v0.37.123 — seL4's bounded delete, part 3.5.2: the frame map and unmap write the page's leaf entry (WS-SX SX53.3)
 
 - **The map and the unmap write the leaf entry.** `vspaceMapPage` stores the
