@@ -3132,18 +3132,6 @@ theorem storeObject_objectIndex {st st' : SystemState} {id : SeLe4n.ObjId} {obj 
   unfold storeObject at hStore; cases hStore
   cases (st.objects[id]?).isSome <;> simp
 
-/-- A store keeps every stored key stored. -/
-theorem storeObject_objects_isSome_of_isSome {st st' : SystemState} {id k : SeLe4n.ObjId}
-    {obj : KernelObject} (hStore : storeObject id obj st = .ok ((), st'))
-    (hInv : st.objects.invExt) (hk : (st.objects[k]?).isSome) : (st'.objects[k]?).isSome := by
-  unfold storeObject at hStore; cases hStore
-  show ((st.objects.insert id obj)[k]?).isSome
-  simp only [RHTable_getElem?_eq_get?] at hk ⊢
-  by_cases h : (id == k) = true
-  · have := eq_of_beq h; subst this
-    rw [RHTable.get_after_insert_eq _ _ _ hInv]; rfl
-  · rw [RHTable.get_after_insert_ne _ _ _ _ h hInv]; exact hk
-
 /-- A store over a stored key does not grow the object table. -/
 theorem storeObject_size_le_of_some {st st' : SystemState} {id : SeLe4n.ObjId}
     {obj old : KernelObject} (hStore : storeObject id obj st = .ok ((), st'))
