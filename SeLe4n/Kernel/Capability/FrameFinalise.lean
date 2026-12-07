@@ -2389,7 +2389,7 @@ noncomputable def deleteUnitLedgerMargin : Nat := 512
 theorem deleteUnitLedgerMargin_eq : deleteUnitLedgerMargin = 512 := rfl
 
 /-- WS-SX SX53.3 part 2: **the per-call ledger's capacity** the delete loop
-plans against (SX53.3 part 4 provisions it at boot). -/
+plans against (SX53.3 part 3.7 provisions it at boot). -/
 noncomputable def deleteLedgerCapacity : Nat := 1024
 
 theorem deleteLedgerCapacity_eq : deleteLedgerCapacity = 1024 := rfl
