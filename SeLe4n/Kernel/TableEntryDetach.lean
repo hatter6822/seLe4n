@@ -30,8 +30,10 @@ installed again: the table install reads only a table installed nowhere
 is retired, or stays stale until an untyped reset or a retype builds a new
 table there, every entry invalid (`CarveRequest.object_pageTable_clear`).
 
-Not a whole-kernel invariant: the transitions covered are the table install,
-the table unmap and this detach (`detachPageTablesState_preserves_tableEntriesAgree`).
+Not a whole-kernel invariant: this module covers the detach
+(`detachPageTablesState_preserves_tableEntriesAgree`); the table install and
+unmap are in `SeLe4n.Kernel.Architecture.TableEntryAgreement`, and the other
+writers in `SeLe4n.Kernel.TableEntryLifecycle`.
 -/
 
 namespace SeLe4n.Kernel

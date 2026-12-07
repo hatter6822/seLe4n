@@ -19,7 +19,7 @@ child's object, and an entry no slot names holds two zero words
 (`VSpaceRoot.entriesAgree`).  A table whose install record is clear has every
 entry invalid, so the install, which writes only the parent's entry, leaves the
 new table agreeing (`tableEntriesAgree`).  The leaf tables' entries are the
-pages' and follow in part 3.4.
+pages' and follow in part 3.5.
 
 The entry array mirrors the hardware page only while the table is installed: a
 table its record names but its root no longer holds (a stale record, left by
@@ -30,7 +30,10 @@ reads such a table's array as the page's contents.
 
 Not a whole-kernel invariant: each theorem here names the transition it
 covers (`pageTableMap_preserves_tableEntriesAgree`,
-`pageTableUnmap_preserves_tableEntriesAgree`).
+`pageTableUnmap_preserves_tableEntriesAgree`); the detach, the frame steps, the
+retype, the delete and the root-server stage are covered in
+`SeLe4n.Kernel.TableEntryDetach`, `SeLe4n.Kernel.TableEntryLifecycle` and
+`SeLe4n.Platform.Boot.BootTableCoverage`.
 -/
 
 namespace SeLe4n.Kernel.Architecture
