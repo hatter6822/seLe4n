@@ -858,4 +858,326 @@ theorem pageTableUnmap_objects_live {tableId : SeLe4n.ObjId} {st st' : SystemSta
       rw [hG2]
       exact slotPresentIn_of_mem hp h1 h2
 
+/-- **Uninstalling a table no address space names keeps the agreement**: its
+record is cleared with its entries, and no slot reads it. -/
+theorem tableEntriesAgree_of_uninstall {st st' : SystemState} {tableId : SeLe4n.ObjId}
+    {table : PageTableObject} (hInv : tableEntriesAgree st)
+    (hT : st.objects[tableId]? = some (.pageTable table))
+    (hNamed : ∀ (r : SeLe4n.ObjId) (R : VSpaceRoot) (s : PageTableSlot),
+      st.objects[r]? = some (.vspaceRoot R) → s ∈ R.tables → s.table ≠ tableId)
+    (hT' : st'.objects[tableId]? = some (.pageTable table.uninstalled))
+    (hOther : ∀ k, k ≠ tableId → st'.objects[k]? = st.objects[k]?) : tableEntriesAgree st' := by
+  have hB : ∀ x, (st'.getPageTable? x).map (·.base) = (st.getPageTable? x).map (·.base) := by
+    intro x
+    refine getPageTable?_base_of (fun t' ht' => ?_) (fun t ht => ?_)
+    · by_cases hx : x = tableId
+      · rw [hx, hT'] at ht'; cases ht'
+        exact ⟨table, by rw [hx]; exact hT, PageTableObject.base_uninstalled _⟩
+      · exact ⟨t', by rw [← hOther x hx]; exact ht', rfl⟩
+    · by_cases hx : x = tableId
+      · rw [hx]; exact ⟨_, hT'⟩
+      · exact ⟨t, by rw [hOther x hx]; exact ht⟩
+  refine ⟨fun r R hr => ?_, fun x t ht hI j => ?_⟩
+  · have hrT : r ≠ tableId := by intro e; rw [e, hT'] at hr; cases hr
+    rw [hOther r hrT] at hr
+    exact entriesAgree_of_objects (hInv.1 r R hr) hB (fun s hs t ht => by
+      rw [hOther _ (hNamed r R s hr hs)] at ht; exact ht)
+  · by_cases hx : x = tableId
+    · rw [hx, hT'] at ht; cases ht
+      rw [PageTableObject.entries_uninstalled]; exact TableEntries.clearAll_entryIs _ _
+    · rw [hOther x hx] at ht; exact hInv.2 x t ht hI j
+
+/-- **The removal keeps the tree**: a slot it keeps keeps its parent, since the
+child of a slot it takes away is taken away too. -/
+theorem slotsTree_withoutSubtree {root : VSpaceRoot} {inst : PageTableInstall}
+    {t : SeLe4n.ObjId} (hT : root.slotsTree) : (root.withoutSubtree inst t).slotsTree := by
+  refine ⟨fun s₁ h₁ s₂ h₂ hl hi =>
+      hT.1 s₁ (mem_withoutSubtree.1 h₁).1 s₂ (mem_withoutSubtree.1 h₂).1 hl hi,
+    fun s hs hl => ?_, fun s hs => hT.2.2 s (mem_withoutSubtree.1 hs).1⟩
+  obtain ⟨hs0, -, hsc⟩ := mem_withoutSubtree.1 hs
+  obtain ⟨p, hp, hpl, hpi⟩ := hT.2.1 s hs0 hl
+  refine ⟨p, mem_withoutSubtree.2 ⟨hp, fun e => ?_, ?_⟩, hpl, hpi⟩
+  · have hl' : p.level = inst.level := by rw [e]; rfl
+    have hi' : p.index = inst.index := by rw [e]; rfl
+    have hc : inst.coversSlot s = true := by
+      unfold PageTableInstall.coversSlot
+      simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq]
+      refine ⟨by omega, ?_⟩
+      rw [show s.level - inst.level = 1 by omega, Nat.mul_one, ← hi', hpi]
+    rw [hsc] at hc; cases hc
+  · cases hc : inst.coversSlot p
+    · rfl
+    · exfalso
+      unfold PageTableInstall.coversSlot at hc
+      simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at hc
+      have hc' : inst.coversSlot s = true := by
+        unfold PageTableInstall.coversSlot
+        simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq]
+        refine ⟨by omega, ?_⟩
+        rw [show 9 * (s.level - inst.level) = 9 + 9 * (p.level - inst.level) by omega,
+          Nat.shiftRight_add, ← hpi]
+        exact hc.2
+      rw [hsc] at hc'; cases hc'
+
+/-- **The words a kept table's entry reads are as they were**, unless the entry
+is the removed slot's own. -/
+theorem slotEntryWords_child_kept {st : SystemState} {root : VSpaceRoot}
+    {inst : PageTableInstall} {t : SeLe4n.ObjId} (hT : root.slotsTree)
+    (hInst : inst.slotFor t ∈ root.tables) {s : PageTableSlot}
+    (hs : s ∈ (root.withoutSubtree inst t).tables) {j : Nat} (hj : j < 512)
+    (hNotPar : ¬ (s.level + 1 = inst.level ∧ s.index * 512 + j = inst.index)) :
+    slotEntryWords st (root.withoutSubtree inst t) (s.level + 1) (s.index * 512 + j) =
+      slotEntryWords st root (s.level + 1) (s.index * 512 + j) := by
+  obtain ⟨hs0, hsn, hsc⟩ := mem_withoutSubtree.1 hs
+  refine slotEntryWords_withoutSubtree_kept hNotPar fun ⟨h1, h2⟩ => ?_
+  rcases covers_child hj h1 h2 with ⟨e1, e2⟩ | ⟨e1, e2⟩
+  · exact hsn (hT.1 s hs0 _ hInst e1 e2)
+  · have hc : inst.coversSlot s = true := by
+      unfold PageTableInstall.coversSlot
+      simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq]
+      exact ⟨e1, e2⟩
+    rw [hsc] at hc; cases hc
+
+/-- **The table removal keeps the agreement**: the parent entry it clears names
+the slot it removes, the removed table's entries are cleared with its record,
+every slot it removes beneath reads zero and is read by no entry it keeps, and
+nothing else changes.  A stale record's removal, and one whose root is gone,
+uninstall a table no address space names. -/
+theorem pageTableUnmap_preserves_tableEntriesAgree {tableId : SeLe4n.ObjId}
+    {st st' : SystemState} (hObjInv : st.objects.invExt) (hRefs : tableRefsRecorded st)
+    (hInv : tableEntriesAgree st) (h : pageTableUnmap tableId st = .ok ((), st')) :
+    tableEntriesAgree st' := by
+  cases hT : st.getPageTable? tableId with
+  | none => unfold pageTableUnmap at h; rw [hT] at h; cases h
+  | some table =>
+  have hTo := (SystemState.getPageTable?_eq_some_iff _ _ _).1 hT
+  cases hI : table.installedIn with
+  | none =>
+    unfold pageTableUnmap at h; rw [hT] at h; dsimp only at h; rw [hI] at h; cases h; exact hInv
+  | some inst =>
+  have hU : ∀ s', (∀ (r : SeLe4n.ObjId) (R : VSpaceRoot) (s : PageTableSlot),
+      st.objects[r]? = some (.vspaceRoot R) → s ∈ R.tables → s.table ≠ tableId) →
+      storeObject tableId (.pageTable table.uninstalled)
+        (recordPhysicalWrites st [.zeroPage table.base]) = .ok ((), s') →
+      tableEntriesAgree s' := by
+    intro s' hN hS
+    have hIR : (recordPhysicalWrites st [.zeroPage table.base]).objects.invExt := by
+      rw [recordPhysicalWrites_objects]; exact hObjInv
+    exact tableEntriesAgree_of_uninstall hInv hTo hN (storeObject_objects_eq _ _ _ _ hIR hS)
+      (fun k hk => by rw [storeObject_objects_ne _ _ _ _ _ hk hIR hS, recordPhysicalWrites_objects])
+  cases hR : st.getVSpaceRoot? inst.root with
+  | none =>
+    unfold pageTableUnmap at h; rw [hT] at h; dsimp only at h; rw [hI] at h; dsimp only at h
+    rw [hR] at h; dsimp only at h
+    refine hU _ (fun r R s hr hs e => ?_) h
+    obtain ⟨rfl, -⟩ := hRefs.named_is_record hTo hI hr hs e
+    rw [(SystemState.getVSpaceRoot?_eq_some_iff _ _ _).2 hr] at hR; cases hR
+  | some root =>
+  have hRo := (SystemState.getVSpaceRoot?_eq_some_iff _ _ _).1 hR
+  by_cases hLive : root.tables.contains (inst.slotFor tableId) = true
+  case neg =>
+    unfold pageTableUnmap at h; rw [hT] at h; dsimp only at h; rw [hI] at h; dsimp only at h
+    rw [hR] at h; dsimp only at h; rw [if_neg hLive] at h
+    refine hU _ (fun r R s hr hs e => ?_) h
+    obtain ⟨rfl, hsEq⟩ := hRefs.named_is_record hTo hI hr hs e
+    rw [hRo] at hr; cases hr
+    apply hLive; rw [← hsEq]; simpa using hs
+  have hInstMem : inst.slotFor tableId ∈ root.tables := by simpa using hLive
+  obtain ⟨hT', hCase⟩ := pageTableUnmap_objects_live hObjInv hRefs hTo hI hRo hLive h
+  -- what every case shares
+  have hNe : inst.root ≠ tableId := fun e => by rw [e, hTo] at hRo; cases hRo
+  have hKeptT : ∀ s ∈ (root.withoutSubtree inst tableId).tables, s.table ≠ tableId :=
+    fun s hs e => (mem_withoutSubtree.1 hs).2.1
+      (hRefs.named_is_record hTo hI hRo (mem_withoutSubtree.1 hs).1 e).2
+  have hTab : ∀ (r : SeLe4n.ObjId) (R : VSpaceRoot) (s : PageTableSlot),
+      st.objects[r]? = some (.vspaceRoot R) → s ∈ R.tables →
+      s.table ≠ inst.root ∧ ∃ pt, st.objects[s.table]? = some (.pageTable pt) ∧
+        pt.installedIn.isSome = true := by
+    intro r R s hr hs
+    obtain ⟨pt, hpt, hpi⟩ := hRefs r R s hr hs
+    exact ⟨(fun e => by rw [e, hRo] at hpt; cases hpt), pt, hpt, by rw [hpi]; rfl⟩
+  have hOtherT : ∀ (r : SeLe4n.ObjId) (R : VSpaceRoot) (s : PageTableSlot),
+      st.objects[r]? = some (.vspaceRoot R) → r ≠ inst.root → s ∈ R.tables → s.table ≠ tableId :=
+    fun r R s hr hne hs e => hne (hRefs.named_is_record hTo hI hr hs e).1
+  rcases hCase with ⟨hL1, hRt, hOther⟩ | ⟨hL2, hRt, ⟨p, hpm, hpl, hpi, hPT, hPR, P0, hP0, hP', hOther⟩ |
+      ⟨hAbsent, hOther⟩⟩
+  · -- a level-1 slot: the root's top-level entry
+    have hB : ∀ x, (st'.getPageTable? x).map (·.base) = (st.getPageTable? x).map (·.base) := by
+      intro x
+      refine getPageTable?_base_of (fun t' ht' => ?_) (fun t ht => ?_)
+      · by_cases h1 : x = inst.root
+        · rw [h1, hRt] at ht'; cases ht'
+        · by_cases h2 : x = tableId
+          · rw [h2, hT'] at ht'; cases ht'
+            exact ⟨table, by rw [h2]; exact hTo, PageTableObject.base_uninstalled _⟩
+          · exact ⟨t', by rw [← hOther x h1 h2]; exact ht', rfl⟩
+      · by_cases h1 : x = inst.root
+        · rw [h1, hRo] at ht; cases ht
+        · by_cases h2 : x = tableId
+          · rw [h2]; exact ⟨_, hT'⟩
+          · exact ⟨t, by rw [hOther x h1 h2]; exact ht⟩
+    have hW : ∀ (R : VSpaceRoot) l i, slotEntryWords st' R l i = slotEntryWords st R l i :=
+      fun R l i => slotEntryWords_congr (fun s _ => hB s.table) l i
+    refine ⟨fun r R hr hBR => ?_, fun x t ht hIx j => ?_⟩
+    · by_cases hr1 : r = inst.root
+      · rw [hr1, hRt] at hr; cases hr
+        have hBase : root.tableBase.isSome = true := by
+          rw [tableBase_withTopEntry, tableBase_withoutSubtree] at hBR; exact hBR
+        obtain ⟨hTree, hTop, hTabs⟩ := hInv.1 _ root hRo hBase
+        obtain ⟨hIL1, -, hIL3⟩ := hTree.2.2 _ hInstMem
+        have hLv : inst.level = 1 := by
+          have : (inst.slotFor tableId).level = inst.level := rfl
+          omega
+        have hIdx : inst.index < 512 := hIL3 hLv
+        refine ⟨by unfold VSpaceRoot.slotsTree; rw [tables_withTopEntry]
+                   exact slotsTree_withoutSubtree hTree, fun j hj => ?_, fun s hs hl t ht j hj => ?_⟩
+        · rw [hW, topEntries_withTopEntry, slotEntryWords_withTopEntry]
+          by_cases hj' : j = inst.index
+          · have hz := slotEntryWords_withoutSubtree_removed (st := st) hTree hInstMem (.inl rfl)
+            simp only [PageTableInstall.slotFor] at hz
+            rw [hLv] at hz
+            rw [hj', hz]
+            exact TableEntries.writeEntry_entryIs_self _ _ _ _
+          · rw [slotEntryWords_withoutSubtree_kept (fun hc => hj' hc.2)
+              (fun hc => by have := hc.1; omega),
+              TableEntries.entryIs_writeEntry_ne _ _ _ _ _ (by omega)]
+            exact hTop j hj
+        · rw [tables_withTopEntry] at hs
+          have hs0 := (mem_withoutSubtree.1 hs).1
+          obtain ⟨hsR, -⟩ := hTab _ root s hRo hs0
+          rw [hOther _ hsR (hKeptT s hs)] at ht
+          rw [hW, slotEntryWords_withTopEntry,
+            slotEntryWords_child_kept hTree hInstMem hs hj (fun hc => by
+              have := (hTree.2.2 s hs0).1; omega)]
+          exact hTabs s hs0 hl t ht j hj
+      · have hrT : r ≠ tableId := by intro e; rw [e, hT'] at hr; cases hr
+        rw [hOther r hr1 hrT] at hr
+        refine entriesAgree_of_objects (hInv.1 r R hr) hB (fun s hs t ht => ?_) hBR
+        rw [hOther _ (hTab r R s hr hs).1 (hOtherT r R s hr hr1 hs)] at ht; exact ht
+    · by_cases h1 : x = inst.root
+      · rw [h1, hRt] at ht; cases ht
+      · by_cases h2 : x = tableId
+        · rw [h2, hT'] at ht; cases ht
+          rw [PageTableObject.entries_uninstalled]; exact TableEntries.clearAll_entryIs _ _
+        · rw [hOther x h1 h2] at ht; exact hInv.2 x t ht hIx j
+  · -- a deeper slot: the parent table's entry
+    have hB : ∀ x, (st'.getPageTable? x).map (·.base) = (st.getPageTable? x).map (·.base) := by
+      intro x
+      refine getPageTable?_base_of (fun t' ht' => ?_) (fun t ht => ?_)
+      · by_cases h1 : x = inst.root
+        · rw [h1, hRt] at ht'; cases ht'
+        · by_cases h2 : x = tableId
+          · rw [h2, hT'] at ht'; cases ht'
+            exact ⟨table, by rw [h2]; exact hTo, PageTableObject.base_uninstalled _⟩
+          · by_cases h3 : x = p.table
+            · rw [h3, hP'] at ht'; cases ht'
+              exact ⟨P0, by rw [h3]; exact hP0, base_withEntry _ _ _ _⟩
+            · exact ⟨t', by rw [← hOther x h1 h2 h3]; exact ht', rfl⟩
+      · by_cases h1 : x = inst.root
+        · rw [h1, hRo] at ht; cases ht
+        · by_cases h2 : x = tableId
+          · rw [h2]; exact ⟨_, hT'⟩
+          · by_cases h3 : x = p.table
+            · rw [h3]; exact ⟨_, hP'⟩
+            · exact ⟨t, by rw [hOther x h1 h2 h3]; exact ht⟩
+    have hW : ∀ (R : VSpaceRoot) l i, slotEntryWords st' R l i = slotEntryWords st R l i :=
+      fun R l i => slotEntryWords_congr (fun s _ => hB s.table) l i
+    refine ⟨fun r R hr hBR => ?_, fun x t ht hIx j => ?_⟩
+    · by_cases hr1 : r = inst.root
+      · rw [hr1, hRt] at hr; cases hr
+        have hBase : root.tableBase.isSome = true := by
+          rw [tableBase_withoutSubtree] at hBR; exact hBR
+        obtain ⟨hTree, hTop, hTabs⟩ := hInv.1 _ root hRo hBase
+        refine ⟨slotsTree_withoutSubtree hTree, fun j hj => ?_, fun s hs hl t ht j hj => ?_⟩
+        · rw [hW, slotEntryWords_withoutSubtree_kept (fun hc => by omega)
+            (fun hc => by have := hc.1; omega)]
+          exact hTop j hj
+        · have hs0 := (mem_withoutSubtree.1 hs).1
+          obtain ⟨hsR, -⟩ := hTab _ root s hRo hs0
+          rw [hW]
+          by_cases hsp : s.table = p.table
+          · have hsEq : s = p := (hRefs.unique hRo hs0 hRo hpm hsp).2
+            subst hsEq
+            rw [hP'] at ht; cases ht
+            rw [entries_withEntry]
+            have hlv : s.level + 1 = inst.level := by omega
+            by_cases hj' : j = inst.index % 512
+            · have hz := slotEntryWords_withoutSubtree_removed (st := st) hTree hInstMem (.inl rfl)
+              simp only [PageTableInstall.slotFor] at hz
+              rw [hlv, hpi, hj', shiftRight9_mul_add, hz, entryIs_mod]
+              exact TableEntries.writeEntry_entryIs_self _ _ _ _
+            · rw [slotEntryWords_child_kept hTree hInstMem hs hj (fun hc => by
+                  have := shiftRight9_mul_add inst.index
+                  rw [hpi] at hc
+                  omega),
+                TableEntries.entryIs_writeEntry_ne _ _ _ _ _ (by omega)]
+              exact hTabs s hs0 hl P0 hP0 j hj
+          · rw [hOther _ hsR (hKeptT s hs) hsp] at ht
+            rw [slotEntryWords_child_kept hTree hInstMem hs hj (fun hc => hsp (by
+              have hsEq : s = p := hTree.1 s hs0 p hpm (by omega) (by
+                rw [hpi, ← hc.2, mul_add_shiftRight9 _ _ hj])
+              rw [hsEq]))]
+            exact hTabs s hs0 hl t ht j hj
+      · have hrT : r ≠ tableId := by intro e; rw [e, hT'] at hr; cases hr
+        have hrP : r ≠ p.table := by intro e; rw [e, hP'] at hr; cases hr
+        rw [hOther r hr1 hrT hrP] at hr
+        refine entriesAgree_of_objects (hInv.1 r R hr) hB (fun s hs t ht => ?_) hBR
+        have hn3 : s.table ≠ p.table := fun e => hr1 (hRefs.unique hr hs hRo hpm e).1
+        rw [hOther _ (hTab r R s hr hs).1 (hOtherT r R s hr hr1 hs) hn3] at ht; exact ht
+    · by_cases h1 : x = inst.root
+      · rw [h1, hRt] at ht; cases ht
+      · by_cases h2 : x = tableId
+        · rw [h2, hT'] at ht; cases ht
+          rw [PageTableObject.entries_uninstalled]; exact TableEntries.clearAll_entryIs _ _
+        · by_cases h3 : x = p.table
+          · rw [h3, hP'] at ht; cases ht
+            rw [installedIn_withEntry] at hIx
+            obtain ⟨-, pt, hpt, hsome⟩ := hTab _ root p hRo hpm
+            rw [hP0] at hpt; cases hpt
+            rw [hIx] at hsome; cases hsome
+          · rw [hOther x h1 h2 h3] at ht; exact hInv.2 x t ht hIx j
+  · -- a deeper slot with no parent left: only where the root holds no tree
+    have hB : ∀ x, (st'.getPageTable? x).map (·.base) = (st.getPageTable? x).map (·.base) := by
+      intro x
+      refine getPageTable?_base_of (fun t' ht' => ?_) (fun t ht => ?_)
+      · by_cases h1 : x = inst.root
+        · rw [h1, hRt] at ht'; cases ht'
+        · by_cases h2 : x = tableId
+          · rw [h2, hT'] at ht'; cases ht'
+            exact ⟨table, by rw [h2]; exact hTo, PageTableObject.base_uninstalled _⟩
+          · exact ⟨t', by rw [← hOther x h1 h2]; exact ht', rfl⟩
+      · by_cases h1 : x = inst.root
+        · rw [h1, hRo] at ht; cases ht
+        · by_cases h2 : x = tableId
+          · rw [h2]; exact ⟨_, hT'⟩
+          · exact ⟨t, by rw [hOther x h1 h2]; exact ht⟩
+    refine ⟨fun r R hr hBR => ?_, fun x t ht hIx j => ?_⟩
+    · by_cases hr1 : r = inst.root
+      · rw [hr1, hRt] at hr; cases hr
+        have hBase : root.tableBase.isSome = true := by
+          rw [tableBase_withoutSubtree] at hBR; exact hBR
+        obtain ⟨hTree, -, -⟩ := hInv.1 _ root hRo hBase
+        exfalso
+        obtain ⟨q, hq, hql, hqi⟩ := hTree.2.1 _ hInstMem hL2
+        refine hAbsent q (mem_withoutSubtree.2 ⟨hq, fun e => ?_, ?_⟩) ⟨hql, hqi⟩
+        · have : q.level = inst.level := by rw [e]; rfl
+          have : (inst.slotFor tableId).level = inst.level := rfl
+          omega
+        · cases hc : inst.coversSlot q
+          · rfl
+          · unfold PageTableInstall.coversSlot at hc
+            simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at hc
+            have : (inst.slotFor tableId).level = inst.level := rfl
+            omega
+      · have hrT : r ≠ tableId := by intro e; rw [e, hT'] at hr; cases hr
+        rw [hOther r hr1 hrT] at hr
+        refine entriesAgree_of_objects (hInv.1 r R hr) hB (fun s hs t ht => ?_) hBR
+        rw [hOther _ (hTab r R s hr hs).1 (hOtherT r R s hr hr1 hs)] at ht; exact ht
+    · by_cases h1 : x = inst.root
+      · rw [h1, hRt] at ht; cases ht
+      · by_cases h2 : x = tableId
+        · rw [h2, hT'] at ht; cases ht
+          rw [PageTableObject.entries_uninstalled]; exact TableEntries.clearAll_entryIs _ _
+        · rw [hOther x h1 h2] at ht; exact hInv.2 x t ht hIx j
+
 end SeLe4n.Kernel.Architecture
