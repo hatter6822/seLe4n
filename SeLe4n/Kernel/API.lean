@@ -4581,10 +4581,12 @@ def vspaceMapFromFrameCap (tid : SeLe4n.ThreadId) (executingCore : Concurrency.C
         else if capabilityMappingLive st frameCap then
           .error (.invalidCapability vspaceMapFrameCapNumber)
         -- WS-BP BP7.1 (`v0.36.12`): a carved address space maps a frame only
-        -- where every level of its walk is present — seL4's
-        -- `seL4_FailedLookup` from `seL4_ARM_Page_Map` when a table is missing.
+        -- where every level of its walk is present.  WS-SX SX53.3 part 3.6:
+        -- refused as seL4's `decodeARMFrameInvocation` refuses it when
+        -- `lookupPTSlot` stops short, `seL4_FailedLookup` with the
+        -- missing-capability lookup fault and the bits the walk left.
         else if !Architecture.asidTranslationReady st args.asid args.vaddr then
-          .error .translationFault
+          Architecture.asidWalkRefused st args.asid args.vaddr
         else
         -- AH1-D (M-01 fix): Validate permissions against memory kind before mapping.
         -- Device regions must not receive execute permission (undefined on ARM64).
@@ -4712,6 +4714,55 @@ theorem vspaceMapFromFrameCap_ok_inUserWindow (tid : SeLe4n.ThreadId) (executing
       · rw [hW] at h; simp at h
       · rfl
 
+/-- WS-SX SX53.3 part 3.6: **a fresh map whose walk stops short is seL4's
+failed lookup**: past the frame's checks, the user window and the capability's
+live record, a root whose walk to the address is incomplete refuses the map
+with `seL4_FailedLookup`, not the source's, its lookup fault the missing
+capability with the bits `lookupPTSlot` left (`VSpaceRoot.walkBitsLeft`: 39, 30
+or 21), as `decodeARMFrameInvocation` answers. -/
+theorem vspaceMapFromFrameCap_failedLookup_of_walkIncomplete (tid : SeLe4n.ThreadId)
+    (executingCore : Concurrency.CoreId) (args : VSpaceMapArgs) (st : SystemState)
+    {frameSlot : CSpaceAddr} {frameCap : Capability} {frame : FrameObject}
+    {rootId : SeLe4n.ObjId} {root : VSpaceRoot}
+    (hRes : resolveVSpaceMapFrame tid args st = .ok (frameSlot, frameCap, frame))
+    (hA : frameMappingAdmissible frameCap frame args.perms = .ok ())
+    (hW : args.vaddr.inUserWindow = true)
+    (hLive : capabilityMappingLive st frameCap = false)
+    (hRoot : Architecture.resolveAsidRoot st args.asid = some (rootId, root))
+    (hReady : root.translationReady args.vaddr = false) :
+    vspaceMapFromFrameCap tid executingCore args st =
+      .error (.failedLookup false (.missingCapability (root.walkBitsLeft args.vaddr))) := by
+  unfold vspaceMapFromFrameCap
+  simp only [hRes, hA, hW, hLive, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
+    Architecture.asidTranslationReady, hRoot, hReady, Bool.not_false,
+    Architecture.asidWalkRefused, Architecture.mapWalkRefused_eq, Architecture.mapWalkRefusal_eq]
+
+/-- WS-SX SX53.3 part 3.6: **the refusal's reply frame**, the caller's
+registers as seL4's `replyFromKernel_error` leaves them for a
+`seL4_FailedLookup` with a missing-capability lookup fault: `x0` 0, the
+message's length 3 in `x1` beside the failed lookup's label, then
+`setMRs_syscall_error`'s words in `x2`-`x4`: `failedLookupWasSource` 0, the
+lookup-fault type `seL4_MissingCapability` (2) and the bits left, and `x5` 0.
+Three words fit the inline registers, so no IPC buffer is read or written. -/
+theorem mapWalkRefusal_errorFrame (st : SystemState) (tid : SeLe4n.ThreadId)
+    (root : VSpaceRoot) (vaddr : SeLe4n.VAddr) :
+    let f := Architecture.errorFrameFor st tid (Architecture.mapWalkRefusal root vaddr)
+    f.x0 = 0 ∧ f.x2 = 0 ∧ f.x3 = 2 ∧ f.x4 = (root.walkBitsLeft vaddr).toUInt64 ∧ f.x5 = 0 ∧
+      MessageInfo.decode f.x1.toNat =
+        some { length := 3, extraCaps := 0,
+               label := Architecture.errorLabel (.failedLookup false .invalidRoot) } := by
+  obtain ⟨hLen, h0, h1, h2, h3⟩ := Architecture.mapWalkRefusal_payload root vaddr
+  have hF := Architecture.errorFrameFor_of_le_four st tid (Architecture.mapWalkRefusal root vaddr)
+    (by omega)
+  intro f
+  have hD := Architecture.errorFrame_x1_decodes (Architecture.mapWalkRefusal root vaddr) false
+  refine ⟨by simp [f, hF, Architecture.errorFrame], by simp [f, hF, Architecture.errorFrame, h0],
+    by simp [f, hF, Architecture.errorFrame, h1], by simp [f, hF, Architecture.errorFrame, h2],
+    by simp [f, hF, Architecture.errorFrame, h3], ?_⟩
+  simp only [f, hF, hD, KernelError.messageLength, hLen]
+  rw [Architecture.mapWalkRefusal_eq]
+  rfl
+
 /-- **WS-BP BP7.1 (`v0.36.7`): a successful mapping records itself on the
 capability that made it** — the slot the capability was resolved from now holds
 it with the mapping record `⟨asid, vaddr, epoch⟩`, so destroying it removes the
@@ -4768,7 +4819,8 @@ names must resolve (`findVSpaceForASID`, here `.asidNotBound`), the address must
 be page-aligned (`checkVPAlignment`, `.alignmentError`), the capability's record
 must name that address space (`.invalidCapability`) and that address
 (`.invalidArgument`), and the walk to the address must be complete
-(`lookupPTSlot`'s `ptBitsLeft`, here `.translationFault`).  After them come the
+(`lookupPTSlot`'s `ptBitsLeft`, `seL4_FailedLookup` with the missing-capability
+lookup fault and the bits left, `Architecture.mapWalkRefusal`).  After them come the
 checks this kernel adds to the decode, in the fresh mapping's order: the rights
 the capability grants and the memory type (`frameMappingAdmissible`), the user
 window, the frame's memory kind, the canonical address and the physical-address
@@ -4783,7 +4835,7 @@ a remap that passes these is refused by nothing the unmap leaves behind. -/
     if !Architecture.pageMappingAligned args.vaddr frame.base then .error .alignmentError
     else if frameCap.mapAsid != args.asid then .error (.invalidCapability pageMapVSpaceCapNumber)
     else if frameCap.mapVaddr != args.vaddr then .error (.invalidArgument 0)
-    else if !root.translationReady args.vaddr then .error .translationFault
+    else if !root.translationReady args.vaddr then Architecture.mapWalkRefused root args.vaddr
     else
       match frameMappingAdmissible frameCap frame args.perms with
       | .error e => .error e
@@ -4996,6 +5048,42 @@ theorem vspaceMapOrRemapFromFrameCap_of_remapRefused (tid : SeLe4n.ThreadId)
     vspaceMapOrRemapFromFrameCap tid executingCore args st = .error e := by
   unfold vspaceMapOrRemapFromFrameCap
   simp only [hRes, hLive, ↓reduceIte, hR]
+
+/-- WS-SX SX53.3 part 3.6: **a remap whose walk stops short is seL4's failed
+lookup**: past the address space, the alignment and the capability's record, a
+root whose walk to the address is incomplete refuses the remap, before any
+write, with the same refusal as a fresh map. -/
+theorem vspaceRemapRefusal_failedLookup_of_walkIncomplete {st : SystemState}
+    {args : VSpaceMapArgs} {frameCap : Capability} {frame : FrameObject}
+    {rootId : SeLe4n.ObjId} {root : VSpaceRoot}
+    (hRoot : Architecture.resolveAsidRoot st args.asid = some (rootId, root))
+    (hAl : Architecture.pageMappingAligned args.vaddr frame.base = true)
+    (hAs : frameCap.mapAsid = args.asid) (hVa : frameCap.mapVaddr = args.vaddr)
+    (hReady : root.translationReady args.vaddr = false) :
+    vspaceRemapRefusal st args frameCap frame =
+      .error (.failedLookup false (.missingCapability (root.walkBitsLeft args.vaddr))) := by
+  unfold vspaceRemapRefusal
+  simp only [hRoot, hAl, hAs, hVa, bne_self_eq_false, Bool.not_true, Bool.false_eq_true,
+    ↓reduceIte, hReady, Bool.not_false, Architecture.mapWalkRefused_eq,
+    Architecture.mapWalkRefusal_eq]
+
+/-- WS-SX SX53.3 part 3.6: **a fresh mapping whose walk stops short is refused
+on the state the call was made in**: past the frame's own checks and the user
+window, the arm answers the walk refusal (`asidWalkRefusal`, seL4's failed
+lookup) before any write. -/
+theorem vspaceMapOrRemapFromFrameCap_of_walkRefused (tid : SeLe4n.ThreadId)
+    (executingCore : Concurrency.CoreId) (args : VSpaceMapArgs) (st : SystemState)
+    (frameSlot : CSpaceAddr) (frameCap : Capability) (frame : FrameObject)
+    (hRes : resolveVSpaceMapFrame tid args st = .ok (frameSlot, frameCap, frame))
+    (hLive : capabilityMappingLive st frameCap = false)
+    (hA : frameMappingAdmissible frameCap frame args.perms = .ok ())
+    (hW : args.vaddr.inUserWindow = true)
+    (hReady : Architecture.asidTranslationReady st args.asid args.vaddr = false) :
+    vspaceMapOrRemapFromFrameCap tid executingCore args st =
+      .error (Architecture.asidWalkRefusal st args.asid args.vaddr) := by
+  unfold vspaceMapOrRemapFromFrameCap vspaceMapFromFrameCap
+  simp only [hRes, hLive, Bool.false_eq_true, ↓reduceIte, hA, hW, Bool.not_true, hReady,
+    Bool.not_false, Architecture.asidWalkRefused_eq]
 
 /-- **A fresh mapping its frame refuses changes nothing** (WS-SX SX43, D72): a
 capability whose recorded mapping is not in place, refused by the frame's own

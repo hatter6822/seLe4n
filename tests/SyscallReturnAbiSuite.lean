@@ -1001,6 +1001,13 @@ private def outcomeLine (tag : String)
   | .ok (.returns f, _) =>
       s!"[ret-abi] {tag}: outcome=returns tag=0 {frameCells f} {decodeCell f}"
 
+/-- An address space with a table page and the level-1 and level-2 tables on
+the walk to address 0, but no leaf table there. -/
+private def noLeafTableRoot : VSpaceRoot :=
+  { asid := SeLe4n.ASID.ofNat 1, mappings := {}, tableBase := some (SeLe4n.PAddr.ofNat 0x1000),
+    tables := [{ level := 1, index := 0, table := SeLe4n.ObjId.ofNat 1 },
+               { level := 2, index := 0, table := SeLe4n.ObjId.ofNat 2 }] }
+
 /-- The trace, computed from the live dispatch decisions — every line an
 observable of the §4-§7 scenarios plus the error carriage and the version
 pin, so any change in the return convention diverges the fixture. -/
@@ -1094,6 +1101,15 @@ private def returnAbiTraceLines : List String :=
   , s!"[ret-abi] guard-mismatch failed-lookup frame, no buffer: " ++
       frameCells (Kernel.Architecture.errorFrame
         (.failedLookup false (.guardMismatch 64 0x1f 58)) false)
+  -- WS-SX SX53.3 part 3.6: a frame map whose walk stops at the missing leaf
+  -- table, refused by the kernel's own refusal (`mapWalkRefused`) as seL4's
+  -- `decodeARMFrameInvocation` refuses it: `seL4_FailedLookup`, not the
+  -- source's, a missing capability with `lookupPTSlot`'s 21 bits left.
+  , s!"[ret-abi] page-map no-leaf-table failed-lookup frame: " ++
+      (match (Kernel.Architecture.mapWalkRefused noLeafTableRoot (SeLe4n.VAddr.ofNat 0) :
+          Except KernelError Unit) with
+       | .error e => frameCells (Kernel.Architecture.errorFrame e false)
+       | .ok () => "admitted")
   ]
 
 private def fixturePath : String := "tests/fixtures/syscall_return_abi.expected"

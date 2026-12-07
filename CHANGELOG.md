@@ -1,3 +1,61 @@
+## v0.37.126 — seL4's bounded delete, part 3.6: a frame map with no leaf table is seL4's failed lookup (WS-SX SX53.3)
+
+- **The refusal is seL4's.** A frame map (`seL4_ARM_Page_Map`) into an address
+  space whose walk to the address stops short was already refused before any
+  write (`asidTranslationReady`), but as `.translationFault`. seL4's
+  `decodeARMFrameInvocation` refuses it when `lookupPTSlot`'s `ptBitsLeft` is
+  not the frame's page bits: `seL4_FailedLookup`, `failedLookupWasSource =
+  false`, lookup fault `lookup_fault_missing_capability_new(ptBitsLeft)`. The
+  live arm (`vspaceMapFromFrameCap`, through `asidWalkRefused`) and the remap's
+  refusals (`vspaceRemapRefusal`, through `mapWalkRefused`) now answer
+  `.failedLookup false (.missingCapability bits)`. `bits` is
+  `VSpaceRoot.walkBitsLeft`: 39 where the level-1 table is missing, 30 where
+  the level-2 table is, 21 where the leaf table is, and 12 (`seL4_PageBits`)
+  exactly where the walk is complete (`walkBitsLeft_eq_pageBits_iff`). Each
+  branch of `mapWalkRefused` returns a constant result, the error and its
+  `Except` wrapper both, so the refusal allocates nothing
+  (`mapWalkRefused_eq`, `asidWalkRefused_eq` join it to the error
+  `mapWalkRefusal`). The QEMU heap gate measures it
+  (`vspace-map-no-leaf-table`, 21 bits left, reading 0). The compiled
+  invocation answers the refusal itself, on the state the call was made in
+  (`vspaceMapOrRemapFromFrameCap_of_walkRefused`), instead of handing a
+  refused fresh map to the specification's arm, which allocated.
+- **The reply words.** Three message words in seL4's order
+  (`setMRs_syscall_error`, then `setMRs_lookup_failure`): `x2` = 0
+  (`wasSource`), `x3` = 2 (`seL4_MissingCapability`), `x4` = the bits left,
+  `x5` = 0, length 3 in `x1` (`mapWalkRefusal_payload`,
+  `mapWalkRefusal_errorFrame`). The label is the failed lookup's label, which
+  stays `errorLabelBase` plus the discriminant until SX73 (D1) writes seL4's
+  code 6. The return-ABI fixture records the frame of a walk stopped at the
+  missing leaf table (`x4=0x15`).
+- **Suites.** The binding suite expects 39 bits left on a carved root with
+  no tables and on a root with no table page, 30 bits after one install, and
+  21 after two. The third install completes the walk and the frame maps, as
+  before. Every suite that maps a frame already installed its tables through
+  the live `.pageTableMap` arm or the root-server builders, so no fixture
+  changed path.
+- **Non-interference.** A refused map writes nothing, so the arm's projection
+  theorems are unchanged. The refusal's words depend only on the table page
+  and table slots of the address space the caller's own capability names
+  (`asidWalkRefusal_congr`).
+
+**D76: definitions and theorems restated by this part.** The reason for every
+row: the map's refusal of an incomplete walk is now seL4's failed lookup with
+the bits left, not `translationFault`.
+
+| Theorem or definition | Old statement | New statement |
+|---|---|---|
+| `vspaceMapFromFrameCap` | an incomplete walk answers `.translationFault` | answers `asidWalkRefused` (`.error (asidWalkRefusal …)`): `.failedLookup false (.missingCapability (walkBitsLeft))` |
+| `vspaceRemapRefusal` | an incomplete walk answers `.translationFault` | answers `mapWalkRefused root vaddr` (`.error (mapWalkRefusal root vaddr)`) |
+| `vspaceMapFromFrameCap_failedLookup_of_walkIncomplete` | (new) | past the frame checks, the window and the live record, an incomplete walk is the failed lookup with `walkBitsLeft` |
+| `vspaceRemapRefusal_failedLookup_of_walkIncomplete` | (new) | past the address space, alignment and the record, the same refusal |
+| `mapWalkRefusal_eq`, `mapWalkRefusal_payload`, `mapWalkRefusal_errorFrame` | (new) | the refusal is `failedLookup false (missingCapability bits)`; its three words and frame |
+| `walkBitsLeft_eq_pageBits_iff`, `walkBitsLeft_of_not_translationReady` | (new) | 12 bits left exactly when `translationReady`; otherwise 39, 30 or 21 |
+| `vspaceMapOrRemapFromFrameCap_of_walkRefused` | (new) | past the frame checks and the window, an incomplete walk answers `asidWalkRefusal` on the call's state |
+| `mapWalkRefused_eq`, `asidWalkRefused_eq` | (new) | the constant-result forms are the refusal's `.error` |
+| `asidWalkRefusal_congr` | (new) | the refusal reads only the resolved root's table page and slots |
+| `vspaceMapFromFrameCap_refuses_without_leafTable` | no leaf table: not `.ok` | unchanged; the error is now the failed lookup above |
+
 ## v0.37.125 — seL4's bounded delete, part 3.5.4: the leaf entry carries the mapping epoch (WS-SX SX53.3)
 
 - **The epoch tag writes the leaf entry.** `tagFrameMapping` stores the root

@@ -388,6 +388,52 @@ def missingLevelUnrolled (root : VSpaceRoot) (vaddr : SeLe4n.VAddr) : Option Nat
     cases h3 : (root.tables.find? fun s => s.level == 3 && s.index == PageTableSlot.indexOf 3 vaddr) <;>
     simp [List.find?, h1, h2, h3]
 
+/-- WS-SX SX53.3 part 3.6: **the bits the walk to `vaddr` leaves undecoded**,
+seL4's `lookupPTSlot`'s `ptBitsLeft` on AArch64 (4 KiB granule, four levels):
+the walk starts at the root's entry with `9 * 3 + 12 = 39` bits left and each
+table it passes through takes 9, so it stops with 39 where the level-1 table is
+missing, 30 where the level-2 table is, 21 where the leaf (level-3) table is,
+and 12 (`seL4_PageBits`) at the leaf entry, where a 4 KiB frame is mapped.  A
+root with no table page has nowhere for the walk to start: 39.  The
+specification of the refusal's bits; the kernel answers the refusal itself
+with a constant per branch (`Kernel.Architecture.mapWalkRefusal_eq`), so this
+is not compiled. -/
+noncomputable def walkBitsLeft (root : VSpaceRoot) (vaddr : SeLe4n.VAddr) : UInt8 :=
+  if root.tableBase.isNone then 39
+  else if !slotPresentIn 1 (PageTableSlot.indexOf 1 vaddr) root.tables then 39
+  else if !slotPresentIn 2 (PageTableSlot.indexOf 2 vaddr) root.tables then 30
+  else if !slotPresentIn 3 (PageTableSlot.indexOf 3 vaddr) root.tables then 21
+  else 12
+
+/-- **The walk leaves a page's bits exactly where a frame may be mapped**:
+`walkBitsLeft` is 12 (`seL4_PageBits`, `pageBitsForSize` of a 4 KiB frame)
+exactly when `translationReady` holds, so seL4's `ptBitsLeft !=
+pageBitsForSize(frameSize)` refusal is this kernel's `translationReady`
+refusal. -/
+theorem walkBitsLeft_eq_pageBits_iff (root : VSpaceRoot) (vaddr : SeLe4n.VAddr) :
+    root.walkBitsLeft vaddr = 12 ↔ root.translationReady vaddr = true := by
+  rw [translationReady_eq_unrolled]
+  unfold walkBitsLeft translationReadyUnrolled walkCompleteUnrolled
+  cases hb : root.tableBase <;>
+    cases h1 : slotPresentIn 1 (PageTableSlot.indexOf 1 vaddr) root.tables <;>
+    cases h2 : slotPresentIn 2 (PageTableSlot.indexOf 2 vaddr) root.tables <;>
+    cases h3 : slotPresentIn 3 (PageTableSlot.indexOf 3 vaddr) root.tables <;> simp
+
+/-- **A walk that stops short leaves 39, 30 or 21 bits**: the level-1, level-2
+or leaf table missing, as seL4's `lookupPTSlot` stops. -/
+theorem walkBitsLeft_of_not_translationReady (root : VSpaceRoot) (vaddr : SeLe4n.VAddr)
+    (h : root.translationReady vaddr = false) :
+    root.walkBitsLeft vaddr = 39 ∨ root.walkBitsLeft vaddr = 30 ∨
+      root.walkBitsLeft vaddr = 21 := by
+  rw [translationReady_eq_unrolled] at h
+  unfold walkBitsLeft
+  unfold translationReadyUnrolled walkCompleteUnrolled at h
+  cases hb : root.tableBase <;>
+    cases h1 : slotPresentIn 1 (PageTableSlot.indexOf 1 vaddr) root.tables <;>
+    cases h2 : slotPresentIn 2 (PageTableSlot.indexOf 2 vaddr) root.tables <;>
+    cases h3 : slotPresentIn 3 (PageTableSlot.indexOf 3 vaddr) root.tables <;>
+    simp [hb, h1, h2, h3] at h ⊢
+
 /-- WS-G6/F-P05: O(1) amortized page lookup via `HashMap[vaddr]?`.
 WS-H11: Returns `(PAddr × PagePermissions)` pair. -/
 noncomputable def lookup (root : VSpaceRoot) (vaddr : SeLe4n.VAddr) : Option (SeLe4n.PAddr × PagePermissions) :=

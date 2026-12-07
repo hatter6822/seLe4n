@@ -635,6 +635,7 @@ for driver in drivers:
             "vm-fault-instruction-plain-reply", "vm-fault-instruction-reply",
             "vm-fault-instruction-resume", "vm-fault-instruction-suspends", "vm-fault-queued",
             "vspace-map", "vspace-map-again", "vspace-map-copy", "vspace-map-moved",
+            "vspace-map-no-leaf-table",
             "vspace-unify-instruction", "vspace-unmap", "vspace-unmap-first",
             "vspace-root-delete", "vspace-unmap-moved", "vspace-map-beneath", "vspace-unmap-stale", "wait-blocks", "wait-on-carved", "wait-pending",
             "waited-partner-calls", "waited-reply-cap-mint", "waited-root-waits",

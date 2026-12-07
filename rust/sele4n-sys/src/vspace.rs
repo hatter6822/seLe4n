@@ -27,7 +27,11 @@ use sele4n_types::{Asid, CPtr, KernelResult, SyscallId, VAddr};
 /// not resolve to is `InvalidCapability`.  A **device** frame may be mapped
 /// neither executable nor cacheable, and a **RAM** frame must be mapped
 /// cacheable (`PolicyDenied` otherwise): set `PagePerms::CACHEABLE` exactly
-/// when the frame is RAM.
+/// when the frame is RAM.  The address space must hold the tables on the
+/// walk to `vaddr` (`page_table_map`); where one is missing the map is
+/// refused with `FailedLookup` (seL4's `seL4_FailedLookup`), not the source's,
+/// its lookup fault a missing capability with the bits the walk left (39, 30
+/// or 21).
 ///
 /// The mapping is recorded on the frame capability that made it, so deleting
 /// or revoking that capability unmaps it.  Mapping again through a capability
@@ -68,8 +72,10 @@ pub fn vspace_map(
 /// capability is `TruncatedMessage`.  The table is installed at the
 /// shallowest level the walk to `vaddr` is missing, so three calls make an
 /// address mappable; a fourth is refused with `TargetSlotOccupied` (seL4's `seL4_DeleteFirst`).  A carved
-/// address space maps a frame only where its walk is complete
-/// (`TranslationFault` otherwise).
+/// address space maps a frame only where its walk is complete; otherwise
+/// `vspace_map` is refused with `FailedLookup` (seL4's `seL4_FailedLookup`), not
+/// the source's, its lookup fault a missing capability with the bits the walk
+/// left: 39, 30 or 21 where the level-1, level-2 or leaf table is missing.
 ///
 /// Lean: `pageTableMap` (Architecture/PageTableInstall.lean), dispatched as
 /// `SyscallId.pageTableMap` in `API.lean` (WS-BP BP7.1, WS-SX SX6.3).

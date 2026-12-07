@@ -4460,6 +4460,23 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
             [FRAME_TYPE, CNODE_CAP, FRAME_SLOT],
             ROOT_IPC_BUFFER,
         ),
+        // WS-SX SX53.3 part 3.6: the page 2 MiB on holds no leaf table (the
+        // three tables cover `FRAME_VADDR`'s 2 MiB only), so the map is
+        // refused as seL4's `decodeARMFrameInvocation` refuses it:
+        // `seL4_FailedLookup`, not the source's (MR0 0), a missing
+        // capability (MR1 2) with `lookupPTSlot`'s 21 bits left (MR2),
+        // allocating nothing.
+        RoundTrip {
+            returns: refused_with(FAILED_LOOKUP, 3, [Some(0), Some(2), Some(21), None]),
+            ..page_map(
+                "vspace-map-no-leaf-table",
+                FRAME_CAP,
+                VSPACE_CAP,
+                FRAME_VADDR + (1 << 21),
+                FRAME_PERMS,
+                ROOT_IPC_BUFFER,
+            )
+        },
         page_map(
             "vspace-map",
             FRAME_CAP,

@@ -186,7 +186,7 @@ theorem vspaceRemapRefusal_ok {st : SystemState}
   · cases h
   next h3 =>
   split at h
-  · cases h
+  · simp at h
   next h4 =>
   split at h
   · cases h

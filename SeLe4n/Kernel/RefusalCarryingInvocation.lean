@@ -1101,6 +1101,17 @@ refusal is read where it is, never rebuilt. -/
                 match frameMappingAdmissible frameCap frame args.perms with
                 | .error e => .error (e, st)
                 | .ok () =>
+                  -- WS-SX SX53.3 part 3.6: a walk that stops short is refused
+                  -- here, on the state the call was made in, with the constant
+                  -- refusal (`asidWalkRefused`), not by the specification's arm
+                  -- (`vspaceMapOrRemapFromFrameCap_of_walkRefused`).
+                  if args.vaddr.inUserWindow && !Architecture.asidTranslationReady st args.asid args.vaddr then
+                    match (Architecture.asidWalkRefused st args.asid args.vaddr : Except KernelError Unit) with
+                    | .error e => .error (e, st)
+                    | .ok () =>
+                      RefusalCarrying.ofChecked false (fun st => st)
+                        (dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap) st
+                  else
                   RefusalCarrying.ofChecked (vspaceMapAdmittedAt st args frameCap frame rootId)
                     (fun st => vspaceMapPerformAt executingCore args.asid args.vaddr frame.base
                       args.perms rootId (frameCapObjId frameCap) frameCnode frameSlot st)
@@ -1971,11 +1982,18 @@ theorem dispatchInvocationByR_eq_of_ordinary (ctx : LabelingContext) (sid : Sysc
               | ok u =>
                 cases u
                 dsimp only
-                apply RefusalCarrying.ofChecked_eq
-                intro hA
-                simp only [dispatchInvocationBy, hD, hX, hO,
-                  vspaceMapOrRemapFromFrameCap_of_admitted tid executingCore args st frameSlot
-                    frameCap frame rootId hRs hA]
+                split
+                · next hC =>
+                  simp only [Bool.and_eq_true, Bool.not_eq_true'] at hC
+                  simp only [Architecture.asidWalkRefused_eq, RefusalCarrying.ofKernel,
+                    dispatchInvocationBy, hD, hX, hO,
+                    vspaceMapOrRemapFromFrameCap_of_walkRefused tid executingCore args st
+                      frameSlot frameCap frame hRs hLive' hFA hC.1 hC.2]
+                · apply RefusalCarrying.ofChecked_eq
+                  intro hA
+                  simp only [dispatchInvocationBy, hD, hX, hO,
+                    vspaceMapOrRemapFromFrameCap_of_admitted tid executingCore args st frameSlot
+                      frameCap frame rootId hRs hA]
     all_goals rfl
   case vspaceUnmap =>
     cases target
