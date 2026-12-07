@@ -211,7 +211,19 @@ theorem vspaceMapPageCheckedWithShootdownFromStatePerCore_ok_ghosts
               subst hF
               exact ⟨stB, rfl, hTail.trans (hRound.trans ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl, fun h => ⟨h, fun _ => rfl⟩⟩)⟩
 
-/-- The page-table write the map makes is a store. -/
+/-- The entry write is a store over an object of its kind, or nothing. -/
+theorem writeSlotEntry_preserves_bookkeepingAgrees {rootId : SeLe4n.ObjId} {level index : Nat}
+    {d e : UInt64} {st st' : SystemState} (hObjInv : st.objects.invExt)
+    (hB : st.bookkeepingAgrees)
+    (h : Architecture.writeSlotEntry rootId level index d e st = .ok ((), st')) :
+    st'.bookkeepingAgrees := by
+  rcases Architecture.writeSlotEntry_cases h with rfl | ⟨_, -, hR, hS⟩ | ⟨_, -, -, hT, hS⟩
+  · exact hB
+  · exact storeObject_preserves_bookkeepingAgrees_of_some hB hObjInv hS hR
+  · exact storeObject_preserves_bookkeepingAgrees_of_some hB hObjInv hS hT
+
+/-- The page-table write the map makes is a store, then (WS-SX SX53.3 part
+3.5.2) the write of the page's leaf entry. -/
 theorem vspaceMapPage_preserves_bookkeepingAgrees {asid : SeLe4n.ASID} {vaddr : SeLe4n.VAddr}
     {paddr : SeLe4n.PAddr} {perms : PagePermissions} {st st' : SystemState}
     (hObjInv : st.objects.invExt) (hB : st.bookkeepingAgrees)
@@ -233,9 +245,13 @@ theorem vspaceMapPage_preserves_bookkeepingAgrees {asid : SeLe4n.ASID} {vaddr : 
         | some root' =>
           rw [hMp] at h
           simp only at h
-          exact storeObject_preserves_bookkeepingAgrees_of_some
-            (st := Architecture.recordPhysicalWrites st _) (hB.of_objects_ghosts rfl ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl, fun h => ⟨h, fun _ => rfl⟩⟩) hObjInv h
+          obtain ⟨s1, hS, hWE⟩ := Architecture.storeThenWriteEntry_ok h
+          have hB1 := storeObject_preserves_bookkeepingAgrees_of_some
+            (st := Architecture.recordPhysicalWrites st _) (hB.of_objects_ghosts rfl ⟨rfl, rfl, rfl, Nat.le_refl _, rfl, rfl, fun h => ⟨h, fun _ => rfl⟩⟩) hObjInv hS
             (Architecture.resolveAsidRoot_some_implies_obj st asid rootId root hRes).2.1
+          exact writeSlotEntry_preserves_bookkeepingAgrees
+            (storeObject_preserves_objects_invExt (Architecture.recordPhysicalWrites st _) _ _ _
+              hObjInv hS) hB1 hWE
 
 /-- **The map keeps the agreement**: the root's store, the frame's and the
 root's epoch stores, and the record on the capability are each a store. -/
@@ -277,7 +293,7 @@ theorem vspaceUnmapPageWithShootdownAndIcacheBroadcast_preserves_bookkeepingAgre
   obtain ⟨-, hW, -⟩ := vspaceUnmapPageWithShootdownAndIcacheBroadcast_ok_frame ec asid vaddr st st'
     hI h
   obtain ⟨-, -, -, -, -, e⟩ := vspaceUnmap_ok_unmapPageState h
-  exact hB.of_vspaceObjectOnlyWrite (.of_vspaceRootOnlyWrite hW)
+  exact hB.of_vspaceObjectOnlyWrite hW
     (e ▸ unmapPageState_ghostsKept ec asid vaddr st)
 
 theorem vspaceMapFromFrameCap_mappingStage {tid : SeLe4n.ThreadId} {ec : Concurrency.CoreId}
@@ -311,7 +327,7 @@ theorem vspaceUnmapFrameCap_preserves_bookkeepingAgrees {ec : Concurrency.CoreId
     rw [unmapLivePages_eq_ok_state] at hU; cases hU; exact unmapLivePagesState_ghostsKept ec _ _
   obtain ⟨cn, _, hCn, -, hS⟩ := cspaceClearFrameMapping_ok_decompose _ st1 st' hC
   exact storeObject_preserves_bookkeepingAgrees_of_some
-    (hB.of_vspaceObjectOnlyWrite (.of_vspaceRootOnlyWrite hV) hG) hI1 hS
+    (hB.of_vspaceObjectOnlyWrite hV hG) hI1 hS
     ((SystemState.getCNode?_eq_some_iff st1 _ cn).mp hCn)
 
 /-- **The live `.vspaceUnmap` arm (`Page_Unmap`) keeps the mappings recorded.** -/

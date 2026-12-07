@@ -1,3 +1,63 @@
+## v0.37.123 — seL4's bounded delete, part 3.5.2: the frame map and unmap write the page's leaf entry (WS-SX SX53.3)
+
+- **The map and the unmap write the leaf entry.** `vspaceMapPage` stores the
+  root and then writes the page's entry in the leaf table the root's level-3
+  slot names, the descriptor (`userPageDescriptorValue`) and a zero second
+  word, as seL4's `storePTE`; `vspaceUnmapPage` writes both words zero, as
+  seL4's `InvalidPTE` (`storeThenWriteEntry`, `writeSlotEntry` at level 4,
+  index `leafEntryIndex`). The entry write moves beneath the address-space
+  transitions (`TableEntryWrite.lean`). Through them the live frame map, the
+  shootdown unmap, the remap and the teardown's unmap pass (`unmapPageState`)
+  write it too.
+- **Spec and compiled forms land together.** The compiled map
+  (`vspaceMapStepAt`) and unmap (`vspaceUnmapPerformAt`) write the same entry
+  in place, joined to the specification by their `_of_admitted` proofs and the
+  teardown's `@[csimp]` (`unmapPageState_eq_inPlace`); no entry allocates.
+- **The root server's buffer table holds the buffer's entry.** The level-3
+  table `rootServerTable` builds holds the buffer's leaf entry, as seL4's
+  `map_it_frame_cap` stores the PTE.
+- **`vspaceRootOnlyWrite` is retired.** Every frame step writes a page table
+  now, so the frames conclude `vspaceObjectOnlyWrite`, which moves beneath the
+  teardown with the entry-write state lemmas.
+- **The agreement is kept over the new writes.** A leaf entry write keeps the
+  table-entry agreement, which reads no leaf table's entries
+  (`tableEntriesAgree_writeSlotEntry_leaf`), and every slot recorded; a frame
+  step keeps both (`tableFactsKept`), and the frame steps' agreement theorems
+  take `tableRefsRecorded`.
+- **Non-interference over the new writes.** The leaf table carries its address
+  space's label (`tableLabelsFollowRoots`), so a frame step's two writes are
+  invisible wherever its root is (`storeThenWriteEntry_root_preserves_projection`),
+  and the frame steps keep the labelling
+  (`tableLabelsFollowRoots_storeThenWriteEntry_root`,
+  `vspaceUnmapPage_preserves_tableLabelsFollowRoots`).
+- `tableLinksKept.refl` is deleted: its last consumers were the frame steps'
+  table-link theorems this part replaces.
+- Table unmap and detach are unchanged. The agreement's leaf clause is part
+  3.5.3 and the epoch word part 3.5.4.
+
+**D76: definitions and theorems restated by this part.** seL4's reason for
+every row: the map writes the page's PTE in the leaf page table (`storePTE`)
+and the unmap writes `InvalidPTE` there, so both write that table as well as
+the address space's bookkeeping.
+
+| Theorem or definition | Old statement | New statement |
+|---|---|---|
+| `vspaceMapPage`, `vspaceUnmapPage` | store the root alone | store the root, then write the page's leaf entry: (descriptor, 0) on a map, (0, 0) on an unmap |
+| `unmapPageState`, `vspaceMapStepAt`, `vspaceUnmapPerformAt` | store the root alone | store the root, then write the leaf entry in place |
+| `rootServerTable` | the level-3 table's entries all invalid | the level-3 table holds the buffer's leaf entry |
+| `vspaceMapStepAt_objects`, `vspaceUnmapPerformAt_fields` | objects are the root store's | objects are the leaf write's over the root store |
+| `vspaceMapPage_ok_objects` | every key other than the root unchanged | every non-table key other than the root unchanged, and every table stays a table |
+| `vspaceUnmapFrameCapTeardownAt_objects_ne` | unchanged at a key holding no root | unchanged at a key holding no root and no page table (`hXT`) |
+| `vspaceRootOnlyWrite` and its lemmas (`.refl`, `.trans`, `.objBindingWords`, `.eq_of_not_root`, `vspaceRootOnlyWrite_runQueueStage`) | a frame step writes only the root | retired; the frames conclude `vspaceObjectOnlyWrite` (`.objBindingWords`, `.eq_of_not_translation'`, the run-queue and key frames over it) |
+| `vspaceMapPage_objects_offRoot`, `vspaceUnmapPage_objects_offRoot` | every object off the root unchanged | renamed `_roots_offRoot`: every root off the root unchanged |
+| `vspaceMapPage_preserves_projection`, `vspaceUnmapPage_preserves_projection`, `vspaceMapPageCheckedWithFlushFromState_preserves_projection`, `vspaceUnmapPageWithFlush_preserves_projection` | the step's premises, no labelling of its tables | adds `tableLabelsFollowRoots ctx st` |
+| `vspaceMapPageCheckedWithShootdownFromStatePerCore_preserves_projection`, `vspaceMapFromFrameCap_preserves_projection`, `vspaceUnmapPageWithShootdownAndIcacheBroadcast_preserves_projection`, `vspaceMapOrRemapFromFrameCap_preserves_projection` | the step's premises, no labelling of its tables | adds `tableLabelsFollowRoots ctx st` |
+| `NonInterferenceStep.vspaceMapPage`, `NonInterferenceStep.vspaceUnmapPage` | root hidden, then the step | root hidden, `tableLabelsFollowRoots ctx st`, then the step |
+| `nonInterference_perCore_vspaceMapPage`, `nonInterference_perCore_vspaceUnmapPage` | the step's premises, no labelling of its tables | adds `tableLabelsFollowRoots ctx st` |
+| `unmapPageState_preserves_projection`, `vspaceUnmapFrameCap_preserves_projection`, `unmapLivePagesState_preserves_projection` | the step's premises, no labelling of its tables | adds `tableLabelsFollowRoots ctx st` |
+| `vspaceMapPage_preserves_tableEntriesAgree`, `vspaceUnmapPage_preserves_tableEntriesAgree`, `vspaceMapFromFrameCap_preserves_tableEntriesAgree`, `vspaceUnmapPageWithShootdownAndIcacheBroadcast_preserves_tableEntriesAgree`, `vspaceMapOrRemapFromFrameCap_preserves_tableEntriesAgree` | the object table's invariant and the agreement | adds `tableRefsRecorded st` |
+| `vspaceMapPage_tableLinksKept`, `vspaceUnmapPage_tableLinksKept`, `vspaceMapFromFrameCap_tableLinksKept`, `vspaceUnmapPageWithShootdownAndIcacheBroadcast_tableLinksKept`, `unmapPageState_tableLinksKept`, `unmapLivePagesState_tableLinksKept` | the step keeps every table link | removed (a leaf write changes a page table); replaced by the `_tableFactsKept` forms: the step keeps every slot recorded and the agreement |
+
 ## v0.37.122 — seL4's bounded delete, part 3.5.1: the frame map's and unmap's footprints lock the leaf table (WS-SX SX53.3)
 
 - **The plan's part 3.5 is cut in three.** Measured 2026-12-07: every frame

@@ -176,7 +176,8 @@ open SeLe4n.Kernel.RobinHood in
   rw [rootWithoutTranslationCell_eq, rootWithoutEpochCells_eq]
 
 /-- WS-ZA ZA5.4: **an admitted unmap's writes**: the mapping erased in the
-root's slot, its invalid descriptor on the ledger, the executing core's flush,
+root's slot, its invalid descriptor on the ledger, the page's leaf entry written
+invalid in its table's slot (WS-SX SX53.3 part 3.5.2), the executing core's flush,
 the shootdown round (its descriptor written over the last drained one,
 `tlbShootdownBroadcastPage`), the initiator's drain, and — for an executable mapping —
 the instruction-cache broadcast, whose operand is read before the write
@@ -186,6 +187,7 @@ noncomputable def vspaceUnmapPerformAt (ec : Concurrency.CoreId) (asid : SeLe4n.
   let op? := Architecture.unmapIcacheOperand st asid vaddr
   let st1 := st.storeVSpaceRootWith rootId (rootWithoutMapping vaddr)
   let st1 := Architecture.recordPhysicalWrites st1 (mappedRootLedger st1 rootId vaddr)
+  let st1 := Architecture.writeSlotEntryState rootId 4 (Architecture.leafEntryIndex vaddr) 0 0 st1
   let st2 := { st1 with tlb := adapterFlushTlbByVAddr st1.tlb asid vaddr }
   let st3 := Architecture.tlbShootdownBroadcastPage st2 ec
     (Architecture.shootdownTargets ec) asid vaddr
@@ -255,19 +257,21 @@ theorem vspaceUnmapPageWithShootdownAndIcacheBroadcast_of_admitted (ec : Concurr
   dsimp only
   rw [hUn]
   dsimp only
-  rw [hStore]
+  rw [Architecture.storeThenWriteEntry_of_store hStore]
   unfold vspaceUnmapPerformAt
   dsimp only [Architecture.withShootdownRound]
   simp only [Architecture.tlbShootdownBroadcastPage_eq]
   cases Architecture.unmapIcacheOperand st asid vaddr <;> rfl
 
 /-- The unmap's writes before its instruction-cache operand: the mapping erased
-in the root's slot, its descriptor on the ledger, the flush, the shootdown round
-and the initiator's drain (`vspaceUnmapPerformAt`'s first five steps). -/
+in the root's slot, its descriptor on the ledger, the leaf entry written
+invalid, the flush, the shootdown round and the initiator's drain
+(`vspaceUnmapPerformAt`'s first six steps). -/
 @[noinline] def vspaceUnmapWritesAt (ec : Concurrency.CoreId) (asid : SeLe4n.ASID)
     (vaddr : SeLe4n.VAddr) (rootId : SeLe4n.ObjId) (st : SystemState) : SystemState :=
   let st1 := st.storeVSpaceRootWith rootId (rootWithoutMapping vaddr)
   let st1 := Architecture.recordPhysicalWrites st1 (mappedRootLedger st1 rootId vaddr)
+  let st1 := Architecture.writeSlotEntryState rootId 4 (Architecture.leafEntryIndex vaddr) 0 0 st1
   let st2 := { st1 with tlb := adapterFlushTlbByVAddr st1.tlb asid vaddr }
   let st3 := Architecture.tlbShootdownBroadcastPage st2 ec
     (Architecture.shootdownTargets ec) asid vaddr
@@ -331,11 +335,13 @@ def vspaceUnmapPerformAtCells (ec : Concurrency.CoreId) (asid : SeLe4n.ASID)
   rw [show vspaceUnmapWritesAt ec asid vaddr rootId st =
       Architecture.drainInitiatorPageOnCore
         (Architecture.tlbShootdownBroadcastPage
-          { Architecture.recordPhysicalWrites (st.storeVSpaceRootWith rootId (rootWithoutMapping vaddr))
-              (mappedRootLedger (st.storeVSpaceRootWith rootId (rootWithoutMapping vaddr)) rootId vaddr) with
-            tlb := adapterFlushTlbByVAddr
+          { Architecture.writeSlotEntryState rootId 4 (Architecture.leafEntryIndex vaddr) 0 0
               (Architecture.recordPhysicalWrites (st.storeVSpaceRootWith rootId (rootWithoutMapping vaddr))
-                (mappedRootLedger (st.storeVSpaceRootWith rootId (rootWithoutMapping vaddr)) rootId vaddr)).tlb
+                (mappedRootLedger (st.storeVSpaceRootWith rootId (rootWithoutMapping vaddr)) rootId vaddr)) with
+            tlb := adapterFlushTlbByVAddr
+              (Architecture.writeSlotEntryState rootId 4 (Architecture.leafEntryIndex vaddr) 0 0
+                (Architecture.recordPhysicalWrites (st.storeVSpaceRootWith rootId (rootWithoutMapping vaddr))
+                  (mappedRootLedger (st.storeVSpaceRootWith rootId (rootWithoutMapping vaddr)) rootId vaddr))).tlb
               asid vaddr }
           ec (Architecture.shootdownTargets ec) asid vaddr) ec asid vaddr from rfl]
   cases Architecture.resolveAsidRoot st asid with

@@ -59,8 +59,10 @@ theorem vspaceMapFromFrameCap_preserves_mappingsCovered (tid : SeLe4n.ThreadId)
         · cases hB
         · split at hB
           · cases hB
-          · exact storeObject_preserves_objects_invExt _ _ _ _
-              ((recordPhysicalWrites_objects _ _).symm ▸ hObjInv) hB
+          · obtain ⟨s1, hS, hWE⟩ := Architecture.storeThenWriteEntry_ok hB
+            exact Architecture.writeSlotEntry_preserves_objects_invExt
+              (storeObject_preserves_objects_invExt _ _ _ _
+                ((recordPhysicalWrites_objects _ _).symm ▸ hObjInv) hS) hWE
   have hC1 : mappingsCovered st1 := fun r rt hr => hCB r rt (hO1 ▸ hr)
   have hI1 : st1.objects.invExt := hO1 ▸ hIB
   have hC2 := tagFrameMapping_preserves_mappingsCovered hI1 hC1 hT
@@ -199,10 +201,15 @@ theorem unmapPageState_keepsSlots (ec : Concurrency.CoreId) (asid : SeLe4n.ASID)
     (fun R1 hR1 => by
       cases hR1
       exact ⟨r, hObj, hShape.2, fun s hs hn => absurd (hShape.1 ▸ hs) hn⟩)
-  refine ⟨fun id R' h => hRel id R' (hO ▸ h), ?_⟩
-  rw [hO]
-  exact storeObject_preserves_objects_invExt _ _ _ _ hInv0
+  have hInv1 := storeObject_preserves_objects_invExt _ _ _ _ hInv0
     (storeObject_eq_storeObjectState rid (.vspaceRoot r') _)
+  have hWE := Architecture.writeSlotEntry_eq_state rid 4 (Architecture.leafEntryIndex vaddr) 0 0
+    (storeObjectState rid (.vspaceRoot r')
+      (Architecture.recordPhysicalWrites st (Architecture.mappingStore? st r' vaddr).toList))
+  refine ⟨fun id R' h => hRel id R'
+    ((Architecture.writeSlotEntry_deep_root_iff (by decide) hInv1 hWE id R').1 (hO ▸ h)), ?_⟩
+  rw [hO]
+  exact Architecture.writeSlotEntry_preserves_objects_invExt hInv1 hWE
 
 /-- **The live pages' unmap keeps every slot and every table page.** -/
 theorem unmapLivePagesState_keepsSlots (ec : Concurrency.CoreId) :

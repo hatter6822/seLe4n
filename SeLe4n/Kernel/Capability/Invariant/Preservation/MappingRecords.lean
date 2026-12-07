@@ -346,7 +346,7 @@ theorem vspaceUnmapFrameCap_preserves_liveMappingsRecorded (ec : Concurrency.Cor
     st'.liveMappingsRecorded := by
   obtain ⟨st1, hU, hC⟩ := vspaceUnmapFrameCap_cases h
   obtain ⟨-, hVR, -⟩ := unmapLivePages_ok_frame ec _ st st1 hW.1 hU
-  have hV := vspaceObjectOnlyWrite.of_vspaceRootOnlyWrite hVR
+  have hV := hVR
   have hEq : st1 = unmapLivePagesState ec (slotMappedPages st addr) st := by
     rw [unmapLivePages_eq_ok_state] at hU; cases hU; rfl
   obtain ⟨hW1, hSh, hClr⟩ := unmapLivePagesState_clears ec (slotMappedPages st addr) st hW

@@ -64,28 +64,32 @@ theorem resolveAsidRoot_back_of_shrink {st s : SystemState} (hW : teardownWellFo
   exact ⟨r, hR0⟩
 
 /-- **The page teardown is invisible** when the root each listed page's ASID
-resolves to is hidden: each unmap stores its hidden root
-(`unmapPageState_preserves_projection`), and the roots each later page's ASID
-resolves to were those roots before the earlier unmaps. -/
+resolves to is hidden and every table a root holds carries the root's label:
+each unmap stores its hidden root and invalidates the page's leaf entry in a
+table that root holds (`unmapPageState_preserves_projection`), the roots each
+later page's ASID resolves to were those roots before the earlier unmaps, and
+the labels follow the shrunken roots (`tableLabelsFollowRoots.of_vspaceRootsShrink`). -/
 theorem unmapLivePagesState_preserves_projection (ec : CoreId) :
     ∀ (ps : List MappedPage) (st : SystemState), teardownWellFormed st →
+      tableLabelsFollowRoots ctx st →
       (∀ p ∈ ps, ∀ rid r, Architecture.resolveAsidRoot st p.asid = some (rid, r) →
         objectObservable ctx observer rid = false) →
       projectState ctx observer (unmapLivePagesState ec ps st) = projectState ctx observer st
-  | [], _, _, _ => rfl
-  | p :: rest, st, hW, hP => by
+  | [], _, _, _, _ => rfl
+  | p :: rest, st, hW, hLb, hP => by
     unfold unmapLivePagesState
     split
     · next hL =>
       obtain ⟨rid, root, root', hR, hU⟩ := mappedPageLive_unmapPage hL
       obtain ⟨hW1, hS1, -⟩ := unmapPageState_wellFormed (ec := ec) hW hR hU
-      refine (unmapLivePagesState_preserves_projection ec rest _ hW1 ?_).trans
+      refine (unmapLivePagesState_preserves_projection ec rest _ hW1
+          (hLb.of_vspaceRootsShrink hS1) ?_).trans
         (unmapPageState_preserves_projection ec p.asid p.vaddr st hW.1
-          (hP p List.mem_cons_self))
+          (hP p List.mem_cons_self) hLb)
       intro q hq rid' r' hR'
       obtain ⟨r, hR0⟩ := resolveAsidRoot_back_of_shrink hW hS1 hR'
       exact hP q (List.mem_cons_of_mem _ hq) rid' r hR0
-    · exact unmapLivePagesState_preserves_projection ec rest st hW
+    · exact unmapLivePagesState_preserves_projection ec rest st hW hLb
         (fun q hq => hP q (List.mem_cons_of_mem _ hq))
 
 /-- **The table detach is invisible** when each orphan's root is hidden and
@@ -374,7 +378,8 @@ theorem cspaceDeleteSlotTeardown_preserves_projection {ec : CoreId} {addr : CSpa
     rw [SystemState.getPageTable?_eq_some_iff] at hpt ⊢
     exact cspaceDeleteSlot_pageTable_back hW.1 hD hpt
   obtain ⟨hWd, hSd, -⟩ := detachPageTablesState_wellFormed (pageTablesOrphaned named st1) st1 hW1
-  refine (unmapLivePagesState_preserves_projection ec _ _ hWd ?_).trans
+  refine (unmapLivePagesState_preserves_projection ec _ _ hWd
+      ((hLabels.of_vspaceRootsShrink hS1).of_vspaceRootsShrink hSd) ?_).trans
     (detachPageTablesState_preserves_projection _ st1 hW1 (hLabels.of_vspaceRootsShrink hS1) hOrph)
   intro p hp rid r hR
   obtain ⟨r0, hR0⟩ := resolveAsidRoot_back_of_shrink hW (hS1.trans hSd) hR

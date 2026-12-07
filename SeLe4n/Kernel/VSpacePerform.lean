@@ -264,14 +264,17 @@ slot's own capability (`CNode.recordMappingCells`). -/
   | none => st
 
 /-- WS-ZA ZA5.4: **the map's address-space step, written in place** — the
-mapping in the root's slot, its descriptor store on the ledger, the executing
-core's flush, drain and fill (`vspaceMapPageCheckedWithShootdownFromStatePerCore`
-on an admitted fresh map). -/
+mapping in the root's slot, its descriptor store on the ledger, the page's leaf
+entry written with its descriptor in the leaf table's slot (WS-SX SX53.3 part
+3.5.2), the executing core's flush, drain and fill
+(`vspaceMapPageCheckedWithShootdownFromStatePerCore` on an admitted fresh map). -/
 @[inline] def vspaceMapStepAt (ec : Concurrency.CoreId) (asid : SeLe4n.ASID)
     (vaddr : SeLe4n.VAddr) (paddr : SeLe4n.PAddr) (perms : PagePermissions)
     (rootId : SeLe4n.ObjId) (st : SystemState) : SystemState :=
   let st1 := st.storeVSpaceRootWith rootId (rootWithMapping vaddr paddr perms)
   let st1 := Architecture.recordPhysicalWrites st1 (mappedRootLedger st1 rootId vaddr)
+  let st1 := Architecture.writeSlotEntryState rootId 4 (Architecture.leafEntryIndex vaddr)
+    (Architecture.userPageDescriptorValue paddr perms) 0 st1
   let st2 := { st1 with tlb := adapterFlushTlbByVAddr st1.tlb asid vaddr }
   Architecture.tlbFillOnCore
     (Architecture.drainInitiatorPageOnCore st2 ec asid vaddr) ec asid vaddr
@@ -387,7 +390,7 @@ theorem vspaceMapPageCheckedWithShootdownFromStatePerCore_eq_stepAt
   unfold Architecture.vspaceMapPageWithFlush Architecture.vspaceMapPage
   rw [hRes]
   simp only [hWx, hAl, Bool.not_true, Bool.false_eq_true, ↓reduceIte, hMap]
-  rw [hStore]
+  rw [Architecture.storeThenWriteEntry_of_store hStore]
   rfl
 
 open SeLe4n.Kernel.RobinHood in
@@ -432,26 +435,39 @@ theorem cspaceRecordFrameMapping_eq_recordAt (st : SystemState) (addr : CSpaceAd
   rw [(SystemState.getCNode?_eq_some_iff st addr.cnode cn).2 hC]
   simp only [hL]
 
-/-- The address-space step writes only the root among the objects, and keeps
-the ASID table. -/
+/-- The address-space step writes the root and the page's leaf entry among the
+objects, and keeps the ASID table. -/
 theorem vspaceMapStepAt_objects (ec : Concurrency.CoreId) (asid : SeLe4n.ASID)
     (vaddr : SeLe4n.VAddr) (paddr : SeLe4n.PAddr) (perms : PagePermissions)
     (rootId : SeLe4n.ObjId) (st : SystemState) :
     (vspaceMapStepAt ec asid vaddr paddr perms rootId st).objects =
-        (st.storeVSpaceRootWith rootId (rootWithMapping vaddr paddr perms)).objects ∧
+        (Architecture.writeSlotEntryState rootId 4 (Architecture.leafEntryIndex vaddr)
+          (Architecture.userPageDescriptorValue paddr perms) 0
+          (st.storeVSpaceRootWith rootId (rootWithMapping vaddr paddr perms))).objects ∧
       (vspaceMapStepAt ec asid vaddr paddr perms rootId st).asidPools =
         (st.storeVSpaceRootWith rootId (rootWithMapping vaddr paddr perms)).asidPools := by
   unfold vspaceMapStepAt
+  dsimp only
+  generalize hS1 : Architecture.recordPhysicalWrites (st.storeVSpaceRootWith rootId (rootWithMapping vaddr paddr perms))
+      (mappedRootLedger (st.storeVSpaceRootWith rootId (rootWithMapping vaddr paddr perms)) rootId vaddr) = s1
+  have hO1 : s1.objects = (st.storeVSpaceRootWith rootId (rootWithMapping vaddr paddr perms)).objects := by
+    rw [← hS1]; rfl
+  have hA1 : s1.asidPools = (st.storeVSpaceRootWith rootId (rootWithMapping vaddr paddr perms)).asidPools := by
+    rw [← hS1]; rfl
+  generalize hW : Architecture.writeSlotEntryState rootId 4 (Architecture.leafEntryIndex vaddr)
+    (Architecture.userPageDescriptorValue paddr perms) 0 s1 = w
   have h := Architecture.tlbFillOnCore_frame
     (Architecture.drainInitiatorPerCoreView
-      { Architecture.recordPhysicalWrites (st.storeVSpaceRootWith rootId (rootWithMapping vaddr paddr perms))
-          (mappedRootLedger (st.storeVSpaceRootWith rootId (rootWithMapping vaddr paddr perms)) rootId vaddr) with
-        tlb := adapterFlushTlbByVAddr
-          (Architecture.recordPhysicalWrites (st.storeVSpaceRootWith rootId (rootWithMapping vaddr paddr perms))
-            (mappedRootLedger (st.storeVSpaceRootWith rootId (rootWithMapping vaddr paddr perms)) rootId vaddr)).tlb
-          asid vaddr }
+      { w with tlb := adapterFlushTlbByVAddr w.tlb asid vaddr }
       ec [Architecture.encodePageInvalidation asid vaddr]) ec asid vaddr
-  exact ⟨h.1, h.2.1⟩
+  have hWw := Architecture.writeSlotEntry_ok_with (Architecture.writeSlotEntry_eq_state rootId 4
+    (Architecture.leafEntryIndex vaddr) (Architecture.userPageDescriptorValue paddr perms) 0 s1)
+  rw [hW] at hWw
+  refine ⟨h.1.trans ?_, h.2.1.trans ?_⟩
+  · show w.objects = _
+    rw [← hW, Architecture.writeSlotEntryState_objects_congr hO1]
+  · show w.asidPools = _
+    rw [hWw]; exact hA1
 
 open SeLe4n.Kernel.RobinHood in
 /-- **WS-ZA ZA5.4: an admitted frame map is its writes.**  The obligation the
@@ -499,22 +515,41 @@ theorem vspaceMapFromFrameCap_of_admitted (tid : SeLe4n.ThreadId) (ec : Concurre
   let f := rootWithMapping args.vaddr frame.base args.perms
   let st3 := vspaceMapStepAt ec args.asid args.vaddr frame.base args.perms rootId st
   obtain ⟨hO3, hA3⟩ := vspaceMapStepAt_objects ec args.asid args.vaddr frame.base args.perms rootId st
-  have hO3' : st3.objects = st.objects.insert rootId (.vspaceRoot (f root)) := by
-    rw [hO3, SystemState.storeVSpaceRootWith_objects hR f]
+  -- the root store, then the leaf entry: an in-place insert over a present key
+  let sR := st.storeVSpaceRootWith rootId f
+  have hOR : sR.objects = st.objects.insert rootId (.vspaceRoot (f root)) :=
+    SystemState.storeVSpaceRootWith_objects hR f
+  have hInRR : sR.objects.findsInPlace rootId = true := by
+    rw [hOR, RHTable.findsInPlace_insert_of_findsInPlace _ _ hInR]; exact hInR
+  have hNoR : sR.objects.noResizeDue := RHTable.noResizeDue_of_findsInPlace hInRR
+  have hRR : sR.objects[rootId]? = some (.vspaceRoot (f root)) := by
+    rw [hOR, RHTable_getElem?_eq_get?, RHTable.get?_insert_self_of_findsInPlace _ hInR]
+  have hKeep : ∀ x, (∀ t, sR.objects[x]? ≠ some (KernelObject.pageTable t)) →
+      st3.objects[x]? = sR.objects[x]? := fun x hX => by
+    rw [hO3]; exact Architecture.writeSlotEntryState_get?_of_not_table (by decide) hNoR hX
+  have hFind : ∀ k, st3.objects.findsInPlace k = sR.objects.findsInPlace k := fun k => by
+    rw [hO3]; exact Architecture.writeSlotEntryState_findsInPlace k (by decide) hNoR
   have hA3' : st3.asidPools = st.asidPools := by
     rw [hA3, SystemState.storeVSpaceRootWith_asidPools]
   have hR3 : st3.objects[rootId]? = some (.vspaceRoot (f root)) := by
-    rw [hO3', RHTable_getElem?_eq_get?, RHTable.get?_insert_self_of_findsInPlace _ hInR]
-  have hFr3 : st3.objects[frameObjId]? = some (.frame frame) := by
-    rw [hO3', RHTable_getElem?_eq_get?, RHTable.get?_insert_ne_of_findsInPlace _ _ hInR hNe]
+    rw [hKeep rootId (fun t h => by rw [hRR] at h; cases h), hRR]
+  have hFrR : sR.objects[frameObjId]? = some (.frame frame) := by
+    rw [hOR, RHTable_getElem?_eq_get?, RHTable.get?_insert_ne_of_findsInPlace _ _ hInR hNe]
     exact hFr
+  have hFr3 : st3.objects[frameObjId]? = some (.frame frame) := by
+    rw [hKeep frameObjId (fun t h => by rw [hFrR] at h; cases h), hFrR]
   have hInAfterStep : st3.objects.findsInPlace rootId = true := by
-    rw [hO3', RHTable.findsInPlace_insert_of_findsInPlace _ _ hInR]; exact hInR
+    rw [hFind]; exact hInRR
   have hP3 : ∀ oid, st3.asidPoolAt? oid = st.asidPoolAt? oid := fun oid => by
+    have hW : st3.asidPoolAt? oid = (Architecture.writeSlotEntryState rootId 4
+        (Architecture.leafEntryIndex args.vaddr)
+        (Architecture.userPageDescriptorValue frame.base args.perms) 0 sR).asidPoolAt? oid := by
+      unfold SystemState.asidPoolAt?; rw [hO3]
+    rw [hW, Architecture.writeSlotEntryState_asidPoolAt? oid (by decide) hNoR]
     unfold SystemState.asidPoolAt?
     by_cases hk : rootId = oid
-    · subst hk; rw [hR3, hR]
-    · rw [hO3', RHTable_getElem?_eq_get?, RHTable.get?_insert_ne_of_findsInPlace _ _ hInR hk,
+    · subst hk; rw [hRR, hR]
+    · rw [hOR, RHTable_getElem?_eq_get?, RHTable.get?_insert_ne_of_findsInPlace _ _ hInR hk,
         ← RHTable_getElem?_eq_get?]
   have hH3 : st3.asidHolds args.asid rootId = true := by
     refine SystemState.asidHolds_of_asidLookup ?_
@@ -534,7 +569,7 @@ theorem vspaceMapFromFrameCap_of_admitted (tid : SeLe4n.ThreadId) (ec : Concurre
     rw [hO4, RHTable_getElem?_eq_get?, RHTable.get?_insert_ne_of_findsInPlace _ _ hInAfterStep hNe]
     exact hFr3
   have hInF4 : st4.objects.findsInPlace frameObjId = true := by
-    rw [hO4, RHTable.findsInPlace_insert_of_findsInPlace _ _ hInAfterStep, hO3',
+    rw [hO4, RHTable.findsInPlace_insert_of_findsInPlace _ _ hInAfterStep, hFind, hOR,
       RHTable.findsInPlace_insert_of_findsInPlace _ _ hInR]
     exact hInF
   have hO5 : st5.objects = st4.objects.insert frameObjId (.frame (frameWithNextEpoch args.perms frame)) :=
@@ -553,12 +588,18 @@ theorem vspaceMapFromFrameCap_of_admitted (tid : SeLe4n.ThreadId) (ec : Concurre
       · cases hC
   have hCR : frameSlot.cnode ≠ rootId := by intro h; rw [h, hR] at hCn; cases hCn
   have hCF : frameSlot.cnode ≠ frameObjId := by intro h; rw [h, hFr] at hCn; cases hCn
+  have hCnR : sR.objects[frameSlot.cnode]? = some (.cnode cn) := by
+    rw [hOR, RHTable_getElem?_eq_get?,
+      RHTable.get?_insert_ne_of_findsInPlace _ _ hInR (Ne.symm hCR)]
+    exact hCn
+  have hCn3 : st3.objects[frameSlot.cnode]? = some (.cnode cn) := by
+    rw [hKeep _ (fun t h => by rw [hCnR] at h; cases h), hCnR]
   have hCn5 : st5.objects[frameSlot.cnode]? = some (.cnode cn) := by
     rw [hO5, RHTable_getElem?_eq_get?,
       RHTable.get?_insert_ne_of_findsInPlace _ _ hInF4 (Ne.symm hCF), hO4,
-      RHTable.get?_insert_ne_of_findsInPlace _ _ hInAfterStep (Ne.symm hCR), hO3',
-      RHTable.get?_insert_ne_of_findsInPlace _ _ hInR (Ne.symm hCR)]
-    exact hCn
+      RHTable.get?_insert_ne_of_findsInPlace _ _ hInAfterStep (Ne.symm hCR),
+      ← RHTable_getElem?_eq_get?]
+    exact hCn3
   have hRec := cspaceRecordFrameMapping_eq_recordAt st5 frameSlot
     { asid := args.asid, vaddr := args.vaddr, epoch := frame.mapEpoch } cn frameCap hCn5 hLk
   -- the arm

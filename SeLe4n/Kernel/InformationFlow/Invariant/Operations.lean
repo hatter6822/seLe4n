@@ -853,6 +853,107 @@ theorem switchDomain_preserves_lowEquivalent
 -- WS-H9: VSpace NI proofs (Part D)
 -- ============================================================================
 
+section EntryWriteProjection
+
+variable {ctx : LabelingContext} {observer : IfObserver}
+
+/-- A table a hidden root holds is hidden, when tables follow their roots'
+labels. -/
+theorem tableLabelsFollowRoots.hidden {st : SystemState} (hL : tableLabelsFollowRoots ctx st)
+    {rootId : SeLe4n.ObjId} {root : VSpaceRoot} (hR : st.objects[rootId]? = some (.vspaceRoot root))
+    (hHigh : objectObservable ctx observer rootId = false) {s : PageTableSlot}
+    (hs : s ∈ root.tables) : objectObservable ctx observer s.table = false := by
+  unfold objectObservable at hHigh ⊢
+  rw [hL rootId root s hR hs]; exact hHigh
+
+/-- WS-SX SX53.3 part 3.3: **the parent-entry write is invisible** when the root
+and every table it holds are hidden: it stores the root's top level or one of
+those tables. -/
+theorem writeSlotEntry_preserves_projection {st st' : SystemState} {rootId : SeLe4n.ObjId}
+    {level index : Nat} {d e : UInt64} (hObjInv : st.objects.invExt)
+    (hRootHigh : objectObservable ctx observer rootId = false)
+    (hTabs : ∀ root, st.objects[rootId]? = some (.vspaceRoot root) → ∀ s ∈ root.tables,
+      objectObservable ctx observer s.table = false)
+    (h : Architecture.writeSlotEntry rootId level index d e st = .ok ((), st')) :
+    projectState ctx observer st' = projectState ctx observer st := by
+  rcases Architecture.writeSlotEntry_cases h with hE | ⟨r, -, -, hs⟩ | ⟨t, -, hP, -, hs⟩
+  · rw [hE]
+  · exact storeObject_preserves_projection ctx observer _ _ _ _ hRootHigh hObjInv hs
+  · obtain ⟨root, s, hR, hm, he⟩ := Architecture.parentSlotTable_mem hP
+    rw [← he] at hs
+    exact storeObject_preserves_projection ctx observer _ _ _ _ (hTabs root hR s hm) hObjInv hs
+
+/-- WS-SX SX53.3 part 3.5.2: **a frame step's two writes are invisible** when
+its root is hidden and the tables follow their roots' labels: the root stored,
+then an entry of a table the root holds (the page's leaf entry), which carries
+the root's label (`tableLabelsFollowRoots`). -/
+theorem storeThenWriteEntry_root_preserves_projection {pre st' : SystemState}
+    {rootId : SeLe4n.ObjId} {root root' : VSpaceRoot} {level index : Nat} {d e : UInt64}
+    (hObjInv : pre.objects.invExt) (hRo : pre.objects[rootId]? = some (.vspaceRoot root))
+    (hTables : root'.tables = root.tables)
+    (hRootHigh : objectObservable ctx observer rootId = false)
+    (hLabels : tableLabelsFollowRoots ctx pre)
+    (h : Architecture.storeThenWriteEntry rootId (.vspaceRoot root') rootId level index d e pre
+      = .ok ((), st')) :
+    projectState ctx observer st' = projectState ctx observer pre := by
+  obtain ⟨stS, hS, hW⟩ := Architecture.storeThenWriteEntry_ok h
+  have h1 := storeObject_preserves_projection ctx observer _ _ _ _ hRootHigh hObjInv hS
+  have hInvS := storeObject_preserves_objects_invExt _ _ _ _ hObjInv hS
+  refine (writeSlotEntry_preserves_projection hInvS hRootHigh (fun r hr s hs => ?_) hW).trans h1
+  rw [storeObject_objects_eq _ _ _ _ hObjInv hS] at hr
+  cases hr
+  rw [hTables] at hs
+  exact hLabels.hidden hRo hRootHigh hs
+
+/-- WS-SX SX53.3 part 3.5.2: **a frame step's two writes keep every table
+labelled as its root**: the root stored keeps its tables, and the entry write
+below the top level keeps every root. -/
+theorem tableLabelsFollowRoots_storeThenWriteEntry_root {pre st' : SystemState}
+    {rootId : SeLe4n.ObjId} {root root' : VSpaceRoot} {level index : Nat} {d e : UInt64}
+    (hLv : 1 < level) (hObjInv : pre.objects.invExt)
+    (hRo : pre.objects[rootId]? = some (.vspaceRoot root))
+    (hTables : root'.tables = root.tables) (hL : tableLabelsFollowRoots ctx pre)
+    (h : Architecture.storeThenWriteEntry rootId (.vspaceRoot root') rootId level index d e pre
+      = .ok ((), st')) :
+    tableLabelsFollowRoots ctx st' := by
+  intro x r s hx hs
+  obtain ⟨stS, hS, hW⟩ := Architecture.storeThenWriteEntry_ok h
+  have hInvS := storeObject_preserves_objects_invExt _ _ _ _ hObjInv hS
+  rw [Architecture.writeSlotEntry_deep_root_iff hLv hInvS hW] at hx
+  by_cases hK : x = rootId
+  · subst hK
+    rw [storeObject_objects_eq _ _ _ _ hObjInv hS] at hx
+    cases hx
+    rw [hTables] at hs
+    exact hL _ root s hRo hs
+  · rw [storeObject_objects_ne _ _ _ _ _ hK hObjInv hS] at hx
+    exact hL x r s hx hs
+
+/-- WS-SX SX53.3 part 3.5.2: **the unmap keeps every table labelled as its
+root.** -/
+theorem vspaceUnmapPage_preserves_tableLabelsFollowRoots {asid : SeLe4n.ASID}
+    {vaddr : SeLe4n.VAddr} {st st' : SystemState} (hObjInv : st.objects.invExt)
+    (hL : tableLabelsFollowRoots ctx st)
+    (h : Architecture.vspaceUnmapPage asid vaddr st = .ok ((), st')) :
+    tableLabelsFollowRoots ctx st' := by
+  unfold Architecture.vspaceUnmapPage at h
+  cases hRes : Architecture.resolveAsidRoot st asid with
+  | none => rw [hRes] at h; cases h
+  | some pr =>
+    obtain ⟨rootId, root⟩ := pr
+    rw [hRes] at h
+    simp only at h
+    cases hUn : root.unmapPage vaddr with
+    | none => rw [hUn] at h; cases h
+    | some root' =>
+      rw [hUn] at h
+      simp only at h
+      exact tableLabelsFollowRoots_storeThenWriteEntry_root (pre := Architecture.recordPhysicalWrites st _)
+        (by decide) hObjInv (Architecture.resolveAsidRoot_some_implies_obj st asid rootId root hRes).2.1
+        (VSpaceRoot.unmapPage_tables_eq root root' vaddr hUn) hL h
+
+end EntryWriteProjection
+
 /-- WS-H9: vspaceMapPage at a non-observable VSpace root preserves projection,
 at every permission set the map admits (the refused ones write nothing). -/
 theorem vspaceMapPage_preserves_projection
@@ -862,6 +963,7 @@ theorem vspaceMapPage_preserves_projection
     (st st' : SystemState)
     (hRootHigh : ∀ rootId root, Architecture.resolveAsidRoot st asid = some (rootId, root) →
         objectObservable ctx observer rootId = false)
+    (hLabels : tableLabelsFollowRoots ctx st)
     (hObjInv : st.objects.invExt)
     (hStep : Architecture.vspaceMapPage asid vaddr paddr perms st = .ok ((), st')) :
     projectState ctx observer st' = projectState ctx observer st := by
@@ -884,8 +986,9 @@ theorem vspaceMapPage_preserves_projection
         simp only [hMap, Architecture.pageMappingAligned_of_mapPage hMap, Bool.not_true,
           Bool.false_eq_true, ↓reduceIte] at hStep
         have hHigh := hRootHigh rootId root hResolve
-        exact storeObject_preserves_projection ctx observer
-          (Architecture.recordPhysicalWrites st _) st' rootId _ hHigh hObjInv hStep
+        exact storeThenWriteEntry_root_preserves_projection (pre := Architecture.recordPhysicalWrites st _)
+          hObjInv (Architecture.resolveAsidRoot_some_implies_obj st asid rootId root hResolve).2.1
+          (VSpaceRoot.mapPage_tables_eq root root' vaddr paddr perms hMap) hHigh hLabels hStep
 
 /-- WS-H9: vspaceMapPage preserves low-equivalence. -/
 theorem vspaceMapPage_preserves_lowEquivalent
@@ -897,14 +1000,16 @@ theorem vspaceMapPage_preserves_lowEquivalent
         objectObservable ctx observer rootId = false)
     (hRootHigh₂ : ∀ rootId root, Architecture.resolveAsidRoot s₂ asid = some (rootId, root) →
         objectObservable ctx observer rootId = false)
+    (hLabels₁ : tableLabelsFollowRoots ctx s₁)
+    (hLabels₂ : tableLabelsFollowRoots ctx s₂)
     (hObjInv₁ : s₁.objects.invExt)
     (hObjInv₂ : s₂.objects.invExt)
     (hStep₁ : Architecture.vspaceMapPage asid vaddr paddr default s₁ = .ok ((), s₁'))
     (hStep₂ : Architecture.vspaceMapPage asid vaddr paddr default s₂ = .ok ((), s₂')) :
     lowEquivalent ctx observer s₁' s₂' := by
   unfold lowEquivalent; rw [
-    vspaceMapPage_preserves_projection ctx observer asid vaddr paddr s₁ s₁' hRootHigh₁ hObjInv₁ hStep₁,
-    vspaceMapPage_preserves_projection ctx observer asid vaddr paddr s₂ s₂' hRootHigh₂ hObjInv₂ hStep₂]
+    vspaceMapPage_preserves_projection ctx observer asid vaddr paddr s₁ s₁' hRootHigh₁ hLabels₁ hObjInv₁ hStep₁,
+    vspaceMapPage_preserves_projection ctx observer asid vaddr paddr s₂ s₂' hRootHigh₂ hLabels₂ hObjInv₂ hStep₂]
   exact hLow
 
 /-- WS-H9: vspaceUnmapPage at a non-observable VSpace root preserves projection. -/
@@ -914,6 +1019,7 @@ theorem vspaceUnmapPage_preserves_projection
     (st st' : SystemState)
     (hRootHigh : ∀ rootId root, Architecture.resolveAsidRoot st asid = some (rootId, root) →
         objectObservable ctx observer rootId = false)
+    (hLabels : tableLabelsFollowRoots ctx st)
     (hObjInv : st.objects.invExt)
     (hStep : Architecture.vspaceUnmapPage asid vaddr st = .ok ((), st')) :
     projectState ctx observer st' = projectState ctx observer st := by
@@ -928,8 +1034,9 @@ theorem vspaceUnmapPage_preserves_projection
     | some root' =>
       simp only [hUnmap] at hStep
       have hHigh := hRootHigh rootId root hResolve
-      exact storeObject_preserves_projection ctx observer
-        (Architecture.recordPhysicalWrites st _) st' rootId _ hHigh hObjInv hStep
+      exact storeThenWriteEntry_root_preserves_projection (pre := Architecture.recordPhysicalWrites st _)
+        hObjInv (Architecture.resolveAsidRoot_some_implies_obj st asid rootId root hResolve).2.1
+        (VSpaceRoot.unmapPage_tables_eq root root' vaddr hUnmap) hHigh hLabels hStep
 
 /-- WS-H9: vspaceUnmapPage preserves low-equivalence. -/
 theorem vspaceUnmapPage_preserves_lowEquivalent
@@ -941,14 +1048,16 @@ theorem vspaceUnmapPage_preserves_lowEquivalent
         objectObservable ctx observer rootId = false)
     (hRootHigh₂ : ∀ rootId root, Architecture.resolveAsidRoot s₂ asid = some (rootId, root) →
         objectObservable ctx observer rootId = false)
+    (hLabels₁ : tableLabelsFollowRoots ctx s₁)
+    (hLabels₂ : tableLabelsFollowRoots ctx s₂)
     (hObjInv₁ : s₁.objects.invExt)
     (hObjInv₂ : s₂.objects.invExt)
     (hStep₁ : Architecture.vspaceUnmapPage asid vaddr s₁ = .ok ((), s₁'))
     (hStep₂ : Architecture.vspaceUnmapPage asid vaddr s₂ = .ok ((), s₂')) :
     lowEquivalent ctx observer s₁' s₂' := by
   unfold lowEquivalent; rw [
-    vspaceUnmapPage_preserves_projection ctx observer asid vaddr s₁ s₁' hRootHigh₁ hObjInv₁ hStep₁,
-    vspaceUnmapPage_preserves_projection ctx observer asid vaddr s₂ s₂' hRootHigh₂ hObjInv₂ hStep₂]
+    vspaceUnmapPage_preserves_projection ctx observer asid vaddr s₁ s₁' hRootHigh₁ hLabels₁ hObjInv₁ hStep₁,
+    vspaceUnmapPage_preserves_projection ctx observer asid vaddr s₂ s₂' hRootHigh₂ hLabels₂ hObjInv₂ hStep₂]
   exact hLow
 
 /-- WS-H9: vspaceLookup is a read-only operation — it does not modify state. -/
@@ -986,13 +1095,15 @@ theorem vspaceMapPage_preserves_lowEquivalent_memoryOwnedHigh
         objectObservable ctx observer rootId = false)
     (hRootHigh₂ : ∀ rootId root, Architecture.resolveAsidRoot s₂ asid = some (rootId, root) →
         objectObservable ctx observer rootId = false)
+    (hLabels₁ : tableLabelsFollowRoots ctx s₁)
+    (hLabels₂ : tableLabelsFollowRoots ctx s₂)
     (hObjInv₁ : s₁.objects.invExt)
     (hObjInv₂ : s₂.objects.invExt)
     (hStep₁ : Architecture.vspaceMapPage asid vaddr paddr default s₁ = .ok ((), s₁'))
     (hStep₂ : Architecture.vspaceMapPage asid vaddr paddr default s₂ = .ok ((), s₂')) :
     lowEquivalent ctx observer s₁' s₂' := by
   exact vspaceMapPage_preserves_lowEquivalent ctx observer asid vaddr paddr
-    s₁ s₂ s₁' s₂' hLow hRootHigh₁ hRootHigh₂ hObjInv₁ hObjInv₂ hStep₁ hStep₂
+    s₁ s₂ s₁' s₂' hLow hRootHigh₁ hRootHigh₂ hLabels₁ hLabels₂ hObjInv₁ hObjInv₂ hStep₁ hStep₂
 
 /-- WS-I2/R-16: VSpace unmap preserves low-equivalence under optional memory
 ownership projection. Unmapping mutates VSpace metadata only. -/
@@ -1009,13 +1120,15 @@ theorem vspaceUnmapPage_preserves_lowEquivalent_memoryOwnedHigh
         objectObservable ctx observer rootId = false)
     (hRootHigh₂ : ∀ rootId root, Architecture.resolveAsidRoot s₂ asid = some (rootId, root) →
         objectObservable ctx observer rootId = false)
+    (hLabels₁ : tableLabelsFollowRoots ctx s₁)
+    (hLabels₂ : tableLabelsFollowRoots ctx s₂)
     (hObjInv₁ : s₁.objects.invExt)
     (hObjInv₂ : s₂.objects.invExt)
     (hStep₁ : Architecture.vspaceUnmapPage asid vaddr s₁ = .ok ((), s₁'))
     (hStep₂ : Architecture.vspaceUnmapPage asid vaddr s₂ = .ok ((), s₂')) :
     lowEquivalent ctx observer s₁' s₂' := by
   exact vspaceUnmapPage_preserves_lowEquivalent ctx observer asid vaddr
-    s₁ s₂ s₁' s₂' hLow hRootHigh₁ hRootHigh₂ hObjInv₁ hObjInv₂ hStep₁ hStep₂
+    s₁ s₂ s₁' s₂' hLow hRootHigh₁ hRootHigh₂ hLabels₁ hLabels₂ hObjInv₁ hObjInv₂ hStep₁ hStep₂
 
 theorem vspaceLookup_preserves_lowEquivalent
     (ctx : LabelingContext) (observer : IfObserver)
@@ -3904,6 +4017,7 @@ theorem vspaceMapPageCheckedWithFlushFromState_preserves_projection
     (st st' : SystemState)
     (hRootHigh : ∀ rootId root, Architecture.resolveAsidRoot st asid = some (rootId, root) →
         objectObservable ctx observer rootId = false)
+    (hLabels : tableLabelsFollowRoots ctx st)
     (hObjInv : st.objects.invExt)
     (hStep : Architecture.vspaceMapPageCheckedWithFlushFromState asid vaddr paddr perms st
               = .ok ((), st')) :
@@ -3928,7 +4042,7 @@ theorem vspaceMapPageCheckedWithFlushFromState_preserves_projection
           have hProj : projectState ctx observer pair.2 = projectState ctx observer st := by
             obtain ⟨_, stInner⟩ := pair
             exact vspaceMapPage_preserves_projection ctx observer asid vaddr paddr st stInner
-              hRootHigh hObjInv hInner
+              hRootHigh hLabels hObjInv hInner
           -- Adding TLB flush doesn't affect projection (TLB is not in projectState)
           show projectState ctx observer { pair.2 with tlb := _ } = projectState ctx observer st
           rw [← hProj]
@@ -3944,6 +4058,7 @@ theorem vspaceUnmapPageWithFlush_preserves_projection
     (st st' : SystemState)
     (hRootHigh : ∀ rootId root, Architecture.resolveAsidRoot st asid = some (rootId, root) →
         objectObservable ctx observer rootId = false)
+    (hLabels : tableLabelsFollowRoots ctx st)
     (hObjInv : st.objects.invExt)
     (hStep : Architecture.vspaceUnmapPageWithFlush asid vaddr st = .ok ((), st')) :
     projectState ctx observer st' = projectState ctx observer st := by
@@ -3958,7 +4073,7 @@ theorem vspaceUnmapPageWithFlush_preserves_projection
     have hProj : projectState ctx observer pair.2 = projectState ctx observer st := by
       obtain ⟨_, stInner⟩ := pair
       exact vspaceUnmapPage_preserves_projection ctx observer asid vaddr st stInner
-        hRootHigh hObjInv hInner
+        hRootHigh hLabels hObjInv hInner
     show projectState ctx observer { pair.2 with tlb := _ } = projectState ctx observer st
     rw [← hProj]
     rfl

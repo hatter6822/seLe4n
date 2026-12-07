@@ -121,12 +121,14 @@ inductive NonInterferenceStep
       (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr) (paddr : SeLe4n.PAddr)
       (hRootHigh : ∀ rootId root, Architecture.resolveAsidRoot st asid = some (rootId, root) →
           objectObservable ctx observer rootId = false)
+      (hLabels : tableLabelsFollowRoots ctx st)
       (hStep : Architecture.vspaceMapPage asid vaddr paddr default st = .ok ((), st'))
     : NonInterferenceStep ctx observer st st'
   | vspaceUnmapPage
       (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
       (hRootHigh : ∀ rootId root, Architecture.resolveAsidRoot st asid = some (rootId, root) →
           objectObservable ctx observer rootId = false)
+      (hLabels : tableLabelsFollowRoots ctx st)
       (hStep : Architecture.vspaceUnmapPage asid vaddr st = .ok ((), st'))
     : NonInterferenceStep ctx observer st st'
   | vspaceLookup
@@ -453,10 +455,10 @@ theorem step_preserves_projection
     pools_close
   | schedule hCurH hAllR hOp =>
     exact schedule_preserves_projection ctx observer st st' hCurH hAllR hObjInv hOp
-  | vspaceMapPage asid vaddr paddr hRH hOp =>
-    exact vspaceMapPage_preserves_projection ctx observer asid vaddr paddr st st' hRH hObjInv hOp
-  | vspaceUnmapPage asid vaddr hRH hOp =>
-    exact vspaceUnmapPage_preserves_projection ctx observer asid vaddr st st' hRH hObjInv hOp
+  | vspaceMapPage asid vaddr paddr hRH hLabels hOp =>
+    exact vspaceMapPage_preserves_projection ctx observer asid vaddr paddr st st' hRH hLabels hObjInv hOp
+  | vspaceUnmapPage asid vaddr hRH hLabels hOp =>
+    exact vspaceUnmapPage_preserves_projection ctx observer asid vaddr st st' hRH hLabels hObjInv hOp
   | vspaceLookup asid vaddr paddr hOp =>
     have := vspaceLookup_preserves_state st asid vaddr paddr st' hOp; subst this; rfl
   | cspaceCopy src dst mask hSH hDH hOp =>

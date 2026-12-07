@@ -350,8 +350,11 @@ theorem vspaceMapPage_preserves_mappingsCovered {asid : SeLe4n.ASID} {vaddr : Se
       | none => rw [hM] at h; cases h
       | some root' =>
         rw [hM] at h
-        exact mappingsCovered_storeRoot hInv hObjInv (recordPhysicalWrites_objects _ _)
-          (mapPage_mappingsCovered (hExt _ _ hObj) hWalk (hInv _ _ hObj) hM) h
+        obtain ⟨stS, hS, hW⟩ := storeThenWriteEntry_ok h
+        exact mappingsCovered_writeSlotEntry
+          (storeObject_preserves_objects_invExt (recordPhysicalWrites st _) _ _ _ hObjInv hS)
+          (mappingsCovered_storeRoot hInv hObjInv (recordPhysicalWrites_objects _ _)
+            (mapPage_mappingsCovered (hExt _ _ hObj) hWalk (hInv _ _ hObj) hM) hS) hW
 
 /-- **The unmap keeps the fact.** -/
 theorem vspaceUnmapPage_preserves_mappingsCovered {asid : SeLe4n.ASID} {vaddr : SeLe4n.VAddr}
@@ -371,8 +374,11 @@ theorem vspaceUnmapPage_preserves_mappingsCovered {asid : SeLe4n.ASID} {vaddr : 
   | none => rw [hU] at h; cases h
   | some root' =>
     rw [hU] at h
-    exact mappingsCovered_storeRoot hInv hObjInv (recordPhysicalWrites_objects _ _)
-      (unmapPage_mappingsCovered (hWF _ _ hObj) (hInv _ _ hObj) hU) h
+    obtain ⟨stS, hS, hW⟩ := storeThenWriteEntry_ok h
+    exact mappingsCovered_writeSlotEntry
+      (storeObject_preserves_objects_invExt (recordPhysicalWrites st _) _ _ _ hObjInv hS)
+      (mappingsCovered_storeRoot hInv hObjInv (recordPhysicalWrites_objects _ _)
+        (unmapPage_mappingsCovered (hWF _ _ hObj) (hInv _ _ hObj) hU) hS) hW
 
 /-- **A store keeps the fact** when what it stores, if an address space, keeps
 it. -/

@@ -344,7 +344,7 @@ theorem vspaceUnmapPageWithShootdownAndIcacheBroadcast {ec : Concurrency.CoreId}
   simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at hE
   have hF := vspaceUnmapPageWithShootdownAndIcacheBroadcast_ok_frame ec asid vaddr st st'
     (KernelRecords.objects_invExt hK) h
-  exact of_vspaceObjectOnlyWrite (.of_vspaceRootOnlyWrite hF.2.1)
+  exact of_vspaceObjectOnlyWrite hF.2.1
     (fun hK => hE ▸ (unmapPageState_wellFormed (ec := ec) hK.1 hR hU').1)
     (by rw [vspaceUnmapPageWithShootdownAndIcacheBroadcast_machine_eq h]) hK
 
@@ -437,7 +437,7 @@ theorem vspaceMapPageCheckedWithShootdownFromStatePerCore {ec : Concurrency.Core
       = .ok ((), st')) : RecordsStage st st' := fun hK =>
   have hF := vspaceMapPageCheckedWithShootdownFromStatePerCore_ok_frame ec asid vaddr paddr perms
     st st' (KernelRecords.objects_invExt hK) h
-  of_vspaceObjectOnlyWrite (.of_vspaceRootOnlyWrite hF.2.1)
+  of_vspaceObjectOnlyWrite hF.2.1
     (fun hK => by
       obtain ⟨hC, hB, stB, hM, hO, hA⟩ :=
         vspaceMapPageCheckedWithShootdownFromStatePerCore_ok_tables ec asid vaddr paddr perms st st' h
@@ -495,7 +495,7 @@ theorem vspaceUnmapFrameCap {ec : Concurrency.CoreId} {addr : CSpaceAddr} {st st
     cases hU'; rfl
   refine RecordsStage.trans (b := st1) (fun hK => ?_) (fun hK => ?_)
   · obtain ⟨-, hV, -⟩ := unmapLivePages_ok_frame ec _ st st1 (KernelRecords.objects_invExt hK) hU
-    exact of_vspaceObjectOnlyWrite (.of_vspaceRootOnlyWrite hV)
+    exact of_vspaceObjectOnlyWrite hV
       (fun hK => by rw [hEq]; exact (unmapLivePagesState_clears ec _ st hK.1).1)
       (by rw [(unmapLivePages_framed ec _ st st1 hU).2]) hK
   · exact (RecordsFrame.storeObject (KernelRecords.objects_invExt hK) hS

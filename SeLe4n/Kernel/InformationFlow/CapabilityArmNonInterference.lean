@@ -78,15 +78,6 @@ theorem vspaceUnifyInstructionPage_preserves_projection {st st' : SystemState}
     · cases hStep
     · cases hStep; rfl
 
-/-- A table a hidden root holds is hidden, when tables follow their roots'
-labels. -/
-theorem tableLabelsFollowRoots.hidden {st : SystemState} (hL : tableLabelsFollowRoots ctx st)
-    {rootId : SeLe4n.ObjId} {root : VSpaceRoot} (hR : st.objects[rootId]? = some (.vspaceRoot root))
-    (hHigh : objectObservable ctx observer rootId = false) {s : PageTableSlot}
-    (hs : s ∈ root.tables) : objectObservable ctx observer s.table = false := by
-  unfold objectObservable at hHigh ⊢
-  rw [hL rootId root s hR hs]; exact hHigh
-
 /-- **A step whose roots hold only tables they held before keeps every table
 labelled as its root**: each root after it was the same id's root before it. -/
 theorem tableLabelsFollowRoots.of_vspaceRootsShrink {st st' : SystemState}
@@ -136,23 +127,6 @@ theorem pageTableMap_preserves_tableLabelsFollowRoots {st st' : SystemState}
       · rw [storeObject_objects_ne st st1 _ _ _ hX hObjInv hS1] at hx
         exact hL _ _ s hx hs
   exact hL2.of_vspaceRootsShrink (writeSlotEntry_vspaceRootsShrink hInv2 hW)
-
-/-- WS-SX SX53.3 part 3.3: **the parent-entry write is invisible** when the root
-and every table it holds are hidden: it stores the root's top level or one of
-those tables. -/
-theorem writeSlotEntry_preserves_projection {st st' : SystemState} {rootId : SeLe4n.ObjId}
-    {level index : Nat} {d e : UInt64} (hObjInv : st.objects.invExt)
-    (hRootHigh : objectObservable ctx observer rootId = false)
-    (hTabs : ∀ root, st.objects[rootId]? = some (.vspaceRoot root) → ∀ s ∈ root.tables,
-      objectObservable ctx observer s.table = false)
-    (h : Architecture.writeSlotEntry rootId level index d e st = .ok ((), st')) :
-    projectState ctx observer st' = projectState ctx observer st := by
-  rcases Architecture.writeSlotEntry_cases h with hE | ⟨r, -, -, hs⟩ | ⟨t, -, hP, -, hs⟩
-  · rw [hE]
-  · exact storeObject_preserves_projection ctx observer _ _ _ _ hRootHigh hObjInv hs
-  · obtain ⟨root, s, hR, hm, he⟩ := Architecture.parentSlotTable_mem hP
-    rw [← he] at hs
-    exact storeObject_preserves_projection ctx observer _ _ _ _ (hTabs root hR s hm) hObjInv hs
 
 /-- **`.pageTableMap` is invisible** when the table and the address space it is
 installed in are hidden: the install stores the table's record, then the root

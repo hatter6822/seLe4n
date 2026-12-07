@@ -1477,7 +1477,7 @@ theorem vspaceUnmapFrameCap_preserves_ipcInvariantFull
   obtain ⟨st1, hU, hC⟩ := vspaceUnmapFrameCap_cases hStep
   obtain ⟨hI1, hW1, -⟩ := unmapLivePages_ok_frame ec _ st st1 hObjInv hU
   exact cspaceClearFrameMapping_preserves_ipcInvariantFull addr st1 st' hI1
-    (ipcInvariantFull_of_vspaceObjectOnlyWrite (.of_vspaceRootOnlyWrite hW1) hInv) hC
+    (ipcInvariantFull_of_vspaceObjectOnlyWrite hW1 hInv) hC
 
 /-- **A free-index write preserves the bundle** (WS-ZA ZA5.4 part 13): the
 capability rewritten keeps its badge. -/
@@ -2536,92 +2536,26 @@ theorem schedContextUnbind_preserves_ipcInvariantFull
 -- §13  VSpace page-table arms (`.vspaceMap`, `.vspaceUnmap`)
 -- ============================================================================
 
-/-- A single object rewrite at a slot holding a `.vspaceRoot` on both sides —
-the page-table write shape shared by `.vspaceMap` and `.vspaceUnmap` — moves
-nothing any conjunct reads: the store view agrees on every IPC-read kind,
-CNodes are untouched, and the scheduler is framed. -/
-private theorem vspaceRootWrite_preserves_ipcInvariantFull
-    {st st' : SystemState} {key : SeLe4n.ObjId} {root root' : VSpaceRoot}
-    (hInv : ipcInvariantFull st)
-    (hPre : st.objects[key]? = some (.vspaceRoot root))
-    (hAt : st'.objects[key]? = some (.vspaceRoot root'))
-    (hNe : ∀ oid : SeLe4n.ObjId, oid ≠ key → st'.objects[oid]? = st.objects[oid]?) :
-    ipcInvariantFull st' := by
-  have hView := ipcReadViewAgreement.of_single_inert_write hNe
-    (by rw [hPre]; trivial) (by rw [hAt]; trivial)
-  have hCodes := sameNotificationBindings.of_single_inert_write hNe
-    (by rw [hPre]; trivial) (by rw [hAt]; trivial)
-  have hBack : ∀ (tid : SeLe4n.ThreadId) (tcb' : TCB),
-      st'.objects[tid.toObjId]? = some (.tcb tcb') →
-      ∃ tcb, st.objects[tid.toObjId]? = some (.tcb tcb) ∧
-        tcb.ipcState = tcb'.ipcState ∧ tcb.schedContextBinding = tcb'.schedContextBinding := by
-    intro tid tcb' h
-    by_cases hK : tid.toObjId = key
-    · rw [hK, hAt] at h
-      exact absurd (Option.some.inj h) (fun hx => KernelObject.noConfusion hx)
-    · rw [hNe _ hK] at h
-      exact ⟨tcb', h, rfl, rfl⟩
-  have hCap : capabilityBadgesWellFormed st' := by
-    intro oid cn slot cap badge hCn hLk hB
-    by_cases hK : oid = key
-    · rw [hK, hAt] at hCn
-      cases Option.some.inj hCn; simp [KernelObject.slotCap] at hLk
-    · rw [hNe _ hK] at hCn
-      exact hInv.badgeWellFormed.2 oid cn slot cap badge hCn hLk hB
-  exact ipcInvariantFull_of_readViewAgreement hView hCodes
-    hCap hInv
-
-/-- `.vspaceMap` base transition: the one object write replaces a
-`.vspaceRoot` with the same root plus one mapping — inert to every conjunct. -/
+/-- `.vspaceMap` base transition: the root stored with one more mapping and
+its leaf table's entry written, an address-translation-only write — inert to
+every conjunct. -/
 theorem vspaceMapPage_preserves_ipcInvariantFull
     (st st' : SystemState) (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
     (paddr : SeLe4n.PAddr) (perms : PagePermissions)
     (hObjInv : st.objects.invExt) (hInv : ipcInvariantFull st)
     (hStep : Architecture.vspaceMapPage asid vaddr paddr perms st = .ok ((), st')) :
     ipcInvariantFull st' := by
-  unfold Architecture.vspaceMapPage at hStep
-  cases hRes : Architecture.resolveAsidRoot st asid with
-  | none => simp [hRes] at hStep
-  | some pair =>
-      obtain ⟨rootId, root⟩ := pair
-      simp only [hRes] at hStep
-      obtain ⟨-, hPre, -⟩ :=
-        Architecture.resolveAsidRoot_some_implies_obj st asid rootId root hRes
-      split at hStep
-      · contradiction
-      · split at hStep
-        · contradiction
-        · cases hMp : root.mapPage vaddr paddr perms with
-          | none => simp [hMp] at hStep
-          | some root' =>
-              simp only [hMp] at hStep
-              exact vspaceRootWrite_preserves_ipcInvariantFull hInv hPre
-                (storeObject_objects_eq (Architecture.recordPhysicalWrites st _) st' rootId (.vspaceRoot root') hObjInv hStep)
-                (fun oid hNe =>
-                  storeObject_objects_ne (Architecture.recordPhysicalWrites st _) st' rootId oid (.vspaceRoot root') hNe hObjInv hStep)
+  exact ipcInvariantFull_of_vspaceObjectOnlyWrite
+    (vspaceMapPage_ok_frame asid vaddr paddr perms st st' hObjInv hStep).2.1 hInv
 
-/-- `.vspaceUnmap` base transition: same single-`.vspaceRoot`-write shape. -/
+/-- `.vspaceUnmap` base transition: the same address-translation-only write. -/
 theorem vspaceUnmapPage_preserves_ipcInvariantFull
     (st st' : SystemState) (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
     (hObjInv : st.objects.invExt) (hInv : ipcInvariantFull st)
     (hStep : Architecture.vspaceUnmapPage asid vaddr st = .ok ((), st')) :
     ipcInvariantFull st' := by
-  unfold Architecture.vspaceUnmapPage at hStep
-  cases hRes : Architecture.resolveAsidRoot st asid with
-  | none => simp [hRes] at hStep
-  | some pair =>
-      obtain ⟨rootId, root⟩ := pair
-      simp only [hRes] at hStep
-      obtain ⟨-, hPre, -⟩ :=
-        Architecture.resolveAsidRoot_some_implies_obj st asid rootId root hRes
-      cases hMp : root.unmapPage vaddr with
-      | none => simp [hMp] at hStep
-      | some root' =>
-          simp only [hMp] at hStep
-          exact vspaceRootWrite_preserves_ipcInvariantFull hInv hPre
-            (storeObject_objects_eq (Architecture.recordPhysicalWrites st _) st' rootId (.vspaceRoot root') hObjInv hStep)
-            (fun oid hNe =>
-              storeObject_objects_ne (Architecture.recordPhysicalWrites st _) st' rootId oid (.vspaceRoot root') hNe hObjInv hStep)
+  exact ipcInvariantFull_of_vspaceObjectOnlyWrite
+    (vspaceUnmapPage_ok_frame asid vaddr st st' hObjInv hStep).2.1 hInv
 
 /-- The local-flush wrapper adds a `tlb`-only rewrite over the base map. -/
 theorem vspaceMapPageWithFlush_preserves_ipcInvariantFull

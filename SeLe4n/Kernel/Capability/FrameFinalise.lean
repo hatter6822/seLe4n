@@ -485,137 +485,6 @@ theorem writeSlotEntry_vspaceRootsShrink {rootId : SeLe4n.ObjId} {level index : 
     fun _ _ he => by rw [← hEq]; exact he, fun _ hs => by rw [← hEq]; exact hs, ?_⟩
   rw [writeSlotEntry_asidLookup hInv h, ← hEq]; exact id
 
-/-- A table rewritten twice with its entries alone changed is rewritten once
-so. -/
-theorem pageTable_entriesOnly_trans {t1 t2 t3 : PageTableObject}
-    (hFirst : { t2 with entries := t1.entries } = t1) (hSecond : { t3 with entries := t2.entries } = t2) :
-    { t3 with entries := t1.entries } = t1 := by
-  cases t1; cases t2; cases t3
-  simp only [PageTableObject.mk.injEq] at hFirst hSecond ⊢
-  obtain ⟨a1, a2, a3, a4, a5, a6, -⟩ := hFirst
-  obtain ⟨b1, b2, b3, b4, b5, b6, -⟩ := hSecond
-  exact ⟨b1.trans a1, b2.trans a2, b3.trans a3, b4.trans a4, b5.trans a5, b6.trans a6, trivial⟩
-
-/-- **A write that touches address translation objects only**: at every key
-the object is unchanged, a VSpace root on both sides, or a page table on both
-sides with its entries alone changed.  What the table detach does — its root
-stores and its parent-entry writes — and, weaker than `vspaceRootOnlyWrite`,
-what every page teardown does too. -/
-def vspaceObjectOnlyWrite (st st' : SystemState) : Prop :=
-  ∀ oid : SeLe4n.ObjId, st'.objects[oid]? = st.objects[oid]? ∨
-    ((∃ r, st.objects[oid]? = some (.vspaceRoot r)) ∧
-     (∃ r', st'.objects[oid]? = some (.vspaceRoot r'))) ∨
-    (∃ t t', st.objects[oid]? = some (.pageTable t) ∧ st'.objects[oid]? = some (.pageTable t') ∧
-      { t' with entries := t.entries } = t)
-
-namespace vspaceObjectOnlyWrite
-
-theorem refl (st : SystemState) : vspaceObjectOnlyWrite st st := fun _ => Or.inl rfl
-
-theorem trans {s1 s2 s3 : SystemState} (hFirst : vspaceObjectOnlyWrite s1 s2)
-    (hSecond : vspaceObjectOnlyWrite s2 s3) : vspaceObjectOnlyWrite s1 s3 := by
-  intro oid
-  rcases hFirst oid with eFirst | ⟨r1, ⟨r2, h2⟩⟩ | ⟨t1, t2, h1, h2, qFirst⟩ <;>
-    rcases hSecond oid with eSecond | ⟨⟨r2', h2'⟩, r3⟩ | ⟨u2, u3, g2, g3, qSecond⟩
-  · exact Or.inl (eSecond.trans eFirst)
-  · exact Or.inr (Or.inl ⟨⟨r2', by rw [← eFirst]; exact h2'⟩, r3⟩)
-  · exact Or.inr (Or.inr ⟨u2, u3, by rw [← eFirst]; exact g2, g3, qSecond⟩)
-  · exact Or.inr (Or.inl ⟨r1, ⟨r2, by rw [eSecond]; exact h2⟩⟩)
-  · exact Or.inr (Or.inl ⟨r1, r3⟩)
-  · rw [h2] at g2; cases g2
-  · exact Or.inr (Or.inr ⟨t1, t2, h1, by rw [eSecond]; exact h2, qFirst⟩)
-  · rw [h2] at h2'; cases h2'
-  · rw [h2] at g2; cases g2
-    exact Or.inr (Or.inr ⟨t1, u3, h1, g3, pageTable_entriesOnly_trans qFirst qSecond⟩)
-
-/-- Every VSpace-root-only write touches address translation objects only. -/
-theorem of_vspaceRootOnlyWrite {st st' : SystemState} (h : vspaceRootOnlyWrite st st') :
-    vspaceObjectOnlyWrite st st' := fun oid => by
-  rcases h oid with e | hr
-  · exact Or.inl e
-  · exact Or.inr (Or.inl hr)
-
-/-- A table after an address-translation-only write was a table before, with
-its entries alone changed. -/
-theorem pageTable_back {st st' : SystemState} (h : vspaceObjectOnlyWrite st st')
-    {oid : SeLe4n.ObjId} {t' : PageTableObject} (ht : st'.objects[oid]? = some (.pageTable t')) :
-    ∃ t, st.objects[oid]? = some (.pageTable t) ∧ { t' with entries := t.entries } = t := by
-  rcases h oid with e | ⟨-, ⟨r, hr⟩⟩ | ⟨t, t2, h1, h2, hq⟩
-  · exact ⟨t', by rw [← e]; exact ht, by cases t'; rfl⟩
-  · rw [ht] at hr; cases hr
-  · rw [ht] at h2; cases h2; exact ⟨t, h1, hq⟩
-
-/-- A key holding neither a VSpace root nor a page table after an
-address-translation-only write is unchanged. -/
-theorem eq_of_not_translation' {st st' : SystemState} (h : vspaceObjectOnlyWrite st st')
-    {oid : SeLe4n.ObjId} (hNotRoot : ∀ r, st'.objects[oid]? ≠ some (.vspaceRoot r))
-    (hNotTable : ∀ t, st'.objects[oid]? ≠ some (.pageTable t)) :
-    st'.objects[oid]? = st.objects[oid]? := by
-  rcases h oid with e | ⟨-, ⟨r, hr⟩⟩ | ⟨_, t', -, ht', -⟩
-  · exact e
-  · exact absurd hr (hNotRoot r)
-  · exact absurd ht' (hNotTable t')
-
-/-- An address-translation-only write keeps every pool object. -/
-theorem asidPoolAt? {st st' : SystemState} (h : vspaceObjectOnlyWrite st st')
-    (oid : SeLe4n.ObjId) : st'.asidPoolAt? oid = st.asidPoolAt? oid := by
-  unfold SystemState.asidPoolAt?
-  rcases h oid with e | ⟨⟨r, hr⟩, ⟨r', hr'⟩⟩ | ⟨_, _, h1, h2, -⟩
-  · rw [e]
-  · rw [hr, hr']
-  · rw [h1, h2]
-
-/-- ...so, keeping the table, it keeps the pool view. -/
-theorem asidPoolView {st st' : SystemState} (h : vspaceObjectOnlyWrite st st')
-    (hT : st'.asidPools = st.asidPools) : st'.asidPoolView = st.asidPoolView :=
-  SystemState.asidPoolView_congr hT h.asidPoolAt?
-
-end vspaceObjectOnlyWrite
-
-/-- **The parent-entry write touches address translation objects only**: a root
-with its top level alone changed, or a table with its entries alone changed. -/
-theorem writeSlotEntry_vspaceObjectOnlyWrite {rootId : SeLe4n.ObjId} {level index : Nat}
-    {d e : UInt64} {st st' : SystemState} (hInv : st.objects.invExt)
-    (h : Architecture.writeSlotEntry rootId level index d e st = .ok ((), st')) :
-    vspaceObjectOnlyWrite st st' := fun oid => by
-  rcases Architecture.writeSlotEntry_objects_shape hInv h oid with hE | ⟨r, h1, h2⟩ | ⟨t, h1, h2⟩
-  · exact Or.inl hE
-  · exact Or.inr (Or.inl ⟨⟨r, h1⟩, ⟨_, h2⟩⟩)
-  · exact Or.inr (Or.inr ⟨t, _, h1, h2, by cases t; rfl⟩)
-
-/-- **The parent-entry write writes the object table alone.** -/
-theorem writeSlotEntryState_eq_with (rootId : SeLe4n.ObjId) (level index : Nat) (d e : UInt64)
-    (st : SystemState) :
-    Architecture.writeSlotEntryState rootId level index d e st =
-      { st with objects := (Architecture.writeSlotEntryState rootId level index d e st).objects } :=
-  Architecture.writeSlotEntry_ok_with (Architecture.writeSlotEntry_eq_state rootId level index d e st)
-
-/-- The parent-entry write moves no bookkeeping ghost: it is one same-kind
-store, or nothing. -/
-theorem writeSlotEntryState_ghostsKept (rootId : SeLe4n.ObjId) (level index : Nat) (d e : UInt64)
-    (st : SystemState) :
-    SystemState.ghostsKept (Architecture.writeSlotEntryState rootId level index d e st) st := by
-  rcases Architecture.writeSlotEntry_cases (Architecture.writeSlotEntry_eq_state rootId level index d e st) with
-    hE | ⟨r, -, hR, hS⟩ | ⟨t, -, -, hT, hS⟩
-  · rw [hE]; exact .refl _
-  · exact .storeObject_sameKind hS hR (by simp only [KernelObject.objectType])
-      (by simp only [KernelObject.objectType]; decide)
-  · exact .storeObject_sameKind hS hT (by simp only [KernelObject.objectType])
-      (by simp only [KernelObject.objectType]; decide)
-
-/-- The parent-entry write keeps the ASID pool table. -/
-theorem writeSlotEntryState_asidPools (rootId : SeLe4n.ObjId) (level index : Nat) (d e : UInt64)
-    (st : SystemState) :
-    (Architecture.writeSlotEntryState rootId level index d e st).asidPools = st.asidPools := by
-  have hWith := Architecture.writeSlotEntry_ok_with (Architecture.writeSlotEntry_eq_state rootId level index d e st)
-  rw [hWith]
-
-/-- The parent-entry write keeps every ASID pool object. -/
-theorem writeSlotEntryState_poolsKeptFrom (rootId : SeLe4n.ObjId) (level index : Nat) (d e : UInt64)
-    (st : SystemState) :
-    SystemState.poolsKeptFrom (Architecture.writeSlotEntryState rootId level index d e st) st :=
-  fun hI => (Architecture.writeSlotEntry_kindPreservingWrite hI
-    (Architecture.writeSlotEntry_eq_state rootId level index d e st)).ghosts.asidPoolObjects hI
 
 -- ============================================================================
 -- §2a  The detach and the unmap pass take the orphaned tables out
@@ -1037,7 +906,7 @@ theorem finaliseDestroyedCapabilities_ok_frame (ec : Concurrency.CoreId) (named 
   obtain ⟨st1, hD, hF⟩ := finaliseDestroyedCapabilities_ok ec named pages st st' h
   obtain ⟨hI1, hW1, hS1, -⟩ := detachPageTables_ok_frame _ st st1 hObjInv hD
   obtain ⟨hI2, hW2, hS2⟩ := unmapLivePages_ok_frame ec _ st1 st' hI1 hF
-  exact ⟨hI2, hW1.trans (.of_vspaceRootOnlyWrite hW2), hS2.trans hS1⟩
+  exact ⟨hI2, hW1.trans hW2, hS2.trans hS1⟩
 
 /-- **The page teardown writes no ASID pool slot.** -/
 theorem finaliseDestroyedCapabilities_asidPools (ec : Concurrency.CoreId) (named : List SeLe4n.ObjId)
@@ -1340,13 +1209,15 @@ so neither copies a table (`vspaceUnmapFrameCap_eq_performAt`). -/
   (vspaceUnmapFrameCapTeardownAt executingCore cnode slot st).storeCNodeWith cnode
     (·.clearMappingCells slot)
 
-/-- **The teardown leaves every object but the root it rewrites as it was** when
-no resize is due: one page's unmap stores the root over a present key, an
-in-place insert (`RHTable.get?_insert_ne_of_findsInPlace`), on every table. -/
+/-- **The teardown leaves every object but the root and the leaf table it
+rewrites as it was** when no resize is due: one page's unmap stores the root
+over a present key and writes its leaf table's entry, each an in-place insert
+(`RHTable.get?_insert_ne_of_findsInPlace`), on every table. -/
 theorem vspaceUnmapFrameCapTeardownAt_objects_ne (ec : Concurrency.CoreId)
     (cnode : SeLe4n.ObjId) (slot : SeLe4n.Slot) (st : SystemState) (x : SeLe4n.ObjId)
     (hNo : st.objects.noResizeDue)
-    (hX : ∀ r, st.objects[x]? ≠ some (.vspaceRoot r)) :
+    (hX : ∀ r, st.objects[x]? ≠ some (.vspaceRoot r))
+    (hXT : ∀ t, st.objects[x]? ≠ some (.pageTable t)) :
     (vspaceUnmapFrameCapTeardownAt ec cnode slot st).objects[x]? = st.objects[x]? := by
   have hPage : ∀ (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr),
       (unmapPageState ec asid vaddr st).objects[x]? = st.objects[x]? := by
@@ -1361,10 +1232,20 @@ theorem vspaceUnmapFrameCapTeardownAt_objects_ne (ec : Concurrency.CoreId)
         obtain ⟨-, hObj, -⟩ := Architecture.resolveAsidRoot_some_implies_obj st asid rid r hR
         rw [(unmapPageState_tables hR hU).1]
         have hNe : rid ≠ x := fun h => hX r (h ▸ hObj)
-        unfold storeObjectState storeObject
-        dsimp only
-        exact RobinHood.RHTable.get?_insert_ne_of_findsInPlace x _
-          (RobinHood.RHTable.findsInPlace_of_get? hNo hObj) hNe
+        have hIn := RobinHood.RHTable.findsInPlace_of_get? hNo hObj
+        have hS : (storeObjectState rid (.vspaceRoot r')
+            (Architecture.recordPhysicalWrites st (Architecture.mappingStore? st r' vaddr).toList)).objects
+            = st.objects.insert rid (.vspaceRoot r') := by
+          unfold storeObjectState storeObject; rfl
+        have hS0 : (storeObjectState rid (.vspaceRoot r')
+            (Architecture.recordPhysicalWrites st (Architecture.mappingStore? st r' vaddr).toList)).objects[x]?
+            = st.objects[x]? := by
+          rw [hS]
+          exact RobinHood.RHTable.get?_insert_ne_of_findsInPlace x _ hIn hNe
+        rw [Architecture.writeSlotEntryState_get?_of_not_table (by decide)
+          (RobinHood.RHTable.noResizeDue_of_findsInPlace (k := rid) (by
+            rw [hS, RobinHood.RHTable.findsInPlace_insert_of_findsInPlace _ _ hIn]; exact hIn))
+          (fun t h => hXT t (hS0 ▸ h)), hS0]
   unfold vspaceUnmapFrameCapTeardownAt
   split
   · split
@@ -1391,7 +1272,7 @@ theorem vspaceUnmapFrameCap_eq_performAt (ec : Concurrency.CoreId) (cnode : SeLe
   · next cn hG0 =>
     have hO := (SystemState.getCNode?_eq_some_iff st cnode cn).1 hG0
     have hT := vspaceUnmapFrameCapTeardownAt_objects_ne ec cnode slot st cnode hNo
-      (fun r h => by rw [hO] at h; cases h)
+      (fun r h => by rw [hO] at h; cases h) (fun t h => by rw [hO] at h; cases h)
     rw [hO] at hT
     have hG : (vspaceUnmapFrameCapTeardownAt ec cnode slot st).getCNode? cnode = some cn :=
       (SystemState.getCNode?_eq_some_iff _ _ _).2 hT

@@ -332,7 +332,7 @@ theorem storeObject_eq_storeObjectState (id : SeLe4n.ObjId) (obj : KernelObject)
 root and the root without the page are read before any write; when either is
 missing the page is not mapped and the state is left as it is.  Otherwise it is
 `vspaceUnmapPageWithShootdownAndIcacheBroadcast` written out: the root stored
-without the page, the local flush, the shootdown round, the initiator's drain,
+without the page, its leaf entry written invalid (WS-SX SX53.3 part 3.5.2), the local flush, the shootdown round, the initiator's drain,
 and the instruction-cache broadcast the mapping owes
 (`vspaceUnmap_eq_unmapPageState`). -/
 def unmapPageState (executingCore : Concurrency.CoreId) (asid : SeLe4n.ASID)
@@ -346,6 +346,7 @@ def unmapPageState (executingCore : Concurrency.CoreId) (asid : SeLe4n.ASID)
       let op? := Architecture.unmapIcacheOperand st asid vaddr
       let st1 := storeObjectState rootId (.vspaceRoot root')
         (Architecture.recordPhysicalWrites st (Architecture.mappingStore? st root' vaddr).toList)
+      let st1 := Architecture.writeSlotEntryState rootId 4 (Architecture.leafEntryIndex vaddr) 0 0 st1
       let inv := Architecture.encodePageInvalidation asid vaddr
       let st2 := Architecture.drainInitiatorPerCoreView
         (Architecture.tlbShootdownBroadcastCoalescing
@@ -370,7 +371,7 @@ theorem vspaceUnmap_eq_unmapPageState (ec : Concurrency.CoreId) (asid : SeLe4n.A
     Architecture.vspaceUnmapPageWithShootdown Architecture.vspaceUnmapPageWithFlush
     Architecture.vspaceUnmapPage Architecture.withShootdownRound unmapPageState
   rw [hR]
-  simp only [hU, storeObject_eq_storeObjectState]
+  simp only [hU, Architecture.storeThenWriteEntry_of_store (storeObject_eq_storeObjectState _ _ _)]
   cases Architecture.unmapIcacheOperand st asid vaddr <;> rfl
 
 /-- WS-ZA ZA5.4: **the teardown's unmap, in place where it is admitted** — the
@@ -474,51 +475,146 @@ theorem unmapLivePages_eq_ok_state (ec : Concurrency.CoreId) :
 -- §2  Frames: what a teardown can change
 -- ============================================================================
 
-/-- **A write that touches VSpace roots only**: at every key the object is
-unchanged, or a VSpace root on both sides.  What one unmap does, and so what the
-whole unmap pass does. -/
-def vspaceRootOnlyWrite (st st' : SystemState) : Prop :=
+/-- A table rewritten twice with its entries alone changed is rewritten once
+so. -/
+theorem pageTable_entriesOnly_trans {t1 t2 t3 : PageTableObject}
+    (hFirst : { t2 with entries := t1.entries } = t1) (hSecond : { t3 with entries := t2.entries } = t2) :
+    { t3 with entries := t1.entries } = t1 := by
+  cases t1; cases t2; cases t3
+  simp only [PageTableObject.mk.injEq] at hFirst hSecond ⊢
+  obtain ⟨a1, a2, a3, a4, a5, a6, -⟩ := hFirst
+  obtain ⟨b1, b2, b3, b4, b5, b6, -⟩ := hSecond
+  exact ⟨b1.trans a1, b2.trans a2, b3.trans a3, b4.trans a4, b5.trans a5, b6.trans a6, trivial⟩
+
+/-- **A write that touches address translation objects only**: at every key
+the object is unchanged, a VSpace root on both sides, or a page table on both
+sides with its entries alone changed.  What the table detach does — its root
+stores and its parent-entry writes — and what every frame step does: the root
+stored and (WS-SX SX53.3 part 3.5.2) the page's leaf entry written, so what one
+unmap does, and so what the whole unmap pass does. -/
+def vspaceObjectOnlyWrite (st st' : SystemState) : Prop :=
   ∀ oid : SeLe4n.ObjId, st'.objects[oid]? = st.objects[oid]? ∨
     ((∃ r, st.objects[oid]? = some (.vspaceRoot r)) ∧
-     (∃ r', st'.objects[oid]? = some (.vspaceRoot r')))
+     (∃ r', st'.objects[oid]? = some (.vspaceRoot r'))) ∨
+    (∃ t t', st.objects[oid]? = some (.pageTable t) ∧ st'.objects[oid]? = some (.pageTable t') ∧
+      { t' with entries := t.entries } = t)
 
-theorem vspaceRootOnlyWrite.refl (st : SystemState) : vspaceRootOnlyWrite st st :=
-  fun _ => Or.inl rfl
+namespace vspaceObjectOnlyWrite
 
-theorem vspaceRootOnlyWrite.trans {s1 s2 s3 : SystemState}
-    (hFirst : vspaceRootOnlyWrite s1 s2) (hSecond : vspaceRootOnlyWrite s2 s3) :
-    vspaceRootOnlyWrite s1 s3 := by
+theorem refl (st : SystemState) : vspaceObjectOnlyWrite st st := fun _ => Or.inl rfl
+
+theorem trans {s1 s2 s3 : SystemState} (hFirst : vspaceObjectOnlyWrite s1 s2)
+    (hSecond : vspaceObjectOnlyWrite s2 s3) : vspaceObjectOnlyWrite s1 s3 := by
   intro oid
-  rcases hFirst oid with e12 | ⟨r1, r2⟩ <;> rcases hSecond oid with e23 | ⟨r2', r3⟩
-  · exact Or.inl (e23.trans e12)
-  · exact Or.inr ⟨by rw [← e12]; exact r2', r3⟩
-  · exact Or.inr ⟨r1, by rw [e23]; exact r2⟩
-  · exact Or.inr ⟨r1, r3⟩
+  rcases hFirst oid with eFirst | ⟨r1, ⟨r2, h2⟩⟩ | ⟨t1, t2, h1, h2, qFirst⟩ <;>
+    rcases hSecond oid with eSecond | ⟨⟨r2', h2'⟩, r3⟩ | ⟨u2, u3, g2, g3, qSecond⟩
+  · exact Or.inl (eSecond.trans eFirst)
+  · exact Or.inr (Or.inl ⟨⟨r2', by rw [← eFirst]; exact h2'⟩, r3⟩)
+  · exact Or.inr (Or.inr ⟨u2, u3, by rw [← eFirst]; exact g2, g3, qSecond⟩)
+  · exact Or.inr (Or.inl ⟨r1, ⟨r2, by rw [eSecond]; exact h2⟩⟩)
+  · exact Or.inr (Or.inl ⟨r1, r3⟩)
+  · rw [h2] at g2; cases g2
+  · exact Or.inr (Or.inr ⟨t1, t2, h1, by rw [eSecond]; exact h2, qFirst⟩)
+  · rw [h2] at h2'; cases h2'
+  · rw [h2] at g2; cases g2
+    exact Or.inr (Or.inr ⟨t1, u3, h1, g3, pageTable_entriesOnly_trans qFirst qSecond⟩)
 
-/-- **A VSpace-root-only write keeps every slot's binding words** (WS-SX
-SX15.1): the sibling of `vspaceRootOnlyWrite`, which forgets them; a VSpace
-root holds none. -/
-theorem vspaceRootOnlyWrite.objBindingWords {st st' : SystemState}
-    (h : vspaceRootOnlyWrite st st') (oid : SeLe4n.ObjId) :
-    objBindingWords st'.objects[oid]? = objBindingWords st.objects[oid]? := by
-  rcases h oid with e | ⟨⟨_, h1⟩, ⟨_, h2⟩⟩
+/-- A table after an address-translation-only write was a table before, with
+its entries alone changed. -/
+theorem pageTable_back {st st' : SystemState} (h : vspaceObjectOnlyWrite st st')
+    {oid : SeLe4n.ObjId} {t' : PageTableObject} (ht : st'.objects[oid]? = some (.pageTable t')) :
+    ∃ t, st.objects[oid]? = some (.pageTable t) ∧ { t' with entries := t.entries } = t := by
+  rcases h oid with e | ⟨-, ⟨r, hr⟩⟩ | ⟨t, t2, h1, h2, hq⟩
+  · exact ⟨t', by rw [← e]; exact ht, by cases t'; rfl⟩
+  · rw [ht] at hr; cases hr
+  · rw [ht] at h2; cases h2; exact ⟨t, h1, hq⟩
+
+/-- A key holding neither a VSpace root nor a page table after an
+address-translation-only write is unchanged. -/
+theorem eq_of_not_translation' {st st' : SystemState} (h : vspaceObjectOnlyWrite st st')
+    {oid : SeLe4n.ObjId} (hNotRoot : ∀ r, st'.objects[oid]? ≠ some (.vspaceRoot r))
+    (hNotTable : ∀ t, st'.objects[oid]? ≠ some (.pageTable t)) :
+    st'.objects[oid]? = st.objects[oid]? := by
+  rcases h oid with e | ⟨-, ⟨r, hr⟩⟩ | ⟨_, t', -, ht', -⟩
+  · exact e
+  · exact absurd hr (hNotRoot r)
+  · exact absurd ht' (hNotTable t')
+
+/-- An address-translation-only write keeps every pool object. -/
+theorem asidPoolAt? {st st' : SystemState} (h : vspaceObjectOnlyWrite st st')
+    (oid : SeLe4n.ObjId) : st'.asidPoolAt? oid = st.asidPoolAt? oid := by
+  unfold SystemState.asidPoolAt?
+  rcases h oid with e | ⟨⟨r, hr⟩, ⟨r', hr'⟩⟩ | ⟨_, _, h1, h2, -⟩
+  · rw [e]
+  · rw [hr, hr']
+  · rw [h1, h2]
+
+/-- ...so, keeping the table, it keeps the pool view. -/
+theorem asidPoolView {st st' : SystemState} (h : vspaceObjectOnlyWrite st st')
+    (hT : st'.asidPools = st.asidPools) : st'.asidPoolView = st.asidPoolView :=
+  SystemState.asidPoolView_congr hT h.asidPoolAt?
+
+
+/-- **An address-translation-only write keeps every slot's binding words** (WS-SX
+SX15.1): a VSpace root and a page table hold none. -/
+theorem objBindingWords {st st' : SystemState} (h : vspaceObjectOnlyWrite st st')
+    (oid : SeLe4n.ObjId) : objBindingWords st'.objects[oid]? = objBindingWords st.objects[oid]? := by
+  rcases h oid with e | ⟨⟨_, h1⟩, ⟨_, h2⟩⟩ | ⟨_, _, h1, h2, -⟩
   · rw [e]
   · rw [h1, h2]; rfl
+  · rw [h1, h2]; rfl
 
-/-- A key a VSpace-root-only write leaves unchanged: every key that does not hold
-a VSpace root beforehand. -/
-theorem vspaceRootOnlyWrite.eq_of_not_root {st st' : SystemState}
-    (h : vspaceRootOnlyWrite st st') {oid : SeLe4n.ObjId}
-    (hNot : ∀ r, st.objects[oid]? ≠ some (.vspaceRoot r)) :
-    st'.objects[oid]? = st.objects[oid]? := by
-  rcases h oid with e | ⟨⟨r, hr⟩, _⟩
-  · exact e
-  · exact absurd hr (hNot r)
+end vspaceObjectOnlyWrite
+
+/-- **The parent-entry write touches address translation objects only**: a root
+with its top level alone changed, or a table with its entries alone changed. -/
+theorem writeSlotEntry_vspaceObjectOnlyWrite {rootId : SeLe4n.ObjId} {level index : Nat}
+    {d e : UInt64} {st st' : SystemState} (hInv : st.objects.invExt)
+    (h : Architecture.writeSlotEntry rootId level index d e st = .ok ((), st')) :
+    vspaceObjectOnlyWrite st st' := fun oid => by
+  rcases Architecture.writeSlotEntry_objects_shape hInv h oid with hE | ⟨r, h1, h2⟩ | ⟨t, h1, h2⟩
+  · exact Or.inl hE
+  · exact Or.inr (Or.inl ⟨⟨r, h1⟩, ⟨_, h2⟩⟩)
+  · exact Or.inr (Or.inr ⟨t, _, h1, h2, by cases t; rfl⟩)
+
+/-- **The parent-entry write writes the object table alone.** -/
+theorem writeSlotEntryState_eq_with (rootId : SeLe4n.ObjId) (level index : Nat) (d e : UInt64)
+    (st : SystemState) :
+    Architecture.writeSlotEntryState rootId level index d e st =
+      { st with objects := (Architecture.writeSlotEntryState rootId level index d e st).objects } :=
+  Architecture.writeSlotEntry_ok_with (Architecture.writeSlotEntry_eq_state rootId level index d e st)
+
+/-- The parent-entry write moves no bookkeeping ghost: it is one same-kind
+store, or nothing. -/
+theorem writeSlotEntryState_ghostsKept (rootId : SeLe4n.ObjId) (level index : Nat) (d e : UInt64)
+    (st : SystemState) :
+    SystemState.ghostsKept (Architecture.writeSlotEntryState rootId level index d e st) st := by
+  rcases Architecture.writeSlotEntry_cases (Architecture.writeSlotEntry_eq_state rootId level index d e st) with
+    hE | ⟨r, -, hR, hS⟩ | ⟨t, -, -, hT, hS⟩
+  · rw [hE]; exact .refl _
+  · exact .storeObject_sameKind hS hR (by simp only [KernelObject.objectType])
+      (by simp only [KernelObject.objectType]; decide)
+  · exact .storeObject_sameKind hS hT (by simp only [KernelObject.objectType])
+      (by simp only [KernelObject.objectType]; decide)
+
+/-- The parent-entry write keeps the ASID pool table. -/
+theorem writeSlotEntryState_asidPools (rootId : SeLe4n.ObjId) (level index : Nat) (d e : UInt64)
+    (st : SystemState) :
+    (Architecture.writeSlotEntryState rootId level index d e st).asidPools = st.asidPools := by
+  have hWith := Architecture.writeSlotEntry_ok_with (Architecture.writeSlotEntry_eq_state rootId level index d e st)
+  rw [hWith]
+
+/-- The parent-entry write keeps every ASID pool object. -/
+theorem writeSlotEntryState_poolsKeptFrom (rootId : SeLe4n.ObjId) (level index : Nat) (d e : UInt64)
+    (st : SystemState) :
+    SystemState.poolsKeptFrom (Architecture.writeSlotEntryState rootId level index d e st) st :=
+  fun hI => (Architecture.writeSlotEntry_kindPreservingWrite hI
+    (Architecture.writeSlotEntry_eq_state rootId level index d e st)).ghosts.asidPoolObjects hI
 
 /-- WS-SX SX53.2 part 8: **a write that touches address-space objects only**:
 at every key the object is unchanged, a VSpace root on both sides, or an ASID
 pool on both sides.  What an ASID assign does — its pool's entry and its root —
-and, weaker than `vspaceRootOnlyWrite`, what every teardown does too. -/
+unlike the frame steps' writes (`vspaceObjectOnlyWrite`), no page table. -/
 def addressSpaceOnlyWrite (st st' : SystemState) : Prop :=
   ∀ oid : SeLe4n.ObjId, st'.objects[oid]? = st.objects[oid]? ∨
     ((∃ r, st.objects[oid]? = some (.vspaceRoot r)) ∧
@@ -531,7 +627,7 @@ to, which held a VSpace root; nothing else moves in the object store. -/
 theorem vspaceUnmapPage_ok_frame (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
     (st st' : SystemState) (hObjInv : st.objects.invExt)
     (hStep : Architecture.vspaceUnmapPage asid vaddr st = .ok ((), st')) :
-    st'.objects.invExt ∧ vspaceRootOnlyWrite st st' ∧ st'.scheduler = st.scheduler := by
+    st'.objects.invExt ∧ vspaceObjectOnlyWrite st st' ∧ st'.scheduler = st.scheduler := by
   unfold Architecture.vspaceUnmapPage at hStep
   cases hRes : Architecture.resolveAsidRoot st asid with
   | none => rw [hRes] at hStep; cases hStep
@@ -544,15 +640,17 @@ theorem vspaceUnmapPage_ok_frame (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
     | some root' =>
       rw [hUn] at hStep
       simp only at hStep
+      obtain ⟨stS, hS, hW⟩ := Architecture.storeThenWriteEntry_ok hStep
       obtain ⟨_, hObj, _⟩ :=
         Architecture.resolveAsidRoot_some_implies_obj st asid rootId root hRes
-      refine ⟨storeObject_preserves_objects_invExt (Architecture.recordPhysicalWrites st _) _ _ _ hObjInv hStep, ?_,
-        (by have h := storeObject_scheduler_eq _ _ _ _ hStep; exact h)⟩
-      intro oid
+      have hInvS := storeObject_preserves_objects_invExt (Architecture.recordPhysicalWrites st _) _ _ _ hObjInv hS
+      refine ⟨Architecture.writeSlotEntry_preserves_objects_invExt hInvS hW, ?_,
+        by rw [Architecture.writeSlotEntry_scheduler hW]; have h := storeObject_scheduler_eq _ _ _ _ hS; exact h⟩
+      refine vspaceObjectOnlyWrite.trans (fun oid => ?_) (writeSlotEntry_vspaceObjectOnlyWrite hInvS hW)
       by_cases hK : oid = rootId
       · subst hK
-        exact Or.inr ⟨⟨root, hObj⟩, ⟨root', storeObject_objects_eq (Architecture.recordPhysicalWrites st _) _ _ _ hObjInv hStep⟩⟩
-      · exact Or.inl (storeObject_objects_ne (Architecture.recordPhysicalWrites st _) _ _ _ _ hK hObjInv hStep)
+        exact Or.inr (Or.inl ⟨⟨root, hObj⟩, ⟨root', storeObject_objects_eq (Architecture.recordPhysicalWrites st _) _ _ _ hObjInv hS⟩⟩)
+      · exact Or.inl (storeObject_objects_ne (Architecture.recordPhysicalWrites st _) _ _ _ _ hK hObjInv hS)
 
 /-- **The verified unmap the `.vspaceUnmap` arm runs** changes the object store
 exactly as its page-table erase does: the local flush, the shootdown round, the
@@ -563,7 +661,7 @@ theorem vspaceUnmapPageWithShootdownAndIcacheBroadcast_ok_frame
     (st st' : SystemState) (hObjInv : st.objects.invExt)
     (hStep : Architecture.vspaceUnmapPageWithShootdownAndIcacheBroadcast ec asid vaddr st
       = .ok ((), st')) :
-    st'.objects.invExt ∧ vspaceRootOnlyWrite st st' ∧ st'.scheduler = st.scheduler := by
+    st'.objects.invExt ∧ vspaceObjectOnlyWrite st st' ∧ st'.scheduler = st.scheduler := by
   unfold Architecture.vspaceUnmapPageWithShootdownAndIcacheBroadcast at hStep
   cases hK : Architecture.vspaceUnmapPageWithShootdownPerCore ec asid vaddr st with
   | error e =>
@@ -610,7 +708,7 @@ theorem vspaceMapPage_ok_frame (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
     (paddr : SeLe4n.PAddr) (perms : PagePermissions)
     (st st' : SystemState) (hObjInv : st.objects.invExt)
     (hStep : Architecture.vspaceMapPage asid vaddr paddr perms st = .ok ((), st')) :
-    st'.objects.invExt ∧ vspaceRootOnlyWrite st st' ∧ st'.scheduler = st.scheduler := by
+    st'.objects.invExt ∧ vspaceObjectOnlyWrite st st' ∧ st'.scheduler = st.scheduler := by
   unfold Architecture.vspaceMapPage at hStep
   cases hRes : Architecture.resolveAsidRoot st asid with
   | none => rw [hRes] at hStep; cases hStep
@@ -627,15 +725,17 @@ theorem vspaceMapPage_ok_frame (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
         | some root' =>
           rw [hMp] at hStep
           simp only at hStep
+          obtain ⟨stS, hS, hW⟩ := Architecture.storeThenWriteEntry_ok hStep
           obtain ⟨_, hObj, _⟩ :=
             Architecture.resolveAsidRoot_some_implies_obj st asid rootId root hRes
-          refine ⟨storeObject_preserves_objects_invExt (Architecture.recordPhysicalWrites st _) _ _ _ hObjInv hStep, ?_,
-            (by have h := storeObject_scheduler_eq _ _ _ _ hStep; exact h)⟩
-          intro oid
+          have hInvS := storeObject_preserves_objects_invExt (Architecture.recordPhysicalWrites st _) _ _ _ hObjInv hS
+          refine ⟨Architecture.writeSlotEntry_preserves_objects_invExt hInvS hW, ?_,
+            by rw [Architecture.writeSlotEntry_scheduler hW]; have h := storeObject_scheduler_eq _ _ _ _ hS; exact h⟩
+          refine vspaceObjectOnlyWrite.trans (fun oid => ?_) (writeSlotEntry_vspaceObjectOnlyWrite hInvS hW)
           by_cases hK : oid = rootId
           · subst hK
-            exact Or.inr ⟨⟨root, hObj⟩, ⟨root', storeObject_objects_eq (Architecture.recordPhysicalWrites st _) _ _ _ hObjInv hStep⟩⟩
-          · exact Or.inl (storeObject_objects_ne (Architecture.recordPhysicalWrites st _) _ _ _ _ hK hObjInv hStep)
+            exact Or.inr (Or.inl ⟨⟨root, hObj⟩, ⟨root', storeObject_objects_eq (Architecture.recordPhysicalWrites st _) _ _ _ hObjInv hS⟩⟩)
+          · exact Or.inl (storeObject_objects_ne (Architecture.recordPhysicalWrites st _) _ _ _ _ hK hObjInv hS)
 
 /-- **The verified map the `.vspaceMap` arm runs** changes the object store
 exactly as its page-table write does: the bounds guards write nothing, and the
@@ -647,7 +747,7 @@ theorem vspaceMapPageCheckedWithShootdownFromStatePerCore_ok_frame
     (st st' : SystemState) (hObjInv : st.objects.invExt)
     (hStep : Architecture.vspaceMapPageCheckedWithShootdownFromStatePerCore ec asid vaddr
       paddr perms st = .ok ((), st')) :
-    st'.objects.invExt ∧ vspaceRootOnlyWrite st st' ∧ st'.scheduler = st.scheduler := by
+    st'.objects.invExt ∧ vspaceObjectOnlyWrite st st' ∧ st'.scheduler = st.scheduler := by
   unfold Architecture.vspaceMapPageCheckedWithShootdownFromStatePerCore at hStep
   cases hS : Architecture.vspaceMapPageCheckedWithShootdownFromState ec asid vaddr paddr
       perms st with
@@ -709,11 +809,11 @@ theorem unmapLivePages_ok_frame (ec : Concurrency.CoreId) :
     ∀ (ps : List MappedPage) (st st' : SystemState),
       st.objects.invExt →
       unmapLivePages ec ps st = .ok ((), st') →
-      st'.objects.invExt ∧ vspaceRootOnlyWrite st st' ∧ st'.scheduler = st.scheduler
+      st'.objects.invExt ∧ vspaceObjectOnlyWrite st st' ∧ st'.scheduler = st.scheduler
   | [], st, st', hInv, hStep => by
       simp only [unmapLivePages, Except.ok.injEq, Prod.mk.injEq, true_and] at hStep
       subst hStep
-      exact ⟨hInv, vspaceRootOnlyWrite.refl _, rfl⟩
+      exact ⟨hInv, vspaceObjectOnlyWrite.refl _, rfl⟩
   | p :: rest, st, st', hInv, hStep => by
       simp only [unmapLivePages] at hStep
       split at hStep
@@ -736,13 +836,20 @@ theorem unmapPageState_asidPools (ec : Concurrency.CoreId) (asid : SeLe4n.ASID) 
   unfold unmapPageState
   split
   · rfl
-  · split
+  · next rootId _ _ =>
+    split
     · rfl
-    · dsimp only
-      split <;> rfl
+    · next root' _ =>
+      dsimp only
+      have hW := writeSlotEntryState_asidPools rootId 4 (Architecture.leafEntryIndex vaddr) 0 0
+        (storeObjectState rootId (.vspaceRoot root')
+          (Architecture.recordPhysicalWrites st (Architecture.mappingStore? st root' vaddr).toList))
+      generalize Architecture.writeSlotEntryState rootId 4 (Architecture.leafEntryIndex vaddr) 0 0 _ = X at hW ⊢
+      split <;> exact hW.trans rfl
 
 /-- WS-SX SX53.2 part 8: **one page's unmap keeps every ASID pool object**: it
-stores the root the ASID resolves to, as a root. -/
+stores the root the ASID resolves to, as a root, and its leaf table, as a
+table. -/
 theorem unmapPageState_poolsKeptFrom (ec : Concurrency.CoreId) (asid : SeLe4n.ASID)
     (vaddr : SeLe4n.VAddr) (st : SystemState) :
     SystemState.poolsKeptFrom (unmapPageState ec asid vaddr st) st := by
@@ -762,7 +869,9 @@ theorem unmapPageState_poolsKeptFrom (ec : Concurrency.CoreId) (asid : SeLe4n.AS
           (by rw [Architecture.recordPhysicalWrites_objects]; exact hO) rfl).trans
           (SystemState.poolsKeptFrom.of_objects_eq (Architecture.recordPhysicalWrites_objects st
             (Architecture.mappingStore? st root' vaddr).toList))
+      have hP := (writeSlotEntryState_poolsKeptFrom rootId 4 (Architecture.leafEntryIndex vaddr) 0 0 _).trans hP
       dsimp only
+      generalize Architecture.writeSlotEntryState rootId 4 (Architecture.leafEntryIndex vaddr) 0 0 _ = X at hP ⊢
       split <;> exact hP
 
 /-- ...and the unmap pass. -/
@@ -797,7 +906,9 @@ theorem vspaceMapPage_asidPools (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr) (pad
   repeat' split at h
   all_goals first
     | exact absurd h (by simp)
-    | exact (storeObject_asidPools h).trans rfl
+    | (obtain ⟨_, hS, hF⟩ := Architecture.storeThenWriteEntry_field SystemState.asidPools
+          (fun _ _ => rfl) h
+       exact hF.trans ((storeObject_asidPools hS).trans rfl))
 
 /-- The unmap writes no ASID pool slot. -/
 theorem vspaceUnmapPage_asidPools (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
@@ -807,7 +918,9 @@ theorem vspaceUnmapPage_asidPools (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
   repeat' split at h
   all_goals first
     | exact absurd h (by simp)
-    | exact (storeObject_asidPools h).trans rfl
+    | (obtain ⟨_, hS, hF⟩ := Architecture.storeThenWriteEntry_field SystemState.asidPools
+          (fun _ _ => rfl) h
+       exact hF.trans ((storeObject_asidPools hS).trans rfl))
 
 /-- **The checked per-core map writes no ASID pool slot**: the map, the flush,
 the round, the drain and the fill. -/
@@ -913,7 +1026,9 @@ theorem vspaceUnmapPageWithShootdownAndIcacheBroadcast_ok_asidPools (ec : Concur
             repeat' split at hU
             all_goals first
               | exact absurd hU (by simp)
-              | exact (storeObject_asidPools hU).trans rfl
+              | (obtain ⟨_, hS, hF⟩ := Architecture.storeThenWriteEntry_field SystemState.asidPools
+                    (fun _ _ => rfl) hU
+                 exact hF.trans ((storeObject_asidPools hS).trans rfl))
           exact hUA
 
 end SeLe4n.Kernel

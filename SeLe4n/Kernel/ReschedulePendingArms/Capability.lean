@@ -286,10 +286,10 @@ theorem storeObject_inert_keyFrame {st st' : SystemState} {oid : SeLe4n.ObjId}
    storeObject_scheduler_eq _ _ _ _ hStore,
    storeObject_preserves_objects_invExt _ _ _ _ hObjInv hStore⟩
 
-theorem vspaceRootOnlyWrite_keyFrame {st st' : SystemState}
-    (h : st'.objects.invExt ∧ vspaceRootOnlyWrite st st' ∧ st'.scheduler = st.scheduler) :
+theorem vspaceObjectOnlyWrite_keyFrame {st st' : SystemState}
+    (h : st'.objects.invExt ∧ vspaceObjectOnlyWrite st st' ∧ st'.scheduler = st.scheduler) :
     capabilityKeyFrame st st' :=
-  ⟨keyInputsEq_of_vspaceObjectOnlyWrite (.of_vspaceRootOnlyWrite h.2.1), h.2.2, h.1⟩
+  ⟨keyInputsEq_of_vspaceObjectOnlyWrite h.2.1, h.2.2, h.1⟩
 
 theorem tagFrameMapping_keyFrame (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
     (frameId : SeLe4n.ObjId) {perms : PagePermissions} (st st' : SystemState) (e : Nat) (hObjInv : st.objects.invExt)
@@ -329,7 +329,7 @@ theorem vspaceUnmapFrameCap_keyFrame (ec : CoreId) (addr : CSpaceAddr) (st st' :
     (hObjInv : st.objects.invExt) (hStep : vspaceUnmapFrameCap ec addr st = .ok ((), st')) :
     capabilityKeyFrame st st' := by
   obtain ⟨st1, hU, hC⟩ := vspaceUnmapFrameCap_cases hStep
-  have k1 := vspaceRootOnlyWrite_keyFrame (unmapLivePages_ok_frame ec _ st st1 hObjInv hU)
+  have k1 := vspaceObjectOnlyWrite_keyFrame (unmapLivePages_ok_frame ec _ st st1 hObjInv hU)
   exact k1.trans (cspaceClearFrameMapping_keyFrame _ st1 st' k1.2.2 hC)
 
 theorem vspaceMapFromFrameCap_keyFrame (tid : SeLe4n.ThreadId) (ec : CoreId)
@@ -338,7 +338,7 @@ theorem vspaceMapFromFrameCap_keyFrame (tid : SeLe4n.ThreadId) (ec : CoreId)
     capabilityKeyFrame st st' := by
   obtain ⟨_, _, _, st1, _, _, _, _, _, hMap, epoch, st2, hT, hRec⟩ :=
     vspaceMapFromFrameCap_ok tid ec args st st' hStep
-  have k1 := vspaceRootOnlyWrite_keyFrame
+  have k1 := vspaceObjectOnlyWrite_keyFrame
     (vspaceMapPageCheckedWithShootdownFromStatePerCore_ok_frame _ _ _ _ _ st st1 hObjInv hMap)
   have k2 := tagFrameMapping_keyFrame _ _ _ st1 st2 epoch k1.2.2 hT
   exact (k1.trans k2).trans (cspaceRecordFrameMapping_keyFrame _ _ st2 st' k2.2.2 hRec)
@@ -352,7 +352,7 @@ theorem vspaceMapOrRemapFromFrameCap_keyFrame (tid : SeLe4n.ThreadId) (ec : Core
     capabilityKeyFrame st st' := by
   rcases vspaceMapOrRemapFromFrameCap_cases hStep with hM | ⟨st0, hU, hM⟩
   · exact vspaceMapFromFrameCap_keyFrame tid ec args st st' hObjInv hM
-  · have k0 := vspaceRootOnlyWrite_keyFrame
+  · have k0 := vspaceObjectOnlyWrite_keyFrame
       (vspaceUnmapPageWithShootdownAndIcacheBroadcast_ok_frame _ _ _ _ _ hObjInv hU)
     exact k0.trans (vspaceMapFromFrameCap_keyFrame tid ec args st0 st' k0.2.2 hM)
 
