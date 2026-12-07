@@ -102,8 +102,9 @@ def tableLinkEntriesAgree (st : SystemState) : Prop :=
   clearTablesInvalid st
 
 /-- **The page at page number `k`**: the address whose leaf entry is entry `k`
-below the level-3 slots (`leafEntryIndex`). -/
-def leafPageVAddr (k : Nat) : SeLe4n.VAddr := SeLe4n.VAddr.ofNat (k <<< 12)
+below the level-3 slots (`leafEntryIndex`).  A name the leaf clause states
+over, which no kernel path computes, so it is not compiled. -/
+noncomputable def leafPageVAddr (k : Nat) : SeLe4n.VAddr := SeLe4n.VAddr.ofNat (k <<< 12)
 
 /-- **The address space's leaf tables agree with its translations**: every
 translation sits at a page boundary, and entry `j` of each leaf table it holds,
