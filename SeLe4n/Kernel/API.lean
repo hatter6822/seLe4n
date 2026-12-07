@@ -5067,6 +5067,24 @@ theorem vspaceRemapRefusal_failedLookup_of_walkIncomplete {st : SystemState}
     ↓reduceIte, hReady, Bool.not_false, Architecture.mapWalkRefused_eq,
     Architecture.mapWalkRefusal_eq]
 
+/-- WS-SX SX53.3 part 3.6: **a fresh mapping whose walk stops short is refused
+on the state the call was made in**: past the frame's own checks and the user
+window, the arm answers the walk refusal (`asidWalkRefusal`, seL4's failed
+lookup) before any write. -/
+theorem vspaceMapOrRemapFromFrameCap_of_walkRefused (tid : SeLe4n.ThreadId)
+    (executingCore : Concurrency.CoreId) (args : VSpaceMapArgs) (st : SystemState)
+    (frameSlot : CSpaceAddr) (frameCap : Capability) (frame : FrameObject)
+    (hRes : resolveVSpaceMapFrame tid args st = .ok (frameSlot, frameCap, frame))
+    (hLive : capabilityMappingLive st frameCap = false)
+    (hA : frameMappingAdmissible frameCap frame args.perms = .ok ())
+    (hW : args.vaddr.inUserWindow = true)
+    (hReady : Architecture.asidTranslationReady st args.asid args.vaddr = false) :
+    vspaceMapOrRemapFromFrameCap tid executingCore args st =
+      .error (Architecture.asidWalkRefusal st args.asid args.vaddr) := by
+  unfold vspaceMapOrRemapFromFrameCap vspaceMapFromFrameCap
+  simp only [hRes, hLive, Bool.false_eq_true, ↓reduceIte, hA, hW, Bool.not_true, hReady,
+    Bool.not_false, Architecture.asidWalkRefused_eq]
+
 /-- **A fresh mapping its frame refuses changes nothing** (WS-SX SX43, D72): a
 capability whose recorded mapping is not in place, refused by the frame's own
 checks (`frameMappingAdmissible`, whose last check is the frame's sticky

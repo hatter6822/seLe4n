@@ -5924,6 +5924,8 @@ run_check "INVARIANT" rg -n '^@\[simp\] theorem asidWalkRefused_eq($|[ ({:\[\]])
 run_check "INVARIANT" rg -n '^theorem walkBitsLeft_eq_pageBits_iff($|[ ({:\[\]])' SeLe4n/Model/Object/Structures.lean
 run_check "INVARIANT" rg -n '^theorem vspaceMapFromFrameCap_failedLookup_of_walkIncomplete($|[ ({:\[\]])' SeLe4n/Kernel/API.lean
 run_check "INVARIANT" rg -n '^theorem vspaceRemapRefusal_failedLookup_of_walkIncomplete($|[ ({:\[\]])' SeLe4n/Kernel/API.lean
+run_check "INVARIANT" rg -n '^theorem vspaceMapOrRemapFromFrameCap_of_walkRefused($|[ ({:\[\]])' SeLe4n/Kernel/API.lean
+run_check "INVARIANT" rg -n -U 'if args\.vaddr\.inUserWindow && !Architecture\.asidTranslationReady st args\.asid args\.vaddr then\n\s+match \(Architecture\.asidWalkRefused st args\.asid args\.vaddr : Except KernelError Unit\) with\n\s+\| \.error e => \.error \(e, st\)' SeLe4n/Kernel/RefusalCarryingInvocation.lean
 run_check "INVARIANT" rg -n '^theorem mapWalkRefusal_errorFrame($|[ ({:\[\]])' SeLe4n/Kernel/API.lean
 run_prose_check "INVARIANT" rg -n '^\[ret-abi\] page-map no-leaf-table failed-lookup frame: x0=0x0 x1=0xfffffffffff3c003 x2=0x0 x3=0x2 x4=0x15 x5=0x0$' tests/fixtures/syscall_return_abi.expected
 run_check "INVARIANT" rg -n '^  \| \.pageTableMap          => 39$' SeLe4n/Model/Object/Types.lean

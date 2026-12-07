@@ -16,7 +16,10 @@
   `Except` wrapper both, so the refusal allocates nothing
   (`mapWalkRefused_eq`, `asidWalkRefused_eq` join it to the error
   `mapWalkRefusal`). The QEMU heap gate measures it
-  (`vspace-map-no-leaf-table`, 21 bits left, reading 0).
+  (`vspace-map-no-leaf-table`, 21 bits left, reading 0). The compiled
+  invocation answers the refusal itself, on the state the call was made in
+  (`vspaceMapOrRemapFromFrameCap_of_walkRefused`), instead of handing a
+  refused fresh map to the specification's arm, which allocated.
 - **The reply words.** Three message words in seL4's order
   (`setMRs_syscall_error`, then `setMRs_lookup_failure`): `x2` = 0
   (`wasSource`), `x3` = 2 (`seL4_MissingCapability`), `x4` = the bits left,
@@ -48,6 +51,7 @@ the bits left, not `translationFault`.
 | `vspaceRemapRefusal_failedLookup_of_walkIncomplete` | (new) | past the address space, alignment and the record, the same refusal |
 | `mapWalkRefusal_eq`, `mapWalkRefusal_payload`, `mapWalkRefusal_errorFrame` | (new) | the refusal is `failedLookup false (missingCapability bits)`; its three words and frame |
 | `walkBitsLeft_eq_pageBits_iff`, `walkBitsLeft_of_not_translationReady` | (new) | 12 bits left exactly when `translationReady`; otherwise 39, 30 or 21 |
+| `vspaceMapOrRemapFromFrameCap_of_walkRefused` | (new) | past the frame checks and the window, an incomplete walk answers `asidWalkRefusal` on the call's state |
 | `mapWalkRefused_eq`, `asidWalkRefused_eq` | (new) | the constant-result forms are the refusal's `.error` |
 | `asidWalkRefusal_congr` | (new) | the refusal reads only the resolved root's table page and slots |
 | `vspaceMapFromFrameCap_refuses_without_leafTable` | no leaf table: not `.ok` | unchanged; the error is now the failed lookup above |
