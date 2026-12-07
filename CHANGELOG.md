@@ -8,7 +8,9 @@
 - **The leaf table, named.** `leafTableAt?` (`VSpace.lean`) is the table the
   root an ASID resolves to holds at its level-3 slot for an address: the page
   table whose entry seL4's `performPageInvocationMap` writes (`storePTE`) and
-  its unmap invalidates.
+  its unmap invalidates. It is a specification function (`noncomputable`):
+  the live seam derives no map or unmap lock set at decode time, so no
+  compiled path computes it.
 - **Both footprints lock it for write.** `lockSet_vspaceMap` takes the leaf
   table's `pageLock` (write), the lock a page table's own install takes;
   `lockSet_vspaceUnmap` takes it when the root holds one
@@ -39,11 +41,16 @@
   `RecordsStage.of_vspaceObjectOnlyWrite`,
   `vspaceObjectOnlyWrite_keepsSlotsAndFrames`,
   `vspaceObjectOnlyWrite.eq_of_not_translation'`), so 3.5.2's steps can write a
-  page table; the root-only readers they replace are deleted. The frame steps
+  page table; the root-only readers they replace are deleted, and so is
+  `vspaceRootOnlyWrite.addressSpace`, whose one consumer they were. The frame steps
   still store the root alone; no transition, no non-interference theorem and no
   compiled path changes in this part.
 - **Tests.** `lock_set_suite` checks the leaf table's write member in both
-  sets and the sets' sizes.
+  sets and the sets' sizes; the unmap's checks are elaboration-time `decide`
+  facts, so the suite binary calls no lock set the kernel image does not. The
+  map's leaf member sits before the CDT subject, so the shared closing
+  `(stateLevelLock, .read)` cell stays the map's and the compiled-reach pins are
+  unchanged.
 
 **D76: definitions and theorems restated by this part.** seL4's reason for
 every row: the map writes the PTE in the leaf page table (`storePTE`) and the
