@@ -1509,9 +1509,6 @@ theorem leavesAgree_withoutSubtree {st st' : SystemState} {root R0 : VSpaceRoot}
     exact withoutSubtree_mappings_of_not hK (addressBeneath_leaf_kept hTree hPos ⟨hl1, hl3⟩ hs0 hsn
       hsc hl hj)
 
-theorem mappings_withTopEntry (r : VSpaceRoot) (j : Nat) (d e : UInt64) :
-    (r.withTopEntry j d e).mappings = r.mappings := by cases r; rfl
-
 /-- **The table removal keeps the leaf agreement**: a live removal takes the
 table, the slots beneath it and every translation beneath it out of the root
 together, so every leaf slot it keeps reads the translations it read, through a
