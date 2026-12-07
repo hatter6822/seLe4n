@@ -1502,7 +1502,7 @@ private def runSyscallDispatchTrace (counter : IO.Ref Nat) (st1 : SystemState) :
     { target := .object ksdFrameId, rights := AccessRightSet.ofList [.read] }
   let stVspace : SystemState :=
     (BootstrapBuilder.empty
-      |>.withObject ksdVspaceId (.vspaceRoot (fixtureMappableRoot ksdAsid))
+      |>.withMappableRoot ksdVspaceId ksdAsid
       |>.withLifecycleObjectType ksdVspaceId .vspaceRoot
       |>.withObject ksdMapCaller.toObjId (.tcb {
           tid := ksdMapCaller, priority := ⟨10⟩, domain := ⟨0⟩,

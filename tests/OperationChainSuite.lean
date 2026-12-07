@@ -2740,7 +2740,6 @@ private def chain28SyscallVSpaceOps : IO Unit := do
   let vsId : SeLe4n.ObjId := ⟨700⟩
   -- Distinct from the `⟨502⟩` root `buildSyscallState` always installs at ASID 1.
   let chainAsid : SeLe4n.ASID := ⟨2⟩
-  let vsRoot : SeLe4n.Model.VSpaceRoot := fixtureMappableRoot chainAsid
   -- === vspaceMap (syscallId=9), seL4's `ARMPageMap` shape: the invoked
   -- capability (x0, slot 0) is the frame; x2 = vaddr (user window + 0x2000),
   -- x3 = rights (2 = CanRead), x4 = VM attributes (5 = cacheable | execute-never);
@@ -2752,7 +2751,7 @@ private def chain28SyscallVSpaceOps : IO Unit := do
     { target := .object vsId, rights := AccessRightSet.ofList [.read, .write] }
   let stMap := buildSyscallState .vspaceMap 0 frameId
     (AccessRightSet.ofList [.read])
-    [(frameId, .frame { base := SeLe4n.PAddr.ofNat 0x3000 }), (vsId, .vspaceRoot vsRoot)]
+    ((frameId, .frame { base := SeLe4n.PAddr.ofNat 0x3000 }) :: fixtureMappableRootObjects vsId chainAsid)
     [(2, (fixtureUserVAddr 0x2000).toNat), (3, 2), (4, 5)]
     [(vsId, .vspaceRoot), (frameId, .frame)]
     [(1, rootCap)]

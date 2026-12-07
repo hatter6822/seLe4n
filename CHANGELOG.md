@@ -1,3 +1,48 @@
+## v0.37.118 — seL4's bounded delete, part 3.2: every mapping has its tables (WS-SX SX53.3)
+
+- **A final delete retires only the kind its capability names.** A final
+  delete's retire target (`slotRetireTarget`) now follows seL4's `finaliseCap`,
+  which dispatches on the capability's type: a reply capability retires only a
+  reply, a CNode-slot capability only a CNode, an ASID pool capability only an
+  ASID pool (`retirableAs`), and an interrupt handler capability only its
+  line's node in the board's reserved range (`retirableIrqNode`), whose retire
+  clears the handler and writes no object. A page table, a frame or a root is
+  retired only through its own `.object` capability (`slotRetireTarget_kind`,
+  `slotRetireTarget_pageTable`). The old dispatch read the kind off the store
+  alone, so it could, in principle, retire a page table through an ASID pool or
+  interrupt handler capability without detaching it. No known path reaches
+  that: pool ids are made only by MakePool and never retired, and interrupt
+  node ids are reserved. This change makes it impossible by construction.
+- **The carve and the deletes keep every mapping's tables.**
+  `MappingCoverageLifecycle.lean` proves that an untyped retype
+  (`untypedRetypeFromCap_preserves_mappingsCovered`, `_tableRefsRecorded`),
+  a finalising slot delete (`cspaceDeleteSlotFinalising_preserves_coverage`),
+  the zombie and revoke loops (`cspaceDeleteSlotZombie_preserves_coverage`,
+  `cspaceRevokeCdtFinalising_preserves_coverage`) keep `mappingsCovered` and
+  `tableRefsRecorded`. A retired page table is named by no slot: the delete
+  retires it only through its own capability, whose finalisation detached it
+  (`finaliseDestroyedCapabilities_unnames`).
+- **The live unmap and the remap keep them.**
+  `vspaceUnmapPageWithShootdownAndIcacheBroadcast_preserves_*` and
+  `vspaceMapOrRemapFromFrameCap_preserves_*`, with the map's and the unmap's
+  `tableRefsRecorded` cases.
+- **The root server's boot stage keeps them.** `RootServerCoverage.lean`:
+  the stage's root has its buffer's walk complete over the three tables it
+  installs (`rootServerVSpace_walkComplete`), and `installRootServer` keeps
+  both facts. Stated per stage; the builders are unchanged.
+- **Fixtures install real tables.** `fixtureMappableRoot` names tables built
+  by the boot path's `rootServerTable`, installed by
+  `BootstrapBuilder.withMappableRoot` / `fixtureMappableRootObjects`; the
+  trace harness and the VSpace binding and operation chain suites use them.
+- Neither fact is yet part of a whole-kernel invariant bundle.
+- **The claim-subject census reads instances from Lean's instance table.** It
+  refused as a subject any constant with a name component starting `inst`, so
+  the boot's `install*` stages could never be one; it now refuses an instance
+  registered under an `inst…` name, and any name of Lean's generated form
+  (`inst` then a capital) the table does not record. Six ledger rows
+  leave the ledger. `mem_pageTablesOrphaned` moves beside `pageTablesOrphaned`
+  (`FrameFinalise.lean`), keeping the coverage proofs off the staged closure.
+
 ## v0.37.117 — seL4's bounded delete, part 3.1: table entries, the epoch bound and unique table references (WS-SX SX53.3)
 
 The first sub-part of SX53.3 part 3 (D93, D101). Each page table, and each

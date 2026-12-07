@@ -225,8 +225,8 @@ in the *victim's* address space. -/
 private def scenario (cap : Capability) : Option SystemState :=
   let base :=
     (BootstrapBuilder.empty
-      |>.withObject victimVsp (.vspaceRoot (fixtureMappableRoot victimAsid))
-      |>.withObject attackerVsp (.vspaceRoot (fixtureMappableRoot attackerAsid (SeLe4n.PAddr.ofNat 0x7E000)))
+      |>.withMappableRoot victimVsp victimAsid
+      |>.withMappableRoot attackerVsp attackerAsid (SeLe4n.PAddr.ofNat 0x7E000)
       |>.withObject frameA (.frame { base := SeLe4n.PAddr.ofNat frameABase })
       |>.withObject frameDev (.frame { base := SeLe4n.PAddr.ofNat 0xB0000, isDevice := true })
       |>.withObject frameOdd (.frame { base := SeLe4n.PAddr.ofNat 0xA0001 })
@@ -729,7 +729,7 @@ scrub — and its absence on a device page — is observable. -/
 private def carveScenario : SystemState :=
   let st :=
     (BootstrapBuilder.empty
-      |>.withObject carveVsp (.vspaceRoot (fixtureMappableRoot carveAsid (SeLe4n.PAddr.ofNat 0x7D000)))
+      |>.withMappableRoot carveVsp carveAsid (SeLe4n.PAddr.ofNat 0x7D000)
       |>.withObject carveUt (.untyped
           { regionBase := SeLe4n.PAddr.ofNat carveUtBase, regionSize := 0x3000 })
       |>.withObject carveDevUt (.untyped
@@ -1441,7 +1441,7 @@ private def runCarvedRootChecks : IO Unit := do
       (uniq0.all (·.2) && uniq0.length == 1)
     -- The check still refuses two roots that share an assigned ASID.
     let clash := st0.withObjectStored (SeLe4n.ObjId.ofNat 981)
-      (.vspaceRoot (fixtureMappableRoot carveAsid (SeLe4n.PAddr.ofNat 0x7E000)))
+      (.vspaceRoot { asid := carveAsid, mappings := {}, tableBase := some (SeLe4n.PAddr.ofNat 0x7E000) })
     let uniqClash := vspaceAsidUniquenessChecks rootIds clash
     assertBool "two roots sharing an assigned ASID fail the ASID uniqueness check"
       (uniqClash.length == 2 && uniqClash.all (!·.2))
@@ -2248,7 +2248,7 @@ private def assignScenario : SystemState :=
   let base :=
     (BootstrapBuilder.empty
       |>.withObject assignRoot (.vspaceRoot unnamed)
-      |>.withObject assignNamed (.vspaceRoot (fixtureMappableRoot (SeLe4n.ASID.ofNat 7)))
+      |>.withMappableRoot assignNamed (SeLe4n.ASID.ofNat 7)
       |>.withObject assignCn (.cnode
           (CNode.ofList 4
             [(SeLe4n.Slot.ofNat 0,
@@ -2407,7 +2407,7 @@ private def makeScenario : SystemState :=
           { regionBase := SeLe4n.PAddr.ofNat 0x200000, regionSize := asidPoolBytes })
       |>.withObject makeBigUt (.untyped
           { regionBase := SeLe4n.PAddr.ofNat 0x210000, regionSize := 2 * asidPoolBytes })
-      |>.withObject makeVs (.vspaceRoot (fixtureMappableRoot (SeLe4n.ASID.ofNat 7)))
+      |>.withMappableRoot makeVs (SeLe4n.ASID.ofNat 7)
       |>.withObject makeCn (.cnode
           (CNode.ofList 4
             [(SeLe4n.Slot.ofNat 0, Capability.asidControl),

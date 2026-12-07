@@ -282,47 +282,6 @@ theorem asid_of_mem_pageTableMappingsBeneath {root : VSpaceRoot} {inst : PageTab
         · exact hA q hq
       · exact hA) p h
 
-/-- Every orphan is a named table, with the install its record holds. -/
-theorem mem_pageTablesOrphaned {named : List SeLe4n.ObjId} {s : SystemState}
-    {o : SeLe4n.ObjId × PageTableInstall} (h : o ∈ pageTablesOrphaned named s) :
-    o.1 ∈ named ∧ ∃ pt, s.getPageTable? o.1 = some pt ∧ pt.installedIn = some o.2 := by
-  unfold pageTablesOrphaned at h
-  suffices hS : ∀ (l : List SeLe4n.ObjId) (acc : List (SeLe4n.ObjId × PageTableInstall)),
-      (∀ x ∈ l, x ∈ named) →
-      (∀ q ∈ acc, q.1 ∈ named ∧ ∃ pt, s.getPageTable? q.1 = some pt ∧ pt.installedIn = some q.2) →
-      ∀ q ∈ l.foldl (fun acc id =>
-        if acc.any (·.1 == id) then acc
-        else
-          match s.getPageTable? id with
-          | some p =>
-            match p.installedIn with
-            | some inst => if Architecture.pageTableInstallLive s id then (id, inst) :: acc else acc
-            | none => acc
-          | none => acc) acc,
-        q.1 ∈ named ∧ ∃ pt, s.getPageTable? q.1 = some pt ∧ pt.installedIn = some q.2 from
-    hS named [] (fun _ hx => hx) (fun _ h => by cases h) o h
-  intro l
-  induction l with
-  | nil => intro acc _ hA; exact hA
-  | cons id rest ih =>
-    intro acc hL hA
-    simp only [List.foldl_cons]
-    refine ih _ (fun x hx => hL x (List.mem_cons_of_mem _ hx)) ?_
-    split
-    · exact hA
-    · split
-      · next p hp =>
-        split
-        · next inst hi =>
-          split
-          · intro q hq
-            rcases List.mem_cons.mp hq with rfl | hq
-            · exact ⟨hL _ List.mem_cons_self, p, hp, hi⟩
-            · exact hA q hq
-          · exact hA
-        · exact hA
-      · exact hA
-
 /-- **The teardown after a slot delete is invisible** when the roots it writes
 are hidden: each table the deleted capability named, installed, has its
 install's root hidden, and so does the root each recorded page's ASID resolves

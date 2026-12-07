@@ -453,12 +453,45 @@ which the retire takes out only once the finalisation has left it detached
   | some .untyped => true
   | _ => false
 
+/-- **Whether a capability claiming kind `k` retires the object at `x`**: `x`
+is retirable and of that kind, as seL4's `finaliseCap` acts on the object a
+capability's type names and on no other. -/
+@[inline] def retirableAs (st : SystemState) (x : SeLe4n.ObjId) (k : KernelObjectType) : Bool :=
+  match st.getObjectType? x with
+  | some t => t == k && retirableKind st x
+  | none => false
+
+/-- `retirableAs` read as a conjunction: the object at `x` is retirable and of
+kind `k`. -/
+theorem retirableAs_eq_true {st : SystemState} {x : SeLe4n.ObjId} {k : KernelObjectType} :
+    retirableAs st x k = true ↔ retirableKind st x = true ∧ st.getObjectType? x = some k := by
+  unfold retirableAs
+  cases h : st.getObjectType? x with
+  | none => simp
+  | some t => simp only [Bool.and_eq_true, beq_iff_eq, Option.some.injEq]; exact ⟨fun ⟨a, b⟩ => ⟨b, a⟩, fun ⟨a, b⟩ => ⟨b, a⟩⟩
+
+/-- **Whether an interrupt handler capability for line `l` retires its node**:
+the node is in the board's reserved range, so its retire is the line's
+(`retireIrqNode`, seL4's `deletedIRQHandler`), which writes no object, and the
+node is retirable. -/
+@[inline] def retirableIrqNode (st : SystemState) (l : Nat) : Bool :=
+  isIrqNodeObjId InterruptLineSet.capacity (irqNodeId l) && retirableKind st (irqNodeId l)
+
 /-- **The object the capability in slot `slot` of `cnode` takes with it**, as a
 word (`x + 1`, or `0` for none), read before the slot is emptied: the
 capability names `x` (`Capability.namedObject`: by `.object`, a reply
 capability's reply, a CNode-slot capability's CNode, an ASID pool capability's
 pool object), `x` is retirable, and
-the capability is final (`SystemState.capIsFinal`). -/
+the capability is final (`SystemState.capIsFinal`).
+
+As seL4's `finaliseCap` dispatches on the capability's type, each type retires
+only the kind of object it names: a reply capability a reply, a CNode-slot
+capability a CNode, an ASID pool capability an ASID pool, and an interrupt
+handler capability only its line's node, whose retire clears the handler and
+writes no object (`retireIrqNode`).  An `.object` capability is typed by the
+object it names, so a page table, a frame or a root is retired only through its
+own capability, after the finalisation has detached or unmapped what it held
+(`slotRetireTarget_kind`). -/
 @[inline] def slotRetireTarget (st : SystemState) (cnode : SeLe4n.ObjId) (slot : SeLe4n.Slot) :
     Nat :=
   match st.slotCapAt ⟨cnode, slot⟩ with
@@ -466,16 +499,16 @@ the capability is final (`SystemState.capIsFinal`). -/
     match c.target with
     | .object x => if retirableKind st x && st.capIsFinal cnode slot then x.val + 1 else 0
     | .replyCap r =>
-      if retirableKind st r.toObjId && st.capIsFinal cnode slot then r.toObjId.val + 1 else 0
-    | .cnodeSlotWord word => if retirableKind st (SeLe4n.Model.CapTarget.wordCnode word) && st.capIsFinal cnode slot then (SeLe4n.Model.CapTarget.wordCnode word).val + 1 else 0
+      if retirableAs st r.toObjId .reply && st.capIsFinal cnode slot then r.toObjId.val + 1 else 0
+    | .cnodeSlotWord word => if retirableAs st (SeLe4n.Model.CapTarget.wordCnode word) .cnode && st.capIsFinal cnode slot then (SeLe4n.Model.CapTarget.wordCnode word).val + 1 else 0
     | .auditTrail _ => 0
     | .schedControl _ => 0
     | .irqControl _ => 0
     | .asidControl _ => 0
-    | .asidPool p => if retirableKind st p && st.capIsFinal cnode slot then p.val + 1 else 0
+    | .asidPool p => if retirableAs st p .asidPool && st.capIsFinal cnode slot then p.val + 1 else 0
     | .serviceRegistry _ => 0
     | .irqHandler l =>
-      if retirableKind st (irqNodeId l) && st.capIsFinal cnode slot then (irqNodeId l).val + 1
+      if retirableIrqNode st l && st.capIsFinal cnode slot then (irqNodeId l).val + 1
       else 0
   | none => 0
 
@@ -498,15 +531,15 @@ nothing**: the check a delete's fast path asks of the capability it read
     (slot : SeLe4n.Slot) (cap : Capability) : Bool :=
   match cap.target with
   | .object x => !(retirableKind st x && st.capIsFinal cnode slot)
-  | .replyCap r => !(retirableKind st r.toObjId && st.capIsFinal cnode slot)
-  | .cnodeSlotWord word => !(retirableKind st (SeLe4n.Model.CapTarget.wordCnode word) && st.capIsFinal cnode slot)
+  | .replyCap r => !(retirableAs st r.toObjId .reply && st.capIsFinal cnode slot)
+  | .cnodeSlotWord word => !(retirableAs st (SeLe4n.Model.CapTarget.wordCnode word) .cnode && st.capIsFinal cnode slot)
   | .auditTrail _ => true
   | .schedControl _ => true
   | .irqControl _ => true
   | .asidControl _ => true
-  | .asidPool p => !(retirableKind st p && st.capIsFinal cnode slot)
+  | .asidPool p => !(retirableAs st p .asidPool && st.capIsFinal cnode slot)
   | .serviceRegistry _ => true
-  | .irqHandler l => !(retirableKind st (irqNodeId l) && st.capIsFinal cnode slot)
+  | .irqHandler l => !(retirableIrqNode st l && st.capIsFinal cnode slot)
 
 theorem slotRetireTarget_eq_zero_iff {st : SystemState} {cnode : SeLe4n.ObjId}
     {slot : SeLe4n.Slot} {cap : Capability} (h : st.slotCapAt ⟨cnode, slot⟩ = some cap) :
@@ -516,21 +549,104 @@ theorem slotRetireTarget_eq_zero_iff {st : SystemState} {cnode : SeLe4n.ObjId}
   dsimp only
   cases cap.target with
   | object x => cases retirableKind st x <;> cases st.capIsFinal cnode slot <;> simp
-  | replyCap r => cases retirableKind st r.toObjId <;> cases st.capIsFinal cnode slot <;> simp
-  | cnodeSlotWord w => cases retirableKind st (SeLe4n.Model.CapTarget.wordCnode w) <;> cases st.capIsFinal cnode slot <;> simp
+  | replyCap r => cases retirableAs st r.toObjId .reply <;> cases st.capIsFinal cnode slot <;> simp
+  | cnodeSlotWord w => cases retirableAs st (SeLe4n.Model.CapTarget.wordCnode w) .cnode <;> cases st.capIsFinal cnode slot <;> simp
   | auditTrail _ => simp
   | schedControl _ => simp
   | irqControl _ => simp
   | asidControl _ => simp
-  | asidPool p => cases retirableKind st p <;> cases st.capIsFinal cnode slot <;> simp
+  | asidPool p => cases retirableAs st p .asidPool <;> cases st.capIsFinal cnode slot <;> simp
   | serviceRegistry _ => simp
   | irqHandler l =>
-    cases retirableKind st (irqNodeId l) <;> cases st.capIsFinal cnode slot <;> simp
+    cases retirableIrqNode st l <;> cases st.capIsFinal cnode slot <;> simp
 
 theorem slotRetireTarget_of_empty {st : SystemState} {cnode : SeLe4n.ObjId}
     {slot : SeLe4n.Slot} (h : st.slotCapAt ⟨cnode, slot⟩ = none) :
     slotRetireTarget st cnode slot = 0 := by
   unfold slotRetireTarget; rw [h]
+
+/-- **The kind a final delete retires is the kind its capability names**, as
+seL4's `finaliseCap` dispatches on the capability's type: the target was named
+by an `.object` capability, or is a reply, a CNode or an ASID pool named by a
+capability of that type, or is an interrupt node in the board's reserved range
+(whose retire is its line's, `retireIrqNode`); and the capability is final. -/
+theorem slotRetireTarget_kind {st : SystemState} {cnode : SeLe4n.ObjId} {slot : SeLe4n.Slot}
+    (hT : slotRetireTarget st cnode slot ≠ 0) :
+    ∃ c, st.slotCapAt ⟨cnode, slot⟩ = some c ∧ st.capIsFinal cnode slot = true ∧
+      (c.target = .object (SeLe4n.ObjId.ofNat (slotRetireTarget st cnode slot - 1)) ∨
+        st.getObjectType? (SeLe4n.ObjId.ofNat (slotRetireTarget st cnode slot - 1)) = some .reply ∨
+        st.getObjectType? (SeLe4n.ObjId.ofNat (slotRetireTarget st cnode slot - 1)) = some .cnode ∨
+        st.getObjectType? (SeLe4n.ObjId.ofNat (slotRetireTarget st cnode slot - 1)) =
+          some .asidPool ∨
+        isIrqNodeObjId InterruptLineSet.capacity
+          (SeLe4n.ObjId.ofNat (slotRetireTarget st cnode slot - 1)) = true) := by
+  have hId : ∀ x : SeLe4n.ObjId, SeLe4n.ObjId.ofNat (x.val + 1 - 1) = x := fun x => by
+    simp [SeLe4n.ObjId.ofNat]
+  unfold slotRetireTarget at hT ⊢
+  cases hL : st.slotCapAt ⟨cnode, slot⟩ with
+  | none => rw [hL] at hT; exact absurd rfl hT
+  | some c =>
+    rw [hL] at hT
+    dsimp only at hT ⊢
+    cases hTg : c.target with
+    | object x =>
+      rw [hTg] at hT; dsimp only at hT ⊢
+      split at hT
+      · next hc =>
+        rw [if_pos hc]; simp only [Bool.and_eq_true] at hc
+        exact ⟨c, rfl, hc.2, .inl (by rw [hTg, hId])⟩
+      · exact absurd rfl hT
+    | replyCap r =>
+      rw [hTg] at hT; dsimp only at hT ⊢
+      split at hT
+      · next hc =>
+        rw [if_pos hc]; simp only [retirableAs_eq_true, Bool.and_eq_true] at hc
+        exact ⟨c, rfl, hc.2, .inr (.inl (by rw [hId]; exact hc.1.2))⟩
+      · exact absurd rfl hT
+    | cnodeSlotWord w =>
+      rw [hTg] at hT; dsimp only at hT ⊢
+      split at hT
+      · next hc =>
+        rw [if_pos hc]; simp only [retirableAs_eq_true, Bool.and_eq_true] at hc
+        exact ⟨c, rfl, hc.2, .inr (.inr (.inl (by rw [hId]; exact hc.1.2)))⟩
+      · exact absurd rfl hT
+    | asidPool p =>
+      rw [hTg] at hT; dsimp only at hT ⊢
+      split at hT
+      · next hc =>
+        rw [if_pos hc]; simp only [retirableAs_eq_true, Bool.and_eq_true] at hc
+        exact ⟨c, rfl, hc.2, .inr (.inr (.inr (.inl (by rw [hId]; exact hc.1.2))))⟩
+      · exact absurd rfl hT
+    | irqHandler l =>
+      rw [hTg] at hT; dsimp only at hT ⊢
+      split at hT
+      · next hc =>
+        rw [if_pos hc]; simp only [retirableIrqNode, Bool.and_eq_true] at hc
+        exact ⟨c, rfl, hc.2, .inr (.inr (.inr (.inr (by rw [hId]; exact hc.1.1))))⟩
+      · exact absurd rfl hT
+    | auditTrail _ => rw [hTg] at hT; exact absurd rfl hT
+    | schedControl _ => rw [hTg] at hT; exact absurd rfl hT
+    | irqControl _ => rw [hTg] at hT; exact absurd rfl hT
+    | asidControl _ => rw [hTg] at hT; exact absurd rfl hT
+    | serviceRegistry _ => rw [hTg] at hT; exact absurd rfl hT
+
+/-- **A page table is retired only through its own capability**: a nonzero
+retire word naming a page table outside the interrupt nodes' range was read off
+a final `.object` capability to it (`slotRetireTarget_kind`). -/
+theorem slotRetireTarget_pageTable {st : SystemState} {cnode : SeLe4n.ObjId} {slot : SeLe4n.Slot}
+    {pt : PageTableObject} (hT : slotRetireTarget st cnode slot ≠ 0)
+    (hP : st.objects[SeLe4n.ObjId.ofNat (slotRetireTarget st cnode slot - 1)]? =
+      some (.pageTable pt))
+    (hN : isIrqNodeObjId InterruptLineSet.capacity
+      (SeLe4n.ObjId.ofNat (slotRetireTarget st cnode slot - 1)) = false) :
+    ∃ c, st.slotCapAt ⟨cnode, slot⟩ = some c ∧ st.capIsFinal cnode slot = true ∧
+      c.target = .object (SeLe4n.ObjId.ofNat (slotRetireTarget st cnode slot - 1)) := by
+  obtain ⟨c, hc, hF, hK⟩ := slotRetireTarget_kind hT
+  refine ⟨c, hc, hF, ?_⟩
+  simp only [SystemState.getObjectType?, hP, Option.map_some, Option.some.injEq] at hK
+  rcases hK with h | h | h | h | h
+  · exact h
+  all_goals first | (rw [hN] at h; cases h) | cases h
 
 -- ============================================================================
 -- §3a  The passive kernel kinds

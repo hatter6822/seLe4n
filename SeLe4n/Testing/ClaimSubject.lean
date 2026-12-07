@@ -37,12 +37,32 @@ def generatedSuffixes : List String :=
    "noConfusion", "noConfusionType", "injEq", "inj", "sizeOf_spec", "ctorIdx",
    "toCtorIdx", "eq_def", "ext_iff", "ext"]
 
+/-- `n` and each name it extends: an instance's auxiliary declarations live
+under the instance's own name. -/
+def namePrefixes : Name → List Name
+  | .anonymous => []
+  | n@(.str p _) => n :: namePrefixes p
+  | n@(.num p _) => n :: namePrefixes p
+
+/-- Is `p` an instance under the name Lean generates for an anonymous one
+(`instReprFoo`)?  A named instance is a definition of the project's own, and
+a definition whose name only begins with `inst` (`installRootServer`) is no
+instance.  A name of the generated form (`inst` then a capital) is refused
+even where the instance table does not record it (a `local` or `scoped`
+instance of another module): what cannot be classified is refused. -/
+def generatedInstance (env : Environment) (p : Name) : Bool :=
+  match p with
+  | .str _ s =>
+    s.startsWith "inst" &&
+      (((s.toList.drop 4).head?.any Char.isUpper) || Meta.isInstanceCore env p)
+  | _ => false
+
 /-- Can `n` be a claim's subject: one of the project's own definitions,
 inductives, constructors or opaques, not a theorem and not generated
 machinery? -/
 def isSubjectConstant (env : Environment) (n : Name) : Bool :=
   (`SeLe4n).isPrefixOf n && !n.isInternal &&
-  !(n.components.any fun c => c.toString.startsWith "inst") &&
+  !(namePrefixes n).any (generatedInstance env ·) &&
   (match n with
    | .str _ s => !(s.startsWith "eq_" || s.startsWith "match_" ||
        s.startsWith "proof_" || generatedSuffixes.contains s)

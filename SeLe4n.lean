@@ -56,6 +56,7 @@ import SeLe4n.Kernel.Architecture.TrapFrameSaveInvariant
 import SeLe4n.Kernel.Scheduler.Operations.ResumeDelivery
 import SeLe4n.Platform.Contract
 import SeLe4n.Platform.Boot
+import SeLe4n.Platform.Boot.RootServerCoverage
 import SeLe4n.Platform.FFI
 import SeLe4n.Platform.Sim.Contract
 import SeLe4n.Platform.RPi5.Contract
@@ -211,6 +212,7 @@ import SeLe4n.Kernel.Architecture.TlbShootdownLockSet
 -- conjunct) — mounted on `SystemState.perCoreTlb`.
 import SeLe4n.Kernel.Architecture.PerCoreTlbModel
 import SeLe4n.Kernel.Architecture.TableReferences
+import SeLe4n.Kernel.Architecture.MappingCoverage
 -- WS-SM SM7.D: the per-core **instruction-cache** model — the cache-side
 -- companion of `PerCoreTlbModel`.  `IC IALLU` reaches only the executing PE,
 -- so the kernel must issue the inner-shareable broadcast variant
@@ -340,6 +342,8 @@ import SeLe4n.Kernel.Scheduler.PriorityInheritance.ChainFootprint
 -- the arms' definitions in `Kernel.API`, which no kernel module downstream of
 -- the API imports.
 import SeLe4n.Kernel.MappingRecordPreservation
+import SeLe4n.Kernel.MappingCoveragePreservation
+import SeLe4n.Kernel.MappingCoverageLifecycle
 -- The stages (`Kernel.MappingRecordStage.*`, WS-ZA ZA5.4 parts 38 and 40): every
 -- arm's steps, the dispatchers and the kernel entries keep the mappings
 -- recorded.  The entries' module imports every other stage module.
