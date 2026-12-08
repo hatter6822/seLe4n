@@ -133,6 +133,31 @@ theorem RefusalCarrying.ofCheckedRun_agrees (admitted : Bool)
     simp only [Bool.false_eq_true, ↓reduceIte]
     try (cases k st <;> rfl)
 
+/-- **`ofCheckedRun` whose refusal is read from the state**: admitted, `run`;
+otherwise the refusal `refusal` reads from the state, answered on the state the
+call was made in, so no operation runs (`ofCheckedRefusing`'s form for a delete
+arm, whose checks are exact). -/
+@[inline] def RefusalCarrying.ofCheckedRunRefusing (admitted : Bool)
+    (run : SystemState → Except (KernelError × SystemState) (Unit × SystemState))
+    (refusal : SystemState → KernelError) : RefusalCarrying Unit :=
+  fun st => if admitted then run st else .error (refusal st, st)
+
+/-- `ofCheckedRunRefusing` agrees with `k` when an admitted `run` does and a
+refused `k` refuses with `refusal`. -/
+theorem RefusalCarrying.ofCheckedRunRefusing_agrees (admitted : Bool)
+    (run : SystemState → Except (KernelError × SystemState) (Unit × SystemState))
+    (refusal : SystemState → KernelError) (k : Kernel Unit) (st : SystemState)
+    (h : admitted = true → RefusalCarrying.Agrees st (run st) (k st))
+    (hR : admitted = false → k st = .error (refusal st)) :
+    RefusalCarrying.Agrees st (RefusalCarrying.ofCheckedRunRefusing admitted run refusal st)
+      (k st) := by
+  unfold RefusalCarrying.ofCheckedRunRefusing
+  cases admitted with
+  | true => exact h rfl
+  | false =>
+    left
+    simp only [Bool.false_eq_true, ↓reduceIte, hR rfl]
+
 /-- At a state `report` leaves as it is, the reporting form is `ofKernel`. -/
 theorem RefusalCarrying.ofKernelReporting_of_fixed {report : SystemState → SystemState}
     (k : Kernel α) {st : SystemState} (h : report st = st) :

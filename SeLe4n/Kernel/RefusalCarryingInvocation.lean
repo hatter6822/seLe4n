@@ -10,6 +10,7 @@
 import SeLe4n.Kernel.RefusalCarryingDispatch
 import SeLe4n.Kernel.VSpaceRemapPerform
 import SeLe4n.Kernel.IPC.CrossCore.SuspendAdmission
+import SeLe4n.Kernel.RefusalReads.CNode
 
 /-!
 # Capability invocations on the register file
@@ -1019,11 +1020,15 @@ refusal is read where it is, never rebuilt. -/
           args.srcIndex args.srcDepth
           (fun e => .error (e, st))
           (fun srcCNode srcSlot dstCNode dstSlot =>
-            RefusalCarrying.ofChecked
+            RefusalCarrying.ofCheckedRefusing
               (securityFlowsTo (ctx.objectLabelOf srcCNode) (ctx.objectLabelOf dstCNode) &&
                 cspaceMoveAdmittedAt srcCNode srcSlot dstCNode dstSlot st)
               (fun st => cspaceMovePerformAt srcCNode srcSlot dstCNode dstSlot st)
-              (dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap) st)
+              (fun st =>
+                if securityFlowsTo (ctx.objectLabelOf srcCNode) (ctx.objectLabelOf dstCNode) then
+                  cspaceMoveRefusalAt srcCNode srcSlot dstCNode dstSlot st
+                else some .flowDenied)
+              (cspaceMoveChecked ctx ⟨srcCNode, srcSlot⟩ ⟨dstCNode, dstSlot⟩) st)
     | _ => .error (.invalidCapability 0, st)
   | .cspaceDelete =>
     match cap.target with
@@ -1031,10 +1036,9 @@ refusal is read where it is, never rebuilt. -/
       match decodeCSpaceDeleteArgsBy (msgRegOfFile layout regs) with
       | .error e => .error (e, st)
       | .ok args =>
-        let addr : CSpaceAddr := { cnode := cnodeId, slot := args.targetSlot }
-        RefusalCarrying.ofCheckedRun (cnodeInvoked addr.cnode st)
+        RefusalCarrying.ofCheckedRunRefusing (cnodeInvoked cnodeId st)
           (fun st => zombieDeleteRunR executingCore cnodeId args.targetSlot st)
-          (dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap) st
+          (fun _ => .objectNotFound) st
     | _ => .error (.invalidCapability 0, st)
   | .cspaceRevoke =>
     match cap.target with
@@ -1042,10 +1046,9 @@ refusal is read where it is, never rebuilt. -/
       match decodeCSpaceDeleteArgsBy (msgRegOfFile layout regs) with
       | .error e => .error (e, st)
       | .ok args =>
-        let addr : CSpaceAddr := { cnode := cnodeId, slot := args.targetSlot }
-        RefusalCarrying.ofCheckedRun (cspaceRevokeAdmitted addr st)
+        RefusalCarrying.ofCheckedRunRefusing (cspaceRevokeAdmitted ⟨cnodeId, args.targetSlot⟩ st)
           (fun st => cspaceRevokeRunR executingCore cnodeId args.targetSlot st)
-          (dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap) st
+          (fun st => cspaceLookupRefusalAt cnodeId st) st
     | _ => .error (.invalidCapability 0, st)
   | .mintReplyCap =>
     match cap.target with
@@ -1059,9 +1062,11 @@ refusal is read where it is, never rebuilt. -/
         if mintReplyCapSourceAbsent cnodeId args.srcSlot st then
           .error (.invalidCapability 0, st)
         else
-        RefusalCarrying.ofChecked (mintReplyCapAdmittedAt cnodeId args.srcSlot args.dstSlot st)
+        RefusalCarrying.ofCheckedRefusing
+          (mintReplyCapAdmittedAt cnodeId args.srcSlot args.dstSlot st)
           (fun st => mintReplyCapPerformAt cnodeId args.srcSlot args.dstSlot st)
-          (dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap) st
+          (fun st => mintReplyCapRefusalAt cnodeId args.srcSlot args.dstSlot st)
+          (fun _ => .error .illegalState) st
     | _ => .error (.invalidCapability 0, st)
   | .vspaceMap =>
     match cap.target with
@@ -1897,12 +1902,26 @@ theorem dispatchInvocationByR_eq_of_ordinary (ctx : LabelingContext) (sid : Sysc
           rw [show cnodeInvoked cnodeId st = true from
             cnodeInvoked_of_resolveCNodeOpSlots_ok hR]
           simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte]
-          apply RefusalCarrying.ofChecked_eq
-          intro hA
-          simp only [Bool.and_eq_true] at hA
-          simp only [dispatchInvocationBy, hD, cspaceMoveChecked, hA.1, ↓reduceIte, cnodeInvoked,
-            cnodeInvoked_of_resolveCNodeOpSlots_ok hR, hR, Bool.not_true, Bool.false_eq_true,
-            cspaceMove_of_admitted hA.2]
+          have hK : dispatchInvocationBy ctx .cspaceMove capAddr xc layout regs tid executingCore
+              ⟨.object cnodeId, rights, badge, mapping, mAsid, mVaddr, mEpoch, mapped, freeIndex,
+                cnGuard, cnGuardSize⟩ st = cspaceMoveChecked ctx ⟨sc, ss⟩ ⟨dc, ds⟩ st := by
+            simp only [dispatchInvocationBy, hD, cnodeInvoked,
+              cnodeInvoked_of_resolveCNodeOpSlots_ok hR, hR, Bool.not_true, Bool.false_eq_true,
+              ↓reduceIte]
+          apply RefusalCarrying.ofCheckedRefusing_eq
+          · intro hA
+            simp only [Bool.and_eq_true] at hA
+            rw [hK]
+            simp only [cspaceMoveChecked, hA.1, ↓reduceIte, cspaceMove_of_admitted hA.2]
+          · intro _ e hE
+            rw [hK]
+            by_cases hF : securityFlowsTo (ctx.objectLabelOf sc) (ctx.objectLabelOf dc) = true
+            · simp only [hF, ↓reduceIte] at hE
+              simp only [cspaceMoveChecked, hF, ↓reduceIte]
+              exact cspaceMove_of_refusalAt hE
+            · simp only [hF, Bool.false_eq_true, ↓reduceIte, Option.some.injEq] at hE
+              simp only [cspaceMoveChecked, hF, Bool.false_eq_true, ↓reduceIte, hE]
+          · intro _ _; exact hK
     all_goals rfl
   case cspaceDelete => simp [invocationPreemptible] at hO
   case cspaceRevoke => simp [invocationPreemptible] at hO
@@ -1919,11 +1938,22 @@ theorem dispatchInvocationByR_eq_of_ordinary (ctx : LabelingContext) (sid : Sysc
             mintReplyCapWithCdt_of_sourceAbsent hAbs]
         simp only [Bool.not_eq_true] at hAbs
         simp only [hAbs, Bool.false_eq_true, ↓reduceIte]
-        dsimp only [mintReplyCapAdmittedAt, mintReplyCapPerformAt]
-        apply RefusalCarrying.ofChecked_eq
-        intro hA
-        simp only [dispatchInvocationBy, hD, cnodeInvoked_of_mintReplyCapAdmitted hA,
-          Bool.not_true, Bool.false_eq_true, ↓reduceIte, mintReplyCapWithCdt_of_admitted hA]
+        apply RefusalCarrying.ofCheckedRefusing_eq
+        · intro hA
+          dsimp only [mintReplyCapAdmittedAt, mintReplyCapPerformAt] at hA ⊢
+          simp only [dispatchInvocationBy, hD, cnodeInvoked_of_mintReplyCapAdmitted hA,
+            Bool.not_true, Bool.false_eq_true, ↓reduceIte, mintReplyCapWithCdt_of_admitted hA]
+        · intro _ e hE
+          cases hI : cnodeInvoked cnodeId st
+          · have hL := lookupSlotCap_none_of_not_cnodeInvoked (slot := args.srcSlot) hI
+            simp only [mintReplyCapRefusalAt, hL, cspaceLookupRefusalAt, hI, Bool.false_eq_true,
+              ↓reduceIte, Option.some.injEq] at hE
+            simp only [dispatchInvocationBy, hD, hI, Bool.not_false, ↓reduceIte, hE]
+          · simp only [dispatchInvocationBy, hD, hI, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+            exact mintReplyCapWithCdt_of_refusalAt hE
+        · intro hA hN
+          have := mintReplyCapRefusalAt_isSome hA
+          rw [hN] at this; cases this
     all_goals rfl
   case vspaceMap =>
     cases target
@@ -2254,14 +2284,16 @@ theorem dispatchInvocationByR_agrees (ctx : LabelingContext) (sid : SyscallId)
       cases hD : decodeCSpaceDeleteArgsBy (msgRegOfFile layout regs) with
       | error e => left; simp [dispatchInvocationBy, hD]
       | ok args =>
-        apply RefusalCarrying.ofCheckedRun_agrees
-        intro hA
-        have hF : cspaceDeleteFinalisingAdmitted { cnode := cnodeId, slot := args.targetSlot } st =
-            true := cspaceDeleteFinalisingAdmitted_of_cnodeInvoked hA
-        simp only [dispatchInvocationBy, hD, hA, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
-          cspaceDeleteSlotZombie_of_admitted hF]
-        unfold zombieDeleteRunR; rw [zombieDeleteRunK_eq]
-        exact RefusalCarrying.agrees_deleteRun _ _ rfl
+        apply RefusalCarrying.ofCheckedRunRefusing_agrees
+        · intro hA
+          have hF : cspaceDeleteFinalisingAdmitted { cnode := cnodeId, slot := args.targetSlot } st =
+              true := cspaceDeleteFinalisingAdmitted_of_cnodeInvoked hA
+          simp only [dispatchInvocationBy, hD, hA, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
+            cspaceDeleteSlotZombie_of_admitted hF]
+          unfold zombieDeleteRunR; rw [zombieDeleteRunK_eq]
+          exact RefusalCarrying.agrees_deleteRun _ _ rfl
+        · intro hA
+          simp only [dispatchInvocationBy, hD, hA, Bool.not_false, ↓reduceIte]
     all_goals (left; rfl)
   case cspaceRevoke =>
     cases target
@@ -2270,12 +2302,24 @@ theorem dispatchInvocationByR_agrees (ctx : LabelingContext) (sid : SyscallId)
       cases hD : decodeCSpaceDeleteArgsBy (msgRegOfFile layout regs) with
       | error e => left; simp [dispatchInvocationBy, hD]
       | ok args =>
-        apply RefusalCarrying.ofCheckedRun_agrees
-        intro hA
-        simp only [dispatchInvocationBy, hD, cnodeInvoked_of_lookupSlotCap hA, Bool.not_true,
-          Bool.false_eq_true, ↓reduceIte, cspaceRevokeCdtFinalising_of_admitted hA]
-        rw [cspaceRevokeRunR_eq]
-        exact RefusalCarrying.agrees_deleteRun _ _ rfl
+        apply RefusalCarrying.ofCheckedRunRefusing_agrees
+        · intro hA
+          simp only [dispatchInvocationBy, hD, cnodeInvoked_of_lookupSlotCap hA, Bool.not_true,
+            Bool.false_eq_true, ↓reduceIte, cspaceRevokeCdtFinalising_of_admitted hA]
+          rw [cspaceRevokeRunR_eq]
+          exact RefusalCarrying.agrees_deleteRun _ _ rfl
+        · intro hA
+          have hL : SystemState.lookupSlotCap st ⟨cnodeId, args.targetSlot⟩ = none := by
+            unfold cspaceRevokeAdmitted at hA; simpa using hA
+          cases hI : cnodeInvoked cnodeId st
+          · simp only [dispatchInvocationBy, hD, hI, Bool.not_false, ↓reduceIte,
+              cspaceLookupRefusalAt, Bool.false_eq_true]
+          · simp only [dispatchInvocationBy, hD, hI, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
+              cspaceLookupRefusalAt, cspaceRevokeCdtFinalising, hL]
+            unfold cnodeInvoked at hI
+            cases hC : st.getCNode? cnodeId with
+            | none => rw [hC] at hI; cases hI
+            | some _ => rfl
     all_goals (left; rfl)
 
 /-- A routed invocation's arm behind the operand check: the gate's type and
@@ -2956,11 +3000,15 @@ write alone (`cspaceCopyPerformAt`); a refusal is in the state handed in
         args.srcIndex args.srcDepth
         (fun e => .error (e, st))
         (fun srcCNode srcSlot dstCNode dstSlot =>
-          RefusalCarrying.ofChecked
+          RefusalCarrying.ofCheckedRefusing
             (securityFlowsTo (ctx.objectLabelOf srcCNode) (ctx.objectLabelOf dstCNode) &&
               cspaceCopyAdmittedAt srcCNode srcSlot dstCNode dstSlot args.rights st)
             (fun st => cspaceCopyPerformAt srcCNode srcSlot dstCNode dstSlot args.rights st)
-            (dispatchCopyBy ctx tid xc layout regs w cap) st)
+            (fun st =>
+              if securityFlowsTo (ctx.objectLabelOf srcCNode) (ctx.objectLabelOf dstCNode) then
+                cspaceCopyRefusalAt srcCNode srcSlot dstCNode dstSlot args.rights st
+              else some .flowDenied)
+            (fun _ => .error .illegalState) st)
   | _ => .error (.invalidCapability 0, st)
 
 theorem dispatchCopyByR_eq (ctx : LabelingContext) (tid : SeLe4n.ThreadId) (xc : Nat)
@@ -2988,12 +3036,33 @@ theorem dispatchCopyByR_eq (ctx : LabelingContext) (tid : SeLe4n.ThreadId) (xc :
         rw [show cnodeInvoked cnodeId st = true from
           cnodeInvoked_of_resolveCNodeOpSlots_ok hR hT]
         simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte]
-        apply RefusalCarrying.ofChecked_eq
-        intro hA
-        simp only [Bool.and_eq_true] at hA
-        simp only [dispatchCopyBy, hT, hD, cspaceCopyChecked, hA.1, ↓reduceIte, cnodeInvoked,
-          cnodeInvoked_of_resolveCNodeOpSlots_ok hR hT, hR, Bool.not_true, Bool.false_eq_true,
-          cspaceCopy_of_admitted hA.2]
+        have hK : dispatchCopyBy ctx tid xc layout regs w cap st =
+            cspaceCopyChecked ctx ⟨sc, ss⟩ ⟨dc, ds⟩ args.rights st := by
+          simp only [dispatchCopyBy, hT, hD, cnodeInvoked,
+            cnodeInvoked_of_resolveCNodeOpSlots_ok hR hT, hR, Bool.not_true, Bool.false_eq_true,
+            ↓reduceIte]
+        apply RefusalCarrying.ofCheckedRefusing_eq
+        · intro hA
+          simp only [Bool.and_eq_true] at hA
+          rw [hK]
+          simp only [cspaceCopyChecked, hA.1, ↓reduceIte, cspaceCopy_of_admitted hA.2]
+        · intro _ e hE
+          rw [hK]
+          by_cases hF : securityFlowsTo (ctx.objectLabelOf sc) (ctx.objectLabelOf dc) = true
+          · simp only [hF, ↓reduceIte] at hE
+            simp only [cspaceCopyChecked, hF, ↓reduceIte]
+            exact cspaceCopy_of_refusalAt hE
+          · simp only [hF, Bool.false_eq_true, ↓reduceIte, Option.some.injEq] at hE
+            simp only [cspaceCopyChecked, hF, Bool.false_eq_true, ↓reduceIte, hE]
+        · intro hA hN
+          exfalso
+          by_cases hF : securityFlowsTo (ctx.objectLabelOf sc) (ctx.objectLabelOf dc) = true
+          · simp only [hF, Bool.true_and] at hA
+            simp only [hF, ↓reduceIte] at hN
+            have hS := cspaceCopyRefusalAt_isSome (srcCNode := sc) (srcSlot := ss)
+              (dstCNode := dc) (dstSlot := ds) (mask := args.rights) (st := st) hA
+            rw [hN] at hS; cases hS
+          · simp [hF] at hN
   | _ => simp [RefusalCarrying.ofKernel, dispatchCopyBy, hT]
 
 /-- A CNode copy's taint step leaves the state as its arm left it. -/
@@ -3141,13 +3210,18 @@ write alone (`cspaceMintPerformAt`); a refusal is in the state handed in
               cspaceMintDataRefused ⟨srcCNode, srcSlot⟩
                 (mintMaskedRights st ⟨srcCNode, srcSlot⟩ args.rights) args.badge.word st
           then .error (.illegalState, st) else
-          RefusalCarrying.ofChecked
+          RefusalCarrying.ofCheckedRefusing
             (securityFlowsTo (ctx.objectLabelOf srcCNode) (ctx.objectLabelOf dstCNode) &&
               cspaceMintAdmittedAt srcCNode srcSlot dstCNode dstSlot
                 (mintMaskedRights st ⟨srcCNode, srcSlot⟩ args.rights) args.badge st)
             (fun st' => cspaceMintPerformAt srcCNode srcSlot dstCNode dstSlot
                 (mintMaskedRights st ⟨srcCNode, srcSlot⟩ args.rights) args.badge st')
-            (dispatchMintBy ctx tid xc layout regs w0 w1 cap) st)
+            (fun st' =>
+              if securityFlowsTo (ctx.objectLabelOf srcCNode) (ctx.objectLabelOf dstCNode) then
+                cspaceMintRefusalAt srcCNode srcSlot dstCNode dstSlot
+                  (mintMaskedRights st ⟨srcCNode, srcSlot⟩ args.rights) args.badge.word st'
+              else some .flowDenied)
+            (fun _ => .error .illegalState) st)
   | _ => .error (.invalidCapability 0, st)
 
 theorem dispatchMintByR_eq (ctx : LabelingContext) (tid : SeLe4n.ThreadId) (xc : Nat)
@@ -3186,14 +3260,37 @@ theorem dispatchMintByR_eq (ctx : LabelingContext) (tid : SeLe4n.ThreadId) (xc :
             hRef.1, ↓reduceIte, cnodeInvoked, cnodeInvoked_of_resolveCNodeOpSlots_ok hR hT, hR,
             Bool.not_true, Bool.false_eq_true, cspaceMintWithCdt_of_dataRefused hR2]
         rw [if_neg hRef]
-        apply RefusalCarrying.ofChecked_eq
-        intro hA
-        simp only [Bool.and_eq_true] at hA
-        have hA2 := hA.2
-        rw [← mintDataWord_ofRegister] at hA2
-        simp only [dispatchMintBy, hT, hD, cspaceMintChecked, hA.1, ↓reduceIte, cnodeInvoked,
-          cnodeInvoked_of_resolveCNodeOpSlots_ok hR hT, hR, Bool.not_true, Bool.false_eq_true,
-          cspaceMintWithCdt_of_admitted hA2]
+        have hK : dispatchMintBy ctx tid xc layout regs w0 w1 cap st =
+            cspaceMintChecked ctx ⟨sc, ss⟩ ⟨dc, ds⟩ (mintMaskedRights st ⟨sc, ss⟩ args.rights)
+              (if args.badge.word = 0 then none else some args.badge) st := by
+          simp only [dispatchMintBy, hT, hD, cnodeInvoked,
+            cnodeInvoked_of_resolveCNodeOpSlots_ok hR hT, hR, Bool.not_true, Bool.false_eq_true,
+            ↓reduceIte]
+        apply RefusalCarrying.ofCheckedRefusing_eq
+        · intro hA
+          simp only [Bool.and_eq_true] at hA
+          have hA2 := hA.2
+          rw [← mintDataWord_ofRegister] at hA2
+          rw [hK]
+          simp only [cspaceMintChecked, hA.1, ↓reduceIte, cspaceMintWithCdt_of_admitted hA2]
+        · intro _ e hE
+          rw [hK]
+          by_cases hF : securityFlowsTo (ctx.objectLabelOf sc) (ctx.objectLabelOf dc) = true
+          · simp only [hF, ↓reduceIte] at hE
+            rw [← mintDataWord_ofRegister] at hE
+            simp only [cspaceMintChecked, hF, ↓reduceIte]
+            exact cspaceMintWithCdt_of_refusalAt hE
+          · simp only [hF, Bool.false_eq_true, ↓reduceIte, Option.some.injEq] at hE
+            simp only [cspaceMintChecked, hF, Bool.false_eq_true, ↓reduceIte, hE]
+        · intro hA hN
+          exfalso
+          by_cases hF : securityFlowsTo (ctx.objectLabelOf sc) (ctx.objectLabelOf dc) = true
+          · simp only [hF, Bool.true_and] at hA
+            simp only [hF, ↓reduceIte] at hN
+            have hS := cspaceMintRefusalAt_isSome (srcCNode := sc) (srcSlot := ss)
+              (dstCNode := dc) (dstSlot := ds) (badge := args.badge) (st := st) hA
+            rw [hN] at hS; cases hS
+          · simp [hF] at hN
   | _ => simp [RefusalCarrying.ofKernel, dispatchMintBy, hT]
 
 /-- A CNode mint's taint step leaves the state as its arm left it. -/

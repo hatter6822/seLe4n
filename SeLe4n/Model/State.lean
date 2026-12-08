@@ -2635,6 +2635,72 @@ theorem RefusalCarrying.ofCheckedThen_eq (admitted : Bool)
     | ok b => dsimp only; cases next b <;> rfl
   | true => simp only [↓reduceIte, RefusalCarrying.ofKernel, h rfl]
 
+/-- **`ofChecked` whose refusal is read from the state**: the checks read
+before any write; admitted, `perform` on the state handed to it alone; refused,
+the refusal `refusal?` reads from the state (`some`), answered on the state the
+call was made in, so no operation runs and nothing is written.  Only a state
+neither admitted nor refused runs `k`: an admitted operation whose in-place
+conditions do not hold (a table due a resize, which no reachable state is), `k`
+being then the operation itself; where the checks are exact no state reaches it
+and `k` is a constant.  The obligation is `ofCheckedRefusing_eq`. -/
+@[inline] def RefusalCarrying.ofCheckedRefusing (admitted : Bool)
+    (perform : SystemState → SystemState) (refusal? : SystemState → Option KernelError)
+    (k : Kernel Unit) : RefusalCarrying Unit :=
+  fun st =>
+    if admitted then .ok ((), perform st)
+    else
+      match refusal? st with
+      | some e => .error (e, st)
+      | none =>
+        match k st with
+        | .error e => .error (e, st)
+        | .ok r => .ok r
+
+/-- `ofCheckedRefusing` is `ofKernel K` when an admitted `K` is `perform`, a
+refused `K` refuses with the refusal read, and on a state neither admitted nor
+refused `K` is `k`. -/
+theorem RefusalCarrying.ofCheckedRefusing_eq (admitted : Bool)
+    (perform : SystemState → SystemState) (refusal? : SystemState → Option KernelError)
+    (k K : Kernel Unit) (st : SystemState)
+    (h : admitted = true → K st = .ok ((), perform st))
+    (hR : admitted = false → ∀ e, refusal? st = some e → K st = .error e)
+    (hN : admitted = false → refusal? st = none → K st = k st) :
+    RefusalCarrying.ofCheckedRefusing admitted perform refusal? k st =
+      RefusalCarrying.ofKernel K st := by
+  unfold RefusalCarrying.ofCheckedRefusing RefusalCarrying.ofKernel
+  cases admitted with
+  | true => simp only [↓reduceIte, h rfl]
+  | false =>
+    simp only [Bool.false_eq_true, ↓reduceIte]
+    cases hE : refusal? st with
+    | some e => simp only [hR rfl e hE]
+    | none => rw [hN rfl hE]; cases k st <;> rfl
+
+/-- **A checked arm whose refusals are all read in place**: on `admitted` the
+writes `perform` make the step; otherwise the refusal `refusal st` is read from
+the state, which is handed back whole.  For an operation whose admitted
+predicate is exact (a refused check is the only way it fails), so no
+specification runs on the compiled path.  The obligation is
+`ofCheckedExact_eq`. -/
+@[inline] def RefusalCarrying.ofCheckedExact (admitted : Bool)
+    (perform : SystemState → SystemState) (refusal : SystemState → KernelError) :
+    RefusalCarrying Unit :=
+  fun st => if admitted then .ok ((), perform st) else .error (refusal st, st)
+
+/-- `ofCheckedExact` is `ofKernel K` when an admitted `K` is `perform` and a
+refused `K` fails with the refusal read in place. -/
+theorem RefusalCarrying.ofCheckedExact_eq (admitted : Bool)
+    (perform : SystemState → SystemState) (refusal : SystemState → KernelError)
+    (K : Kernel Unit) (st : SystemState)
+    (h : admitted = true → K st = .ok ((), perform st))
+    (hR : admitted = false → K st = .error (refusal st)) :
+    RefusalCarrying.ofCheckedExact admitted perform refusal st =
+      RefusalCarrying.ofKernel K st := by
+  unfold RefusalCarrying.ofCheckedExact RefusalCarrying.ofKernel
+  cases admitted with
+  | true => simp only [↓reduceIte, h rfl]
+  | false => simp only [Bool.false_eq_true, ↓reduceIte, hR rfl]
+
 -- ============================================================================
 -- S4-A/S4-B: Object capacity bounds
 -- ============================================================================
