@@ -10,7 +10,7 @@
 import SeLe4n.Kernel.RefusalCarryingDispatch
 import SeLe4n.Kernel.VSpaceRemapPerform
 import SeLe4n.Kernel.IPC.CrossCore.SuspendAdmission
-import SeLe4n.Kernel.RefusalReads.CNode
+import SeLe4n.Kernel.RefusalReads.Thread
 
 /-!
 # Capability invocations on the register file
@@ -746,12 +746,13 @@ refusal is read where it is, never rebuilt. -/
         | .error e => .error (e, st)
         | .ok vtid =>
           resolveSetSpaceK st tid xc args (fun e => .error (e, st)) (fun cnC cnS vrC vrS fhC fhS =>
-            RefusalCarrying.ofCheckedRun
+            RefusalCarrying.ofCheckedRunRefusing
               (copyThreadSpacesAdmitted st vtid { cnode := cnC, slot := cnS } { cnode := vrC, slot := vrS }
                 args.cspaceRootData { cnode := fhC, slot := fhS })
               (fun st => copyThreadSpacesZombieRunR executingCore st vtid cnC cnS vrC vrS
                 args.cspaceRootData fhC fhS)
-              (dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap) st)
+              (fun st => copyThreadSpacesRefusal st vtid { cnode := cnC, slot := cnS }
+                { cnode := vrC, slot := vrS } args.cspaceRootData) st)
     | _ => .error (.invalidCapability 0, st)
   | .schedContextBind =>
     match cap.target with
@@ -784,11 +785,11 @@ refusal is read where it is, never rebuilt. -/
                       match validateObjIdArg scObjId with
                       | .error e => .error (e, st)
                       | .ok vScId =>
-                        RefusalCarrying.ofChecked
+                        RefusalCarrying.ofCheckedExact
                           (schedContextBindNotificationAdmitted st vScId tcbObjId)
                           (fun st => bindNotificationSchedLink st
                             (SeLe4n.SchedContextId.ofObjId vScId.val) tcbObjId)
-                          (dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap) st
+                          (fun st => schedContextBindNotificationRefusal st vScId tcbObjId) st
                     | none =>
                     match st.getTcb? (SeLe4n.ThreadId.ofNat tcbObjId.toNat) with
                     | none => .error (.invalidCapability bindThreadCapNumber, st)
@@ -803,10 +804,10 @@ refusal is read where it is, never rebuilt. -/
                         match validateObjIdArg scObjId with
                         | .error e => .error (e, st)
                         | .ok vScId =>
-                          RefusalCarrying.ofChecked
+                          RefusalCarrying.ofCheckedExact
                             (SchedContextOps.schedContextDonateAdmitted st vScId vThreadId)
                             (fun st => SchedContextOps.schedContextBindPerform st vScId vThreadId)
-                            (dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap) st
+                            (fun st => schedContextBindRefusal st vScId vThreadId) st
                   | _ => .error (.invalidCapability bindThreadCapNumber, st))
         | none => .error (.objectNotFound, st)
     | _ => .error (.invalidCapability 0, st)
@@ -847,12 +848,12 @@ refusal is read where it is, never rebuilt. -/
                       match validateObjIdArg scObjId with
                       | .error e => .error (e, st)
                       | .ok vScId =>
-                        RefusalCarrying.ofChecked
+                        RefusalCarrying.ofCheckedExact
                           (SchedContextOps.schedContextUnbindNotificationObjectAdmitted st vScId
                             tcbObjId)
                           (fun st => unbindSchedContextNotification st
                             (SeLe4n.SchedContextId.ofObjId vScId.val))
-                          (dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap) st
+                          (fun st => schedContextUnbindNotificationObjectRefusal st vScId) st
                     | none =>
                     match st.getTcb? (SeLe4n.ThreadId.ofNat tcbObjId.toNat) with
                     | none => .error (.invalidCapability bindThreadCapNumber, st)
@@ -988,11 +989,13 @@ refusal is read where it is, never rebuilt. -/
                         -- The two-way label check (`bindNotificationChecked`),
                         -- before any write.
                         if notificationFlowGate ctx notifId (SeLe4n.ThreadId.ofNat tcbObjId.toNat) then
-                          RefusalCarrying.ofChecked
+                          RefusalCarrying.ofCheckedRefusing
                             (bindNotificationInPlace st notifId (SeLe4n.ThreadId.ofNat tcbObjId.toNat))
                             (fun st => storeBindNotification st notifId
                               (SeLe4n.ThreadId.ofNat tcbObjId.toNat))
-                            (dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap) st
+                            (fun st => bindNotificationRefusalAt notifId
+                              (SeLe4n.ThreadId.ofNat tcbObjId.toNat) st)
+                            (bindNotification notifId (SeLe4n.ThreadId.ofNat tcbObjId.toNat)) st
                         else .error (.flowDenied, st)
                       else .error (.illegalState, st)
                   | _ => .error (.illegalState, st))
@@ -1003,11 +1006,12 @@ refusal is read where it is, never rebuilt. -/
     | .object tcbObjId =>
       let notificationId : SeLe4n.ObjId :=
         ⟨boundNotificationCodeOf st (SeLe4n.ThreadId.ofNat tcbObjId.toNat) - 1⟩
-      RefusalCarrying.ofChecked
+      RefusalCarrying.ofCheckedRefusing
         (unbindNotificationInPlace st (SeLe4n.ThreadId.ofNat tcbObjId.toNat))
         (fun st => storeUnbindNotification st (SeLe4n.ThreadId.ofNat tcbObjId.toNat)
           notificationId)
-        (dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap) st
+        (fun st => unbindNotificationRefusalAt (SeLe4n.ThreadId.ofNat tcbObjId.toNat) st)
+        (unbindNotification (SeLe4n.ThreadId.ofNat tcbObjId.toNat)) st
     | _ => .error (.invalidCapability 0, st)
   | .cspaceMove =>
     match cap.target with
@@ -1564,12 +1568,17 @@ theorem dispatchInvocationByR_eq_of_ordinary (ctx : LabelingContext) (sid : Sysc
                           syscallResolveCap, hRes, hL, hIdle, hRight, hTg, hNt, hNLab, hS]
                       | ok vScId =>
                         simp only [hIdle, hNt, Bool.false_eq_true, ↓reduceIte]
-                        apply RefusalCarrying.ofChecked_eq
-                        intro hA
-                        simp only [dispatchInvocationBy, schedContextBindLabelGate, resolveSchedContextBindNotificationCode, hD, hC,
-                          syscallResolveCap, syscallLookupCap, SyscallGate.lookupSlot_mk, syscallLookupArgumentCap, hRes, hL, hIdle, hRight,
-                          hTg, hNt, hNLab, hS, Bool.false_eq_true, ↓reduceIte,
-                          schedContextBindNotification_of_admitted _ _ _ hA]
+                        apply RefusalCarrying.ofCheckedExact_eq
+                        · intro hA
+                          simp only [dispatchInvocationBy, schedContextBindLabelGate, resolveSchedContextBindNotificationCode, hD, hC,
+                            syscallResolveCap, syscallLookupCap, SyscallGate.lookupSlot_mk, syscallLookupArgumentCap, hRes, hL, hIdle, hRight,
+                            hTg, hNt, hNLab, hS, Bool.false_eq_true, ↓reduceIte,
+                            schedContextBindNotification_of_admitted _ _ _ hA]
+                        · intro hA
+                          simp only [dispatchInvocationBy, schedContextBindLabelGate, resolveSchedContextBindNotificationCode, hD, hC,
+                            syscallResolveCap, syscallLookupCap, SyscallGate.lookupSlot_mk, syscallLookupArgumentCap, hRes, hL, hIdle, hRight,
+                            hTg, hNt, hNLab, hS, Bool.false_eq_true, ↓reduceIte,
+                            schedContextBindNotification_of_refused hA]
                     | none =>
                       cases hT : st.getTcb? (SeLe4n.ThreadId.ofNat tcbObjId.toNat) with
                       | none =>
@@ -1596,12 +1605,17 @@ theorem dispatchInvocationByR_eq_of_ordinary (ctx : LabelingContext) (sid : Sysc
                           | ok vScId =>
                             simp only [hIdle, hNt, hT, hV, hLab, Bool.not_true, Bool.false_eq_true,
                               ↓reduceIte]
-                            apply RefusalCarrying.ofChecked_eq
-                            intro hA
-                            simp only [dispatchInvocationBy, schedContextBindLabelGate, resolveSchedContextBindNotificationCode, resolveSchedContextBindThread, hD, hC,
-                              syscallLookupCap, syscallResolveCap, SyscallGate.lookupSlot_mk, syscallLookupArgumentCap, hRes, hL, hIdle, hRight,
-                              hTg, hNt, hT, hV, hS, hLab, Bool.false_eq_true, ↓reduceIte,
-                              SchedContextOps.schedContextBind_of_admitted _ _ _ hA]
+                            apply RefusalCarrying.ofCheckedExact_eq
+                            · intro hA
+                              simp only [dispatchInvocationBy, schedContextBindLabelGate, resolveSchedContextBindNotificationCode, resolveSchedContextBindThread, hD, hC,
+                                syscallLookupCap, syscallResolveCap, SyscallGate.lookupSlot_mk, syscallLookupArgumentCap, hRes, hL, hIdle, hRight,
+                                hTg, hNt, hT, hV, hS, hLab, Bool.false_eq_true, ↓reduceIte,
+                                SchedContextOps.schedContextBind_of_admitted _ _ _ hA]
+                            · intro hA
+                              simp only [dispatchInvocationBy, schedContextBindLabelGate, resolveSchedContextBindNotificationCode, resolveSchedContextBindThread, hD, hC,
+                                syscallLookupCap, syscallResolveCap, SyscallGate.lookupSlot_mk, syscallLookupArgumentCap, hRes, hL, hIdle, hRight,
+                                hTg, hNt, hT, hV, hS, hLab, Bool.false_eq_true, ↓reduceIte,
+                                schedContextBind_of_refused hA]
                   | _ => simp [RefusalCarrying.ofKernel, dispatchInvocationBy, schedContextBindLabelGate,
                     resolveSchedContextBindNotificationCode, resolveSchedContextBindThread, hD, hC, syscallLookupCap, SyscallGate.lookupSlot_mk, syscallLookupArgumentCap, 
                     syscallResolveCap, hRes, hL, hIdle, hRight, hTg]
@@ -1655,12 +1669,17 @@ theorem dispatchInvocationByR_eq_of_ordinary (ctx : LabelingContext) (sid : Sysc
                           syscallResolveCap, hRes, hL, hIdle, hRight, hTg, hNt, hS]
                       | ok vScId =>
                         simp only [hIdle, hNt, Bool.false_eq_true, ↓reduceIte]
-                        apply RefusalCarrying.ofChecked_eq
-                        intro hA
-                        simp only [dispatchInvocationBy, resolveSchedContextBindNotificationCode, hD, hC,
-                          syscallResolveCap, syscallLookupCap, SyscallGate.lookupSlot_mk, syscallLookupArgumentCap, hRes, hL, hIdle, hRight,
-                          hTg, hNt, hS, Bool.false_eq_true, ↓reduceIte,
-                          SchedContextOps.schedContextUnbindNotificationObject_of_admitted _ _ _ hA]
+                        apply RefusalCarrying.ofCheckedExact_eq
+                        · intro hA
+                          simp only [dispatchInvocationBy, resolveSchedContextBindNotificationCode, hD, hC,
+                            syscallResolveCap, syscallLookupCap, SyscallGate.lookupSlot_mk, syscallLookupArgumentCap, hRes, hL, hIdle, hRight,
+                            hTg, hNt, hS, Bool.false_eq_true, ↓reduceIte,
+                            SchedContextOps.schedContextUnbindNotificationObject_of_admitted _ _ _ hA]
+                        · intro hA
+                          simp only [dispatchInvocationBy, resolveSchedContextBindNotificationCode, hD, hC,
+                            syscallResolveCap, syscallLookupCap, SyscallGate.lookupSlot_mk, syscallLookupArgumentCap, hRes, hL, hIdle, hRight,
+                            hTg, hNt, hS, Bool.false_eq_true, ↓reduceIte,
+                            schedContextUnbindNotificationObject_of_refused hA]
                     | none =>
                       cases hT : st.getTcb? (SeLe4n.ThreadId.ofNat tcbObjId.toNat) with
                       | none =>
@@ -1858,12 +1877,21 @@ theorem dispatchInvocationByR_eq_of_ordinary (ctx : LabelingContext) (sid : Sysc
                     · by_cases hG : notificationFlowGate ctx notifId
                           (SeLe4n.ThreadId.ofNat objId.toNat) = true
                       · simp only [hIdle, hRight, hN, hG, Bool.false_eq_true, ↓reduceIte]
-                        apply RefusalCarrying.ofChecked_eq
-                        intro hA
-                        simp only [dispatchInvocationBy, hD, hC, resolveBindNotificationCap,
-                          SyscallGate.lookupSlot_mk, hRes, hL, hIdle, hRight, hTg, hN,
-                          Bool.false_eq_true, ↓reduceIte, bindNotificationChecked, hG,
-                          bindNotification_of_inPlace _ _ _ hA]
+                        apply RefusalCarrying.ofCheckedRefusing_eq
+                        · intro hA
+                          simp only [dispatchInvocationBy, hD, hC, resolveBindNotificationCap,
+                            SyscallGate.lookupSlot_mk, hRes, hL, hIdle, hRight, hTg, hN,
+                            Bool.false_eq_true, ↓reduceIte, bindNotificationChecked, hG,
+                            bindNotification_of_inPlace _ _ _ hA]
+                        · intro _ e hE
+                          simp only [dispatchInvocationBy, hD, hC, resolveBindNotificationCap,
+                            SyscallGate.lookupSlot_mk, hRes, hL, hIdle, hRight, hTg, hN,
+                            Bool.false_eq_true, ↓reduceIte, bindNotificationChecked, hG,
+                            bindNotification_of_refusalAt hE]
+                        · intro _ _
+                          simp only [dispatchInvocationBy, hD, hC, resolveBindNotificationCap,
+                            SyscallGate.lookupSlot_mk, hRes, hL, hIdle, hRight, hTg, hN,
+                            Bool.false_eq_true, ↓reduceIte, bindNotificationChecked, hG]
                       · simp [RefusalCarrying.ofKernel, dispatchInvocationBy, hD, hC,
                           resolveBindNotificationCap, SyscallGate.lookupSlot_mk, hRes, hL, hIdle,
                           hTg, hN, hRight, bindNotificationChecked, hG]
@@ -1876,9 +1904,14 @@ theorem dispatchInvocationByR_eq_of_ordinary (ctx : LabelingContext) (sid : Sysc
     cases target
     case object objId =>
       dsimp only
-      apply RefusalCarrying.ofChecked_eq
-      intro hA
-      simp only [dispatchInvocationBy, unbindNotification_of_inPlace _ _ hA]
+      apply RefusalCarrying.ofCheckedRefusing_eq
+      · intro hA
+        simp only [dispatchInvocationBy, unbindNotification_of_inPlace _ _ hA]
+      · intro _ e hE
+        simp only [dispatchInvocationBy, unbindNotification_of_refusalAt hE]
+      · intro _ _
+        simp only [dispatchInvocationBy]
+        rcases unbindNotification (SeLe4n.ThreadId.ofNat objId.toNat) st with _ | ⟨⟨⟩, _⟩ <;> rfl
     all_goals rfl
   case cspaceMove =>
     cases target
@@ -2258,10 +2291,13 @@ theorem dispatchInvocationByR_agrees (ctx : LabelingContext) (sid : SyscallId)
           | ok ids =>
             obtain ⟨cnSrc, vrSrc, fhSrc⟩ := ids
             try dsimp only
-            apply RefusalCarrying.ofCheckedRun_agrees
-            intro hA
-            simp only [dispatchInvocationBy, hD, hT, hR, copyThreadSpacesZombie_of_admitted hA]
-            exact copyThreadSpacesZombieRunR_agrees _ _ _ _ _ _ _ _ _ _ _
+            apply RefusalCarrying.ofCheckedRunRefusing_agrees
+            · intro hA
+              simp only [dispatchInvocationBy, hD, hT, hR, copyThreadSpacesZombie_of_admitted hA]
+              exact copyThreadSpacesZombieRunR_agrees _ _ _ _ _ _ _ _ _ _ _
+            · intro hA
+              simp only [dispatchInvocationBy, hD, hT, hR, copyThreadSpacesZombie, hA,
+                Bool.false_eq_true, ↓reduceIte, copyThreadSpaces_of_refused hA]
     all_goals (left; rfl)
   case irqHandlerClear =>
     cases target
