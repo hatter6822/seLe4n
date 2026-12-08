@@ -32,7 +32,7 @@ built over it).
 namespace SeLe4n.Testing.StateHoldPins
 open SeLe4n.Testing.StateHoldAnalysis
 
-/-- 4039 holds in 1110 entries. -/
+/-- 3870 holds in 1059 entries. -/
 def pinnedHolds : Array PinnedHold := #[
   { kind := "alias", caller := "Array.append._redArg",
       callee := "_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.Array.append.spec_0._redArg", count := 2 }
@@ -70,10 +70,6 @@ def pinnedHolds : Array PinnedHold := #[
       callee := "SeLe4n.Kernel.Architecture.setTlbSpareOnCore", count := 5 }
   , { kind := "alias", caller := "SeLe4n.Kernel.Architecture.tlbRetireOnCore",
       callee := "SeLe4n.Kernel.Architecture.setTlbOnCore", count := 1 }
-  , { kind := "alias", caller := "SeLe4n.Kernel.Architecture.vspaceUnifyInstructionPage",
-      callee := "SeLe4n.Kernel.Architecture.icInvalidateBroadcast", count := 3 }
-  , { kind := "alias", caller := "SeLe4n.Kernel.Architecture.vspaceUnifyInstructionPage",
-      callee := "SeLe4n.Kernel.Architecture.recordIcacheMaintenance", count := 2 }
   , { kind := "alias", caller := "SeLe4n.Kernel.Architecture.vspaceUnmapPageWithShootdownPerCore",
       callee := "SeLe4n.Kernel.Architecture.tlbRetireOpsOnCore", count := 2 }
   , { kind := "alias", caller := "SeLe4n.Kernel.Architecture.withIcacheBroadcast",
@@ -182,8 +178,6 @@ def pinnedHolds : Array PinnedHold := #[
       callee := "«a closure»", count := 5 }
   , { kind := "alias", caller := "SeLe4n.Kernel.authorizeDeclassificationOnCore",
       callee := "SeLe4n.Kernel.declassificationDecision", count := 2 }
-  , { kind := "alias", caller := "SeLe4n.Kernel.bindNotificationChecked",
-      callee := "SeLe4n.Kernel.notificationFlowGate", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.callLongRoutedArm",
       callee := "SeLe4n.Kernel.storeCallBlock", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.callLongRoutedArm",
@@ -208,8 +202,6 @@ def pinnedHolds : Array PinnedHold := #[
       callee := "SeLe4n.Model.SystemState.modifyObject._at_.SeLe4n.Kernel.cspaceCopy.spec_4", count := 2 }
   , { kind := "alias", caller := "SeLe4n.Kernel.cspaceCopy",
       callee := "SeLe4n.Model.SystemState.modifyObject._at_.SeLe4n.Model.SystemState.linkMoveNode.spec_1", count := 2 }
-  , { kind := "alias", caller := "SeLe4n.Kernel.cspaceCopyChecked",
-      callee := "«a closure»", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.cspaceCopyPerformAt",
       callee := "SeLe4n.Model.SystemState.modifyObject._at_.SeLe4n.Kernel.cspaceCopy.spec_2", count := 2 }
   , { kind := "alias", caller := "SeLe4n.Kernel.cspaceCopyPerformAt",
@@ -234,8 +226,6 @@ def pinnedHolds : Array PinnedHold := #[
       callee := "SeLe4n.Kernel.unmapPageStateInPlace", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.cspaceDeleteTeardownAtTable",
       callee := "SeLe4n.Kernel.cspaceDeletePerformAt", count := 1 }
-  , { kind := "alias", caller := "SeLe4n.Kernel.cspaceMintChecked",
-      callee := "«a closure»", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.cspaceMintPerformAtImpl",
       callee := "SeLe4n.Model.SystemState.modifyObject._at_.SeLe4n.Kernel.cspaceCopy.spec_2", count := 2 }
   , { kind := "alias", caller := "SeLe4n.Kernel.cspaceMintPerformAtImpl",
@@ -248,20 +238,8 @@ def pinnedHolds : Array PinnedHold := #[
       callee := "SeLe4n.Model.SystemState.modifyObject._at_.SeLe4n.Model.SystemState.linkMoveNode.spec_1", count := 2 }
   , { kind := "alias", caller := "SeLe4n.Kernel.cspaceMintPerformAtImpl",
       callee := "SeLe4n.Model.SystemState.storeCNodeWith._at_.SeLe4n.Kernel.cspaceMintPerformAtImpl.spec_1", count := 1 }
-  , { kind := "alias", caller := "SeLe4n.Kernel.cspaceMintWithCdt",
-      callee := "SeLe4n.Model.SystemState.modifyObject._at_.SeLe4n.Kernel.cspaceCopy.spec_1", count := 2 }
-  , { kind := "alias", caller := "SeLe4n.Kernel.cspaceMintWithCdt",
-      callee := "SeLe4n.Model.SystemState.modifyObject._at_.SeLe4n.Kernel.cspaceCopy.spec_2", count := 2 }
-  , { kind := "alias", caller := "SeLe4n.Kernel.cspaceMintWithCdt",
-      callee := "SeLe4n.Model.SystemState.modifyObject._at_.SeLe4n.Kernel.cspaceCopy.spec_3", count := 4 }
-  , { kind := "alias", caller := "SeLe4n.Kernel.cspaceMintWithCdt",
-      callee := "SeLe4n.Model.SystemState.modifyObject._at_.SeLe4n.Kernel.cspaceCopy.spec_4", count := 4 }
-  , { kind := "alias", caller := "SeLe4n.Kernel.cspaceMintWithCdt",
-      callee := "SeLe4n.Model.SystemState.modifyObject._at_.SeLe4n.Model.SystemState.linkMoveNode.spec_1", count := 4 }
   , { kind := "alias", caller := "SeLe4n.Kernel.cspaceMoveChecked",
       callee := "«a closure»", count := 1 }
-  , { kind := "alias", caller := "SeLe4n.Kernel.cspaceRevokeCdtFinalising",
-      callee := "SeLe4n.Kernel.cspaceRevokePerformAt", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.declassificationDecision",
       callee := "«a closure»", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.declassifiedSignalPlan",
@@ -276,18 +254,6 @@ def pinnedHolds : Array PinnedHold := #[
       callee := "SeLe4n.Kernel.modifyTcbImpl._at_.SeLe4n.Kernel.storeTcbSignalWoken.spec_0", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.deliverReplyRecvCapsFrameW",
       callee := "Array.push", count := 6 }
-  , { kind := "alias", caller := "SeLe4n.Kernel.dispatchInvocationBy",
-      callee := "SeLe4n.Kernel.Architecture.IpcBufferRead.syncedWordFromW", count := 6 }
-  , { kind := "alias", caller := "SeLe4n.Kernel.dispatchInvocationBy",
-      callee := "SeLe4n.Kernel.SchedContext.PriorityManagement.setMCPriorityOnCore", count := 1 }
-  , { kind := "alias", caller := "SeLe4n.Kernel.dispatchInvocationBy",
-      callee := "SeLe4n.Kernel.SchedContext.PriorityManagement.setPriorityOnCore", count := 1 }
-  , { kind := "alias", caller := "SeLe4n.Kernel.dispatchInvocationBy",
-      callee := "SeLe4n.Kernel.asidPoolAssignLabelAdmits", count := 1 }
-  , { kind := "alias", caller := "SeLe4n.Kernel.dispatchInvocationBy",
-      callee := "SeLe4n.Kernel.schedContextBindLabelAdmits", count := 1 }
-  , { kind := "alias", caller := "SeLe4n.Kernel.dispatchInvocationBy",
-      callee := "SeLe4n.Kernel.schedContextBindNotificationLabelAdmits", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.donateSchedContext",
       callee := "SeLe4n.Kernel.markKeyChangeFrom", count := 12 }
   , { kind := "alias", caller := "SeLe4n.Kernel.donateSchedContext",
@@ -488,8 +454,6 @@ def pinnedHolds : Array PinnedHold := #[
   , { kind := "alias", caller := "SeLe4n.Kernel.invocationRoutedArm",
       callee := "SeLe4n.Kernel.deleteLoopReported", count := 2 }
   , { kind := "alias", caller := "SeLe4n.Kernel.invocationRoutedArm",
-      callee := "SeLe4n.Kernel.dispatchInvocationBy", count := 22 }
-  , { kind := "alias", caller := "SeLe4n.Kernel.invocationRoutedArm",
       callee := "SeLe4n.Kernel.irqHandlerSetNotificationBindAt", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.invocationRoutedArm",
       callee := "SeLe4n.Kernel.lookupServiceChecked", count := 1 }
@@ -549,12 +513,6 @@ def pinnedHolds : Array PinnedHold := #[
       callee := "SeLe4n.Model.SystemState.storeCNodeWith._at_.SeLe4n.Kernel.cspaceMintPerformAtImpl.spec_0", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.ipcUnwrapCapsLoop",
       callee := "SeLe4n.Model.SystemState.storeCNodeWith._at_.SeLe4n.Kernel.ipcUnwrapCapsLoop.spec_0", count := 1 }
-  , { kind := "alias", caller := "SeLe4n.Kernel.irqControlGet",
-      callee := "SeLe4n.Model.SystemState.modifyObject._at_.SeLe4n.Kernel.cspaceCopy.spec_3", count := 2 }
-  , { kind := "alias", caller := "SeLe4n.Kernel.irqControlGet",
-      callee := "SeLe4n.Model.SystemState.modifyObject._at_.SeLe4n.Kernel.cspaceCopy.spec_4", count := 2 }
-  , { kind := "alias", caller := "SeLe4n.Kernel.irqControlGet",
-      callee := "SeLe4n.Model.SystemState.modifyObject._at_.SeLe4n.Model.SystemState.linkMoveNode.spec_1", count := 2 }
   , { kind := "alias", caller := "SeLe4n.Kernel.irqControlGetPerformAt",
       callee := "SeLe4n.Model.SystemState.modifyObject._at_.SeLe4n.Kernel.cspaceCopy.spec_3", count := 2 }
   , { kind := "alias", caller := "SeLe4n.Kernel.irqControlGetPerformAt",
@@ -599,12 +557,6 @@ def pinnedHolds : Array PinnedHold := #[
       callee := "SeLe4n.Model.SystemState.modifyObject._at_.SeLe4n.Model.SystemState.linkMoveNode.spec_1", count := 2 }
   , { kind := "alias", caller := "SeLe4n.Kernel.mintReplyCapPerformAt",
       callee := "SeLe4n.Model.SystemState.storeCNodeWith._at_.SeLe4n.Kernel.mintReplyCapPerformAt.spec_0", count := 1 }
-  , { kind := "alias", caller := "SeLe4n.Kernel.mintReplyCapWithCdt",
-      callee := "SeLe4n.Model.SystemState.modifyObject._at_.SeLe4n.Kernel.cspaceCopy.spec_3", count := 4 }
-  , { kind := "alias", caller := "SeLe4n.Kernel.mintReplyCapWithCdt",
-      callee := "SeLe4n.Model.SystemState.modifyObject._at_.SeLe4n.Kernel.cspaceCopy.spec_4", count := 4 }
-  , { kind := "alias", caller := "SeLe4n.Kernel.mintReplyCapWithCdt",
-      callee := "SeLe4n.Model.SystemState.modifyObject._at_.SeLe4n.Model.SystemState.linkMoveNode.spec_1", count := 4 }
   , { kind := "alias", caller := "SeLe4n.Kernel.modifyTcbImpl._at_.SeLe4n.Kernel.modifyTcbOpt.spec_0",
       callee := "«a closure»", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.notificationFlowGate",
@@ -644,8 +596,6 @@ def pinnedHolds : Array PinnedHold := #[
   , { kind := "alias", caller := "SeLe4n.Kernel.originateWindow",
       callee := "SeLe4n.Model.SystemState.joinTaintScalarsAt", count := 3 }
   , { kind := "alias", caller := "SeLe4n.Kernel.overflowOneRoutedArm",
-      callee := "SeLe4n.Kernel.cspaceCopyChecked", count := 1 }
-  , { kind := "alias", caller := "SeLe4n.Kernel.overflowOneRoutedArm",
       callee := "SeLe4n.Kernel.serviceEndpointWriteAdmitted", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.overflowOneRoutedArm",
       callee := "SeLe4n.Kernel.setAffinityPerformImpl", count := 1 }
@@ -655,10 +605,6 @@ def pinnedHolds : Array PinnedHold := #[
       callee := "SeLe4n.Model.SystemState.releaseRemoveAnywhere", count := 2 }
   , { kind := "alias", caller := "SeLe4n.Kernel.overflowOneRoutedArm",
       callee := "SeLe4n.Model.SystemState.updateSchedContextImpl._at_.SeLe4n.Kernel.overflowOneRoutedArm.spec_0", count := 2 }
-  , { kind := "alias", caller := "SeLe4n.Kernel.overflowedRoutedArm",
-      callee := "SeLe4n.Kernel.cspaceCopyChecked", count := 1 }
-  , { kind := "alias", caller := "SeLe4n.Kernel.overflowedRoutedArm",
-      callee := "SeLe4n.Kernel.cspaceMintChecked", count := 5 }
   , { kind := "alias", caller := "SeLe4n.Kernel.overflowedRoutedArm",
       callee := "SeLe4n.Kernel.serviceEndpointWriteAdmitted", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.overflowedRoutedArm",
@@ -961,8 +907,6 @@ def pinnedHolds : Array PinnedHold := #[
       callee := "«a closure»", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.replyUnlinkedFaultAdmits",
       callee := "«a closure»", count := 1 }
-  , { kind := "alias", caller := "SeLe4n.Kernel.resolveSetSpace",
-      callee := "SeLe4n.Kernel.Architecture.IpcBufferRead.syncedWordFromW", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.restoreIncomingContextOnCoreImpl",
       callee := "Array.set", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.returnDonatedSchedContext",
@@ -977,8 +921,6 @@ def pinnedHolds : Array PinnedHold := #[
       callee := "SeLe4n.Kernel.storeDonationHeadPop", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.returnUnheldSchedContext",
       callee := "SeLe4n.Model.storeObjectImpl", count := 1 }
-  , { kind := "alias", caller := "SeLe4n.Kernel.revokeServiceChecked",
-      callee := "SeLe4n.Kernel.serviceEndpointWriteAdmitted", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.saveOutgoingContextOnCoreImpl",
       callee := "SeLe4n.Model.SystemState.updateTcbImpl._at_.SeLe4n.Kernel.preemptCurrentOnCoreImpl.spec_0", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.schedContextBindLabelAdmits",
@@ -1181,8 +1123,6 @@ def pinnedHolds : Array PinnedHold := #[
       callee := "SeLe4n.Model.SystemState.storeCNodeWith._at_.SeLe4n.Kernel.vspaceMapFromFrameCap.spec_0", count := 2 }
   , { kind := "alias", caller := "SeLe4n.Kernel.vspaceUnifyPerformAtCells",
       callee := "SeLe4n.Kernel.Architecture.icInvalidateBroadcast", count := 1 }
-  , { kind := "alias", caller := "SeLe4n.Kernel.vspaceUnmapFrameCap",
-      callee := "SeLe4n.Model.SystemState.storeCNodeWith._at_.SeLe4n.Kernel.vspaceUnmapFrameCap.spec_0", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.vspaceUnmapFrameCapPerformAt",
       callee := "SeLe4n.Kernel.unmapPageStateInPlace", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.vspaceUnmapPerformAtCells",
@@ -1419,8 +1359,6 @@ def pinnedHolds : Array PinnedHold := #[
       callee := "«a closure»", count := 2 }
   , { kind := "field", caller := "SeLe4n.Kernel.declassifySignalGeneralR",
       callee := "SeLe4n.Kernel.liftLegacyContext", count := 1 }
-  , { kind := "field", caller := "SeLe4n.Kernel.dispatchInvocationBy",
-      callee := "SeLe4n.Kernel.Architecture.IpcBufferRead.syncedWordFromW", count := 26 }
   , { kind := "field", caller := "SeLe4n.Kernel.endpointCallCrossCoreDispatchChecked",
       callee := "«a closure»", count := 2 }
   , { kind := "field", caller := "SeLe4n.Kernel.endpointReplyCheckedArmGeneralR",
@@ -1450,15 +1388,11 @@ def pinnedHolds : Array PinnedHold := #[
   , { kind := "field", caller := "SeLe4n.Kernel.overflowCopyStore",
       callee := "SeLe4n.Kernel.Architecture.IpcBufferRead.syncedWordFromW", count := 1 }
   , { kind := "field", caller := "SeLe4n.Kernel.overflowOneRoutedArm",
-      callee := "SeLe4n.Kernel.Architecture.IpcBufferRead.syncedWordFromW", count := 4 }
-  , { kind := "field", caller := "SeLe4n.Kernel.overflowOneRoutedArm",
-      callee := "«a closure»", count := 1 }
+      callee := "SeLe4n.Kernel.Architecture.IpcBufferRead.syncedWordFromW", count := 3 }
   , { kind := "field", caller := "SeLe4n.Kernel.overflowRegsFrom",
       callee := "SeLe4n.Kernel.Architecture.IpcBufferRead.syncedWordFromW", count := 1 }
   , { kind := "field", caller := "SeLe4n.Kernel.overflowedRoutedArm",
-      callee := "SeLe4n.Kernel.Architecture.IpcBufferRead.syncedWordFromW", count := 7 }
-  , { kind := "field", caller := "SeLe4n.Kernel.overflowedRoutedArm",
-      callee := "«a closure»", count := 2 }
+      callee := "SeLe4n.Kernel.Architecture.IpcBufferRead.syncedWordFromW", count := 5 }
   , { kind := "field", caller := "SeLe4n.Kernel.receiveRoutedArm",
       callee := "SeLe4n.Kernel.Architecture.IpcBufferRead.syncedWordFromW", count := 1 }
   , { kind := "field", caller := "SeLe4n.Kernel.receiveRoutedArm",
@@ -1499,8 +1433,6 @@ def pinnedHolds : Array PinnedHold := #[
       callee := "SeLe4n.Kernel.Architecture.IpcBufferRead.syncedWordFromW", count := 4 }
   , { kind := "field", caller := "SeLe4n.Kernel.replyRoutedArm",
       callee := "«a closure»", count := 1 }
-  , { kind := "field", caller := "SeLe4n.Kernel.resolveServiceEndpoint",
-      callee := "SeLe4n.Kernel.Architecture.IpcBufferRead.syncedWordFromW", count := 1 }
   , { kind := "field", caller := "SeLe4n.Kernel.schedContextBindLabelAdmits",
       callee := "«a closure»", count := 1 }
   , { kind := "field", caller := "SeLe4n.Kernel.sendLongRoutedArm",
@@ -1607,12 +1539,6 @@ def pinnedHolds : Array PinnedHold := #[
       callee := "ST.Prim.Ref.take", count := 1 }
   , { kind := "state", caller := "SeLe4n.Kernel.cspaceCopy",
       callee := "SeLe4n.Model.SystemState.storeCNodeWith._at_.SeLe4n.Kernel.cspaceMint.spec_0", count := 1 }
-  , { kind := "state", caller := "SeLe4n.Kernel.cspaceCopyChecked",
-      callee := "«a closure»", count := 1 }
-  , { kind := "state", caller := "SeLe4n.Kernel.cspaceMintChecked",
-      callee := "«a closure»", count := 1 }
-  , { kind := "state", caller := "SeLe4n.Kernel.cspaceMintWithCdt",
-      callee := "SeLe4n.Kernel.cspaceMint", count := 1 }
   , { kind := "state", caller := "SeLe4n.Kernel.cspaceMoveChecked",
       callee := "«a closure»", count := 1 }
   , { kind := "state", caller := "SeLe4n.Kernel.declassifyGeneralR",
@@ -1623,14 +1549,6 @@ def pinnedHolds : Array PinnedHold := #[
       callee := "SeLe4n.Kernel.endpointQueueRemoveDual", count := 1 }
   , { kind := "state", caller := "SeLe4n.Kernel.declassifySignalStoredPerform",
       callee := "SeLe4n.Model.storeObjectImpl", count := 1 }
-  , { kind := "state", caller := "SeLe4n.Kernel.dispatchInvocationBy",
-      callee := "SeLe4n.Kernel.resolveCNodeOpSlotsImpl", count := 1 }
-  , { kind := "state", caller := "SeLe4n.Kernel.dispatchInvocationBy",
-      callee := "SeLe4n.Kernel.resolveSchedContextBindThread", count := 3 }
-  , { kind := "state", caller := "SeLe4n.Kernel.dispatchInvocationBy",
-      callee := "SeLe4n.Kernel.resolveServiceEndpoint", count := 2 }
-  , { kind := "state", caller := "SeLe4n.Kernel.dispatchInvocationBy",
-      callee := "SeLe4n.Kernel.resolveSetSpace", count := 1 }
   , { kind := "state", caller := "SeLe4n.Kernel.donateSchedContext",
       callee := "SeLe4n.Kernel.markKeyChangeFrom", count := 10 }
   , { kind := "state", caller := "SeLe4n.Kernel.donateSchedContext",
@@ -1756,17 +1674,9 @@ def pinnedHolds : Array PinnedHold := #[
   , { kind := "state", caller := "SeLe4n.Kernel.invocationRoutedArm",
       callee := "SeLe4n.Kernel.SchedContextOps.schedContextYieldToOnCore", count := 1 }
   , { kind := "state", caller := "SeLe4n.Kernel.invocationRoutedArm",
-      callee := "SeLe4n.Kernel.dispatchInvocationBy", count := 22 }
-  , { kind := "state", caller := "SeLe4n.Kernel.invocationRoutedArm",
       callee := "SeLe4n.Kernel.extraCapsFailFrom", count := 1 }
   , { kind := "state", caller := "SeLe4n.Kernel.invocationRoutedArm",
       callee := "SeLe4n.Kernel.lookupServiceChecked", count := 1 }
-  , { kind := "state", caller := "SeLe4n.Kernel.invocationRoutedArm",
-      callee := "SeLe4n.Kernel.notificationFlowGate", count := 1 }
-  , { kind := "state", caller := "SeLe4n.Kernel.invocationRoutedArm",
-      callee := "SeLe4n.Kernel.schedContextBindLabelAdmits", count := 1 }
-  , { kind := "state", caller := "SeLe4n.Kernel.invocationRoutedArm",
-      callee := "SeLe4n.Kernel.schedContextBindNotificationLabelAdmits", count := 1 }
   , { kind := "state", caller := "SeLe4n.Kernel.invocationRoutedArm",
       callee := "SeLe4n.Kernel.schedContextConsumedOnCore", count := 1 }
   , { kind := "state", caller := "SeLe4n.Kernel.invocationRoutedArm",
@@ -1798,15 +1708,11 @@ def pinnedHolds : Array PinnedHold := #[
   , { kind := "state", caller := "SeLe4n.Kernel.notificationWaitOnCoreImpl",
       callee := "SeLe4n.Model.storeObjectImpl", count := 2 }
   , { kind := "state", caller := "SeLe4n.Kernel.overflowOneRoutedArm",
-      callee := "SeLe4n.Kernel.Architecture.IpcBufferRead.syncedWordFromW", count := 3 }
+      callee := "SeLe4n.Kernel.Architecture.IpcBufferRead.syncedWordFromW", count := 2 }
   , { kind := "state", caller := "SeLe4n.Kernel.overflowOneRoutedArm",
       callee := "SeLe4n.Kernel.SchedContextOps.schedControlConfigure", count := 1 }
   , { kind := "state", caller := "SeLe4n.Kernel.overflowOneRoutedArm",
-      callee := "SeLe4n.Kernel.cspaceCopyChecked", count := 1 }
-  , { kind := "state", caller := "SeLe4n.Kernel.overflowOneRoutedArm",
       callee := "SeLe4n.Kernel.extraCapsFailFrom", count := 1 }
-  , { kind := "state", caller := "SeLe4n.Kernel.overflowOneRoutedArm",
-      callee := "SeLe4n.Kernel.resolveCNodeOpSlotsImpl", count := 1 }
   , { kind := "state", caller := "SeLe4n.Kernel.overflowOneRoutedArm",
       callee := "SeLe4n.Kernel.serviceEndpointWriteAdmitted", count := 1 }
   , { kind := "state", caller := "SeLe4n.Kernel.overflowOneRoutedArm",
@@ -1814,17 +1720,11 @@ def pinnedHolds : Array PinnedHold := #[
   , { kind := "state", caller := "SeLe4n.Kernel.overflowOneRoutedArm",
       callee := "«a closure»", count := 1 }
   , { kind := "state", caller := "SeLe4n.Kernel.overflowedRoutedArm",
-      callee := "SeLe4n.Kernel.Architecture.IpcBufferRead.syncedWordFromW", count := 14 }
+      callee := "SeLe4n.Kernel.Architecture.IpcBufferRead.syncedWordFromW", count := 12 }
   , { kind := "state", caller := "SeLe4n.Kernel.overflowedRoutedArm",
       callee := "SeLe4n.Kernel.SchedContextOps.schedControlConfigure", count := 1 }
   , { kind := "state", caller := "SeLe4n.Kernel.overflowedRoutedArm",
-      callee := "SeLe4n.Kernel.cspaceCopyChecked", count := 1 }
-  , { kind := "state", caller := "SeLe4n.Kernel.overflowedRoutedArm",
-      callee := "SeLe4n.Kernel.cspaceMintChecked", count := 5 }
-  , { kind := "state", caller := "SeLe4n.Kernel.overflowedRoutedArm",
       callee := "SeLe4n.Kernel.extraCapsFailFrom", count := 5 }
-  , { kind := "state", caller := "SeLe4n.Kernel.overflowedRoutedArm",
-      callee := "SeLe4n.Kernel.resolveCNodeOpSlotsImpl", count := 2 }
   , { kind := "state", caller := "SeLe4n.Kernel.overflowedRoutedArm",
       callee := "SeLe4n.Kernel.serviceEndpointWriteAdmitted", count := 1 }
   , { kind := "state", caller := "SeLe4n.Kernel.overflowedRoutedArm",
@@ -2121,8 +2021,6 @@ def pinnedHolds : Array PinnedHold := #[
       callee := "«a closure»", count := 1 }
   , { kind := "state", caller := "SeLe4n.Kernel.requeueOutgoingOnCore",
       callee := "SeLe4n.Kernel.saveOutgoingContextOnCoreImpl", count := 1 }
-  , { kind := "state", caller := "SeLe4n.Kernel.resolveSetSpace",
-      callee := "SeLe4n.Kernel.Architecture.IpcBufferRead.syncedWordFromW", count := 2 }
   , { kind := "state", caller := "SeLe4n.Kernel.returnDonatedSchedContext",
       callee := "SeLe4n.Kernel.markKeyChangeFrom", count := 4 }
   , { kind := "state", caller := "SeLe4n.Kernel.returnDonatedSchedContext",
