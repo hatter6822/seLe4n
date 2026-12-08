@@ -32,7 +32,7 @@ built over it).
 namespace SeLe4n.Testing.StateHoldPins
 open SeLe4n.Testing.StateHoldAnalysis
 
-/-- 4041 holds in 1111 entries. -/
+/-- 4039 holds in 1110 entries. -/
 def pinnedHolds : Array PinnedHold := #[
   { kind := "alias", caller := "Array.append._redArg",
       callee := "_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.Array.append.spec_0._redArg", count := 2 }
@@ -201,7 +201,7 @@ def pinnedHolds : Array PinnedHold := #[
   , { kind := "alias", caller := "SeLe4n.Kernel.cleanupPreReceiveDonationMigratedChecked",
       callee := "SeLe4n.Kernel.migrateSchedContextReplenishmentImpl", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.completeShootdownRounds",
-      callee := "SeLe4n.Kernel.Architecture.shootdownCatchUpPerCoreInWindow", count := 1 }
+      callee := "SeLe4n.Kernel.Architecture.shootdownCatchUpStashingOps", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.cspaceCopy",
       callee := "SeLe4n.Model.SystemState.modifyObject._at_.SeLe4n.Kernel.cspaceCopy.spec_3", count := 2 }
   , { kind := "alias", caller := "SeLe4n.Kernel.cspaceCopy",
@@ -1036,9 +1036,9 @@ def pinnedHolds : Array PinnedHold := #[
   , { kind := "alias", caller := "SeLe4n.Kernel.syscallDispatchCrossCoreEntry",
       callee := "SeLe4n.Kernel.Architecture.stageCallerReturnWords", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.syscallDispatchCrossCoreEntry",
-      callee := "SeLe4n.Kernel.Architecture.withoutShootdownAsidOpsSpare", count := 1 }
+      callee := "SeLe4n.Kernel.Architecture.withOpsPoolsAfter", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.syscallDispatchCrossCoreEntry",
-      callee := "SeLe4n.Kernel.Architecture.withoutShootdownOpsPools", count := 1 }
+      callee := "SeLe4n.Kernel.Architecture.withoutShootdownAsidOpsSpare", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.syscallDispatchCrossCoreEntry",
       callee := "SeLe4n.Kernel.PriorityInheritance.settleResidencyOnCoreImpl", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.syscallDispatchCrossCoreEntry",
@@ -1602,7 +1602,7 @@ def pinnedHolds : Array PinnedHold := #[
   , { kind := "state", caller := "SeLe4n.Kernel.chooseThreadEffectiveOnCore",
       callee := "SeLe4n.Model.SystemState.runQueueWalk", count := 1 }
   , { kind := "state", caller := "SeLe4n.Kernel.completeShootdownRounds",
-      callee := "ST.Prim.Ref.set", count := 2 }
+      callee := "ST.Prim.Ref.set", count := 1 }
   , { kind := "state", caller := "SeLe4n.Kernel.completeShootdownRounds",
       callee := "ST.Prim.Ref.take", count := 1 }
   , { kind := "state", caller := "SeLe4n.Kernel.cspaceCopy",

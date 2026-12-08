@@ -7262,7 +7262,9 @@ run_check "INVARIANT" rg -n '^theorem mem_shootdownPostedOps_iff($|[ ({:\[\]])' 
 run_check "INVARIANT" rg -n '^def shootdownCatchUpPerCoreInWindow($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/PerCoreTlbModel.lean
 run_check "INVARIANT" rg -n '^theorem shootdownCatchUpPerCoreInWindow_preserves_foreign($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/PerCoreTlbModel.lean
 run_check "INVARIANT" rg -n '^theorem shootdownCatchUpPerCoreInWindow_eq_catchUp($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/PerCoreTlbModel.lean
-run_check "INVARIANT" rg -n 'shootdownCatchUpPerCoreInWindow st execCore collapsed' SeLe4n/Kernel/SyscallDispatchEntry.lean
+run_check "INVARIANT" rg -n 'shootdownCatchUpStashingOps st execCore collapsed' SeLe4n/Kernel/SyscallDispatchEntry.lean
+run_check "INVARIANT" rg -n '^  stashShootdownOps \(shootdownCatchUpPerCoreInWindow st execCore ops lo hi\) posted$' SeLe4n/Kernel/Architecture/PerCoreTlbModel.lean
+run_check "INVARIANT" rg -n '^theorem shootdownCatchUpStashingOps_eq($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/PerCoreTlbModel.lean
 run_check "INVARIANT" rg -n 'Architecture\.shootdownRoundWindowFrom gen0 st' SeLe4n/Kernel/SyscallDispatchStep.lean
 run_check "INVARIANT" rg -n '^private def runRoundGenerationChecks($|[ ({:\[\]])' tests/SmpTlbShootdownSuite.lean
 # The 12th `proofLayerInvariantBundle` conjunct (`pendingBounded`) carried across
@@ -7295,6 +7297,9 @@ run_check "INVARIANT" rg -n '^theorem setTlbOnCore_comm($|[ ({:\[\]])' SeLe4n/Ke
 run_check "INVARIANT" rg -n '^theorem handleTlbShootdownReqOnCorePerCore_comm($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/PerCoreTlbModel.lean
 run_check "INVARIANT" rg -n '^theorem foldl_handleTlbShootdownReqOnCorePerCore_swap($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/PerCoreTlbModel.lean
 run_check "INVARIANT" rg -n '^theorem tlbShootdown_outer_correct($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/TlbShootdownProtocol.lean
+# The shootdown pools' capacity: a cell returned to a pool at its boot size is
+# dropped, so no pool grows past what boot provisioned.
+run_check "INVARIANT" rg -n '^theorem pushCellCapped_length_le($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/TlbShootdownProtocol.lean
 run_check "INVARIANT" rg -n '^private def runConcurrentUnmapStressChecks($|[ ({:\[\]])' tests/SmpTlbShootdownSuite.lean
 run_check "INVARIANT" rg -n '^private def runConcurrentUnmapDrainChecks($|[ ({:\[\]])' tests/SmpTlbShootdownSuite.lean
 run_check "INVARIANT" rg -n '^private def runShootdownBackpressureChecks($|[ ({:\[\]])' tests/SmpTlbShootdownSuite.lean

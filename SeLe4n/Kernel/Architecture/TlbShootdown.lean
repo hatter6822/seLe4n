@@ -1054,15 +1054,17 @@ theorem enqueueShootdownOrCoalesceSharing_eq (st : TlbShootdownState) (target : 
     rfl
   · rfl
 
-/-- The list `xs` with `tail` after its last cell, each cell of `xs` written
+/-- The queue `xs` with `tail` after its last cell, each cell of `xs` written
 in place when nothing else holds it: out of line, so the compiler reuses the
-cells it matches.  Equal to `xs ++ tail` (`appendCellsOver_eq`). -/
-@[noinline] def appendCellsOver {α : Type} : List α → List α → List α
+cells it matches.  Over descriptors alone, so the cells it walks are known to
+hold no state.  Equal to `xs ++ tail` (`appendCellsOver_eq`). -/
+@[noinline] def appendCellsOver :
+    List TlbShootdownDescriptor → List TlbShootdownDescriptor → List TlbShootdownDescriptor
   | [], tail => tail
   | x :: xs, tail => x :: appendCellsOver xs tail
 
-theorem appendCellsOver_eq {α : Type} :
-    ∀ (xs tail : List α), appendCellsOver xs tail = xs ++ tail
+theorem appendCellsOver_eq :
+    ∀ (xs tail : List TlbShootdownDescriptor), appendCellsOver xs tail = xs ++ tail
   | [], _ => rfl
   | x :: xs, tail => by
     show x :: appendCellsOver xs tail = x :: (xs ++ tail)

@@ -2721,78 +2721,88 @@ theorem collapseOpsOnto_eq (cpool tl : List TlbInvalidation) :
     cases o <;> rfl
   · rfl
 
-/-- The state with `rest` as its operand pool and `crest` as its collapse
-operand cells, out of line so the inlined posting writes the state's record
-once, in place, with a call rather than the record's every field. -/
-@[noinline] def withOpsPools (st : SystemState) (rest crest : List TlbInvalidation) :
-    SystemState :=
-  { st with shootdownOpsSpare := Squash.mk rest, shootdownCollapseOpsSpare := Squash.mk crest }
-
-/-- `q`'s operands written over the operand pools, with the state `post0` they
-were taken out of: a collapsed queue's full invalidate over the collapse operand
-cell (`collapseOpsOnto`) and its page operands over the operand pool's first
-cells (`opsOverFrom`), what each pool keeps read off it first (`cellTail`,
-`dropCells`), so no operand or list cell is built.  Equal to the operands and
-the state (`postedOpsOver_eq`).  Inlined, so the pair it returns is never
-built. -/
-@[inline] def postedOpsOver (q : List TlbShootdownDescriptor) (pool cpool : List TlbInvalidation)
-    (post0 : SystemState) : List TlbInvalidation × SystemState :=
+/-- The state with what the operand pools keep past `q`'s operands as its
+pools: past a collapsed queue's full invalidate, the collapse operand cells
+after the first (`cellTail`) and the operand pool past the queue's page
+descriptors; otherwise the collapse cells whole and the operand pool past the
+queue (`dropCells`).  The pools and the queue are borrowed, so writing the
+pools takes nothing the posting still writes its operands over, and out of
+line, so the inlined posting writes the state's record once, in place, with a
+call rather than the record's every field. -/
+@[noinline] def withOpsPoolsAfter (st : SystemState) (q : @& List TlbShootdownDescriptor)
+    (pool cpool : @& List TlbInvalidation) : SystemState :=
   match q with
   | d :: ds =>
     if isFullOp d.op then
-      let crest := cellTail cpool
-      let rest := dropCells ds pool
-      let post1 := withOpsPools post0 rest crest
+      { st with shootdownOpsSpare := Squash.mk (dropCells ds pool),
+                shootdownCollapseOpsSpare := Squash.mk (cellTail cpool) }
+    else
+      { st with shootdownOpsSpare := Squash.mk (dropCells q pool),
+                shootdownCollapseOpsSpare := Squash.mk cpool }
+  | [] => { st with shootdownOpsSpare := Squash.mk pool, shootdownCollapseOpsSpare := Squash.mk cpool }
+
+theorem withOpsPoolsAfter_eq (st : SystemState) (q : List TlbShootdownDescriptor)
+    (pool cpool : List TlbInvalidation) :
+    withOpsPoolsAfter st q pool cpool = st := by
+  unfold withOpsPoolsAfter
+  cases st
+  split
+  · split <;>
+    · simp only [SystemState.mk.injEq, and_true, true_and]
+      exact ⟨Subsingleton.elim _ _, Subsingleton.elim _ _⟩
+  · simp only [SystemState.mk.injEq, and_true, true_and]
+    exact ⟨Subsingleton.elim _ _, Subsingleton.elim _ _⟩
+
+/-- `q`'s operands written over the operand pools `pool` and `cpool` of the
+state `post0`: what each pool keeps is written back first, in place of the
+state's own hold on the pools (`withOpsPoolsAfter`, reading the pools without
+taking them), then a collapsed
+queue's full invalidate over the collapse operand cell (`collapseOpsOnto`) and
+its page operands over the operand pool's first cells (`opsOverFrom`), so no
+operand or list cell is built.  Equal to the operands and the state
+(`postedOpsOver_eq`).  Inlined, so the pair it returns is never built. -/
+@[inline] def postedOpsOver (q : List TlbShootdownDescriptor) (pool cpool : List TlbInvalidation)
+    (post0 : SystemState) : List TlbInvalidation × SystemState :=
+  let post1 := withOpsPoolsAfter post0 q pool cpool
+  match q with
+  | d :: ds =>
+    if isFullOp d.op then
       (collapseOpsOnto cpool (opsOverFrom q 1 ds.length pool), post1)
     else
-      let rest := dropCells q pool
-      let post1 := withOpsPools post0 rest cpool
       (opsOverFrom q 0 q.length pool, post1)
-  | [] =>
-    ([], withOpsPools post0 pool cpool)
+  | [] => ([], post1)
 
 theorem postedOpsOver_eq (q : List TlbShootdownDescriptor) (pool cpool : List TlbInvalidation)
     (post0 : SystemState) :
     postedOpsOver q pool cpool post0 = (q.map (·.op), post0) := by
-  unfold postedOpsOver withOpsPools
+  unfold postedOpsOver
+  rw [withOpsPoolsAfter_eq]
   split
   · rename_i d ds
     split
     · rename_i h
       rw [collapseOpsOnto_eq, opsOverFrom_eq (d :: ds) ds.length 1 pool (by simp; omega)]
       simp only [List.drop_succ_cons, List.drop_zero, List.map_cons, eq_vmalle1_of_isFullOp h]
-      cases post0; simp only [Prod.mk.injEq, SystemState.mk.injEq, and_true, true_and]
-      exact ⟨Subsingleton.elim _ _, Subsingleton.elim _ _⟩
     · rw [opsOverFrom_eq (d :: ds) (d :: ds).length 0 pool (by omega), List.drop_zero]
-      cases post0; simp only [Prod.mk.injEq, SystemState.mk.injEq, and_true, true_and]
-      exact ⟨Subsingleton.elim _ _, Subsingleton.elim _ _⟩
-  · cases post0; simp only [List.map_nil, Prod.mk.injEq, SystemState.mk.injEq, and_true,
-      true_and]
-    exact ⟨Subsingleton.elim _ _, Subsingleton.elim _ _⟩
+  · rfl
 
-/-- The state with both operand pools taken out, out of line so the state the
-seam settled is a cell of its own that this writes in place.  Equal to the
-state (`SystemState.with_shootdownOpsSpare`,
-`SystemState.with_shootdownCollapseOpsSpare`). -/
-@[noinline] def withoutShootdownOpsPools (st : SystemState) : SystemState :=
-  { st with shootdownOpsSpare := Squash.mk [], shootdownCollapseOpsSpare := Squash.mk [] }
-
-/-- `q`'s operands written over the operand pools of `post`, taken out of
-their fields (`withoutShootdownOpsPools`, `postedOpsOver`).  Inlined, so the
+/-- `q`'s operands written over the operand pools of `post`, read off their
+fields (`postedOpsOver`): the one call that writes what the pools keep back
+into the state (`withOpsPoolsAfter`) also drops the state's hold on the pools,
+so the operands are written over cells nothing else holds.  Inlined, so the
 pair it returns is never built.  Equal to the operands and the state
 (`postedOpsFromPools_eq`). -/
 @[inline] def postedOpsFromPools (q : List TlbShootdownDescriptor) (post : SystemState) :
     List TlbInvalidation × SystemState :=
   let sp := post.shootdownOpsSpare
   let csp := post.shootdownCollapseOpsSpare
-  let post0 := withoutShootdownOpsPools post
   Quot.lift
-    (fun pool => Quot.lift (fun cpool => postedOpsOver q pool cpool post0)
+    (fun pool => Quot.lift (fun cpool => postedOpsOver q pool cpool post)
       (fun x y _ => by dsimp only; rw [postedOpsOver_eq, postedOpsOver_eq]) csp)
     (fun x y _ => by
       dsimp only
       induction csp using Squash.ind with
-      | h l => show postedOpsOver q x l post0 = postedOpsOver q y l post0
+      | h l => show postedOpsOver q x l post = postedOpsOver q y l post
                rw [postedOpsOver_eq, postedOpsOver_eq]) sp
 
 theorem postedOpsFromPools_eq (q : List TlbShootdownDescriptor) (post : SystemState) :
@@ -2801,9 +2811,6 @@ theorem postedOpsFromPools_eq (q : List TlbShootdownDescriptor) (post : SystemSt
   refine squash_lift_eq_of_forall _ (fun l => ?_)
   refine squash_lift_eq_of_forall _ (fun k => ?_)
   rw [postedOpsOver_eq]
-  simp only [withoutShootdownOpsPools, Prod.mk.injEq, true_and]
-  cases post; simp only [SystemState.mk.injEq, and_true, true_and]
-  exact ⟨Subsingleton.elim _ _, Subsingleton.elim _ _⟩
 
 /-- Does the commit's window leave, on every changed core, the operands of the
 first one's queue `q`, with no repeats and in the shape the operand pools post?

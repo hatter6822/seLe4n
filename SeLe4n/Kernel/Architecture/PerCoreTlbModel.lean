@@ -2492,6 +2492,22 @@ def shootdownCatchUpPerCoreInWindow (st : SystemState) (execCore : CoreId)
       (fun s c => handleTlbShootdownReqOnCorePerCoreInWindow s c lo hi) st)
     execCore ops
 
+/-- The live catch-up with the commit's operand list `posted` returned to the
+pools the seam lent its cells from (`stashShootdownOps`), as one call: out of
+line, so the state it takes from the kernel's state cell is the only value the
+catch-up and the return write, and the seam's own frame holds nothing they
+share.  Equal to the catch-up (`shootdownCatchUpStashingOps_eq`). -/
+@[noinline] def shootdownCatchUpStashingOps (st : SystemState) (execCore : CoreId)
+    (ops : List TlbInvalidation) (lo hi : Nat) (posted : List TlbInvalidation) : SystemState :=
+  stashShootdownOps (shootdownCatchUpPerCoreInWindow st execCore ops lo hi) posted
+
+theorem shootdownCatchUpStashingOps_eq (st : SystemState) (execCore : CoreId)
+    (ops : List TlbInvalidation) (lo hi : Nat) (posted : List TlbInvalidation) :
+    shootdownCatchUpStashingOps st execCore ops lo hi posted =
+      shootdownCatchUpPerCoreInWindow st execCore ops lo hi := by
+  unfold shootdownCatchUpStashingOps
+  exact stashShootdownOps_eq _ _
+
 /-- **WS-SM SM7.F.3 (the bridge)**: whenever every descriptor queued on every
 core belongs to this commit's own window — the round-serialisation regime the
 SM7.A/B contract establishes — the window catch-up **is** the SM7.C whole-queue

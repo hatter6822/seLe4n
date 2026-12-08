@@ -87,8 +87,13 @@
   rounds in one entry, collapsing each target's queue on the seventeenth.
   Each reads 0 on its first run and its second. The posting stays inside the entry's C
   budget: its tests (`postedOpsPoolable`, `asidOpsPostable`) and its record
-  write (`withOpsPools`) are out of line, and the posting itself is inlined
-  so the pair it returns is never built.
+  write (`withOpsPoolsAfter`) are out of line, and the posting itself is
+  inlined so the pair it returns is never built. The record write borrows
+  the pools and writes what they keep over the state's own hold on them, so
+  the posting takes nothing out first and the state-hold gate finds no hold
+  beyond the one the take-out had. The catch-up and the operands' return are
+  one call (`shootdownCatchUpStashingOps`), so the seam's frame holds nothing
+  they write.
 - **A collapsed queue no longer grows the operand pool.** A review of the
   first cut found that once a queue collapsed, the seam built the operand
   list from the specification and the catch-up appended that list to the
@@ -137,7 +142,7 @@ nothing, and no pool grows past its boot size.
 | `stashShootdownDescriptors`, `stashShootdownOps` | the drained list kept as the spare, or appended to the pool uncapped | each cell returned to its own pool, capped at the pool's boot size (`routeCells`, `routeOpsCells`); an ASID round's list kept as the ASID spare; the `_eq` theorems keep their statements |
 | `handleTlbShootdownReqOnCorePerCoreOnce`, `handleTlbShootdownReqOnCorePerCoreInWindowOnce` | stash, then retire on the core's view | retire, then stash, so the drained cells are the stash's alone; the `@[csimp]` equalities keep their statements |
 | `withShootdownSparesSeeded` | seeds the descriptor and operand spares | seeds the four pools to their sizes (`seedCollapseDescriptors`, `seedCollapseOps` new); `withShootdownSparesSeeded_eq` keeps its statement |
-| `SystemState.shootdownCollapseSpare`, `shootdownCollapseOpsSpare`, `with_shootdownCollapseSpare`, `with_shootdownCollapseOpsSpare`, `isPageOp`, `isFullOp`, `eq_vmalle1_of_isFullOp`, `pushCellCapped`, `pushCellCapped_length_le`, `squash_lift_eq_of_forall`, `routeCells`, `routeCells_eq`, `collapseDescriptorOver`, `pageCellOnto`, `collapseCellOnto`, `pageRoundTargetOver`, `postedOpsShape`, `allPageOps`, `opAbsentIn`, `opAbsentIn_eq`, `cellTail`, `collapseOpsOnto`, `postedOpsOver`, `postedOpsFromPools`, `postedOpsPoolable`, `asidOpsPostable`, `withOpsPools`, `withoutShootdownOpsPools`, `routeOpsCells`, `asidDescriptorsFirst`, `keepAsidDescriptors`, `asidOpsFirst`, `keepAsidOps` and their `_eq` theorems | (new) | the pools, their capped return and the compiled posting joined to the specification |
+| `SystemState.shootdownCollapseSpare`, `shootdownCollapseOpsSpare`, `with_shootdownCollapseSpare`, `with_shootdownCollapseOpsSpare`, `isPageOp`, `isFullOp`, `eq_vmalle1_of_isFullOp`, `pushCellCapped`, `pushCellCapped_length_le`, `squash_lift_eq_of_forall`, `routeCells`, `routeCells_eq`, `collapseDescriptorOver`, `pageCellOnto`, `collapseCellOnto`, `pageRoundTargetOver`, `postedOpsShape`, `allPageOps`, `opAbsentIn`, `opAbsentIn_eq`, `cellTail`, `collapseOpsOnto`, `postedOpsOver`, `postedOpsFromPools`, `postedOpsPoolable`, `asidOpsPostable`, `withOpsPoolsAfter`, `shootdownCatchUpStashingOps`, `appendCellsOver` (over descriptor queues), `appendOnCoreOver`, `routeOpsCells`, `asidDescriptorsFirst`, `keepAsidDescriptors`, `asidOpsFirst`, `keepAsidOps` and their `_eq` theorems | (new) | the pools, their capped return and the compiled posting joined to the specification |
 | `windowOpsDistinct` | the repeat test through `List.any` and a closure built per descriptor | the same test as a first-order loop (`opAbsentIn`), so it builds nothing; `windowOpsDistinct_spec` keeps its statement |
 | `asidSpareOr`, `pageSpareOr`, `opsOver`, `withoutShootdownOpsSpare`, `pageRoundFirst` | the spare choice and the first-round posting | retired |
 
