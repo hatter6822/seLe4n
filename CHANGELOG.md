@@ -1,3 +1,70 @@
+## v0.37.128 — seL4's bounded delete, part 3.7.2: compiled refusals answered without the specification fallback (WS-SX SX53.3)
+
+- **No compiled arm runs the specification dispatch.** A refused invocation
+  used to run `dispatchInvocationBy` (or `dispatchCopyBy`, `dispatchMintBy`) on
+  a state the arm still held for the refusal, so whatever the specification
+  wrote before it refused was copied. Every routed arm of
+  `dispatchInvocationByR` now answers its refusal read from the state it was
+  handed, or as a constant, each reader proved equal to the specification's
+  refusal (`SeLe4n/Kernel/RefusalReads/`: `CNode`, `Thread`, `VSpace`,
+  `Service`). The specification is unchanged except for the IRQ issue below.
+  New combinators: `RefusalCarrying.ofCheckedRefusing` (admitted, a refusal
+  read, or the operation's own specification), `ofCheckedExact` (an exact
+  admitted predicate and a total reader) and `ofCheckedRunRefusing`, each with
+  its agreement theorem. The catch-all arm is the specification's constant
+  `illegalState`, and the walk's never-taken branch a constant. With no
+  compiled caller left, `dispatchInvocationBy` is noncomputable, so the
+  compiler itself refuses any compiled reference to it.
+- **The IRQ issue checks its destination first.** `irqControlGet` wrote the
+  line's signal state, and recorded it in the physical-write ledger, before its
+  destination check, so a refused `IRQControl_Get` held the state shared and
+  copied the 24 KiB ledger buffer at twice its size (the 53 KiB cell). seL4's
+  `decodeIRQControlInvocation` checks the slot (`ensureEmptySlot`) before it
+  invokes, so the specification now checks the line, then the destination
+  (`cspaceDstRefusalAt`, moved to `Capability.Operations`), then writes.
+  `irqControlGet_eq_signalThenInsert` restates it in the former order for the
+  five proofs that unfolded it.
+- **Tier 1 check.** `SeLe4n.Testing.SpecificationDispatchUnreached` walks the
+  code the compiler compiles (`Compiler.LCNF.toDecl`, an `@[implemented_by]`
+  target in its constant's place) from every export and initializer of the
+  project's modules and fails if any reaches `dispatchInvocationBy`,
+  `dispatchCopyBy` or `dispatchMintBy`, or if it cannot read a body. A witness
+  that reaches the dispatcher through a helper must be found, and the walk
+  must reach `dispatchInvocationByR`. Tested by breaking the relation: with the
+  catch-all arm routed back to `dispatchInvocationBy`, the check fails and
+  names the path from `syscallDispatchCrossCoreEntry`.
+- **QEMU.** One heap-gate scenario for each kind of refusal, each held to 0 on
+  both boards: CNode copy, mint and move from an empty source, into an occupied
+  slot, and out of an untrusted-domain CNode (`flowDenied`); revoke of an empty
+  slot; reply-capability mint into an occupied slot; notification bind and
+  unbind refused; space change on a running thread; scheduling-context binds
+  refused; service revoke unregistered; frame map unaligned, below the user
+  window and remapped to another address; unify on an unmapped page; a page
+  table mapped where every level is present; MakePool with an empty untyped;
+  IRQ issue into an occupied slot; and an IRQ handler bound to an endpoint.
+- **Operation-level fallbacks left for part 3.7.3.** An arm whose admitted
+  predicate also asks that its writes land in place (a resize-due table) runs
+  its own operation's specification there, not the dispatch: the notification
+  bind and unbind, the IRQ handler bind, the CNode move, the frame map and
+  remap, the page-table map and unmap, the MakePool whose slots do not resolve,
+  the scheduling-control configure and the service register. Part 3.7.3's
+  static no-allocation check closes them.
+- **Compiled-reach pins.** With their arms reading the refusal in place, 47
+  specifications (among them `cspaceMintChecked`, `cspaceCopyChecked`,
+  `irqControlGet`, `revokeServiceChecked`, `bindNotificationChecked`) are no
+  longer run by the kernel image; only a suite calls them. Their 47 rows join
+  `classTwoOnly` in `scripts/compiled_reach_pins.json`, a growth the project
+  owner approved; no other pin list grows. The remap and MakePool fallbacks
+  match on the operation's result in place rather than passing a partial
+  application to `RefusalCarrying.ofKernel`, which built a 40-byte closure on
+  every frame map and MakePool entry.
+- **The plan.** SX53.3's row is renumbered: 3.7.3 is now the static
+  no-allocation check over the generated C (fail closed, a shrink-only pin,
+  heap scenarios crossing every capacity threshold); the per-arm write bounds
+  become 3.7.4, the room proof 3.7.5 and the Lean 4.36 move 3.7.6, then 3.8,
+  which brings back the 18-page heap scenario, held to 0, once the flat maps
+  retire.
+
 ## v0.37.127 — seL4's bounded delete, part 3.7.1: the physical-write ledger provisioned at boot (WS-SX SX53.3)
 
 - **The plan.** The owner decided on 2026-12-07 ("Ledger first") to run the
