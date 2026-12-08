@@ -134,6 +134,15 @@ tier1_targets+=(SeLe4n.Testing.SchedFootprintCensus)
 # the module IS the check.
 tier1_targets+=(SeLe4n.Testing.ReplyStackWriteCensus)
 
+# WS-SX SX53.3 part 3.7.2: no compiled kernel entry reaches a specification
+# dispatcher (`dispatchInvocationBy`, `dispatchCopyBy`, `dispatchMintBy`).  A
+# compiled arm that ran one on a refusal held the state shared and copied what
+# the specification wrote before it refused, an allocation inside the entry.
+# The walk follows the code the compiler compiles from every export and
+# initializer, fails on any body it cannot read, and is tested on a witness that
+# reaches the dispatcher through a helper; building the module IS the check.
+tier1_targets+=(SeLe4n.Testing.SpecificationDispatchUnreached)
+
 # PR #895 review round 5: `scripts/lean_store_read_census.py` decides which
 # declaration owns a line and whether that declaration is executable -- two
 # structural questions it answers by reading text, because it runs in Tier 0
