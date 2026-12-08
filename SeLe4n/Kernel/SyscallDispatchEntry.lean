@@ -418,10 +418,9 @@ def completeShootdownRounds (changed : List Concurrency.CoreId)
     -- WS-ZA ZA5.4: the catch-up keeps the round's operand list as the state's
     -- operand spare, so the next commit's seam hands its operand over in
     -- this cell (`Architecture.shootdownCatchUpStashingOps`, the catch-up
-    -- itself).
+    -- on `collapsed` itself, which it recomputes from `ops`).
     Platform.FFI.modifyGetKernelState (fun st =>
-      ((), Architecture.shootdownCatchUpStashingOps st execCore collapsed
-          windowFrom windowTo ops))
+      ((), Architecture.shootdownCatchUpStashingOps st execCore windowFrom windowTo ops))
     -- PR #854 review: the release is **after** the catch-up commit, so the
     -- lock brackets every access `shootdownRoundLock_release_acquire` names
     -- as `e_crit` — the operand publication, the posted queues, and the

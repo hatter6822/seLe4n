@@ -2492,19 +2492,23 @@ def shootdownCatchUpPerCoreInWindow (st : SystemState) (execCore : CoreId)
       (fun s c => handleTlbShootdownReqOnCorePerCoreInWindow s c lo hi) st)
     execCore ops
 
-/-- The live catch-up with the commit's operand list `posted` returned to the
-pools the seam lent its cells from (`stashShootdownOps`), as one call: out of
-line, so the state it takes from the kernel's state cell is the only value the
-catch-up and the return write, and the seam's own frame holds nothing they
-share.  Equal to the catch-up (`shootdownCatchUpStashingOps_eq`). -/
+/-- The live catch-up on the commit's collapsed operands, with the operand list
+`posted` returned to the pools the seam lent its cells from
+(`stashShootdownOps`), as one call: out of line, so the state it takes from the
+kernel's state cell is the only value the catch-up and the return write, and
+the seam's own frame holds nothing they share.  The collapsed list is computed
+here, from `posted`, so it is dropped before the return walks `posted`'s cells
+(a list with no full invalidate collapses to itself).  Equal to the catch-up
+(`shootdownCatchUpStashingOps_eq`). -/
 @[noinline] def shootdownCatchUpStashingOps (st : SystemState) (execCore : CoreId)
-    (ops : List TlbInvalidation) (lo hi : Nat) (posted : List TlbInvalidation) : SystemState :=
-  stashShootdownOps (shootdownCatchUpPerCoreInWindow st execCore ops lo hi) posted
+    (lo hi : Nat) (posted : List TlbInvalidation) : SystemState :=
+  stashShootdownOps
+    (shootdownCatchUpPerCoreInWindow st execCore (collapseShootdownOps posted) lo hi) posted
 
 theorem shootdownCatchUpStashingOps_eq (st : SystemState) (execCore : CoreId)
-    (ops : List TlbInvalidation) (lo hi : Nat) (posted : List TlbInvalidation) :
-    shootdownCatchUpStashingOps st execCore ops lo hi posted =
-      shootdownCatchUpPerCoreInWindow st execCore ops lo hi := by
+    (lo hi : Nat) (posted : List TlbInvalidation) :
+    shootdownCatchUpStashingOps st execCore lo hi posted =
+      shootdownCatchUpPerCoreInWindow st execCore (collapseShootdownOps posted) lo hi := by
   unfold shootdownCatchUpStashingOps
   exact stashShootdownOps_eq _ _
 
