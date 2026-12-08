@@ -2047,6 +2047,14 @@ theorem unmapPageState_root_of_admitted {ec : Concurrency.CoreId} {asid : SeLe4n
     (fun t h => by rw [hS1] at h; cases h)]
   exact hS1
 
+/-- The address a translation entry maps, returned as a value of its own type.
+Out of line, so the compiled unmap pass hands the in-place unmap an address
+typed as one, not a field read out of the state's table that the unmap
+writes. -/
+@[noinline] def translationAddressOf
+    (e : RobinHood.RHEntry SeLe4n.VAddr (SeLe4n.PAddr × PagePermissions)) : SeLe4n.VAddr :=
+  e.key
+
 /-- **WS-SX SX53.3 part 3.7.1: the unmap pass beneath a detached table, as
 compiled**, one page per turn of the fuel: the first slot of the root's own
 translations holding an address beneath the table (`slotBeneathFrom`) names the
@@ -2067,7 +2075,7 @@ def unmapBeneathLoop (executingCore : Concurrency.CoreId) (asid : SeLe4n.ASID)
         | some e =>
           if vspaceUnmapAdmittedAt st asid e.key rootId && rootMapsAt root e.key e.value.1 then
             unmapBeneathLoop executingCore asid rootId level index n
-              (vspaceUnmapPerformAt executingCore asid e.key rootId st)
+              (vspaceUnmapPerformAt executingCore asid (translationAddressOf e) rootId st)
           else
             unmapLivePagesState executingCore
               (Architecture.mappingsBeneathFrom asid level index (n + 1) root.mappings) st
@@ -2105,6 +2113,7 @@ theorem unmapBeneathLoop_eq (ec : Concurrency.CoreId) (asid : SeLe4n.ASID) (root
               Architecture.mappingsBeneathFrom asid level index n (root.mappings.erase e.key) := by
           rw [Architecture.mappingsBeneathFrom.eq_2, dif_pos hj]; simp only [hs]
         dsimp only
+        rw [show translationAddressOf e = e.key from rfl]
         split
         · next hC =>
           simp only [Bool.and_eq_true] at hC

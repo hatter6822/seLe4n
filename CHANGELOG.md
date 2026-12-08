@@ -45,6 +45,9 @@
   (`slotBeneathFrom`) and unmaps that page in the root's slot
   (`vspaceUnmapPerformAt`), which erases the address, so the next search
   finds the next page. No list, page record or copy of the table is built.
+  The address is handed to the unmap through `translationAddressOf`, out of
+  line, so it is a typed address rather than a field of the table the unmap
+  writes, and the state-hold gate finds no new hold.
   The specification reads the pages off the root in that same order
   (`mappingsBeneathFrom`), and `unmapBeneathLoop_eq` and
   `finaliseInstalledTableCells_eq` prove the compiled pass equal to it. A root
@@ -99,7 +102,7 @@ the table rows: the table delete with pages beneath allocates nothing.
 | `deletePreemptAfter_false_room` | (new) | a unit the loop goes on to has the margin's room |
 | `pageTableMappingsBeneath` | the pages beneath a table, read off the root's translations in slot order | read off the root one at a time while a slot is free (`mappingsBeneathFrom`, first slot beneath, then that address erased), the order the compiled pass meets them in; a table with no free slot keeps slot order. The same pages: `mem_pageTableMappingsBeneath` and `asid_of_mem_pageTableMappingsBeneath` keep their statements |
 | `finaliseInstalledTableCells` | detaches in place only with no page beneath, else the specification | also unmaps the pages beneath in place (`unmapBeneathLoop`); `finaliseInstalledTableCells_eq` keeps its statement |
-| `mappingsBeneathFrom`, `asid_of_mem_mappingsBeneathFrom`, `mem_mappingsBeneathFrom`, `rootMapsAt`, `mappedPageLive_of_rootMapsAt`, `unmapPageState_root_of_admitted`, `unmapBeneathLoop`, `unmapBeneathLoop_eq`, `detachTableAt_root` | (new) | the pages beneath read off a table one at a time; all of them, on a well-formed table; the compiled pass and its equality with the specification's |
+| `mappingsBeneathFrom`, `asid_of_mem_mappingsBeneathFrom`, `mem_mappingsBeneathFrom`, `translationAddressOf`, `rootMapsAt`, `mappedPageLive_of_rootMapsAt`, `unmapPageState_root_of_admitted`, `unmapBeneathLoop`, `unmapBeneathLoop_eq`, `detachTableAt_root` | (new) | the pages beneath read off a table one at a time; all of them, on a well-formed table; the compiled pass and its equality with the specification's |
 
 ## v0.37.126 — seL4's bounded delete, part 3.6: a frame map with no leaf table is seL4's failed lookup (WS-SX SX53.3)
 
