@@ -594,6 +594,44 @@ theorem resumeAdmitted_retirePendingFault {st : SystemState}
         simp only [hClear, Bool.not_false, Bool.true_or, Bool.and_true]
         exact h.1
 
+/-- `vspaceMapFromFrameCap` on its arguments' fields, out of line: an arm that
+falls back to the operation passes the fields it already holds, so the record
+is built only on that fallback, not on every map (`vspaceMapFromFrameCapFields_eq`). -/
+@[noinline] def vspaceMapFromFrameCapFields (tid : SeLe4n.ThreadId)
+    (executingCore : Concurrency.CoreId) (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
+    (frame : SeLe4n.CPtr) (perms : PagePermissions) : Kernel Unit :=
+  vspaceMapFromFrameCap tid executingCore { asid, vaddr, frame, perms }
+
+theorem vspaceMapFromFrameCapFields_eq (tid : SeLe4n.ThreadId)
+    (executingCore : Concurrency.CoreId) (args : VSpaceMapArgs) :
+    vspaceMapFromFrameCapFields tid executingCore args.asid args.vaddr args.frame args.perms =
+      vspaceMapFromFrameCap tid executingCore args := rfl
+
+/-- `vspaceMapOrRemapFromFrameCap` on its arguments' fields, out of line, for the
+same reason (`vspaceMapOrRemapFromFrameCapFields_eq`). -/
+@[noinline] def vspaceMapOrRemapFromFrameCapFields (tid : SeLe4n.ThreadId)
+    (executingCore : Concurrency.CoreId) (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
+    (frame : SeLe4n.CPtr) (perms : PagePermissions) : Kernel Unit :=
+  vspaceMapOrRemapFromFrameCap tid executingCore { asid, vaddr, frame, perms }
+
+theorem vspaceMapOrRemapFromFrameCapFields_eq (tid : SeLe4n.ThreadId)
+    (executingCore : Concurrency.CoreId) (args : VSpaceMapArgs) :
+    vspaceMapOrRemapFromFrameCapFields tid executingCore args.asid args.vaddr args.frame
+      args.perms = vspaceMapOrRemapFromFrameCap tid executingCore args := rfl
+
+/-- `asidControlMakePoolFromCap` on the two capability addresses and the decoded
+arguments' fields, out of line: the MakePool arm's fallback builds neither the
+options, the decode's result nor its record unless it runs
+(`asidControlMakePoolFromCapFields_eq`). -/
+@[noinline] def asidControlMakePoolFromCapFields (tid : SeLe4n.ThreadId)
+    (utAddr rootAddr : SeLe4n.CPtr) (dstIndex : SeLe4n.CPtr) (dstDepth : Nat) : Kernel Unit :=
+  asidControlMakePoolFromCap tid (some utAddr) (some rootAddr) (.ok { dstIndex, dstDepth })
+
+theorem asidControlMakePoolFromCapFields_eq (tid : SeLe4n.ThreadId)
+    (utAddr rootAddr : SeLe4n.CPtr) (args : AsidControlMakePoolArgs) :
+    asidControlMakePoolFromCapFields tid utAddr rootAddr args.dstIndex args.dstDepth =
+      asidControlMakePoolFromCap tid (some utAddr) (some rootAddr) (.ok args) := rfl
+
 /-- WS-ZA ZA5.2: `dispatchInvocationBy`, refusal-carrying, with each arm whose
 write has been split into its checks and its in-slot write
 (`RefusalCarrying.ofChecked`) reading the checks first and handing the state to
@@ -1107,8 +1145,11 @@ refusal is read where it is, never rebuilt. -/
                     -- The remap's writes would not land in place: the remap's
                     -- own specification runs (no refusal is left to read).
                     -- (Matched here, not through `RefusalCarrying.ofKernel`, so no
-                    -- partial application of the operation is built.)
-                    match vspaceMapOrRemapFromFrameCap tid executingCore args st with
+                    -- partial application of the operation is built, and handed
+                    -- the arguments' fields, so no record is built on any other
+                    -- path.)
+                    match vspaceMapOrRemapFromFrameCapFields tid executingCore args.asid
+                        args.vaddr args.frame args.perms st with
                     | .error e => .error (e, st)
                     | .ok r => .ok r
               else
@@ -1134,7 +1175,8 @@ refusal is read where it is, never rebuilt. -/
                     (fun st => vspaceMapPerformAt executingCore args.asid args.vaddr frame.base
                       args.perms rootId (frameCapObjId frameCap) frameCnode frameSlot st)
                     (fun st => vspaceMapFreshRefusalAt st args frame)
-                    (vspaceMapFromFrameCap tid executingCore args) st)
+                    (vspaceMapFromFrameCapFields tid executingCore args.asid args.vaddr
+                      args.frame args.perms) st)
     | _ => .error (.invalidCapability 0, st)
   | .vspaceUnmap =>
     match cap.target with
@@ -1273,9 +1315,12 @@ refusal is read where it is, never rebuilt. -/
           -- answers, in seL4's order (the walk's refusal against the
           -- untyped's and the root's).
           -- (Matched here, not through `RefusalCarrying.ofKernel`, so no
-          -- partial application of the operation is built.)
+          -- partial application of the operation is built, and handed the
+          -- addresses and the arguments' fields, so nothing is built on any
+          -- other path.)
           (fun _ =>
-            match asidControlMakePoolFromCap tid (some utAddr) (some rootAddr) (.ok args) st with
+            match asidControlMakePoolFromCapFields tid utAddr rootAddr args.dstIndex
+                args.dstDepth st with
             | .error e => .error (e, st)
             | .ok r => .ok r)
           (fun pCnode pSlot dCnode dSlot =>
@@ -2057,7 +2102,8 @@ theorem dispatchInvocationByR_eq_of_ordinary (ctx : LabelingContext) (sid : Sysc
                   simp only [RefusalCarrying.ofKernel, dispatchInvocationBy, hD, hX, hO,
                     vspaceMapOrRemapFromFrameCap_of_remapAdmitted tid executingCore args st
                       frameSlot frameCap frame rootId hRs hLive hRf hIn]
-                · simp only [RefusalCarrying.ofKernel, dispatchInvocationBy, hD, hX, hO]
+                · simp only [RefusalCarrying.ofKernel, dispatchInvocationBy, hD, hX, hO,
+                    vspaceMapOrRemapFromFrameCapFields_eq]
                   split <;> simp_all
             · next hLive =>
               have hLive' : capabilityMappingLive st frameCap = false := by simpa using hLive
@@ -2091,7 +2137,7 @@ theorem dispatchInvocationByR_eq_of_ordinary (ctx : LabelingContext) (sid : Sysc
                       vspaceMapFromFrameCap_of_freshRefusalAt hRs hFA hLive' hC' hE]
                   · intro _ _
                     simp only [dispatchInvocationBy, hD, hX, hO, vspaceMapOrRemapFromFrameCap, hRs,
-                      hLive', Bool.false_eq_true, ↓reduceIte]
+                      hLive', Bool.false_eq_true, ↓reduceIte, vspaceMapFromFrameCapFields_eq]
     all_goals rfl
   case vspaceUnmap =>
     cases target
@@ -2281,7 +2327,7 @@ theorem dispatchInvocationByR_eq_of_ordinary (ctx : LabelingContext) (sid : Sysc
         cases hR : resolveIssuingSlotsAt tid utAddr rootAddr args.dstIndex args.dstDepth st with
         | error e =>
           dsimp only [RefusalCarrying.ofKernel, dispatchInvocationBy]
-          simp only [hD, hX, hY]
+          simp only [hD, hX, hY, asidControlMakePoolFromCapFields_eq]
           split <;> simp_all
         | ok pr =>
           obtain ⟨parent, dst⟩ := pr
