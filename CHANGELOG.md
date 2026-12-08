@@ -52,9 +52,16 @@
 - **Compiled-reach pins.** With their arms reading the refusal in place, 47
   specifications (among them `cspaceMintChecked`, `cspaceCopyChecked`,
   `irqControlGet`, `revokeServiceChecked`, `bindNotificationChecked`) are no
-  longer run by the kernel image; only a suite calls them. Their 47 rows join
+  longer run by the kernel image; only a suite calls them. 45 rows join
   `classTwoOnly` in `scripts/compiled_reach_pins.json`, a growth the project
-  owner approved; no other pin list grows. The remap and MakePool fallbacks
+  owner approved (47 approved; two of them became `noncomputable`, below); no
+  other compiled-reach pin list grows.
+- **State-hold pins.** 55 stale rows shrink (51 removed, 4 lowered), and 16
+  rows (17 holds) retarget with the owner's approval: 9 `state` holds at the
+  operation-level fallbacks and the move fallback's context replace the 22 + 22
+  holds on `dispatchInvocationBy` (part 3.7.3 proves the readers exact and
+  deletes them), and 7 holds changed kind with the same count.  The pin falls
+  from 4039 holds in 1110 entries to 3887 in 1075. The remap and MakePool fallbacks
   match on the operation's result in place rather than passing a partial
   application to `RefusalCarrying.ofKernel`, which built a 40-byte closure on
   every frame map and MakePool entry.
@@ -64,8 +71,11 @@
   standalone copies) would keep their constants in the linked image.  A closed
   value is named after the first declaration that extracts it, so 16 more that
   shared those values (class (2) or standalone copies too) would take them
-  over.  All 55 are compiled with `compiler.extract_closed` off; the survivors
-  pin does not grow.
+  over.  53 of them are compiled with `compiler.extract_closed` off; the
+  survivors pin does not grow.  The other two, `Architecture.asidPoolAssign`
+  and `resolveCNodeOpSlots`, are `@[csimp]` originals no code runs by name, so
+  they are `noncomputable` behind their `Impl`s, as `RHTable.erase` is, and
+  their two `classTwoOnly` rows are gone.
   Initializers for reached code only is the kernel-image plan's general fix.
 - **The plan.** SX53.3's row is renumbered: 3.7.3 is now the static
   no-allocation check over the generated C (fail closed, a shrink-only pin,

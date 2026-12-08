@@ -793,8 +793,6 @@ theorem lookupSlotForCNodeOp_result_valid_cnode {isSource : Bool} {root : Capabi
   resolveAddressBits_result_valid_cnode root cptr depth st ref 0
     ((lookupSlotForCNodeOp_ok_iff isSource root cptr depth st ref).mp h).2
 
--- Else the module initializer holds its closed terms, though the image never runs it.
-set_option compiler.extract_closed false in
 /-- **The two slots of a CNode Copy, Mint or Move** (seL4's
 `decodeCNodeInvocation`), in seL4's order.  The destination is the slot the
 invoked CNode capability `destRoot` names by `destIndex` and `destDepth`
@@ -812,7 +810,7 @@ capability is `invalidRoot` there, as seL4's null or non-CNode root is.  The
 source slot must hold a capability — an empty one is `seL4_FailedLookup` from
 the source with `missingCapability srcDepth` (`cnode.c`).  The answer is the
 source and then the destination. -/
-def resolveCNodeOpSlots (callerTid : SeLe4n.ThreadId) (destRoot : Capability)
+noncomputable def resolveCNodeOpSlots (callerTid : SeLe4n.ThreadId) (destRoot : Capability)
     (destIndex : SeLe4n.CPtr) (destDepth : Nat) (srcRoot : Option SeLe4n.CPtr)
     (srcIndex : SeLe4n.CPtr) (srcDepth : Nat) (st : SystemState) :
     Except KernelError (CSpaceAddr × CSpaceAddr) :=
