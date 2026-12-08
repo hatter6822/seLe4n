@@ -3935,6 +3935,31 @@ def otherGuarantees : List Name := [
   ``SeLe4n.Kernel.interruptEntryCommitted_eq,
   ``SeLe4n.Kernel.interruptEntry_def]
 
+/-- Refusals read in place (WS-SX SX53.3 part 3.7.2): each operation's refusal,
+as its specification answers it, read from the state before any write. -/
+def refusalGuarantees : List Name := [
+  ``SeLe4n.Kernel.bindNotification_of_refusalAt,
+  ``SeLe4n.Kernel.copyThreadSpaces_of_refused,
+  ``SeLe4n.Kernel.cspaceCopy_of_refusalAt,
+  ``SeLe4n.Kernel.cspaceInsertSlot_of_dstRefusalAt,
+  ``SeLe4n.Kernel.cspaceLookupSlot_of_none,
+  ``SeLe4n.Kernel.cspaceMintWithCdt_of_refusalAt,
+  ``SeLe4n.Kernel.cspaceMove_of_refusalAt,
+  ``SeLe4n.Kernel.irqControlGet_eq_signalThenInsert,
+  ``SeLe4n.Kernel.irqControlGet_of_refused,
+  ``SeLe4n.Kernel.irqHandlerAck_of_refused,
+  ``SeLe4n.Kernel.irqHandlerSetNotification_of_refusalAt,
+  ``SeLe4n.Kernel.mintReplyCapWithCdt_of_refusalAt,
+  ``SeLe4n.Kernel.pageTableMap_of_refusalAt,
+  ``SeLe4n.Kernel.pageTableUnmap_of_refusalAt,
+  ``SeLe4n.Kernel.revokeServiceChecked_of_refused,
+  ``SeLe4n.Kernel.schedContextBindNotification_of_refused,
+  ``SeLe4n.Kernel.schedContextBind_of_refused,
+  ``SeLe4n.Kernel.schedContextUnbindNotificationObject_of_refused,
+  ``SeLe4n.Kernel.unbindNotification_of_refusalAt,
+  ``SeLe4n.Kernel.vspaceMapFromFrameCap_of_freshRefusalAt,
+  ``SeLe4n.Kernel.vspaceUnifyInstructionPage_of_refused]
+
 /-- Every entry, with the subsystem it is listed under. -/
 def guaranteeTheorems : List (String × Name) :=
   (ipcGuarantees.map ("ipc", ·)) ++
@@ -3948,6 +3973,7 @@ def guaranteeTheorems : List (String × Name) :=
   (recordsGuarantees.map ("records", ·)) ++
   (platformGuarantees.map ("platform", ·)) ++
   (modelGuarantees.map ("model", ·)) ++
+  (refusalGuarantees.map ("refusal", ·)) ++
   (otherGuarantees.map ("other", ·))
 
 /-- The axioms a guarantee may rest on: Lean's own three. -/

@@ -10,7 +10,7 @@
 import SeLe4n.Kernel.RefusalCarryingDispatch
 import SeLe4n.Kernel.VSpaceRemapPerform
 import SeLe4n.Kernel.IPC.CrossCore.SuspendAdmission
-import SeLe4n.Kernel.RefusalReads.Thread
+import SeLe4n.Kernel.RefusalReads.Service
 
 /-!
 # Capability invocations on the register file
@@ -1101,8 +1101,9 @@ refusal is read where it is, never rebuilt. -/
                       args.perms rootId (frameCapObjId frameCap) frameCnode frameSlot
                       (vspaceUnmapPerformAt executingCore args.asid args.vaddr rootId st))
                   else
-                    RefusalCarrying.ofChecked false (fun st => st)
-                      (dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap) st
+                    -- The remap's writes would not land in place: the remap's
+                    -- own specification runs (no refusal is left to read).
+                    RefusalCarrying.ofKernel (vspaceMapOrRemapFromFrameCap tid executingCore args) st
               else
                 -- A fresh mapping: the frame's own refusals first, read before
                 -- any write and answered on the state the call was made in
@@ -1118,14 +1119,15 @@ refusal is read where it is, never rebuilt. -/
                   if args.vaddr.inUserWindow && !Architecture.asidTranslationReady st args.asid args.vaddr then
                     match (Architecture.asidWalkRefused st args.asid args.vaddr : Except KernelError Unit) with
                     | .error e => .error (e, st)
-                    | .ok () =>
-                      RefusalCarrying.ofChecked false (fun st => st)
-                        (dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap) st
+                    -- Never taken: the walk's refusal is an error on every state
+                    -- (`asidWalkRefused_eq`).
+                    | .ok () => .error (.illegalState, st)
                   else
-                  RefusalCarrying.ofChecked (vspaceMapAdmittedAt st args frameCap frame rootId)
+                  RefusalCarrying.ofCheckedRefusing (vspaceMapAdmittedAt st args frameCap frame rootId)
                     (fun st => vspaceMapPerformAt executingCore args.asid args.vaddr frame.base
                       args.perms rootId (frameCapObjId frameCap) frameCnode frameSlot st)
-                    (dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap) st)
+                    (fun st => vspaceMapFreshRefusalAt st args frame)
+                    (vspaceMapFromFrameCap tid executingCore args) st)
     | _ => .error (.invalidCapability 0, st)
   | .vspaceUnmap =>
     match cap.target with
@@ -1155,9 +1157,9 @@ refusal is read where it is, never rebuilt. -/
       | .ok args =>
         if !vspaceCapAuthorizesAsid cap args.asid st then .error (.illegalAuthority, st)
         else
-          RefusalCarrying.ofChecked (vspaceUnifyAdmittedAt st args.asid args.vaddr)
+          RefusalCarrying.ofCheckedExact (vspaceUnifyAdmittedAt st args.asid args.vaddr)
             (fun st => vspaceUnifyPerformAt args.asid args.vaddr st)
-            (dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap) st
+            (fun st => vspaceUnifyRefusalAt st args.asid) st
     | _ => .error (.invalidCapability 0, st)
   | .pageTableMap =>
     match cap.target with
@@ -1180,18 +1182,20 @@ refusal is read where it is, never rebuilt. -/
             else if pageTableMapPastUserTopAt st objId rootId args.vaddr then
               .error (.invalidArgument 0, st)
             else
-            RefusalCarrying.ofChecked (pageTableMapAdmittedAt st objId rootId args.vaddr)
+            RefusalCarrying.ofCheckedRefusing (pageTableMapAdmittedAt st objId rootId args.vaddr)
               (fun st => pageTableMapPerformAt objId rootId args.vaddr st)
-              (dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap) st)
+              (fun st => pageTableMapRefusalAt st objId rootId args.vaddr)
+              (Architecture.pageTableMap objId rootId args.vaddr) st)
     | _ => .error (.invalidCapability 0, st)
   -- WS-SX SX42.1: a table something still translates through is unmapped
   -- with it, as seL4's `performPageTableInvocationUnmap` unmaps it.
   | .pageTableUnmap =>
     match cap.target with
     | .object objId =>
-      RefusalCarrying.ofChecked (pageTableUnmapAdmittedAt st objId)
+      RefusalCarrying.ofCheckedRefusing (pageTableUnmapAdmittedAt st objId)
         (fun st => pageTableUnmapPerformAt objId st)
-        (dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap) st
+        (fun st => pageTableUnmapRefusalAt st objId)
+        (Architecture.pageTableUnmap objId) st
     | _ => .error (.invalidCapability 0, st)
   -- WS-ZA ZA5.5: the revoke and the query through the endpoint read its
   -- recorded registration first and then write in place.  WS-SX SX6.7: the
@@ -1201,10 +1205,10 @@ refusal is read where it is, never rebuilt. -/
     match cap.target with
     | .serviceRegistry _ =>
       resolveServiceEndpointK .serviceRevoke tid xc st (fun e => .error (e, st)) fun _ epId =>
-      RefusalCarrying.ofChecked
+      RefusalCarrying.ofCheckedExact
         (serviceEndpointWriteAdmitted ctx tid epId && recordedRegistrationPresent st epId)
         (fun st => revokeServiceByRecordedRegistrationPerform st epId)
-        (dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap) st
+        (fun _ => revokeServiceRefusal ctx tid epId) st
     | _ => .error (.invalidCapability 0, st)
   | .serviceQuery =>
     match cap.target with
@@ -1258,20 +1262,21 @@ refusal is read where it is, never rebuilt. -/
         callerExtraCapAddrK st tid xc 0 (fun _ => .error (.truncatedMessage, st)) fun utAddr =>
         callerExtraCapAddrK st tid xc 1 (fun _ => .error (.truncatedMessage, st)) fun rootAddr =>
         resolveIssuingSlotsAtK tid utAddr rootAddr args.dstIndex args.dstDepth st
+          -- A slot the words do not resolve: the issue's own specification
+          -- answers, in seL4's order (the walk's refusal against the
+          -- untyped's and the root's).
           (fun _ =>
-            match dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap st with
-            | .error e => .error (e, st)
-            | .ok r => .ok r)
+            RefusalCarrying.ofKernel
+              (asidControlMakePoolFromCap tid (some utAddr) (some rootAddr) (.ok args)) st)
           (fun pCnode pSlot dCnode dSlot =>
             if Architecture.asidControlMakePoolAdmittedAt pCnode pSlot dCnode dSlot st then
               .ok ((), Architecture.asidControlMakePoolPerformAt pCnode pSlot dCnode dSlot st)
             else
               .error (Architecture.asidControlMakePoolRefusalAt pCnode pSlot dCnode dSlot st, st))
     | _ => .error (.invalidCapability 0, st)
-  | _ =>
-    match dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap st with
-    | .error e => .error (e, st)
-    | .ok r => .ok r
+  -- Every other syscall reaches no invocation arm: the specification's
+  -- catch-all refusal, a constant.
+  | _ => .error (.illegalState, st)
 
 /-- WS-SX SX53.3 part 2: **the invocations whose arm runs the delete loop**,
 and so may answer an internal code at a preemption point (D94): the delete, the
@@ -2042,9 +2047,7 @@ theorem dispatchInvocationByR_eq_of_ordinary (ctx : LabelingContext) (sid : Sysc
                   simp only [RefusalCarrying.ofKernel, dispatchInvocationBy, hD, hX, hO,
                     vspaceMapOrRemapFromFrameCap_of_remapAdmitted tid executingCore args st
                       frameSlot frameCap frame rootId hRs hLive hRf hIn]
-                · apply RefusalCarrying.ofChecked_eq
-                  intro h
-                  cases h
+                · simp only [RefusalCarrying.ofKernel, dispatchInvocationBy, hD, hX, hO]
             · next hLive =>
               have hLive' : capabilityMappingLive st frameCap = false := by simpa using hLive
               cases hFA : frameMappingAdmissible frameCap frame args.perms with
@@ -2062,11 +2065,22 @@ theorem dispatchInvocationByR_eq_of_ordinary (ctx : LabelingContext) (sid : Sysc
                     dispatchInvocationBy, hD, hX, hO,
                     vspaceMapOrRemapFromFrameCap_of_walkRefused tid executingCore args st
                       frameSlot frameCap frame hRs hLive' hFA hC.1 hC.2]
-                · apply RefusalCarrying.ofChecked_eq
-                  intro hA
-                  simp only [dispatchInvocationBy, hD, hX, hO,
-                    vspaceMapOrRemapFromFrameCap_of_admitted tid executingCore args st frameSlot
-                      frameCap frame rootId hRs hA]
+                · next hC =>
+                  have hC' : (args.vaddr.inUserWindow &&
+                      !Architecture.asidTranslationReady st args.asid args.vaddr) = false := by
+                    simpa using hC
+                  apply RefusalCarrying.ofCheckedRefusing_eq
+                  · intro hA
+                    simp only [dispatchInvocationBy, hD, hX, hO,
+                      vspaceMapOrRemapFromFrameCap_of_admitted tid executingCore args st frameSlot
+                        frameCap frame rootId hRs hA]
+                  · intro _ e hE
+                    simp only [dispatchInvocationBy, hD, hX, hO, vspaceMapOrRemapFromFrameCap, hRs,
+                      hLive', Bool.false_eq_true, ↓reduceIte,
+                      vspaceMapFromFrameCap_of_freshRefusalAt hRs hFA hLive' hC' hE]
+                  · intro _ _
+                    simp only [dispatchInvocationBy, hD, hX, hO, vspaceMapOrRemapFromFrameCap, hRs,
+                      hLive', Bool.false_eq_true, ↓reduceIte]
     all_goals rfl
   case vspaceUnmap =>
     cases target
@@ -2095,10 +2109,13 @@ theorem dispatchInvocationByR_eq_of_ordinary (ctx : LabelingContext) (sid : Sysc
         split
         · next hAu => simp [RefusalCarrying.ofKernel, dispatchInvocationBy, hD, hAu]
         · next hAu =>
-          apply RefusalCarrying.ofChecked_eq
-          intro hA
-          simp only [dispatchInvocationBy, hD, hAu, Bool.false_eq_true, ↓reduceIte,
-            vspaceUnifyInstructionPage_of_admitted args.asid args.vaddr st hA]
+          apply RefusalCarrying.ofCheckedExact_eq
+          · intro hA
+            simp only [dispatchInvocationBy, hD, hAu, Bool.false_eq_true, ↓reduceIte,
+              vspaceUnifyInstructionPage_of_admitted args.asid args.vaddr st hA]
+          · intro hA
+            simp only [dispatchInvocationBy, hD, hAu, Bool.false_eq_true, ↓reduceIte,
+              vspaceUnifyInstructionPage_of_refused hA]
     all_goals rfl
   case pageTableMap =>
     cases target
@@ -2128,18 +2145,26 @@ theorem dispatchInvocationByR_eq_of_ordinary (ctx : LabelingContext) (sid : Sysc
           · next hP =>
             simp [RefusalCarrying.ofKernel, dispatchInvocationBy, hD, hX, hRs,
               pageTableMap_of_pastUserTopAt hP]
-          · apply RefusalCarrying.ofChecked_eq
-            intro hA
-            simp only [dispatchInvocationBy, hD, hX, hRs,
-              pageTableMap_of_admitted objId rootId args.vaddr st hA]
+          · apply RefusalCarrying.ofCheckedRefusing_eq
+            · intro hA
+              simp only [dispatchInvocationBy, hD, hX, hRs,
+                pageTableMap_of_admitted objId rootId args.vaddr st hA]
+            · intro _ e hE
+              simp only [dispatchInvocationBy, hD, hX, hRs, pageTableMap_of_refusalAt hE]
+            · intro _ _
+              simp only [dispatchInvocationBy, hD, hX, hRs]
     all_goals rfl
   case pageTableUnmap =>
     cases target
     case object objId =>
       dsimp only
-      apply RefusalCarrying.ofChecked_eq
-      intro hA
-      simp only [dispatchInvocationBy, pageTableUnmap_of_admitted objId st hA]
+      apply RefusalCarrying.ofCheckedRefusing_eq
+      · intro hA
+        simp only [dispatchInvocationBy, pageTableUnmap_of_admitted objId st hA]
+      · intro _ e hE
+        simp only [dispatchInvocationBy, pageTableUnmap_of_refusalAt hE]
+      · intro _ _
+        simp only [dispatchInvocationBy]
     all_goals rfl
   case serviceRevoke =>
     cases target
@@ -2151,10 +2176,13 @@ theorem dispatchInvocationByR_eq_of_ordinary (ctx : LabelingContext) (sid : Sysc
       | ok pr =>
         obtain ⟨epCap, epId⟩ := pr
         dsimp only
-        apply RefusalCarrying.ofChecked_eq
-        intro hA
-        simp only [dispatchInvocationBy, serviceEndpointArm, hR,
-          revokeServiceChecked_of_admitted ctx tid epId st hA]
+        apply RefusalCarrying.ofCheckedExact_eq
+        · intro hA
+          simp only [dispatchInvocationBy, serviceEndpointArm, hR,
+            revokeServiceChecked_of_admitted ctx tid epId st hA]
+        · intro hN
+          simp only [dispatchInvocationBy, serviceEndpointArm, hR,
+            revokeServiceChecked_of_refused hN]
     all_goals rfl
   case serviceQuery =>
     cases target
@@ -2241,8 +2269,8 @@ theorem dispatchInvocationByR_eq_of_ordinary (ctx : LabelingContext) (sid : Sysc
         rw [resolveIssuingSlotsAtK_eq]
         cases hR : resolveIssuingSlotsAt tid utAddr rootAddr args.dstIndex args.dstDepth st with
         | error e =>
-          dsimp only [RefusalCarrying.ofKernel]
-          split <;> next h => rw [h]
+          dsimp only [RefusalCarrying.ofKernel, dispatchInvocationBy]
+          simp only [hD, hX, hY]
         | ok pr =>
           obtain ⟨parent, dst⟩ := pr
           dsimp only
@@ -2260,9 +2288,7 @@ theorem dispatchInvocationByR_eq_of_ordinary (ctx : LabelingContext) (sid : Sysc
               dispatchInvocationBy, hD, hX, hY, asidControlMakePoolFromCap_of_refused hR hA]
             rfl
     all_goals rfl
-  all_goals
-    dsimp only [RefusalCarrying.ofKernel]
-    split <;> next h => rw [h]
+  all_goals rfl
 
 
 /-- WS-SX SX53.3 part 2 (D94): **every invocation arm agrees with its
