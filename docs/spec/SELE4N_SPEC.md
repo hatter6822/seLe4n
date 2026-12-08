@@ -8084,13 +8084,14 @@ Every kernel object has a decidable well-formedness predicate:
   (`deletePreemptAfter`, `deletePreemptAfter_false_room`).  The QEMU heap gate
   drives the largest single unit a delete runs, a level-1 table's final delete
   with its subtree installed and a page live beneath
-  (`populated-table-delete-1`), and the same with four pages beneath
-  (`four-pages-table-delete-1`), each reading 0: after the detach the
+  (`populated-table-delete-1`), reading 0: after the detach the
   compiled finalisation unmaps the pages beneath in place, one at a time,
   each found as the first slot of the root's own translations holding an
   address beneath the table (`unmapBeneathLoop`), in the order the
   specification reads them off the root (`mappingsBeneathFrom`,
-  `unmapBeneathLoop_eq`).  The growth path (`roomFor`,
+  `unmapBeneathLoop_eq`).  With more than one page beneath, the second and
+  later TLB shootdown rounds of the entry still allocate in the shootdown
+  queues (registered in `docs/REGISTERED_DEBT.md` table C).  The growth path (`roomFor`,
   `growZeros`) stays in `pushWords` until every arm's write bound is proved
   (part 3.7.3) and `pushWords` takes a room proof (part 3.7.4).
 - **Table links agree with installed tables** (`v0.37.119`, `v0.37.120`, SX53.3

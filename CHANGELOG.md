@@ -34,9 +34,8 @@
   deleted after it. Every step reads 0.
 - **The table delete with pages beneath allocated; now it does not.** The
   first run of that step read 42 allocations (1384 bytes) on both boards,
-  where the gate wants 0. A second step with four pages beneath the table
-  (`four-pages-table-delete-1`) read 133 (3912 bytes), so the cost grew by
-  about 30 allocations a page. The compiled finalisation of a table's last
+  where the gate wants 0. A trial step with four pages beneath the table
+  read 133 (3912 bytes), so the cost grew by about 30 allocations a page. The compiled finalisation of a table's last
   capability detached the table in place only when no page lay beneath it;
   otherwise it ran the specification, which builds the orphan list, the
   install record and one page record and list cell per page beneath
@@ -50,21 +49,32 @@
   (`mappingsBeneathFrom`), and `unmapBeneathLoop_eq` and
   `finaliseInstalledTableCells_eq` prove the compiled pass equal to it. A root
   whose slot is not found in place, a page the root does not map where its
-  slot says, or a table with no free slot takes the specification. Both steps
-  read 0. The pass runs inside the delete loop's one unit for the capability:
+  slot says, or a table with no free slot takes the specification. The step
+  reads 0. The pass runs inside the delete loop's one unit for the capability:
   the loop's preemption counts the unit, not the pages, and each page costs a
   scan of the root's translation slots from the first. Making the unmap
   O(1), as seL4's `unmapPageTable` is, stays part 3.8. No other compiled
   path reads the pages beneath a table.
+- **Registered: a second shootdown round in one entry allocates.** The
+  four-page trial reads 75 allocations (2096 bytes) after the fix. The
+  entry's first TLB shootdown round reuses the per-core spare descriptors;
+  each later round builds its queue on the heap (`pageRoundQueueOver`,
+  `enqueueShootdownOrCoalesceDirect`, `shootdownPostedOpsOf`), about 25
+  cells a round. The cost is transient and bounded (a core's queue collapses
+  to one full invalidate at 16), but it breaks the no-allocation rule, so
+  the trial is not in the heap gate and the residue is a row in table C of
+  `docs/REGISTERED_DEBT.md`: the table path closes at part 3.8, which posts
+  one round for the table, and the queues are to work in place before WS-SX
+  closes.
 - **The pool's order is kept.** The archive gate also failed with "the retype
   can carve frame, and no pinned scenario carves it in both runs". A carve
   takes its id off the top of its range's free pool, and a retire pushes the
-  id back. The new scenario carved its tables and frame in the order it
+  id back. The table scenario carved its tables and frame in the order it
   deleted them, so its deletes put the ids back in a different order. Every
   later carve in the first run, and every carve in the steady-state run,
   then drew a different id, and no frame carve drew the same id in both
-  runs. The two table scenarios now carve their objects in the reverse of
-  the delete order. Each leaves the pool as it found it, and the frame
+  runs. The scenario now carves its objects in the reverse of the delete
+  order. It leaves the pool as it found it, and the frame
   carves draw the same ids in both runs again.
 - **Moved to 3.7.3.** A bound on all of one unit's writes needs ledger frame
   lemmas for the finalisers (`cancelAllIpc`, `cancelAllSignals`,
