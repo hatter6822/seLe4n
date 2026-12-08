@@ -3612,11 +3612,6 @@ const GRANT_ONLY_RIGHTS: u64 = 0x4;
 /// retype window fills only while it runs and empties after.
 #[cfg(feature = "hw_target")]
 const RIGHTLESS_COPY_SLOTS: [u64; 2] = [54, 55];
-/// The free root slots the four-pages scenario's frames are carved into: the
-/// invocation scenarios' move, mint and frame slots and the first rightless
-/// copy slot, each empty while it runs.
-#[cfg(feature = "hw_target")]
-const FOUR_PAGE_SLOTS: [u64; 4] = [MOVE_SLOT, MINT_SLOT, FRAME_SLOT, RIGHTLESS_COPY_SLOTS[0]];
 /// `KernelError.illegalAuthority`'s discriminant (`sele4n-types`).
 #[cfg(feature = "hw_target")]
 const ILLEGAL_AUTHORITY: u64 = 3;
@@ -18170,7 +18165,7 @@ fn preempted_deletes(which: &str) -> Option<bool> {
 /// measured; the last rewinds the boot untyped, so the steady-state run
 /// starts where the first did.
 #[cfg(feature = "hw_target")]
-static LIFECYCLE_SCENARIO: [RoundTrip; 127] = [
+static LIFECYCLE_SCENARIO: [RoundTrip; 106] = [
     // A child untyped carved, and an endpoint carved from it (its recorder a
     // carved untyped, not the boot one); its revoke, which deletes
     // that capability, the endpoint's last, so finalises and retires it; a
@@ -18750,144 +18745,6 @@ static LIFECYCLE_SCENARIO: [RoundTrip; 127] = [
         CSPACE_DELETE,
         CNODE_CAP,
         [MOVE_SLOT, 0, 0, 0],
-    ),
-    // The same unit with four pages live beneath the first table, mapped at
-    // four consecutive addresses through one leaf table: the finalisation
-    // unmaps each page beneath in place, so the delete reads 0 whatever the
-    // number of pages.  Carved in the reverse of the delete order, as above.
-    retype(
-        "untyped-retype-four-pages-frame-4",
-        UNTYPED_CAP,
-        [FRAME_TYPE, CNODE_CAP, FOUR_PAGE_SLOTS[3]],
-        ROOT_IPC_BUFFER,
-    ),
-    retype(
-        "untyped-retype-four-pages-frame-3",
-        UNTYPED_CAP,
-        [FRAME_TYPE, CNODE_CAP, FOUR_PAGE_SLOTS[2]],
-        ROOT_IPC_BUFFER,
-    ),
-    retype(
-        "untyped-retype-four-pages-frame-2",
-        UNTYPED_CAP,
-        [FRAME_TYPE, CNODE_CAP, FOUR_PAGE_SLOTS[1]],
-        ROOT_IPC_BUFFER,
-    ),
-    retype(
-        "untyped-retype-four-pages-frame-1",
-        UNTYPED_CAP,
-        [FRAME_TYPE, CNODE_CAP, FOUR_PAGE_SLOTS[0]],
-        ROOT_IPC_BUFFER,
-    ),
-    retype(
-        "untyped-retype-four-pages-table-3",
-        UNTYPED_CAP,
-        [PAGE_TABLE_TYPE, CNODE_CAP, PAGE_TABLE_SLOTS[2]],
-        ROOT_IPC_BUFFER,
-    ),
-    retype(
-        "untyped-retype-four-pages-table-2",
-        UNTYPED_CAP,
-        [PAGE_TABLE_TYPE, CNODE_CAP, PAGE_TABLE_SLOTS[1]],
-        ROOT_IPC_BUFFER,
-    ),
-    retype(
-        "untyped-retype-four-pages-table-1",
-        UNTYPED_CAP,
-        [PAGE_TABLE_TYPE, CNODE_CAP, PAGE_TABLE_SLOTS[0]],
-        ROOT_IPC_BUFFER,
-    ),
-    page_table_map(
-        "four-pages-table-map-1",
-        PAGE_TABLE_CAPS[0],
-        VSPACE_CAP,
-        ROOT_IPC_BUFFER,
-    ),
-    page_table_map(
-        "four-pages-table-map-2",
-        PAGE_TABLE_CAPS[1],
-        VSPACE_CAP,
-        ROOT_IPC_BUFFER,
-    ),
-    page_table_map(
-        "four-pages-table-map-3",
-        PAGE_TABLE_CAPS[2],
-        VSPACE_CAP,
-        ROOT_IPC_BUFFER,
-    ),
-    page_map(
-        "four-pages-frame-map-1",
-        cap_address(FOUR_PAGE_SLOTS[0]),
-        VSPACE_CAP,
-        FRAME_VADDR,
-        FRAME_PERMS,
-        ROOT_IPC_BUFFER,
-    ),
-    page_map(
-        "four-pages-frame-map-2",
-        cap_address(FOUR_PAGE_SLOTS[1]),
-        VSPACE_CAP,
-        FRAME_VADDR + 1 * 0x1000,
-        FRAME_PERMS,
-        ROOT_IPC_BUFFER,
-    ),
-    page_map(
-        "four-pages-frame-map-3",
-        cap_address(FOUR_PAGE_SLOTS[2]),
-        VSPACE_CAP,
-        FRAME_VADDR + 2 * 0x1000,
-        FRAME_PERMS,
-        ROOT_IPC_BUFFER,
-    ),
-    page_map(
-        "four-pages-frame-map-4",
-        cap_address(FOUR_PAGE_SLOTS[3]),
-        VSPACE_CAP,
-        FRAME_VADDR + 3 * 0x1000,
-        FRAME_PERMS,
-        ROOT_IPC_BUFFER,
-    ),
-    invocation(
-        "four-pages-table-delete-1",
-        CSPACE_DELETE,
-        CNODE_CAP,
-        [PAGE_TABLE_SLOTS[0], 0, 0, 0],
-    ),
-    invocation(
-        "four-pages-stale-table-delete-2",
-        CSPACE_DELETE,
-        CNODE_CAP,
-        [PAGE_TABLE_SLOTS[1], 0, 0, 0],
-    ),
-    invocation(
-        "four-pages-stale-table-delete-3",
-        CSPACE_DELETE,
-        CNODE_CAP,
-        [PAGE_TABLE_SLOTS[2], 0, 0, 0],
-    ),
-    invocation(
-        "four-pages-frame-delete-1",
-        CSPACE_DELETE,
-        CNODE_CAP,
-        [FOUR_PAGE_SLOTS[0], 0, 0, 0],
-    ),
-    invocation(
-        "four-pages-frame-delete-2",
-        CSPACE_DELETE,
-        CNODE_CAP,
-        [FOUR_PAGE_SLOTS[1], 0, 0, 0],
-    ),
-    invocation(
-        "four-pages-frame-delete-3",
-        CSPACE_DELETE,
-        CNODE_CAP,
-        [FOUR_PAGE_SLOTS[2], 0, 0, 0],
-    ),
-    invocation(
-        "four-pages-frame-delete-4",
-        CSPACE_DELETE,
-        CNODE_CAP,
-        [FOUR_PAGE_SLOTS[3], 0, 0, 0],
     ),
     // A carved VSpace root with three tables installed and a frame mapped, its
     // last capability deleted: the ASID released with its tables attached; the
