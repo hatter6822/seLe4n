@@ -2063,71 +2063,136 @@ theorem tlbRetireDescriptorsOnCore_eq (c : CoreId) :
     unfold setTlbOnCore
     simp only [Vector.set_set]
 
-/-- WS-ZA ZA5.4: the spare a stash keeps: the new list when its first entry is
-a page operand, else the spare it already has — an empty list, or a non-page
-round's (an ASID round's one-word operand), cannot hold a page invalidation.
-Out of line, so the stash's record write stays unconditional and in place. -/
-@[noinline] def pageSpareOr {α : Type} (opOf : α → TlbInvalidation) (old : Squash (List α))
-    (xs : List α) : Squash (List α) :=
-  match xs with
-  | x :: _ => if (opOf x).toOpTag == 1 then Squash.mk xs else old
-  | [] => old
-
-/-- WS-UC UC1: `pageSpareOr` for the ASID-round spares: the new list when its
-first entry is an ASID operand (`.aside1`), else the spare it already has. -/
+/-- WS-UC UC1: the spare an ASID-round stash keeps: the new list when its first
+entry is an ASID operand (`.aside1`), else the spare it already has.  Out of
+line, so the stash's record write stays unconditional and in place. -/
 @[noinline] def asidSpareOr {α : Type} (opOf : α → TlbInvalidation) (old : Squash (List α))
     (xs : List α) : Squash (List α) :=
   match xs with
   | x :: _ => if (opOf x).toOpTag == 2 then Squash.mk xs else old
   | [] => old
 
-/-- WS-ZA ZA5.4: the drained descriptors kept as the state's descriptor spare,
-so the next page round writes over their cells; only a page round's
-descriptors replace it (`pageSpareOr`).  WS-UC UC1: an ASID round's drained
-descriptors are kept likewise as the ASID-round spare (`asidSpareOr`), so the
-next ASID round (a VSpace root's final delete) writes over theirs.  The state
-itself (`stashShootdownDescriptors_eq`). -/
+/-- Are the drained descriptors `xs` a page round's or a collapsed queue's (a
+page operand or a full invalidate first)?  Those go back to the descriptor
+pool. -/
+def pageCellsReturned : List TlbShootdownDescriptor → Bool
+  | x :: _ => x.op.toOpTag == 1 || x.op.toOpTag == 0
+  | [] => false
+
+/-- The drained descriptors `ds` returned to the descriptor pool, as it runs:
+when they are a page round's (`pageCellsReturned`), the pool is taken out of
+its field, so nothing else holds it, walked, and `ds` put after its last cell
+(`appendCellsOver`), so every cell a page round took off the pool comes back;
+any other list leaves the state as it is.  Out of line, so the state is a cell
+of its own that this writes in place.  The state itself (`returnPageCells_eq`). -/
+@[noinline] def returnPageCells (st : SystemState) (ds : List TlbShootdownDescriptor) :
+    SystemState :=
+  if pageCellsReturned ds then
+    let sp := st.shootdownDescriptorSpare
+    let st0 := { st with shootdownDescriptorSpare := Squash.mk [] }
+    Quot.lift (fun pool => { st0 with shootdownDescriptorSpare := Squash.mk (appendCellsOver pool ds) })
+      (fun _ _ _ => by dsimp only; rw [SystemState.with_shootdownDescriptorSpare,
+        SystemState.with_shootdownDescriptorSpare]) sp
+  else st
+
+theorem returnPageCells_eq (st : SystemState) (ds : List TlbShootdownDescriptor) :
+    returnPageCells st ds = st := by
+  unfold returnPageCells
+  split
+  · induction st.shootdownDescriptorSpare using Squash.ind with
+    | h l =>
+      show { { st with shootdownDescriptorSpare := Squash.mk [] } with
+        shootdownDescriptorSpare := Squash.mk (appendCellsOver l ds) } = st
+      rw [SystemState.with_shootdownDescriptorSpare, SystemState.with_shootdownDescriptorSpare]
+  · rfl
+
+/-- WS-ZA ZA5.4: the drained descriptors returned to the state's descriptor
+pool (`returnPageCells`), so the page rounds after write over their cells.
+WS-UC UC1: an ASID round's drained descriptors are kept as the ASID-round spare
+(`asidSpareOr`), so the next ASID round (a VSpace root's final delete) writes
+over theirs.  The state itself (`stashShootdownDescriptors_eq`). -/
 @[inline] def stashShootdownDescriptors (st : SystemState)
     (ds : List TlbShootdownDescriptor) : SystemState :=
-  { st with
-      shootdownDescriptorSpare := pageSpareOr (·.op) st.shootdownDescriptorSpare ds
-      shootdownAsidDescriptorSpare := asidSpareOr (·.op) st.shootdownAsidDescriptorSpare ds }
+  let st1 := returnPageCells st ds
+  { st1 with
+      shootdownAsidDescriptorSpare := asidSpareOr (·.op) st1.shootdownAsidDescriptorSpare ds }
 
 theorem stashShootdownDescriptors_eq (st : SystemState) (ds : List TlbShootdownDescriptor) :
     stashShootdownDescriptors st ds = st := by
   unfold stashShootdownDescriptors
-  cases st
-  simp only [SystemState.mk.injEq, and_true, true_and]
-  exact ⟨Subsingleton.elim _ _, Subsingleton.elim _ _⟩
+  dsimp only
+  rw [SystemState.with_shootdownAsidDescriptorSpare, returnPageCells_eq]
 
-/-- WS-ZA ZA5.4: a round's operand list kept as the state's operand spare, so
-the next commit's seam writes its operand into that cell; only a page
-operand's list replaces it (`pageSpareOr`).  The state itself
-(`stashShootdownOps_eq`). -/
+/-- Are a commit's posted operands `ops` page operands (a page operand or a
+full invalidate first)?  Those go back to the operand pool. -/
+def pageOpsReturned : List TlbInvalidation → Bool
+  | o :: _ => o.toOpTag == 1 || o.toOpTag == 0
+  | [] => false
+
+/-- The posted operands returned to the operand pool, as it runs: when they are
+page operands (`pageOpsReturned`), the pool is taken out of its field, so
+nothing else holds it, walked, and `ops` put after its last cell
+(`appendCellsOver`), so every cell the seam wrote the operands over comes back;
+any other list leaves the state as it is.  Out of line, so the state is a cell
+of its own that this writes in place.  The state itself (`returnOpsCells_eq`). -/
+@[noinline] def returnOpsCells (st : SystemState) (ops : List TlbInvalidation) : SystemState :=
+  if pageOpsReturned ops then
+    let sp := st.shootdownOpsSpare
+    let st0 := { st with shootdownOpsSpare := Squash.mk [] }
+    Quot.lift (fun pool => { st0 with shootdownOpsSpare := Squash.mk (appendCellsOver pool ops) })
+      (fun _ _ _ => by dsimp only; rw [SystemState.with_shootdownOpsSpare,
+        SystemState.with_shootdownOpsSpare]) sp
+  else st
+
+theorem returnOpsCells_eq (st : SystemState) (ops : List TlbInvalidation) :
+    returnOpsCells st ops = st := by
+  unfold returnOpsCells
+  split
+  · induction st.shootdownOpsSpare using Squash.ind with
+    | h l =>
+      show { { st with shootdownOpsSpare := Squash.mk [] } with
+        shootdownOpsSpare := Squash.mk (appendCellsOver l ops) } = st
+      rw [SystemState.with_shootdownOpsSpare, SystemState.with_shootdownOpsSpare]
+  · rfl
+
+/-- WS-ZA ZA5.4: a commit's operand list returned to the operand pool
+(`returnOpsCells`), so the next commit's seam writes its operands over those
+cells; WS-UC UC1: an ASID operand's list is kept as the ASID-round operand
+spare (`asidSpareOr`).  The state itself (`stashShootdownOps_eq`). -/
 @[inline] def stashShootdownOps (st : SystemState) (ops : List TlbInvalidation) : SystemState :=
-  { st with
-      shootdownOpsSpare := pageSpareOr id st.shootdownOpsSpare ops
-      shootdownAsidOpsSpare := asidSpareOr id st.shootdownAsidOpsSpare ops }
+  let st1 := returnOpsCells st ops
+  { st1 with shootdownAsidOpsSpare := asidSpareOr id st1.shootdownAsidOpsSpare ops }
 
 theorem stashShootdownOps_eq (st : SystemState) (ops : List TlbInvalidation) :
     stashShootdownOps st ops = st := by
   unfold stashShootdownOps
-  cases st
-  simp only [SystemState.mk.injEq, and_true, true_and]
-  exact ⟨Subsingleton.elim _ _, Subsingleton.elim _ _⟩
+  dsimp only
+  rw [SystemState.with_shootdownAsidOpsSpare, returnOpsCells_eq]
 
-/-- WS-ZA ZA5.4: a one-descriptor queue for the descriptor spare, built at boot
-so the first page round finds cells to write over.  Its words read the round
-generation `gen`, so the compiler cannot hoist it into a shared constant whose
-cells would never be the round's own. -/
-@[noinline] def seedShootdownDescriptors (gen : Nat) : List TlbShootdownDescriptor :=
-  [{ op := .vae1 (UInt16.ofNat gen) (UInt64.ofNat gen), initiator := bootCoreId,
-     generation := gen }]
+/-- The descriptor pool's size: room for every target's queue full at
+`maxPendingPerCore` in one entry, with a cell to spare. -/
+def pageDescriptorPoolSize : Nat := numCores * maxPendingPerCore
 
-/-- WS-ZA ZA5.4: a one-operand list for the operand spare, built at boot as
+/-- The operand pool's size: room for a commit's posted operands when every
+queue is full. -/
+def pageOpsPoolSize : Nat := maxPendingPerCore + 1
+
+/-- WS-ZA ZA5.4: the descriptor pool, `n` page descriptors built at boot so
+every page round, the first of an entry or a later one, finds cells to write
+over.  Their words read the round generation `gen` and their place, so the
+compiler cannot hoist them into a shared constant whose cells would never be
+the rounds' own. -/
+@[noinline] def seedShootdownDescriptors (gen : Nat) : Nat → List TlbShootdownDescriptor
+  | 0 => []
+  | n + 1 =>
+    { op := .vae1 (UInt16.ofNat (gen + n)) (UInt64.ofNat (gen + n)), initiator := bootCoreId,
+      generation := gen } :: seedShootdownDescriptors gen n
+
+/-- WS-ZA ZA5.4: the operand pool, `n` page operands built at boot as
 `seedShootdownDescriptors` is. -/
-@[noinline] def seedShootdownOps (gen : Nat) : List TlbInvalidation :=
-  [.vae1 (UInt16.ofNat gen) (UInt64.ofNat gen)]
+@[noinline] def seedShootdownOps (gen : Nat) : Nat → List TlbInvalidation
+  | 0 => []
+  | n + 1 => .vae1 (UInt16.ofNat (gen + n)) (UInt64.ofNat (gen + n)) :: seedShootdownOps gen n
 
 /-- WS-UC UC1: the ASID-round counterparts of `seedShootdownDescriptors` and
 `seedShootdownOps`, so the first VSpace-root delete after boot finds an ASID
@@ -2164,9 +2229,9 @@ def withShootdownSparesSeeded (st : SystemState) : SystemState :=
   stashShootdownOps
     (stashShootdownOps
       (stashShootdownDescriptors
-        (stashShootdownDescriptors st0 (seedShootdownDescriptors gen))
+        (stashShootdownDescriptors st0 (seedShootdownDescriptors gen pageDescriptorPoolSize))
         (seedShootdownAsidDescriptors gen))
-      (seedShootdownOps gen))
+      (seedShootdownOps gen pageOpsPoolSize))
     (seedShootdownAsidOps gen)
 
 theorem withShootdownSparesSeeded_eq (st : SystemState) : withShootdownSparesSeeded st = st := by
