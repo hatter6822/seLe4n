@@ -1097,6 +1097,8 @@ theorem cspaceDeleteSlotFinalising_preserves_teardownWellFormed (ec : Concurrenc
     (finaliseDestroyedCapabilities_ok_wellFormed ec _ _ _ st2
       (cspaceDeleteSlot_preserves_teardownWellFormed hW hD) hF)).1
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **`seL4_ARM_Page_Unmap`: the frame capability in `addr` takes down the
 mapping it records, and records none** (seL4's `performPageInvocationUnmap`).
 The page is the capability's own record (`slotMappedPages`, read before any

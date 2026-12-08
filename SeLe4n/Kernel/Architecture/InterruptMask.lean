@@ -177,6 +177,8 @@ def setIrqLineSignal (st : SystemState) (line : Nat) (signal : Bool) : SystemSta
 @[simp] theorem setIrqLineSignal_idPools (st : SystemState) (line : Nat) (signal : Bool) :
     (setIrqLineSignal st line signal).idPools = st.idPools := rfl
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **seL4's `invokeIRQHandler_AckIRQ`**: the line the handler capability names
 unmasked at the controller.  A line that is no device line is refused
 (`deviceInterruptLine`, a line inside the board's count), so a capability

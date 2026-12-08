@@ -2044,6 +2044,8 @@ theorem resolveExtraCaps_ungranted
     (root : Capability) (capAddrs : Array SeLe4n.CPtr) (st : SystemState) :
     resolveExtraCaps root capAddrs false st = #[] := rfl
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- WS-AL AL7-A (cascades AK7-E): lift a raw `ThreadId` to `ValidThreadId`
 at the dispatch boundary. Returns `.error .invalidArgument` if the id
 is the reserved sentinel, otherwise `.ok` with the validated subtype.
@@ -2137,6 +2139,8 @@ theorem validateThreadIdArg_ok_toValid? (tid : SeLe4n.ThreadId)
       injection h with h
       rw [h]
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **WS-SX SX6.4 (D11): the priority authority** — seL4's `authCap`
 (`decodeSetPriority` / `decodeSetMCPriority`, `tcb.c:1217`): the capability in
 the slot the caller's extra capability 0 resolved to must be a thread
@@ -2359,6 +2363,8 @@ is not a valid native root, or not the one its ASID names, and a remap whose
 recorded ASID is another's, `invalidCapNumber = 1`). -/
 def pageMapVSpaceCapNumber : UInt64 := 1
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **seL4's `decodeBindNotification` on extra capability 0** (`tcb.c`): the
 notification a `.tcbBindNotification` binds.  A lookup that fails answers its
 own lookup fault (seL4's `lookupExtraCaps`, before the decode).  The slot it
@@ -2876,6 +2882,8 @@ theorem resolveCallerCapSlot_ok (callerTid : SeLe4n.ThreadId) (addr : SeLe4n.CPt
             | _ => rw [hT] at h; cases h
           · cases h
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **A capability the caller holds, resolved through its own CSpace at a
 message-register address** — `resolveCallerCapSlot`'s answer without the slot,
 so the two cannot disagree on a resolution or a refusal.  Returned with the
@@ -2909,6 +2917,8 @@ theorem resolveCallerCapObject_ok (callerTid : SeLe4n.ThreadId) (addr : SeLe4n.C
       resolveCallerCapSlot_ok callerTid addr right st ref cap' oid' hS
     exact ⟨callerTcb, ref, hT, hRes, hL, hR, hTg⟩
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **WS-BP BP7.1 (`v0.36.11`), WS-SX SX6.5: the three slots a `.tcbSetSpace`
 copies from, resolved through the caller's own CSpace** — seL4-MCS's
 `TCB_SetSpace` operands, at the addresses the message's extra capabilities give:
@@ -2954,6 +2964,8 @@ def resolveSetSpaceAt (callerTid : SeLe4n.ThreadId) (cnAddr vrAddr fhAddr : SeLe
               if faultHandlerSourceAdmitted st fhSrc then .ok (cnSrc, vrSrc, fhSrc)
               else .error (.invalidCapability setSpaceFaultHandlerCapNumber)
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **The `.tcbSetSpace` operands from the message**: the fault endpoint, CSpace
 root and VSpace root are extra capabilities 0, 1 and 2 (seL4-MCS's
 `decodeSetSpace` reads `current_extra_caps.excaprefs[0..2]`), and a message
@@ -3056,6 +3068,8 @@ object, it cannot make the kernel record that its own domain was downgraded into
 the object's. -/
 def declassifyTargetRight : AccessRight := .write
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **WS-SX SX6.7: the object a declassification releases into, extra
 capability 0.**  `.declassify` and `.declassifySignal` are invocations of the
 audit-trail capability, so no label selects an operation on an endpoint or a
@@ -3525,6 +3539,8 @@ theorem resolveSetSpaceAt_ok_sources (callerTid : SeLe4n.ThreadId)
           · simp only [hV, Bool.not_false, ↓reduceIte] at h; cases h
       · simp only [hC, Bool.not_false, ↓reduceIte] at h; cases h
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **WS-SX SX6.3 (D10): the two slots of a handler issue** (seL4's
 `decodeIRQControlInvocation`).  The *source* is the slot the invoked capability
 was resolved from (`lookupSlot` at `srcAddr`, as `resolveRetypeSlots`).  The
@@ -3960,6 +3976,8 @@ theorem untypedRetypeFromCap_truncated (tid : SeLe4n.ThreadId)
       .error .truncatedMessage := by
   cases root? <;> rfl
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **WS-ZA ZA6.32: the live `.irqControlGet` arm's transition** — seL4's
 `seL4_IRQControl_Get`.  The decode, then the destination root, the caller's
 extra capability 0 (`root?`; none is `seL4_TruncatedMessage`, checked with the
@@ -3987,6 +4005,8 @@ def irqControlGetFromCap (tid : SeLe4n.ThreadId) (srcAddr : SeLe4n.CPtr)
         | .error e => .error e
         | .ok (control, dst) => irqControlGet control dst args.line st
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **WS-ZA ZA6.32: the live `.irqHandlerSetNotification` arm's transition** —
 seL4's `seL4_IRQHandler_SetNotification`.  The decode, then the notification
 capability's slot resolved through the caller's own CSpace with the send right
@@ -4856,6 +4876,8 @@ a remap that passes these is refused by nothing the unmap leaves behind. -/
             else if !mapEpochRoomFor frame.mapEpoch then .error .resourceExhausted
             else .ok ()
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **WS-SX SX6.3 (D6): `seL4_ARM_Page_Map`'s address space and operands.**
 The address space is extra capability 0 (`vspaceRootCap =
 current_extra_caps.excaprefs[0]->cap`), resolved through the caller's own

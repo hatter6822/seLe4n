@@ -116,6 +116,8 @@ theorem resolveCallerCNodeOpSlotsK_eq {α : Type} (st : SystemState) (tid : SeLe
   rw [callerExtraCapAddrK_eq]
   cases callerExtraCapAddr? st tid xc 0 <;> rfl
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- `resolveSetSpace` in continuation form: the fault endpoint, CSpace root and
 VSpace root addresses are extra capabilities 0, 1 and 2, read in continuation
 form (`callerExtraCapAddrK`), a missing one `.truncatedMessage`; then
@@ -3078,6 +3080,8 @@ capability 0, the address the caller's message names (`callerExtraCapAddr?`,
 the count `xc`).  Its taint step is the identity and its rights are checked in
 the classic order. -/
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- `dispatchWithCapChecked`'s CNode-copy arm, its arguments read from the
 register file `regs` through `layout` and then the overflow word `w`
 (`dispatchWithCapChecked_eq_copyBy`). -/

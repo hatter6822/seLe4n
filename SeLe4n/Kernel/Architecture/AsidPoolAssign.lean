@@ -251,6 +251,8 @@ theorem withAsidBound_asidLookup_ne {st : SystemState} {a b : SeLe4n.ASID}
     (withAsidBound st a rootId).asidLookup b = st.asidLookup b :=
   SystemState.withAsidEntry_asidLookup_ne _ hNe
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **`ARM_ASIDPool_Assign`**: seL4's checks (`asidPoolAssignChecks`), then the
 pool's first free entry bound to the root and the root stored under that ASID.
 WS-SX SX53.2 part 4: the binding is the pool entry's write (`withAsidBound`), as

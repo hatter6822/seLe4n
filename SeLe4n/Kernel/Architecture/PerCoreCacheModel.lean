@@ -2013,6 +2013,8 @@ theorem unifyTargetPaddr_of_mapped {st : SystemState} {asid : SeLe4n.ASID}
     unifyTargetPaddr st asid vaddr = some p := by
   simp [unifyTargetPaddr, hres, hlk]
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **WS-SM SM7.D** (**the user-facing code-publication transition**): unify the
 instruction and data views of one mapped page.
 
