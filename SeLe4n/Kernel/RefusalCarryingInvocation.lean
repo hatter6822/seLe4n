@@ -3285,6 +3285,8 @@ taint step is the identity and its rights are checked in the classic order.
 The rights are the request masked by the source capability's
 (`mintMaskedRights`, seL4's `maskCapRights`), so a mint never refuses a mask. -/
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- `dispatchWithCapChecked`'s CNode-mint arm, its arguments read from the
 register file `regs` through `layout` and then the overflow words `w0` and `w1`
 (`dispatchWithCapChecked_eq_mintBy`). -/

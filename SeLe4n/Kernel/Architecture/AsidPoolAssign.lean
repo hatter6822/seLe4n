@@ -265,6 +265,8 @@ def asidPoolAssign (pool : SeLe4n.ObjId) (rootId : SeLe4n.ObjId) : Kernel Unit :
   | .ok (root, a) =>
     storeObject rootId (.vspaceRoot { root with asid := a }) (withAsidBound st a rootId)
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **The assign as compiled**: the entry bound out of line over the state it is
 handed (`withAsidBound`), then the root's ASID written in its slot
 (`storeVSpaceRootWith`, a `modifyObject`), so neither the pool table, the pool's

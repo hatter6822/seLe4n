@@ -3088,6 +3088,8 @@ def resolveDeclassifyTarget (tid : SeLe4n.ThreadId) (xc : Nat) (st : SystemState
     | .error e => .error (e.forArgumentCap declassifyTargetCapNumber)
     | .ok r => .ok r
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **WS-SX SX6.7: the notification a `.declassifySignal` signals**, extra
 capability 0 (`resolveDeclassifyTarget`), which must name a notification
 (`objectKindIs`; anything else is `invalidCapability 1`). -/
@@ -3178,6 +3180,8 @@ invocation's endpoint answers to — extra capability 0, numbered `1` as seL4
 numbers an extra capability's `invalidCapNumber`. -/
 def serviceEndpointCapNumber : UInt64 := 1
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **WS-SX SX6.7: the endpoint a service-registry invocation names, extra
 capability 0.**  `serviceRegister`, `serviceRevoke` and `serviceQuery` are
 invocations of the service-registry capability, so no label selects an
@@ -3665,6 +3669,8 @@ def retypeWindowRefusal (size offset count : Nat) : Option KernelError :=
   else if size - offset < count then some (.rangeError 1 (size - offset).toUInt64)
   else none
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **WS-SX SX6.3 (D9): the two slots of a carve** (seL4's
 `decodeUntypedInvocation`).  The *source* is the slot the invoked untyped
 capability was resolved from (`lookupSlot` at `srcAddr`).  The *destination* is
@@ -5193,6 +5199,8 @@ binds, so the two tiers cannot disagree about which notification is bound. -/
         | .ok notifId => bind notifId (SeLe4n.ThreadId.ofNat tcbObjId.toNat) st
       | none => .error .objectNotFound
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- V8-H/Z5-J/D1/AE1-A/AE1-B: Shared dispatch for capability-only syscalls — these arms
 derive authority entirely from capability possession and require no
 information-flow checks. `dispatchWithCapChecked` delegates to this helper

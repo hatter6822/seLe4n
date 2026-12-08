@@ -220,6 +220,8 @@ theorem bindNotification_of_refusalAt {notificationId : SeLe4n.ObjId} {tcbId : S
       · rename_i hC; simp only [Option.some.injEq] at h; simp only [hC, ↓reduceIte, h]
       · cases h
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **The refusal a thread's notification unbind answers**, in
 `unbindNotification`'s order; `none` where its checks pass.  The unbind's
 admitted predicate (`unbindNotificationInPlace`) also asks that its writes land

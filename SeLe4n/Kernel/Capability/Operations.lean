@@ -2481,6 +2481,8 @@ theorem replyCapRightsFrom_subset (r : AccessRightSet) :
     (replyCapRightsFrom r).subset (AccessRightSet.ofList [.write, .grant]) = true := by
   unfold replyCapRightsFrom; split <;> decide
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- WS-SM SM6.D (PR #822 review, Phase H): **mint a reply capability** from an
 `.object` capability that targets a `.reply` object.  The in-place retype retypes
 an ObjId in place, so after retyping Untyped → Reply the holder's authority is still an
@@ -3279,6 +3281,8 @@ noncomputable def cspaceRecordFrameMapping (addr : CSpaceAddr) (m : FrameMapping
       | none => .error (.invalidCapability 0)
       | some _ => storeObject addr.cnode (.cnode (cn.recordMapping addr.slot m)) st
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- `cspaceRecordFrameMapping` as compiled: the record is written where the
 CNode lies (`storeCNodeWith`; WS-ZA ZA5.3 part 6), as words into the slot's own
 capability (`CNode.recordMappingCells`; WS-ZA ZA5.4). -/
@@ -3344,6 +3348,8 @@ noncomputable def cspaceClearFrameMapping (addr : CSpaceAddr) : Kernel Unit :=
       | none => .error (.invalidCapability 0)
       | some _ => storeObject addr.cnode (.cnode (cn.clearMapping addr.slot)) st
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- `cspaceClearFrameMapping` as compiled: the record dropped where the CNode
 lies (`storeCNodeWith`), in the slot's own capability (`CNode.clearMappingCells`). -/
 @[inline] def cspaceClearFrameMappingImpl (addr : CSpaceAddr) : Kernel Unit :=
@@ -3457,6 +3463,8 @@ theorem cspaceRevoke_ok_implies_slot_occupied
     | some _ => simp [hLk, hCn] at h
   | some _ => simp
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- M-D01: **install one transferred capability in the receive slot** — the
 install step of seL4's `transferCaps` (`deriveCap`, then `cteInsert` into the
 receive slot `getReceiveSlots` named).

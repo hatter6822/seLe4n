@@ -61,8 +61,11 @@
 - **Closed terms of code the image no longer runs.** A module initializer holds
   every closed term its module extracts, so the 39 declarations that left the
   kernel's call graph (the specifications only a suite calls and the readers'
-  standalone copies) would keep their constants in the linked image.  Each is
-  compiled with `compiler.extract_closed` off; the survivors pin does not grow.
+  standalone copies) would keep their constants in the linked image.  A closed
+  value is named after the first declaration that extracts it, so 16 more that
+  shared those values (class (2) or standalone copies too) would take them
+  over.  All 55 are compiled with `compiler.extract_closed` off; the survivors
+  pin does not grow.
   Initializers for reached code only is the kernel-image plan's general fix.
 - **The plan.** SX53.3's row is renumbered: 3.7.3 is now the static
   no-allocation check over the generated C (fail closed, a shrink-only pin,

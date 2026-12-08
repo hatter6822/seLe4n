@@ -165,6 +165,8 @@ theorem irqControlGet_of_admitted {control dst : CSpaceAddr} {line : Nat} {st : 
   obtain ⟨dc, ds⟩ := dst
   simp only [irqControlGet, hR, cspaceDstRefusalAt_of_admitted hD]
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **The refusal an issue whose line checks pass answers**: the destination's
 (`cspaceDstRefusalAt`); `illegalState` where it has none, which an issue its
 checks refuse never reaches (`irqControlGet_of_refused`). -/

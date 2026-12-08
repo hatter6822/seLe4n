@@ -3679,6 +3679,8 @@ theorem cspaceRevokeRunR_eq (ec : Concurrency.CoreId) (cnode : SeLe4n.ObjId) (sl
   rw [deleteLoopK_map deleteRunOfReport, deleteRunOfReport_done, deleteRunOfReport_preempted,
     deleteRunOfReport_stuck]
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **`.cspaceRevoke`: revoke the capability in `addr`**, seL4's `cteRevoke`:
 the source slot is looked up, then its first child deleted and finalised until
 it has none (`cspaceRevokePerformAt`, the delete loop from its revocation head),

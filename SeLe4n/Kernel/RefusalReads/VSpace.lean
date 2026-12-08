@@ -104,6 +104,8 @@ theorem pageTableMap_of_refusalAt {tableId rootId : SeLe4n.ObjId} {vaddr : SeLe4
         repeat' (split at h)
         all_goals simp_all
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **The refusal a page-table removal answers**: a table that is not stored
 (`invalidCapability 0`); every other removal succeeds in the specification. -/
 @[inline] def pageTableUnmapRefusalAt (st : SystemState) (tableId : SeLe4n.ObjId) :
