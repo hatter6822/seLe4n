@@ -293,14 +293,18 @@ theorem bitCountOfWord_of_le {w : UInt64} (h : w.toNat ≤ 64) : bitCountOfWord 
   rw [if_pos (UInt64.le_iff_toNat_le.mpr (by simpa using h))]
 
 /-- The bound a destination offset or object count is held at
-(`windowWordOf`): past every CNode's slot count and every fan-out limit. -/
-def windowWordBound : Nat := 2 ^ 62
+(`windowWordOf`): past every CNode's slot count and every fan-out limit, and
+low enough that a slot index at the bound keeps its own arithmetic scalar: a
+slot's derivation links sit at `slotLinkWords * slot` (`slotLinkWords` is 8), so
+a slot at `2 ^ 62` made heap numbers of them when a delete walked an empty slot
+there. -/
+def windowWordBound : Nat := 2 ^ 52
 
-/-- An argument word its consumer bounds far below `2 ^ 62`, read without a
+/-- An argument word its consumer bounds far below `2 ^ 52`, read without a
 heap number: the word below `windowWordBound` and `windowWordBound` at or past
 it, which the consumer refuses as it refuses the word, so a full-width word
 builds no heap number (a `Nat` at or above `2 ^ 63` is a heap cell).  The
-window's destination offset and object count (no CNode has `2 ^ 62` slots),
+window's destination offset and object count (no CNode has `2 ^ 52` slots),
 the retype's object id (`objectIdInAddressSpace` holds every id below
 `2 ^ 52 / 4096`), IRQControl_Get's line (`irqControlLineRefusal`, seL4's
 `Arch_checkIRQ` range check) and PageTable_Map's address (`pageTableMap`'s
@@ -492,7 +496,7 @@ def decodeCSpaceMoveArgs (decoded : SyscallDecodeResult)
 /-- Decode reply-capability mint arguments from message registers.
     Requires 2 message registers (srcSlot, dstSlot).  Each slot is read
     through `windowWordOf` (WS-SX SX8.1): a word at or past `windowWordBound`
-    reads as that bound, a slot no CNode addresses (none has `2 ^ 62` slots),
+    reads as that bound, a slot no CNode addresses (none has `2 ^ 52` slots),
     so the lookup and the install refuse it as they refuse the word, and a
     full-width word builds no heap number. -/
 def decodeMintReplyCapArgs (decoded : SyscallDecodeResult)
@@ -504,12 +508,16 @@ def decodeMintReplyCapArgs (decoded : SyscallDecodeResult)
          dstSlot := Slot.ofNat (windowWordOf r1.word) }
 
 /-- Decode CSpace delete arguments from message registers.
-    Requires 1 message register (targetSlot). -/
+    Requires 1 message register (targetSlot), read through `windowWordOf`, as
+    the reply-capability mint's slots are: a word at or past `windowWordBound`
+    reads as that bound, a slot no CNode addresses (none has `2 ^ 52` slots),
+    so the delete and the revoke treat it as they treat the word's (an empty
+    slot), and a full-width word builds no heap number. -/
 def decodeCSpaceDeleteArgs (decoded : SyscallDecodeResult)
     : Except KernelError CSpaceDeleteArgs := do
   requireMessageLength decoded (truncationMinimum .cspaceDelete)
   let r0 ← requireMsgReg decoded.msgRegs 0
-  pure { targetSlot := Slot.ofNat r0.val }
+  pure { targetSlot := Slot.ofNat (windowWordOf r0.word) }
 
 -- ============================================================================
 -- Lifecycle and VSpace decode functions
@@ -967,15 +975,21 @@ theorem decodeMintReplyCapArgs_roundtrip (args : MintReplyCapArgs)
     hS, hD, Slot.ofNat_toNat]
 
 /-- Round-trip: encoding then decoding CSpaceDeleteArgs recovers the original,
-for a slot a register word holds. -/
+for a slot below the word bound the decode reads it under (`windowWordOf`). -/
 theorem decodeCSpaceDeleteArgs_roundtrip (args : CSpaceDeleteArgs)
-    (hSlot : args.targetSlot.toNat < 2 ^ 64) :
+    (hSlot : args.targetSlot.toNat < windowWordBound) :
     decodeCSpaceDeleteArgs (stubDecoded (encodeCSpaceDeleteArgs args)) = .ok args := by
   rcases args with ⟨t⟩
   simp only at hSlot
+  have hB : windowWordBound < 2 ^ 64 := by decide
+  have hWord : (RegValue.ofNat t.toNat).word.toNat = t.toNat := by
+    have := RegValue.val_ofNat_of_lt (show t.toNat < 2 ^ 64 by omega)
+    simpa [RegValue.val] using this
+  have hT : windowWordOf (RegValue.ofNat t.toNat).word = t.toNat := by
+    rw [windowWordOf_of_lt (by rw [hWord]; exact hSlot), hWord]
   simp [decodeCSpaceDeleteArgs, encodeCSpaceDeleteArgs, requireMessageLength,
     truncationMinimum, stubDecoded, requireMsgReg, bind, Except.bind, pure, Except.pure,
-    RegValue.val_ofNat_of_lt hSlot, Slot.ofNat_toNat]
+    hT, Slot.ofNat_toNat]
 
 /-- **WS-BP BP7.1; WS-SX SX6.3**: round-trip for UntypedRetypeArgs — the type
 tag's `ofNat?` and `toNat` are inverses per variant a tag names (every kind
@@ -1496,7 +1510,7 @@ theorem decode_layer2_roundtrip_all (maxASID : Nat) :
       decodeCSpaceCopyArgs (stubDecoded (encodeCSpaceCopyArgs args)) = .ok args) ∧
     (∀ args : CSpaceMoveArgs, args.destDepth ≤ 64 → args.srcDepth ≤ 64 →
       decodeCSpaceMoveArgs (stubDecoded (encodeCSpaceMoveArgs args)) = .ok args) ∧
-    (∀ args : CSpaceDeleteArgs, args.targetSlot.toNat < 2 ^ 64 →
+    (∀ args : CSpaceDeleteArgs, args.targetSlot.toNat < windowWordBound →
       decodeCSpaceDeleteArgs (stubDecoded (encodeCSpaceDeleteArgs args)) = .ok args) ∧
     (∀ args : UntypedRetypeArgs, args.newType ≠ .asidPool →
       args.sizeBits ≤ 64 → args.nodeDepth ≤ 64 →
@@ -1753,7 +1767,7 @@ theorem ipcBufferAddrOfWord_eq_zero_iff (w : UInt64) :
   split
   · exact Iff.rfl
   · rename_i h
-    have : ¬ w.toNat < 2 ^ 62 := fun h' => h ((wordLtNat_iff w windowWordBound).mpr h')
+    have : ¬ w.toNat < 2 ^ 52 := fun h' => h ((wordLtNat_iff w windowWordBound).mpr h')
     simp only [windowWordBound]
     constructor <;> intro hz <;> omega
 
@@ -2092,7 +2106,7 @@ theorem decodeMintReplyCapArgs_eq_by (layout : SyscallRegisterLayout) (regs : Re
 @[inline] def decodeCSpaceDeleteArgsBy (get : MsgRegReader)
     : Except KernelError CSpaceDeleteArgs := do
   let r0 ← get 0
-  pure { targetSlot := Slot.ofNat r0.toNat }
+  pure { targetSlot := Slot.ofNat (windowWordOf r0) }
 
 theorem decodeCSpaceDeleteArgs_eq_by (layout : SyscallRegisterLayout) (regs : RegisterFile)
     (decoded : SyscallDecodeResult)

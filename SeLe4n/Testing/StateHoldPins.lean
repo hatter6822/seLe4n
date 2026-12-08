@@ -1215,8 +1215,6 @@ def pinnedHolds : Array PinnedHold := #[
       callee := "SeLe4n.Kernel.spendBudgetWrite", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.yieldRoutedArm",
       callee := "SeLe4n.Model.SystemState.modifyObject._at_.SeLe4n.Kernel.timerTickOnCore.spec_1", count := 1 }
-  , { kind := "alias", caller := "SeLe4n.Model.CNode.remove",
-      callee := "Array.set", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Model.SlotOccupancy.buildWords._redArg",
       callee := "Array.set", count := 2 }
   , { kind := "alias", caller := "SeLe4n.Model.SystemState.linkMoveNode",

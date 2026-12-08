@@ -1131,12 +1131,15 @@ kernel-entry bracket (`smp_exercisers::lean_retyped_object_id_word`, a
 `LEAN_READY_GATED_SEAMS` entry in `build.rs`). -/
 @[export lean_retyped_object_id]
 def retypedObjectIdExport (coreId untyped root offset : UInt64) : BaseIO UInt64 := do
-  if h : coreId.toNat < SeLe4n.Kernel.Concurrency.numCores then
+  if h : wordLtNat coreId SeLe4n.Kernel.Concurrency.numCores = true then
     let st ← getKernelState
     -- The addresses stay words (`CPtr.ofWord`): one at or above `2^63` through
-    -- a `Nat` would be a heap number.
-    pure (retypedObjectIdWord st ⟨coreId.toNat, h⟩ (SeLe4n.CPtr.ofWord untyped)
-      (SeLe4n.CPtr.ofWord root) offset.toNat)
+    -- a `Nat` would be a heap number.  The core id is tested on its word, and
+    -- the offset is read as the retype reads its window offset
+    -- (`windowWordOf`): one at or past `2 ^ 52` names no slot of any CNode.
+    pure (retypedObjectIdWord st ⟨coreId.toNat, (wordLtNat_iff _ _).mp h⟩
+      (SeLe4n.CPtr.ofWord untyped) (SeLe4n.CPtr.ofWord root)
+      (SeLe4n.Kernel.Architecture.SyscallArgDecode.windowWordOf offset))
   else pure retypedObjectIdRefused
 
 /-- WS-SM SM5.I: read-modify-write of the kernel state, returning a

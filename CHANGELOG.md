@@ -1,3 +1,37 @@
+## v0.37.129 — user words bounded before they become numbers
+
+- **The delete's and the revoke's slot are read on their word.**
+  `decodeCSpaceDeleteArgs` (and `decodeCSpaceDeleteArgsBy`) read the target slot
+  through `windowWordOf`, so a slot word of 2 ^ 63 no longer builds a heap number:
+  the revoke at such a slot read 1 cell (32 bytes) and now reads 0.
+  `decodeCSpaceDeleteArgs_roundtrip` takes the slot below `windowWordBound`.
+- **`windowWordBound` is 2 ^ 52.** A slot's derivation links sit at
+  `slotLinkWords * s + offset`, so a window word just below 2 ^ 62 still made a
+  number past the scalar range in the link arithmetic (27 cells on a delete).
+  At 2 ^ 52 every product stays a scalar.
+- **A removal past the slot array is the node itself.** `CNode.removeImpl` fell
+  back to the specification's `remove` for a slot past the array, which rebuilt
+  the CNode (one 56-byte cell per delete at an unaddressed slot). It now answers
+  the node, proved equal by `CNode.remove_of_not_lt`, with
+  `UniqueSlotMap.erase_of_get?_eq_none`, `RHTable.erase_of_get?_eq_none` and
+  `findLoop_eq_none_of_getLoop` beneath it.
+- **Runtime exports compare words.** `coreIdOfUInt64?` tests the core id with
+  `wordLtNat`; `perCoreStatsPlausible` and `perCoreStatsSelect` compare
+  `UInt64`s before any `toNat` (`perCoreStatsPlausible_eq_toNat` states the Nat
+  form); `retypedObjectIdExport` guards its core id by word and reads its offset
+  through `windowWordOf`. `idealIndexImpl`'s fast path is taken for a capacity
+  up to 2 ^ 63, proved in range.
+- **New heap scenarios** (`rust/sele4n-hal/src/smp_exercisers.rs`, required by
+  `scripts/qemu_exerciser_lib.sh`): `cspace-delete-empty-slot`,
+  `cspace-delete-wide-slot`, `cspace-revoke-wide-slot`, and a reply-receive
+  that takes a queued fault for each of the five fault kinds. Each reads 0 on
+  raspi5b and virt.
+- **Registered debt closed.** The row "the raw-slot and model-only decodes
+  still make a `Nat` of a full-width user word" (WS-SX SX1.3) had one open
+  family, Delete and Revoke's target slot; it is closed, so the row is deleted
+  (`docs/REGISTERED_DEBT.md`, `docs/CLAIM_EVIDENCE_INDEX.md`,
+  `docs/agent_guide/WORKSTREAM_CONTEXT.md`).
+
 ## v0.37.128 — seL4's bounded delete, part 3.7.2: compiled refusals answered without the specification fallback (WS-SX SX53.3)
 
 - **No compiled arm runs the specification dispatch.** A refused invocation

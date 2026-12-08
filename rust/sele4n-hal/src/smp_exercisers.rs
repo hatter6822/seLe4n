@@ -3791,8 +3791,11 @@ const fn window_full_scenario() -> [RoundTrip; RETYPE_FAN_OUT_LIMIT as usize + 1
 ///   addresses, `InvalidCapability 0` (WS-SX SX8.1).
 /// - A service registered under a wide interface id: `InvalidArgument 0`
 ///   (WS-SX SX8.1).
+/// - A CNode slot named by a wide word, deleted and revoked: a slot no CNode
+///   addresses, so the delete of its empty slot succeeds and the revoke is
+///   refused `InvalidCapability 0`, as for any empty slot.
 #[cfg(feature = "hw_target")]
-const WIDE_WORD_SCENARIO: [RoundTrip; 7] = [
+const WIDE_WORD_SCENARIO: [RoundTrip; 10] = [
     RoundTrip {
         returns: refused_with(
             RANGE_ERROR,
@@ -3855,6 +3858,30 @@ const WIDE_WORD_SCENARIO: [RoundTrip; 7] = [
             ENDPOINT_CAP,
             [WIDE_WORD, 1, 4, 4],
             ROOT_IPC_BUFFER,
+        )
+    },
+    // The delete's and the revoke's slot read on its word: a slot no CNode
+    // addresses, empty, so the delete has nothing to do and the revoke finds
+    // no capability.
+    invocation(
+        "cspace-delete-empty-slot",
+        CSPACE_DELETE,
+        CNODE_CAP,
+        [WINDOW_FIRST_SLOT, 0, 0, 0],
+    ),
+    invocation(
+        "cspace-delete-wide-slot",
+        CSPACE_DELETE,
+        CNODE_CAP,
+        [WIDE_WORD, 0, 0, 0],
+    ),
+    RoundTrip {
+        returns: refused_with(INVALID_CAPABILITY, 1, [Some(0), None, None, None]),
+        ..invocation(
+            "cspace-revoke-wide-slot",
+            CSPACE_REVOKE,
+            CNODE_CAP,
+            [WIDE_WORD, 0, 0, 0],
         )
     },
 ];
@@ -23116,6 +23143,34 @@ const FAULT_QUEUED_REPLIES: [&str; 5] = [
     "reply-queued-unknown-syscall",
     "reply-queued-user-exception",
 ];
+/// Each kind queued again for a reply-receive's receive leg to take: the trap,
+/// the partner's reply-receive (its reply object holds no caller, so its reply
+/// leg answers nobody and its receive leg takes the queued fault), and the
+/// reply that restarts the faulted thread.
+#[cfg(feature = "hw_target")]
+const FAULT_QUEUED_FOR_REPLY_RECV: [&str; 5] = [
+    "vm-fault-queued-for-reply-recv",
+    "vm-fault-instruction-queued-for-reply-recv",
+    "cap-fault-queued-for-reply-recv",
+    "unknown-syscall-queued-for-reply-recv",
+    "user-exception-queued-for-reply-recv",
+];
+#[cfg(feature = "hw_target")]
+const FAULT_QUEUED_REPLY_RECVS: [&str; 5] = [
+    "reply-recv-queued-fault",
+    "reply-recv-queued-instruction-fault",
+    "reply-recv-queued-cap-fault",
+    "reply-recv-queued-unknown-syscall",
+    "reply-recv-queued-user-exception",
+];
+#[cfg(feature = "hw_target")]
+const FAULT_QUEUED_REPLY_RECV_REPLIES: [&str; 5] = [
+    "reply-after-reply-recv-queued-fault",
+    "reply-after-reply-recv-queued-instruction-fault",
+    "reply-after-reply-recv-queued-cap-fault",
+    "reply-after-reply-recv-queued-unknown-syscall",
+    "reply-after-reply-recv-queued-user-exception",
+];
 /// The `x1` each queued kind reaches the receiver with: the kind's
 /// `seL4_Fault_tag` as the label (VM 6, capability 1, unknown syscall 2, user
 /// exception 3) and the four words of the frame as the length.
@@ -25157,6 +25212,41 @@ fn fault_entries() -> Option<bool> {
             if !unmeasured(&PARTNER_SETUP[0], "the partner was not resumed")
                 || heap_allocations_trap(&fault_trip(kind, FAULT_QUEUED[kind]), which) != Some(true)
                 || heap_allocations_round_trip(&receive, which) != Some(true)
+                || heap_allocations_round_trip(&reply, which) != Some(true)
+                || !suspend_partner()
+            {
+                return Some(false);
+            }
+        }
+    }
+    // Each kind queued the same way and taken by the partner's reply-receive:
+    // its reply object holds no caller, so the reply leg answers nobody and
+    // the receive leg takes the queued fault (seL4's `handleReplyRecv`, whose
+    // `receiveIPC` meets the blocked sender); the reply then restarts the
+    // root task.
+    for kind in 0..FAULT_KINDS.len() {
+        let reply_recv = RoundTrip {
+            name: FAULT_QUEUED_REPLY_RECVS[kind],
+            syscall: REPLY_RECV,
+            returns: Some((FAULT_QUEUED_INFO[kind], [None; 4])),
+            ..receive_fault
+        };
+        let reply = partner_step(
+            FAULT_QUEUED_REPLY_RECV_REPLIES[kind],
+            REPLY,
+            REPLY_CAP,
+            0,
+            [0, 0],
+            false,
+        );
+        for first in [true, false] {
+            let which = if first { " (first call)" } else { "" };
+            if !unmeasured(&PARTNER_SETUP[0], "the partner was not resumed")
+                || heap_allocations_trap(
+                    &fault_trip(kind, FAULT_QUEUED_FOR_REPLY_RECV[kind]),
+                    which,
+                ) != Some(true)
+                || heap_allocations_round_trip(&reply_recv, which) != Some(true)
                 || heap_allocations_round_trip(&reply, which) != Some(true)
                 || !suspend_partner()
             {
