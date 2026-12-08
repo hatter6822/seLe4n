@@ -118,14 +118,14 @@ def entries (env : Environment) : Array Name := Id.run do
 
 open SeLe4n.Kernel SeLe4n.Model in
 /-- Reaches the specification dispatch through `witnessHelper`. -/
-def witnessHelper (ctx : LabelingContext) (sid : SyscallId) (capAddr : SeLe4n.CPtr) (xc : Nat)
+noncomputable def witnessHelper (ctx : LabelingContext) (sid : SyscallId) (capAddr : SeLe4n.CPtr) (xc : Nat)
     (layout : SyscallRegisterLayout) (regs : RegisterFile) (tid : SeLe4n.ThreadId)
     (core : Concurrency.CoreId) (cap : Capability) (st : SystemState) :
     Except KernelError (Unit × SystemState) :=
   dispatchInvocationBy ctx sid capAddr xc layout regs tid core cap st
 
 open SeLe4n.Kernel SeLe4n.Model in
-def witnessReaches (ctx : LabelingContext) (sid : SyscallId) (capAddr : SeLe4n.CPtr) (xc : Nat)
+noncomputable def witnessReaches (ctx : LabelingContext) (sid : SyscallId) (capAddr : SeLe4n.CPtr) (xc : Nat)
     (layout : SyscallRegisterLayout) (regs : RegisterFile) (tid : SeLe4n.ThreadId)
     (core : Concurrency.CoreId) (cap : Capability) (st : SystemState) : Bool :=
   match witnessHelper ctx sid capAddr xc layout regs tid core cap st with

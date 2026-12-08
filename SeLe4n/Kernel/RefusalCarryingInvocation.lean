@@ -148,8 +148,11 @@ theorem resolveSetSpaceK_eq {α : Type} (st : SystemState) (tid : SeLe4n.ThreadI
 from the register file `regs` through `layout` and its operand address given
 (`dispatchWithCapChecked_eq_invocationBy`).  Each decode reads the file at its
 own call (`msgRegOfFile`), so no reader closure is built.
-Any other syscall is `.illegalState`; the entry routes none here. -/
-def dispatchInvocationBy (ctx : LabelingContext) (sid : SyscallId) (capAddr : SeLe4n.CPtr)
+Any other syscall is `.illegalState`; the entry routes none here.  A
+specification only: the compiled arm is `dispatchInvocationByR`, and the
+dispatcher is noncomputable, so the compiler refuses any compiled code that
+names it. -/
+noncomputable def dispatchInvocationBy (ctx : LabelingContext) (sid : SyscallId) (capAddr : SeLe4n.CPtr)
     (xc : Nat) (layout : SyscallRegisterLayout) (regs : RegisterFile)
     (tid : SeLe4n.ThreadId) (executingCore : Concurrency.CoreId)
     (cap : Capability) (st : SystemState) : Except KernelError (Unit × SystemState) :=
