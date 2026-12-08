@@ -82,10 +82,8 @@
   lent cannot make them grow. The specification is unchanged:
   `pageRoundTargetOver_eq`, `shootdownPostedOpsTaking_eq` and the stash
   equalities join the compiled paths to it. The four-page delete is back in
-  the heap gate, with the three-copy revoke and a delete with eighteen pages
-  beneath one table (`eighteen-pages-table-delete-1`), which posts eighteen
-  rounds in one entry, collapsing each target's queue on the seventeenth.
-  Each reads 0 on its first run and its second. The posting stays inside the entry's C
+  the heap gate, with the three-copy revoke. Each reads 0 on its first run
+  and its second. The posting stays inside the entry's C
   budget: its tests (`postedOpsPoolable`, `asidOpsPostable`) and its record
   write (`withOpsPoolsAfter`) are out of line, and the posting itself is
   inlined so the pair it returns is never built. The record write borrows

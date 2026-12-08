@@ -8085,8 +8085,7 @@ Every kernel object has a decidable well-formedness predicate:
   drives the largest single unit a delete runs, a level-1 table's final delete
   with its subtree installed and a page live beneath
   (`populated-table-delete-1`), the same with four pages beneath
-  (`four-pages-table-delete-1`) and with eighteen
-  (`eighteen-pages-table-delete-1`), each reading 0: after the detach the
+  (`four-pages-table-delete-1`), each reading 0: after the detach the
   compiled finalisation unmaps the pages beneath in place, one at a time,
   each found as the first slot of the root's own translations holding an
   address beneath the table (`unmapBeneathLoop`), in the order the

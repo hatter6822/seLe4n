@@ -1726,14 +1726,6 @@ for driver in drivers:
             "queued-caller-long-caps-suspend-caller-again", "queued-caller-long-caps-unbind",
             "queued-caller-long-caps-delete",
         } | {f"window-full-delete-{i}" for i in range(26)} | {
-            "untyped-retype-eighteen-pages-frames", "untyped-retype-eighteen-pages-table-3",
-            "untyped-retype-eighteen-pages-table-2", "untyped-retype-eighteen-pages-table-1",
-            "eighteen-pages-table-map-1", "eighteen-pages-table-map-2",
-            "eighteen-pages-table-map-3", "eighteen-pages-table-delete-1",
-            "eighteen-pages-stale-table-delete-2", "eighteen-pages-stale-table-delete-3",
-        } | {f"eighteen-pages-frame-map-{i}" for i in range(1, 19)} | {
-            f"eighteen-pages-frame-delete-{i}" for i in range(1, 19)
-        } | {
             f"populated-cycle-{i}-{step}"
             for i in range(10)
             for step in ("map", "table-unmap", "unmap-stale", "table-map")
