@@ -2520,11 +2520,23 @@ theorem opsCellOver_eq (spare : List TlbInvalidation) (op : TlbInvalidation) :
     cases tl <;> rfl
   · rw [invalidationOver_eq]
 
+/-- Does no descriptor of `ds` carry the operand `x`?  A first-order loop, so
+the test builds no closure. -/
+def opAbsentIn (x : TlbInvalidation) : List TlbShootdownDescriptor → Bool
+  | [] => true
+  | e :: es => !(e.op == x) && opAbsentIn x es
+
+theorem opAbsentIn_eq (x : TlbInvalidation) :
+    ∀ ds : List TlbShootdownDescriptor, opAbsentIn x ds = !(ds.any (fun e => e.op == x))
+  | [] => rfl
+  | e :: es => by
+    simp only [opAbsentIn, List.any_cons, opAbsentIn_eq x es, Bool.not_or]
+
 /-- Does every descriptor of `ds` belong to the window `(lo, hi]`, with no two
 carrying the same operand?  A first-order loop, so testing builds nothing. -/
 def windowOpsDistinct (lo hi : Nat) : List TlbShootdownDescriptor → Bool
   | [] => true
-  | d :: ds => inRoundWindow lo hi d.generation && !(ds.any (fun e => e.op == d.op)) &&
+  | d :: ds => inRoundWindow lo hi d.generation && opAbsentIn d.op ds &&
       windowOpsDistinct lo hi ds
 
 theorem windowOpsDistinct_spec (lo hi : Nat) :
@@ -2532,8 +2544,8 @@ theorem windowOpsDistinct_spec (lo hi : Nat) :
       ds.filter (fun d => inRoundWindow lo hi d.generation) = ds ∧ (ds.map (·.op)).Nodup
   | [], _ => ⟨rfl, List.nodup_nil⟩
   | d :: ds, h => by
-    simp only [windowOpsDistinct, Bool.and_eq_true, Bool.not_eq_true', List.any_eq_false,
-      beq_iff_eq] at h
+    simp only [windowOpsDistinct, opAbsentIn_eq, Bool.and_eq_true, Bool.not_eq_true',
+      List.any_eq_false, beq_iff_eq] at h
     obtain ⟨⟨hw, hn⟩, hr⟩ := h
     obtain ⟨hf, hd⟩ := windowOpsDistinct_spec lo hi ds hr
     refine ⟨by rw [List.filter_cons_of_pos (p := fun e : TlbShootdownDescriptor =>
@@ -2674,11 +2686,16 @@ theorem opsOverFrom_eq (q : List TlbShootdownDescriptor) :
       unfold opsOverFrom
       rw [invalidationOver_eq, opAt_eq q i hi, opsOverFrom_eq q n (i + 1) os (by omega)]
 
+/-- Is every descriptor of `ds` a page round's?  A first-order loop. -/
+def allPageOps : List TlbShootdownDescriptor → Bool
+  | [] => true
+  | e :: es => isPageOp e.op && allPageOps es
+
 /-- Is `q` the shape the operand pools post: a page operand or the full
 invalidate first, and page operands after it?  A page round's queue, and a
 queue a page round collapsed (`enqueueShootdownOrCoalesce`), both are. -/
 def postedOpsShape : List TlbShootdownDescriptor → Bool
-  | d :: ds => (isPageOp d.op || isFullOp d.op) && ds.all (fun e => isPageOp e.op)
+  | d :: ds => (isPageOp d.op || isFullOp d.op) && allPageOps ds
   | [] => false
 
 /-- The list `l` past its first cell, read without taking it. -/
