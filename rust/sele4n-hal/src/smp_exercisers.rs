@@ -3859,6 +3859,172 @@ const WIDE_WORD_SCENARIO: [RoundTrip; 7] = [
     },
 ];
 
+/// The pages the many-pages scenario maps beneath one leaf table: two past
+/// a target queue's capacity (`maxPendingPerCore`, 16), so one table's delete
+/// posts a page round per page, the seventeenth collapsing each target's queue
+/// to the full invalidate and the eighteenth queued after it.
+#[cfg(feature = "hw_target")]
+const EIGHTEEN_PAGES: usize = 18;
+
+/// The names of the many-pages scenario's maps, one per frame.
+#[cfg(feature = "hw_target")]
+const EIGHTEEN_PAGES_MAP_NAMES: [&str; EIGHTEEN_PAGES] = [
+    "eighteen-pages-frame-map-1",
+    "eighteen-pages-frame-map-2",
+    "eighteen-pages-frame-map-3",
+    "eighteen-pages-frame-map-4",
+    "eighteen-pages-frame-map-5",
+    "eighteen-pages-frame-map-6",
+    "eighteen-pages-frame-map-7",
+    "eighteen-pages-frame-map-8",
+    "eighteen-pages-frame-map-9",
+    "eighteen-pages-frame-map-10",
+    "eighteen-pages-frame-map-11",
+    "eighteen-pages-frame-map-12",
+    "eighteen-pages-frame-map-13",
+    "eighteen-pages-frame-map-14",
+    "eighteen-pages-frame-map-15",
+    "eighteen-pages-frame-map-16",
+    "eighteen-pages-frame-map-17",
+    "eighteen-pages-frame-map-18",
+];
+
+/// The names of the many-pages scenario's frame deletes, the last-carved
+/// frame first.
+#[cfg(feature = "hw_target")]
+const EIGHTEEN_PAGES_DELETE_NAMES: [&str; EIGHTEEN_PAGES] = [
+    "eighteen-pages-frame-delete-1",
+    "eighteen-pages-frame-delete-2",
+    "eighteen-pages-frame-delete-3",
+    "eighteen-pages-frame-delete-4",
+    "eighteen-pages-frame-delete-5",
+    "eighteen-pages-frame-delete-6",
+    "eighteen-pages-frame-delete-7",
+    "eighteen-pages-frame-delete-8",
+    "eighteen-pages-frame-delete-9",
+    "eighteen-pages-frame-delete-10",
+    "eighteen-pages-frame-delete-11",
+    "eighteen-pages-frame-delete-12",
+    "eighteen-pages-frame-delete-13",
+    "eighteen-pages-frame-delete-14",
+    "eighteen-pages-frame-delete-15",
+    "eighteen-pages-frame-delete-16",
+    "eighteen-pages-frame-delete-17",
+    "eighteen-pages-frame-delete-18",
+];
+
+/// The many-pages scenario's length: the frames' window carve, three table
+/// carves, three table maps, a map per frame, the three tables' deletes and a
+/// delete per frame.
+#[cfg(feature = "hw_target")]
+const EIGHTEEN_PAGES_STEPS: usize = 1 + 3 + 3 + EIGHTEEN_PAGES + 3 + EIGHTEEN_PAGES;
+
+/// **A table delete posting more page rounds than a queue holds**: eighteen
+/// frames carved in one retype window into root slots 37 on, the three tables
+/// of the walk carved and installed, each frame mapped at consecutive pages
+/// beneath one leaf table, and the first table deleted, which unmaps every
+/// page beneath it in one entry: eighteen page rounds, the seventeenth
+/// collapsing each target's queue to one full invalidate and the eighteenth
+/// queued after it.  Every round's descriptor and operand cells are the
+/// provisioned pools', and the catch-up returns each cell to its own pool and
+/// no more, so the entry reads 0 on its first run and its second.  The stale
+/// tables and the frames are then deleted, last carved first, leaving the
+/// untyped childless for the next run's carve to reset.
+#[cfg(feature = "hw_target")]
+static EIGHTEEN_PAGES_SCENARIO: [RoundTrip; EIGHTEEN_PAGES_STEPS] = eighteen_pages_scenario();
+
+/// Builds [`EIGHTEEN_PAGES_SCENARIO`].
+#[cfg(feature = "hw_target")]
+const fn eighteen_pages_scenario() -> [RoundTrip; EIGHTEEN_PAGES_STEPS] {
+    let mut steps = [const {
+        retype_window(
+            "untyped-retype-eighteen-pages-frames",
+            UNTYPED_CAP,
+            [FRAME_TYPE, CNODE_CAP, WINDOW_FIRST_SLOT],
+            EIGHTEEN_PAGES as u64,
+            ROOT_IPC_BUFFER,
+        )
+    }; EIGHTEEN_PAGES_STEPS];
+    steps[1] = retype(
+        "untyped-retype-eighteen-pages-table-3",
+        UNTYPED_CAP,
+        [PAGE_TABLE_TYPE, CNODE_CAP, PAGE_TABLE_SLOTS[2]],
+        ROOT_IPC_BUFFER,
+    );
+    steps[2] = retype(
+        "untyped-retype-eighteen-pages-table-2",
+        UNTYPED_CAP,
+        [PAGE_TABLE_TYPE, CNODE_CAP, PAGE_TABLE_SLOTS[1]],
+        ROOT_IPC_BUFFER,
+    );
+    steps[3] = retype(
+        "untyped-retype-eighteen-pages-table-1",
+        UNTYPED_CAP,
+        [PAGE_TABLE_TYPE, CNODE_CAP, PAGE_TABLE_SLOTS[0]],
+        ROOT_IPC_BUFFER,
+    );
+    steps[4] = page_table_map(
+        "eighteen-pages-table-map-1",
+        PAGE_TABLE_CAPS[0],
+        VSPACE_CAP,
+        ROOT_IPC_BUFFER,
+    );
+    steps[5] = page_table_map(
+        "eighteen-pages-table-map-2",
+        PAGE_TABLE_CAPS[1],
+        VSPACE_CAP,
+        ROOT_IPC_BUFFER,
+    );
+    steps[6] = page_table_map(
+        "eighteen-pages-table-map-3",
+        PAGE_TABLE_CAPS[2],
+        VSPACE_CAP,
+        ROOT_IPC_BUFFER,
+    );
+    let mut i = 0;
+    while i < EIGHTEEN_PAGES {
+        steps[7 + i] = page_map(
+            EIGHTEEN_PAGES_MAP_NAMES[i],
+            cap_address(WINDOW_FIRST_SLOT + i as u64),
+            VSPACE_CAP,
+            FRAME_VADDR + (i as u64) * 0x1000,
+            FRAME_PERMS,
+            ROOT_IPC_BUFFER,
+        );
+        i += 1;
+    }
+    let at = 7 + EIGHTEEN_PAGES;
+    steps[at] = invocation(
+        "eighteen-pages-table-delete-1",
+        CSPACE_DELETE,
+        CNODE_CAP,
+        [PAGE_TABLE_SLOTS[0], 0, 0, 0],
+    );
+    steps[at + 1] = invocation(
+        "eighteen-pages-stale-table-delete-2",
+        CSPACE_DELETE,
+        CNODE_CAP,
+        [PAGE_TABLE_SLOTS[1], 0, 0, 0],
+    );
+    steps[at + 2] = invocation(
+        "eighteen-pages-stale-table-delete-3",
+        CSPACE_DELETE,
+        CNODE_CAP,
+        [PAGE_TABLE_SLOTS[2], 0, 0, 0],
+    );
+    let mut j = 0;
+    while j < EIGHTEEN_PAGES {
+        steps[at + 3 + j] = invocation(
+            EIGHTEEN_PAGES_DELETE_NAMES[j],
+            CSPACE_DELETE,
+            CNODE_CAP,
+            [WINDOW_FIRST_SLOT + (EIGHTEEN_PAGES - 1 - j) as u64, 0, 0, 0],
+        );
+        j += 1;
+    }
+    steps
+}
+
 /// The capability invocations outside IPC (WS-ZA ZA5.1), each sequence issued
 /// by the root task with the partner suspended, and each leaving the state it
 /// found, so its second run is its steady state:
@@ -3898,9 +4064,11 @@ const WIDE_WORD_SCENARIO: [RoundTrip; 7] = [
 ///   ([`WINDOW_FULL_SCENARIO`]), each group leaving the untyped childless,
 ///   so the next carve resets it;
 /// - argument words at or above `2 ^ 63`, each refused as seL4 refuses it
-///   ([`WIDE_WORD_SCENARIO`]).
+///   ([`WIDE_WORD_SCENARIO`]);
+/// - a table delete that posts more page rounds than a target queue holds
+///   ([`EIGHTEEN_PAGES_SCENARIO`]).
 #[cfg(feature = "hw_target")]
-const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
+const INVOCATION_SCENARIOS: [&[RoundTrip]; 13] = [
     &[
         root_copy("cspace-copy", NOTIFICATION_SLOT, COPY_SLOT, ROOT_IPC_BUFFER),
         root_move("cspace-move", COPY_SLOT, MOVE_SLOT, ROOT_IPC_BUFFER),
@@ -17850,6 +18018,7 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
     &WINDOW_THREE_SCENARIO,
     &WINDOW_FULL_SCENARIO,
     &WIDE_WORD_SCENARIO,
+    &EIGHTEEN_PAGES_SCENARIO,
 ];
 
 /// **WS-UC UC4: a carve owns its cells, and the retire returns them.**  A
@@ -18878,7 +19047,7 @@ static LIFECYCLE_SCENARIO: [RoundTrip; 127] = [
         "four-pages-frame-map-2",
         cap_address(FOUR_PAGE_SLOTS[1]),
         VSPACE_CAP,
-        FRAME_VADDR + 1 * 0x1000,
+        FRAME_VADDR + 0x1000,
         FRAME_PERMS,
         ROOT_IPC_BUFFER,
     ),

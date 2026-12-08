@@ -1421,113 +1421,216 @@ its head; out of line, so the queue is built before the round opens. -/
   | d :: _ => postShootdownRoundWithQueue sd initiator targets d one
   | [] => beginShootdownRoundFor sd initiator targets
 
-/-- A full queue's collapse written over the round's cell: the cell's
-descriptor becomes the one full invalidate, attributed to the round, in the
-cell's own memory.  Equal to that queue (`fullInvalidateCellOver_eq`). -/
-@[noinline] def fullInvalidateCellOver (cell : List TlbShootdownDescriptor)
-    (initiator : CoreId) (gen : Nat) : List TlbShootdownDescriptor :=
+/-- Is `op` a page invalidation (`.vae1`)?  A page round's descriptor and
+operand cells belong to the page pools. -/
+def isPageOp : TlbInvalidation → Bool
+  | .vae1 _ _ => true
+  | _ => false
+
+/-- Is `op` the full invalidate (`.vmalle1`)?  A collapse's descriptor and
+operand cells belong to the collapse pools. -/
+def isFullOp : TlbInvalidation → Bool
+  | .vmalle1 => true
+  | _ => false
+
+theorem eq_vmalle1_of_isFullOp {op : TlbInvalidation} (h : isFullOp op = true) :
+    op = .vmalle1 := by
+  cases op <;> simp_all [isFullOp]
+
+/-- `cell`'s head pushed onto `pool` in the cell's own memory while the pool
+holds fewer than `cap` cells; at `cap` the cell is dropped, so a pool never
+holds more cells than boot provisioned it with (`pushCellCapped_length_le`).
+Out of line, so the cell it reuses is `cell`'s. -/
+@[noinline] def pushCellCapped {α : Type} (cap : Nat) (cell pool : List α) : List α :=
   match cell with
-  | d0 :: tl =>
-    { d0 with op := .vmalle1, initiator := initiator, generation := gen } ::
-      (match tl with | [] => tl | _ :: _ => [])
-  | [] => [{ op := .vmalle1, initiator := initiator, generation := gen }]
+  | x :: _ => if pool.length < cap then x :: pool else pool
+  | [] => pool
 
-theorem fullInvalidateCellOver_eq (cell : List TlbShootdownDescriptor)
-    (initiator : CoreId) (gen : Nat) :
-    fullInvalidateCellOver cell initiator gen =
-      [{ op := .vmalle1, initiator := initiator, generation := gen }] := by
-  unfold fullInvalidateCellOver
+/-- **A pool never grows past its capacity**: a push onto a pool within its
+capacity leaves it within its capacity, whatever cell is pushed. -/
+theorem pushCellCapped_length_le {α : Type} (cap : Nat) (cell pool : List α)
+    (h : pool.length ≤ cap) : (pushCellCapped cap cell pool).length ≤ cap := by
+  unfold pushCellCapped
   split
-  · rename_i tl
-    cases tl <;> rfl
-  · rfl
+  · split
+    · rename_i hlt
+      simp only [List.length_cons]
+      omega
+    · exact h
+  · exact h
 
-/-- One target's share of a page round, given the round's cell `cell` for core
-`c` and the descriptor pool left after it: below capacity the cell goes after
-the queue's last cell (`appendOnCoreOver`); a full queue collapses to the cell
-written as one full invalidate (`fullInvalidateCellOver`), and its own cells
-join the pool, so no cell is lost. -/
-@[inline] def enqueuePageCellOver (st : SystemState) (c initiator : CoreId) (gen : Nat)
-    (cell pool : List TlbShootdownDescriptor) : SystemState :=
-  if (st.tlbShootdown.pendingOnCore c).length < maxPendingPerCore then
-    { st with
-        tlbShootdown := appendOnCoreOver st.tlbShootdown c cell
-        shootdownDescriptorSpare := Squash.mk pool }
-  else
-    let q := st.tlbShootdown.pendingOnCore c
-    { st with
-        tlbShootdown := st.tlbShootdown.setPendingOnCore c (fullInvalidateCellOver cell initiator gen)
-        shootdownDescriptorSpare := Squash.mk (appendCellsOver q pool) }
+/-- A value lifted off a `Squash` that every element maps to `b` is `b`. -/
+theorem squash_lift_eq_of_forall {α β : Sort _} {f : α → β}
+    {h : ∀ x y, True → f x = f y} {b : β} (sp : Squash α) (hf : ∀ a, f a = b) :
+    Quot.lift f h sp = b := by
+  induction sp using Squash.ind with
+  | h a => exact hf a
 
-theorem enqueuePageCellOver_eq (st : SystemState) (c initiator : CoreId) (gen : Nat)
-    (a : UInt16) (v : UInt64) (pool : List TlbShootdownDescriptor) :
-    enqueuePageCellOver st c initiator gen
-        [{ op := .vae1 a v, initiator := initiator, generation := gen }] pool =
-      { st with tlbShootdown := (enqueueShootdownOrCoalesce st.tlbShootdown c
-          { op := .vae1 a v, initiator := initiator, generation := gen }) } := by
-  unfold enqueuePageCellOver
-  rw [enqueueShootdownOrCoalesce_eq_direct]
-  unfold enqueueShootdownOrCoalesceDirect
-  split
-  · rw [appendOnCoreOver_eq]
-    cases st
-    simp only [SystemState.mk.injEq, and_true, true_and]
-    exact Subsingleton.elim _ _
-  · dsimp only
-    rw [fullInvalidateCellOver_eq]
-    cases st
-    simp only [SystemState.mk.injEq, and_true, true_and]
-    exact Subsingleton.elim _ _
+/-- Each cell of `xs` returned to the pool its operand belongs to, in the cell's
+own memory (`pushCellCapped`): a page operand's to the descriptor pool, the full
+invalidate's to the collapse descriptors; any other cell is dropped.  Neither
+pool is pushed past the capacity boot provisions it with (every other core's
+queue full, `numCores * maxPendingPerCore`, for the descriptor pool; one per
+core, `numCores`, for the collapse descriptors), so a cell the pools never lent (one a round
+built when its pool was empty) cannot make them grow.  The state itself
+(`routeCells_eq`). -/
+def routeCells (st : SystemState) : List TlbShootdownDescriptor → SystemState
+  | [] => st
+  | xs@(x :: rest) =>
+    if isPageOp x.op then
+      let sp := st.shootdownDescriptorSpare
+      let st0 := { st with shootdownDescriptorSpare := Squash.mk [] }
+      routeCells
+        (Quot.lift (fun pool => { st0 with shootdownDescriptorSpare :=
+            (Squash.mk (pushCellCapped (numCores * maxPendingPerCore) xs pool)) })
+          (fun _ _ _ => by dsimp only; rw [SystemState.with_shootdownDescriptorSpare,
+            SystemState.with_shootdownDescriptorSpare]) sp) rest
+    else if isFullOp x.op then
+      let sp := st.shootdownCollapseSpare
+      let st0 := { st with shootdownCollapseSpare := Squash.mk [] }
+      routeCells
+        (Quot.lift (fun pool => { st0 with shootdownCollapseSpare :=
+            (Squash.mk (pushCellCapped numCores xs pool)) })
+          (fun _ _ _ => by dsimp only; rw [SystemState.with_shootdownCollapseSpare,
+            SystemState.with_shootdownCollapseSpare]) sp) rest
+    else routeCells st rest
 
-/-- One target's share of a page round over the descriptor pool `pool`: its
-first cell is taken off it and the round's descriptor written over it
-(`pageDescriptorOver`), cell and descriptor reused; an empty pool builds them.
-Equal to the coalescing enqueue (`pageRoundTargetWith_eq`). -/
-def pageRoundTargetWith (a : UInt16) (v : UInt64) (initiator : CoreId) (gen : Nat)
+theorem routeCells_eq : ∀ (st : SystemState) (xs : List TlbShootdownDescriptor),
+    routeCells st xs = st
+  | _, [] => rfl
+  | st, x :: rest => by
+    unfold routeCells
+    split
+    · rw [routeCells_eq]
+      exact squash_lift_eq_of_forall _ (fun _ => by
+        rw [SystemState.with_shootdownDescriptorSpare, SystemState.with_shootdownDescriptorSpare])
+    · split
+      · rw [routeCells_eq]
+        exact squash_lift_eq_of_forall _ (fun _ => by
+          rw [SystemState.with_shootdownCollapseSpare, SystemState.with_shootdownCollapseSpare])
+      · exact routeCells_eq st rest
+
+/-- The collapse's descriptor written over a collapse descriptor `d0`: its
+initiator read back through `d0`, so the compiler writes into `d0`'s cell; its
+operand the full invalidate `d0` already holds.  Equal to the collapse's
+descriptor (`collapseDescriptorOver_eq`). -/
+@[noinline] def collapseDescriptorOver (d0 : TlbShootdownDescriptor) (initiator : CoreId)
+    (gen : Nat) : TlbShootdownDescriptor :=
+  { op := .vmalle1,
+    initiator := if d0.initiator = initiator then d0.initiator else initiator,
+    generation := gen }
+
+theorem collapseDescriptorOver_eq (d0 : TlbShootdownDescriptor) (initiator : CoreId)
+    (gen : Nat) :
+    collapseDescriptorOver d0 initiator gen =
+      { op := .vmalle1, initiator := initiator, generation := gen } := by
+  unfold collapseDescriptorOver
+  split <;> simp_all
+
+/-- Below capacity, core `c`'s share of a page round over the descriptor pool
+`pool`: its first cell taken off it, the round's descriptor written over it
+(`pageDescriptorOver`) and put after the queue's last cell in place
+(`appendOnCoreOver`); an empty pool builds the cell. -/
+def pageCellOnto (a : UInt16) (v : UInt64) (initiator : CoreId) (gen : Nat)
     (st : SystemState) (c : CoreId) : List TlbShootdownDescriptor → SystemState
   | d0 :: tl =>
-    enqueuePageCellOver st c initiator gen (pageDescriptorOver d0 a v initiator gen :: []) tl
+    { st with
+        tlbShootdown := (appendOnCoreOver st.tlbShootdown c
+          (pageDescriptorOver d0 a v initiator gen :: []))
+        shootdownDescriptorSpare := Squash.mk tl }
   | [] =>
-    enqueuePageCellOver st c initiator gen
-      [{ op := .vae1 a v, initiator := initiator, generation := gen }] []
+    { st with
+        tlbShootdown := (appendOnCoreOver st.tlbShootdown c
+          [{ op := .vae1 a v, initiator := initiator, generation := gen }])
+        shootdownDescriptorSpare := Squash.mk [] }
 
-theorem pageRoundTargetWith_eq (a : UInt16) (v : UInt64) (initiator : CoreId) (gen : Nat)
+theorem pageCellOnto_eq (a : UInt16) (v : UInt64) (initiator : CoreId) (gen : Nat)
     (st : SystemState) (c : CoreId) (pool : List TlbShootdownDescriptor) :
-    pageRoundTargetWith a v initiator gen st c pool =
-      { st with tlbShootdown := (enqueueShootdownOrCoalesce st.tlbShootdown c
-          { op := .vae1 a v, initiator := initiator, generation := gen }) } := by
+    pageCellOnto a v initiator gen st c pool =
+      { st with tlbShootdown := (st.tlbShootdown.setPendingOnCore c
+          (st.tlbShootdown.pendingOnCore c ++
+            [{ op := .vae1 a v, initiator := initiator, generation := gen }])) } := by
   cases pool with
-  | nil => exact enqueuePageCellOver_eq st c initiator gen a v []
+  | nil =>
+    simp only [pageCellOnto, appendOnCoreOver_eq]
+    cases st; simp only [SystemState.mk.injEq, and_true, true_and]; exact Subsingleton.elim _ _
   | cons d0 tl =>
-    simp only [pageRoundTargetWith, pageDescriptorOver_eq]
-    exact enqueuePageCellOver_eq st c initiator gen a v tl
+    simp only [pageCellOnto, appendOnCoreOver_eq, pageDescriptorOver_eq]
+    cases st; simp only [SystemState.mk.injEq, and_true, true_and]; exact Subsingleton.elim _ _
 
-/-- One target's share of a page round, as it runs: the descriptor pool is
-taken out of its field (`shootdownDescriptorSpare`), so nothing else holds it,
-and the round's cell for core `c` is written over its first cell
-(`pageRoundTargetWith`).  Equal to the coalescing enqueue
+/-- At capacity, core `c`'s collapse over the collapse descriptors `pool`: its
+first cell taken off it, the round's initiator and generation written into it
+(`collapseDescriptorOver`), and the queue made that one cell; an empty pool
+builds it. -/
+def collapseCellOnto (initiator : CoreId) (gen : Nat) (st : SystemState) (c : CoreId) :
+    List TlbShootdownDescriptor → SystemState
+  | d0 :: tl =>
+    { st with
+        tlbShootdown := (st.tlbShootdown.setPendingOnCore c
+          (collapseDescriptorOver d0 initiator gen :: []))
+        shootdownCollapseSpare := Squash.mk tl }
+  | [] =>
+    { st with
+        tlbShootdown := (st.tlbShootdown.setPendingOnCore c
+          [{ op := .vmalle1, initiator := initiator, generation := gen }])
+        shootdownCollapseSpare := Squash.mk [] }
+
+theorem collapseCellOnto_eq (initiator : CoreId) (gen : Nat) (st : SystemState) (c : CoreId)
+    (pool : List TlbShootdownDescriptor) :
+    collapseCellOnto initiator gen st c pool =
+      { st with tlbShootdown := (st.tlbShootdown.setPendingOnCore c
+          [{ op := .vmalle1, initiator := initiator, generation := gen }]) } := by
+  cases pool with
+  | nil =>
+    simp only [collapseCellOnto]
+    cases st; simp only [SystemState.mk.injEq, and_true, true_and]; exact Subsingleton.elim _ _
+  | cons d0 tl =>
+    simp only [collapseCellOnto, collapseDescriptorOver_eq]
+    cases st; simp only [SystemState.mk.injEq, and_true, true_and]; exact Subsingleton.elim _ _
+
+/-- One target's share of a page round, as it runs.  Below capacity the
+descriptor pool is taken out of its field, so nothing else holds it, and the
+round's cell for core `c` is written over its first cell (`pageCellOnto`).  At
+capacity the queue's own cells go back to their pools (`routeCells`) and the
+queue becomes one collapse descriptor written in place (`collapseCellOnto`), so
+the collapse builds nothing either.  Equal to the coalescing enqueue
 (`pageRoundTargetOver_eq`). -/
 def pageRoundTargetOver (a : UInt16) (v : UInt64) (initiator : CoreId) (gen : Nat)
     (st : SystemState) (c : CoreId) : SystemState :=
-  let sp := st.shootdownDescriptorSpare
-  let st0 := { st with shootdownDescriptorSpare := Squash.mk [] }
-  Quot.lift (fun pool => pageRoundTargetWith a v initiator gen st0 c pool)
-    (fun x y _ => by
-      dsimp only
-      rw [pageRoundTargetWith_eq, pageRoundTargetWith_eq]) sp
+  if (st.tlbShootdown.pendingOnCore c).length < maxPendingPerCore then
+    let sp := st.shootdownDescriptorSpare
+    let st0 := { st with shootdownDescriptorSpare := Squash.mk [] }
+    Quot.lift (fun pool => pageCellOnto a v initiator gen st0 c pool)
+      (fun x y _ => by dsimp only; rw [pageCellOnto_eq, pageCellOnto_eq]) sp
+  else
+    let q := st.tlbShootdown.pendingOnCore c
+    let st1 := routeCells { st with tlbShootdown := st.tlbShootdown.setPendingOnCore c [] } q
+    let sp := st1.shootdownCollapseSpare
+    let st2 := { st1 with shootdownCollapseSpare := Squash.mk [] }
+    Quot.lift (fun pool => collapseCellOnto initiator gen st2 c pool)
+      (fun x y _ => by dsimp only; rw [collapseCellOnto_eq, collapseCellOnto_eq]) sp
 
 theorem pageRoundTargetOver_eq (a : UInt16) (v : UInt64) (initiator : CoreId) (gen : Nat)
     (st : SystemState) (c : CoreId) :
     pageRoundTargetOver a v initiator gen st c =
       { st with tlbShootdown := (enqueueShootdownOrCoalesce st.tlbShootdown c
           { op := .vae1 a v, initiator := initiator, generation := gen }) } := by
-  unfold pageRoundTargetOver
-  induction st.shootdownDescriptorSpare using Squash.ind with
-  | h l =>
-    show pageRoundTargetWith a v initiator gen _ c l = _
-    rw [pageRoundTargetWith_eq]
+  rw [enqueueShootdownOrCoalesce_eq_direct]
+  unfold pageRoundTargetOver enqueueShootdownOrCoalesceDirect
+  split
+  · induction st.shootdownDescriptorSpare using Squash.ind with
+    | h l =>
+      show pageCellOnto a v initiator gen _ c l = _
+      rw [pageCellOnto_eq]
+      cases st
+      simp only [SystemState.mk.injEq, and_true, true_and]
+      exact Subsingleton.elim _ _
+  · dsimp only
+    refine squash_lift_eq_of_forall _ (fun l => ?_)
+    rw [collapseCellOnto_eq, routeCells_eq]
     cases st
-    simp only [SystemState.mk.injEq, and_true, true_and]
+    simp only [SystemState.mk.injEq, and_true, true_and, TlbShootdownState.setPendingOnCore,
+      Vector.set_set]
     exact Subsingleton.elim _ _
 
 theorem foldl_pageRoundTargetOver (a : UInt16) (v : UInt64) (initiator : CoreId) (gen : Nat) :
@@ -2323,14 +2426,9 @@ def shootdownPostedOpsOf (changed : List CoreId) (lo : Nat) (post : SystemState)
     ((post.tlbShootdown.pendingOnCore c).filter (fun d =>
         inRoundWindow lo post.tlbShootdown.roundGeneration d.generation)).map (·.op))).eraseDups
 
-/-- WS-ZA ZA5.4: the state with its operand spare taken out, out of line so the
-state the seam settled is a cell of its own that this writes in place (inlined,
-the compiler builds the settled state's fields straight into a fresh record).
-Equal to the state (`SystemState.with_shootdownOpsSpare`). -/
-@[noinline] def withoutShootdownOpsSpare (st : SystemState) : SystemState :=
-  { st with shootdownOpsSpare := Squash.mk [] }
-
-/-- WS-UC UC1: `withoutShootdownOpsSpare` for the ASID-round operand spare.
+/-- WS-UC UC1: the state with its ASID-round operand spare taken out, out of
+line so the state the seam settled is a cell of its own that this writes in
+place.
 Equal to the state (`SystemState.with_shootdownAsidOpsSpare`). -/
 @[noinline] def withoutShootdownAsidOpsSpare (st : SystemState) : SystemState :=
   { st with shootdownAsidOpsSpare := Squash.mk [] }
@@ -2576,32 +2674,147 @@ theorem opsOverFrom_eq (q : List TlbShootdownDescriptor) :
       unfold opsOverFrom
       rw [invalidationOver_eq, opAt_eq q i hi, opsOverFrom_eq q n (i + 1) os (by omega)]
 
-/-- The operands of `q` written over the first cells of `pool`
-(`opsOverFrom`).  Equal to the operands (`opsOver_eq`). -/
-@[inline] def opsOver (q : List TlbShootdownDescriptor) (pool : List TlbInvalidation) :
-    List TlbInvalidation :=
-  opsOverFrom q 0 q.length pool
-
-theorem opsOver_eq (q : List TlbShootdownDescriptor) (pool : List TlbInvalidation) :
-    opsOver q pool = q.map (·.op) := by
-  unfold opsOver
-  rw [opsOverFrom_eq q q.length 0 pool (by omega), List.drop_zero]
-
-/-- Is `q`'s first descriptor a page round's? -/
-def pageRoundFirst : List TlbShootdownDescriptor → Bool
-  | d :: _ => d.op.toOpTag == 1
+/-- Is `q` the shape the operand pools post: a page operand or the full
+invalidate first, and page operands after it?  A page round's queue, and a
+queue a page round collapsed (`enqueueShootdownOrCoalesce`), both are. -/
+def postedOpsShape : List TlbShootdownDescriptor → Bool
+  | d :: ds => (isPageOp d.op || isFullOp d.op) && ds.all (fun e => isPageOp e.op)
   | [] => false
+
+/-- The list `l` past its first cell, read without taking it. -/
+def cellTail {α : Type} (l : @& List α) : List α :=
+  match l with
+  | _ :: tl => tl
+  | [] => []
+
+/-- The full invalidate put before `tl` in the first cell of the collapse
+operand pool `cpool`, the cell and its operand reused; an empty pool builds the
+cell.  Out of line, so the cell it reuses is `cpool`'s.  Equal to the list
+(`collapseOpsOnto_eq`). -/
+@[noinline] def collapseOpsOnto (cpool tl : List TlbInvalidation) : List TlbInvalidation :=
+  match cpool with
+  | o :: _ => (match o with | .vmalle1 => o | _ => .vmalle1) :: tl
+  | [] => .vmalle1 :: tl
+
+theorem collapseOpsOnto_eq (cpool tl : List TlbInvalidation) :
+    collapseOpsOnto cpool tl = .vmalle1 :: tl := by
+  unfold collapseOpsOnto
+  split
+  · rename_i o _
+    cases o <;> rfl
+  · rfl
+
+/-- The state with `rest` as its operand pool and `crest` as its collapse
+operand cells, out of line so the inlined posting writes the state's record
+once, in place, with a call rather than the record's every field. -/
+@[noinline] def withOpsPools (st : SystemState) (rest crest : List TlbInvalidation) :
+    SystemState :=
+  { st with shootdownOpsSpare := Squash.mk rest, shootdownCollapseOpsSpare := Squash.mk crest }
+
+/-- `q`'s operands written over the operand pools, with the state `post0` they
+were taken out of: a collapsed queue's full invalidate over the collapse operand
+cell (`collapseOpsOnto`) and its page operands over the operand pool's first
+cells (`opsOverFrom`), what each pool keeps read off it first (`cellTail`,
+`dropCells`), so no operand or list cell is built.  Equal to the operands and
+the state (`postedOpsOver_eq`).  Inlined, so the pair it returns is never
+built. -/
+@[inline] def postedOpsOver (q : List TlbShootdownDescriptor) (pool cpool : List TlbInvalidation)
+    (post0 : SystemState) : List TlbInvalidation × SystemState :=
+  match q with
+  | d :: ds =>
+    if isFullOp d.op then
+      let crest := cellTail cpool
+      let rest := dropCells ds pool
+      let post1 := withOpsPools post0 rest crest
+      (collapseOpsOnto cpool (opsOverFrom q 1 ds.length pool), post1)
+    else
+      let rest := dropCells q pool
+      let post1 := withOpsPools post0 rest cpool
+      (opsOverFrom q 0 q.length pool, post1)
+  | [] =>
+    ([], withOpsPools post0 pool cpool)
+
+theorem postedOpsOver_eq (q : List TlbShootdownDescriptor) (pool cpool : List TlbInvalidation)
+    (post0 : SystemState) :
+    postedOpsOver q pool cpool post0 = (q.map (·.op), post0) := by
+  unfold postedOpsOver withOpsPools
+  split
+  · rename_i d ds
+    split
+    · rename_i h
+      rw [collapseOpsOnto_eq, opsOverFrom_eq (d :: ds) ds.length 1 pool (by simp; omega)]
+      simp only [List.drop_succ_cons, List.drop_zero, List.map_cons, eq_vmalle1_of_isFullOp h]
+      cases post0; simp only [Prod.mk.injEq, SystemState.mk.injEq, and_true, true_and]
+      exact ⟨Subsingleton.elim _ _, Subsingleton.elim _ _⟩
+    · rw [opsOverFrom_eq (d :: ds) (d :: ds).length 0 pool (by omega), List.drop_zero]
+      cases post0; simp only [Prod.mk.injEq, SystemState.mk.injEq, and_true, true_and]
+      exact ⟨Subsingleton.elim _ _, Subsingleton.elim _ _⟩
+  · cases post0; simp only [List.map_nil, Prod.mk.injEq, SystemState.mk.injEq, and_true,
+      true_and]
+    exact ⟨Subsingleton.elim _ _, Subsingleton.elim _ _⟩
+
+/-- The state with both operand pools taken out, out of line so the state the
+seam settled is a cell of its own that this writes in place.  Equal to the
+state (`SystemState.with_shootdownOpsSpare`,
+`SystemState.with_shootdownCollapseOpsSpare`). -/
+@[noinline] def withoutShootdownOpsPools (st : SystemState) : SystemState :=
+  { st with shootdownOpsSpare := Squash.mk [], shootdownCollapseOpsSpare := Squash.mk [] }
+
+/-- `q`'s operands written over the operand pools of `post`, taken out of
+their fields (`withoutShootdownOpsPools`, `postedOpsOver`).  Inlined, so the
+pair it returns is never built.  Equal to the operands and the state
+(`postedOpsFromPools_eq`). -/
+@[inline] def postedOpsFromPools (q : List TlbShootdownDescriptor) (post : SystemState) :
+    List TlbInvalidation × SystemState :=
+  let sp := post.shootdownOpsSpare
+  let csp := post.shootdownCollapseOpsSpare
+  let post0 := withoutShootdownOpsPools post
+  Quot.lift
+    (fun pool => Quot.lift (fun cpool => postedOpsOver q pool cpool post0)
+      (fun x y _ => by dsimp only; rw [postedOpsOver_eq, postedOpsOver_eq]) csp)
+    (fun x y _ => by
+      dsimp only
+      induction csp using Squash.ind with
+      | h l => show postedOpsOver q x l post0 = postedOpsOver q y l post0
+               rw [postedOpsOver_eq, postedOpsOver_eq]) sp
+
+theorem postedOpsFromPools_eq (q : List TlbShootdownDescriptor) (post : SystemState) :
+    postedOpsFromPools q post = (q.map (·.op), post) := by
+  unfold postedOpsFromPools
+  refine squash_lift_eq_of_forall _ (fun l => ?_)
+  refine squash_lift_eq_of_forall _ (fun k => ?_)
+  rw [postedOpsOver_eq]
+  simp only [withoutShootdownOpsPools, Prod.mk.injEq, true_and]
+  cases post; simp only [SystemState.mk.injEq, and_true, true_and]
+  exact ⟨Subsingleton.elim _ _, Subsingleton.elim _ _⟩
+
+/-- Does the commit's window leave, on every changed core, the operands of the
+first one's queue `q`, with no repeats and in the shape the operand pools post?
+Out of line, so the kernel entry calls the test rather than compiling it in. -/
+@[noinline] def postedOpsPoolable (changed : List CoreId) (lo : Nat) (post : SystemState)
+    (q : List TlbShootdownDescriptor) : Bool :=
+  windowOpsDistinct lo post.tlbShootdown.roundGeneration q &&
+    coresWindowOpsMatch post lo post.tlbShootdown.roundGeneration q changed &&
+    postedOpsShape q
+
+/-- Is every descriptor the commit's window left on a changed core the ASID
+operand of `d`, itself in the window?  Out of line, as `postedOpsPoolable`. -/
+@[noinline] def asidOpsPostable (changed : List CoreId) (lo : Nat) (post : SystemState)
+    (d : TlbShootdownDescriptor) : Bool :=
+  inRoundWindow lo post.tlbShootdown.roundGeneration d.generation &&
+    coresWindowOpsAllEq post d.op lo post.tlbShootdown.roundGeneration changed &&
+    d.op.toOpTag == 2
 
 /-- WS-ZA ZA5.4: the posted operands as the seam computes them.  When every
 changed core's queue holds, all in this commit's window, the operands of the
-first one's queue `q`, with no repeats and a page round's first — the commit's
-page rounds, one or many — the operand pool is taken out of its field
-(`withoutShootdownOpsSpare`), what it keeps past `q`'s length is read off it
-(`dropCells`) and `q`'s operands are written over its first cells
-(`opsOver`), so no operand or list cell is built.  WS-UC UC1: an ASID round's
-one operand is written over the ASID-round spare's cell (`opsCellOver`).  Any
-other commit builds the specification's list and leaves both spares where
-they are.  Equal to the operands and the state itself
+first one's queue `q`, with no repeats and in the shape the operand pools post
+(`postedOpsShape`) — the commit's page rounds, one or many, whether or not a
+queue collapsed to the full invalidate — both operand pools are taken out of
+their fields and `q`'s operands written over their cells
+(`postedOpsFromPools`), so no operand or list cell is built.  WS-UC UC1: an
+ASID round's one operand is written over the ASID-round spare's cell
+(`opsCellOver`).  Any other commit builds the specification's list and leaves
+every spare where it is.  Equal to the operands and the state itself
 (`shootdownPostedOpsTaking_eq`). -/
 @[inline] def shootdownPostedOpsTaking (changed : List CoreId) (lo : Nat) (post : SystemState) :
     List TlbInvalidation × SystemState :=
@@ -2609,27 +2822,13 @@ they are.  Equal to the operands and the state itself
   | [] => ([], post)
   | c :: _ =>
     let q := post.tlbShootdown.pendingOnCore c
-    if windowOpsDistinct lo post.tlbShootdown.roundGeneration q &&
-        coresWindowOpsMatch post lo post.tlbShootdown.roundGeneration q changed &&
-        pageRoundFirst q then
-      let sp := post.shootdownOpsSpare
-      let post0 := withoutShootdownOpsSpare post
-      Quot.lift
-        (fun pool =>
-          let rest := dropCells q pool
-          let post1 := { post0 with shootdownOpsSpare := Squash.mk rest }
-          (opsOver q pool, post1))
-        (fun x y _ => by
-          dsimp only
-          rw [opsOver_eq, opsOver_eq, SystemState.with_shootdownOpsSpare,
-            SystemState.with_shootdownOpsSpare]) sp
+    if postedOpsPoolable changed lo post q then
+      postedOpsFromPools q post
     else
       match post.tlbShootdown.pendingOnCore c with
       | [] => (shootdownPostedOpsOf changed lo post, post)
       | d :: _ =>
-        if inRoundWindow lo post.tlbShootdown.roundGeneration d.generation &&
-            coresWindowOpsAllEq post d.op lo post.tlbShootdown.roundGeneration changed &&
-            d.op.toOpTag == 2 then
+        if asidOpsPostable changed lo post d then
           -- WS-UC UC1: an ASID round's operand over the ASID-round spare.
           let sp := post.shootdownAsidOpsSpare
           let post0 := withoutShootdownAsidOpsSpare post
@@ -2647,19 +2846,16 @@ theorem shootdownPostedOpsTaking_eq (changed : List CoreId) (lo : Nat) (post : S
     dsimp only
     split
     · rename_i h
-      simp only [Bool.and_eq_true] at h
+      simp only [postedOpsPoolable, Bool.and_eq_true] at h
       obtain ⟨⟨hd, hm⟩, -⟩ := h
       rw [shootdownPostedOpsOf_of_match c cs lo post _ hd hm]
-      induction post.shootdownOpsSpare using Squash.ind with
-      | h l =>
-        simp only [Squash.mk, opsOver_eq, withoutShootdownOpsSpare,
-          SystemState.with_shootdownOpsSpare]
+      exact postedOpsFromPools_eq _ post
     · split
       · rfl
       · rename_i d ds hq
         split
         · rename_i h
-          simp only [Bool.and_eq_true] at h
+          simp only [asidOpsPostable, Bool.and_eq_true] at h
           obtain ⟨⟨hw, hall⟩, -⟩ := h
           have hOne := shootdownPostedOpsOfOne_eq (c :: cs) lo post
           unfold shootdownPostedOpsOfOne at hOne

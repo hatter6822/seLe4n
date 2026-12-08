@@ -34,8 +34,9 @@
   deleted after it. Every step reads 0.
 - **The table delete with pages beneath allocated; now it does not.** The
   first run of that step read 42 allocations (1384 bytes) on both boards,
-  where the gate wants 0. A trial step with four pages beneath the table
-  read 133 (3912 bytes), so the cost grew by about 30 allocations a page. The compiled finalisation of a table's last
+  where the gate wants 0. A second step with four pages beneath the table
+  (`four-pages-table-delete-1`) read 133 (3912 bytes), so the cost grew by
+  about 30 allocations a page. The compiled finalisation of a table's last
   capability detached the table in place only when no page lay beneath it;
   otherwise it ran the specification, which builds the orphan list, the
   install record and one page record and list cell per page beneath
@@ -58,17 +59,42 @@
   scan of the root's translation slots from the first. Making the unmap
   O(1), as seL4's `unmapPageTable` is, stays part 3.8. No other compiled
   path reads the pages beneath a table.
-- **Registered: a second shootdown round in one entry allocates.** The
-  four-page trial reads 75 allocations (2096 bytes) after the fix. The
-  entry's first TLB shootdown round reuses the per-core spare descriptors;
-  each later round builds its queue on the heap (`pageRoundQueueOver`,
-  `enqueueShootdownOrCoalesceDirect`, `shootdownPostedOpsOf`), about 25
-  cells a round. The cost is transient and bounded (a core's queue collapses
-  to one full invalidate at 16), but it breaks the no-allocation rule, so
-  the trial is not in the heap gate and the residue is a row in table C of
-  `docs/REGISTERED_DEBT.md`: the table path closes at part 3.8, which posts
-  one round for the table, and the queues are to work in place before WS-SX
-  closes.
+- **Every shootdown round of an entry is posted in place.** With the unmap
+  pass in place, the four-page delete still read 75 allocations (2096 bytes):
+  the entry's first TLB shootdown round reused the spare descriptors, and
+  each later round built its queue and its posted operands on the heap. A
+  revoke that unmaps three mapped copies of a frame (`frame-multi-revoke`, a
+  new step) read 51 (1488 bytes), and so does `origin/main` with the same
+  step, so the cost predates this part. Now the state holds four pools,
+  provisioned at boot to fixed sizes: page descriptors (every other core's
+  queue full, `numCores * maxPendingPerCore`), collapse descriptors (one per
+  core), page operands (`maxPendingPerCore + 1`) and one collapse operand
+  cell (`shootdownCollapseSpare`, `shootdownCollapseOpsSpare` are new). Each
+  page round writes its descriptor over a pool cell and appends it to the
+  queue in place (`pageCellOnto`, `appendOnCoreOver`). A queue at 16 collapses
+  to one full invalidate written over a collapse descriptor
+  (`collapseCellOnto`), and its old cells go back to their pools
+  (`routeCells`). The seam writes a commit's operands over the operand pools,
+  a collapsed queue's full invalidate over the collapse cell
+  (`postedOpsOver`), and the catch-up returns each cell to the pool it came
+  from (`routeCells`, `routeOpsCells`). A pool is never pushed past its size
+  (`pushCellCapped`, `pushCellCapped_length_le`), so a list the pools never
+  lent cannot make them grow. The specification is unchanged:
+  `pageRoundTargetOver_eq`, `shootdownPostedOpsTaking_eq` and the stash
+  equalities join the compiled paths to it. The four-page delete is back in
+  the heap gate, with the three-copy revoke and a delete with eighteen pages
+  beneath one table (`eighteen-pages-table-delete-1`), which posts eighteen
+  rounds in one entry, collapsing each target's queue on the seventeenth.
+  Each reads 0 on its first run and its second. The posting stays inside the entry's C
+  budget: its tests (`postedOpsPoolable`, `asidOpsPostable`) and its record
+  write (`withOpsPools`) are out of line, and the posting itself is inlined
+  so the pair it returns is never built.
+- **A collapsed queue no longer grows the operand pool.** A review of the
+  first cut found that once a queue collapsed, the seam built the operand
+  list from the specification and the catch-up appended that list to the
+  operand pool, which then grew by a cell on every such entry. The collapse
+  now posts from the collapse cell, and every return is capped at the pool's
+  boot size.
 - **The pool's order is kept.** The archive gate also failed with "the retype
   can carve frame, and no pinned scenario carves it in both runs". A carve
   takes its id off the top of its range's free pool, and a retire pushes the
@@ -89,7 +115,9 @@
 
 **D76: definitions and theorems restated by this part.** The reason for the
 ledger rows: the ledger has one capacity, provisioned at boot. The reason for
-the table rows: the table delete with pages beneath allocates nothing.
+the table rows: the table delete with pages beneath allocates nothing. The
+reason for the shootdown rows: every shootdown round of an entry allocates
+nothing, and no pool grows past its boot size.
 
 | Theorem or definition | Old statement | New statement |
 |---|---|---|
@@ -103,6 +131,14 @@ the table rows: the table delete with pages beneath allocates nothing.
 | `pageTableMappingsBeneath` | the pages beneath a table, read off the root's translations in slot order | read off the root one at a time while a slot is free (`mappingsBeneathFrom`, first slot beneath, then that address erased), the order the compiled pass meets them in; a table with no free slot keeps slot order. The same pages: `mem_pageTableMappingsBeneath` and `asid_of_mem_pageTableMappingsBeneath` keep their statements |
 | `finaliseInstalledTableCells` | detaches in place only with no page beneath, else the specification | also unmaps the pages beneath in place (`unmapBeneathLoop`); `finaliseInstalledTableCells_eq` keeps its statement |
 | `mappingsBeneathFrom`, `asid_of_mem_mappingsBeneathFrom`, `mem_mappingsBeneathFrom`, `translationAddressOf`, `rootMapsAt`, `mappedPageLive_of_rootMapsAt`, `unmapPageState_root_of_admitted`, `unmapBeneathLoop`, `unmapBeneathLoop_eq`, `detachTableAt_root` | (new) | the pages beneath read off a table one at a time; all of them, on a well-formed table; the compiled pass and its equality with the specification's |
+| `tlbShootdownBroadcastPage` | the entry's first page round over the spare descriptor, later rounds building their queues (`pageRoundQueueOver`) | every round over the provisioned pools (`pageRoundTargetOver`, `foldl_pageRoundTargetOver`); `tlbShootdownBroadcastPage_eq` keeps its statement |
+| `pageRoundQueueOver` | a later round's queue, built | retired |
+| `shootdownPostedOpsTaking` | over the operand spare for a page round's first queue, else the specification's list | over the operand pool and the collapse operand cell for any page-round queue, collapsed or not (`postedOpsShape`, `postedOpsOver`); `shootdownPostedOpsTaking_eq` keeps its statement |
+| `stashShootdownDescriptors`, `stashShootdownOps` | the drained list kept as the spare, or appended to the pool uncapped | each cell returned to its own pool, capped at the pool's boot size (`routeCells`, `routeOpsCells`); an ASID round's list kept as the ASID spare; the `_eq` theorems keep their statements |
+| `handleTlbShootdownReqOnCorePerCoreOnce`, `handleTlbShootdownReqOnCorePerCoreInWindowOnce` | stash, then retire on the core's view | retire, then stash, so the drained cells are the stash's alone; the `@[csimp]` equalities keep their statements |
+| `withShootdownSparesSeeded` | seeds the descriptor and operand spares | seeds the four pools to their sizes (`seedCollapseDescriptors`, `seedCollapseOps` new); `withShootdownSparesSeeded_eq` keeps its statement |
+| `SystemState.shootdownCollapseSpare`, `shootdownCollapseOpsSpare`, `with_shootdownCollapseSpare`, `with_shootdownCollapseOpsSpare`, `isPageOp`, `isFullOp`, `eq_vmalle1_of_isFullOp`, `pushCellCapped`, `pushCellCapped_length_le`, `squash_lift_eq_of_forall`, `routeCells`, `routeCells_eq`, `collapseDescriptorOver`, `pageCellOnto`, `collapseCellOnto`, `pageRoundTargetOver`, `postedOpsShape`, `cellTail`, `collapseOpsOnto`, `postedOpsOver`, `postedOpsFromPools`, `postedOpsPoolable`, `asidOpsPostable`, `withOpsPools`, `withoutShootdownOpsPools`, `routeOpsCells`, `asidDescriptorsFirst`, `keepAsidDescriptors`, `asidOpsFirst`, `keepAsidOps` and their `_eq` theorems | (new) | the pools, their capped return and the compiled posting joined to the specification |
+| `asidSpareOr`, `pageSpareOr`, `opsOver`, `withoutShootdownOpsSpare`, `pageRoundFirst` | the spare choice and the first-round posting | retired |
 
 ## v0.37.126 — seL4's bounded delete, part 3.6: a frame map with no leaf table is seL4's failed lookup (WS-SX SX53.3)
 
