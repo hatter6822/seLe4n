@@ -1054,6 +1054,38 @@ theorem enqueueShootdownOrCoalesceSharing_eq (st : TlbShootdownState) (target : 
     rfl
   · rfl
 
+/-- The queue `xs` with `tail` after its last cell, each cell of `xs` written
+in place when nothing else holds it: out of line, so the compiler reuses the
+cells it matches.  Over descriptors alone, so the cells it walks are known to
+hold no state.  Equal to `xs ++ tail` (`appendCellsOver_eq`). -/
+@[noinline] def appendCellsOver :
+    List TlbShootdownDescriptor → List TlbShootdownDescriptor → List TlbShootdownDescriptor
+  | [], tail => tail
+  | x :: xs, tail => x :: appendCellsOver xs tail
+
+theorem appendCellsOver_eq :
+    ∀ (xs tail : List TlbShootdownDescriptor), appendCellsOver xs tail = xs ++ tail
+  | [], _ => rfl
+  | x :: xs, tail => by
+    show x :: appendCellsOver xs tail = x :: (xs ++ tail)
+    rw [appendCellsOver_eq xs tail]
+
+/-- Core `target`'s queue with the cells `cell` after its last one, as it runs:
+the queue is taken out of its slot first, so nothing else holds it, and its
+cells are written in place (`appendCellsOver`).  Equal to the queue appended
+(`appendOnCoreOver_eq`). -/
+def appendOnCoreOver (st : TlbShootdownState) (target : CoreId)
+    (cell : List TlbShootdownDescriptor) : TlbShootdownState :=
+  let q := st.pendingOnCore target
+  (st.setPendingOnCore target []).setPendingOnCore target (appendCellsOver q cell)
+
+theorem appendOnCoreOver_eq (st : TlbShootdownState) (target : CoreId)
+    (cell : List TlbShootdownDescriptor) :
+    appendOnCoreOver st target cell =
+      st.setPendingOnCore target (st.pendingOnCore target ++ cell) := by
+  unfold appendOnCoreOver TlbShootdownState.setPendingOnCore
+  simp only [appendCellsOver_eq, Vector.set_set]
+
 /-- **WS-SM SM7.A.6**: below capacity, the coalescing enqueue is
 exactly `enqueueShootdown`. -/
 theorem enqueueShootdownOrCoalesce_eq_enqueue {st st' : TlbShootdownState}

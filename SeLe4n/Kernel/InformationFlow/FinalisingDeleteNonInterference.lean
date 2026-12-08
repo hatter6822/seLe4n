@@ -331,6 +331,8 @@ theorem asid_of_mem_pageTableMappingsBeneath {root : VSpaceRoot} {inst : PageTab
     {p : MappedPage} (h : p ∈ Architecture.pageTableMappingsBeneath root inst) :
     p.asid = root.asid := by
   unfold Architecture.pageTableMappingsBeneath at h
+  split at h
+  · exact Architecture.asid_of_mem_mappingsBeneathFrom _ _ h
   exact SeLe4n.Kernel.RobinHood.RHTable.fold_preserves root.mappings []
     (fun acc vaddr e => if PageTableSlot.indexOf inst.level vaddr == inst.index then
       { asid := root.asid, vaddr := vaddr, paddr := e.1 } :: acc else acc)

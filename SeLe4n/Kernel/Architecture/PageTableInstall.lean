@@ -193,14 +193,94 @@ capabilities first. -/
 def cnodeHoldsInstalledPageTableCap (st : SystemState) (cn : CNode) : Bool :=
   !(cn.allSlots fun _ cap => !capabilityNamesInstalledPageTable st cap)
 
+/-- **The pages beneath the table at `(level, index)`, read off `t` one at a
+time**, one per turn of the fuel: the first slot holding an address beneath
+the table (`slotBeneathFrom`) gives the page, and the next is read off `t` with
+that address erased, as `eraseBeneath` erases them.  This is the order an
+unmap pass over a live address space meets them in: each unmap erases the
+address it unmapped, so the next search, run on the root itself, finds the
+next page here (`unmapBeneathLoop_eq`), and no list or copy of the table is
+built. -/
+def mappingsBeneathFrom (asid : SeLe4n.ASID) (level index : Nat) :
+    Nat → RobinHood.RHTable SeLe4n.VAddr (SeLe4n.PAddr × PagePermissions) → List MappedPage
+  | 0, _ => []
+  | n + 1, t =>
+    if h : slotBeneathFrom t.slots level index 0 < t.slots.size then
+      match t.slots[slotBeneathFrom t.slots level index 0] with
+      | some e => { asid := asid, vaddr := e.key, paddr := e.value.1 } ::
+          mappingsBeneathFrom asid level index n (t.erase e.key)
+      | none => []
+    else []
+
 /-- The mappings of `root` whose walk passes through the table installed at
-`inst` — the pages that stop translating when that table leaves the walk. -/
+`inst` — the pages that stop translating when that table leaves the walk.  Read
+off the root's translations one at a time (`mappingsBeneathFrom`), its size
+the fuel, while a slot is free, as every well-formed table keeps one
+(`RHTable.invExtK`); a table with no free slot gives them in slot order. -/
 def pageTableMappingsBeneath (root : VSpaceRoot) (inst : PageTableInstall) :
     List MappedPage :=
-  root.mappings.fold (init := []) (fun acc vaddr e =>
-    if PageTableSlot.indexOf inst.level vaddr == inst.index then
-      { asid := root.asid, vaddr := vaddr, paddr := e.1 } :: acc
-    else acc)
+  if root.mappings.size < root.mappings.capacity then
+    mappingsBeneathFrom root.asid inst.level inst.index root.mappings.size root.mappings
+  else
+    root.mappings.fold (init := []) (fun acc vaddr e =>
+      if PageTableSlot.indexOf inst.level vaddr == inst.index then
+        { asid := root.asid, vaddr := vaddr, paddr := e.1 } :: acc
+      else acc)
+
+/-- Every page read off a table is a page of the ASID it was read for. -/
+theorem asid_of_mem_mappingsBeneathFrom {asid : SeLe4n.ASID} {level index : Nat} :
+    ∀ (n : Nat) (t : RobinHood.RHTable SeLe4n.VAddr (SeLe4n.PAddr × PagePermissions))
+      {p : MappedPage}, p ∈ mappingsBeneathFrom asid level index n t → p.asid = asid
+  | 0, _, _, h => by cases h
+  | n + 1, t, p, h => by
+    unfold mappingsBeneathFrom at h
+    split at h
+    · split at h
+      · rcases List.mem_cons.mp h with rfl | h
+        · rfl
+        · exact asid_of_mem_mappingsBeneathFrom n _ h
+      · cases h
+    · cases h
+
+/-- **Every translation beneath the table is read off the table**, given the
+table's size as fuel, on a well-formed table with a free slot. -/
+theorem mem_mappingsBeneathFrom (asid : SeLe4n.ASID) (level index : Nat) {v : SeLe4n.VAddr}
+    {e : SeLe4n.PAddr × PagePermissions} (hk : addressBeneath level index v = true) :
+    ∀ (n : Nat) (t : RobinHood.RHTable SeLe4n.VAddr (SeLe4n.PAddr × PagePermissions)),
+      t.invExt → t.size < t.capacity → t.size ≤ n → t.get? v = some e →
+      ({ asid := asid, vaddr := v, paddr := e.1 } : MappedPage) ∈
+        mappingsBeneathFrom asid level index n t
+  | 0, t, hExt, _, hn, hG => by
+    have := size_pos_of_get? t hExt hG; omega
+  | n + 1, t, hExt, hCap, hn, hG => by
+    unfold mappingsBeneathFrom
+    split
+    · next hj =>
+      split
+      · next e' hs =>
+        obtain ⟨e'', hs', -⟩ := slotBeneathFrom_found t.slots level index 0 hj
+        rw [hs] at hs'; cases hs'
+        have hjc : slotBeneathFrom t.slots level index 0 < t.capacity := t.hSlotsLen ▸ hj
+        have hG' := t.slot_entry_implies_get _ hjc e' hs hExt
+        by_cases hq : (e'.key == v) = true
+        · have hkv := eq_of_beq hq
+          rw [hkv] at hG'
+          rw [hG] at hG'
+          cases hG'
+          rw [hkv]
+          exact List.mem_cons_self
+        · have hSz := erase_size_succ_of_get? t hExt hG'
+          refine List.mem_cons_of_mem _ (mem_mappingsBeneathFrom asid level index hk n _
+            (t.erase_preserves_invExt _ hExt hCap) (t.erase_size_lt_capacity _ hCap) (by omega) ?_)
+          rw [t.get_after_erase_ne e'.key v hq hExt hCap]; exact hG
+      · next hs =>
+        obtain ⟨e'', hs', -⟩ := slotBeneathFrom_found t.slots level index 0 hj
+        rw [hs] at hs'; cases hs'
+    · next hj =>
+      obtain ⟨p, hp, e', hs, hq, -⟩ := t.get_some_slot_entry v e hG
+      have hF := slotBeneathFrom_none t.slots level index 0 hj p (t.hSlotsLen ▸ hp) e'
+        (Nat.zero_le _) hs
+      rw [eq_of_beq hq, hk] at hF; cases hF
 
 /-- The root once the table `table` at `inst`, and every table installed beneath
 it, has left the walk.  The deeper tables' own records go stale rather than

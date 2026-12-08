@@ -5721,7 +5721,15 @@ run_check "INVARIANT" rg -n -U '^theorem cspaceRevokeRunR_preempted_lower [^\n]*
 run_check "INVARIANT" rg -n -U '^@\[inline\] def deleteExitReported \(code : Nat\) \(s : SystemState\) : SystemState :=\n  s\.pushEntryReport code 0 0 0 0 0$' SeLe4n/Kernel/Capability/FrameFinalise.lean
 run_check "INVARIANT" rg -n '^noncomputable def deleteWorkUnitLimit : Nat := 100$' SeLe4n/Kernel/Capability/FrameFinalise.lean
 run_check "INVARIANT" rg -n '^  decidable_of_iff \(100 ≤ units\) \(by rw \[deleteWorkUnitLimit_eq\]\)$' SeLe4n/Kernel/Capability/FrameFinalise.lean
-run_check "INVARIANT" rg -n -U '^  decidable_of_iff \(1024 < n \+ 512\)\n    \(by rw \[deleteLedgerCapacity_eq, deleteUnitLedgerMargin_eq\]\)$' SeLe4n/Kernel/Capability/FrameFinalise.lean
+run_check "INVARIANT" rg -n -U '^  decidable_of_iff \(1024 < n \+ 512\)\n    \(by rw \[Architecture\.ledgerCapacity_eq, deleteUnitLedgerMargin_eq\]\)$' SeLe4n/Kernel/Capability/FrameFinalise.lean
+# WS-SX SX53.3 part 3.7.1: the ledger provisioned at boot with one capacity, which the delete
+# loop's preemption check reads; the loop's own capacity constant is retired.
+run_check "INVARIANT" rg -n '^noncomputable def ledgerCapacity : Nat := 1024$' SeLe4n/Kernel/Architecture/PhysicalWrite.lean
+run_check "INVARIANT" rg -n '^noncomputable def ledgerCapacityBytes : Nat := ledgerEntryBytes \* ledgerCapacity$' SeLe4n/Kernel/Architecture/PhysicalWrite.lean
+run_check "INVARIANT" rg -n -U '^def empty : PhysicalWriteLedger where\n  ghost := SeLe4n\.Erased\.mk \[\]\n  bytes := growZeros ByteArray\.empty 24576$' SeLe4n/Kernel/Architecture/PhysicalWrite.lean
+run_check "INVARIANT" rg -n '^theorem empty_bytes_size : empty\.bytes\.size = ledgerCapacityBytes := by$' SeLe4n/Kernel/Architecture/PhysicalWrite.lean
+run_check "INVARIANT" rg -n -U '^    Architecture\.ledgerCapacity < st\.physicalWrites\.baseCount st\.physicalWritesDrained \+\n      deleteUnitLedgerMargin$' SeLe4n/Kernel/Capability/FrameFinalise.lean
+run_negative_check "INVARIANT" rg -n '(deleteLedgerCapacity|ledgerInitialEntries)' SeLe4n
 run_check "INVARIANT" rg -n '^@\[csimp\] theorem cspaceRevokeRunR_eq_reported : @cspaceRevokeRunR = @cspaceRevokeRunReported :=' SeLe4n/Kernel/Capability/FrameFinalise.lean
 run_check "INVARIANT" rg -n '^@\[csimp\] theorem zombieDeleteRunR_eq_reported : @zombieDeleteRunR = @zombieDeleteRunReported :=' SeLe4n/Kernel/Capability/FrameFinalise.lean
 run_check "INVARIANT" rg -n '^theorem deleteRunOfReport_preempted($|[ ({:\[\]])' SeLe4n/Kernel/Capability/FrameFinalise.lean
@@ -5951,6 +5959,12 @@ run_check "INVARIANT" rg -n -U 'def cspaceDeleteTeardownAtTable [^\n]*(\n([ \t][
 # The compiled finalisation of one table is the specification's, proven equal;
 # any case it does not write in place takes the specification.
 run_check "INVARIANT" rg -n -U '^theorem finaliseInstalledTableCells_eq [^\n]*\n[^\n]*\n    finaliseInstalledTableCells ec tableId st = finaliseDestroyedCapabilitiesState ec \[tableId\] \[\] st :=' SeLe4n/Kernel/Capability/FrameFinalise.lean
+# v0.37.127: with pages live beneath the table, the compiled finalisation
+# unmaps them in place after the detach, read off the root's own translations
+# one at a time, and the pass is the specification's, proven equal.
+run_check "INVARIANT" rg -n -U 'def finaliseInstalledTableCells [^\n]*(\n([ \t][^\n]*)?)*            unmapBeneathLoop executingCore root\.asid p\.installRoot p\.installLevel p\.installIndex\n              root\.mappings\.size \(detachTableAt p\.installRoot p\.installLevel p\.installIndex tableId st\)' SeLe4n/Kernel/Capability/FrameFinalise.lean
+run_check "INVARIANT" rg -n -U 'def unmapBeneathLoop [^\n]*(\n([ \t][^\n]*)?)*          if vspaceUnmapAdmittedAt st asid e\.key rootId && rootMapsAt root e\.key e\.value\.1 then\n            unmapBeneathLoop executingCore asid rootId level index n\n              \(vspaceUnmapPerformAt executingCore asid \(translationAddressOf e\) rootId st\)' SeLe4n/Kernel/Capability/FrameFinalise.lean
+run_check "INVARIANT" rg -n -U '^theorem unmapBeneathLoop_eq [^\n]*(\n[^\n]*){3}\n      unmapBeneathLoop ec asid rootId level index n st =\n        unmapLivePagesState ec \(Architecture\.mappingsBeneathFrom asid level index n root\.mappings\) st' SeLe4n/Kernel/Capability/FrameFinalise.lean
 run_negative_check "INVARIANT" rg -n 'carvedSubtreeUnreferenced|objectNamesListed|capNamesListed' SeLe4n/Kernel/Capability/FrameFinalise.lean
 # v0.36.131 finality (seL4's isFinalCapability over mdb_chunked): the slots
 # naming one object are one contiguous preorder run, a conjunct of the tree
@@ -7196,8 +7210,10 @@ run_check "INVARIANT" rg -n 'tlbInvalidationConsistent_perCore st' SeLe4n/Kernel
 # appeared in this file only inside comments since the live catch-up was
 # restricted to the round window — so the anchor asserted the live per-core
 # wiring while checking three docstrings.  Re-pointed at the call the seam
-# actually makes; the code view is what exposed it.
-run_check "INVARIANT" rg -n 'Architecture.shootdownCatchUpPerCoreInWindow' \
+# actually makes; the code view is what exposed it.  The seam now runs the
+# catch-up and the operands' return as one call, whose body the anchor on
+# `shootdownCatchUpStashingOps` in PerCoreTlbModel.lean pins to the catch-up.
+run_check "INVARIANT" rg -n 'Architecture.shootdownCatchUpStashingOps' \
   SeLe4n/Kernel/SyscallDispatchEntry.lean
 run_check "INVARIANT" rg -n '^private def runPerCoreTlbOperationalChecks($|[ ({:\[\]])' tests/SmpTlbShootdownSuite.lean
 # WS-SM SM7.F.4: live fill + initiator-atomic VSpace seams (the live `.vspaceMap`
@@ -7248,7 +7264,9 @@ run_check "INVARIANT" rg -n '^theorem mem_shootdownPostedOps_iff($|[ ({:\[\]])' 
 run_check "INVARIANT" rg -n '^def shootdownCatchUpPerCoreInWindow($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/PerCoreTlbModel.lean
 run_check "INVARIANT" rg -n '^theorem shootdownCatchUpPerCoreInWindow_preserves_foreign($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/PerCoreTlbModel.lean
 run_check "INVARIANT" rg -n '^theorem shootdownCatchUpPerCoreInWindow_eq_catchUp($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/PerCoreTlbModel.lean
-run_check "INVARIANT" rg -n 'shootdownCatchUpPerCoreInWindow st execCore collapsed' SeLe4n/Kernel/SyscallDispatchEntry.lean
+run_check "INVARIANT" rg -n 'shootdownCatchUpStashingOps st execCore windowFrom windowTo ops\)\)$' SeLe4n/Kernel/SyscallDispatchEntry.lean
+run_check "INVARIANT" rg -n '^    \(shootdownCatchUpPerCoreInWindow st execCore \(collapseShootdownOps posted\) lo hi\) posted$' SeLe4n/Kernel/Architecture/PerCoreTlbModel.lean
+run_check "INVARIANT" rg -n '^theorem shootdownCatchUpStashingOps_eq($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/PerCoreTlbModel.lean
 run_check "INVARIANT" rg -n 'Architecture\.shootdownRoundWindowFrom gen0 st' SeLe4n/Kernel/SyscallDispatchStep.lean
 run_check "INVARIANT" rg -n '^private def runRoundGenerationChecks($|[ ({:\[\]])' tests/SmpTlbShootdownSuite.lean
 # The 12th `proofLayerInvariantBundle` conjunct (`pendingBounded`) carried across
@@ -7281,6 +7299,9 @@ run_check "INVARIANT" rg -n '^theorem setTlbOnCore_comm($|[ ({:\[\]])' SeLe4n/Ke
 run_check "INVARIANT" rg -n '^theorem handleTlbShootdownReqOnCorePerCore_comm($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/PerCoreTlbModel.lean
 run_check "INVARIANT" rg -n '^theorem foldl_handleTlbShootdownReqOnCorePerCore_swap($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/PerCoreTlbModel.lean
 run_check "INVARIANT" rg -n '^theorem tlbShootdown_outer_correct($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/TlbShootdownProtocol.lean
+# The shootdown pools' capacity: a cell returned to a pool at its boot size is
+# dropped, so no pool grows past what boot provisioned.
+run_check "INVARIANT" rg -n '^theorem pushCellCapped_length_le($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/TlbShootdownProtocol.lean
 run_check "INVARIANT" rg -n '^private def runConcurrentUnmapStressChecks($|[ ({:\[\]])' tests/SmpTlbShootdownSuite.lean
 run_check "INVARIANT" rg -n '^private def runConcurrentUnmapDrainChecks($|[ ({:\[\]])' tests/SmpTlbShootdownSuite.lean
 run_check "INVARIANT" rg -n '^private def runShootdownBackpressureChecks($|[ ({:\[\]])' tests/SmpTlbShootdownSuite.lean

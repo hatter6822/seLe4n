@@ -1468,6 +1468,18 @@ structure SystemState where
       list.  Logically one value (`SystemState.with_shootdownAsidOpsSpare`). -/
   shootdownAsidOpsSpare : Squash (List SeLe4n.Kernel.Architecture.TlbInvalidation) :=
     Squash.mk []
+  /-- **The collapse descriptors**: one cell and descriptor per core, provisioned
+      at boot with the full invalidate as its operand, that a full queue's
+      collapse writes its initiator and generation into, so a collapse builds
+      nothing and loses no page descriptor's operand.  Logically one value
+      (`SystemState.with_shootdownCollapseSpare`). -/
+  shootdownCollapseSpare : Squash (List SeLe4n.Kernel.Architecture.TlbShootdownDescriptor) :=
+    Squash.mk []
+  /-- **The collapse operand cell**: the list cell, provisioned at boot, that a
+      commit's posted full invalidate is handed over in.  Logically one value
+      (`SystemState.with_shootdownCollapseOpsSpare`). -/
+  shootdownCollapseOpsSpare : Squash (List SeLe4n.Kernel.Architecture.TlbInvalidation) :=
+    Squash.mk []
   /-- WS-SM SM7.C.1: per-core TLB model — every core's independently
       cached address-translation view.
 
@@ -1782,11 +1794,11 @@ it; the kernel asks the object table. -/
 /-! The ghost readers reduce on a built record and fold back on a state's own
 ghost, so `simp` reads a store's ghost write as the value written. -/
 
-@[simp] theorem SystemState.objectIndex_mk {f_machine f_objects f_objectIndexGhost f_objectIndexSetGhost f_scheduler f_lifecycle f_interfaceRegistry f_idPools f_asidPools f_globalVSpaceRoot f_cdt f_tlb f_tlbShootdown f_shootdownDescriptorSpare f_shootdownOpsSpare f_shootdownAsidDescriptorSpare f_shootdownAsidOpsSpare f_perCoreTlb f_perCoreTlbSpare f_perCoreICache f_pendingIcacheMaintenance f_icacheLedgerSpare f_physicalWrites f_physicalWritesDrained f_declassificationAudit f_declassificationRefusals} :
-    (SystemState.mk f_machine f_objects f_objectIndexGhost f_objectIndexSetGhost f_scheduler f_lifecycle f_interfaceRegistry f_idPools f_asidPools f_globalVSpaceRoot f_cdt f_tlb f_tlbShootdown f_shootdownDescriptorSpare f_shootdownOpsSpare f_shootdownAsidDescriptorSpare f_shootdownAsidOpsSpare f_perCoreTlb f_perCoreTlbSpare f_perCoreICache f_pendingIcacheMaintenance f_icacheLedgerSpare f_physicalWrites f_physicalWritesDrained f_declassificationAudit f_declassificationRefusals).objectIndex = f_objectIndexGhost.out := rfl
+@[simp] theorem SystemState.objectIndex_mk {f_machine f_objects f_objectIndexGhost f_objectIndexSetGhost f_scheduler f_lifecycle f_interfaceRegistry f_idPools f_asidPools f_globalVSpaceRoot f_cdt f_tlb f_tlbShootdown f_shootdownDescriptorSpare f_shootdownOpsSpare f_shootdownAsidDescriptorSpare f_shootdownAsidOpsSpare f_shootdownCollapseSpare f_shootdownCollapseOpsSpare f_perCoreTlb f_perCoreTlbSpare f_perCoreICache f_pendingIcacheMaintenance f_icacheLedgerSpare f_physicalWrites f_physicalWritesDrained f_declassificationAudit f_declassificationRefusals} :
+    (SystemState.mk f_machine f_objects f_objectIndexGhost f_objectIndexSetGhost f_scheduler f_lifecycle f_interfaceRegistry f_idPools f_asidPools f_globalVSpaceRoot f_cdt f_tlb f_tlbShootdown f_shootdownDescriptorSpare f_shootdownOpsSpare f_shootdownAsidDescriptorSpare f_shootdownAsidOpsSpare f_shootdownCollapseSpare f_shootdownCollapseOpsSpare f_perCoreTlb f_perCoreTlbSpare f_perCoreICache f_pendingIcacheMaintenance f_icacheLedgerSpare f_physicalWrites f_physicalWritesDrained f_declassificationAudit f_declassificationRefusals).objectIndex = f_objectIndexGhost.out := rfl
 
-@[simp] theorem SystemState.objectIndexSet_mk {f_machine f_objects f_objectIndexGhost f_objectIndexSetGhost f_scheduler f_lifecycle f_interfaceRegistry f_idPools f_asidPools f_globalVSpaceRoot f_cdt f_tlb f_tlbShootdown f_shootdownDescriptorSpare f_shootdownOpsSpare f_shootdownAsidDescriptorSpare f_shootdownAsidOpsSpare f_perCoreTlb f_perCoreTlbSpare f_perCoreICache f_pendingIcacheMaintenance f_icacheLedgerSpare f_physicalWrites f_physicalWritesDrained f_declassificationAudit f_declassificationRefusals} :
-    (SystemState.mk f_machine f_objects f_objectIndexGhost f_objectIndexSetGhost f_scheduler f_lifecycle f_interfaceRegistry f_idPools f_asidPools f_globalVSpaceRoot f_cdt f_tlb f_tlbShootdown f_shootdownDescriptorSpare f_shootdownOpsSpare f_shootdownAsidDescriptorSpare f_shootdownAsidOpsSpare f_perCoreTlb f_perCoreTlbSpare f_perCoreICache f_pendingIcacheMaintenance f_icacheLedgerSpare f_physicalWrites f_physicalWritesDrained f_declassificationAudit f_declassificationRefusals).objectIndexSet = f_objectIndexSetGhost.out := rfl
+@[simp] theorem SystemState.objectIndexSet_mk {f_machine f_objects f_objectIndexGhost f_objectIndexSetGhost f_scheduler f_lifecycle f_interfaceRegistry f_idPools f_asidPools f_globalVSpaceRoot f_cdt f_tlb f_tlbShootdown f_shootdownDescriptorSpare f_shootdownOpsSpare f_shootdownAsidDescriptorSpare f_shootdownAsidOpsSpare f_shootdownCollapseSpare f_shootdownCollapseOpsSpare f_perCoreTlb f_perCoreTlbSpare f_perCoreICache f_pendingIcacheMaintenance f_icacheLedgerSpare f_physicalWrites f_physicalWritesDrained f_declassificationAudit f_declassificationRefusals} :
+    (SystemState.mk f_machine f_objects f_objectIndexGhost f_objectIndexSetGhost f_scheduler f_lifecycle f_interfaceRegistry f_idPools f_asidPools f_globalVSpaceRoot f_cdt f_tlb f_tlbShootdown f_shootdownDescriptorSpare f_shootdownOpsSpare f_shootdownAsidDescriptorSpare f_shootdownAsidOpsSpare f_shootdownCollapseSpare f_shootdownCollapseOpsSpare f_perCoreTlb f_perCoreTlbSpare f_perCoreICache f_pendingIcacheMaintenance f_icacheLedgerSpare f_physicalWrites f_physicalWritesDrained f_declassificationAudit f_declassificationRefusals).objectIndexSet = f_objectIndexSetGhost.out := rfl
 
 @[simp] theorem SystemState.objectIndexGhost_out (st : SystemState) :
     st.objectIndexGhost.out = st.objectIndex := rfl
@@ -1969,6 +1981,12 @@ theorem _root_.SeLe4n.Kernel.Architecture.PhysicalWriteLedger.fresh_eq
     (l : SeLe4n.Kernel.Architecture.PhysicalWriteLedger) : l.fresh = l := by
   cases l
   simp only [SeLe4n.Kernel.Architecture.PhysicalWriteLedger.fresh, ByteArray.empty_append]
+
+/-- WS-SX SX53.3 part 3.7.1: **the boot's copy keeps the provisioned size**:
+the installed state's buffer is `ledgerCapacity` entries, allocated here once. -/
+theorem _root_.SeLe4n.Kernel.Architecture.PhysicalWriteLedger.size_fresh
+    (l : SeLe4n.Kernel.Architecture.PhysicalWriteLedger) : l.fresh.bytes.size = l.bytes.size := by
+  rw [SeLe4n.Kernel.Architecture.PhysicalWriteLedger.fresh_eq]
 
 /-- WS-ZA ZA6.32: **the physical-write ledger prepared at boot** — the installed
 state's ledger gets its own record and buffer
@@ -2178,6 +2196,8 @@ instance : Inhabited SystemState where
     shootdownOpsSpare := Squash.mk []
     shootdownAsidDescriptorSpare := Squash.mk []
     shootdownAsidOpsSpare := Squash.mk []
+    shootdownCollapseSpare := Squash.mk []
+    shootdownCollapseOpsSpare := Squash.mk []
     -- WS-SM SM7.C.1: every core's TLB view starts empty (no stale
     -- translations at boot).  Explicit listing pins the default-state
     -- invariant so `default_perCoreTlb` discharges via
@@ -2387,6 +2407,24 @@ replacing it leaves the state as it is. -/
 theorem SystemState.with_shootdownAsidOpsSpare (st : SystemState)
     (v : Squash (List SeLe4n.Kernel.Architecture.TlbInvalidation)) :
     { st with shootdownAsidOpsSpare := v } = st := by
+  cases st
+  simp only [SystemState.mk.injEq, and_true, true_and]
+  exact Subsingleton.elim _ _
+
+/-- A state's collapse descriptors are logically one value — replacing them
+leaves the state as it is. -/
+theorem SystemState.with_shootdownCollapseSpare (st : SystemState)
+    (v : Squash (List SeLe4n.Kernel.Architecture.TlbShootdownDescriptor)) :
+    { st with shootdownCollapseSpare := v } = st := by
+  cases st
+  simp only [SystemState.mk.injEq, and_true, true_and]
+  exact Subsingleton.elim _ _
+
+/-- A state's collapse operand cell is logically one value — replacing it
+leaves the state as it is. -/
+theorem SystemState.with_shootdownCollapseOpsSpare (st : SystemState)
+    (v : Squash (List SeLe4n.Kernel.Architecture.TlbInvalidation)) :
+    { st with shootdownCollapseOpsSpare := v } = st := by
   cases st
   simp only [SystemState.mk.injEq, and_true, true_and]
   exact Subsingleton.elim _ _
