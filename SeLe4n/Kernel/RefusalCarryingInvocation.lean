@@ -1106,7 +1106,11 @@ refusal is read where it is, never rebuilt. -/
                   else
                     -- The remap's writes would not land in place: the remap's
                     -- own specification runs (no refusal is left to read).
-                    RefusalCarrying.ofKernel (vspaceMapOrRemapFromFrameCap tid executingCore args) st
+                    -- (Matched here, not through `RefusalCarrying.ofKernel`, so no
+                    -- partial application of the operation is built.)
+                    match vspaceMapOrRemapFromFrameCap tid executingCore args st with
+                    | .error e => .error (e, st)
+                    | .ok r => .ok r
               else
                 -- A fresh mapping: the frame's own refusals first, read before
                 -- any write and answered on the state the call was made in
@@ -1268,9 +1272,12 @@ refusal is read where it is, never rebuilt. -/
           -- A slot the words do not resolve: the issue's own specification
           -- answers, in seL4's order (the walk's refusal against the
           -- untyped's and the root's).
+          -- (Matched here, not through `RefusalCarrying.ofKernel`, so no
+          -- partial application of the operation is built.)
           (fun _ =>
-            RefusalCarrying.ofKernel
-              (asidControlMakePoolFromCap tid (some utAddr) (some rootAddr) (.ok args)) st)
+            match asidControlMakePoolFromCap tid (some utAddr) (some rootAddr) (.ok args) st with
+            | .error e => .error (e, st)
+            | .ok r => .ok r)
           (fun pCnode pSlot dCnode dSlot =>
             if Architecture.asidControlMakePoolAdmittedAt pCnode pSlot dCnode dSlot st then
               .ok ((), Architecture.asidControlMakePoolPerformAt pCnode pSlot dCnode dSlot st)
@@ -2051,6 +2058,7 @@ theorem dispatchInvocationByR_eq_of_ordinary (ctx : LabelingContext) (sid : Sysc
                     vspaceMapOrRemapFromFrameCap_of_remapAdmitted tid executingCore args st
                       frameSlot frameCap frame rootId hRs hLive hRf hIn]
                 · simp only [RefusalCarrying.ofKernel, dispatchInvocationBy, hD, hX, hO]
+                  split <;> simp_all
             · next hLive =>
               have hLive' : capabilityMappingLive st frameCap = false := by simpa using hLive
               cases hFA : frameMappingAdmissible frameCap frame args.perms with
@@ -2274,6 +2282,7 @@ theorem dispatchInvocationByR_eq_of_ordinary (ctx : LabelingContext) (sid : Sysc
         | error e =>
           dsimp only [RefusalCarrying.ofKernel, dispatchInvocationBy]
           simp only [hD, hX, hY]
+          split <;> simp_all
         | ok pr =>
           obtain ⟨parent, dst⟩ := pr
           dsimp only
