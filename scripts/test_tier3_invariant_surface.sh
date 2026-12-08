@@ -7210,8 +7210,10 @@ run_check "INVARIANT" rg -n 'tlbInvalidationConsistent_perCore st' SeLe4n/Kernel
 # appeared in this file only inside comments since the live catch-up was
 # restricted to the round window — so the anchor asserted the live per-core
 # wiring while checking three docstrings.  Re-pointed at the call the seam
-# actually makes; the code view is what exposed it.
-run_check "INVARIANT" rg -n 'Architecture.shootdownCatchUpPerCoreInWindow' \
+# actually makes; the code view is what exposed it.  The seam now runs the
+# catch-up and the operands' return as one call, whose body the anchor on
+# `shootdownCatchUpStashingOps` in PerCoreTlbModel.lean pins to the catch-up.
+run_check "INVARIANT" rg -n 'Architecture.shootdownCatchUpStashingOps' \
   SeLe4n/Kernel/SyscallDispatchEntry.lean
 run_check "INVARIANT" rg -n '^private def runPerCoreTlbOperationalChecks($|[ ({:\[\]])' tests/SmpTlbShootdownSuite.lean
 # WS-SM SM7.F.4: live fill + initiator-atomic VSpace seams (the live `.vspaceMap`
