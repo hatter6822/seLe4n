@@ -110,7 +110,7 @@ which records no mapping, and its derivation edge. -/
 theorem irqControlGet_mappingStage {control dst : CSpaceAddr} {line : Nat}
     {st st' : SystemState} (h : irqControlGet control dst line st = .ok ((), st')) :
     MappingStage st st' := by
-  unfold irqControlGet at h
+  rw [irqControlGet_eq_signalThenInsert] at h
   cases hR : irqControlLineRefusal st line with
   | some e => rw [hR] at h; cases h
   | none =>

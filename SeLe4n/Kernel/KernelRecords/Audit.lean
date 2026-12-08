@@ -72,7 +72,7 @@ derivation edge. -/
 theorem irqControlGet {control dst : CSpaceAddr} {line : Nat} {st st' : SystemState}
     (hInv : st.objects.invExt) (h : _root_.SeLe4n.Kernel.irqControlGet control dst line st = .ok ((), st')) :
     RecordsFrame st st' := by
-  unfold _root_.SeLe4n.Kernel.irqControlGet at h
+  rw [_root_.SeLe4n.Kernel.irqControlGet_eq_signalThenInsert] at h
   cases hR : irqControlLineRefusal st line with
   | some e => rw [hR] at h; cases h
   | none =>

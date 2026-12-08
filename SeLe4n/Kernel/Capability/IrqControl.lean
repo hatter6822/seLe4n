@@ -98,19 +98,60 @@ def irqControlGetPerformAt (srcCnode : SeLe4n.ObjId) (srcSlot : SeLe4n.Slot)
     SystemState :=
   irqControlGetPerform ⟨srcCnode, srcSlot⟩ ⟨dstCnode, dstSlot⟩ line st
 
-/-- **`seL4_IRQControl_Get`**: the checks, then the line put at `IRQSignal`,
-the handler capability inserted at `dst`, and the derivation edge from the
-interrupt-control capability's slot `control` recorded (`cteInsert`), so a
-revocation of that capability reaches every handler it issued. -/
+/-- **`seL4_IRQControl_Get`**: every check before any write, as seL4's
+`decodeIRQControlInvocation` makes them: the line checks
+(`irqControlLineRefusal`), then the destination's (`cspaceDstRefusalAt`, seL4's
+`ensureEmptySlot`); then the writes (`irqControlGetPerform`): the line put at
+`IRQSignal`, the handler capability inserted at `dst`, and the derivation edge
+from the interrupt-control capability's slot `control` recorded (`cteInsert`),
+so a revocation of that capability reaches every handler it issued. -/
 def irqControlGet (control dst : CSpaceAddr) (line : Nat) : Kernel Unit :=
   fun st =>
     match irqControlLineRefusal st line with
     | some e => .error e
     | none =>
-      match cspaceInsertSlot dst (Capability.irqHandlerOf line)
-          (Architecture.setIrqLineSignal st line true) with
-      | .error e => .error e
-      | .ok ((), st') => .ok ((), st'.cdtAddChild control dst .mint)
+      match cspaceDstRefusalAt dst.cnode dst.slot st with
+      | some e => .error e
+      | none => .ok ((), irqControlGetPerform control dst line st)
+
+/-- The line's state is no CNode, so writing it leaves the destination's
+refusal as it was. -/
+theorem cspaceDstRefusalAt_setIrqLineSignal (dst : CSpaceAddr) (st : SystemState) (line : Nat)
+    (b : Bool) :
+    cspaceDstRefusalAt dst.cnode dst.slot (Architecture.setIrqLineSignal st line b) =
+      cspaceDstRefusalAt dst.cnode dst.slot st := by
+  unfold cspaceDstRefusalAt
+  simp [SystemState.getCNode?]
+
+/-- **The issue as the line's write and then the insert**: the destination's
+checks read the same on the state with the line written, so the issue is the
+line checks, the line put at `IRQSignal`, and the handler capability inserted
+there (`cspaceInsertSlot`, whose refusals are the destination's) with the
+derivation edge recorded. -/
+theorem irqControlGet_eq_signalThenInsert (control dst : CSpaceAddr) (line : Nat)
+    (st : SystemState) :
+    irqControlGet control dst line st =
+      match irqControlLineRefusal st line with
+      | some e => .error e
+      | none =>
+        match cspaceInsertSlot dst (Capability.irqHandlerOf line)
+            (Architecture.setIrqLineSignal st line true) with
+        | .error e => .error e
+        | .ok ((), st') => .ok ((), st'.cdtAddChild control dst .mint) := by
+  obtain ⟨dc, ds⟩ := dst
+  unfold irqControlGet
+  cases irqControlLineRefusal st line with
+  | some e => rfl
+  | none =>
+    simp only
+    cases hD : cspaceDstRefusalAt dc ds st with
+    | some e =>
+      have hD' := (cspaceDstRefusalAt_setIrqLineSignal ⟨dc, ds⟩ st line true).trans hD
+      rw [cspaceInsertSlot_of_dstRefusalAt hD']
+    | none =>
+      have hD' := (cspaceDstRefusalAt_setIrqLineSignal ⟨dc, ds⟩ st line true).trans hD
+      rw [cspaceInsertSlot_of_admitted (cspaceDstAdmitted_of_dstRefusalAt hD')]
+      rfl
 
 /-- An admitted issue is its in-place writes. -/
 theorem irqControlGet_of_admitted {control dst : CSpaceAddr} {line : Nat} {st : SystemState}
@@ -119,11 +160,39 @@ theorem irqControlGet_of_admitted {control dst : CSpaceAddr} {line : Nat} {st : 
   unfold irqControlGetAdmitted at h
   simp only [Bool.and_eq_true, Option.isNone_iff_eq_none] at h
   obtain ⟨hR, hD⟩ := h
-  have hD' : cspaceDstAdmitted dst (Architecture.setIrqLineSignal st line true) = true := by
-    unfold cspaceDstAdmitted at hD ⊢
-    simpa [SystemState.getCNode?, SystemState.getObject?] using hD
-  simp only [irqControlGet, hR, cspaceInsertSlot_of_admitted hD', irqControlGetPerform,
-    cspaceInstallPerform]
+  obtain ⟨dc, ds⟩ := dst
+  simp only [irqControlGet, hR, cspaceDstRefusalAt_of_admitted hD]
+
+/-- **The refusal an issue whose line checks pass answers**: the destination's
+(`cspaceDstRefusalAt`); `illegalState` where it has none, which an issue its
+checks refuse never reaches (`irqControlGet_of_refused`). -/
+@[inline] def irqControlGetDstRefusalAt (dstCnode : SeLe4n.ObjId) (dstSlot : SeLe4n.Slot)
+    (st : SystemState) : KernelError :=
+  match cspaceDstRefusalAt dstCnode dstSlot st with
+  | some e => e
+  | none => .illegalState
+
+/-- An issue its line checks pass and its checks refuse fails with the
+destination's refusal, read before any write. -/
+theorem irqControlGet_of_refused {control : CSpaceAddr} {dstCnode : SeLe4n.ObjId}
+    {dstSlot : SeLe4n.Slot} {line : Nat} {st : SystemState}
+    (hL : irqControlLineRefusal st line = none)
+    (h : irqControlGetAdmitted st ⟨dstCnode, dstSlot⟩ line = false) :
+    irqControlGet control ⟨dstCnode, dstSlot⟩ line st =
+      .error (irqControlGetDstRefusalAt dstCnode dstSlot st) := by
+  unfold irqControlGetAdmitted at h
+  unfold irqControlGet irqControlGetDstRefusalAt
+  simp only [hL, Option.isNone_none, Bool.true_and] at h ⊢
+  cases hD : cspaceDstRefusalAt dstCnode dstSlot st with
+  | some e => rfl
+  | none => rw [cspaceDstAdmitted_of_dstRefusalAt hD] at h; cases h
+
+/-- **The refusal an acknowledge answers**: a line that is no device line of
+the board (`Architecture.irqHandlerAck`). -/
+theorem irqHandlerAck_of_refused {line : Nat} {st : SystemState}
+    (h : Architecture.deviceInterruptLine st line = false) :
+    Architecture.irqHandlerAck line st = .error .invalidIrq := by
+  unfold Architecture.irqHandlerAck; simp [h]
 
 /-- **Whether a capability may be bound to an interrupt line**: a notification
 capability carrying the send right (seL4's `isNotificationCap` and
@@ -250,6 +319,37 @@ def irqHandlerSetNotification (executingCore : Concurrency.CoreId) (line : Nat)
         match cspaceDeleteSlotZombie executingCore (irqNodeAddr line) st with
         | .error e => .error e
         | .ok ((), st1) => cspaceCopy src (irqNodeAddr line) .full st1
+
+/-- **The refusals a bind answers before its delete**, in
+`irqHandlerSetNotification`'s order: a capability that is no notification
+capability with the send right (`invalidCapability 1`), then a line with no
+node (`objectNotFound`); `none` where both checks pass. -/
+@[inline] def irqHandlerSetNotificationRefusalAt (st : SystemState) (line : Nat)
+    (cap : Capability) : Option KernelError :=
+  if !irqNotificationCapAdmitted st cap then
+    some (.invalidCapability irqHandlerNotificationCapNumber)
+  else if !cnodeInvoked (irqNodeId line) st then some .objectNotFound
+  else none
+
+/-- A bind its capability or line check refuses fails with that refusal,
+before any write. -/
+theorem irqHandlerSetNotification_of_refusalAt {ec : Concurrency.CoreId} {line : Nat}
+    {src : CSpaceAddr} {cap : Capability} {st : SystemState} {e : KernelError}
+    (hL : st.lookupSlotCap src = some cap)
+    (h : irqHandlerSetNotificationRefusalAt st line cap = some e) :
+    irqHandlerSetNotification ec line src st = .error e := by
+  unfold irqHandlerSetNotificationRefusalAt at h
+  unfold irqHandlerSetNotification
+  simp only [hL]
+  cases hA : irqNotificationCapAdmitted st cap with
+  | false => simp only [hA, Bool.not_false, ↓reduceIte, Option.some.injEq] at h ⊢; rw [h]
+  | true =>
+    cases hC : cnodeInvoked (irqNodeId line) st with
+    | false =>
+      simp only [hA, hC, Bool.not_true, Bool.not_false, Bool.false_eq_true, ↓reduceIte,
+        Option.some.injEq] at h ⊢
+      rw [h]
+    | true => simp [hA, hC] at h
 
 /-- An admitted bind is its in-place writes. -/
 theorem irqHandlerSetNotification_of_admitted {ec : Concurrency.CoreId} {line : Nat}

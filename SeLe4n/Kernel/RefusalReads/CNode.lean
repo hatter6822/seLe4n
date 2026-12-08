@@ -27,51 +27,6 @@ namespace SeLe4n.Kernel
 
 open SeLe4n.Model
 
-/-- **`cspaceInsertSlot`'s refusal at slot `dstSlot` of `dstCNode`**: no CNode
-(`objectNotFound`), a slot the CNode cannot address (`invalidArgument 0`), or
-an occupied slot (`targetSlotOccupied`). -/
-@[inline] def cspaceDstRefusalAt (dstCNode : SeLe4n.ObjId) (dstSlot : SeLe4n.Slot)
-    (st : SystemState) : Option KernelError :=
-  match st.getCNode? dstCNode with
-  | some cn =>
-    if !cn.slotAddressable dstSlot then some (.invalidArgument 0)
-    else if (cn.lookup dstSlot).isSome then some .targetSlotOccupied
-    else none
-  | none => some .objectNotFound
-
-theorem cspaceInsertSlot_of_dstRefusalAt {dstCNode : SeLe4n.ObjId} {dstSlot : SeLe4n.Slot}
-    {st : SystemState} {e : KernelError} (h : cspaceDstRefusalAt dstCNode dstSlot st = some e)
-    (cap : Capability) : cspaceInsertSlot ⟨dstCNode, dstSlot⟩ cap st = .error e := by
-  unfold cspaceDstRefusalAt at h
-  unfold cspaceInsertSlot
-  cases hC : st.getCNode? dstCNode with
-  | none => simp only [hC, Option.some.injEq] at h ⊢; rw [h]
-  | some cn =>
-    simp only [hC] at h ⊢
-    by_cases hA : cn.slotAddressable dstSlot = true
-    · simp only [hA, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at h ⊢
-      cases hL : cn.lookup dstSlot with
-      | none => simp [hL] at h
-      | some c => simp only [hL, Option.isSome_some, ↓reduceIte, Option.some.injEq] at h ⊢; rw [h]
-    · simp only [hA, Bool.not_false, ↓reduceIte, Option.some.injEq] at h ⊢; rw [h]
-
-/-- A destination with no refusal is admitted. -/
-theorem cspaceDstAdmitted_of_dstRefusalAt {dstCNode : SeLe4n.ObjId} {dstSlot : SeLe4n.Slot}
-    {st : SystemState} (h : cspaceDstRefusalAt dstCNode dstSlot st = none) :
-    cspaceDstAdmitted ⟨dstCNode, dstSlot⟩ st = true := by
-  unfold cspaceDstRefusalAt at h
-  unfold cspaceDstAdmitted
-  cases hC : st.getCNode? dstCNode with
-  | none => simp [hC] at h
-  | some cn =>
-    simp only [hC] at h ⊢
-    by_cases hA : cn.slotAddressable dstSlot = true
-    · simp only [hA, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at h
-      cases hL : cn.lookup dstSlot with
-      | none => simp [hA]
-      | some c => simp [hL] at h
-    · simp [hA] at h
-
 /-- **A lookup's refusal on an empty slot of `cnode`**: `invalidCapability 0`
 when `cnode` is a CNode, `objectNotFound` otherwise (`cspaceLookupSlot`). -/
 @[inline] def cspaceLookupRefusalAt (cnode : SeLe4n.ObjId) (st : SystemState) : KernelError :=

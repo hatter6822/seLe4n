@@ -908,9 +908,9 @@ refusal is read where it is, never rebuilt. -/
   | .irqHandlerAck =>
     match cap.target with
     | .irqHandler line =>
-        RefusalCarrying.ofChecked (Architecture.deviceInterruptLine st line)
+        RefusalCarrying.ofCheckedExact (Architecture.deviceInterruptLine st line)
           (fun st => Architecture.setInterruptLineMask st line false)
-          (dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap) st
+          (fun _ => .invalidIrq) st
     | _ => .error (.invalidCapability 0, st)
   -- WS-ZA ZA6.32: the issue reads the decode, the line checks and the two
   -- slots, then the destination's emptiness, before it writes the line and
@@ -931,9 +931,9 @@ refusal is read where it is, never rebuilt. -/
           resolveIssuingSlotsAtK tid capAddr rootAddr args.dstIndex args.dstDepth st
             (fun e => .error (e, st))
             (fun srcCnode srcSlot dstCnode dstSlot =>
-              RefusalCarrying.ofChecked (irqControlGetAdmittedAt dstCnode dstSlot args.line st)
+              RefusalCarrying.ofCheckedExact (irqControlGetAdmittedAt dstCnode dstSlot args.line st)
                 (fun st => irqControlGetPerformAt srcCnode srcSlot dstCnode dstSlot args.line st)
-                (dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap) st)
+                (fun st => irqControlGetDstRefusalAt dstCnode dstSlot st) st)
     | _ => .error (.invalidCapability 0, st)
   -- WS-ZA ZA6.32: the bind reads the decode, the named capability's slot, its
   -- notification and send right, the line's node and the node slot's delete
@@ -949,18 +949,19 @@ refusal is read where it is, never rebuilt. -/
         resolveCallerCapSlotK tid ntfnCPtr (some .write) st
           (KernelError.argumentCapRefusal irqHandlerNotificationCapNumber (fun e => .error (e, st)))
           (fun srcCnode srcSlot ncap _ =>
-            RefusalCarrying.ofChecked (irqHandlerSetNotificationAdmitted st line srcCnode ncap)
+            RefusalCarrying.ofCheckedRefusing (irqHandlerSetNotificationAdmitted st line srcCnode ncap)
               (fun st => irqHandlerSetNotificationBindAt executingCore line srcCnode srcSlot ncap st)
-              (dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap) st)
+              (fun st => irqHandlerSetNotificationRefusalAt st line ncap)
+              (irqHandlerSetNotification executingCore line ⟨srcCnode, srcSlot⟩) st)
     | _ => .error (.invalidCapability 0, st)
   -- WS-ZA ZA6.32: the clear reads the line's node, then empties its slot by
   -- the zombie delete every slot delete is (`zombieDeleteRun`).
   | .irqHandlerClear =>
     match cap.target with
     | .irqHandler line =>
-        RefusalCarrying.ofCheckedRun (cnodeInvoked (irqNodeAddr line).cnode st)
+        RefusalCarrying.ofCheckedRunRefusing (cnodeInvoked (irqNodeAddr line).cnode st)
           (fun st => zombieDeleteRunR executingCore (irqNodeAddr line).cnode (irqNodeAddr line).slot st)
-          (dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap) st
+          (fun _ => .objectNotFound) st
     | _ => .error (.invalidCapability 0, st)
   | .tcbBindNotification =>
     match cap.target with
@@ -1768,9 +1769,11 @@ theorem dispatchInvocationByR_eq_of_ordinary (ctx : LabelingContext) (sid : Sysc
     cases target
     case irqHandler line =>
       dsimp only
-      apply RefusalCarrying.ofChecked_eq
-      intro hA
-      simp only [dispatchInvocationBy, Architecture.irqHandlerAck, hA, ↓reduceIte]
+      apply RefusalCarrying.ofCheckedExact_eq
+      · intro hA
+        simp only [dispatchInvocationBy, Architecture.irqHandlerAck, hA, ↓reduceIte]
+      · intro hA
+        simp only [dispatchInvocationBy, irqHandlerAck_of_refused hA]
     all_goals rfl
   case irqControlGet =>
     cases target
@@ -1796,13 +1799,16 @@ theorem dispatchInvocationByR_eq_of_ordinary (ctx : LabelingContext) (sid : Sysc
             simp [RefusalCarrying.ofKernel, dispatchInvocationBy, irqControlGetFromCap, hD, hX, hL,
               hR]
           | ok pr =>
-            obtain ⟨src, dst⟩ := pr
+            obtain ⟨src, ⟨dc, ds⟩⟩ := pr
             dsimp only
-            apply RefusalCarrying.ofChecked_eq
-            intro hA
-            simp only [dispatchInvocationBy, irqControlGetFromCap, hD, hX, hL, hR,
-              irqControlGet_of_admitted hA]
-            all_goals rfl
+            apply RefusalCarrying.ofCheckedExact_eq
+            · intro hA
+              simp only [dispatchInvocationBy, irqControlGetFromCap, hD, hX, hL, hR,
+                irqControlGet_of_admitted hA]
+              rfl
+            · intro hA
+              simp only [dispatchInvocationBy, irqControlGetFromCap, hD, hX, hL, hR,
+                irqControlGet_of_refused (control := src) hL hA]
     all_goals rfl
   case irqHandlerSetNotification =>
     cases target
@@ -1827,11 +1833,15 @@ theorem dispatchInvocationByR_eq_of_ordinary (ctx : LabelingContext) (sid : Sysc
           obtain ⟨_, _, _, hLk, _, _⟩ :=
             resolveCallerCapSlot_ok tid ntfnCPtr (some .write) st src ncap oid hR
           dsimp only
-          apply RefusalCarrying.ofChecked_eq
-          intro hA
-          simp only [dispatchInvocationBy, irqHandlerSetNotificationFromCap, hD, hR,
-            irqHandlerSetNotification_of_admitted hLk hA]
-          all_goals rfl
+          apply RefusalCarrying.ofCheckedRefusing_eq
+          · intro hA
+            simp only [dispatchInvocationBy, irqHandlerSetNotificationFromCap, hD, hR,
+              irqHandlerSetNotification_of_admitted hLk hA]
+          · intro _ e hE
+            simp only [dispatchInvocationBy, irqHandlerSetNotificationFromCap, hD, hR,
+              irqHandlerSetNotification_of_refusalAt hLk hE]
+          · intro _ _
+            simp only [dispatchInvocationBy, irqHandlerSetNotificationFromCap, hD, hR]
     all_goals rfl
   case irqHandlerClear => simp [invocationPreemptible] at hO
   case tcbBindNotification =>
@@ -2303,15 +2313,18 @@ theorem dispatchInvocationByR_agrees (ctx : LabelingContext) (sid : SyscallId)
     cases target
     case irqHandler line =>
       dsimp only
-      apply RefusalCarrying.ofCheckedRun_agrees
-      intro hA
-      have hF : cspaceDeleteFinalisingAdmitted (irqNodeAddr line) st = true :=
-        cspaceDeleteFinalisingAdmitted_of_cnodeInvoked hA
-      have hA' : cnodeInvoked (irqNodeId line) st = true := hA
-      simp only [dispatchInvocationBy, irqHandlerClear, hA', Bool.not_true, Bool.false_eq_true,
-        ↓reduceIte, cspaceDeleteSlotZombie_of_admitted hF]
-      unfold zombieDeleteRunR; rw [zombieDeleteRunK_eq]
-      exact RefusalCarrying.agrees_deleteRun _ _ rfl
+      apply RefusalCarrying.ofCheckedRunRefusing_agrees
+      · intro hA
+        have hF : cspaceDeleteFinalisingAdmitted (irqNodeAddr line) st = true :=
+          cspaceDeleteFinalisingAdmitted_of_cnodeInvoked hA
+        have hA' : cnodeInvoked (irqNodeId line) st = true := hA
+        simp only [dispatchInvocationBy, irqHandlerClear, hA', Bool.not_true, Bool.false_eq_true,
+          ↓reduceIte, cspaceDeleteSlotZombie_of_admitted hF]
+        unfold zombieDeleteRunR; rw [zombieDeleteRunK_eq]
+        exact RefusalCarrying.agrees_deleteRun _ _ rfl
+      · intro hA
+        have hA' : cnodeInvoked (irqNodeId line) st = false := hA
+        simp only [dispatchInvocationBy, irqHandlerClear, hA', Bool.not_false, ↓reduceIte]
     all_goals (left; rfl)
   case cspaceDelete =>
     cases target
