@@ -1157,6 +1157,18 @@ def nonExecutedTransitionsPlain : List Name :=
   -- WS-ZA ZA5.2: the routed configure's specification arm; the entry runs its
   -- refusal-carrying form `dispatchConfigureByR` (`dispatchConfigureByR_eq`).
   , `SeLe4n.Kernel.dispatchConfigureBy
+  -- WS-SX SX53.3 part 3.7.2: the routed copy's specification arm; the entry
+  -- runs `dispatchCopyByR` (`dispatchCopyByR_eq`), whose refusals are read in
+  -- place (`SpecificationDispatchUnreached` checks no entry reaches this).
+  , `SeLe4n.Kernel.dispatchCopyBy
+  -- WS-SX SX53.3 part 3.7.2: the routed invocations' specification
+  -- dispatcher; the entry runs `dispatchInvocationByR`
+  -- (`dispatchInvocationByR_eq_of_ordinary`), whose refusals are read in
+  -- place.
+  , `SeLe4n.Kernel.dispatchInvocationBy
+  -- WS-SX SX53.3 part 3.7.2: the routed mint's specification arm; the entry
+  -- runs `dispatchMintByR` (`dispatchMintByR_eq`).
+  , `SeLe4n.Kernel.dispatchMintBy
   -- WS-SX SX6.3 (D9): the routed untyped retype's specification arm; the
   -- entry runs its refusal-carrying form `dispatchRetypeByR`
   -- (`dispatchRetypeByR_eq`).

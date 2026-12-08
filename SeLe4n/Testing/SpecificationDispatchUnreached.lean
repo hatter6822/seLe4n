@@ -13,6 +13,7 @@ import SeLe4n
 import SeLe4n.Platform.Staged
 import SeLe4n.Platform.Exerciser
 import SeLe4n.Testing.CompiledReachAnalysis
+import SeLe4n.Testing.DeclarationKind
 
 /-!
 # No compiled kernel entry reaches the specification dispatch
@@ -36,10 +37,11 @@ named here before it is inlined, so the walk sees what the optimised code runs.
 
 **Fail closed.**  A project constant whose body the walk cannot read
 (`toDecl` refuses it) is a failure, not a leaf.  Only constants with no body to
-compile stop the walk: constructors, recursors, inductive types, quotient
-primitives, `@[extern]` and `[init]` declarations (`toDecl`'s `.extern`
-value), and constants of modules outside the project, which cannot name a
-project constant.
+compile stop the walk: a declaration that is not body-bearing (the owner of
+that question, `DeclarationKind.bodyBearingName`: constructors, recursors,
+inductive types and the like), `@[extern]` and `[init]` declarations
+(`toDecl`'s `.extern` value), and constants of modules outside the project,
+which cannot name a project constant.
 
 **The relation is tested, not the token**: the same walk from a witness
 that reaches `dispatchInvocationBy` through an intermediate definition must
@@ -63,12 +65,6 @@ def isProjectConstant (env : Environment) (c : Name) : Bool :=
   | some i => (env.header.moduleNames[i.toNat]?.map (·.getRoot == `SeLe4n)).getD true
   | none => env.contains c
 
-/-- Whether `c` has no body for the compiler to compile. -/
-def bodiless (env : Environment) (c : Name) : Bool :=
-  match env.find? c with
-  | some (.ctorInfo _) | some (.recInfo _) | some (.inductInfo _) | some (.quotInfo _) => true
-  | _ => false
-
 /-- What the walk found: each reached constant with the one it was reached
 from, and the constants whose body could not be read. -/
 structure Walk where
@@ -86,7 +82,7 @@ def walk (roots : Array Name) : CoreM Walk := do
     work := work.tail!
     if w.parent.contains c then continue
     w := { w with parent := w.parent.insert c from_ }
-    if !isProjectConstant env c || bodiless env c then continue
+    if !isProjectConstant env c || !DeclarationKind.bodyBearingName env c then continue
     if let some r := Compiler.getImplementedBy? env c then
       work := (r, c) :: work
       continue
