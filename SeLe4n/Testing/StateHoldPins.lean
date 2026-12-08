@@ -32,7 +32,7 @@ built over it).
 namespace SeLe4n.Testing.StateHoldPins
 open SeLe4n.Testing.StateHoldAnalysis
 
-/-- 3870 holds in 1059 entries. -/
+/-- 3887 holds in 1075 entries. -/
 def pinnedHolds : Array PinnedHold := #[
   { kind := "alias", caller := "Array.append._redArg",
       callee := "_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.Array.append.spec_0._redArg", count := 2 }
@@ -448,6 +448,11 @@ def pinnedHolds : Array PinnedHold := #[
       callee := "SeLe4n.Kernel.SchedContextOps.unbindVacateRunningCore", count := 2 }
   , { kind := "alias", caller := "SeLe4n.Kernel.invocationRoutedArm",
       callee := "SeLe4n.Kernel.asidPoolAssignLabelAdmits", count := 1 }
+  -- Retarget (owner-approved) of `invocationRoutedArm -> dispatchInvocationBy` (alias 22):
+  -- the move fallback's labeling context; WS-SX SX53.3 part 3.7.3 proves the reader exact
+  -- and deletes it.
+  , { kind := "alias", caller := "SeLe4n.Kernel.invocationRoutedArm",
+      callee := "SeLe4n.Kernel.cspaceMoveChecked", count := 1 }
   -- WS-SX SX53.3 part 2: the revoke and delete arms thread the state through
   -- the one out-of-line delete loop, replacing their holds on
   -- `cspaceRevokePerformAt`, `retireFinalObject` and `threadSlotCopiedImpl`.
@@ -461,8 +466,26 @@ def pinnedHolds : Array PinnedHold := #[
       callee := "SeLe4n.Kernel.markCandidacyGainFor", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.invocationRoutedArm",
       callee := "SeLe4n.Kernel.markKeyChangeParts", count := 2 }
+  -- Retarget (owner-approved): replaces `state invocationRoutedArm -> notificationFlowGate` (1),
+  -- the same call; the context is no longer used after it (the dispatch fallback is gone).
+  , { kind := "alias", caller := "SeLe4n.Kernel.invocationRoutedArm",
+      callee := "SeLe4n.Kernel.notificationFlowGate", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.invocationRoutedArm",
       callee := "SeLe4n.Kernel.retireFinalObject", count := 1 }
+  -- Retarget (owner-approved): replaces
+  -- `state invocationRoutedArm -> schedContextBindLabelAdmits` (1), the same call; the
+  -- context is no longer used after it (the dispatch fallback is gone).
+  , { kind := "alias", caller := "SeLe4n.Kernel.invocationRoutedArm",
+      callee := "SeLe4n.Kernel.schedContextBindLabelAdmits", count := 1 }
+  -- Retarget (owner-approved): replaces
+  -- `state invocationRoutedArm -> schedContextBindNotificationLabelAdmits` (1), the same call; the
+  -- context is no longer used after it (the dispatch fallback is gone).
+  , { kind := "alias", caller := "SeLe4n.Kernel.invocationRoutedArm",
+      callee := "SeLe4n.Kernel.schedContextBindNotificationLabelAdmits", count := 1 }
+  -- Retarget (owner-approved): replaces `revokeServiceChecked -> serviceEndpointWriteAdmitted`
+  -- (alias 1); the revoke arm now reads the check in place.
+  , { kind := "alias", caller := "SeLe4n.Kernel.invocationRoutedArm",
+      callee := "SeLe4n.Kernel.serviceEndpointWriteAdmitted", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.invocationRoutedArm",
       callee := "SeLe4n.Kernel.threadSlotCopiedImpl", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.invocationRoutedArm",
@@ -605,6 +628,10 @@ def pinnedHolds : Array PinnedHold := #[
       callee := "SeLe4n.Model.SystemState.releaseRemoveAnywhere", count := 2 }
   , { kind := "alias", caller := "SeLe4n.Kernel.overflowOneRoutedArm",
       callee := "SeLe4n.Model.SystemState.updateSchedContextImpl._at_.SeLe4n.Kernel.overflowOneRoutedArm.spec_0", count := 2 }
+  -- Retarget (owner-approved): replaces `field overflowOneRoutedArm -> «a closure»` (1), the same
+  -- application; no parent stays live now the copy and mint calls are gone.
+  , { kind := "alias", caller := "SeLe4n.Kernel.overflowOneRoutedArm",
+      callee := "«a closure»", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.overflowedRoutedArm",
       callee := "SeLe4n.Kernel.serviceEndpointWriteAdmitted", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.overflowedRoutedArm",
@@ -617,6 +644,10 @@ def pinnedHolds : Array PinnedHold := #[
       callee := "SeLe4n.Model.SystemState.releaseRemoveAnywhere", count := 2 }
   , { kind := "alias", caller := "SeLe4n.Kernel.overflowedRoutedArm",
       callee := "SeLe4n.Model.SystemState.updateSchedContextImpl._at_.SeLe4n.Kernel.overflowOneRoutedArm.spec_0", count := 2 }
+  -- Retarget (owner-approved): replaces `field overflowedRoutedArm -> «a closure»` (2), the same
+  -- application; no parent stays live now the copy and mint calls are gone.
+  , { kind := "alias", caller := "SeLe4n.Kernel.overflowedRoutedArm",
+      callee := "«a closure»", count := 2 }
   , { kind := "alias", caller := "SeLe4n.Kernel.perCoreRescheduleEntry",
       callee := "SeLe4n.Kernel.Architecture.clearIcacheMaintenanceCells", count := 1 }
   , { kind := "alias", caller := "SeLe4n.Kernel.perCoreRescheduleEntry",
@@ -1659,6 +1690,14 @@ def pinnedHolds : Array PinnedHold := #[
       callee := "SeLe4n.Kernel.Architecture.IpcBufferRead.syncedWordFromW", count := 3 }
   , { kind := "state", caller := "SeLe4n.Kernel.invocationRoutedArm",
       callee := "SeLe4n.Kernel.Architecture.IpcBufferValidation.setIPCBufferFrom", count := 1 }
+  -- Retarget (owner-approved) of `invocationRoutedArm -> dispatchInvocationBy` (state 22):
+  -- an op-spec fallback; WS-SX SX53.3 part 3.7.3 proves the reader exact and deletes it.
+  , { kind := "state", caller := "SeLe4n.Kernel.invocationRoutedArm",
+      callee := "SeLe4n.Kernel.Architecture.pageTableMap", count := 1 }
+  -- Retarget (owner-approved) of `invocationRoutedArm -> dispatchInvocationBy` (state 22):
+  -- an op-spec fallback; WS-SX SX53.3 part 3.7.3 proves the reader exact and deletes it.
+  , { kind := "state", caller := "SeLe4n.Kernel.invocationRoutedArm",
+      callee := "SeLe4n.Kernel.Architecture.pageTableUnmap", count := 1 }
   , { kind := "state", caller := "SeLe4n.Kernel.invocationRoutedArm",
       callee := "SeLe4n.Kernel.Lifecycle.Suspend.restartThreadOnCore", count := 1 }
   , { kind := "state", caller := "SeLe4n.Kernel.invocationRoutedArm",
@@ -1673,8 +1712,24 @@ def pinnedHolds : Array PinnedHold := #[
       callee := "SeLe4n.Kernel.SchedContextOps.schedContextUnbindThreadObjectOnCore", count := 1 }
   , { kind := "state", caller := "SeLe4n.Kernel.invocationRoutedArm",
       callee := "SeLe4n.Kernel.SchedContextOps.schedContextYieldToOnCore", count := 1 }
+  -- Retarget (owner-approved) of `invocationRoutedArm -> dispatchInvocationBy` (state 22):
+  -- an op-spec fallback; WS-SX SX53.3 part 3.7.3 proves the reader exact and deletes it.
+  , { kind := "state", caller := "SeLe4n.Kernel.invocationRoutedArm",
+      callee := "SeLe4n.Kernel.asidControlMakePoolFromCapFields", count := 1 }
+  -- Retarget (owner-approved) of `invocationRoutedArm -> dispatchInvocationBy` (state 22):
+  -- an op-spec fallback; WS-SX SX53.3 part 3.7.3 proves the reader exact and deletes it.
+  , { kind := "state", caller := "SeLe4n.Kernel.invocationRoutedArm",
+      callee := "SeLe4n.Kernel.bindNotification", count := 1 }
+  -- Retarget (owner-approved) of `invocationRoutedArm -> dispatchInvocationBy` (state 22):
+  -- an op-spec fallback; WS-SX SX53.3 part 3.7.3 proves the reader exact and deletes it.
+  , { kind := "state", caller := "SeLe4n.Kernel.invocationRoutedArm",
+      callee := "SeLe4n.Kernel.cspaceMoveChecked", count := 1 }
   , { kind := "state", caller := "SeLe4n.Kernel.invocationRoutedArm",
       callee := "SeLe4n.Kernel.extraCapsFailFrom", count := 1 }
+  -- Retarget (owner-approved) of `invocationRoutedArm -> dispatchInvocationBy` (state 22):
+  -- an op-spec fallback; WS-SX SX53.3 part 3.7.3 proves the reader exact and deletes it.
+  , { kind := "state", caller := "SeLe4n.Kernel.invocationRoutedArm",
+      callee := "SeLe4n.Kernel.irqHandlerSetNotification", count := 1 }
   , { kind := "state", caller := "SeLe4n.Kernel.invocationRoutedArm",
       callee := "SeLe4n.Kernel.lookupServiceChecked", count := 1 }
   , { kind := "state", caller := "SeLe4n.Kernel.invocationRoutedArm",
@@ -1685,8 +1740,20 @@ def pinnedHolds : Array PinnedHold := #[
       callee := "SeLe4n.Kernel.serviceEndpointWriteAdmitted", count := 1 }
   , { kind := "state", caller := "SeLe4n.Kernel.invocationRoutedArm",
       callee := "SeLe4n.Kernel.setThreadCpuAffinityWithMigration", count := 1 }
+  -- Retarget (owner-approved) of `invocationRoutedArm -> dispatchInvocationBy` (state 22):
+  -- an op-spec fallback; WS-SX SX53.3 part 3.7.3 proves the reader exact and deletes it.
+  , { kind := "state", caller := "SeLe4n.Kernel.invocationRoutedArm",
+      callee := "SeLe4n.Kernel.unbindNotification", count := 1 }
   , { kind := "state", caller := "SeLe4n.Kernel.invocationRoutedArm",
       callee := "SeLe4n.Kernel.unmapPageStateInPlace", count := 1 }
+  -- Retarget (owner-approved) of `invocationRoutedArm -> dispatchInvocationBy` (state 22):
+  -- an op-spec fallback; WS-SX SX53.3 part 3.7.3 proves the reader exact and deletes it.
+  , { kind := "state", caller := "SeLe4n.Kernel.invocationRoutedArm",
+      callee := "SeLe4n.Kernel.vspaceMapFromFrameCapFields", count := 1 }
+  -- Retarget (owner-approved) of `invocationRoutedArm -> dispatchInvocationBy` (state 22):
+  -- an op-spec fallback; WS-SX SX53.3 part 3.7.3 proves the reader exact and deletes it.
+  , { kind := "state", caller := "SeLe4n.Kernel.invocationRoutedArm",
+      callee := "SeLe4n.Kernel.vspaceMapOrRemapFromFrameCapFields", count := 1 }
   , { kind := "state", caller := "SeLe4n.Kernel.invocationRoutedArm",
       callee := "«a closure»", count := 1 }
   , { kind := "state", caller := "SeLe4n.Kernel.lookupExtraCaps",
