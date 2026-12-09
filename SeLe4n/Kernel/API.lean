@@ -4236,6 +4236,74 @@ theorem asidControlMakePoolFromCap_of_refused {tid : SeLe4n.ThreadId}
         unfold Architecture.asidControlMakePool
         rw [Architecture.asidControlMakePoolChecks_of_refused hD hA]
 
+/-- **The refusal a MakePool whose slots do not resolve answers**, read from
+the state: the slot resolution's (`resolveMakePoolSlots`), then seL4's checks
+in its order (`Architecture.asidControlMakePoolChecks`), which a destination
+walk that stops short refuses at the latest
+(`asidControlMakePoolFromCap_of_walkRefused`).  The live arm answers it on a
+walk that stops short, so no state is held. -/
+def asidControlMakePoolWalkRefusalAt (tid : SeLe4n.ThreadId) (utAddr rootAddr : SeLe4n.CPtr)
+    (index : SeLe4n.CPtr) (depth : Nat) (st : SystemState) : KernelError :=
+  match resolveMakePoolSlots tid utAddr rootAddr st with
+  | .error e => e
+  | .ok (parent, rootCap?) =>
+    match Architecture.asidControlMakePoolChecks parent rootCap? index depth st with
+    | .error e => e
+    -- Never taken on a walk that stops short (`asidControlMakePoolFromCap_of_walkRefused`).
+    | .ok _ => .illegalState
+
+/-- **A MakePool whose slots do not resolve is refused** with the refusal
+`asidControlMakePoolWalkRefusalAt` reads: the walk that stops short is the
+untyped's or the root's (the slot resolution's own refusal) or the destination's,
+which the checks refuse in their turn (`Architecture.asidControlDstSlot`). -/
+theorem asidControlMakePoolFromCap_of_walkRefused {tid : SeLe4n.ThreadId}
+    {utAddr rootAddr : SeLe4n.CPtr} {args : AsidControlMakePoolArgs} {st : SystemState}
+    {e0 : KernelError}
+    (hR : resolveIssuingSlotsAt tid utAddr rootAddr args.dstIndex args.dstDepth st = .error e0) :
+    asidControlMakePoolFromCap tid (some utAddr) (some rootAddr) (.ok args) st =
+      .error (asidControlMakePoolWalkRefusalAt tid utAddr rootAddr args.dstIndex args.dstDepth st) := by
+  unfold asidControlMakePoolWalkRefusalAt
+  unfold asidControlMakePoolFromCap
+  dsimp only
+  cases hS : resolveMakePoolSlots tid utAddr rootAddr st with
+  | error e => rfl
+  | ok pr =>
+  obtain ⟨parent, rootCap?⟩ := pr
+  dsimp only
+  unfold Architecture.asidControlMakePool
+  cases hC : Architecture.asidControlMakePoolChecks parent rootCap? args.dstIndex args.dstDepth st with
+  | error e => rfl
+  | ok q =>
+  exfalso
+  obtain ⟨dst, k⟩ := q
+  obtain ⟨_, _, _, _, _, _, _, _, _, hD, _⟩ := Architecture.asidControlMakePoolChecks_ok hC
+  unfold resolveMakePoolSlots at hS
+  unfold resolveIssuingSlotsAt at hR
+  cases hT : st.getTcb? tid with
+  | none => rw [hT] at hS; cases hS
+  | some callerTcb =>
+  rw [hT] at hS hR
+  simp only at hS hR
+  cases hP : lookupSlot callerTcb utAddr st with
+  | error f => rw [hP] at hS; cases hS
+  | ok p =>
+  rw [hP] at hS hR
+  simp only at hS hR
+  cases hQ : lookupSlot callerTcb rootAddr st with
+  | error f => rw [hQ] at hS; cases hS
+  | ok rootRef =>
+  rw [hQ] at hS hR
+  simp only [Except.ok.injEq, Prod.mk.injEq] at hS hR
+  obtain ⟨-, rfl⟩ := hS
+  unfold Architecture.asidControlDstSlot at hD
+  cases hK : SystemState.lookupSlotCap st rootRef with
+  | none => rw [hK] at hD; cases hD
+  | some rootCap =>
+  rw [hK] at hD hR
+  simp only at hD hR
+  rw [hD] at hR
+  cases hR
+
 /-- **WS-ZA ZA6.32**: what a successful `.irqControlGet` consists of — the
 decode, the line checks, the resolved slots, and the issue. -/
 theorem irqControlGetFromCap_ok (tid : SeLe4n.ThreadId) (srcAddr : SeLe4n.CPtr)

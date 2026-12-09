@@ -608,19 +608,6 @@ theorem vspaceMapOrRemapFromFrameCapFields_eq (tid : SeLe4n.ThreadId)
     vspaceMapOrRemapFromFrameCapFields tid executingCore args.asid args.vaddr args.frame
       args.perms = vspaceMapOrRemapFromFrameCap tid executingCore args := rfl
 
-/-- `asidControlMakePoolFromCap` on the two capability addresses and the decoded
-arguments' fields, out of line: the MakePool arm's fallback builds neither the
-options, the decode's result nor its record unless it runs
-(`asidControlMakePoolFromCapFields_eq`). -/
-@[noinline] def asidControlMakePoolFromCapFields (tid : SeLe4n.ThreadId)
-    (utAddr rootAddr : SeLe4n.CPtr) (dstIndex : SeLe4n.CPtr) (dstDepth : Nat) : Kernel Unit :=
-  asidControlMakePoolFromCap tid (some utAddr) (some rootAddr) (.ok { dstIndex, dstDepth })
-
-theorem asidControlMakePoolFromCapFields_eq (tid : SeLe4n.ThreadId)
-    (utAddr rootAddr : SeLe4n.CPtr) (args : AsidControlMakePoolArgs) :
-    asidControlMakePoolFromCapFields tid utAddr rootAddr args.dstIndex args.dstDepth =
-      asidControlMakePoolFromCap tid (some utAddr) (some rootAddr) (.ok args) := rfl
-
 /-- WS-ZA ZA5.2: `dispatchInvocationBy`, refusal-carrying, with each arm whose
 write has been split into its checks and its in-slot write
 (`RefusalCarrying.ofChecked`) reading the checks first and handing the state to
@@ -1290,8 +1277,9 @@ refusal is read where it is, never rebuilt. -/
   -- built.  An admitted MakePool (`asidControlMakePoolAdmittedAt`, read before
   -- any write) is its in-place writes (`asidControlMakePoolPerformAt`); a
   -- refused one answers the checks' refusal read in place
-  -- (`asidControlMakePoolRefusalAt`), so it allocates nothing; a walk's
-  -- refusal runs the arm for its error in seL4's order.
+  -- (`asidControlMakePoolRefusalAt`), so it allocates nothing; a walk that
+  -- stops short answers the refusal read in seL4's order
+  -- (`asidControlMakePoolWalkRefusalAt`), so no operation runs.
   | .asidControlMakePool =>
     match cap.target with
     | .asidControl _ =>
@@ -1301,18 +1289,12 @@ refusal is read where it is, never rebuilt. -/
         callerExtraCapAddrK st tid xc 0 (fun _ => .error (.truncatedMessage, st)) fun utAddr =>
         callerExtraCapAddrK st tid xc 1 (fun _ => .error (.truncatedMessage, st)) fun rootAddr =>
         resolveIssuingSlotsAtK tid utAddr rootAddr args.dstIndex args.dstDepth st
-          -- A slot the words do not resolve: the issue's own specification
-          -- answers, in seL4's order (the walk's refusal against the
-          -- untyped's and the root's).
-          -- (Matched here, not through `RefusalCarrying.ofKernel`, so no
-          -- partial application of the operation is built, and handed the
-          -- addresses and the arguments' fields, so nothing is built on any
-          -- other path.)
+          -- A slot the words do not resolve: the refusal read in seL4's order
+          -- (the walk's refusal against the untyped's and the root's,
+          -- `asidControlMakePoolFromCap_of_walkRefused`).
           (fun _ =>
-            match asidControlMakePoolFromCapFields tid utAddr rootAddr args.dstIndex
-                args.dstDepth st with
-            | .error e => .error (e, st)
-            | .ok r => .ok r)
+            .error (asidControlMakePoolWalkRefusalAt tid utAddr rootAddr args.dstIndex
+              args.dstDepth st, st))
           (fun pCnode pSlot dCnode dSlot =>
             if Architecture.asidControlMakePoolAdmittedAt pCnode pSlot dCnode dSlot st then
               .ok ((), Architecture.asidControlMakePoolPerformAt pCnode pSlot dCnode dSlot st)
@@ -2324,9 +2306,8 @@ theorem dispatchInvocationByR_eq_of_ordinary (ctx : LabelingContext) (sid : Sysc
         rw [resolveIssuingSlotsAtK_eq]
         cases hR : resolveIssuingSlotsAt tid utAddr rootAddr args.dstIndex args.dstDepth st with
         | error e =>
-          dsimp only [RefusalCarrying.ofKernel, dispatchInvocationBy]
-          simp only [hD, hX, hY, asidControlMakePoolFromCapFields_eq]
-          split <;> simp_all
+          simp only [RefusalCarrying.ofKernel, dispatchInvocationBy, hD, hX, hY,
+            asidControlMakePoolFromCap_of_walkRefused hR]
         | ok pr =>
           obtain ⟨parent, dst⟩ := pr
           dsimp only
