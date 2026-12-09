@@ -41,6 +41,8 @@ theorem objId_ofOptCode_isSome (c : Nat) :
 -- Space change
 -- ============================================================================
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **The refusal a space change answers**, in `copyThreadSpaces`'s order. -/
 @[inline] def copyThreadSpacesRefusal (st : SystemState) (vtid : SeLe4n.ValidThreadId)
     (cnSrc vrSrc : CSpaceAddr) (cnData : UInt64) : KernelError :=
@@ -113,6 +115,8 @@ theorem schedContextBindNotification_of_refused {st : SystemState}
         simp only [hN, beq_eq_false_iff_ne, ne_eq] at h ⊢
         simp [h]
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **The refusal a context's thread bind answers**, in
 `SchedContextOps.schedContextBind`'s order. -/
 @[inline] def schedContextBindRefusal (st : SystemState) (vScId : SeLe4n.ValidObjId)
@@ -172,6 +176,8 @@ theorem schedContextUnbindNotificationObject_of_refused {st : SystemState}
 -- A thread's notification bind and unbind
 -- ============================================================================
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **The refusal a thread's notification bind answers**, in
 `bindNotification`'s order; `none` where its checks pass.  The bind's admitted
 predicate (`bindNotificationInPlace`) also asks that its writes land in place,
@@ -214,6 +220,8 @@ theorem bindNotification_of_refusalAt {notificationId : SeLe4n.ObjId} {tcbId : S
       · rename_i hC; simp only [Option.some.injEq] at h; simp only [hC, ↓reduceIte, h]
       · cases h
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **The refusal a thread's notification unbind answers**, in
 `unbindNotification`'s order; `none` where its checks pass.  The unbind's
 admitted predicate (`unbindNotificationInPlace`) also asks that its writes land

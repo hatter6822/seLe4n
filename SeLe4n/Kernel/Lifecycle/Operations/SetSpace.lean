@@ -433,6 +433,8 @@ the sets before it keep (`threadSlotCopied_lookupSlotCap`,
       tid TCB.vspaceRootSlot vrCNode vrSlot TCB.vspaceRootRights 0)
     tid TCB.faultHandlerSlot fhCNode fhSlot TCB.faultHandlerRights 0
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **Set a suspended thread's CSpace root, VSpace root and fault-handler slots
 from three source slots** — seL4-MCS's `TCB_SetSpace`.  Refused, committing
 nothing, when the thread is not a stored TCB (`.objectNotFound`), is not

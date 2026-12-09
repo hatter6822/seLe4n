@@ -810,7 +810,7 @@ capability is `invalidRoot` there, as seL4's null or non-CNode root is.  The
 source slot must hold a capability — an empty one is `seL4_FailedLookup` from
 the source with `missingCapability srcDepth` (`cnode.c`).  The answer is the
 source and then the destination. -/
-def resolveCNodeOpSlots (callerTid : SeLe4n.ThreadId) (destRoot : Capability)
+noncomputable def resolveCNodeOpSlots (callerTid : SeLe4n.ThreadId) (destRoot : Capability)
     (destIndex : SeLe4n.CPtr) (destDepth : Nat) (srcRoot : Option SeLe4n.CPtr)
     (srcIndex : SeLe4n.CPtr) (srcDepth : Nat) (st : SystemState) :
     Except KernelError (CSpaceAddr × CSpaceAddr) :=
@@ -868,6 +868,8 @@ theorem cnodeInvoked_of_resolveCNodeOpSlots_ok {callerTid : SeLe4n.ThreadId}
   rw [hT] at hC
   exact hC
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- `resolveCNodeOpSlots` in continuation form: the two walks are
 `lookupSlotForCNodeOpK`'s and the source root's lookup `lookupSlotK`'s, and the
 source's and the destination's CNode and slot go to `onOk`, so no address pair
@@ -939,6 +941,8 @@ theorem resolveCNodeOpSlotsK_eq {α : Type} (callerTid : SeLe4n.ThreadId)
           | error e => rfl
           | ok src => simp only; split <;> rfl
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- `resolveCNodeOpSlots` as compiled: its continuation form, the two addresses
 built only at the end, from the four words the walks hand on
 (`resolveCNodeOpSlots_eq_impl`). -/
@@ -1294,6 +1298,8 @@ as `updateCapData` takes it for `kind`. -/
     parent.freeIndex).withCNodeGuard (mintedGuard kind parent (SeLe4n.Badge.ofOption badge).word)
     (mintedGuardSize kind parent (SeLe4n.Badge.ofOption badge).word)
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- WS-F5/D2b: Build a mint-like derived capability with explicit rights attenuation.
 
 **seL4's `updateCapData` (WS-SX SX2):** the data word (`badge`, `none` for
@@ -2339,6 +2345,8 @@ theorem cspaceMove_ok_implies_source_exists
       rw [← this]; exact hCap
     · split at hLkp <;> simp at hLkp
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- WS-E4/C-02: Mutate a capability's rights in place without creating a derivation.
 
 The slot must already contain a capability, and the new rights must be a subset
@@ -2471,6 +2479,8 @@ theorem replyCapRightsFrom_subset (r : AccessRightSet) :
     (replyCapRightsFrom r).subset (AccessRightSet.ofList [.write, .grant]) = true := by
   unfold replyCapRightsFrom; split <;> decide
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- WS-SM SM6.D (PR #822 review, Phase H): **mint a reply capability** from an
 `.object` capability that targets a `.reply` object.  The in-place retype retypes
 an ObjId in place, so after retyping Untyped → Reply the holder's authority is still an
@@ -2590,6 +2600,8 @@ theorem cspaceInsertSlot_of_admitted {dst : CSpaceAddr} {st : SystemState}
     exact SystemState.storeObject_cnode_eq_storeCNodeWith
       ((SystemState.getCNode?_eq_some_iff st dst.cnode cn).mp hD) (·.insert dst.slot cap)
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **`cspaceInsertSlot`'s refusal at slot `dstSlot` of `dstCNode`**: no CNode
 (`objectNotFound`), a slot the CNode cannot address (`invalidArgument 0`), or
 an occupied slot (`targetSlotOccupied`). -/
@@ -3267,6 +3279,8 @@ noncomputable def cspaceRecordFrameMapping (addr : CSpaceAddr) (m : FrameMapping
       | none => .error (.invalidCapability 0)
       | some _ => storeObject addr.cnode (.cnode (cn.recordMapping addr.slot m)) st
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- `cspaceRecordFrameMapping` as compiled: the record is written where the
 CNode lies (`storeCNodeWith`; WS-ZA ZA5.3 part 6), as words into the slot's own
 capability (`CNode.recordMappingCells`; WS-ZA ZA5.4). -/
@@ -3332,6 +3346,8 @@ noncomputable def cspaceClearFrameMapping (addr : CSpaceAddr) : Kernel Unit :=
       | none => .error (.invalidCapability 0)
       | some _ => storeObject addr.cnode (.cnode (cn.clearMapping addr.slot)) st
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- `cspaceClearFrameMapping` as compiled: the record dropped where the CNode
 lies (`storeCNodeWith`), in the slot's own capability (`CNode.clearMappingCells`). -/
 @[inline] def cspaceClearFrameMappingImpl (addr : CSpaceAddr) : Kernel Unit :=
@@ -3445,6 +3461,8 @@ theorem cspaceRevoke_ok_implies_slot_occupied
     | some _ => simp [hLk, hCn] at h
   | some _ => simp
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- M-D01: **install one transferred capability in the receive slot** — the
 install step of seL4's `transferCaps` (`deriveCap`, then `cteInsert` into the
 receive slot `getReceiveSlots` named).

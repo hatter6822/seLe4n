@@ -27,6 +27,8 @@ namespace SeLe4n.Kernel
 
 open SeLe4n.Model
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **A lookup's refusal on an empty slot of `cnode`**: `invalidCapability 0`
 when `cnode` is a CNode, `objectNotFound` otherwise (`cspaceLookupSlot`). -/
 @[inline] def cspaceLookupRefusalAt (cnode : SeLe4n.ObjId) (st : SystemState) : KernelError :=
@@ -47,6 +49,8 @@ theorem cspaceLookupSlot_of_none {cnode : SeLe4n.ObjId} {slot : SeLe4n.Slot} {st
   simp only [h]
   cases st.getCNode? cnode <;> rfl
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **`cspaceMove`'s refusal** on the slots' words, in its order: one slot
 named twice (`illegalState`), an empty source, a null source capability, then
 the destination's. -/
@@ -95,6 +99,8 @@ theorem cspaceMove_of_refusalAt {srcCNode dstCNode : SeLe4n.ObjId} {srcSlot dstS
           unfold Capability.toNonNull?; rw [dif_neg hN']
         simp only [hNN, h]
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **`cspaceCopy`'s refusal** on the slots' words, in its order: an empty
 source, a null derived capability, the destination's, then the untyped
 derivation rule (`revocationRequired`). -/
@@ -173,6 +179,8 @@ theorem cspaceCopyRefusalAt_isSome {srcCNode dstCNode : SeLe4n.ObjId}
           cases h
     · simp [hN]
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **`cspaceMintWithCdt`'s refusal** on the slots' words, the rights and the
 register's data word, in its order: an empty source, a null source capability,
 rights the source does not carry, `updateCapData`'s refusal, a null child, the
@@ -283,6 +291,8 @@ theorem cspaceMintRefusalAt_isSome {srcCNode dstCNode : SeLe4n.ObjId}
       · simp [hU, hA] at h
       · rfl
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **`mintReplyCapWithCdt`'s refusal** on the slots' words, in its order: an
 empty source, a source naming no reply object (`invalidCapability 0`), then the
 destination's. -/

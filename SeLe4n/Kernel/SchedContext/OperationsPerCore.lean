@@ -429,6 +429,8 @@ theorem schedContextUnbindThreadObjectOnCore_of_admitted (st : SystemState)
       schedContextUnbind_of_admitted st vScId hA]
     cases schedContextRunningCore? st vScId.val <;> exact ⟨_, rfl⟩
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **seL4-MCS's `SchedContext_UnbindObject` on a notification capability**:
 refused `objectNotFound` for an absent context and `illegalState` (seL4's
 `IllegalOperation`) when the context is not bound to that notification;
