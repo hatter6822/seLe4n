@@ -119,6 +119,8 @@ def setIPCBufferFrom (executingCore : Concurrency.CoreId) (st : SystemState)
             | none => .error .illegalState
           | _ => .error .illegalState
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **`.tcbSetIPCBuffer`: seL4's `TCB_SetIPCBuffer`** — the frame capability is
 the caller's extra capability 0 (`bufferCap?`, seL4's `excaprefs[0]`; none is
 `truncatedMessage`), resolved as a slot through the caller's CSpace, then the

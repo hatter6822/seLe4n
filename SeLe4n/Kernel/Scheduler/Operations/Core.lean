@@ -4077,6 +4077,8 @@ larger value is rejected with `.invalidArgument`.  The validated decode the
 syscall dispatch uses. -/
 def affinityUnbindMarker : Nat := SeLe4n.Kernel.Concurrency.numCores
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- WS-SM SM5.H.4: the affinity argument decoder (see `affinityUnbindMarker`).
 WS-SX SX1.3: it reads the register's word, its range tested on the word
 (`wordLtNat`), so a full-width word is refused without being made a `Nat`. -/

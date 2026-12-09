@@ -32,6 +32,8 @@ open SeLe4n.Model
 -- The instruction-cache unify
 -- ============================================================================
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **The refusal a unify answers**: an ASID that resolves no root
 (`asidNotBound`), or an address its root does not map (`translationFault`). -/
 @[inline] def vspaceUnifyRefusalAt (st : SystemState) (asid : SeLe4n.ASID) : KernelError :=
@@ -58,6 +60,8 @@ theorem vspaceUnifyInstructionPage_of_refused {asid : SeLe4n.ASID} {vaddr : SeLe
 -- The page-table install and removal
 -- ============================================================================
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **The refusal a page-table install answers**, in
 `Architecture.pageTableMap`'s order; `none` where its checks pass. -/
 @[inline] def pageTableMapRefusalAt (st : SystemState) (tableId rootId : SeLe4n.ObjId)
@@ -142,6 +146,8 @@ theorem pageTableMap_of_refusalAt {tableId rootId : SeLe4n.ObjId} {vaddr : SeLe4
         repeat' (split at h)
         all_goals simp_all
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **The refusal a page-table removal answers**: a table that is not stored
 (`invalidCapability 0`); every other removal succeeds in the specification. -/
 @[inline] def pageTableUnmapRefusalAt (st : SystemState) (tableId : SeLe4n.ObjId) :
@@ -163,6 +169,8 @@ theorem pageTableUnmap_of_refusalAt {tableId : SeLe4n.ObjId} {st : SystemState}
 -- The fresh frame map
 -- ============================================================================
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 open Architecture.SyscallArgDecode in
 /-- **The refusals a fresh frame map's checks answer past the frame's own**, in
 `vspaceMapFromFrameCap`'s order, for an address whose walk the arm has found

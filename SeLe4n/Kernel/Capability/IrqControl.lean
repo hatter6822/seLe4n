@@ -98,6 +98,8 @@ def irqControlGetPerformAt (srcCnode : SeLe4n.ObjId) (srcSlot : SeLe4n.Slot)
     SystemState :=
   irqControlGetPerform ⟨srcCnode, srcSlot⟩ ⟨dstCnode, dstSlot⟩ line st
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **`seL4_IRQControl_Get`**: every check before any write, as seL4's
 `decodeIRQControlInvocation` makes them: the line checks
 (`irqControlLineRefusal`), then the destination's (`cspaceDstRefusalAt`, seL4's
@@ -163,6 +165,8 @@ theorem irqControlGet_of_admitted {control dst : CSpaceAddr} {line : Nat} {st : 
   obtain ⟨dc, ds⟩ := dst
   simp only [irqControlGet, hR, cspaceDstRefusalAt_of_admitted hD]
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **The refusal an issue whose line checks pass answers**: the destination's
 (`cspaceDstRefusalAt`); `illegalState` where it has none, which an issue its
 checks refuse never reaches (`irqControlGet_of_refused`). -/
@@ -329,6 +333,8 @@ def irqHandlerSetNotification (executingCore : Concurrency.CoreId) (line : Nat)
         .ok ((), irqHandlerSetNotificationOverFinalPerform executingCore line src st)
       else .error .illegalState
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **The refusals a bind answers before its delete**, in
 `irqHandlerSetNotification`'s order: a capability that is no notification
 capability with the send right (`invalidCapability 1`), a line with no node

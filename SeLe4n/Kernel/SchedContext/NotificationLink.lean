@@ -69,6 +69,8 @@ def unbindSchedContextNotification (st : SystemState) (s : SeLe4n.SchedContextId
       let st1 := st.updateSchedContext s (fun c => { c with notificationCode := 0 })
       if clearN then st1.modifyObject ⟨k⟩ (mapNotificationSchedContext 0) else st1
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **seL4-MCS's `decodeSchedContext_Bind` and `invokeSchedContext_Bind` on a
 notification capability**: refused `illegalState` (seL4's `IllegalOperation`)
 when the context is already bound to a notification or the notification to a
