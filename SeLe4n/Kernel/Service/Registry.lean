@@ -22,7 +22,7 @@ service's id.
 
 | Operation | Mutates | Error conditions |
 |-----------|---------|-----------------|
-| `registerInterface` | `interfaceRegistry` | `illegalState` (duplicate) |
+| `registerInterface` | `interfaceRegistry` | `illegalState` (duplicate), `resourceExhausted` (`maxInterfaces` held) |
 | `registerService` | its endpoint's service record (`Endpoint.withService`) | `illegalState`, `objectNotFound`, `invalidCapability` |
 | `lookupServiceByCap` | — (read-only; the specification) | `objectNotFound` |
 | `lookupServiceByRecordedRegistration` | — (read-only; the O(1) form the kernel runs) | `objectNotFound` |
@@ -41,14 +41,18 @@ open SeLe4n.Kernel.RobinHood
 
 /-- Register a concrete interface specification.
 Returns `illegalState` if an interface with the same `ifaceId` is already
-registered (duplicate prevention). -/
+registered (duplicate prevention), and `resourceExhausted` when the registry
+already holds `maxInterfaces` interfaces (WS-SX SX53.3 part 3.7.4.2: the
+registry is a sorted array of at most that many entries). -/
 def registerInterface (spec : InterfaceSpec) : Kernel Unit :=
   fun st =>
     if st.interfaceRegistry[spec.ifaceId]? != none then
       .error .illegalState
+    else if maxInterfaces ≤ st.interfaceRegistry.entries.size then
+      .error .resourceExhausted
     else
       .ok ((), { st with
-        interfaceRegistry := st.interfaceRegistry.insert spec.ifaceId spec })
+        interfaceRegistry := st.interfaceRegistry.insert spec })
 
 /-- **Whether the endpoint `epId` records a registration**: its flag
 (`Endpoint.serviceRegistered`), read in place.  Any other object, and an empty
@@ -120,10 +124,12 @@ def registerService (reg : ServiceRegistration) : Kernel Unit :=
       | _ => .error (.invalidCapability 0)
 
 /-- **WS-ZA ZA5.5**: `registerService`'s checks, read from the state before
-anything is written, in its order (seL4's decode half). -/
+anything is written, in its order (seL4's decode half).  The interface is
+asked by the registry's search alone (`InterfaceRegistry.contains`, equal to
+the lookup's `isSome`, `contains_eq_isSome`), so no `Option` is built. -/
 @[inline] def registerServiceAdmitted (st : SystemState) (reg : ServiceRegistration) : Bool :=
   !recordedRegistrationPresent st (SeLe4n.ObjId.ofNat reg.sid.toNat) &&
-    (st.interfaceRegistry[reg.iface.ifaceId]?).isSome &&
+    st.interfaceRegistry.contains reg.iface.ifaceId &&
     match reg.endpointCap.target with
     | .object epId =>
       match st.getObject? epId with
@@ -195,7 +201,9 @@ theorem registerService_of_admitted (st : SystemState) (reg : ServiceRegistratio
   simp only [Bool.and_eq_true, Bool.not_eq_true'] at h
   obtain ⟨⟨hFree, hIface⟩, hRest⟩ := h
   have hIface' : ¬ st.interfaceRegistry[reg.iface.ifaceId]? = none := by
-    intro hN; rw [hN] at hIface; cases hIface
+    intro hN
+    rw [InterfaceRegistry.contains_eq_isSome, ← InterfaceRegistry.getElem?_eq_get?, hN] at hIface
+    cases hIface
   rw [hFree]
   simp only [Bool.false_eq_true, ↓reduceIte, hIface']
   revert hRest
@@ -405,20 +413,31 @@ theorem registerInterface_error_duplicate
     (hDup : st.interfaceRegistry[spec.ifaceId]? ≠ none) :
     registerInterface spec st = .error .illegalState := by
   unfold registerInterface
-  simp [hDup]
+  rw [if_pos (by simpa using hDup)]
+
+/-- A full registry refuses a new interface with `resourceExhausted`. -/
+theorem registerInterface_error_full
+    (st : SystemState) (spec : InterfaceSpec)
+    (hNew : st.interfaceRegistry[spec.ifaceId]? = none)
+    (hFull : maxInterfaces ≤ st.interfaceRegistry.entries.size) :
+    registerInterface spec st = .error .resourceExhausted := by
+  unfold registerInterface
+  rw [if_neg (by simp [hNew]), if_pos hFull]
 
 /-- Successful interface registration stores the spec in the registry. -/
 theorem registerInterface_success_stores
     (st st' : SystemState) (spec : InterfaceSpec)
-    (hInvExt : st.interfaceRegistry.invExt)
     (hStep : registerInterface spec st = .ok ((), st')) :
     st'.interfaceRegistry[spec.ifaceId]? = some spec := by
   unfold registerInterface at hStep
   split at hStep
   · cases hStep
-  · simp at hStep; cases hStep
-    simp only [RHTable_getElem?_eq_get?]
-    exact RHTable.get_after_insert_eq _ _ _ hInvExt
+  · split at hStep
+    · cases hStep
+    · next _ hRoom =>
+      simp at hStep; cases hStep
+      rw [InterfaceRegistry.getElem?_eq_get?,
+        InterfaceRegistry.get?_insert _ _ _ (Or.inl (by omega)), if_pos rfl]
 
 /-- Interface registration preserves objects. -/
 theorem registerInterface_preserves_objects
@@ -428,7 +447,9 @@ theorem registerInterface_preserves_objects
   unfold registerInterface at hStep
   split at hStep
   · cases hStep
-  · simp at hStep; cases hStep; rfl
+  · split at hStep
+    · cases hStep
+    · simp at hStep; cases hStep; rfl
 
 /-- Duplicate service registration returns `illegalState`. -/
 theorem registerService_error_duplicate

@@ -2809,7 +2809,7 @@ private def runPassiveRetireChecks : IO Unit := do
         { ifaceId := ⟨1⟩, methodCount := 1, maxMessageSize := 1, maxResponseSize := 1,
           requiresGrant := false }
       let sid : ServiceId := ⟨960⟩
-      let stI := { st0 with interfaceRegistry := st0.interfaceRegistry.insert iface.ifaceId iface }
+      let stI := { st0 with interfaceRegistry := st0.interfaceRegistry.insert iface }
       match registerService { iface := iface, endpointCap := epCap } stI with
       | .error e => assertBool s!"registering a service on the carved endpoint succeeds (got {repr e})" false
       | .ok ((), st) => do

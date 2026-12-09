@@ -20959,6 +20959,17 @@ run_check "INVARIANT" rg -n '^def bootInterfacesWellFormed \(config : PlatformCo
 run_check "INVARIANT" rg -n '^  let withInterfaces := foldInterfaces config\.initialInterfaces withObjects$' SeLe4n/Platform/Boot.lean
 run_check "INVARIANT" rg -n '^  applyMachineConfig withInterfaces config\.machineConfig$' SeLe4n/Platform/Boot.lean
 run_check "INVARIANT" rg -n '^  ifaces\.foldl registerInterface ist$' SeLe4n/Platform/Boot.lean
+# WS-SX SX53.3 part 3.7.4.2: the interface registry is a sorted array of at
+# most `maxInterfaces` entries read by binary search; the twelfth conjunct
+# bounds the configured count, so the boot installs every interface, and the
+# service register's presence check is the search's, building no `Option`.
+run_check "INVARIANT" rg -n '^def maxInterfaces : Nat := 64$' SeLe4n/Kernel/Service/InterfaceRegistry.lean
+run_check "INVARIANT" rg -n '^  bounded : entries\.size ≤ maxInterfaces$' SeLe4n/Kernel/Service/InterfaceRegistry.lean
+run_check "INVARIANT" rg -n '^@\[csimp\] theorem get\?_eq_search : @get\? = @search' SeLe4n/Kernel/Service/InterfaceRegistry.lean
+run_check "INVARIANT" rg -n -U '^def bootInterfacesWellFormed \(config : PlatformConfig\) : Bool :=\n  listAllDistinct \(config\.initialInterfaces\.map \(·\.ifaceId\.val\)\) &&\n    config\.initialInterfaces\.all \(fun spec => !spec\.ifaceId\.isReserved\) &&\n    decide \(config\.initialInterfaces\.length ≤ maxInterfaces\)$' SeLe4n/Platform/Boot.lean
+run_check "INVARIANT" rg -n '^theorem bootFromPlatform_interfaceRegistry_get\? \(config : PlatformConfig\)$' SeLe4n/Platform/Boot.lean
+run_check "INVARIANT" rg -n -U '^@\[inline\] def registerServiceAdmitted \(st : SystemState\) \(reg : ServiceRegistration\) : Bool :=\n  !recordedRegistrationPresent st \(SeLe4n\.ObjId\.ofNat reg\.sid\.toNat\) &&\n    st\.interfaceRegistry\.contains reg\.iface\.ifaceId &&$' SeLe4n/Kernel/Service/Registry.lean
+run_check "INVARIANT" rg -n '^  else if !st\.interfaceRegistry\.contains ifaceId then 3$' SeLe4n/Kernel/RefusalCarryingInvocation.lean
 run_check "INVARIANT" rg -n '^    initialInterfaces := PlatformBinding\.serviceInterfaces \(platform := platform\)$' SeLe4n/Platform/FFI.lean
 run_check "INVARIANT" rg -n '^  serviceInterfaces := \[qemuVirtExerciserInterface\]$' SeLe4n/Platform/QemuVirt/Contract.lean
 # WS-ZA ZA5.5: the service register is routed on the register file with the

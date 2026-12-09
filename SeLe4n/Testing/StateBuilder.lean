@@ -371,7 +371,7 @@ compiling — the duplication has no upside and one clear downside. -/
 def emptyFrozenSystemState : FrozenSystemState :=
   { objects := freezeMap (SeLe4n.Kernel.RobinHood.RHTable.empty 16)
     asidPools := AsidPoolTable.empty
-    interfaceRegistry := freezeMap (SeLe4n.Kernel.RobinHood.RHTable.empty 16)
+    interfaceRegistry := {}
     cdt := .empty
     scheduler :=
       { byPriority := freezeMap (SeLe4n.Kernel.RobinHood.RHTable.empty 16)

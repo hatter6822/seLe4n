@@ -408,10 +408,10 @@ theorem foldInterfaces_lifecycle (ifaces : List InterfaceSpec) (ist : Intermedia
   by rw [foldInterfaces_state]
 
 /-- The interface registry the fold leaves: each configured interface inserted
-    under its id, in order. -/
+    in order. -/
 theorem foldInterfaces_interfaceRegistry (ifaces : List InterfaceSpec) (ist : IntermediateState) :
     (foldInterfaces ifaces ist).state.interfaceRegistry =
-      ifaces.foldl (fun r spec => r.insert spec.ifaceId spec) ist.state.interfaceRegistry := by
+      ifaces.foldl (fun r spec => r.insert spec) ist.state.interfaceRegistry := by
   induction ifaces generalizing ist with
   | nil => rfl
   | cons spec rest ih =>
@@ -1807,19 +1807,23 @@ def bootNotificationBindingBootError : String :=
     "other (WS-ZA ZA5.4 part 27)"
 
 /-- **WS-ZA ZA5.5**: the twelfth `wellFormed` conjunct — **the configured
-    service interfaces have distinct ids, none the reserved sentinel.**  The
-    fold inserts each under its id (`foldInterfaces`), so a duplicate would be
-    lost silently, the second specification replacing the first; a refusal
-    names it instead.  Not attacker-reachable — the configuration is the
-    integrator's. -/
+    service interfaces have distinct ids, none the reserved sentinel, and
+    there are at most `maxInterfaces` of them.**  The fold inserts each under
+    its id (`foldInterfaces`), so a duplicate would be lost silently, the
+    second specification replacing the first; a refusal names it instead.  The
+    registry is a sorted array of at most `maxInterfaces` entries
+    (`InterfaceRegistry`), filled here and nowhere else, so a configuration
+    naming more would lose the ones past the bound; the boot refuses it.  Not
+    attacker-reachable — the configuration is the integrator's. -/
 def bootInterfacesWellFormed (config : PlatformConfig) : Bool :=
   listAllDistinct (config.initialInterfaces.map (·.ifaceId.val)) &&
-    config.initialInterfaces.all (fun spec => !spec.ifaceId.isReserved)
+    config.initialInterfaces.all (fun spec => !spec.ifaceId.isReserved) &&
+    decide (config.initialInterfaces.length ≤ maxInterfaces)
 
 /-- The twelfth conjunct's diagnostic. -/
 def bootInterfaceBootError : String :=
-  "boot: two configured service interfaces share an id, or one uses the reserved " ++
-    "sentinel id 0 (WS-ZA ZA5.5)"
+  "boot: two configured service interfaces share an id, one uses the reserved " ++
+    "sentinel id 0, or more than 64 are configured (WS-ZA ZA5.5)"
 
 /-- **WS-ZA ZA6.32: the thirteenth `wellFormed` conjunct — the interrupt nodes'
     ids are the kernel's.**  The boot installs one interrupt node per line of
@@ -2176,8 +2180,8 @@ def PlatformConfig.wellFormed (config : PlatformConfig) : Bool :=
     rootServerPlaced config && objIdRangesPlaced config && bootUntypedsLabelled config &&
     bootAsidsPooled config && bootRootsAsidLabelled config
 
-/-- **WS-ZA ZA5.5**: a well-formed config installs service interfaces with
-    distinct, non-sentinel ids. -/
+/-- **WS-ZA ZA5.5**: a well-formed config installs at most `maxInterfaces`
+    service interfaces, with distinct, non-sentinel ids. -/
 theorem PlatformConfig.wellFormed_bootInterfacesWellFormed (config : PlatformConfig)
     (h : config.wellFormed = true) : bootInterfacesWellFormed config = true := by
   simp_all only [PlatformConfig.wellFormed, Bool.and_eq_true]
@@ -5808,7 +5812,7 @@ theorem bootFromPlatform_cdt_eq (config : PlatformConfig) :
     interfaces inserted, in order, into the default's. -/
 theorem bootFromPlatform_interfaceRegistry_eq (config : PlatformConfig) :
     (bootFromPlatform config).state.interfaceRegistry =
-    config.initialInterfaces.foldl (fun r spec => r.insert spec.ifaceId spec)
+    config.initialInterfaces.foldl (fun r spec => r.insert spec)
       (default : SystemState).interfaceRegistry := by
   show _ = _; unfold bootFromPlatform
   rw [applyMachineConfig_interfaceRegistry_eq, foldInterfaces_interfaceRegistry,
@@ -7321,6 +7325,28 @@ theorem PlatformConfig.wellFormed_objectIds_pairwise (config : PlatformConfig)
   rw [objectIdsUnique_eq_transparent, objectIdsUniqueTransparent,
     listAllDistinct_eq_true_iff, List.Nodup, List.pairwise_map] at hU
   exact hU.imp fun hNe hEq => hNe (congrArg SeLe4n.ObjId.toNat hEq)
+
+/-- **The boot installs every configured interface, and no other**: a
+configuration that passes the interface check (`bootInterfacesWellFormed`:
+distinct ids, at most `maxInterfaces` of them) has each interface in the boot
+state's registry under its own id, and an id no interface names reads as
+absent.  The bound is what makes this hold: the registry is a sorted array of
+at most `maxInterfaces` entries, so the check is the boot's, not the
+registry's. -/
+theorem bootFromPlatform_interfaceRegistry_get? (config : PlatformConfig)
+    (h : bootInterfacesWellFormed config = true) (k : SeLe4n.InterfaceId) :
+    (bootFromPlatform config).state.interfaceRegistry.get? k =
+      config.initialInterfaces.find? (fun s => s.ifaceId == k) := by
+  unfold bootInterfacesWellFormed at h
+  simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+  obtain ⟨⟨hDistinct, -⟩, hLen⟩ := h
+  rw [listAllDistinct_eq_true_iff, List.Nodup, List.pairwise_map] at hDistinct
+  rw [bootFromPlatform_interfaceRegistry_eq,
+    InterfaceRegistry.get?_foldl_insert _ _
+      (hDistinct.imp fun hNe hEq => hNe (congrArg SeLe4n.InterfaceId.val hEq))
+      (by show 0 + _ ≤ _; omega),
+    show (default : SystemState).interfaceRegistry = {} from rfl,
+    InterfaceRegistry.get?_emptyCollection, Option.or_none]
 
 /-- **WS-BP BP3.3**: the object fold leaves a key no entry names alone. -/
 theorem foldObjects_objects_ne (objs : List ObjectEntry) (ist : IntermediateState)

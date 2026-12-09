@@ -137,7 +137,7 @@ so each field is initialised explicitly. -/
 private def emptyFrozenState : FrozenSystemState :=
   { objects := freezeMap (SeLe4n.Kernel.RobinHood.RHTable.empty 16)
     asidPools := AsidPoolTable.empty
-    interfaceRegistry := freezeMap (SeLe4n.Kernel.RobinHood.RHTable.empty 16)
+    interfaceRegistry := {}
     cdt := .empty
     scheduler :=
       { byPriority := freezeMap (SeLe4n.Kernel.RobinHood.RHTable.empty 16)

@@ -33,25 +33,24 @@ open SeLe4n.Model
 
 -- The named projections of `allTablesInvExtK` live beside it
 -- (`SystemState.allTablesInvExtK.objects`,
--- `.objectTypes`, `.interfaceRegistry`, `.objectIndexSet`), so no proof here
+-- `.objectTypes`, `.objectIndexSet`), so no proof here
 -- counts conjuncts: a table added to or removed from the bundle shifts no
 -- reader (WS-ZA ZA5.9 removed the service registry's, the registry being the
--- endpoints' records since).
+-- endpoints' records since; WS-SX SX53.3 part 3.7.4.2 the interface
+-- registry's, the registry being a sorted array that carries its own order).
 
 -- ============================================================================
 -- registerInterface — insert into interfaceRegistry
 -- ============================================================================
 
 /-- **WS-ZA ZA5.5**: install a service interface in the builder state, under
-its own id.  Only modifies `interfaceRegistry`; all other fields are
-unchanged. -/
+its own id (WS-SX SX53.3 part 3.7.4.2: in its id's order in the sorted array,
+`InterfaceRegistry.insert`).  Only modifies `interfaceRegistry`; all other
+fields are unchanged. -/
 def registerInterface (ist : IntermediateState) (spec : InterfaceSpec) : IntermediateState where
   state := { ist.state with
-    interfaceRegistry := ist.state.interfaceRegistry.insert spec.ifaceId spec }
-  hAllTables := by
-    have h := ist.hAllTables
-    exact ⟨h.objects, h.objectTypes,
-           RHTable.insert_preserves_invExtK _ _ _ h.interfaceRegistry, h.objectIndexSet⟩
+    interfaceRegistry := ist.state.interfaceRegistry.insert spec }
+  hAllTables := ist.hAllTables
   hPerObjectSlots := by
     intro id cn hObj; exact ist.hPerObjectSlots id cn hObj
   hPerObjectMappings := by
@@ -96,8 +95,7 @@ def createObject (ist : IntermediateState)
   }
   hAllTables := by
     have h := ist.hAllTables
-    refine ⟨RHTable.insert_preserves_invExtK _ _ _ h.objects, ?_,
-           h.interfaceRegistry, ?_⟩
+    refine ⟨RHTable.insert_preserves_invExtK _ _ _ h.objects, ?_, ?_⟩
     · show (if storeKeepsKind ist.state id obj.objectType then ist.state.lifecycle
         else _).objectTypes.invExtK
       split

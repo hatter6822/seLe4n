@@ -423,7 +423,9 @@ structure FrozenSystemState where
   their pools' binding arrays are fixed-size vectors already, read through the
   one two-level lookup (`FrozenSystemState.asidLookup`). -/
   asidPools         : AsidPoolTable
-  interfaceRegistry : FrozenMap SeLe4n.InterfaceId InterfaceSpec
+  /-- The interface registry, copied as it is: a sorted array of at most
+  `maxInterfaces` entries, read by binary search (`InterfaceRegistry`). -/
+  interfaceRegistry : InterfaceRegistry
 
   -- CDT: the tree, its edges a ghost (the slots' derivation links read it)
   cdt               : CapDerivationTree
@@ -703,7 +705,7 @@ def freeze (ist : IntermediateState) : FrozenSystemState :=
     { data := data, indexMap := indexMap }
   { objects := frozenObjects
     asidPools := st.asidPools
-    interfaceRegistry := freezeMap st.interfaceRegistry
+    interfaceRegistry := st.interfaceRegistry
     cdt := st.cdt
     scheduler := freezeScheduler st
     objectTypesGhost := st.lifecycle.objectTypesGhost.map freezeMap

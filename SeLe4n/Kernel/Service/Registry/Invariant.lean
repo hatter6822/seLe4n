@@ -71,29 +71,34 @@ theorem default_registryInvariant :
 
 theorem registerInterface_st'_eq
     (st : SystemState) (spec : InterfaceSpec)
-    (hNoDup : st.interfaceRegistry[spec.ifaceId]? = none) :
+    (hNoDup : st.interfaceRegistry[spec.ifaceId]? = none)
+    (hRoom : st.interfaceRegistry.entries.size < maxInterfaces) :
     registerInterface spec st = .ok ((), { st with
-      interfaceRegistry := st.interfaceRegistry.insert spec.ifaceId spec }) := by
-  unfold registerInterface; simp [hNoDup]
+      interfaceRegistry := st.interfaceRegistry.insert spec }) := by
+  unfold registerInterface
+  rw [if_neg (by simp [hNoDup]), if_neg (by omega)]
 
 theorem registerInterface_preserves_registryInterfaceValid
     (st st' : SystemState) (spec : InterfaceSpec)
     (hStep : registerInterface spec st = .ok ((), st'))
-    (hInv : registryInterfaceValid st)
-    (hIfaceInv : st.interfaceRegistry.invExt) :
+    (hInv : registryInterfaceValid st) :
     registryInterfaceValid st' := by
   unfold registerInterface at hStep
   split at hStep
-  · simp at hStep
-  · simp at hStep; subst st'
-    intro sid reg hReg
-    -- the object store, so the registry, unchanged
-    -- interfaceRegistry = st.interfaceRegistry.insert spec.ifaceId spec
-    have ⟨specOld, hSpec⟩ := hInv sid reg hReg
-    refine ⟨?_, ?_⟩
-    · exact if h : spec.ifaceId == reg.iface.ifaceId then spec else specOld
-    · simp only [RHTable_getElem?_eq_get?]
-      rw [RHTable_getElem?_insert st.interfaceRegistry spec.ifaceId spec hIfaceInv]
+  · cases hStep
+  · split at hStep
+    · cases hStep
+    · rename_i hFull
+      simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at hStep
+      subst st'
+      intro sid reg hReg
+      -- the object store, so the registry, unchanged
+      have ⟨specOld, hSpec⟩ := hInv sid reg hReg
+      have hRoom : st.interfaceRegistry.entries.size < maxInterfaces ∨
+          (st.interfaceRegistry.get? spec.ifaceId).isSome := Or.inl (by omega)
+      refine ⟨if spec.ifaceId = reg.iface.ifaceId then spec else specOld, ?_⟩
+      simp only [InterfaceRegistry.getElem?_eq_get?] at hSpec ⊢
+      rw [InterfaceRegistry.get?_insert _ _ _ hRoom]
       split
       · rfl
       · exact hSpec
@@ -156,10 +161,9 @@ theorem revokeService_preserves_registryInterfaceValid
 theorem registerInterface_preserves_registryInvariant
     (st st' : SystemState) (spec : InterfaceSpec)
     (hStep : registerInterface spec st = .ok ((), st'))
-    (hInv : registryInvariant st)
-    (hIfaceInv : st.interfaceRegistry.invExt) : registryInvariant st' :=
+    (hInv : registryInvariant st) : registryInvariant st' :=
   ⟨registryEndpointValid_holds st',
-   registerInterface_preserves_registryInterfaceValid st st' spec hStep hInv.2 hIfaceInv⟩
+   registerInterface_preserves_registryInterfaceValid st st' spec hStep hInv.2⟩
 
 theorem registerService_preserves_registryInvariant
     (st st' : SystemState) (newReg : ServiceRegistration)

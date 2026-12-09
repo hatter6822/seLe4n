@@ -1522,7 +1522,7 @@ theorem linkReach.allTablesInvExtK {st₀ st : SystemState} (h : linkReach st₀
     (hAll : st₀.allTablesInvExtK) : st.allTablesInvExtK := by
   have hK := h.invExtK hAll.objects.1 hAll.objects
   rw [h.fields]
-  exact ⟨hK, hAll.objectTypes, hAll.interfaceRegistry, hAll.objectIndexSet⟩
+  exact ⟨hK, hAll.objectTypes, hAll.objectIndexSet⟩
 
 /-- Link writes keep every object's kind at every key. -/
 theorem objectsAgreeOffDerivationLinks.objectType {st st' : SystemState}
