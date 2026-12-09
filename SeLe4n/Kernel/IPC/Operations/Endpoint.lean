@@ -743,6 +743,37 @@ theorem storeLeavesIndexAndTypes_insert_inPlace {st : SystemState} {k id : SeLe4
     rw [SeLe4n.Kernel.RobinHood.RHTable.get?_insert_ne_of_findsInPlace id v hF hk]
     exact h2
 
+/-- **A store check survives an insert over an object of the same kind**, at
+any load: the slot written holds an object (its own store check reads one), so
+the insert rewrites it in its slot and every other slot is read as before. -/
+theorem storeLeavesIndexAndTypes_insert_of_leaves {st : SystemState}
+    {k id : SeLe4n.ObjId} {v : KernelObject} {ty : KernelObjectType}
+    (hv : storeLeavesIndexAndTypes st k v.objectType = true)
+    (h : storeLeavesIndexAndTypes st id ty = true) :
+    storeLeavesIndexAndTypes { st with objects := st.objects.insert k v } id ty = true := by
+  have hv' := hv
+  unfold storeLeavesIndexAndTypes storeKeepsKind at hv' h ⊢
+  simp only [Bool.and_eq_true] at hv' h ⊢
+  cases hk0 : st.objects[k]? with
+  | none => rw [hk0] at hv'; cases hv'.2
+  | some o0 =>
+  have hF := SeLe4n.Kernel.RobinHood.RHTable.findsKey_of_get? (show st.objects.get? k = some o0
+    from hk0)
+  refine ⟨h.1, ?_⟩
+  have h2 := h.2
+  by_cases hk : k = id
+  · subst hk
+    show (match (st.objects.insert k v).get? k with
+      | some o => o.objectType == ty | none => false) = true
+    rw [SeLe4n.Kernel.RobinHood.RHTable.get?_insert_self_of_findsKey v hF]
+    rw [hk0] at h2 hv'
+    show (v.objectType == ty) = true
+    rw [← eq_of_beq hv'.2]; exact h2
+  · show (match (st.objects.insert k v).get? id with
+      | some o => o.objectType == ty | none => false) = true
+    rw [SeLe4n.Kernel.RobinHood.RHTable.get?_insert_ne_of_findsKey id v hF hk]
+    exact h2
+
 /-- WS-UC UC2: the in-place insert, licensed by the slot's own store check. -/
 theorem storeLeavesIndexAndTypes_insert_inPlace_of_leaves {st : SystemState}
     {k id : SeLe4n.ObjId} {v : KernelObject} {ty : KernelObjectType}
@@ -814,6 +845,28 @@ theorem updateTcb_storeLeaves {st : SystemState} {tid : SeLe4n.ThreadId}
   refine storeLeavesIndexAndTypes_insert_inPlace hF (fun o ho => ?_) h
   rw [(SystemState.getTcb?_eq_some_iff _ _ _).mp hT] at ho
   cases ho; rfl
+
+/-- **A TCB write leaves every other object**, at any load: the thread is
+held, so its store rewrites it in its slot. -/
+theorem updateTcb_get?_ne_of_some {st : SystemState} {tid : SeLe4n.ThreadId}
+    {t : TCB} (f : TCB → TCB) (hT : st.getTcb? tid = some t) {k : SeLe4n.ObjId}
+    (hNe : tid.toObjId ≠ k) :
+    (st.updateTcb tid f).objects[k]? = st.objects[k]? := by
+  have hF := SeLe4n.Kernel.RobinHood.RHTable.findsKey_of_get?
+    ((SystemState.getTcb?_eq_some_iff _ _ _).mp hT)
+  rw [SystemState.updateTcb_eq_of_some hT]
+  exact SeLe4n.Kernel.RobinHood.RHTable.get?_insert_ne_of_findsKey k _ hF hNe
+
+/-- **A TCB write leaves every store-locality answer**, at any load. -/
+theorem updateTcb_storeLeaves_of_some {st : SystemState} {tid : SeLe4n.ThreadId}
+    {t : TCB} (f : TCB → TCB) (hT : st.getTcb? tid = some t) {id : SeLe4n.ObjId}
+    {ty : KernelObjectType} (h : storeLeavesIndexAndTypes st id ty = true) :
+    storeLeavesIndexAndTypes (st.updateTcb tid f) id ty = true := by
+  rw [SystemState.updateTcb_eq_of_some hT]
+  refine storeLeavesIndexAndTypes_insert_of_leaves ?_ h
+  unfold storeLeavesIndexAndTypes storeKeepsKind
+  rw [(SystemState.getTcb?_eq_some_iff _ _ _).mp hT]
+  rfl
 
 /-- An `updateTcb` whose key is found in place leaves every in-place question,
 whether or not a thread is there to update. -/

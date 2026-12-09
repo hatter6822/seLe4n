@@ -127,18 +127,6 @@ theorem RHTable.insert_eq_mapValueAt [LawfulBEq α] {t : RHTable α β} {k : α}
     (h : t.findsInPlace k = true) : t.insert k v = t.mapValueAt k (fun _ => v) :=
   RHTable.insert_eq_mapValueAt_of_findsKey v (RHTable.findsKey_of_findsInPlace h)
 
-/-- A present key is one its probe finds. -/
-theorem RHTable.findsKey_of_get? [LawfulBEq α] {t : RHTable α β} {k : α} {v : β}
-    (h : t.get? k = some v) : t.findsKey k = true := by
-  unfold RHTable.findsKey
-  rw [decide_eq_true_eq]
-  unfold RHTable.get? at h
-  simp only [getLoop_eq_findIdxLoop] at h
-  apply Classical.byContradiction
-  intro hge
-  rw [Array.getElem?_eq_none (by rw [t.hSlotsLen]; omega)] at h
-  cases h
-
 /-- A present key under no resize is found in place. -/
 theorem RHTable.findsInPlace_of_get? [LawfulBEq α] {t : RHTable α β} {k : α} {v : β}
     (hNo : t.noResizeDue) (h : t.get? k = some v) : t.findsInPlace k = true := by

@@ -2997,17 +2997,18 @@ theorem cspaceCopy_of_admitted {src dst : CSpaceAddr} {mask : AccessRightSet}
     rfl
 
 /-- WS-ZA ZA5.3: **`cspaceMove`'s checks**, read before any write: two distinct
-slots, the source holding a capability that is not null, an admitted
-destination, and a destination CNode the object table rewrites where it stands
-(`RHTable.findsInPlace`), so the source's CNode is read back unchanged, or as
-just written, by the source's write (`cspaceMove_of_admitted`). -/
+slots, the source holding a capability that is not null, and an admitted
+destination.  The destination CNode is held, so the object table rewrites it
+where it stands at any load (`RHTable.findsKey`), and the source's CNode is read
+back unchanged, or as just written, by the source's write
+(`cspaceMove_of_admitted`); the checks are exactly the move's refusals
+(`cspaceMoveAdmitted_of_refusalAt_none`). -/
 @[inline] def cspaceMoveAdmitted (src dst : CSpaceAddr) (st : SystemState) : Bool :=
   !decide (src = dst) &&
   (match SystemState.lookupSlotCap st src with
    | some cap => cap.isNotNull
    | none => false) &&
-  cspaceDstAdmitted dst st &&
-  st.objects.findsInPlace dst.cnode
+  cspaceDstAdmitted dst st
 
 /-- WS-ZA ZA5.3: **`cspaceMove`'s writes**, in place: the capability into the
 destination's slot, the source's slot emptied, and the source's edges moved to
@@ -3030,7 +3031,7 @@ theorem cspaceMove_of_admitted {src dst : CSpaceAddr} {st : SystemState}
   | some cap =>
     simp only [hL, Capability.isNotNull, Bool.and_eq_true, Bool.not_eq_true',
       decide_eq_false_iff_not] at h
-    obtain ⟨⟨⟨hNe, hN⟩, hD⟩, hF⟩ := h
+    obtain ⟨⟨hNe, hN⟩, hD⟩ := h
     have hNN : cap.toNonNull? = some ⟨cap, hN⟩ := by
       unfold Capability.toNonNull?; rw [dif_pos hN]
     have hS : ∃ cnS, st.objects[src.cnode]? = some (.cnode cnS) := by
@@ -3050,6 +3051,7 @@ theorem cspaceMove_of_admitted {src dst : CSpaceAddr} {st : SystemState}
     | none => simp [hDC] at hD'
     | some cnD =>
     have hDst := (SystemState.getCNode?_eq_some_iff st dst.cnode cnD).mp hDC
+    have hF := SeLe4n.Kernel.RobinHood.RHTable.findsKey_of_get? hDst
     simp only [hNe, ↓reduceIte, hNN, cspaceInsertSlot_of_admitted hD]
     have h1 : (st.storeCNodeWith dst.cnode (·.insert dst.slot cap)).objects =
         st.objects.insert dst.cnode (.cnode (cnD.insert dst.slot cap)) :=
@@ -3060,10 +3062,10 @@ theorem cspaceMove_of_admitted {src dst : CSpaceAddr} {st : SystemState}
       · refine ⟨cnD.insert dst.slot cap, ?_⟩
         show SeLe4n.Kernel.RobinHood.RHTable.get? _ src.cnode = _
         rw [h1, ← hEq]
-        exact SeLe4n.Kernel.RobinHood.RHTable.get?_insert_self_of_findsInPlace _ hF
+        exact SeLe4n.Kernel.RobinHood.RHTable.get?_insert_self_of_findsKey _ hF
       · refine ⟨cnS, ?_⟩
         show SeLe4n.Kernel.RobinHood.RHTable.get? _ src.cnode = _
-        rw [h1, SeLe4n.Kernel.RobinHood.RHTable.get?_insert_ne_of_findsInPlace _ _ hF hEq]
+        rw [h1, SeLe4n.Kernel.RobinHood.RHTable.get?_insert_ne_of_findsKey _ _ hF hEq]
         exact hSrc
     obtain ⟨cn2, hS2⟩ := hS1
     have hG2 := (SystemState.getCNode?_eq_some_iff _ src.cnode cn2).mpr hS2
@@ -3215,7 +3217,7 @@ theorem cnodeInvoked_of_moveAdmitted {src dst : CSpaceAddr} {st : SystemState}
     (h : cspaceMoveAdmitted src dst st = true) : cnodeInvoked dst.cnode st = true := by
   unfold cspaceMoveAdmitted at h
   simp only [Bool.and_eq_true] at h
-  exact cnodeInvoked_of_dstAdmitted h.1.2
+  exact cnodeInvoked_of_dstAdmitted h.2
 
 theorem cnodeInvoked_of_mintReplyCapAdmitted {src dst : CSpaceAddr} {st : SystemState}
     (h : mintReplyCapAdmitted src dst st = true) : cnodeInvoked dst.cnode st = true := by

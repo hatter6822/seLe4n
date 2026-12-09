@@ -1037,7 +1037,7 @@ refusal is read where it is, never rebuilt. -/
                               (SeLe4n.ThreadId.ofNat tcbObjId.toNat))
                             (fun st => bindNotificationRefusalAt notifId
                               (SeLe4n.ThreadId.ofNat tcbObjId.toNat) st)
-                            (bindNotification notifId (SeLe4n.ThreadId.ofNat tcbObjId.toNat)) st
+                            (fun _ => .error .illegalState) st
                         else .error (.flowDenied, st)
                       else .error (.illegalState, st)
                   | _ => .error (.illegalState, st))
@@ -1049,11 +1049,11 @@ refusal is read where it is, never rebuilt. -/
       let notificationId : SeLe4n.ObjId :=
         ⟨boundNotificationCodeOf st (SeLe4n.ThreadId.ofNat tcbObjId.toNat) - 1⟩
       RefusalCarrying.ofCheckedRefusing
-        (unbindNotificationInPlace st (SeLe4n.ThreadId.ofNat tcbObjId.toNat))
+        (unbindNotificationAdmitted st (SeLe4n.ThreadId.ofNat tcbObjId.toNat))
         (fun st => storeUnbindNotification st (SeLe4n.ThreadId.ofNat tcbObjId.toNat)
           notificationId)
         (fun st => unbindNotificationRefusalAt (SeLe4n.ThreadId.ofNat tcbObjId.toNat) st)
-        (unbindNotification (SeLe4n.ThreadId.ofNat tcbObjId.toNat)) st
+        (fun _ => .error .illegalState) st
     | _ => .error (.invalidCapability 0, st)
   | .cspaceMove =>
     match cap.target with
@@ -1074,7 +1074,7 @@ refusal is read where it is, never rebuilt. -/
                 if securityFlowsTo (ctx.objectLabelOf srcCNode) (ctx.objectLabelOf dstCNode) then
                   cspaceMoveRefusalAt srcCNode srcSlot dstCNode dstSlot st
                 else some .flowDenied)
-              (cspaceMoveChecked ctx ⟨srcCNode, srcSlot⟩ ⟨dstCNode, dstSlot⟩) st)
+              (fun _ => .error .illegalState) st)
     | _ => .error (.invalidCapability 0, st)
   | .cspaceDelete =>
     match cap.target with
@@ -1958,10 +1958,9 @@ theorem dispatchInvocationByR_eq_of_ordinary (ctx : LabelingContext) (sid : Sysc
                             SyscallGate.lookupSlot_mk, hRes, hL, hIdle, hRight, hTg, hN,
                             Bool.false_eq_true, ↓reduceIte, bindNotificationChecked, hG,
                             bindNotification_of_refusalAt hE]
-                        · intro _ _
-                          simp only [dispatchInvocationBy, hD, hC, resolveBindNotificationCap,
-                            SyscallGate.lookupSlot_mk, hRes, hL, hIdle, hRight, hTg, hN,
-                            Bool.false_eq_true, ↓reduceIte, bindNotificationChecked, hG]
+                        · intro hA hNo
+                          rw [bindNotificationInPlace_of_refusalAt_none hNo] at hA
+                          cases hA
                       · simp [RefusalCarrying.ofKernel, dispatchInvocationBy, hD, hC,
                           resolveBindNotificationCap, SyscallGate.lookupSlot_mk, hRes, hL, hIdle,
                           hTg, hN, hRight, bindNotificationChecked, hG]
@@ -1976,12 +1975,12 @@ theorem dispatchInvocationByR_eq_of_ordinary (ctx : LabelingContext) (sid : Sysc
       dsimp only
       apply RefusalCarrying.ofCheckedRefusing_eq
       · intro hA
-        simp only [dispatchInvocationBy, unbindNotification_of_inPlace _ _ hA]
+        simp only [dispatchInvocationBy, unbindNotification_of_admitted _ _ hA]
       · intro _ e hE
         simp only [dispatchInvocationBy, unbindNotification_of_refusalAt hE]
-      · intro _ _
-        simp only [dispatchInvocationBy]
-        rcases unbindNotification (SeLe4n.ThreadId.ofNat objId.toNat) st with _ | ⟨⟨⟩, _⟩ <;> rfl
+      · intro hA hNo
+        rw [unbindNotificationAdmitted_of_refusalAt_none hNo] at hA
+        cases hA
     all_goals rfl
   case cspaceMove =>
     cases target
@@ -2024,7 +2023,12 @@ theorem dispatchInvocationByR_eq_of_ordinary (ctx : LabelingContext) (sid : Sysc
               exact cspaceMove_of_refusalAt hE
             · simp only [hF, Bool.false_eq_true, ↓reduceIte, Option.some.injEq] at hE
               simp only [cspaceMoveChecked, hF, Bool.false_eq_true, ↓reduceIte, hE]
-          · intro _ _; exact hK
+          · intro hA hN
+            exfalso
+            by_cases hF : securityFlowsTo (ctx.objectLabelOf sc) (ctx.objectLabelOf dc) = true
+            · simp only [hF, ↓reduceIte] at hN
+              simp [hF, cspaceMoveAdmitted_of_refusalAt_none hN] at hA
+            · simp [hF] at hN
     all_goals rfl
   case cspaceDelete => simp [invocationPreemptible] at hO
   case cspaceRevoke => simp [invocationPreemptible] at hO

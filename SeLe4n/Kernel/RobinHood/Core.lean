@@ -1384,6 +1384,18 @@ def RHTable.findsInPlace [BEq α] [Hashable α] (t : RHTable α β) (k : α) : B
   decide (findIdxLoop t.capacity (idealIndex k t.capacity t.hCapPos) k 0 t.slots
     t.capacity t.hSlotsLen t.hCapPos < t.capacity)
 
+/-- A present key is one its probe finds. -/
+theorem RHTable.findsKey_of_get? [BEq α] [Hashable α] [LawfulBEq α] {t : RHTable α β} {k : α} {v : β}
+    (h : t.get? k = some v) : t.findsKey k = true := by
+  unfold RHTable.findsKey
+  rw [decide_eq_true_eq]
+  unfold RHTable.get? at h
+  simp only [getLoop_eq_findIdxLoop] at h
+  apply Classical.byContradiction
+  intro hge
+  rw [Array.getElem?_eq_none (by rw [t.hSlotsLen]; omega)] at h
+  cases h
+
 /-- An in-place insert's key is one its probe finds. -/
 theorem RHTable.findsKey_of_findsInPlace [BEq α] [Hashable α] {t : RHTable α β} {k : α}
     (h : t.findsInPlace k = true) : t.findsKey k = true := by

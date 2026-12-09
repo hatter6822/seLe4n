@@ -214,6 +214,35 @@ theorem bindNotification_of_refusalAt {notificationId : SeLe4n.ObjId} {tcbId : S
       · rename_i hC; simp only [Option.some.injEq] at h; simp only [hC, ↓reduceIte, h]
       · cases h
 
+/-- **The bind's reader is exact**: where it finds no refusal, the bind is
+admitted in place. -/
+theorem bindNotificationInPlace_of_refusalAt_none {notificationId : SeLe4n.ObjId}
+    {tcbId : SeLe4n.ThreadId} {st : SystemState}
+    (h : bindNotificationRefusalAt notificationId tcbId st = none) :
+    bindNotificationInPlace st notificationId tcbId = true := by
+  unfold bindNotificationRefusalAt at h
+  cases hN : st.getNotification? notificationId with
+  | none => simp [hN] at h
+  | some ntfn =>
+  simp only [hN] at h
+  cases hT : lookupTcb st tcbId with
+  | none => simp [hT] at h
+  | some tcb =>
+  simp only [hT] at h
+  have hR : tcbId.isReserved = false := by
+    unfold lookupTcb at hT; cases hr : tcbId.isReserved <;> simp_all
+  have hT' : st.getTcb? tcbId = some tcb := by
+    unfold lookupTcb at hT; simpa [hR] using hT
+  split at h
+  · cases h
+  rename_i hC
+  simp only [Bool.or_eq_true, bne_iff_ne, ne_eq, not_or, Decidable.not_not] at hC
+  obtain ⟨⟨h1, h2⟩, h3⟩ := hC
+  have hnObj := (SystemState.getNotification?_eq_some_iff st _ ntfn).mp hN
+  have htObj := (SystemState.getTcb?_eq_some_iff st tcbId tcb).mp hT'
+  unfold bindNotificationInPlace storeLeavesIndexAndTypes storeKeepsKind
+  simp [hR, hN, hT', h1, h2, h3, hnObj, htObj, KernelObject.objectType]
+
 /-- **The refusal a thread's notification unbind answers**, in
 `unbindNotification`'s order; `none` where its checks pass.  The unbind's
 admitted predicate (`unbindNotificationInPlace`) also asks that its writes land
@@ -224,6 +253,25 @@ finds no refusal in is one the arm hands to the specification. -/
   match lookupTcb st tcbId with
   | none => some .objectNotFound
   | some tcb => if tcb.boundNotificationCode == 0 then some .illegalState else none
+
+/-- **The unbind's reader is exact**: where it finds no refusal, the unbind is
+admitted. -/
+theorem unbindNotificationAdmitted_of_refusalAt_none {tcbId : SeLe4n.ThreadId}
+    {st : SystemState} (h : unbindNotificationRefusalAt tcbId st = none) :
+    unbindNotificationAdmitted st tcbId = true := by
+  unfold unbindNotificationRefusalAt at h
+  cases hT : lookupTcb st tcbId with
+  | none => simp [hT] at h
+  | some tcb =>
+  simp only [hT] at h
+  have hR : tcbId.isReserved = false := by
+    unfold lookupTcb at hT; cases hr : tcbId.isReserved <;> simp_all
+  have hT' : st.getTcb? tcbId = some tcb := by
+    unfold lookupTcb at hT; simpa [hR] using hT
+  unfold unbindNotificationAdmitted boundNotificationCodeOf
+  cases hc : tcb.boundNotificationCode with
+  | zero => simp [hc] at h
+  | succ c => simp [hR, hT', hc]
 
 theorem unbindNotification_of_refusalAt {tcbId : SeLe4n.ThreadId} {st : SystemState}
     {e : KernelError} (h : unbindNotificationRefusalAt tcbId st = some e) :
