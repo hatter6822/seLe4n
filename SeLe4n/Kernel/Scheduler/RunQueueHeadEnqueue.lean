@@ -408,7 +408,7 @@ theorem runEnqueueHeadAdmitted_refined {st : SystemState} {c : CoreId} {t : SeLe
         rw [SchedulerState.setRunQueueOnCore_runQueueOnCore_self, runPrependOnCore_runQueueOnCore]
         unfold RunQueue.queuedLink
         rw [RunQueue.links_insertHead_of_not_contains hc,
-          RunQueue.linkOf_prependLinks (st.scheduler.runQueueOnCore c').links_invExtK _ _ _ _ htT htB]
+          RunQueue.linkOf_prependLinks (links := (st.scheduler.runQueueOnCore c').links) _ _ _ _ htT htB]
         by_cases hx : x = t
         · subst hx
           simp only [if_true, if_neg htT, if_neg htB, TCB.runLinkOn, TCB.runLink]
