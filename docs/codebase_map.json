@@ -4,10 +4,10 @@
     "name": "hatter6822/seLe4n",
     "url": "https://github.com/hatter6822/seLe4n",
     "head": {
-      "branch": "static-no-allocation-check",
-      "commit_sha": "22fc77e6f67678480f69019feba6560c34a0239a",
-      "tree_sha": "b392c667cfe9bb66d6d4262450f1efeec5078ead",
-      "committed_at_utc": "2026-12-09T15:21:33+00:00"
+      "branch": "direct-indexed-object-store",
+      "commit_sha": "d92f9967802c150b843bdfa13d51a50f6b0c1881",
+      "tree_sha": "41bb530f35a86ec7e8f8b0588ba28b22d031b387",
+      "committed_at_utc": "2026-12-09T16:12:32+00:00"
     }
   },
   "source_sync": {
@@ -17,20 +17,20 @@
       "tests/**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "6e212f5773ccb17d503b1cf80997462a52ecf2263cd472f612b05a6fae6f591c"
+    "source_digest": "9085cfa24512f9eb7ab39b195417d888fa6cc374facaceae19bfe66ddad1f383"
   },
   "summary": {
     "module_count": 845,
-    "declaration_count": 42285
+    "declaration_count": 42268
   },
   "readme_sync": {
-    "version": "0.37.130",
+    "version": "0.37.131",
     "lean_toolchain": "v4.28.0",
     "production_files": 771,
-    "production_loc": 749875,
+    "production_loc": 749647,
     "test_files": 74,
     "test_loc": 97110,
-    "proved_theorem_lemma_decls": 28091,
+    "proved_theorem_lemma_decls": 28081,
     "hardware_target": "Raspberry Pi 5 (BCM2712 / ARM Cortex-A76 / ARMv8-A)"
   },
   "modules": [
@@ -501643,13 +501643,13 @@
     {
       "module": "SeLe4n.Kernel.Scheduler.RunQueue",
       "path": "SeLe4n/Kernel/Scheduler/RunQueue.lean",
-      "declaration_count": 197,
+      "declaration_count": 180,
       "declarations": [
         {
           "kind": "structure",
           "name": "RunQueueLink",
           "full_name": "SeLe4n.Kernel.RunQueueLink",
-          "line": 26,
+          "line": 25,
           "called": [
             "SeLe4n.Priority"
           ]
@@ -501658,27 +501658,35 @@
           "kind": "structure",
           "name": "BucketEnds",
           "full_name": "SeLe4n.Kernel.BucketEnds",
-          "line": 36,
+          "line": 35,
           "called": []
         },
         {
           "kind": "def",
           "name": "RunQueueLink.none",
           "full_name": "SeLe4n.Kernel.RunQueue.RunQueueLink.none",
-          "line": 45,
+          "line": 44,
           "called": [
             "SeLe4n.Kernel.RunQueueLink"
+          ]
+        },
+        {
+          "kind": "abbrev",
+          "name": "Links",
+          "full_name": "SeLe4n.Kernel.RunQueue.Links",
+          "line": 51,
+          "called": [
+            "SeLe4n.Kernel.RunQueueLink",
+            "SeLe4n.ThreadId"
           ]
         },
         {
           "kind": "def",
           "name": "linkOf",
           "full_name": "SeLe4n.Kernel.RunQueue.linkOf",
-          "line": 48,
+          "line": 54,
           "called": [
-            "SeLe4n.Kernel.RobinHood.RHTable",
-            "SeLe4n.Kernel.RobinHood.RHTable.get?",
-            "SeLe4n.Kernel.RunQueue.RunQueueLink.none",
+            "SeLe4n.Kernel.RunQueue.Links",
             "SeLe4n.Kernel.RunQueueLink",
             "SeLe4n.ThreadId"
           ]
@@ -501687,14 +501695,14 @@
           "kind": "def",
           "name": "numPriorities",
           "full_name": "SeLe4n.Kernel.RunQueue.numPriorities",
-          "line": 53,
+          "line": 58,
           "called": []
         },
         {
           "kind": "abbrev",
           "name": "BucketTable",
           "full_name": "SeLe4n.Kernel.RunQueue.BucketTable",
-          "line": 60,
+          "line": 65,
           "called": [
             "SeLe4n.Kernel.BucketEnds"
           ]
@@ -501703,7 +501711,7 @@
           "kind": "def",
           "name": "bucketTableEmpty",
           "full_name": "SeLe4n.Kernel.RunQueue.bucketTableEmpty",
-          "line": 63,
+          "line": 68,
           "called": [
             "SeLe4n.Kernel.BucketEnds",
             "SeLe4n.Kernel.RunQueue.BucketTable",
@@ -501714,7 +501722,7 @@
           "kind": "def",
           "name": "endsOf",
           "full_name": "SeLe4n.Kernel.RunQueue.endsOf",
-          "line": 66,
+          "line": 71,
           "called": [
             "SeLe4n.Kernel.BucketEnds",
             "SeLe4n.Kernel.RunQueue.BucketTable",
@@ -501727,9 +501735,7 @@
           "full_name": "SeLe4n.Kernel.RunQueue.setLink",
           "line": 75,
           "called": [
-            "SeLe4n.Kernel.RobinHood.RHTable",
-            "SeLe4n.Kernel.RobinHood.RHTable.mapValueAt",
-            "SeLe4n.Kernel.RunQueue.RunQueueLink.none",
+            "SeLe4n.Kernel.RunQueue.Links",
             "SeLe4n.Kernel.RunQueueLink",
             "SeLe4n.ThreadId"
           ]
@@ -501752,15 +501758,10 @@
           "full_name": "SeLe4n.Kernel.RunQueue.linkOf_setLink",
           "line": 87,
           "called": [
-            "SeLe4n.Kernel.RobinHood.RHTable",
-            "SeLe4n.Kernel.RobinHood.RHTable.contains",
-            "SeLe4n.Kernel.RobinHood.RHTable.get?",
-            "SeLe4n.Kernel.RobinHood.RHTable.get?_mapValueAt",
-            "SeLe4n.Kernel.RobinHood.RHTable.invExt",
+            "SeLe4n.Kernel.RunQueue.Links",
             "SeLe4n.Kernel.RunQueue.linkOf",
             "SeLe4n.Kernel.RunQueue.setLink",
             "SeLe4n.Kernel.RunQueueLink",
-            "SeLe4n.RHTable_getElem?_insert",
             "SeLe4n.ThreadId"
           ]
         },
@@ -501768,7 +501769,7 @@
           "kind": "theorem",
           "name": "endsOf_setEnds",
           "full_name": "SeLe4n.Kernel.RunQueue.endsOf_setEnds",
-          "line": 108,
+          "line": 95,
           "called": [
             "SeLe4n.Kernel.BucketEnds",
             "SeLe4n.Kernel.RunQueue",
@@ -501779,29 +501780,13 @@
           ]
         },
         {
-          "kind": "theorem",
-          "name": "setLink_invExtK",
-          "full_name": "SeLe4n.Kernel.RunQueue.setLink_invExtK",
-          "line": 131,
-          "called": [
-            "SeLe4n.Kernel.RobinHood.RHTable",
-            "SeLe4n.Kernel.RobinHood.RHTable.insert_preserves_invExtK",
-            "SeLe4n.Kernel.RobinHood.RHTable.invExtK",
-            "SeLe4n.Kernel.RobinHood.RHTable.mapValueAt_invExt",
-            "SeLe4n.Kernel.RunQueue.setLink",
-            "SeLe4n.Kernel.RunQueueLink",
-            "SeLe4n.ThreadId"
-          ]
-        },
-        {
           "kind": "def",
           "name": "nextOf",
           "full_name": "SeLe4n.Kernel.RunQueue.nextOf",
-          "line": 139,
+          "line": 119,
           "called": [
-            "SeLe4n.Kernel.RobinHood.RHTable",
+            "SeLe4n.Kernel.RunQueue.Links",
             "SeLe4n.Kernel.RunQueue.linkOf",
-            "SeLe4n.Kernel.RunQueueLink",
             "SeLe4n.ThreadId"
           ]
         },
@@ -501809,39 +501794,10 @@
           "kind": "def",
           "name": "maxPrioCode",
           "full_name": "SeLe4n.Kernel.RunQueue.maxPrioCode",
-          "line": 143,
+          "line": 123,
           "called": [
             "SeLe4n.Kernel.RunQueueLink",
             "SeLe4n.Priority",
-            "SeLe4n.ThreadId"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "maxPrioCodeWalk",
-          "full_name": "SeLe4n.Kernel.RunQueue.maxPrioCodeWalk",
-          "line": 150,
-          "called": [
-            "SeLe4n.Kernel.RobinHood.RHTable",
-            "SeLe4n.Kernel.RunQueue.linkOf",
-            "SeLe4n.Kernel.RunQueueLink",
-            "SeLe4n.Priority",
-            "SeLe4n.ThreadId"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "maxPrioCodeWalk_eq",
-          "full_name": "SeLe4n.Kernel.RunQueue.maxPrioCodeWalk_eq",
-          "line": 157,
-          "called": [
-            "SeLe4n.Kernel.LinkedQueue.walk",
-            "SeLe4n.Kernel.RobinHood.RHTable",
-            "SeLe4n.Kernel.RunQueue.linkOf",
-            "SeLe4n.Kernel.RunQueue.maxPrioCode",
-            "SeLe4n.Kernel.RunQueue.maxPrioCodeWalk",
-            "SeLe4n.Kernel.RunQueue.nextOf",
-            "SeLe4n.Kernel.RunQueueLink",
             "SeLe4n.ThreadId"
           ]
         },
@@ -501849,7 +501805,7 @@
           "kind": "def",
           "name": "maxPrioCodeWalkBy",
           "full_name": "SeLe4n.Kernel.RunQueue.maxPrioCodeWalkBy",
-          "line": 172,
+          "line": 131,
           "called": [
             "SeLe4n.Kernel.RunQueueLink",
             "SeLe4n.Priority",
@@ -501860,7 +501816,7 @@
           "kind": "theorem",
           "name": "maxPrioCodeWalkBy_eq",
           "full_name": "SeLe4n.Kernel.RunQueue.maxPrioCodeWalkBy_eq",
-          "line": 178,
+          "line": 137,
           "called": [
             "SeLe4n.Kernel.LinkedQueue.walk",
             "SeLe4n.Kernel.RunQueue.maxPrioCode",
@@ -501873,17 +501829,15 @@
           "kind": "structure",
           "name": "Layout",
           "full_name": "SeLe4n.Kernel.RunQueue.Layout",
-          "line": 196,
+          "line": 155,
           "called": [
             "SeLe4n.Kernel.LinkedQueue.IsQueue",
-            "SeLe4n.Kernel.RobinHood.RHTable",
-            "SeLe4n.Kernel.RobinHood.RHTable.filter",
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.BucketTable",
+            "SeLe4n.Kernel.RunQueue.Links",
             "SeLe4n.Kernel.RunQueue.endsOf",
             "SeLe4n.Kernel.RunQueue.linkOf",
             "SeLe4n.Kernel.RunQueue.maxPrioCode",
-            "SeLe4n.Kernel.RunQueueLink",
             "SeLe4n.ThreadId"
           ]
         },
@@ -501891,7 +501845,7 @@
           "kind": "theorem",
           "name": "Layout.walk_eq",
           "full_name": "SeLe4n.Kernel.RunQueue.Layout.walk_eq",
-          "line": 208,
+          "line": 167,
           "called": [
             "SeLe4n.Kernel.LinkedQueue.walk",
             "SeLe4n.Kernel.RunQueue",
@@ -501903,7 +501857,7 @@
           "kind": "theorem",
           "name": "Layout.self",
           "full_name": "SeLe4n.Kernel.RunQueue.Layout.self",
-          "line": 212,
+          "line": 171,
           "called": [
             "SeLe4n.Kernel.LinkedQueue.walk",
             "SeLe4n.Kernel.RunQueue",
@@ -501916,46 +501870,38 @@
           "kind": "structure",
           "name": "RunQueue",
           "full_name": "SeLe4n.Kernel.RunQueue",
-          "line": 226,
+          "line": 187,
           "called": [
             "SeLe4n.Kernel.LinkedQueue.walk",
-            "SeLe4n.Kernel.RobinHood.RHTable",
-            "SeLe4n.Kernel.RobinHood.RHTable.invExtK",
             "SeLe4n.Kernel.RunQueue.BucketTable",
             "SeLe4n.Kernel.RunQueue.Layout",
-            "SeLe4n.Kernel.RunQueue.nextOf",
-            "SeLe4n.Kernel.RunQueueLink",
-            "SeLe4n.ThreadId"
+            "SeLe4n.Kernel.RunQueue.Links",
+            "SeLe4n.Kernel.RunQueue.nextOf"
           ]
         },
         {
           "kind": "theorem",
           "name": "layout_empty_tables",
           "full_name": "SeLe4n.Kernel.RunQueue.layout_empty_tables",
-          "line": 239,
+          "line": 199,
           "called": [
             "SeLe4n.Kernel.LinkedQueue.isQueue_nil",
-            "SeLe4n.Kernel.RobinHood.RHTable",
-            "SeLe4n.Kernel.RobinHood.RHTable.empty",
-            "SeLe4n.Kernel.RobinHood.RHTable.getElem?_empty",
             "SeLe4n.Kernel.RunQueue.Layout",
+            "SeLe4n.Kernel.RunQueue.RunQueueLink.none",
             "SeLe4n.Kernel.RunQueue.bucketTableEmpty",
             "SeLe4n.Kernel.RunQueue.endsOf",
-            "SeLe4n.Kernel.RunQueue.linkOf",
-            "SeLe4n.Kernel.RunQueueLink",
-            "SeLe4n.ThreadId"
+            "SeLe4n.Kernel.RunQueue.linkOf"
           ]
         },
         {
           "kind": "def",
           "name": "empty",
           "full_name": "SeLe4n.Kernel.RunQueue.empty",
-          "line": 250,
+          "line": 209,
           "called": [
-            "SeLe4n.Kernel.RobinHood.RHTable.empty",
-            "SeLe4n.Kernel.RobinHood.RHTable.empty_invExtK",
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.Layout.self",
+            "SeLe4n.Kernel.RunQueue.RunQueueLink.none",
             "SeLe4n.Kernel.RunQueue.bucketTableEmpty",
             "SeLe4n.Kernel.RunQueue.layout_empty_tables"
           ]
@@ -501964,7 +501910,7 @@
           "kind": "instance",
           "name": "instInhabited",
           "full_name": "SeLe4n.Kernel.RunQueue.instInhabited",
-          "line": 257,
+          "line": 215,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.empty"
@@ -501974,7 +501920,7 @@
           "kind": "instance",
           "name": "instEmptyCollection",
           "full_name": "SeLe4n.Kernel.RunQueue.instEmptyCollection",
-          "line": 258,
+          "line": 216,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.empty"
@@ -501984,7 +501930,7 @@
           "kind": "def",
           "name": "toList",
           "full_name": "SeLe4n.Kernel.RunQueue.toList",
-          "line": 261,
+          "line": 219,
           "called": [
             "SeLe4n.Kernel.LinkedQueue.walk",
             "SeLe4n.Kernel.RunQueue",
@@ -501996,7 +501942,7 @@
           "kind": "theorem",
           "name": "layout_toList",
           "full_name": "SeLe4n.Kernel.RunQueue.layout_toList",
-          "line": 263,
+          "line": 221,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.Layout",
@@ -502007,7 +501953,7 @@
           "kind": "instance",
           "name": "instRepr",
           "full_name": "SeLe4n.Kernel.RunQueue.instRepr",
-          "line": 266,
+          "line": 224,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.toList"
@@ -502017,7 +501963,7 @@
           "kind": "def",
           "name": "contains",
           "full_name": "SeLe4n.Kernel.RunQueue.contains",
-          "line": 269,
+          "line": 227,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.linkOf",
@@ -502028,7 +501974,7 @@
           "kind": "instance",
           "name": "instMembershipThreadId",
           "full_name": "SeLe4n.Kernel.RunQueue.instMembershipThreadId",
-          "line": 271,
+          "line": 229,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.contains",
@@ -502039,14 +501985,14 @@
           "kind": "instance",
           "name": "",
           "full_name": null,
-          "line": 273,
+          "line": 231,
           "called": []
         },
         {
           "kind": "def",
           "name": "priorityOf",
           "full_name": "SeLe4n.Kernel.RunQueue.priorityOf",
-          "line": 277,
+          "line": 235,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.contains",
@@ -502059,7 +502005,7 @@
           "kind": "def",
           "name": "atPriority",
           "full_name": "SeLe4n.Kernel.RunQueue.atPriority",
-          "line": 281,
+          "line": 239,
           "called": [
             "SeLe4n.Kernel.LinkedQueue.walk",
             "SeLe4n.Kernel.RunQueue",
@@ -502073,7 +502019,7 @@
           "kind": "def",
           "name": "maxPriority",
           "full_name": "SeLe4n.Kernel.RunQueue.maxPriority",
-          "line": 285,
+          "line": 243,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Priority"
@@ -502083,7 +502029,7 @@
           "kind": "def",
           "name": "maxPriorityBucket",
           "full_name": "SeLe4n.Kernel.RunQueue.maxPriorityBucket",
-          "line": 289,
+          "line": 247,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.atPriority",
@@ -502095,7 +502041,7 @@
           "kind": "theorem",
           "name": "mem_toList_iff_mem",
           "full_name": "SeLe4n.Kernel.RunQueue.mem_toList_iff_mem",
-          "line": 294,
+          "line": 252,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.Layout",
@@ -502107,7 +502053,7 @@
           "kind": "theorem",
           "name": "toList_nodup",
           "full_name": "SeLe4n.Kernel.RunQueue.toList_nodup",
-          "line": 297,
+          "line": 255,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.Layout",
@@ -502118,7 +502064,7 @@
           "kind": "theorem",
           "name": "atPriority_eq",
           "full_name": "SeLe4n.Kernel.RunQueue.atPriority_eq",
-          "line": 299,
+          "line": 257,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.Layout",
@@ -502132,7 +502078,7 @@
           "kind": "theorem",
           "name": "code_eq_iff",
           "full_name": "SeLe4n.Kernel.RunQueue.code_eq_iff",
-          "line": 304,
+          "line": 262,
           "called": [
             "SeLe4n.Kernel.LinkedQueue.code",
             "SeLe4n.Kernel.LinkedQueue.code_ne_zero",
@@ -502145,7 +502091,7 @@
           "kind": "theorem",
           "name": "decode_lastCode_mem",
           "full_name": "SeLe4n.Kernel.RunQueue.decode_lastCode_mem",
-          "line": 312,
+          "line": 270,
           "called": [
             "SeLe4n.Kernel.LinkedQueue.decode",
             "SeLe4n.Kernel.LinkedQueue.decode_code",
@@ -502157,7 +502103,7 @@
           "kind": "theorem",
           "name": "maxPrioCode_congr",
           "full_name": "SeLe4n.Kernel.RunQueue.maxPrioCode_congr",
-          "line": 318,
+          "line": 276,
           "called": [
             "SeLe4n.Kernel.RunQueue.maxPrioCode",
             "SeLe4n.Kernel.RunQueueLink",
@@ -502168,7 +502114,7 @@
           "kind": "theorem",
           "name": "maxPrioCode_append_single",
           "full_name": "SeLe4n.Kernel.RunQueue.maxPrioCode_append_single",
-          "line": 326,
+          "line": 284,
           "called": [
             "SeLe4n.Kernel.RunQueue.maxPrioCode",
             "SeLe4n.Kernel.RunQueueLink",
@@ -502180,13 +502126,12 @@
           "kind": "theorem",
           "name": "linkOf_setLink_code",
           "full_name": "SeLe4n.Kernel.RunQueue.linkOf_setLink_code",
-          "line": 334,
+          "line": 292,
           "called": [
             "SeLe4n.Kernel.LinkedQueue.code",
             "SeLe4n.Kernel.LinkedQueue.code_ne_zero",
             "SeLe4n.Kernel.LinkedQueue.decode",
-            "SeLe4n.Kernel.RobinHood.RHTable",
-            "SeLe4n.Kernel.RobinHood.RHTable.invExt",
+            "SeLe4n.Kernel.RunQueue.Links",
             "SeLe4n.Kernel.RunQueue.code_eq_iff",
             "SeLe4n.Kernel.RunQueue.linkOf",
             "SeLe4n.Kernel.RunQueue.linkOf_setLink",
@@ -502199,38 +502144,22 @@
           "kind": "def",
           "name": "setLinkAt",
           "full_name": "SeLe4n.Kernel.RunQueue.setLinkAt",
-          "line": 349,
+          "line": 307,
           "called": [
             "SeLe4n.Kernel.LinkedQueue.decode",
-            "SeLe4n.Kernel.RobinHood.RHTable",
+            "SeLe4n.Kernel.RunQueue.Links",
             "SeLe4n.Kernel.RunQueue.setLink",
-            "SeLe4n.Kernel.RunQueueLink",
-            "SeLe4n.ThreadId"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "setLinkAt_invExtK",
-          "full_name": "SeLe4n.Kernel.RunQueue.setLinkAt_invExtK",
-          "line": 353,
-          "called": [
-            "SeLe4n.Kernel.RobinHood.RHTable",
-            "SeLe4n.Kernel.RobinHood.RHTable.invExtK",
-            "SeLe4n.Kernel.RunQueue.setLinkAt",
-            "SeLe4n.Kernel.RunQueue.setLink_invExtK",
-            "SeLe4n.Kernel.RunQueueLink",
-            "SeLe4n.ThreadId"
+            "SeLe4n.Kernel.RunQueueLink"
           ]
         },
         {
           "kind": "theorem",
           "name": "linkOf_setLinkAt",
           "full_name": "SeLe4n.Kernel.RunQueue.linkOf_setLinkAt",
-          "line": 359,
+          "line": 311,
           "called": [
             "SeLe4n.Kernel.LinkedQueue.code",
-            "SeLe4n.Kernel.RobinHood.RHTable",
-            "SeLe4n.Kernel.RobinHood.RHTable.invExt",
+            "SeLe4n.Kernel.RunQueue.Links",
             "SeLe4n.Kernel.RunQueue.linkOf",
             "SeLe4n.Kernel.RunQueue.linkOf_setLink_code",
             "SeLe4n.Kernel.RunQueue.setLinkAt",
@@ -502242,56 +502171,12 @@
           "kind": "def",
           "name": "appendLinks",
           "full_name": "SeLe4n.Kernel.RunQueue.appendLinks",
-          "line": 366,
+          "line": 318,
           "called": [
             "SeLe4n.Kernel.LinkedQueue.code",
-            "SeLe4n.Kernel.RobinHood.RHTable",
+            "SeLe4n.Kernel.RunQueue.Links",
             "SeLe4n.Kernel.RunQueue.setLink",
             "SeLe4n.Kernel.RunQueue.setLinkAt",
-            "SeLe4n.Kernel.RunQueueLink",
-            "SeLe4n.Priority",
-            "SeLe4n.ThreadId"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "appendLinksImpl",
-          "full_name": "SeLe4n.Kernel.RunQueue.appendLinksImpl",
-          "line": 378,
-          "called": [
-            "SeLe4n.Kernel.LinkedQueue.code",
-            "SeLe4n.Kernel.RobinHood.RHTable",
-            "SeLe4n.Kernel.RunQueue.setLink",
-            "SeLe4n.Kernel.RunQueue.setLinkAt",
-            "SeLe4n.Kernel.RunQueueLink",
-            "SeLe4n.Priority",
-            "SeLe4n.ThreadId"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "appendLinks_eq_impl",
-          "full_name": "SeLe4n.Kernel.RunQueue.appendLinks_eq_impl",
-          "line": 388,
-          "called": [
-            "SeLe4n.Kernel.RunQueue",
-            "SeLe4n.Kernel.RunQueue.appendLinks",
-            "SeLe4n.Kernel.RunQueue.appendLinksImpl",
-            "SeLe4n.Kernel.RunQueueLink"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "appendLinks_invExtK",
-          "full_name": "SeLe4n.Kernel.RunQueue.appendLinks_invExtK",
-          "line": 404,
-          "called": [
-            "SeLe4n.Kernel.RobinHood.RHTable",
-            "SeLe4n.Kernel.RobinHood.RHTable.invExtK",
-            "SeLe4n.Kernel.RunQueue.appendLinks",
-            "SeLe4n.Kernel.RunQueue.setLinkAt_invExtK",
-            "SeLe4n.Kernel.RunQueue.setLink_invExtK",
-            "SeLe4n.Kernel.RunQueueLink",
             "SeLe4n.Priority",
             "SeLe4n.ThreadId"
           ]
@@ -502300,18 +502185,14 @@
           "kind": "theorem",
           "name": "linkOf_appendLinks",
           "full_name": "SeLe4n.Kernel.RunQueue.linkOf_appendLinks",
-          "line": 410,
+          "line": 325,
           "called": [
             "SeLe4n.Kernel.LinkedQueue.code",
-            "SeLe4n.Kernel.RobinHood.RHTable",
-            "SeLe4n.Kernel.RobinHood.RHTable.invExtK",
+            "SeLe4n.Kernel.RunQueue.Links",
             "SeLe4n.Kernel.RunQueue.appendLinks",
             "SeLe4n.Kernel.RunQueue.linkOf",
             "SeLe4n.Kernel.RunQueue.linkOf_setLink",
             "SeLe4n.Kernel.RunQueue.linkOf_setLinkAt",
-            "SeLe4n.Kernel.RunQueue.setLinkAt_invExtK",
-            "SeLe4n.Kernel.RunQueue.setLink_invExtK",
-            "SeLe4n.Kernel.RunQueueLink",
             "SeLe4n.Priority",
             "SeLe4n.ThreadId"
           ]
@@ -502320,18 +502201,13 @@
           "kind": "theorem",
           "name": "prio_appendLinks",
           "full_name": "SeLe4n.Kernel.RunQueue.prio_appendLinks",
-          "line": 434,
+          "line": 346,
           "called": [
-            "SeLe4n.Kernel.LinkedQueue.code",
-            "SeLe4n.Kernel.RobinHood.RHTable",
-            "SeLe4n.Kernel.RobinHood.RHTable.invExtK",
+            "SeLe4n.Kernel.RunQueue.Links",
             "SeLe4n.Kernel.RunQueue.appendLinks",
             "SeLe4n.Kernel.RunQueue.linkOf",
             "SeLe4n.Kernel.RunQueue.linkOf_setLink",
             "SeLe4n.Kernel.RunQueue.linkOf_setLinkAt",
-            "SeLe4n.Kernel.RunQueue.setLinkAt_invExtK",
-            "SeLe4n.Kernel.RunQueue.setLink_invExtK",
-            "SeLe4n.Kernel.RunQueueLink",
             "SeLe4n.Priority",
             "SeLe4n.ThreadId"
           ]
@@ -502340,7 +502216,7 @@
           "kind": "def",
           "name": "appendEnds",
           "full_name": "SeLe4n.Kernel.RunQueue.appendEnds",
-          "line": 449,
+          "line": 358,
           "called": [
             "SeLe4n.Kernel.BucketEnds",
             "SeLe4n.Kernel.LinkedQueue.code",
@@ -502351,7 +502227,7 @@
           "kind": "def",
           "name": "appendEndsImpl",
           "full_name": "SeLe4n.Kernel.RunQueue.appendEndsImpl",
-          "line": 454,
+          "line": 363,
           "called": [
             "SeLe4n.Kernel.BucketEnds",
             "SeLe4n.Kernel.LinkedQueue.code",
@@ -502362,7 +502238,7 @@
           "kind": "theorem",
           "name": "appendEnds_eq_impl",
           "full_name": "SeLe4n.Kernel.RunQueue.appendEnds_eq_impl",
-          "line": 458,
+          "line": 367,
           "called": [
             "SeLe4n.Kernel.LinkedQueue.code",
             "SeLe4n.Kernel.RunQueue",
@@ -502374,7 +502250,7 @@
           "kind": "theorem",
           "name": "nodup_filter",
           "full_name": "SeLe4n.Kernel.RunQueue.nodup_filter",
-          "line": 465,
+          "line": 374,
           "called": [
             "SeLe4n.ThreadId"
           ]
@@ -502383,7 +502259,7 @@
           "kind": "theorem",
           "name": "code_ne_end",
           "full_name": "SeLe4n.Kernel.RunQueue.code_ne_end",
-          "line": 469,
+          "line": 378,
           "called": [
             "SeLe4n.Kernel.LinkedQueue.code",
             "SeLe4n.Kernel.LinkedQueue.code_ne_zero",
@@ -502397,7 +502273,7 @@
           "kind": "theorem",
           "name": "layout_append",
           "full_name": "SeLe4n.Kernel.RunQueue.layout_append",
-          "line": 478,
+          "line": 387,
           "called": [
             "SeLe4n.Kernel.LinkedQueue.code",
             "SeLe4n.Kernel.LinkedQueue.code_ne_zero",
@@ -502405,7 +502281,6 @@
             "SeLe4n.Kernel.LinkedQueue.isQueue_append",
             "SeLe4n.Kernel.LinkedQueue.isQueue_congr",
             "SeLe4n.Kernel.LinkedQueue.lastCode",
-            "SeLe4n.Kernel.RobinHood.RHTable.invExtK",
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.Layout",
             "SeLe4n.Kernel.RunQueue.appendEnds",
@@ -502428,7 +502303,7 @@
           "kind": "theorem",
           "name": "maxPrioCode_append",
           "full_name": "SeLe4n.Kernel.RunQueue.maxPrioCode_append",
-          "line": 545,
+          "line": 454,
           "called": [
             "SeLe4n.Kernel.RunQueue.maxPrioCode",
             "SeLe4n.Kernel.RunQueueLink",
@@ -502439,7 +502314,7 @@
           "kind": "theorem",
           "name": "maxPrioCode_cons",
           "full_name": "SeLe4n.Kernel.RunQueue.maxPrioCode_cons",
-          "line": 552,
+          "line": 461,
           "called": [
             "SeLe4n.Kernel.RunQueue.maxPrioCode",
             "SeLe4n.Kernel.RunQueueLink",
@@ -502451,29 +502326,12 @@
           "kind": "def",
           "name": "prependLinks",
           "full_name": "SeLe4n.Kernel.RunQueue.prependLinks",
-          "line": 558,
+          "line": 467,
           "called": [
             "SeLe4n.Kernel.LinkedQueue.code",
-            "SeLe4n.Kernel.RobinHood.RHTable",
+            "SeLe4n.Kernel.RunQueue.Links",
             "SeLe4n.Kernel.RunQueue.setLink",
             "SeLe4n.Kernel.RunQueue.setLinkAt",
-            "SeLe4n.Kernel.RunQueueLink",
-            "SeLe4n.Priority",
-            "SeLe4n.ThreadId"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "prependLinks_invExtK",
-          "full_name": "SeLe4n.Kernel.RunQueue.prependLinks_invExtK",
-          "line": 565,
-          "called": [
-            "SeLe4n.Kernel.RobinHood.RHTable",
-            "SeLe4n.Kernel.RobinHood.RHTable.invExtK",
-            "SeLe4n.Kernel.RunQueue.prependLinks",
-            "SeLe4n.Kernel.RunQueue.setLinkAt_invExtK",
-            "SeLe4n.Kernel.RunQueue.setLink_invExtK",
-            "SeLe4n.Kernel.RunQueueLink",
             "SeLe4n.Priority",
             "SeLe4n.ThreadId"
           ]
@@ -502482,18 +502340,14 @@
           "kind": "theorem",
           "name": "linkOf_prependLinks",
           "full_name": "SeLe4n.Kernel.RunQueue.linkOf_prependLinks",
-          "line": 571,
+          "line": 474,
           "called": [
             "SeLe4n.Kernel.LinkedQueue.code",
-            "SeLe4n.Kernel.RobinHood.RHTable",
-            "SeLe4n.Kernel.RobinHood.RHTable.invExtK",
+            "SeLe4n.Kernel.RunQueue.Links",
             "SeLe4n.Kernel.RunQueue.linkOf",
             "SeLe4n.Kernel.RunQueue.linkOf_setLink",
             "SeLe4n.Kernel.RunQueue.linkOf_setLinkAt",
             "SeLe4n.Kernel.RunQueue.prependLinks",
-            "SeLe4n.Kernel.RunQueue.setLinkAt_invExtK",
-            "SeLe4n.Kernel.RunQueue.setLink_invExtK",
-            "SeLe4n.Kernel.RunQueueLink",
             "SeLe4n.Priority",
             "SeLe4n.ThreadId"
           ]
@@ -502502,7 +502356,7 @@
           "kind": "def",
           "name": "prependEnds",
           "full_name": "SeLe4n.Kernel.RunQueue.prependEnds",
-          "line": 597,
+          "line": 497,
           "called": [
             "SeLe4n.Kernel.BucketEnds",
             "SeLe4n.Kernel.LinkedQueue.code",
@@ -502513,7 +502367,7 @@
           "kind": "def",
           "name": "prependEndsImpl",
           "full_name": "SeLe4n.Kernel.RunQueue.prependEndsImpl",
-          "line": 604,
+          "line": 504,
           "called": [
             "SeLe4n.Kernel.BucketEnds",
             "SeLe4n.Kernel.LinkedQueue.code",
@@ -502524,7 +502378,7 @@
           "kind": "theorem",
           "name": "prependEnds_eq_impl",
           "full_name": "SeLe4n.Kernel.RunQueue.prependEnds_eq_impl",
-          "line": 608,
+          "line": 508,
           "called": [
             "SeLe4n.Kernel.LinkedQueue.code",
             "SeLe4n.Kernel.RunQueue",
@@ -502536,7 +502390,7 @@
           "kind": "theorem",
           "name": "code_ne_head",
           "full_name": "SeLe4n.Kernel.RunQueue.code_ne_head",
-          "line": 616,
+          "line": 516,
           "called": [
             "SeLe4n.Kernel.LinkedQueue.code",
             "SeLe4n.Kernel.LinkedQueue.lastCode",
@@ -502548,7 +502402,7 @@
           "kind": "theorem",
           "name": "layout_prepend",
           "full_name": "SeLe4n.Kernel.RunQueue.layout_prepend",
-          "line": 621,
+          "line": 521,
           "called": [
             "SeLe4n.Kernel.LinkedQueue.code",
             "SeLe4n.Kernel.LinkedQueue.code_ne_zero",
@@ -502556,7 +502410,6 @@
             "SeLe4n.Kernel.LinkedQueue.isQueue_congr",
             "SeLe4n.Kernel.LinkedQueue.isQueue_cons",
             "SeLe4n.Kernel.LinkedQueue.lastCode",
-            "SeLe4n.Kernel.RobinHood.RHTable.invExtK",
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.Layout",
             "SeLe4n.Kernel.RunQueue.code_ne_head",
@@ -502579,7 +502432,7 @@
           "kind": "theorem",
           "name": "le_maxPrioCode",
           "full_name": "SeLe4n.Kernel.RunQueue.le_maxPrioCode",
-          "line": 690,
+          "line": 590,
           "called": [
             "SeLe4n.Kernel.RunQueue.maxPrioCode",
             "SeLe4n.Kernel.RunQueue.maxPrioCode_cons",
@@ -502592,27 +502445,11 @@
           "kind": "def",
           "name": "unlinkLinks",
           "full_name": "SeLe4n.Kernel.RunQueue.unlinkLinks",
-          "line": 710,
+          "line": 610,
           "called": [
-            "SeLe4n.Kernel.RobinHood.RHTable",
+            "SeLe4n.Kernel.RunQueue.Links",
             "SeLe4n.Kernel.RunQueue.setLink",
             "SeLe4n.Kernel.RunQueue.setLinkAt",
-            "SeLe4n.Kernel.RunQueueLink",
-            "SeLe4n.ThreadId"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "unlinkLinks_invExtK",
-          "full_name": "SeLe4n.Kernel.RunQueue.unlinkLinks_invExtK",
-          "line": 719,
-          "called": [
-            "SeLe4n.Kernel.RobinHood.RHTable",
-            "SeLe4n.Kernel.RobinHood.RHTable.invExtK",
-            "SeLe4n.Kernel.RunQueue.setLinkAt_invExtK",
-            "SeLe4n.Kernel.RunQueue.setLink_invExtK",
-            "SeLe4n.Kernel.RunQueue.unlinkLinks",
-            "SeLe4n.Kernel.RunQueueLink",
             "SeLe4n.ThreadId"
           ]
         },
@@ -502620,17 +502457,14 @@
           "kind": "theorem",
           "name": "linkOf_unlinkLinks",
           "full_name": "SeLe4n.Kernel.RunQueue.linkOf_unlinkLinks",
-          "line": 725,
+          "line": 619,
           "called": [
             "SeLe4n.Kernel.LinkedQueue.code",
-            "SeLe4n.Kernel.RobinHood.RHTable",
-            "SeLe4n.Kernel.RobinHood.RHTable.invExtK",
+            "SeLe4n.Kernel.RunQueue.Links",
             "SeLe4n.Kernel.RunQueue.linkOf",
             "SeLe4n.Kernel.RunQueue.linkOf_setLink",
             "SeLe4n.Kernel.RunQueue.linkOf_setLinkAt",
-            "SeLe4n.Kernel.RunQueue.setLinkAt_invExtK",
             "SeLe4n.Kernel.RunQueue.unlinkLinks",
-            "SeLe4n.Kernel.RunQueueLink",
             "SeLe4n.ThreadId"
           ]
         },
@@ -502638,7 +502472,7 @@
           "kind": "def",
           "name": "unlinkEnds",
           "full_name": "SeLe4n.Kernel.RunQueue.unlinkEnds",
-          "line": 755,
+          "line": 645,
           "called": [
             "SeLe4n.Kernel.BucketEnds"
           ]
@@ -502647,7 +502481,7 @@
           "kind": "def",
           "name": "unlinkEndsImpl",
           "full_name": "SeLe4n.Kernel.RunQueue.unlinkEndsImpl",
-          "line": 760,
+          "line": 650,
           "called": [
             "SeLe4n.Kernel.BucketEnds"
           ]
@@ -502656,7 +502490,7 @@
           "kind": "theorem",
           "name": "unlinkEnds_eq_impl",
           "full_name": "SeLe4n.Kernel.RunQueue.unlinkEnds_eq_impl",
-          "line": 765,
+          "line": 655,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.unlinkEnds",
@@ -502667,7 +502501,7 @@
           "kind": "theorem",
           "name": "IsQueue.mid",
           "full_name": "SeLe4n.Kernel.RunQueue.IsQueue.mid",
-          "line": 773,
+          "line": 663,
           "called": [
             "SeLe4n.Kernel.LinkedQueue.IsQueue",
             "SeLe4n.Kernel.LinkedQueue.Linked",
@@ -502680,7 +502514,7 @@
           "kind": "theorem",
           "name": "filter_mid",
           "full_name": "SeLe4n.Kernel.RunQueue.filter_mid",
-          "line": 781,
+          "line": 671,
           "called": [
             "SeLe4n.ThreadId"
           ]
@@ -502689,7 +502523,7 @@
           "kind": "theorem",
           "name": "filter_mid_neg",
           "full_name": "SeLe4n.Kernel.RunQueue.filter_mid_neg",
-          "line": 785,
+          "line": 675,
           "called": [
             "SeLe4n.ThreadId"
           ]
@@ -502698,7 +502532,7 @@
           "kind": "theorem",
           "name": "layout_unlink",
           "full_name": "SeLe4n.Kernel.RunQueue.layout_unlink",
-          "line": 791,
+          "line": 681,
           "called": [
             "SeLe4n.Kernel.LinkedQueue.code",
             "SeLe4n.Kernel.LinkedQueue.code_ne_zero",
@@ -502706,7 +502540,6 @@
             "SeLe4n.Kernel.LinkedQueue.isQueue_congr",
             "SeLe4n.Kernel.LinkedQueue.isQueue_unlink",
             "SeLe4n.Kernel.LinkedQueue.lastCode",
-            "SeLe4n.Kernel.RobinHood.RHTable.invExtK",
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.IsQueue.mid",
             "SeLe4n.Kernel.RunQueue.Layout",
@@ -502730,7 +502563,7 @@
           "kind": "theorem",
           "name": "Layout.with_maxCode",
           "full_name": "SeLe4n.Kernel.RunQueue.Layout.with_maxCode",
-          "line": 887,
+          "line": 777,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.Layout"
@@ -502740,14 +502573,13 @@
           "kind": "def",
           "name": "insert",
           "full_name": "SeLe4n.Kernel.RunQueue.insert",
-          "line": 893,
+          "line": 783,
           "called": [
             "SeLe4n.Kernel.LinkedQueue.code",
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.Layout",
             "SeLe4n.Kernel.RunQueue.appendEnds",
             "SeLe4n.Kernel.RunQueue.appendLinks",
-            "SeLe4n.Kernel.RunQueue.appendLinks_invExtK",
             "SeLe4n.Kernel.RunQueue.contains",
             "SeLe4n.Kernel.RunQueue.endsOf",
             "SeLe4n.Kernel.RunQueue.layout_append",
@@ -502760,7 +502592,7 @@
           "kind": "theorem",
           "name": "toList_insert_not_mem",
           "full_name": "SeLe4n.Kernel.RunQueue.toList_insert_not_mem",
-          "line": 907,
+          "line": 796,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.Layout",
@@ -502776,7 +502608,7 @@
           "kind": "theorem",
           "name": "contains_insert",
           "full_name": "SeLe4n.Kernel.RunQueue.contains_insert",
-          "line": 914,
+          "line": 803,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.Layout",
@@ -502792,7 +502624,7 @@
           "kind": "def",
           "name": "insertHead",
           "full_name": "SeLe4n.Kernel.RunQueue.insertHead",
-          "line": 935,
+          "line": 824,
           "called": [
             "SeLe4n.Kernel.LinkedQueue.code",
             "SeLe4n.Kernel.RunQueue",
@@ -502802,7 +502634,6 @@
             "SeLe4n.Kernel.RunQueue.layout_prepend",
             "SeLe4n.Kernel.RunQueue.prependEnds",
             "SeLe4n.Kernel.RunQueue.prependLinks",
-            "SeLe4n.Kernel.RunQueue.prependLinks_invExtK",
             "SeLe4n.Kernel.RunQueue.setEnds",
             "SeLe4n.Priority",
             "SeLe4n.ThreadId"
@@ -502812,7 +502643,7 @@
           "kind": "theorem",
           "name": "toList_insertHead_not_mem",
           "full_name": "SeLe4n.Kernel.RunQueue.toList_insertHead_not_mem",
-          "line": 949,
+          "line": 837,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.Layout",
@@ -502828,7 +502659,7 @@
           "kind": "theorem",
           "name": "insertHead_of_mem",
           "full_name": "SeLe4n.Kernel.RunQueue.insertHead_of_mem",
-          "line": 956,
+          "line": 844,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.contains",
@@ -502841,7 +502672,7 @@
           "kind": "theorem",
           "name": "contains_insertHead",
           "full_name": "SeLe4n.Kernel.RunQueue.contains_insertHead",
-          "line": 960,
+          "line": 848,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.Layout",
@@ -502857,7 +502688,7 @@
           "kind": "theorem",
           "name": "links_insertHead_of_not_contains",
           "full_name": "SeLe4n.Kernel.RunQueue.links_insertHead_of_not_contains",
-          "line": 978,
+          "line": 866,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.contains",
@@ -502872,7 +502703,7 @@
           "kind": "theorem",
           "name": "maxPrioCode_mid",
           "full_name": "SeLe4n.Kernel.RunQueue.maxPrioCode_mid",
-          "line": 983,
+          "line": 871,
           "called": [
             "SeLe4n.Kernel.RunQueue.maxPrioCode",
             "SeLe4n.Kernel.RunQueue.maxPrioCode_append",
@@ -502886,7 +502717,7 @@
           "kind": "theorem",
           "name": "maxCode_unlink_keep",
           "full_name": "SeLe4n.Kernel.RunQueue.maxCode_unlink_keep",
-          "line": 989,
+          "line": 877,
           "called": [
             "SeLe4n.Kernel.LinkedQueue.code",
             "SeLe4n.Kernel.LinkedQueue.code_ne_zero",
@@ -502908,7 +502739,7 @@
           "kind": "theorem",
           "name": "split_of_contains",
           "full_name": "SeLe4n.Kernel.RunQueue.split_of_contains",
-          "line": 1025,
+          "line": 913,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.Layout",
@@ -502921,7 +502752,7 @@
           "kind": "def",
           "name": "remove",
           "full_name": "SeLe4n.Kernel.RunQueue.remove",
-          "line": 1034,
+          "line": 922,
           "called": [
             "SeLe4n.Kernel.LinkedQueue.walk",
             "SeLe4n.Kernel.RunQueue",
@@ -502932,15 +502763,15 @@
             "SeLe4n.Kernel.RunQueue.layout_unlink",
             "SeLe4n.Kernel.RunQueue.linkOf",
             "SeLe4n.Kernel.RunQueue.maxCode_unlink_keep",
-            "SeLe4n.Kernel.RunQueue.maxPrioCodeWalk",
-            "SeLe4n.Kernel.RunQueue.maxPrioCodeWalk_eq",
+            "SeLe4n.Kernel.RunQueue.maxPrioCode",
+            "SeLe4n.Kernel.RunQueue.maxPrioCodeWalkBy",
+            "SeLe4n.Kernel.RunQueue.maxPrioCodeWalkBy_eq",
             "SeLe4n.Kernel.RunQueue.nextOf",
             "SeLe4n.Kernel.RunQueue.setEnds",
             "SeLe4n.Kernel.RunQueue.split_of_contains",
             "SeLe4n.Kernel.RunQueue.toList",
             "SeLe4n.Kernel.RunQueue.unlinkEnds",
             "SeLe4n.Kernel.RunQueue.unlinkLinks",
-            "SeLe4n.Kernel.RunQueue.unlinkLinks_invExtK",
             "SeLe4n.ThreadId"
           ]
         },
@@ -502948,7 +502779,7 @@
           "kind": "theorem",
           "name": "filter_ne_mid",
           "full_name": "SeLe4n.Kernel.RunQueue.filter_ne_mid",
-          "line": 1066,
+          "line": 954,
           "called": [
             "SeLe4n.ThreadId"
           ]
@@ -502957,7 +502788,7 @@
           "kind": "theorem",
           "name": "toList_remove",
           "full_name": "SeLe4n.Kernel.RunQueue.toList_remove",
-          "line": 1077,
+          "line": 965,
           "called": [
             "SeLe4n.Kernel.LinkedQueue.walk",
             "SeLe4n.Kernel.RunQueue",
@@ -502977,7 +502808,7 @@
           "kind": "theorem",
           "name": "contains_remove",
           "full_name": "SeLe4n.Kernel.RunQueue.contains_remove",
-          "line": 1092,
+          "line": 980,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.contains",
@@ -502991,7 +502822,7 @@
           "kind": "theorem",
           "name": "Layout.with_size",
           "full_name": "SeLe4n.Kernel.RunQueue.Layout.with_size",
-          "line": 1112,
+          "line": 1000,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.Layout"
@@ -503001,7 +502832,7 @@
           "kind": "def",
           "name": "rotateToBack",
           "full_name": "SeLe4n.Kernel.RunQueue.rotateToBack",
-          "line": 1120,
+          "line": 1008,
           "called": [
             "SeLe4n.Kernel.LinkedQueue.code",
             "SeLe4n.Kernel.LinkedQueue.walk",
@@ -503012,7 +502843,6 @@
             "SeLe4n.Kernel.RunQueue.Layout.with_size",
             "SeLe4n.Kernel.RunQueue.appendEnds",
             "SeLe4n.Kernel.RunQueue.appendLinks",
-            "SeLe4n.Kernel.RunQueue.appendLinks_invExtK",
             "SeLe4n.Kernel.RunQueue.contains",
             "SeLe4n.Kernel.RunQueue.endsOf",
             "SeLe4n.Kernel.RunQueue.layout_append",
@@ -503025,147 +502855,14 @@
             "SeLe4n.Kernel.RunQueue.toList",
             "SeLe4n.Kernel.RunQueue.unlinkEnds",
             "SeLe4n.Kernel.RunQueue.unlinkLinks",
-            "SeLe4n.Kernel.RunQueue.unlinkLinks_invExtK",
             "SeLe4n.ThreadId"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "insertFresh",
-          "full_name": "SeLe4n.Kernel.RunQueue.insertFresh",
-          "line": 1174,
-          "called": [
-            "SeLe4n.Kernel.LinkedQueue.code",
-            "SeLe4n.Kernel.RunQueue",
-            "SeLe4n.Kernel.RunQueue.appendEnds",
-            "SeLe4n.Kernel.RunQueue.appendLinks",
-            "SeLe4n.Kernel.RunQueue.appendLinks_invExtK",
-            "SeLe4n.Kernel.RunQueue.contains",
-            "SeLe4n.Kernel.RunQueue.endsOf",
-            "SeLe4n.Kernel.RunQueue.layout_append",
-            "SeLe4n.Kernel.RunQueue.setEnds",
-            "SeLe4n.Priority",
-            "SeLe4n.ThreadId"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "insertImpl",
-          "full_name": "SeLe4n.Kernel.RunQueue.insertImpl",
-          "line": 1189,
-          "called": [
-            "SeLe4n.Kernel.RunQueue",
-            "SeLe4n.Kernel.RunQueue.contains",
-            "SeLe4n.Kernel.RunQueue.insertFresh",
-            "SeLe4n.Priority",
-            "SeLe4n.ThreadId"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "insertImpl_eq",
-          "full_name": "SeLe4n.Kernel.RunQueue.insertImpl_eq",
-          "line": 1192,
-          "called": [
-            "SeLe4n.Kernel.RunQueue.contains",
-            "SeLe4n.Kernel.RunQueue.insert",
-            "SeLe4n.Kernel.RunQueue.insertFresh",
-            "SeLe4n.Kernel.RunQueue.insertImpl"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "removeQueued",
-          "full_name": "SeLe4n.Kernel.RunQueue.removeQueued",
-          "line": 1196,
-          "called": [
-            "SeLe4n.Kernel.RunQueue",
-            "SeLe4n.Kernel.RunQueue.contains",
-            "SeLe4n.Kernel.RunQueue.linkOf",
-            "SeLe4n.Kernel.RunQueue.maxPrioCodeWalk",
-            "SeLe4n.Kernel.RunQueue.remove",
-            "SeLe4n.Kernel.RunQueue.setEnds",
-            "SeLe4n.Kernel.RunQueue.unlinkEnds",
-            "SeLe4n.Kernel.RunQueue.unlinkLinks",
-            "SeLe4n.Kernel.RunQueue.unlinkLinks_invExtK",
-            "SeLe4n.ThreadId"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "removeImpl",
-          "full_name": "SeLe4n.Kernel.RunQueue.removeImpl",
-          "line": 1224,
-          "called": [
-            "SeLe4n.Kernel.RunQueue",
-            "SeLe4n.Kernel.RunQueue.contains",
-            "SeLe4n.Kernel.RunQueue.removeQueued",
-            "SeLe4n.ThreadId"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "removeImpl_eq",
-          "full_name": "SeLe4n.Kernel.RunQueue.removeImpl_eq",
-          "line": 1227,
-          "called": [
-            "SeLe4n.Kernel.RunQueue.contains",
-            "SeLe4n.Kernel.RunQueue.remove",
-            "SeLe4n.Kernel.RunQueue.removeImpl",
-            "SeLe4n.Kernel.RunQueue.removeQueued"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "rotateQueued",
-          "full_name": "SeLe4n.Kernel.RunQueue.rotateQueued",
-          "line": 1231,
-          "called": [
-            "SeLe4n.Kernel.LinkedQueue.code",
-            "SeLe4n.Kernel.RunQueue",
-            "SeLe4n.Kernel.RunQueue.appendEnds",
-            "SeLe4n.Kernel.RunQueue.appendLinks",
-            "SeLe4n.Kernel.RunQueue.appendLinks_invExtK",
-            "SeLe4n.Kernel.RunQueue.contains",
-            "SeLe4n.Kernel.RunQueue.endsOf",
-            "SeLe4n.Kernel.RunQueue.linkOf",
-            "SeLe4n.Kernel.RunQueue.rotateToBack",
-            "SeLe4n.Kernel.RunQueue.setEnds",
-            "SeLe4n.Kernel.RunQueue.unlinkEnds",
-            "SeLe4n.Kernel.RunQueue.unlinkLinks",
-            "SeLe4n.Kernel.RunQueue.unlinkLinks_invExtK",
-            "SeLe4n.ThreadId"
-          ]
-        },
-        {
-          "kind": "def",
-          "name": "rotateToBackImpl",
-          "full_name": "SeLe4n.Kernel.RunQueue.rotateToBackImpl",
-          "line": 1260,
-          "called": [
-            "SeLe4n.Kernel.RunQueue",
-            "SeLe4n.Kernel.RunQueue.contains",
-            "SeLe4n.Kernel.RunQueue.rotateQueued",
-            "SeLe4n.ThreadId"
-          ]
-        },
-        {
-          "kind": "theorem",
-          "name": "rotateToBackImpl_eq",
-          "full_name": "SeLe4n.Kernel.RunQueue.rotateToBackImpl_eq",
-          "line": 1263,
-          "called": [
-            "SeLe4n.Kernel.RunQueue.contains",
-            "SeLe4n.Kernel.RunQueue.rotateQueued",
-            "SeLe4n.Kernel.RunQueue.rotateToBack",
-            "SeLe4n.Kernel.RunQueue.rotateToBackImpl"
           ]
         },
         {
           "kind": "theorem",
           "name": "mem_iff_contains",
           "full_name": "SeLe4n.Kernel.RunQueue.mem_iff_contains",
-          "line": 1270,
+          "line": 1050,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.contains",
@@ -503176,7 +502873,7 @@
           "kind": "theorem",
           "name": "contains_false_of_not_mem",
           "full_name": "SeLe4n.Kernel.RunQueue.contains_false_of_not_mem",
-          "line": 1273,
+          "line": 1053,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.contains",
@@ -503187,7 +502884,7 @@
           "kind": "theorem",
           "name": "toList_empty",
           "full_name": "SeLe4n.Kernel.RunQueue.toList_empty",
-          "line": 1277,
+          "line": 1057,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.toList"
@@ -503197,7 +502894,7 @@
           "kind": "theorem",
           "name": "not_mem_empty",
           "full_name": "SeLe4n.Kernel.RunQueue.not_mem_empty",
-          "line": 1280,
+          "line": 1060,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.mem_toList_iff_mem",
@@ -503209,7 +502906,7 @@
           "kind": "theorem",
           "name": "not_mem_toList_of_not_mem",
           "full_name": "SeLe4n.Kernel.RunQueue.not_mem_toList_of_not_mem",
-          "line": 1283,
+          "line": 1063,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.mem_toList_iff_mem",
@@ -503221,7 +502918,7 @@
           "kind": "theorem",
           "name": "membership_implies_flat",
           "full_name": "SeLe4n.Kernel.RunQueue.membership_implies_flat",
-          "line": 1286,
+          "line": 1066,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.mem_toList_iff_mem",
@@ -503233,7 +502930,7 @@
           "kind": "theorem",
           "name": "mem_insert",
           "full_name": "SeLe4n.Kernel.RunQueue.mem_insert",
-          "line": 1289,
+          "line": 1069,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.contains_insert",
@@ -503247,7 +502944,7 @@
           "kind": "theorem",
           "name": "mem_remove",
           "full_name": "SeLe4n.Kernel.RunQueue.mem_remove",
-          "line": 1293,
+          "line": 1073,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.contains_remove",
@@ -503260,7 +502957,7 @@
           "kind": "def",
           "name": "rekey",
           "full_name": "SeLe4n.Kernel.RunQueue.rekey",
-          "line": 1300,
+          "line": 1080,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.contains",
@@ -503274,7 +502971,7 @@
           "kind": "theorem",
           "name": "contains_rekey",
           "full_name": "SeLe4n.Kernel.RunQueue.contains_rekey",
-          "line": 1304,
+          "line": 1084,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.contains",
@@ -503289,7 +502986,7 @@
           "kind": "theorem",
           "name": "mem_rekey",
           "full_name": "SeLe4n.Kernel.RunQueue.mem_rekey",
-          "line": 1315,
+          "line": 1095,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.contains_rekey",
@@ -503303,7 +503000,7 @@
           "kind": "theorem",
           "name": "rekey_of_contains",
           "full_name": "SeLe4n.Kernel.RunQueue.rekey_of_contains",
-          "line": 1319,
+          "line": 1099,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.contains",
@@ -503318,7 +503015,7 @@
           "kind": "theorem",
           "name": "not_mem_remove_self",
           "full_name": "SeLe4n.Kernel.RunQueue.not_mem_remove_self",
-          "line": 1323,
+          "line": 1103,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.mem_remove",
@@ -503330,7 +503027,7 @@
           "kind": "theorem",
           "name": "remove_of_not_mem",
           "full_name": "SeLe4n.Kernel.RunQueue.remove_of_not_mem",
-          "line": 1326,
+          "line": 1106,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.contains",
@@ -503342,7 +503039,7 @@
           "kind": "theorem",
           "name": "insert_of_mem",
           "full_name": "SeLe4n.Kernel.RunQueue.insert_of_mem",
-          "line": 1329,
+          "line": 1109,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.contains",
@@ -503355,7 +503052,7 @@
           "kind": "theorem",
           "name": "toList_insert",
           "full_name": "SeLe4n.Kernel.RunQueue.toList_insert",
-          "line": 1333,
+          "line": 1113,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.insert",
@@ -503370,7 +503067,7 @@
           "kind": "theorem",
           "name": "rotateToBack_of_not_mem",
           "full_name": "SeLe4n.Kernel.RunQueue.rotateToBack_of_not_mem",
-          "line": 1339,
+          "line": 1119,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.contains",
@@ -503382,7 +503079,7 @@
           "kind": "theorem",
           "name": "toList_rotateToBack",
           "full_name": "SeLe4n.Kernel.RunQueue.toList_rotateToBack",
-          "line": 1343,
+          "line": 1123,
           "called": [
             "SeLe4n.Kernel.LinkedQueue.walk",
             "SeLe4n.Kernel.RunQueue",
@@ -503397,7 +503094,6 @@
             "SeLe4n.Kernel.RunQueue.split_of_contains",
             "SeLe4n.Kernel.RunQueue.toList",
             "SeLe4n.Kernel.RunQueue.toList_nodup",
-            "SeLe4n.Kernel.RunQueue.unlinkLinks_invExtK",
             "SeLe4n.ThreadId"
           ]
         },
@@ -503405,7 +503101,7 @@
           "kind": "theorem",
           "name": "contains_rotateToBack",
           "full_name": "SeLe4n.Kernel.RunQueue.contains_rotateToBack",
-          "line": 1369,
+          "line": 1149,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.contains",
@@ -503420,7 +503116,7 @@
           "kind": "theorem",
           "name": "mem_rotateToBack",
           "full_name": "SeLe4n.Kernel.RunQueue.mem_rotateToBack",
-          "line": 1390,
+          "line": 1170,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.contains_rotateToBack",
@@ -503433,10 +503129,9 @@
           "kind": "theorem",
           "name": "prio_setLinkAt",
           "full_name": "SeLe4n.Kernel.RunQueue.prio_setLinkAt",
-          "line": 1394,
+          "line": 1174,
           "called": [
-            "SeLe4n.Kernel.RobinHood.RHTable",
-            "SeLe4n.Kernel.RobinHood.RHTable.invExt",
+            "SeLe4n.Kernel.RunQueue.Links",
             "SeLe4n.Kernel.RunQueue.linkOf",
             "SeLe4n.Kernel.RunQueue.linkOf_setLinkAt",
             "SeLe4n.Kernel.RunQueue.setLinkAt",
@@ -503448,17 +503143,14 @@
           "kind": "theorem",
           "name": "prio_unlinkLinks",
           "full_name": "SeLe4n.Kernel.RunQueue.prio_unlinkLinks",
-          "line": 1401,
+          "line": 1181,
           "called": [
-            "SeLe4n.Kernel.RobinHood.RHTable",
-            "SeLe4n.Kernel.RobinHood.RHTable.invExtK",
+            "SeLe4n.Kernel.RunQueue.Links",
             "SeLe4n.Kernel.RunQueue.linkOf",
             "SeLe4n.Kernel.RunQueue.linkOf_setLink",
             "SeLe4n.Kernel.RunQueue.prio_setLinkAt",
             "SeLe4n.Kernel.RunQueue.setLinkAt",
-            "SeLe4n.Kernel.RunQueue.setLinkAt_invExtK",
             "SeLe4n.Kernel.RunQueue.unlinkLinks",
-            "SeLe4n.Kernel.RunQueueLink",
             "SeLe4n.ThreadId"
           ]
         },
@@ -503466,16 +503158,13 @@
           "kind": "theorem",
           "name": "queued_unlinkLinks",
           "full_name": "SeLe4n.Kernel.RunQueue.queued_unlinkLinks",
-          "line": 1424,
+          "line": 1200,
           "called": [
-            "SeLe4n.Kernel.RobinHood.RHTable",
-            "SeLe4n.Kernel.RobinHood.RHTable.invExt",
-            "SeLe4n.Kernel.RobinHood.RHTable.invExtK",
+            "SeLe4n.Kernel.RunQueue.Links",
             "SeLe4n.Kernel.RunQueue.linkOf",
             "SeLe4n.Kernel.RunQueue.linkOf_setLink",
             "SeLe4n.Kernel.RunQueue.linkOf_setLinkAt",
             "SeLe4n.Kernel.RunQueue.setLinkAt",
-            "SeLe4n.Kernel.RunQueue.setLinkAt_invExtK",
             "SeLe4n.Kernel.RunQueue.unlinkLinks",
             "SeLe4n.Kernel.RunQueueLink",
             "SeLe4n.ThreadId"
@@ -503485,7 +503174,7 @@
           "kind": "theorem",
           "name": "priorityOf_remove",
           "full_name": "SeLe4n.Kernel.RunQueue.priorityOf_remove",
-          "line": 1448,
+          "line": 1220,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.contains",
@@ -503501,7 +503190,7 @@
           "kind": "theorem",
           "name": "priorityOf_insert",
           "full_name": "SeLe4n.Kernel.RunQueue.priorityOf_insert",
-          "line": 1465,
+          "line": 1237,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.contains",
@@ -503518,7 +503207,7 @@
           "kind": "theorem",
           "name": "priorityOf_rotateToBack",
           "full_name": "SeLe4n.Kernel.RunQueue.priorityOf_rotateToBack",
-          "line": 1481,
+          "line": 1253,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.contains",
@@ -503528,7 +503217,6 @@
             "SeLe4n.Kernel.RunQueue.priorityOf",
             "SeLe4n.Kernel.RunQueue.rotateToBack",
             "SeLe4n.Kernel.RunQueue.rotateToBack_of_not_mem",
-            "SeLe4n.Kernel.RunQueue.unlinkLinks_invExtK",
             "SeLe4n.ThreadId"
           ]
         },
@@ -503536,7 +503224,7 @@
           "kind": "theorem",
           "name": "priorityOf_none_of_not_mem",
           "full_name": "SeLe4n.Kernel.RunQueue.priorityOf_none_of_not_mem",
-          "line": 1495,
+          "line": 1267,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.contains",
@@ -503548,7 +503236,7 @@
           "kind": "theorem",
           "name": "priorityOf_isSome_iff",
           "full_name": "SeLe4n.Kernel.RunQueue.priorityOf_isSome_iff",
-          "line": 1499,
+          "line": 1271,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.priorityOf",
@@ -503559,7 +503247,7 @@
           "kind": "theorem",
           "name": "priorityOf_empty",
           "full_name": "SeLe4n.Kernel.RunQueue.priorityOf_empty",
-          "line": 1503,
+          "line": 1275,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.not_mem_empty",
@@ -503572,7 +503260,7 @@
           "kind": "theorem",
           "name": "maxPrioCode_attained",
           "full_name": "SeLe4n.Kernel.RunQueue.maxPrioCode_attained",
-          "line": 1506,
+          "line": 1278,
           "called": [
             "SeLe4n.Kernel.RunQueue.maxPrioCode",
             "SeLe4n.Kernel.RunQueue.maxPrioCode_cons",
@@ -503585,7 +503273,7 @@
           "kind": "theorem",
           "name": "maxPrioCode_eq_zero_iff",
           "full_name": "SeLe4n.Kernel.RunQueue.maxPrioCode_eq_zero_iff",
-          "line": 1518,
+          "line": 1290,
           "called": [
             "SeLe4n.Kernel.RunQueue.maxPrioCode",
             "SeLe4n.Kernel.RunQueue.maxPrioCode_cons",
@@ -503597,7 +503285,7 @@
           "kind": "theorem",
           "name": "atPriority_eq_filter",
           "full_name": "SeLe4n.Kernel.RunQueue.atPriority_eq_filter",
-          "line": 1524,
+          "line": 1296,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.atPriority",
@@ -503613,7 +503301,7 @@
           "kind": "theorem",
           "name": "mem_atPriority",
           "full_name": "SeLe4n.Kernel.RunQueue.mem_atPriority",
-          "line": 1531,
+          "line": 1303,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.atPriority",
@@ -503628,7 +503316,7 @@
           "kind": "theorem",
           "name": "maxPriority_eq_none_iff",
           "full_name": "SeLe4n.Kernel.RunQueue.maxPriority_eq_none_iff",
-          "line": 1535,
+          "line": 1307,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.Layout",
@@ -503643,7 +503331,7 @@
           "kind": "theorem",
           "name": "maxPriority_spec",
           "full_name": "SeLe4n.Kernel.RunQueue.maxPriority_spec",
-          "line": 1545,
+          "line": 1317,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.Layout",
@@ -503663,7 +503351,7 @@
           "kind": "theorem",
           "name": "toList_filter_insert_neg'",
           "full_name": "SeLe4n.Kernel.RunQueue.toList_filter_insert_neg'",
-          "line": 1569,
+          "line": 1341,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.insert",
@@ -503677,7 +503365,7 @@
           "kind": "theorem",
           "name": "toList_filter_insert_neg",
           "full_name": "SeLe4n.Kernel.RunQueue.toList_filter_insert_neg",
-          "line": 1576,
+          "line": 1348,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.insert",
@@ -503691,7 +503379,7 @@
           "kind": "theorem",
           "name": "toList_filter_remove_neg",
           "full_name": "SeLe4n.Kernel.RunQueue.toList_filter_remove_neg",
-          "line": 1581,
+          "line": 1353,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.remove",
@@ -503704,7 +503392,7 @@
           "kind": "theorem",
           "name": "toList_filter_rekey_neg",
           "full_name": "SeLe4n.Kernel.RunQueue.toList_filter_rekey_neg",
-          "line": 1592,
+          "line": 1364,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.rekey",
@@ -503719,7 +503407,7 @@
           "kind": "theorem",
           "name": "toList_filter_rotateToBack_neg",
           "full_name": "SeLe4n.Kernel.RunQueue.toList_filter_rotateToBack_neg",
-          "line": 1599,
+          "line": 1371,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.rotateToBack",
@@ -503732,7 +503420,7 @@
           "kind": "theorem",
           "name": "not_mem_remove_toList",
           "full_name": "SeLe4n.Kernel.RunQueue.not_mem_remove_toList",
-          "line": 1612,
+          "line": 1384,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.remove",
@@ -503745,7 +503433,7 @@
           "kind": "theorem",
           "name": "remove_preserves_toList_nodup",
           "full_name": "SeLe4n.Kernel.RunQueue.remove_preserves_toList_nodup",
-          "line": 1616,
+          "line": 1388,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.remove",
@@ -503758,7 +503446,7 @@
           "kind": "theorem",
           "name": "insert_preserves_toList_nodup",
           "full_name": "SeLe4n.Kernel.RunQueue.insert_preserves_toList_nodup",
-          "line": 1619,
+          "line": 1391,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.insert",
@@ -503772,7 +503460,7 @@
           "kind": "theorem",
           "name": "toList_rotateToBack_nodup",
           "full_name": "SeLe4n.Kernel.RunQueue.toList_rotateToBack_nodup",
-          "line": 1622,
+          "line": 1394,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.rotateToBack",
@@ -503785,7 +503473,7 @@
           "kind": "theorem",
           "name": "remove_toList_of_not_mem",
           "full_name": "SeLe4n.Kernel.RunQueue.remove_toList_of_not_mem",
-          "line": 1626,
+          "line": 1398,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.remove",
@@ -503798,7 +503486,7 @@
           "kind": "theorem",
           "name": "maxPriorityBucket_subset",
           "full_name": "SeLe4n.Kernel.RunQueue.maxPriorityBucket_subset",
-          "line": 1630,
+          "line": 1402,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.maxPriorityBucket",
@@ -503810,7 +503498,7 @@
           "kind": "theorem",
           "name": "maxPriorityBucket_priorityOf",
           "full_name": "SeLe4n.Kernel.RunQueue.maxPriorityBucket_priorityOf",
-          "line": 1637,
+          "line": 1409,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.maxPriority",
@@ -503824,7 +503512,7 @@
           "kind": "theorem",
           "name": "mem_maxPriorityBucket_of_priorityOf",
           "full_name": "SeLe4n.Kernel.RunQueue.mem_maxPriorityBucket_of_priorityOf",
-          "line": 1645,
+          "line": 1417,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.maxPriority",
@@ -503839,7 +503527,7 @@
           "kind": "def",
           "name": "threadPriorityTableOf",
           "full_name": "SeLe4n.Kernel.RunQueue.threadPriorityTableOf",
-          "line": 1659,
+          "line": 1431,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable",
             "SeLe4n.Kernel.RobinHood.RHTable.empty",
@@ -503851,7 +503539,7 @@
           "kind": "def",
           "name": "membershipTableOf",
           "full_name": "SeLe4n.Kernel.RunQueue.membershipTableOf",
-          "line": 1664,
+          "line": 1436,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable",
             "SeLe4n.Kernel.RobinHood.RHTable.empty",
@@ -503862,7 +503550,7 @@
           "kind": "def",
           "name": "byPriorityTableOf",
           "full_name": "SeLe4n.Kernel.RunQueue.byPriorityTableOf",
-          "line": 1668,
+          "line": 1440,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable",
             "SeLe4n.Kernel.RobinHood.RHTable.empty",
@@ -503875,14 +503563,14 @@
           "kind": "theorem",
           "name": "foldl_congr_mem",
           "full_name": "SeLe4n.Kernel.RunQueue.foldl_congr_mem",
-          "line": 1675,
+          "line": 1447,
           "called": []
         },
         {
           "kind": "theorem",
           "name": "threadPriorityTableOf_congr",
           "full_name": "SeLe4n.Kernel.RunQueue.threadPriorityTableOf_congr",
-          "line": 1682,
+          "line": 1454,
           "called": [
             "SeLe4n.Kernel.RunQueue.foldl_congr_mem",
             "SeLe4n.Kernel.RunQueue.threadPriorityTableOf",
@@ -503894,7 +503582,7 @@
           "kind": "theorem",
           "name": "byPriorityTableOf_congr",
           "full_name": "SeLe4n.Kernel.RunQueue.byPriorityTableOf_congr",
-          "line": 1687,
+          "line": 1459,
           "called": [
             "SeLe4n.Kernel.RunQueue.byPriorityTableOf",
             "SeLe4n.Kernel.RunQueue.foldl_congr_mem",
@@ -503906,7 +503594,7 @@
           "kind": "def",
           "name": "threadPriorityTable",
           "full_name": "SeLe4n.Kernel.RunQueue.threadPriorityTable",
-          "line": 1693,
+          "line": 1465,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable",
             "SeLe4n.Kernel.RunQueue",
@@ -503920,7 +503608,7 @@
           "kind": "def",
           "name": "membershipTable",
           "full_name": "SeLe4n.Kernel.RunQueue.membershipTable",
-          "line": 1697,
+          "line": 1469,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable",
             "SeLe4n.Kernel.RunQueue",
@@ -503932,7 +503620,7 @@
           "kind": "def",
           "name": "byPriorityTable",
           "full_name": "SeLe4n.Kernel.RunQueue.byPriorityTable",
-          "line": 1701,
+          "line": 1473,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable",
             "SeLe4n.Kernel.RunQueue",
@@ -503946,7 +503634,7 @@
           "kind": "theorem",
           "name": "foldl_insert_invExtK",
           "full_name": "SeLe4n.Kernel.RunQueue.foldl_insert_invExtK",
-          "line": 1704,
+          "line": 1476,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable",
             "SeLe4n.Kernel.RobinHood.RHTable.insert_preserves_invExtK",
@@ -503958,7 +503646,7 @@
           "kind": "theorem",
           "name": "threadPriorityTable_invExtK",
           "full_name": "SeLe4n.Kernel.RunQueue.threadPriorityTable_invExtK",
-          "line": 1711,
+          "line": 1483,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.empty_invExtK",
             "SeLe4n.Kernel.RobinHood.RHTable.invExtK",
@@ -503973,7 +503661,7 @@
           "kind": "theorem",
           "name": "membershipTable_invExtK",
           "full_name": "SeLe4n.Kernel.RunQueue.membershipTable_invExtK",
-          "line": 1715,
+          "line": 1487,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.empty_invExtK",
             "SeLe4n.Kernel.RobinHood.RHTable.invExtK",
@@ -503986,7 +503674,7 @@
           "kind": "theorem",
           "name": "byPriorityTable_invExtK",
           "full_name": "SeLe4n.Kernel.RunQueue.byPriorityTable_invExtK",
-          "line": 1718,
+          "line": 1490,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.empty_invExtK",
             "SeLe4n.Kernel.RobinHood.RHTable.get?",
@@ -504001,7 +503689,7 @@
           "kind": "theorem",
           "name": "foldl_insert_get_key",
           "full_name": "SeLe4n.Kernel.RunQueue.foldl_insert_get_key",
-          "line": 1722,
+          "line": 1494,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable",
             "SeLe4n.Kernel.RobinHood.RHTable.get?",
@@ -504015,7 +503703,7 @@
           "kind": "theorem",
           "name": "threadPriorityTable_get?",
           "full_name": "SeLe4n.Kernel.RunQueue.threadPriorityTable_get?",
-          "line": 1736,
+          "line": 1508,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.empty_invExtK",
             "SeLe4n.Kernel.RobinHood.RHTable.get?",
@@ -504034,7 +503722,7 @@
           "kind": "theorem",
           "name": "membershipTable_get?",
           "full_name": "SeLe4n.Kernel.RunQueue.membershipTable_get?",
-          "line": 1746,
+          "line": 1518,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.empty_invExtK",
             "SeLe4n.Kernel.RobinHood.RHTable.get?",
@@ -504051,7 +503739,7 @@
           "kind": "theorem",
           "name": "byPriorityTable_get?",
           "full_name": "SeLe4n.Kernel.RunQueue.byPriorityTable_get?",
-          "line": 1755,
+          "line": 1527,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable",
             "SeLe4n.Kernel.RobinHood.RHTable.empty_invExtK",
@@ -504075,7 +503763,7 @@
           "kind": "def",
           "name": "queuedLink",
           "full_name": "SeLe4n.Kernel.RunQueue.queuedLink",
-          "line": 1787,
+          "line": 1559,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.RunQueueLink.none",
@@ -504088,7 +503776,7 @@
           "kind": "theorem",
           "name": "queuedLink_queued",
           "full_name": "SeLe4n.Kernel.RunQueue.queuedLink_queued",
-          "line": 1790,
+          "line": 1562,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.contains",
@@ -504100,7 +503788,7 @@
           "kind": "theorem",
           "name": "queuedLink_of_contains",
           "full_name": "SeLe4n.Kernel.RunQueue.queuedLink_of_contains",
-          "line": 1797,
+          "line": 1569,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.contains",
@@ -504113,7 +503801,7 @@
           "kind": "theorem",
           "name": "queuedLink_of_not_contains",
           "full_name": "SeLe4n.Kernel.RunQueue.queuedLink_of_not_contains",
-          "line": 1801,
+          "line": 1573,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.RunQueueLink.none",
@@ -504126,7 +503814,7 @@
           "kind": "theorem",
           "name": "code_ne_tail",
           "full_name": "SeLe4n.Kernel.RunQueue.code_ne_tail",
-          "line": 1806,
+          "line": 1578,
           "called": [
             "SeLe4n.Kernel.LinkedQueue.code",
             "SeLe4n.Kernel.RunQueue",
@@ -504142,7 +503830,7 @@
           "kind": "theorem",
           "name": "code_ne_bucket_tail",
           "full_name": "SeLe4n.Kernel.RunQueue.code_ne_bucket_tail",
-          "line": 1811,
+          "line": 1583,
           "called": [
             "SeLe4n.Kernel.LinkedQueue.code",
             "SeLe4n.Kernel.RunQueue",
@@ -504160,7 +503848,7 @@
           "kind": "theorem",
           "name": "contains_of_code_eq_tail",
           "full_name": "SeLe4n.Kernel.RunQueue.contains_of_code_eq_tail",
-          "line": 1817,
+          "line": 1589,
           "called": [
             "SeLe4n.Kernel.LinkedQueue.code",
             "SeLe4n.Kernel.LinkedQueue.code_ne_zero",
@@ -504179,7 +503867,7 @@
           "kind": "theorem",
           "name": "contains_of_code_eq_bucket_tail",
           "full_name": "SeLe4n.Kernel.RunQueue.contains_of_code_eq_bucket_tail",
-          "line": 1824,
+          "line": 1596,
           "called": [
             "SeLe4n.Kernel.LinkedQueue.code",
             "SeLe4n.Kernel.LinkedQueue.code_ne_zero",
@@ -504199,7 +503887,7 @@
           "kind": "theorem",
           "name": "contains_of_code_eq_head",
           "full_name": "SeLe4n.Kernel.RunQueue.contains_of_code_eq_head",
-          "line": 1832,
+          "line": 1604,
           "called": [
             "SeLe4n.Kernel.LinkedQueue.code",
             "SeLe4n.Kernel.LinkedQueue.code_ne_zero",
@@ -504218,7 +503906,7 @@
           "kind": "theorem",
           "name": "contains_of_code_eq_bucket_head",
           "full_name": "SeLe4n.Kernel.RunQueue.contains_of_code_eq_bucket_head",
-          "line": 1839,
+          "line": 1611,
           "called": [
             "SeLe4n.Kernel.LinkedQueue.code",
             "SeLe4n.Kernel.LinkedQueue.code_ne_zero",
@@ -504238,7 +503926,7 @@
           "kind": "theorem",
           "name": "code_ne_queue_head",
           "full_name": "SeLe4n.Kernel.RunQueue.code_ne_queue_head",
-          "line": 1847,
+          "line": 1619,
           "called": [
             "SeLe4n.Kernel.LinkedQueue.code",
             "SeLe4n.Kernel.RunQueue",
@@ -504254,7 +503942,7 @@
           "kind": "theorem",
           "name": "code_ne_bucket_head",
           "full_name": "SeLe4n.Kernel.RunQueue.code_ne_bucket_head",
-          "line": 1852,
+          "line": 1624,
           "called": [
             "SeLe4n.Kernel.LinkedQueue.code",
             "SeLe4n.Kernel.RunQueue",
@@ -504272,7 +503960,7 @@
           "kind": "theorem",
           "name": "walk_of_agree",
           "full_name": "SeLe4n.Kernel.RunQueue.walk_of_agree",
-          "line": 1859,
+          "line": 1631,
           "called": [
             "SeLe4n.Kernel.LinkedQueue.isQueue_congr",
             "SeLe4n.Kernel.LinkedQueue.walk",
@@ -504291,7 +503979,7 @@
           "kind": "theorem",
           "name": "maxPrioCode_of_agree",
           "full_name": "SeLe4n.Kernel.RunQueue.maxPrioCode_of_agree",
-          "line": 1870,
+          "line": 1642,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.Layout",
@@ -504310,7 +503998,7 @@
           "kind": "theorem",
           "name": "own_links",
           "full_name": "SeLe4n.Kernel.RunQueue.own_links",
-          "line": 1878,
+          "line": 1650,
           "called": [
             "SeLe4n.Kernel.LinkedQueue.code",
             "SeLe4n.Kernel.LinkedQueue.code_ne_zero",
@@ -504333,12 +504021,12 @@
           "kind": "theorem",
           "name": "remove_fields",
           "full_name": "SeLe4n.Kernel.RunQueue.remove_fields",
-          "line": 1919,
+          "line": 1691,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.contains",
             "SeLe4n.Kernel.RunQueue.linkOf",
-            "SeLe4n.Kernel.RunQueue.maxPrioCodeWalk",
+            "SeLe4n.Kernel.RunQueue.maxPrioCodeWalkBy",
             "SeLe4n.Kernel.RunQueue.remove",
             "SeLe4n.Kernel.RunQueue.setEnds",
             "SeLe4n.Kernel.RunQueue.unlinkEnds",
@@ -504350,7 +504038,7 @@
           "kind": "theorem",
           "name": "ext_fields",
           "full_name": "SeLe4n.Kernel.RunQueue.ext_fields",
-          "line": 1936,
+          "line": 1708,
           "called": [
             "SeLe4n.Kernel.RunQueue"
           ]
@@ -504359,7 +504047,7 @@
           "kind": "theorem",
           "name": "rotateToBack_eq_remove_insert",
           "full_name": "SeLe4n.Kernel.RunQueue.rotateToBack_eq_remove_insert",
-          "line": 1943,
+          "line": 1715,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.Layout",
@@ -504388,7 +504076,7 @@
           "kind": "theorem",
           "name": "links_insert_of_not_contains",
           "full_name": "SeLe4n.Kernel.RunQueue.links_insert_of_not_contains",
-          "line": 1969,
+          "line": 1741,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueue.appendLinks",
@@ -504403,7 +504091,7 @@
           "kind": "structure",
           "name": "RunQueueEnds",
           "full_name": "SeLe4n.Kernel.RunQueueEnds",
-          "line": 1980,
+          "line": 1752,
           "called": [
             "SeLe4n.Kernel.RunQueue.BucketTable"
           ]
@@ -504412,7 +504100,7 @@
           "kind": "def",
           "name": "ends",
           "full_name": "SeLe4n.Kernel.RunQueue.ends",
-          "line": 1990,
+          "line": 1762,
           "called": [
             "SeLe4n.Kernel.RunQueue",
             "SeLe4n.Kernel.RunQueueEnds"
@@ -504422,7 +504110,7 @@
           "kind": "def",
           "name": "empty",
           "full_name": "SeLe4n.Kernel.RunQueueEnds.empty",
-          "line": 1999,
+          "line": 1771,
           "called": [
             "SeLe4n.Kernel.RunQueue.empty",
             "SeLe4n.Kernel.RunQueue.ends",
@@ -504433,7 +504121,7 @@
           "kind": "instance",
           "name": "instInhabited",
           "full_name": "SeLe4n.Kernel.RunQueueEnds.instInhabited",
-          "line": 2001,
+          "line": 1773,
           "called": [
             "SeLe4n.Kernel.RunQueueEnds",
             "SeLe4n.Kernel.RunQueueEnds.empty"
@@ -504443,7 +504131,7 @@
           "kind": "instance",
           "name": "instRepr",
           "full_name": "SeLe4n.Kernel.RunQueueEnds.instRepr",
-          "line": 2003,
+          "line": 1775,
           "called": [
             "SeLe4n.Kernel.RunQueueEnds"
           ]

@@ -1,3 +1,55 @@
+## v0.37.131 — the ghost run queue's links are a function, not a table
+
+WS-SX SX53.3 part 3.7.4.1 (the run queue's links; the first part of the
+direct-indexed object store).
+
+- **The run queue's links are a function.** The compiled kernel already keeps
+  each thread's run-queue links in its TCB (`TCB.runPrevCode`, …) and each
+  queue's ends in `RunQueueEnds`; the per-core `RunQueue` is ghost state
+  (`SchedulerState.runQueue : Erased …`) that `runQueueRefined` ties to them.
+  Its links were still a hash table (`RHTable ThreadId RunQueueLink`), with a
+  well-formedness field (`links_invExtK`) every rewrite had to carry. They are
+  now `RunQueue.Links`, a function from threads to entries: `linkOf` applies
+  it, `setLink` rewrites one thread's entry and leaves every other, and the
+  table's well-formedness, its preservation lemmas and every hypothesis that
+  carried it are gone.
+- **The ghost queue's compiled forms are deleted.** `insertFresh`,
+  `insertImpl`, `removeQueued`, `removeImpl`, `rotateQueued`,
+  `rotateToBackImpl` and `appendLinksImpl`, with their `@[csimp]` lemmas,
+  existed so a compiled enqueue would reuse the table's cells; no compiled
+  code runs the ghost queue, so they had nothing to speed up. `remove` and
+  `rekey` are noncomputable, as `insert` already was. `maxPrioCodeWalk`
+  duplicated `maxPrioCodeWalkBy` once the links are a function and is
+  deleted; `remove` uses `maxPrioCodeWalkBy`. The bucket ends' compiled forms
+  (`appendEndsImpl`, …) stay: `RunQueueEnds` is the runtime queue.
+- **Plan row 3.7.4, corrected by its measurement** (the owner's decisions,
+  2026-12-09): the run-queue item is this ghost swap (the links are already
+  intrusive TCB fields); `FrozenMap.indexMap` is an executable index, not a
+  ghost, and gets an executable replacement; object ids become dense, each
+  label's range and the fixed boot ids laid out from 0, so an id is the
+  store's array index; `invExt` keeps its name as the store's
+  well-formedness predicate, with one D76 row; the interface registry is a
+  sorted array of at most 64 entries filled at boot; the part is cut into
+  3.7.4.1 to 3.7.4.11, one PR each.
+
+D76 rows:
+
+| Theorem or definition | Old statement | New statement |
+|---|---|---|
+| `RunQueue.links` | `RHTable ThreadId RunQueueLink`, with `links_invExtK` | `RunQueue.Links` (`ThreadId → RunQueueLink`); the field `links_invExtK` is deleted |
+| `RunQueue.linkOf`, `setLink` | a table lookup with the empty entry for an absent key; an in-place rewrite or a first insert | the function applied; the function rewritten at one thread |
+| `RunQueue.linkOf_setLink`, `linkOf_setLink_code`, `linkOf_setLinkAt`, `prio_setLinkAt` | took `links.invExt` | no hypothesis |
+| `RunQueue.linkOf_appendLinks`, `prio_appendLinks`, `linkOf_prependLinks`, `linkOf_unlinkLinks`, `prio_unlinkLinks`, `queued_unlinkLinks`, `layout_append`, `layout_prepend`, `layout_unlink` | took `links.invExtK` | no hypothesis |
+| `RunQueue.layout_empty_tables` | over the 16-slot empty table | over the function giving every thread the empty entry |
+
+Deleted (the table's helpers and the ghost queue's compiled forms; no
+kernel-guarantee theorem among them): `RunQueue.setLink_invExtK`,
+`setLinkAt_invExtK`, `appendLinks_invExtK`, `prependLinks_invExtK`,
+`unlinkLinks_invExtK`, `appendLinksImpl`, `appendLinks_eq_impl`,
+`insertFresh`, `insertImpl`, `insertImpl_eq`, `removeQueued`, `removeImpl`,
+`removeImpl_eq`, `rotateQueued`, `rotateToBackImpl`, `rotateToBackImpl_eq`,
+`maxPrioCodeWalk`, `maxPrioCodeWalk_eq`.
+
 ## v0.37.130 — refusals read exactly: no split arm falls back to its specification
 
 WS-SX SX53.3 part 3.7.3 (exactness).

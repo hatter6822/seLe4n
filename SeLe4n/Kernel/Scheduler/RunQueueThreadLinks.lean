@@ -1415,7 +1415,7 @@ theorem runEnqueueAdmitted_refined {st : SystemState} {c : CoreId} {t : SeLe4n.T
         rw [SchedulerState.setRunQueueOnCore_runQueueOnCore_self, runAppendOnCore_runQueueOnCore]
         unfold RunQueue.queuedLink
         rw [RunQueue.links_insert_of_not_contains hc,
-          RunQueue.linkOf_appendLinks (st.scheduler.runQueueOnCore c').links_invExtK _ _ _ _ htT htB]
+          RunQueue.linkOf_appendLinks (links := (st.scheduler.runQueueOnCore c').links) _ _ _ _ htT htB]
         by_cases hx : x = t
         · subst hx
           simp only [if_true, if_neg htT, if_neg htB, TCB.runLinkOn, TCB.runLink]
@@ -1843,7 +1843,7 @@ theorem runRemoveOnCore_refined {st : SystemState} {c : CoreId} {t : SeLe4n.Thre
         (rq.remove t).queuedLink y := by
       intro y
       rw [runUnlinkLinks_runLinkOn _ _ _ _ _ _, RunQueue.queuedLink, hLk,
-        RunQueue.linkOf_unlinkLinks rq.links_invExtK t _ _ _ _ c1 c2 c3 c4 y]
+        RunQueue.linkOf_unlinkLinks (links := rq.links) t _ _ _ _ c1 c2 c3 c4 y]
       by_cases hy : y = t
       · subst hy; simp
       · simp only [hy, if_false]
