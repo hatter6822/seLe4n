@@ -25,50 +25,45 @@ open SeLe4n.Model SeLe4n.Kernel.RobinHood SeLe4n.Kernel.Concurrency
 section ReplyFrame
 
 theorem objects_updateTcb_ne (s : SystemState) (t : SeLe4n.ThreadId) (g : TCB → TCB)
-    (hNo : s.objects.noResizeDue) (x : SeLe4n.ObjId) (hx : x ≠ t.toObjId) :
+    (x : SeLe4n.ObjId) (hx : x ≠ t.toObjId) :
     (s.updateTcb t g).objects[x]? = s.objects[x]? := by
-  rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _ hNo, SystemState.objects_mapTcbInPlace,
+  rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _, SystemState.objects_mapTcbInPlace,
     if_neg (fun h => hx (beq_iff_eq.mp h).symm)]
 
 theorem objects_modifyObject_ne (s : SystemState) (k : SeLe4n.ObjId) (F : KernelObject → KernelObject)
-    (hNo : s.objects.noResizeDue) (x : SeLe4n.ObjId) (hx : x ≠ k) :
+    (x : SeLe4n.ObjId) (hx : x ≠ k) :
     (s.modifyObject k F).objects[x]? = s.objects[x]? := by
-  rw [SystemState.modifyObject_eq_mapValueAt _ _ _ hNo]
+  rw [SystemState.modifyObject_eq_mapValueAt _ _ _]
   simp only [RHTable_getElem?_eq_get?]
   rw [RHTable.get?_mapValueAt, if_neg (fun h => hx (beq_iff_eq.mp h).symm)]
 
-theorem objects_modifyObject_self (s : SystemState) (k : SeLe4n.ObjId) (F : KernelObject → KernelObject)
-    (hNo : s.objects.noResizeDue) :
+theorem objects_modifyObject_self (s : SystemState) (k : SeLe4n.ObjId) (F : KernelObject → KernelObject) :
     (s.modifyObject k F).objects[k]? = (s.objects[k]?).map F := by
-  rw [SystemState.modifyObject_eq_mapValueAt _ _ _ hNo]
+  rw [SystemState.modifyObject_eq_mapValueAt _ _ _]
   simp only [RHTable_getElem?_eq_get?]
   rw [RHTable.get?_mapValueAt, if_pos (beq_self_eq_true _)]
 
 /-- **Off the answered caller and its reply object, the reply's writes touch
 only links.** -/
 theorem storeReplyRendezvousReady_agree (st : SystemState) (c server : SeLe4n.ThreadId)
-    (rid : SeLe4n.ReplyId) (ct : TCB) (hNo : st.objects.noResizeDue)
-    (hT : st.getTcb? c = some ct) (hFC : st.objects.findsInPlace c.toObjId = true)
+    (rid : SeLe4n.ReplyId) (ct : TCB)
+    (hT : st.getTcb? c = some ct) (hFC : st.objects.findsKey c.toObjId = true)
     (x : SeLe4n.ObjId) (hxc : x ≠ c.toObjId) (hxr : x ≠ rid.toObjId) :
     ((storeReplyRendezvousReady st c server rid).objects[x]?).map KernelObject.withoutRunLinks =
       (st.objects[x]?).map KernelObject.withoutRunLinks := by
   unfold storeReplyRendezvousReady storeReplyLegReady
   dsimp only
-  have hNo1 := updateTcb_noResizeDue st c receiverReady hNo
-  have hNo2 := enqueueRunnableOnCore_noResizeDue _ (determineTargetCore (st.updateTcb c receiverReady) c)
-    c hNo1
-  have hNo3 := modifyObject_noResizeDue _ rid.toObjId replyConsumedObject hNo2
   have hT1 : (st.updateTcb c receiverReady).getTcb? c = some (receiverReady ct) := by
-    rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _ hNo, SystemState.mapTcbInPlace_getTcb?_self, hT]
+    rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _, SystemState.mapTcbInPlace_getTcb?_self, hT]
     rfl
-  have hF1 : (st.updateTcb c receiverReady).objects.findsInPlace c.toObjId = true := by
-    rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _ hNo]
+  have hF1 : (st.updateTcb c receiverReady).objects.findsKey c.toObjId = true := by
+    rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _]
     exact (SystemState.mapTcbInPlace_keepsFinds _ _ _ _).trans hFC
   rw [SystemState.unlinkReplyWaiter_objectsAgreeOffRunLinks _ c server x,
-    objects_updateTcb_ne _ _ _ hNo3 x hxc, objects_modifyObject_ne _ _ _ hNo2 x hxr,
-    enqueueRunnableOnCore_agree_of_findsInPlace _ _ c (receiverReady ct) hT1
+    objects_updateTcb_ne _ _ _ x hxc, objects_modifyObject_ne _ _ _ x hxr,
+    enqueueRunnableOnCore_agree_of_findsKey _ _ c (receiverReady ct) hT1
       (by simp [receiverReady]) hF1 x,
-    objects_updateTcb_ne _ _ _ hNo x hxc]
+    objects_updateTcb_ne _ _ _ x hxc]
 
 theorem agreeAt_of_not_tcb {s s' : SystemState} {x : SeLe4n.ObjId} {o : KernelObject}
     (h : (s'.objects[x]?).map KernelObject.withoutRunLinks = (s.objects[x]?).map KernelObject.withoutRunLinks)
@@ -94,72 +89,60 @@ theorem agreeAt_tcb {s s' : SystemState} {x : SeLe4n.ObjId} {t : TCB}
 
 /-- The reply's writes keep every key where it is found. -/
 theorem storeReplyRendezvousReady_keepsFinds (st : SystemState) (c server : SeLe4n.ThreadId)
-    (rid : SeLe4n.ReplyId) (hNo : st.objects.noResizeDue)
-    (hFC : st.objects.findsInPlace c.toObjId = true) :
+    (rid : SeLe4n.ReplyId)
+    (hFC : st.objects.findsKey c.toObjId = true) :
     (storeReplyRendezvousReady st c server rid).objectsKeepFinds st := by
   unfold storeReplyRendezvousReady storeReplyLegReady
   dsimp only
-  have hNo1 := updateTcb_noResizeDue st c receiverReady hNo
-  have hNo2 := enqueueRunnableOnCore_noResizeDue _ (determineTargetCore (st.updateTcb c receiverReady) c)
-    c hNo1
-  have hNo3 := modifyObject_noResizeDue _ rid.toObjId replyConsumedObject hNo2
   have hK1 : (st.updateTcb c receiverReady).objectsKeepFinds st := by
-    rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _ hNo]
+    rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _]
     exact SystemState.mapTcbInPlace_keepsFinds _ _ _
   refine (unlinkReplyWaiter_keepsFinds _ c server).trans ?_
-  rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _ hNo3]
+  rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _]
   refine (SystemState.mapTcbInPlace_keepsFinds _ _ _).trans ?_
-  rw [SystemState.modifyObject_eq_mapValueAt _ _ _ hNo2]
+  rw [SystemState.modifyObject_eq_mapValueAt _ _ _]
   refine (show SystemState.objectsKeepFinds _ _ from
-    fun _ => RHTable.findsInPlace_mapValueAt _ _ _ _).trans ?_
+    fun _ => RHTable.findsKey_mapValueAt _ _ _ _).trans ?_
   exact (enqueueRunnableOnCore_keepsFinds _ _ c ((hK1 _).trans hFC)).trans hK1
 
 /-- The reply's writes leave its reply object consumed. -/
 theorem storeReplyRendezvousReady_reply (st : SystemState) (c server : SeLe4n.ThreadId)
-    (rid : SeLe4n.ReplyId) (ct : TCB) (rp : Reply) (hNo : st.objects.noResizeDue)
-    (hT : st.getTcb? c = some ct) (hFC : st.objects.findsInPlace c.toObjId = true)
+    (rid : SeLe4n.ReplyId) (ct : TCB) (rp : Reply)
+    (hT : st.getTcb? c = some ct) (hFC : st.objects.findsKey c.toObjId = true)
     (hRp : st.objects[rid.toObjId]? = some (.reply rp)) (hNe : rid.toObjId ≠ c.toObjId) :
     (storeReplyRendezvousReady st c server rid).objects[rid.toObjId]? = some (.reply rp.consumed) := by
   unfold storeReplyRendezvousReady storeReplyLegReady
   dsimp only
-  have hNo1 := updateTcb_noResizeDue st c receiverReady hNo
-  have hNo2 := enqueueRunnableOnCore_noResizeDue _ (determineTargetCore (st.updateTcb c receiverReady) c)
-    c hNo1
-  have hNo3 := modifyObject_noResizeDue _ rid.toObjId replyConsumedObject hNo2
   have hT1 : (st.updateTcb c receiverReady).getTcb? c = some (receiverReady ct) := by
-    rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _ hNo, SystemState.mapTcbInPlace_getTcb?_self, hT]
+    rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _, SystemState.mapTcbInPlace_getTcb?_self, hT]
     rfl
-  have hF1 : (st.updateTcb c receiverReady).objects.findsInPlace c.toObjId = true := by
-    rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _ hNo]
+  have hF1 : (st.updateTcb c receiverReady).objects.findsKey c.toObjId = true := by
+    rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _]
     exact (SystemState.mapTcbInPlace_keepsFinds _ _ _ _).trans hFC
-  have hA2 := enqueueRunnableOnCore_agree_of_findsInPlace _
+  have hA2 := enqueueRunnableOnCore_agree_of_findsKey _
     (determineTargetCore (st.updateTcb c receiverReady) c) c (receiverReady ct) hT1
       (by simp [receiverReady]) hF1
   refine (SystemState.unlinkReplyWaiter_objectsAgreeOffRunLinks _ c server).get_reply_iff.mpr ?_
-  rw [objects_updateTcb_ne _ _ _ hNo3 _ hNe, objects_modifyObject_self _ _ _ hNo2,
-    hA2.get_reply_iff.mpr (by rw [objects_updateTcb_ne _ _ _ hNo _ hNe]; exact hRp)]
+  rw [objects_updateTcb_ne _ _ _ _ hNe, objects_modifyObject_self _ _ _,
+    hA2.get_reply_iff.mpr (by rw [objects_updateTcb_ne _ _ _ _ hNe]; exact hRp)]
   rfl
 
 /-- The answered caller is still a thread after the reply's writes. -/
 theorem storeReplyRendezvousReady_caller (st : SystemState) (c server : SeLe4n.ThreadId)
-    (rid : SeLe4n.ReplyId) (ct : TCB) (hNo : st.objects.noResizeDue)
-    (hT : st.getTcb? c = some ct) (hFC : st.objects.findsInPlace c.toObjId = true)
+    (rid : SeLe4n.ReplyId) (ct : TCB)
+    (hT : st.getTcb? c = some ct) (hFC : st.objects.findsKey c.toObjId = true)
     (hNe : rid.toObjId ≠ c.toObjId) :
     ∃ t, (storeReplyRendezvousReady st c server rid).objects[c.toObjId]? = some (.tcb t) ∧
       t.ipcStateCode = (receiverReady ct).ipcStateCode := by
   unfold storeReplyRendezvousReady storeReplyLegReady
   dsimp only
-  have hNo1 := updateTcb_noResizeDue st c receiverReady hNo
-  have hNo2 := enqueueRunnableOnCore_noResizeDue _ (determineTargetCore (st.updateTcb c receiverReady) c)
-    c hNo1
-  have hNo3 := modifyObject_noResizeDue _ rid.toObjId replyConsumedObject hNo2
   have hT1 : (st.updateTcb c receiverReady).getTcb? c = some (receiverReady ct) := by
-    rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _ hNo, SystemState.mapTcbInPlace_getTcb?_self, hT]
+    rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _, SystemState.mapTcbInPlace_getTcb?_self, hT]
     rfl
-  have hF1 : (st.updateTcb c receiverReady).objects.findsInPlace c.toObjId = true := by
-    rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _ hNo]
+  have hF1 : (st.updateTcb c receiverReady).objects.findsKey c.toObjId = true := by
+    rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _]
     exact (SystemState.mapTcbInPlace_keepsFinds _ _ _ _).trans hFC
-  have hA2 := enqueueRunnableOnCore_agree_of_findsInPlace _
+  have hA2 := enqueueRunnableOnCore_agree_of_findsKey _
     (determineTargetCore (st.updateTcb c receiverReady) c) c (receiverReady ct) hT1
       (by simp [receiverReady]) hF1
   obtain ⟨t2, h2, e2⟩ := hA2.get_tcb ((SystemState.getTcb?_eq_some_iff _ _ _).mp hT1)
@@ -167,13 +150,12 @@ theorem storeReplyRendezvousReady_caller (st : SystemState) (c server : SeLe4n.T
       (determineTargetCore (st.updateTcb c receiverReady) c) c).modifyObject rid.toObjId
         replyConsumedObject).getTcb? c = some t2 :=
     (SystemState.getTcb?_eq_some_iff _ _ _).mpr
-      (by rw [objects_modifyObject_ne _ _ _ hNo2 _ (fun e => hNe e.symm)]; exact h2)
-  have h4 := SystemState.updateTcb_eq_mapTcbInPlace _ c (fun t => { t with replyObjectCode := 0 }) hNo3
+      (by rw [objects_modifyObject_ne _ _ _ _ (fun e => hNe e.symm)]; exact h2)
   have h4' : (((enqueueRunnableOnCore (st.updateTcb c receiverReady)
       (determineTargetCore (st.updateTcb c receiverReady) c) c).modifyObject rid.toObjId
         replyConsumedObject).updateTcb c (fun t => { t with replyObjectCode := 0 })).objects[c.toObjId]?
         = some (.tcb { t2 with replyObjectCode := 0 }) := by
-    rw [h4]
+    rw [SystemState.updateTcb_eq_mapTcbInPlace _ c (fun t => { t with replyObjectCode := 0 })]
     exact (SystemState.getTcb?_eq_some_iff _ _ _).mp
       (by rw [SystemState.mapTcbInPlace_getTcb?_self, h3]; rfl)
   obtain ⟨t5, h5, e5⟩ := (SystemState.unlinkReplyWaiter_objectsAgreeOffRunLinks _ c server).get_tcb h4'
@@ -297,7 +279,6 @@ to `.unbound`, which a blocking receive admits. -/
 theorem receiveReturnSchedContext_receiveGuard (blocks : Bool) (S : SystemState)
     (tid : SeLe4n.ThreadId) {epId : SeLe4n.ObjId} {ep : Endpoint} {rt : TCB}
     {tail? : Option SeLe4n.ThreadId} {rid? : Option SeLe4n.ReplyId}
-    (hNo : S.objects.noResizeDue)
     (hE : S.objects[epId]? = some (.endpoint ep))
     (hR : S.objects[tid.toObjId]? = some (.tcb rt)) (hA : receiveBlockAdmits rt = true)
     (hG : receiveBlocksInPlace S epId tid tail? rid? = true) :
@@ -305,8 +286,8 @@ theorem receiveReturnSchedContext_receiveGuard (blocks : Bool) (S : SystemState)
       (∃ rt', (receiveReturnSchedContext blocks S tid).objects[tid.toObjId]? = some (.tcb rt') ∧
         receiveBlockAdmits rt' = true) ∧
       receiveBlocksInPlace (receiveReturnSchedContext blocks S tid) epId tid tail? rid? = true := by
-  have hAg := receiveReturnSchedContext_returnAgree blocks S tid hNo
-  have hKF := receiveReturnSchedContext_keepsFinds blocks S tid hNo
+  have hAg := receiveReturnSchedContext_returnAgree blocks S tid
+  have hKF := receiveReturnSchedContext_keepsFinds blocks S tid
   generalize receiveReturnSchedContext blocks S tid = S' at hAg hKF
   -- every slot keeps its kind
   have hV : ∀ x, S'.getObjectType? x = S.getObjectType? x := by
@@ -427,58 +408,34 @@ open SeLe4n.Model SeLe4n.Kernel.RobinHood SeLe4n.Kernel.Concurrency
 
 section ReplyRecvDelivered
 
-theorem storeReplyStasher_noResizeDue (st : SystemState) (rc : Nat) (recv : SeLe4n.ThreadId)
-    (hNo : st.objects.noResizeDue) : (storeReplyStasher st rc recv).objects.noResizeDue := by
-  rcases rc with _ | k
-  · exact hNo
-  · exact modifyObject_noResizeDue _ _ _ hNo
-
 /-- The stasher record commutes with a message-slot write: it rewrites one
 Reply, which holds no message slot. -/
 theorem storeReplyStasher_msg (st : SystemState) (r recv : SeLe4n.ThreadId) (rc : Nat)
     (ρ : SeLe4n.RegisterFile → SeLe4n.RegisterFile) (μ : Option IpcMessage → Option IpcMessage)
-    (π : Nat → Nat)
-    (hNo : st.objects.noResizeDue) :
+    (π : Nat → Nat) :
     storeReplyStasher (st.mapTcbInPlace r (TCB.withMessageSlots ρ μ π)) rc recv =
       (storeReplyStasher st rc recv).mapTcbInPlace r (TCB.withMessageSlots ρ μ π) := by
   rcases rc with _ | k
   · rfl
-  · exact modifyObject_msg _ _ _ _ _ _ hNo (fun o => by cases o <;> rfl)
-
-theorem storeReceiveBlock_noResizeDue (st : SystemState) (epId : SeLe4n.ObjId)
-    (tid : SeLe4n.ThreadId) (tc rc : Nat) (hNo : st.objects.noResizeDue) :
-    (storeReceiveBlock st epId tid tc rc).objects.noResizeDue := by
-  unfold storeReceiveBlock
-  simp only [storeEndpointEnqueueCode_eq]
-  unfold storeEndpointEnqueue
-  dsimp only
-  have h1 := modifyObject_noResizeDue st epId
-    (enqueueEndpoint true tid (ThreadId.optCode (ThreadId.ofOptCode tc))) hNo
-  refine updateTcb_noResizeDue _ _ _ (storeReplyStasher_noResizeDue _ _ _
-    (updateTcb_noResizeDue _ _ _ (updateTcb_noResizeDue _ _ _ ?_)))
-  split
-  · exact h1
-  · exact updateTcb_noResizeDue _ _ _ h1
+  · exact modifyObject_msg _ _ _ _ _ _ (fun o => by cases o <;> rfl)
 
 theorem storeReceiveBlock_msg (st : SystemState) (epId : SeLe4n.ObjId)
     (tid r : SeLe4n.ThreadId) (tc rc : Nat) (msg : IpcMessage)
-    (hNo : st.objects.noResizeDue) (hNe : tid ≠ r) :
+    (hNe : tid ≠ r) :
     storeReceiveBlock (st.mapTcbInPlace r (holdMessage msg)) epId tid tc rc =
       (storeReceiveBlock st epId tid tc rc).mapTcbInPlace r (holdMessage msg) := by
   unfold storeReceiveBlock
   simp only [storeEndpointEnqueueCode_eq]
   unfold storeEndpointEnqueue
   dsimp only
-  rw [modifyObject_msg _ _ _ _ _ _ hNo (fun o => by
+  rw [modifyObject_msg _ _ _ _ _ _ (fun o => by
     cases o <;> try rfl
     generalize ThreadId.optCode (ThreadId.ofOptCode tc) = k
     cases k <;> rfl)]
-  have h1 := modifyObject_noResizeDue st epId
-    (enqueueEndpoint true tid (ThreadId.optCode (ThreadId.ofOptCode tc))) hNo
   generalize st.modifyObject epId
-    (enqueueEndpoint true tid (ThreadId.optCode (ThreadId.ofOptCode tc))) = s1 at h1
+    (enqueueEndpoint true tid (ThreadId.optCode (ThreadId.ofOptCode tc))) = s1
   generalize ThreadId.ofOptCode tc = tail?
-  have key : ∀ s2 : SystemState, s2.objects.noResizeDue →
+  have key : ∀ s2 : SystemState,
       (storeReplyStasher (((s2.mapTcbInPlace r (TCB.withMessageSlots id (fun _ => some msg) id)).updateTcb tid
         (enqueueLinks tail?)).updateTcb tid
         (fun t => TCB.setIpcState { t with pendingMessage := none } (.blockedOnReceive epId))) rc tid).updateTcb
@@ -487,24 +444,21 @@ theorem storeReceiveBlock_msg (st : SystemState) (epId : SeLe4n.ObjId)
         (fun t => TCB.setIpcState { t with pendingMessage := none } (.blockedOnReceive epId))) rc tid).updateTcb
         tid (fun t => { t with pendingReceiveReplyCode := rc })).mapTcbInPlace r
         (TCB.withMessageSlots id (fun _ => some msg) id) := by
-    intro s2 hNo2
-    rw [updateTcb_msg _ _ _ _ _ _ (enqueueLinks tail?) hNo2
+    intro s2
+    rw [updateTcb_msg _ _ _ _ _ _ (enqueueLinks tail?)
       (fun _ _ => by cases tail? <;> rfl)]
-    have hNo3 := updateTcb_noResizeDue s2 tid (enqueueLinks tail?) hNo2
     rw [updateTcb_msg _ _ _ _ _ _
-      (fun t => TCB.setIpcState { t with pendingMessage := none } (.blockedOnReceive epId)) hNo3
+      (fun t => TCB.setIpcState { t with pendingMessage := none } (.blockedOnReceive epId))
       (fun h => absurd h hNe)]
-    have hNo4 := updateTcb_noResizeDue _ tid
-      (fun t => TCB.setIpcState { t with pendingMessage := none } (.blockedOnReceive epId)) hNo3
-    rw [storeReplyStasher_msg _ _ _ _ _ _ _ hNo4]
+    rw [storeReplyStasher_msg _ _ _ _ _ _ _]
     rw [updateTcb_msg _ _ _ _ _ _ (fun t => { t with pendingReceiveReplyCode := rc })
-      (storeReplyStasher_noResizeDue _ _ _ hNo4) (fun _ _ => rfl)]
+      (fun _ _ => rfl)]
   cases tail? with
-  | none => exact key s1 h1
+  | none => exact key s1
   | some p =>
     simp only []
-    rw [updateTcb_msg _ _ _ _ _ _ (tcbWithQueueNext tid) h1 (fun _ _ => rfl)]
-    exact key _ (updateTcb_noResizeDue _ _ _ h1)
+    rw [updateTcb_msg _ _ _ _ _ _ (tcbWithQueueNext tid) (fun _ _ => rfl)]
+    exact key _
 
 /-- Every thread of `s` is a thread of `s'` in the same IPC state. -/
 def ipcStateCarried (s s' : SystemState) : Prop :=
@@ -540,8 +494,7 @@ theorem ipcStateCarried_mapTcbInPlace (s : SystemState) (r : SeLe4n.ThreadId) (g
     exact ⟨g x, by rw [SystemState.mapTcbInPlace_getTcb?_self, hx]; rfl, hg x⟩
   · exact ⟨x, by rw [SystemState.mapTcbInPlace_getTcb?_ne _ _ _ _ e]; exact hx, rfl⟩
 
-theorem updatePipBoostOnCore_ipcStateCarried (s : SystemState) (c : CoreId) (t : SeLe4n.ThreadId)
-    (hNo : s.objects.noResizeDue) :
+theorem updatePipBoostOnCore_ipcStateCarried (s : SystemState) (c : CoreId) (t : SeLe4n.ThreadId) :
     ipcStateCarried s (PriorityInheritance.updatePipBoostOnCore s c t) := by
   rw [PriorityInheritance.updatePipBoostOnCore_eq_impl]
   unfold PriorityInheritance.updatePipBoostOnCoreImpl
@@ -550,7 +503,7 @@ theorem updatePipBoostOnCore_ipcStateCarried (s : SystemState) (c : CoreId) (t :
     split
     · exact fun _ x hx => ⟨x, hx, rfl⟩
     · rw [SystemState.updateTcb_eq_mapTcbInPlace s t
-        (fun x => { x with pipBoostCode := PriorityInheritance.computeMaxWaiterCode s t }) hNo]
+        (fun x => { x with pipBoostCode := PriorityInheritance.computeMaxWaiterCode s t })]
       refine ((ipcStateCarried_mapTcbInPlace s t
         (fun x => { x with pipBoostCode := PriorityInheritance.computeMaxWaiterCode s t })
         (fun _ => rfl)).trans ?_).trans
@@ -562,7 +515,7 @@ theorem updatePipBoostOnCore_ipcStateCarried (s : SystemState) (c : CoreId) (t :
   · exact fun _ x hx => ⟨x, hx, rfl⟩
 
 theorem propagatePipChainCrossCore_ipcStateCarried (s : SystemState) (t : SeLe4n.ThreadId)
-    (ec : CoreId) (hNo : s.objects.noResizeDue) :
+    (ec : CoreId) :
     ipcStateCarried s (PriorityInheritance.propagatePipChainCrossCore s t ec).1 := by
   rw [PriorityInheritance.propagatePipChainCrossCore_eq_walks]
   dsimp only
@@ -572,9 +525,9 @@ theorem propagatePipChainCrossCore_ipcStateCarried (s : SystemState) (t : SeLe4n
   | succ n ih =>
     unfold PriorityInheritance.propagatePipChainStateWalk
     split
-    · exact (updatePipBoostOnCore_ipcStateCarried s _ t hNo).trans
-        (ih _ _ (updatePipBoostOnCore_noResizeDue _ _ _ hNo))
-    · exact updatePipBoostOnCore_ipcStateCarried s _ t hNo
+    · exact (updatePipBoostOnCore_ipcStateCarried s _ t).trans
+        (ih _ _)
+    · exact updatePipBoostOnCore_ipcStateCarried s _ t
 
 /-- Staging a thread other than the one a delivered frame is written to is the
 identity when that thread is blocked. -/

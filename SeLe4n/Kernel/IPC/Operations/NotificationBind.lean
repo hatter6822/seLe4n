@@ -361,7 +361,7 @@ the specification's fail-safe branch and is not admitted here. -/
   let c := boundNotificationCodeOf st tcbId
   !tcbId.isReserved && c != 0 &&
   storeLeavesIndexAndTypes st tcbId.toObjId .tcb &&
-  st.objects.findsInPlace tcbId.toObjId &&
+  st.objects.findsKey tcbId.toObjId &&
   (st.getNotification? ⟨c - 1⟩).isSome &&
   storeLeavesIndexAndTypes st ⟨c - 1⟩ .notification
 
@@ -388,7 +388,7 @@ theorem unbindNotification_of_inPlace (st : SystemState) (tcbId : SeLe4n.ThreadI
     intro hEq; rw [hEq] at htObj; rw [htObj] at hnObj; cases hnObj
   have hn1 : (st.updateTcb tcbId (fun t => { t with boundNotificationCode := 0 })).objects[
       (⟨k⟩ : SeLe4n.ObjId)]? = some (.notification n) :=
-    (updateTcb_get?_ne_of_findsInPlace _ ht hF hNe).trans hnObj
+    (updateTcb_get?_ne_of_findsKey _ ht hF hNe).trans hnObj
   have hLN1 := updateTcb_storeLeaves (fun t => { t with boundNotificationCode := 0 }) ht hF hLN
   unfold unbindNotification
   simp only [lookupTcb, hR, Bool.false_eq_true, ↓reduceIte, ht, TCB.boundNotification, hk,

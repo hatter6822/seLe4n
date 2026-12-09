@@ -186,10 +186,10 @@ theorem sendRendezvous_inPlace_eq (st : SystemState) (endpointId : SeLe4n.ObjId)
   have hNotV : ∀ o, st.objects[endpointId]? = some o → o.objectType =
       (popEndpoint true (ThreadId.optCode ht.queueNext) (.endpoint ep)).objectType := by
     intro o ho; rw [hE] at ho; cases ho; simp only [popEndpoint]; split <;> rfl
-  have hF1 : ∀ k, S1.objects.findsInPlace k = st.objects.findsInPlace k := fun k => by
-    rw [hS1]; exact SeLe4n.Kernel.RobinHood.RHTable.findsInPlace_insert_of_findsInPlace k _ hFE
+  have hF1 : ∀ k, S1.objects.findsKey k = st.objects.findsKey k := fun k => by
+    rw [hS1]; exact SeLe4n.Kernel.RobinHood.RHTable.findsKey_insert_of_findsKey k _ hFE
   have hG1 : ∀ k, endpointId ≠ k → S1.objects[k]? = st.objects[k]? := fun k hk => by
-    rw [hS1]; exact SeLe4n.Kernel.RobinHood.RHTable.get?_insert_ne_of_findsInPlace k _ hFE hk
+    rw [hS1]; exact SeLe4n.Kernel.RobinHood.RHTable.get?_insert_ne_of_findsKey k _ hFE hk
   have hL1 : ∀ {id ty}, storeLeavesIndexAndTypes st id ty = true →
       storeLeavesIndexAndTypes S1 id ty = true := fun h => by
     rw [hS1]; exact storeLeavesIndexAndTypes_insert_inPlace hFE hNotV h
@@ -209,7 +209,7 @@ theorem sendRendezvous_inPlace_eq (st : SystemState) (endpointId : SeLe4n.ObjId)
       modifyTcb_eq_updateTcb _ hRes hT1 (hL1 hLH)
     rw [hQ]
     simp only
-    have hT3 := updateTcb_getTcb?_self_of_findsInPlace
+    have hT3 := updateTcb_getTcb?_self_of_findsKey
       tcbOffQueue hT1 ((hF1 _).trans hFH)
     have hRC : storeTcbReceiveComplete
         (S1.updateTcb head tcbOffQueue) head (some msg) =
@@ -251,13 +251,13 @@ theorem sendRendezvous_inPlace_eq (st : SystemState) (endpointId : SeLe4n.ObjId)
     simp only
     obtain ⟨S2, hS2⟩ : ∃ S2 : SystemState, S2 = S1.updateTcb n g := ⟨_, rfl⟩
     rw [← hS2]
-    have hFn1 : S1.objects.findsInPlace n.toObjId = true := (hF1 _).trans hFN
+    have hFn1 : S1.objects.findsKey n.toObjId = true := (hF1 _).trans hFN
     have hT2 : S2.getTcb? head = some ht := by
       rw [hS2, SystemState.getTcb?_eq_some_iff,
-        updateTcb_get?_ne_of_findsInPlace g hTn1 hFn1 hNeNH]
+        updateTcb_get?_ne_of_findsKey g hTn1 hFn1 hNeNH]
       exact (SystemState.getTcb?_eq_some_iff _ _ _).mp hT1
-    have hF2 : ∀ k, S2.objects.findsInPlace k = st.objects.findsInPlace k := fun k => by
-      rw [hS2, updateTcb_findsInPlace g hTn1 hFn1, hF1]
+    have hF2 : ∀ k, S2.objects.findsKey k = st.objects.findsKey k := fun k => by
+      rw [hS2, updateTcb_findsKey g hTn1 hFn1, hF1]
     have hL2 : storeLeavesIndexAndTypes S2 head.toObjId .tcb = true := by
       rw [hS2]; exact updateTcb_storeLeaves g hTn1 hFn1 (hL1 hLH)
     have hQ : storeTcbQueueLinks S2 head none none none =
@@ -265,7 +265,7 @@ theorem sendRendezvous_inPlace_eq (st : SystemState) (endpointId : SeLe4n.ObjId)
       modifyTcb_eq_updateTcb _ hRes hT2 hL2
     rw [hQ]
     simp only
-    have hT3 := updateTcb_getTcb?_self_of_findsInPlace
+    have hT3 := updateTcb_getTcb?_self_of_findsKey
       tcbOffQueue hT2 ((hF2 _).trans hFH)
     have hRC : storeTcbReceiveComplete
         (S2.updateTcb head tcbOffQueue) head (some msg) =

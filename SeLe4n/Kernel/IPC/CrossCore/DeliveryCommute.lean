@@ -11,8 +11,8 @@ import SeLe4n.Kernel.Scheduler.TcbWriteCommute
 WS-ZA ZA4.7.  A delivery writes one thread's message slots — its saved
 registers, its pending message and its stashed receive reply
 (`TCB.withMessageSlots`) — and nothing the
-run queue, the reply-waiter queues or the priority walk reads or writes.  On an
-object table with no resize due, every write those make is a slot write
+run queue, the reply-waiter queues or the priority walk reads or writes.  Every
+write those make is a slot write
 (`TcbWriteCommute`), so the delivery commutes with each of them: written first
 or written last, the state is the same.  The fast IPC paths use this to write a
 delivered message where the specification stages it, after the priority walk,
@@ -111,54 +111,7 @@ namespace SeLe4n.Kernel
 
 open SeLe4n.Model SeLe4n.Kernel.RobinHood SeLe4n.Kernel.Concurrency
 
-section NoResize
-
-/-! Every write the rendezvous makes keeps the object table's size and
-capacity, so no resize falls due along the way. -/
-
-theorem updateTcbAtCode_noResizeDue (st : SystemState) (k : Nat) (g : TCB → TCB) :
-    (st.updateTcbAtCode k g).objects.noResizeDue ↔ st.objects.noResizeDue := by
-  unfold SystemState.updateTcbAtCode
-  split <;> exact Iff.rfl
-
-theorem runAppendOnCore_noResizeDue (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId)
-    (p : SeLe4n.Priority) :
-    (st.runAppendOnCore c t p).objects.noResizeDue ↔ st.objects.noResizeDue := by
-  show (st.runAppendLinks c t p).objects.noResizeDue ↔ _
-  unfold SystemState.runAppendLinks
-  dsimp only
-  rw [updateTcbAtCode_noResizeDue, updateTcbAtCode_noResizeDue]
-  exact Iff.rfl
-
-theorem runEnqueueAdmitted_noResizeDue (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId)
-    (p : SeLe4n.Priority) :
-    (st.runEnqueueAdmitted c t p).objects.noResizeDue ↔ st.objects.noResizeDue := by
-  unfold SystemState.runEnqueueAdmitted
-  dsimp only
-  split
-  · exact Iff.rfl
-  · exact runAppendOnCore_noResizeDue st c t p
-
-theorem runUnlinkLinks_noResizeDue (st : SystemState) (t : SeLe4n.ThreadId) (pv nx bpv bnx : Nat) :
-    (st.runUnlinkLinks t pv nx bpv bnx).objects.noResizeDue ↔ st.objects.noResizeDue := by
-  unfold SystemState.runUnlinkLinks
-  dsimp only
-  show (SystemState.updateTcbAtCode _ bnx _).objects.noResizeDue ↔ _
-  rw [updateTcbAtCode_noResizeDue, updateTcbAtCode_noResizeDue, updateTcbAtCode_noResizeDue,
-    updateTcbAtCode_noResizeDue]
-
-theorem runRemoveOnCore_noResizeDue (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId) :
-    (st.runRemoveOnCore c t).objects.noResizeDue ↔ st.objects.noResizeDue := by
-  unfold SystemState.runRemoveOnCore
-  dsimp only
-  split
-  · exact runUnlinkLinks_noResizeDue st t _ _ _ _
-  · exact Iff.rfl
-
-theorem runRequeueOnCore_noResizeDue (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId)
-    (p : SeLe4n.Priority) :
-    (st.runRequeueOnCore c t p).objects.noResizeDue ↔ st.objects.noResizeDue :=
-  (runEnqueueAdmitted_noResizeDue _ c t p).trans (runRemoveOnCore_noResizeDue st c t)
+section ObjectsKept
 
 theorem markKeyFlagsOver_objects (st : SystemState) (tid : SeLe4n.ThreadId) (rc : Nat) (w : Bool)
     (cs : List CoreId) : (markKeyFlagsOver st tid rc w cs).objects = st.objects := by
@@ -180,36 +133,7 @@ theorem markKeyChangeParts_objects (st : SystemState) (tid : SeLe4n.ThreadId) (p
     · exact markKeyFlagsOver_objects _ _ _ _ _
   · rfl
 
-theorem updatePipBoostOnCore_noResizeDue (st : SystemState) (c : CoreId) (tid : SeLe4n.ThreadId)
-    (hNo : st.objects.noResizeDue) :
-    (PriorityInheritance.updatePipBoostOnCore st c tid).objects.noResizeDue := by
-  rw [PriorityInheritance.updatePipBoostOnCore_eq_impl]
-  unfold PriorityInheritance.updatePipBoostOnCoreImpl
-  split
-  · dsimp only
-    split
-    · exact hNo
-    · rw [markKeyChangeParts_objects]
-      have h1 : (st.updateTcb tid fun x =>
-          { x with pipBoostCode := PriorityInheritance.computeMaxWaiterCode st tid }).objects.noResizeDue := by
-        rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _ hNo]; exact hNo
-      split
-      · exact (runRequeueOnCore_noResizeDue _ c tid _).mpr h1
-      · exact h1
-  · exact hNo
-
-theorem propagatePipChainStateWalk_noResizeDue (st : SystemState) (tid : SeLe4n.ThreadId)
-    (fuel : Nat) (hNo : st.objects.noResizeDue) :
-    (PriorityInheritance.propagatePipChainStateWalk st tid fuel).objects.noResizeDue := by
-  induction fuel generalizing st tid with
-  | zero => exact hNo
-  | succ n ih =>
-    unfold PriorityInheritance.propagatePipChainStateWalk
-    split
-    · exact ih _ _ (updatePipBoostOnCore_noResizeDue _ _ _ hNo)
-    · exact updatePipBoostOnCore_noResizeDue _ _ _ hNo
-
-end NoResize
+end ObjectsKept
 
 section AnswerSlots
 
@@ -299,19 +223,17 @@ theorem runEnqueueAdmitted_answer (st : SystemState) (c : CoreId) (t : SeLe4n.Th
 
 /-- A slot write through `mapTcbObject` at a thread is its TCB write. -/
 theorem modifyObject_tcb_answer (st : SystemState) (t : SeLe4n.ThreadId) (f : TCB → TCB)
-    (hNo : st.objects.noResizeDue)
     (hc : t = r → ∀ x, f (TCB.withAnswerSlots ρ μ π κ x) = TCB.withAnswerSlots ρ μ π κ (f x)) :
     (st.mapTcbInPlace r (TCB.withAnswerSlots ρ μ π κ)).modifyObject t.toObjId
         (SystemState.mapTcbObject f) =
       (st.modifyObject t.toObjId (SystemState.mapTcbObject f)).mapTcbInPlace r
         (TCB.withAnswerSlots ρ μ π κ) := by
-  rw [SystemState.modifyObject_eq_mapValueAt _ _ _ hNo,
-    SystemState.modifyObject_eq_mapValueAt (st.mapTcbInPlace r (TCB.withAnswerSlots ρ μ π κ)) _ _ hNo,
+  rw [SystemState.modifyObject_eq_mapValueAt (st.mapTcbInPlace r (TCB.withAnswerSlots ρ μ π κ)) _ _,
+    SystemState.modifyObject_eq_mapValueAt _ _ _,
     SystemState.mapTcbObject_eq_mapTcb]
   exact SystemState.mapTcbInPlace_swap st _ f hc
 
-theorem enqueueRunnableOnCore_answer (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId)
-    (hNo : st.objects.noResizeDue) :
+theorem enqueueRunnableOnCore_answer (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId) :
     enqueueRunnableOnCore (st.mapTcbInPlace r (TCB.withAnswerSlots ρ μ π κ)) c t =
       (enqueueRunnableOnCore st c t).mapTcbInPlace r (TCB.withAnswerSlots ρ μ π κ) := by
   rw [enqueueRunnableOnCore_eq_impl]
@@ -333,7 +255,7 @@ theorem enqueueRunnableOnCore_answer (st : SystemState) (c : CoreId) (t : SeLe4n
     split
     · rfl
     · dsimp only
-      rw [modifyObject_tcb_answer r ρ μ π κ st t _ hNo ?_, runEnqueueAdmitted_answer]
+      rw [modifyObject_tcb_answer r ρ μ π κ st t _ ?_, runEnqueueAdmitted_answer]
       all_goals first | rfl | (intros; rfl)
   rcases getTcb?_answer_cases r ρ μ π κ st t with h | ⟨_, h⟩ <;> rw [h]
   · cases st.getTcb? t with
@@ -523,16 +445,14 @@ theorem deadline_withAnswerSlots (t : TCB) :
 /-- A TCB update at a thread commutes with the delivery when it is at another
 thread or leaves the message slots alone. -/
 theorem updateTcb_answer (st : SystemState) (x : SeLe4n.ThreadId) (f : TCB → TCB)
-    (hNo : st.objects.noResizeDue)
     (hc : x = r → ∀ t, f (TCB.withAnswerSlots ρ μ π κ t) = TCB.withAnswerSlots ρ μ π κ (f t)) :
     (st.mapTcbInPlace r (TCB.withAnswerSlots ρ μ π κ)).updateTcb x f =
       (st.updateTcb x f).mapTcbInPlace r (TCB.withAnswerSlots ρ μ π κ) := by
-  rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _ hNo,
-    SystemState.updateTcb_eq_mapTcbInPlace (st.mapTcbInPlace r (TCB.withAnswerSlots ρ μ π κ)) _ _ hNo]
+  rw [SystemState.updateTcb_eq_mapTcbInPlace (st.mapTcbInPlace r (TCB.withAnswerSlots ρ μ π κ)) _ _,
+    SystemState.updateTcb_eq_mapTcbInPlace _ _ _]
   exact SystemState.mapTcbInPlace_swap st _ f hc
 
-theorem updatePipBoostOnCore_answer (st : SystemState) (c : CoreId) (tid : SeLe4n.ThreadId)
-    (hNo : st.objects.noResizeDue) :
+theorem updatePipBoostOnCore_answer (st : SystemState) (c : CoreId) (tid : SeLe4n.ThreadId) :
     PriorityInheritance.updatePipBoostOnCore (st.mapTcbInPlace r (TCB.withAnswerSlots ρ μ π κ)) c tid =
       (PriorityInheritance.updatePipBoostOnCore st c tid).mapTcbInPlace r
         (TCB.withAnswerSlots ρ μ π κ) := by
@@ -569,7 +489,7 @@ theorem updatePipBoostOnCore_answer (st : SystemState) (c : CoreId) (tid : SeLe4
     intro tcb
     split
     · rfl
-    · rw [updateTcb_answer r ρ μ π κ st tid _ hNo ?_]
+    · rw [updateTcb_answer r ρ μ π κ st tid _ ?_]
       · split
         · rw [runRequeueOnCore_answer, markKeyChangeParts_answer]
         · rw [markKeyChangeParts_answer]
@@ -586,8 +506,7 @@ theorem updatePipBoostOnCore_answer (st : SystemState) (c : CoreId) (tid : SeLe4
         deadline_withAnswerSlots]
       exact hBody tcb
 
-theorem propagatePipChainStateWalk_answer (st : SystemState) (tid : SeLe4n.ThreadId) (fuel : Nat)
-    (hNo : st.objects.noResizeDue) :
+theorem propagatePipChainStateWalk_answer (st : SystemState) (tid : SeLe4n.ThreadId) (fuel : Nat) :
     PriorityInheritance.propagatePipChainStateWalk
         (st.mapTcbInPlace r (TCB.withAnswerSlots ρ μ π κ)) tid fuel =
       (PriorityInheritance.propagatePipChainStateWalk st tid fuel).mapTcbInPlace r
@@ -596,21 +515,20 @@ theorem propagatePipChainStateWalk_answer (st : SystemState) (tid : SeLe4n.Threa
   | zero => rfl
   | succ n ih =>
     unfold PriorityInheritance.propagatePipChainStateWalk
-    rw [blockingServer_answer, determineTargetCore_answer, updatePipBoostOnCore_answer r ρ μ π κ st _ _ hNo]
+    rw [blockingServer_answer, determineTargetCore_answer, updatePipBoostOnCore_answer r ρ μ π κ st _ _]
     split
-    · exact ih _ _ (updatePipBoostOnCore_noResizeDue _ _ _ hNo)
+    · exact ih _ _
     · rfl
 
 /-- **The priority walk commutes with the delivery.** -/
-theorem propagatePipChainCrossCore_answer (st : SystemState) (tid : SeLe4n.ThreadId) (ec : CoreId)
-    (hNo : st.objects.noResizeDue) :
+theorem propagatePipChainCrossCore_answer (st : SystemState) (tid : SeLe4n.ThreadId) (ec : CoreId) :
     (PriorityInheritance.propagatePipChainCrossCore
         (st.mapTcbInPlace r (TCB.withAnswerSlots ρ μ π κ)) tid ec).1 =
       (PriorityInheritance.propagatePipChainCrossCore st tid ec).1.mapTcbInPlace r
         (TCB.withAnswerSlots ρ μ π κ) := by
   rw [PriorityInheritance.propagatePipChainCrossCore_eq_walks,
     PriorityInheritance.propagatePipChainCrossCore_eq_walks]
-  exact propagatePipChainStateWalk_answer r ρ μ π κ st tid _ hNo
+  exact propagatePipChainStateWalk_answer r ρ μ π κ st tid _
 
 end AnswerSlots
 
@@ -694,7 +612,6 @@ theorem runEnqueueAdmitted_msg (st : SystemState) (c : CoreId) (t : SeLe4n.Threa
 
 /-- A slot write through `mapTcbObject` at a thread is its TCB write. -/
 theorem modifyObject_tcb_msg (st : SystemState) (t : SeLe4n.ThreadId) (f : TCB → TCB)
-    (hNo : st.objects.noResizeDue)
     (hc : t = r → ∀ x, f (TCB.withMessageSlots ρ μ π x) = TCB.withMessageSlots ρ μ π (f x)) :
     (st.mapTcbInPlace r (TCB.withMessageSlots ρ μ π)).modifyObject t.toObjId
         (SystemState.mapTcbObject f) =
@@ -703,8 +620,7 @@ theorem modifyObject_tcb_msg (st : SystemState) (t : SeLe4n.ThreadId) (f : TCB �
   rw [TCB.withMessageSlots_eq_answerSlots] at *
   apply modifyObject_tcb_answer <;> assumption
 
-theorem enqueueRunnableOnCore_msg (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId)
-    (hNo : st.objects.noResizeDue) :
+theorem enqueueRunnableOnCore_msg (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId) :
     enqueueRunnableOnCore (st.mapTcbInPlace r (TCB.withMessageSlots ρ μ π)) c t =
       (enqueueRunnableOnCore st c t).mapTcbInPlace r (TCB.withMessageSlots ρ μ π) := by
   rw [TCB.withMessageSlots_eq_answerSlots] at *
@@ -810,23 +726,20 @@ theorem deadline_withMessageSlots (t : TCB) :
 /-- A TCB update at a thread commutes with the delivery when it is at another
 thread or leaves the message slots alone. -/
 theorem updateTcb_msg (st : SystemState) (x : SeLe4n.ThreadId) (f : TCB → TCB)
-    (hNo : st.objects.noResizeDue)
     (hc : x = r → ∀ t, f (TCB.withMessageSlots ρ μ π t) = TCB.withMessageSlots ρ μ π (f t)) :
     (st.mapTcbInPlace r (TCB.withMessageSlots ρ μ π)).updateTcb x f =
       (st.updateTcb x f).mapTcbInPlace r (TCB.withMessageSlots ρ μ π) := by
   rw [TCB.withMessageSlots_eq_answerSlots] at *
   apply updateTcb_answer <;> assumption
 
-theorem updatePipBoostOnCore_msg (st : SystemState) (c : CoreId) (tid : SeLe4n.ThreadId)
-    (hNo : st.objects.noResizeDue) :
+theorem updatePipBoostOnCore_msg (st : SystemState) (c : CoreId) (tid : SeLe4n.ThreadId) :
     PriorityInheritance.updatePipBoostOnCore (st.mapTcbInPlace r (TCB.withMessageSlots ρ μ π)) c tid =
       (PriorityInheritance.updatePipBoostOnCore st c tid).mapTcbInPlace r
         (TCB.withMessageSlots ρ μ π) := by
   rw [TCB.withMessageSlots_eq_answerSlots] at *
   apply updatePipBoostOnCore_answer <;> assumption
 
-theorem propagatePipChainStateWalk_msg (st : SystemState) (tid : SeLe4n.ThreadId) (fuel : Nat)
-    (hNo : st.objects.noResizeDue) :
+theorem propagatePipChainStateWalk_msg (st : SystemState) (tid : SeLe4n.ThreadId) (fuel : Nat) :
     PriorityInheritance.propagatePipChainStateWalk
         (st.mapTcbInPlace r (TCB.withMessageSlots ρ μ π)) tid fuel =
       (PriorityInheritance.propagatePipChainStateWalk st tid fuel).mapTcbInPlace r
@@ -835,8 +748,7 @@ theorem propagatePipChainStateWalk_msg (st : SystemState) (tid : SeLe4n.ThreadId
   apply propagatePipChainStateWalk_answer <;> assumption
 
 /-- **The priority walk commutes with the delivery.** -/
-theorem propagatePipChainCrossCore_msg (st : SystemState) (tid : SeLe4n.ThreadId) (ec : CoreId)
-    (hNo : st.objects.noResizeDue) :
+theorem propagatePipChainCrossCore_msg (st : SystemState) (tid : SeLe4n.ThreadId) (ec : CoreId) :
     (PriorityInheritance.propagatePipChainCrossCore
         (st.mapTcbInPlace r (TCB.withMessageSlots ρ μ π)) tid ec).1 =
       (PriorityInheritance.propagatePipChainCrossCore st tid ec).1.mapTcbInPlace r

@@ -66,12 +66,12 @@ reply-receive's message, its overflow words read in a state `Y` that reads
 every buffer as the delivery's own does. -/
 theorem deliverLongReplyRecvFrame_eq (X Y : SystemState) (r s : SeLe4n.ThreadId)
     (rf : SeLe4n.RegisterFile) (len : Nat) (badge : Option SeLe4n.Badge) (capInfo : Nat)
-    (hNoX : X.objects.noResizeDue) (hA : ipcWordReadsAgree X Y) (hLen : 4 ≤ len) :
+    (hA : ipcWordReadsAgree X Y) (hLen : 4 ≤ len) :
     deliverLongReplyRecvFrame X r rf len s badge capInfo =
       Architecture.stageDeliveredMessage (X.mapTcbInPlace r (holdMessage
         { registers := longReplyRecvRegs rf Y s len, badge := badge })) r capInfo := by
   unfold deliverLongReplyRecvFrame
-  rw [deliverLongSendFrame_eq X Y r s _ rf len _ _ capInfo hNoX hA rfl hLen,
+  rw [deliverLongSendFrame_eq X Y r s _ rf len _ _ capInfo hA rfl hLen,
     Badge.opt_getD_isSome, longReplyRecvMessage_eq]
 
 theorem deliverLongReplyRecvFrame_getTcb?_ne (X : SystemState) (r s t : SeLe4n.ThreadId)
@@ -91,72 +91,64 @@ theorem deliverLongReplyRecvFrame_getTcb?_ne (X : SystemState) (r s t : SeLe4n.T
 /-! ## The blocking reply-receive -/
 
 theorem ipcBufferReadsAgree_storeEndpointEnqueue (st : SystemState) (epId : SeLe4n.ObjId)
-    (isReceiveQ : Bool) (tid : SeLe4n.ThreadId) (tail? : Option SeLe4n.ThreadId)
-    (hNo : st.objects.noResizeDue) :
-    ipcBufferReadsAgree (storeEndpointEnqueue st epId isReceiveQ tid tail?) st ∧
-      (storeEndpointEnqueue st epId isReceiveQ tid tail?).objects.noResizeDue := by
+    (isReceiveQ : Bool) (tid : SeLe4n.ThreadId) (tail? : Option SeLe4n.ThreadId) :
+    ipcBufferReadsAgree (storeEndpointEnqueue st epId isReceiveQ tid tail?) st := by
   unfold storeEndpointEnqueue
-  have h1 := modifyObject_noResizeDue st epId
-    (enqueueEndpoint isReceiveQ tid (ThreadId.optCode tail?)) hNo
   have a1 := ipcBufferReadsAgree_modifyObject st epId
     (enqueueEndpoint isReceiveQ tid (ThreadId.optCode tail?))
     (fun o => by
       cases o with
       | endpoint e => simp only [enqueueEndpoint]; split <;> rfl
-      | _ => rfl) hNo
+      | _ => rfl)
   generalize st.modifyObject epId (enqueueEndpoint isReceiveQ tid (ThreadId.optCode tail?)) = s1
-    at h1 a1
+    at a1
   have hL : ∀ t, (enqueueLinks tail? t).spaceCells[2] = t.spaceCells[2] ∧
       (enqueueLinks tail? t).ipcBuffer = t.ipcBuffer := fun t => by
     unfold enqueueLinks; split <;> exact ⟨rfl, rfl⟩
   cases tail? with
   | none =>
-    exact ⟨(ipcBufferReadsAgree_updateTcb s1 tid _ hL h1).trans a1, updateTcb_noResizeDue _ _ _ h1⟩
+    exact (ipcBufferReadsAgree_updateTcb s1 tid _ hL).trans a1
   | some p =>
-    have h2 := updateTcb_noResizeDue s1 p (tcbWithQueueNext tid) h1
-    have a2 := ipcBufferReadsAgree_updateTcb s1 p (tcbWithQueueNext tid) (fun _ => ⟨rfl, rfl⟩) h1
-    exact ⟨(ipcBufferReadsAgree_updateTcb _ tid _ hL h2).trans (a2.trans a1),
-      updateTcb_noResizeDue _ _ _ h2⟩
+    have a2 := ipcBufferReadsAgree_updateTcb s1 p (tcbWithQueueNext tid) (fun _ => ⟨rfl, rfl⟩)
+    exact (ipcBufferReadsAgree_updateTcb _ tid _ hL).trans (a2.trans a1)
 
 /-- **The receive's block keeps every read**: it writes the endpoint's queue,
 the server's queue links, IPC state and pending reply code, and the reply
 object's stasher record, never a VSpace root, a buffer address or the
 machine. -/
 theorem ipcBufferReadsAgree_storeReceiveBlock (st : SystemState) (epId : SeLe4n.ObjId)
-    (tid : SeLe4n.ThreadId) (tc rc : Nat) (hNo : st.objects.noResizeDue) :
+    (tid : SeLe4n.ThreadId) (tc rc : Nat) :
     ipcBufferReadsAgree (storeReceiveBlock st epId tid tc rc) st := by
   unfold storeReceiveBlock
   rw [storeEndpointEnqueueCode_eq]
-  obtain ⟨a1, h1⟩ := ipcBufferReadsAgree_storeEndpointEnqueue st epId true tid
-    (ThreadId.ofOptCode tc) hNo
-  generalize storeEndpointEnqueue st epId true tid (ThreadId.ofOptCode tc) = s1 at a1 h1
+  have a1 := ipcBufferReadsAgree_storeEndpointEnqueue st epId true tid
+    (ThreadId.ofOptCode tc)
+  generalize storeEndpointEnqueue st epId true tid (ThreadId.ofOptCode tc) = s1 at a1
   have a2 := ipcBufferReadsAgree_updateTcb s1 tid
     (fun t => (TCB.setIpcState { t with pendingMessage := none } (.blockedOnReceive epId)))
-    (fun _ => ⟨rfl, rfl⟩) h1
-  have h2 := updateTcb_noResizeDue s1 tid
-    (fun t => (TCB.setIpcState { t with pendingMessage := none } (.blockedOnReceive epId))) h1
+    (fun _ => ⟨rfl, rfl⟩)
   generalize s1.updateTcb tid
     (fun t => (TCB.setIpcState { t with pendingMessage := none } (.blockedOnReceive epId))) = s2
-    at a2 h2
-  obtain ⟨s3, h3, a3, hEq3⟩ : ∃ s3 : SystemState, s3.objects.noResizeDue ∧
+    at a2
+  obtain ⟨s3, a3, hEq3⟩ : ∃ s3 : SystemState,
       ipcBufferReadsAgree s3 s2 ∧ storeReplyStasher s2 rc tid = s3 := by
     rcases rc with _ | k
-    · exact ⟨s2, h2, .refl _, rfl⟩
-    · exact ⟨_, modifyObject_noResizeDue _ _ _ h2,
-        ipcBufferReadsAgree_modifyObject _ _ _ (fun o => by cases o <;> rfl) h2, rfl⟩
+    · exact ⟨s2, .refl _, rfl⟩
+    · exact ⟨_,
+        ipcBufferReadsAgree_modifyObject _ _ _ (fun o => by cases o <;> rfl), rfl⟩
   rw [hEq3]
   exact (ipcBufferReadsAgree_updateTcb s3 tid (fun t => { t with pendingReceiveReplyCode := rc })
-    (fun _ => ⟨rfl, rfl⟩) h3).trans
+    (fun _ => ⟨rfl, rfl⟩)).trans
     (a3.trans (a2.trans a1))
 
 /-- **The receive's context return keeps every read**: it clears a thread's
 binding codes and rewrites a context, never a VSpace root, a buffer address, a
 frame, a CNode or the machine. -/
 theorem ipcBufferReadsAgree_receiveReturnSchedContext (blocks : Bool) (st : SystemState)
-    (tid : SeLe4n.ThreadId) (hNo : st.objects.noResizeDue) :
+    (tid : SeLe4n.ThreadId) :
     ipcBufferReadsAgree (receiveReturnSchedContext blocks st tid) st := by
   refine ⟨fun x => ?_, receiveReturnSchedContext_machine blocks st tid⟩
-  rcases receiveReturnSchedContext_returnAgree blocks st tid hNo x with e | ⟨o, o', h0, h1, r⟩
+  rcases receiveReturnSchedContext_returnAgree blocks st tid x with e | ⟨o, o', h0, h1, r⟩
   · rw [e]
   · rw [h0, h1]
     rcases r with rfl | ⟨t, rfl, rfl⟩ | ⟨_, _, rfl, rfl⟩ <;> rfl

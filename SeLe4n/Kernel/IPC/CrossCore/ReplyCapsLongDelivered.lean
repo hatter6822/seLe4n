@@ -148,10 +148,8 @@ theorem replyTransferChecked_capsLong_inPlace (ctx : LabelingContext) (st : Syst
     simp only [threadHasPendingFault, hTc, Option.bind_some, hPF, Option.isSome_none]
   obtain ⟨sgi, hD⟩ := replyDispatch_inPlace st replier c server ct ep rid
     (longReplyMessage st replier rf mi.length badgeWord badged) core hSz' hT hIpc hRO hSRes hG keep
-  have hNo := replyWakesInPlace_noResizeDue hG
-  have hNoS := storeReplyRendezvousReady_noResizeDue st c server rid hNo
-  have hA := (ipcBufferReadsAgree_propagatePipChainCrossCore _ server core hNoS).trans
-    (ipcBufferReadsAgree_storeReplyRendezvousReady st c server rid hNo)
+  have hA := (ipcBufferReadsAgree_propagatePipChainCrossCore _ server core).trans
+    (ipcBufferReadsAgree_storeReplyRendezvousReady st c server rid)
   unfold replyTransferOnCoreChecked
   rw [hNF, endpointReplyCrossCoreDispatchChecked_flow_allowed _ _ _ _ _ _ hFlow keep]
   simp only [Bool.false_eq_true, ↓reduceIte]
@@ -161,10 +159,10 @@ theorem replyTransferChecked_capsLong_inPlace (ctx : LabelingContext) (st : Syst
     unfold receiverCapTarget? capTargetOf; rw [hTc]
   unfold replyTransferCaps
   rw [replyCapRequest_of_routedReplyLong st replier stcb rf capAddr mi sid g hS hRf hR hRead, hTgt]
-  rw [storeReplyRendezvous_eq_hold _ _ _ _ _ hNo, propagatePipChainCrossCore_msg _ _ _ _ _ _ _ hNoS]
+  rw [storeReplyRendezvous_eq_hold _ _ _ _ _, propagatePipChainCrossCore_msg _ _ _ _ _ _ _]
   unfold performReplyCapsDeliveredLong replyCapsLongTail
   exact replyHeldCapsLong_eq_delivered st _ c replier rf mi.length badgeWord badged stcb ct _
-    (propagatePipChainCrossCore_noResizeDue _ server core hNoS) hA hLen
+     hA hLen
 
 /-- **The checked long donated reply that transfers capabilities, in place**:
 as `replyTransferChecked_donatedCaps_inPlace`, for a reply of more than four
@@ -197,7 +195,7 @@ theorem replyTransferChecked_donatedCapsLong_inPlace (ctx : LabelingContext) (st
         ⟨replyHeadContextCode st rid - 1⟩ (determineTargetCore st c) rf mi.length replier
         badgeWord badged core stcb.spaceCells[2] stcb.ipcBuffer stcb.spaceCells[0]
         (if g then routedExtraCaps rf else 0) ct.spaceCells[2] ct.ipcBuffer ct.spaceCells[0] keep) := by
-  obtain ⟨rp, scId, _, hRp, hN, _, _, _, hCode, hCRes, hNe, hNo, hLC, hFC, hLR, hFR, hDon, _⟩ :=
+  obtain ⟨rp, scId, _, hRp, hN, _, _, _, hCode, hCRes, hNe, hLC, hFC, hLR, hFR, hDon, _⟩ :=
     replyPopsInPlace_donation st c server rid (longReplyMessage st replier rf mi.length badgeWord badged) ct hT hSRes hG
   have hSc : (⟨replyHeadContextCode st rid - 1⟩ : SeLe4n.SchedContextId) = scId := by
     rw [hCode]; rfl
@@ -216,12 +214,8 @@ theorem replyTransferChecked_donatedCapsLong_inPlace (ctx : LabelingContext) (st
     simp only [recordedReplyServer?, hTc, hIpc]
   have hAns : answeredReplyObject? st c = some rid := by
     simp only [answeredReplyObject?, hTc, Option.bind_some, hRO]
-  have hNoS := storeReplyRendezvousReady_noResizeDue st c server rid hNo
-  have hNoP := replyDonationPopInPlace_noResizeDue _ c server scId (determineTargetCore st c) hNoS
-    keep core
-  have hAX := (ipcBufferReadsAgree_propagatePipChainCrossCore _ server core hNoP).trans
-    ((ipcBufferReadsAgree_replyDonationPopInPlace _ c server scId (determineTargetCore st c)
-      hNoS keep core).trans (ipcBufferReadsAgree_storeReplyRendezvousReady st c server rid hNo))
+  have hAX := (ipcBufferReadsAgree_propagatePipChainCrossCore _ server core).trans
+    ((ipcBufferReadsAgree_replyDonationPopInPlace _ c server scId (determineTargetCore st c) keep core).trans (ipcBufferReadsAgree_storeReplyRendezvousReady st c server rid))
   have hTgt : receiverCapTarget? st c = capTargetOf st ct := by
     unfold receiverCapTarget? capTargetOf; rw [hTc]
   unfold replyTransferOnCoreChecked
@@ -230,16 +224,16 @@ theorem replyTransferChecked_donatedCapsLong_inPlace (ctx : LabelingContext) (st
   unfold endpointReplyCrossCoreDispatch
   rw [hEq]
   simp only [hRec, hsv, hAns, hcv]
-  rw [storeReplyRendezvous_eq_hold _ _ _ _ _ hNo,
+  rw [storeReplyRendezvous_eq_hold _ _ _ _ _,
     hDon keep core cv (SeLe4n.ThreadId.toValid?_some_val_eq _ _ hcv)]
   simp only []
-  rw [replyDonationPopInPlace_msg c id _ id _ c server scId _ hNoS hNe keep core,
-    propagatePipChainCrossCore_msg _ _ _ _ _ _ _ hNoP]
+  rw [replyDonationPopInPlace_msg c id _ id _ c server scId _ hNe keep core,
+    propagatePipChainCrossCore_msg _ _ _ _ _ _ _]
   unfold replyTransferCaps
   rw [replyCapRequest_of_routedReplyLong st replier stcb rf capAddr mi sid g hS hRf hR hRead, hTgt]
   unfold performReplyDonatedCapsDeliveredLong replyCapsLongTail
   exact replyHeldCapsLong_eq_delivered st _ c replier rf mi.length badgeWord badged stcb ct _
-    (propagatePipChainCrossCore_noResizeDue _ _ _ hNoP) hAX hLen
+     hAX hLen
 
 /-- **The checked long reply to a caller recording no server that transfers
 capabilities, in place**: as `replyTransferChecked_unheldCaps_inPlace`, for a
@@ -271,7 +265,7 @@ theorem replyTransferChecked_unheldCapsLong_inPlace (ctx : LabelingContext) (st 
         (determineTargetCore st c) rf mi.length replier badgeWord badged stcb.spaceCells[2]
         stcb.ipcBuffer stcb.spaceCells[0] (if g then routedExtraCaps rf else 0) ct.spaceCells[2]
         ct.ipcBuffer ct.spaceCells[0]) := by
-  obtain ⟨rp, scId, hRp, hN, hCode, hCRes, hNo, hLC, hFC, hLR, hFR, -, hPop⟩ :=
+  obtain ⟨rp, scId, hRp, hN, hCode, hCRes, hLC, hFC, hLR, hFR, -, hPop⟩ :=
     replyUnheldPopsInPlace_pop st c rid (longReplyMessage st replier rf mi.length badgeWord badged) ct hT hG
   have hSc : (⟨replyHeadContextCode st rid - 1⟩ : SeLe4n.SchedContextId) = scId := by
     rw [hCode]; rfl
@@ -288,12 +282,9 @@ theorem replyTransferChecked_unheldCapsLong_inPlace (ctx : LabelingContext) (st 
     simp only [recordedReplyServer?, hTc, hIpc]
   have hAns : answeredReplyObject? st c = some rid := by
     simp only [answeredReplyObject?, hTc, Option.bind_some, hRO]
-  have hNoS := storeReplyLegReady_noResizeDue st c rid hNo
-  have hNoP := returnUnheldSchedContextInPlace_noResizeDue _ c scId hNoS
-  have hNoQ := settleReturnedContext_noResizeDue _ (determineTargetCore st c) scId hNoP
   have hAX := (ipcBufferReadsAgree_settleReturnedContext _ (determineTargetCore st c) scId).trans
-    ((ipcBufferReadsAgree_returnUnheldSchedContextInPlace _ c scId hNoS).trans
-      (ipcBufferReadsAgree_storeReplyLegReady st c rid hNo))
+    ((ipcBufferReadsAgree_returnUnheldSchedContextInPlace _ c scId).trans
+      (ipcBufferReadsAgree_storeReplyLegReady st c rid))
   have hTgt : receiverCapTarget? st c = capTargetOf st ct := by
     unfold receiverCapTarget? capTargetOf; rw [hTc]
   unfold replyTransferOnCoreChecked
@@ -302,13 +293,13 @@ theorem replyTransferChecked_unheldCapsLong_inPlace (ctx : LabelingContext) (st 
   unfold endpointReplyCrossCoreDispatch
   rw [hEq]
   simp only [hRec, hAns, hcv, SystemState.unlinkReplyWaiterOpt]
-  rw [storeReplyLeg_eq_hold _ _ _ _ hNo, hPop keep core cv (SeLe4n.ThreadId.toValid?_some_val_eq _ _ hcv)]
+  rw [storeReplyLeg_eq_hold _ _ _ _, hPop keep core cv (SeLe4n.ThreadId.toValid?_some_val_eq _ _ hcv)]
   simp only []
-  rw [returnUnheldSchedContextInPlace_msg c id _ id _ c scId hNoS, settleReturnedContext_msg]
+  rw [returnUnheldSchedContextInPlace_msg c id _ id _ c scId, settleReturnedContext_msg]
   unfold replyTransferCaps
   rw [replyCapRequest_of_routedReplyLong st replier stcb rf capAddr mi sid g hS hRf hR hRead, hTgt]
   unfold performReplyUnheldCapsDeliveredLong replyCapsLongTail
-  exact replyHeldCapsLong_eq_delivered st _ c replier rf mi.length badgeWord badged stcb ct _ hNoQ
+  exact replyHeldCapsLong_eq_delivered st _ c replier rf mi.length badgeWord badged stcb ct _
     hAX hLen
 
 /-- **The long reply to a caller recording no server, its reply object linked to
@@ -351,7 +342,6 @@ theorem replyTransferChecked_unlinkedCapsLong_inPlace (ctx : LabelingContext) (s
       .ok ((), performReplyUnlinkedCapsDeliveredLong st c rid rf mi.length replier badgeWord badged
         stcb.spaceCells[2] stcb.ipcBuffer stcb.spaceCells[0] (if g then routedExtraCaps rf else 0)
         ct.spaceCells[2] ct.ipcBuffer ct.spaceCells[0]) := by
-  have hNo := replyWakesInPlace_noResizeDue ((replyUnlinkedInPlace_eq_wakes st c ct rid) ▸ hG)
   obtain ⟨hLen, hSz'⟩ := routedReplyLong_length st replier rf capAddr mi sid badgeWord badged hR
   obtain ⟨sgi, hD⟩ := replyDispatch_unlinked_inPlace st replier c ct ep rid
     (longReplyMessage st replier rf mi.length badgeWord badged) core hSz' hT hIpc hRO hG keep
@@ -359,8 +349,7 @@ theorem replyTransferChecked_unlinkedCapsLong_inPlace (ctx : LabelingContext) (s
   have hTc : st.getTcb? c = some ct := (SystemState.getTcb?_eq_some_iff _ _ _).mpr hT
   have hNF : threadHasPendingFault st c = false := by
     simp only [threadHasPendingFault, hTc, Option.bind_some, hPF, Option.isSome_none]
-  have hNoS := storeReplyLegReady_noResizeDue st c rid hNo
-  have hAX := ipcBufferReadsAgree_storeReplyLegReady st c rid hNo
+  have hAX := ipcBufferReadsAgree_storeReplyLegReady st c rid
   have hTgt : receiverCapTarget? st c = capTargetOf st ct := by
     unfold receiverCapTarget? capTargetOf; rw [hTc]
   unfold replyTransferOnCoreChecked
@@ -368,11 +357,11 @@ theorem replyTransferChecked_unlinkedCapsLong_inPlace (ctx : LabelingContext) (s
   simp only [Bool.false_eq_true, ↓reduceIte]
   rw [hD]
   simp only []
-  rw [storeReplyLeg_eq_hold _ _ _ _ hNo]
+  rw [storeReplyLeg_eq_hold _ _ _ _]
   unfold replyTransferCaps
   rw [replyCapRequest_of_routedReplyLong st replier stcb rf capAddr mi sid g hS hRf hR hRead, hTgt]
   unfold performReplyUnlinkedCapsDeliveredLong replyCapsLongTail
-  exact replyHeldCapsLong_eq_delivered st _ c replier rf mi.length badgeWord badged stcb ct _ hNoS
+  exact replyHeldCapsLong_eq_delivered st _ c replier rf mi.length badgeWord badged stcb ct _
     hAX hLen
 
 end SeLe4n.Kernel

@@ -122,7 +122,7 @@ theorem capTransferInert_sendCapRequest_of_W (st : SystemState) (endpointId : Se
 the receiver's message and its wake write no CNode. -/
 theorem getCNode?_sendRendezvousWoken (st : SystemState) (endpointId : SeLe4n.ObjId)
     (r : SeLe4n.ThreadId) (next : Option SeLe4n.ThreadId) (msg : IpcMessage)
-    (core : Concurrency.CoreId) (hNo : st.objects.noResizeDue) (id : SeLe4n.ObjId) :
+    (core : Concurrency.CoreId) (id : SeLe4n.ObjId) :
     (wakeThread (storeSendRendezvous st endpointId r next msg) r core).1.getCNode? id =
       st.getCNode? id := by
   rw [storeSendRendezvous_eq_with]
@@ -130,10 +130,9 @@ theorem getCNode?_sendRendezvousWoken (st : SystemState) (endpointId : SeLe4n.Ob
       (receiveCompleteTcb msg t).ipcBuffer = t.ipcBuffer := fun t => by
     unfold receiveCompleteTcb TCB.setIpcState; exact ⟨rfl, rfl⟩
   have a1 := ipcBufferReadsAgree_storeSendRendezvousWith st endpointId r next
-    (receiveCompleteTcb msg) hg hNo
+    (receiveCompleteTcb msg) hg
   have a2 := ipcBufferReadsAgree_wakeThread
     (storeSendRendezvousWith st endpointId r next (receiveCompleteTcb msg)) r core
-    (storeSendRendezvousWith_noResizeDue st endpointId r next (receiveCompleteTcb msg) hNo)
   exact (a2.trans a1).getCNode? id
 
 /-- **The call rendezvous reads every CNode where the call found it**: its pop,
@@ -141,13 +140,13 @@ the receiver's message and wake, the caller's block on its reply and the reply
 object write no CNode. -/
 theorem getCNode?_storeCallRendezvous (st : SystemState) (endpointId : SeLe4n.ObjId)
     (caller r : SeLe4n.ThreadId) (next : Option SeLe4n.ThreadId) (rid : SeLe4n.ReplyId)
-    (msg : IpcMessage) (core : Concurrency.CoreId) (hNo : st.objects.noResizeDue)
+    (msg : IpcMessage) (core : Concurrency.CoreId)
     (hNe : caller ≠ r) (id : SeLe4n.ObjId) :
     (storeCallRendezvous st endpointId caller r next rid msg core).getCNode? id =
       st.getCNode? id := by
-  rw [storeCallRendezvous_eq_hold st endpointId caller r next rid msg core hNo hNe]
+  rw [storeCallRendezvous_eq_hold st endpointId caller r next rid msg core hNe]
   have a1 := ipcBufferReadsAgree_storeCallRendezvousReady st endpointId caller r
-    (ThreadId.optCode next) rid core hNo
+    (ThreadId.optCode next) rid core
   generalize storeCallRendezvousReady st endpointId caller r (ThreadId.optCode next) rid core
     = X at a1
   have a2 := ipcBufferReadsAgree_mapTcbInPlace X r (holdMessage msg) (fun _ => ⟨rfl, rfl⟩)
@@ -157,21 +156,18 @@ theorem getCNode?_storeCallRendezvous (st : SystemState) (endpointId : SeLe4n.Ob
 it**: its pop, the sender's wake and the receiver's message write no CNode. -/
 theorem getCNode?_receiveTake (st : SystemState) (endpointId : SeLe4n.ObjId)
     (receiver s : SeLe4n.ThreadId) (next : Option SeLe4n.ThreadId) (msg : IpcMessage)
-    (core : Concurrency.CoreId) (hNo : st.objects.noResizeDue) (id : SeLe4n.ObjId) :
+    (core : Concurrency.CoreId) (id : SeLe4n.ObjId) :
     ((wakeThread ((storePopHead st endpointId false s next).updateTcb s receiverReady) s
       core).1.updateTcb receiver (callReceiverTcb msg)).getCNode? id = st.getCNode? id := by
-  have h1 := storePopHead_noResizeDue st endpointId false s next hNo
-  have a1 := ipcBufferReadsAgree_storePopHead st endpointId false s next hNo
-  generalize storePopHead st endpointId false s next = P at h1 a1
+  have a1 := ipcBufferReadsAgree_storePopHead st endpointId false s next
+  generalize storePopHead st endpointId false s next = P at a1
   have a2 := ipcBufferReadsAgree_updateTcb P s receiverReady
-    (fun t => by unfold receiverReady TCB.setIpcState; exact ⟨rfl, rfl⟩) h1
-  have h2 := updateTcb_noResizeDue P s receiverReady h1
-  generalize P.updateTcb s receiverReady = Q at h2 a2
-  have a3 := ipcBufferReadsAgree_wakeThread Q s core h2
-  have h3 := wakeThread_noResizeDue Q s core h2
-  generalize (wakeThread Q s core).1 = W at h3 a3
+    (fun t => by unfold receiverReady TCB.setIpcState; exact ⟨rfl, rfl⟩)
+  generalize P.updateTcb s receiverReady = Q at a2
+  have a3 := ipcBufferReadsAgree_wakeThread Q s core
+  generalize (wakeThread Q s core).1 = W at a3
   have a4 := ipcBufferReadsAgree_updateTcb W receiver (callReceiverTcb msg)
-    (fun t => by unfold callReceiverTcb TCB.setIpcState; exact ⟨rfl, rfl⟩) h3
+    (fun t => by unfold callReceiverTcb TCB.setIpcState; exact ⟨rfl, rfl⟩)
   exact (a4.trans (a3.trans (a2.trans a1))).getCNode? id
 
 /-- The decision for a receive taking the blocked sender `stcb`, for the

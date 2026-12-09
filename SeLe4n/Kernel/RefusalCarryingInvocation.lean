@@ -587,12 +587,12 @@ theorem resumeAdmitted_retirePendingFault {st : SystemState}
       cases hR : st.machine.residentOnSomeCore tid
       · simp only [retirePendingFaultForResume, hT, hF, hR, Bool.false_eq_true, if_false,
           applyFaultRestart]
-        rw [updateTcb_getTcb?_self_of_findsInPlace _ hT h.2]
+        rw [updateTcb_getTcb?_self_of_findsKey _ hT h.2]
         simp only [TCB.withRestartFrame_threadState, hClear, Bool.not_false, Bool.true_or,
           Bool.and_true]
         exact h.1
       · simp only [retirePendingFaultForResume, hT, hF, hR, if_true, discardPendingFault]
-        rw [updateTcb_getTcb?_self_of_findsInPlace _ hT h.2]
+        rw [updateTcb_getTcb?_self_of_findsKey _ hT h.2]
         simp only [hClear, Bool.not_false, Bool.true_or, Bool.and_true]
         exact h.1
 

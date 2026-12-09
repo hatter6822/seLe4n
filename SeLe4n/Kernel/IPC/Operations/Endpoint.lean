@@ -721,7 +721,7 @@ in-place insert of an object of the kind already there.  WS-UC UC2: the check
 reads the kind stored at each slot, so the slot written must keep its kind. -/
 theorem storeLeavesIndexAndTypes_insert_inPlace {st : SystemState} {k id : SeLe4n.ObjId}
     {v : KernelObject} {ty : KernelObjectType}
-    (hF : st.objects.findsInPlace k = true)
+    (hF : st.objects.findsKey k = true)
     (hv : ∀ o, st.objects[k]? = some o → o.objectType = v.objectType)
     (h : storeLeavesIndexAndTypes st id ty = true) :
     storeLeavesIndexAndTypes { st with objects := st.objects.insert k v } id ty = true := by
@@ -733,14 +733,14 @@ theorem storeLeavesIndexAndTypes_insert_inPlace {st : SystemState} {k id : SeLe4
   · subst hk
     show (match (st.objects.insert k v).get? k with
       | some o => o.objectType == ty | none => false) = true
-    rw [SeLe4n.Kernel.RobinHood.RHTable.get?_insert_self_of_findsInPlace v hF]
+    rw [SeLe4n.Kernel.RobinHood.RHTable.get?_insert_self_of_findsKey v hF]
     revert h2
     cases ho : st.objects[k]? with
     | none => intro h2; cases h2
     | some o => intro h2; show (v.objectType == ty) = true; rw [← hv o ho]; exact h2
   · show (match (st.objects.insert k v).get? id with
       | some o => o.objectType == ty | none => false) = true
-    rw [SeLe4n.Kernel.RobinHood.RHTable.get?_insert_ne_of_findsInPlace id v hF hk]
+    rw [SeLe4n.Kernel.RobinHood.RHTable.get?_insert_ne_of_findsKey id v hF hk]
     exact h2
 
 /-- **A store check survives an insert over an object of the same kind**, at
@@ -777,7 +777,7 @@ theorem storeLeavesIndexAndTypes_insert_of_leaves {st : SystemState}
 /-- WS-UC UC2: the in-place insert, licensed by the slot's own store check. -/
 theorem storeLeavesIndexAndTypes_insert_inPlace_of_leaves {st : SystemState}
     {k id : SeLe4n.ObjId} {v : KernelObject} {ty : KernelObjectType}
-    (hF : st.objects.findsInPlace k = true)
+    (hF : st.objects.findsKey k = true)
     (hv : storeLeavesIndexAndTypes st k v.objectType = true)
     (h : storeLeavesIndexAndTypes st id ty = true) :
     storeLeavesIndexAndTypes { st with objects := st.objects.insert k v } id ty = true := by
@@ -811,34 +811,34 @@ theorem modifyTcb_eq_updateTcb {st : SystemState} {tid : SeLe4n.ThreadId} {t : T
     SystemState.updateTcb_eq_of_some hT]
 
 /-- WS-ZA ZA4.7: an in-place `updateTcb` reads back what it wrote. -/
-theorem updateTcb_getTcb?_self_of_findsInPlace {st : SystemState} {tid : SeLe4n.ThreadId}
+theorem updateTcb_getTcb?_self_of_findsKey {st : SystemState} {tid : SeLe4n.ThreadId}
     {t : TCB} (f : TCB → TCB) (hT : st.getTcb? tid = some t)
-    (hF : st.objects.findsInPlace tid.toObjId = true) :
+    (hF : st.objects.findsKey tid.toObjId = true) :
     (st.updateTcb tid f).getTcb? tid = some (f t) := by
   rw [SystemState.updateTcb_eq_of_some hT, SystemState.getTcb?_eq_some_iff]
-  exact SeLe4n.Kernel.RobinHood.RHTable.get?_insert_self_of_findsInPlace _ hF
+  exact SeLe4n.Kernel.RobinHood.RHTable.get?_insert_self_of_findsKey _ hF
 
 /-- WS-ZA ZA4.7: an in-place `updateTcb` leaves every other slot. -/
-theorem updateTcb_get?_ne_of_findsInPlace {st : SystemState} {tid : SeLe4n.ThreadId}
+theorem updateTcb_get?_ne_of_findsKey {st : SystemState} {tid : SeLe4n.ThreadId}
     {t : TCB} (f : TCB → TCB) (hT : st.getTcb? tid = some t)
-    (hF : st.objects.findsInPlace tid.toObjId = true) {k : SeLe4n.ObjId}
+    (hF : st.objects.findsKey tid.toObjId = true) {k : SeLe4n.ObjId}
     (hNe : tid.toObjId ≠ k) :
     (st.updateTcb tid f).objects[k]? = st.objects[k]? := by
   rw [SystemState.updateTcb_eq_of_some hT]
-  exact SeLe4n.Kernel.RobinHood.RHTable.get?_insert_ne_of_findsInPlace k _ hF hNe
+  exact SeLe4n.Kernel.RobinHood.RHTable.get?_insert_ne_of_findsKey k _ hF hNe
 
 /-- WS-ZA ZA4.7: an in-place `updateTcb` leaves every in-place question. -/
-theorem updateTcb_findsInPlace {st : SystemState} {tid : SeLe4n.ThreadId}
+theorem updateTcb_findsKey {st : SystemState} {tid : SeLe4n.ThreadId}
     {t : TCB} (f : TCB → TCB) (hT : st.getTcb? tid = some t)
-    (hF : st.objects.findsInPlace tid.toObjId = true) (k : SeLe4n.ObjId) :
-    (st.updateTcb tid f).objects.findsInPlace k = st.objects.findsInPlace k := by
+    (hF : st.objects.findsKey tid.toObjId = true) (k : SeLe4n.ObjId) :
+    (st.updateTcb tid f).objects.findsKey k = st.objects.findsKey k := by
   rw [SystemState.updateTcb_eq_of_some hT]
-  exact SeLe4n.Kernel.RobinHood.RHTable.findsInPlace_insert_of_findsInPlace k _ hF
+  exact SeLe4n.Kernel.RobinHood.RHTable.findsKey_insert_of_findsKey k _ hF
 
 /-- WS-ZA ZA4.7: an in-place `updateTcb` leaves every store-locality answer. -/
 theorem updateTcb_storeLeaves {st : SystemState} {tid : SeLe4n.ThreadId}
     {t : TCB} (f : TCB → TCB) (hT : st.getTcb? tid = some t)
-    (hF : st.objects.findsInPlace tid.toObjId = true) {id : SeLe4n.ObjId}
+    (hF : st.objects.findsKey tid.toObjId = true) {id : SeLe4n.ObjId}
     {ty : KernelObjectType} (h : storeLeavesIndexAndTypes st id ty = true) :
     storeLeavesIndexAndTypes (st.updateTcb tid f) id ty = true := by
   rw [SystemState.updateTcb_eq_of_some hT]
@@ -859,24 +859,24 @@ theorem updateTcb_get?_ne_of_some {st : SystemState} {tid : SeLe4n.ThreadId}
 
 /-- An `updateTcb` whose key is found in place leaves every in-place question,
 whether or not a thread is there to update. -/
-theorem updateTcb_findsInPlace_of_key {st : SystemState} {tid : SeLe4n.ThreadId}
-    (f : TCB → TCB) (hF : st.objects.findsInPlace tid.toObjId = true) (k : SeLe4n.ObjId) :
-    (st.updateTcb tid f).objects.findsInPlace k = st.objects.findsInPlace k := by
+theorem updateTcb_findsKey_of_key {st : SystemState} {tid : SeLe4n.ThreadId}
+    (f : TCB → TCB) (hF : st.objects.findsKey tid.toObjId = true) (k : SeLe4n.ObjId) :
+    (st.updateTcb tid f).objects.findsKey k = st.objects.findsKey k := by
   cases hT : st.getTcb? tid with
   | none => rw [SystemState.updateTcb_eq_self_of_none hT]
-  | some _ => exact updateTcb_findsInPlace f hT hF k
+  | some _ => exact updateTcb_findsKey f hT hF k
 
 /-- **A Reply's slot, in place**: the Reply at `rk` is `r`, found where it
 stands, and a store to it changes only `objects` — what the blocking receive's
 stasher record needs to be written in its slot. -/
 def replySlotInPlace (st : SystemState) (rk : SeLe4n.ObjId) (r : Reply) : Prop :=
-  st.objects.findsInPlace rk = true ∧ storeLeavesIndexAndTypes st rk .reply = true ∧
+  st.objects.findsKey rk = true ∧ storeLeavesIndexAndTypes st rk .reply = true ∧
     st.objects[rk]? = some (.reply r)
 
 /-- An `updateTcb` whose key is found in place leaves a Reply's slot: it writes
 a thread, and the Reply's key holds none. -/
 theorem updateTcb_replySlotInPlace {st : SystemState} {tid : SeLe4n.ThreadId}
-    (f : TCB → TCB) (hF : st.objects.findsInPlace tid.toObjId = true)
+    (f : TCB → TCB) (hF : st.objects.findsKey tid.toObjId = true)
     {rk : SeLe4n.ObjId} {r : Reply} (h : replySlotInPlace st rk r) :
     replySlotInPlace (st.updateTcb tid f) rk r := by
   obtain ⟨h1, h2, h3⟩ := h
@@ -887,8 +887,8 @@ theorem updateTcb_replySlotInPlace {st : SystemState} {tid : SeLe4n.ThreadId}
       intro he
       have hO := (SystemState.getTcb?_eq_some_iff _ _ _).mp hT
       rw [he, h3] at hO; cases hO
-    exact ⟨(updateTcb_findsInPlace f hT hF rk).trans h1, updateTcb_storeLeaves f hT hF h2,
-      (updateTcb_get?_ne_of_findsInPlace f hT hF hNe).trans h3⟩
+    exact ⟨(updateTcb_findsKey f hT hF rk).trans h1, updateTcb_storeLeaves f hT hF h2,
+      (updateTcb_get?_ne_of_findsKey f hT hF hNe).trans h3⟩
 
 /-- On a Reply's slot in place, recording its stasher is the one in-place
 insert of the Reply with that word set. -/
@@ -911,7 +911,7 @@ theorem recordReplyStasher_tcbSlotFrame {S : SystemState} {code : Nat}
     (hSlot : ∀ k, code = k + 1 → ∃ r, replySlotInPlace S (⟨k⟩ : SeLe4n.ReplyId).toObjId r)
     (hT : S.getTcb? tid = some t) :
     (S.recordReplyStasher code recv).getTcb? tid = some t ∧
-    (∀ k', (S.recordReplyStasher code recv).objects.findsInPlace k' = S.objects.findsInPlace k') ∧
+    (∀ k', (S.recordReplyStasher code recv).objects.findsKey k' = S.objects.findsKey k') ∧
     (∀ {id : SeLe4n.ObjId} {ty : KernelObjectType}, storeLeavesIndexAndTypes S id ty = true →
       storeLeavesIndexAndTypes (S.recordReplyStasher code recv) id ty = true) := by
   rcases code with _ | k
@@ -926,9 +926,9 @@ theorem recordReplyStasher_tcbSlotFrame {S : SystemState} {code : Nat}
       rw [← he, hS.2.2] at hO; cases hO
     refine ⟨?_, fun k' => ?_, fun h => ?_⟩
     · rw [SystemState.getTcb?_eq_some_iff]
-      exact (SeLe4n.Kernel.RobinHood.RHTable.get?_insert_ne_of_findsInPlace _ _ hS.1 hNe).trans
+      exact (SeLe4n.Kernel.RobinHood.RHTable.get?_insert_ne_of_findsKey _ _ hS.1 hNe).trans
         ((SystemState.getTcb?_eq_some_iff _ _ _).mp hT)
-    · exact SeLe4n.Kernel.RobinHood.RHTable.findsInPlace_insert_of_findsInPlace k' _ hS.1
+    · exact SeLe4n.Kernel.RobinHood.RHTable.findsKey_insert_of_findsKey k' _ hS.1
     · exact storeLeavesIndexAndTypes_insert_inPlace hS.1
         (fun o ho => by rw [hS.2.2] at ho; cases ho; rfl) h
 

@@ -988,61 +988,47 @@ theorem clearRetiredChildren_objects_self (st : SystemState) (x : SeLe4n.ObjId) 
   simp
 
 open SeLe4n.Kernel.RobinHood in
-/-- A store to an untyped other than `x` keeps the object table below its
-resize threshold, and commutes with the take-out at `x`: both are slot writes
-there. -/
+/-- A store to an untyped other than `x` commutes with the take-out at `x`: both
+are slot writes there. -/
 theorem storeUntypedWith_clearRetiredChildren (st : SystemState) {x y : SeLe4n.ObjId}
-    (f : UntypedObject → UntypedObject) (hne : y ≠ x) (hNo : st.objects.noResizeDue) :
+    (f : UntypedObject → UntypedObject) (hne : y ≠ x) :
     (clearRetiredChildren st x).storeUntypedWith y f =
-        clearRetiredChildren (st.storeUntypedWith y f) x ∧
-      (st.storeUntypedWith y f).objects.noResizeDue := by
+        clearRetiredChildren (st.storeUntypedWith y f) x := by
   have hG := clearRetiredChildren_objects_ne st hne
   unfold SystemState.storeUntypedWith
   rw [hG]
   cases hy : st.objects[y]? with
-  | none => exact ⟨rfl, hNo⟩
+  | none => rfl
   | some o =>
     cases o with
     | untyped u =>
       dsimp only
-      have hgy : st.objects.get? y = some (.untyped u) := hy
       have hL : storeLeavesIndexAndTypes (clearRetiredChildren st x) y .untyped =
           storeLeavesIndexAndTypes st y .untyped := by
         unfold storeLeavesIndexAndTypes storeKeepsKind; rw [hG]
       rw [hL]
-      have hNo' : (st.objects.mapValueAt x
-          (SystemState.mapUntypedObject fun U => { U with children := [] })).noResizeDue :=
-        (RHTable.noResizeDue_mapValueAt _ _ _).2 hNo
       split
-      · refine ⟨?_, ?_⟩
-        · unfold SystemState.modifyObject clearRetiredChildren
-          dsimp only
-          rw [RHTable.modify_eq_mapValueAt _ _ hNo', RHTable.modify_eq_mapValueAt _ _ hNo,
-            RHTable.mapValueAt_comm _ _ _ hne]
-        · unfold SystemState.modifyObject
-          dsimp only
-          rw [RHTable.modify_eq_mapValueAt _ _ hNo]
-          exact (RHTable.noResizeDue_mapValueAt _ _ _).2 hNo
+      · unfold SystemState.modifyObject clearRetiredChildren
+        dsimp only
+        rw [RHTable.modify_eq_mapValueAt _ _, RHTable.modify_eq_mapValueAt _ _,
+          RHTable.mapValueAt_comm _ _ _ hne]
       · rename_i hNot
         exact absurd (by unfold storeLeavesIndexAndTypes storeKeepsKind; rw [hy]; rfl) hNot
-    | _ => exact ⟨rfl, hNo⟩
+    | _ => rfl
 
 /-- The reparent of children none of which is `x` commutes with the take-out at
-`x`, and keeps the table below its resize threshold. -/
+`x`. -/
 theorem reparentChildren_clearRetiredChildren (recorder : Nat) {x : SeLe4n.ObjId} :
     ∀ (kids : List UntypedChild) (st : SystemState), childListRecords kids x = false →
-      st.objects.noResizeDue →
       reparentChildren recorder kids (clearRetiredChildren st x) =
-          clearRetiredChildren (reparentChildren recorder kids st) x ∧
-        (reparentChildren recorder kids st).objects.noResizeDue
-  | [], _, _, hNo => ⟨rfl, hNo⟩
-  | c :: rest, st, hK, hNo => by
+          clearRetiredChildren (reparentChildren recorder kids st) x
+  | [], _, _ => rfl
+  | c :: rest, st, hK => by
     simp only [childListRecords, Bool.or_eq_false_iff, beq_eq_false_iff_ne] at hK
-    obtain ⟨hS, hNo1⟩ := storeUntypedWith_clearRetiredChildren st
-      (fun U => { U with parent := recorderParent recorder }) hK.1 hNo
     simp only [reparentChildren]
-    rw [hS]
-    exact reparentChildren_clearRetiredChildren recorder rest _ hK.2 hNo1
+    rw [storeUntypedWith_clearRetiredChildren st
+      (fun U => { U with parent := recorderParent recorder }) hK.1]
+    exact reparentChildren_clearRetiredChildren recorder rest _ hK.2
 
 open SeLe4n.Kernel.RobinHood in
 /-- The erase of a carved `x`, and the ASID round of a root at `x`, read the
@@ -1096,8 +1082,8 @@ theorem retireCarved_clearRetiredChildren (ec : Concurrency.CoreId) (st : System
     simp only [clearRetiredChildren]
   · rw [hId (fun u h => hU ⟨u, h⟩)]
 
-/-- **The compiled `retireRecordedObject`**: when the object table is below its
-resize threshold, the recorder is not `x` and `x` does not record itself, `x`'s
+/-- **The compiled `retireRecordedObject`**: when the recorder is not `x` and `x`
+does not record itself, `x`'s
 children are read, its record's list taken out (`clearRetiredChildren`), and the
 specification's reparent, adopt and erase follow.  The list then has no other
 reference, so the adopt rebuilds none of its cells (on an untyped with children
@@ -1106,8 +1092,7 @@ record still held them).  Any other case takes the specification.  Proven equal
 (`retireRecordedObject_eq_impl`). -/
 def retireRecordedObjectImpl (executingCore : Concurrency.CoreId) (recorder : Nat)
     (x : SeLe4n.ObjId) (st : SystemState) : SystemState :=
-  if decide (st.objects.size * 4 < st.objects.capacity * 3) &&
-      (recorder == 0 || SeLe4n.ObjId.ofNat (recorder - 1) != x) &&
+  if (recorder == 0 || SeLe4n.ObjId.ofNat (recorder - 1) != x) &&
       !childListRecords (retiredChildren st x) x then
     let kids := retiredChildren st x
     let st0 := reparentChildren recorder kids (clearRetiredChildren st x)
@@ -1124,13 +1109,10 @@ def retireRecordedObjectImpl (executingCore : Concurrency.CoreId) (recorder : Na
   unfold retireRecordedObjectImpl
   split
   · next hC =>
-    simp only [Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true', Bool.or_eq_true,
+    simp only [Bool.and_eq_true, Bool.not_eq_true', Bool.or_eq_true,
       beq_iff_eq, bne_iff_ne, ne_eq] at hC
-    obtain ⟨⟨hSz, hW⟩, hK⟩ := hC
-    have hNo : st.objects.noResizeDue := by
-      unfold SeLe4n.Kernel.RobinHood.RHTable.noResizeDue; omega
-    obtain ⟨hRp, hNo1⟩ := reparentChildren_clearRetiredChildren recorder
-      (retiredChildren st x) st hK hNo
+    obtain ⟨hW, hK⟩ := hC
+    have hRp := reparentChildren_clearRetiredChildren recorder (retiredChildren st x) st hK
     unfold retireRecordedObject retireUnrecord
     dsimp only
     rw [hRp]
@@ -1143,7 +1125,7 @@ def retireRecordedObjectImpl (executingCore : Concurrency.CoreId) (recorder : Na
         · exact absurd h h0
         · exact h
       unfold adoptChildren
-      rw [(storeUntypedWith_clearRetiredChildren _ _ hW' hNo1).1]
+      rw [storeUntypedWith_clearRetiredChildren _ _ hW']
       exact (retireCarved_clearRetiredChildren ec _ x).symm
   · rfl
 

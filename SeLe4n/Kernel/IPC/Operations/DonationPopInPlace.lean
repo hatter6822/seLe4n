@@ -141,7 +141,7 @@ theorem returnDonatedSchedContextResolved_eq_inPlace (st : SystemState)
     (hBelow : ∀ b, r.prev = some b → b ≠ hr ∧ (∃ bR, st.getReply? b = some bR ∧
       bR.next = some (.frame hr) ∧ bR.callerCode ≠ 0) ∧
       storeLeavesIndexAndTypes st b.toObjId .reply = true ∧
-      st.objects.findsInPlace b.toObjId = true)
+      st.objects.findsKey b.toObjId = true)
     (hOuter : outerCallerAcceptable st holder owner
       (SeLe4n.ThreadId.ofOptCode (popOuterCode st r)) = true)
     (hRecip : donationRecipientAcceptable st owner = true)
@@ -149,11 +149,11 @@ theorem returnDonatedSchedContextResolved_eq_inPlace (st : SystemState)
     (hOT : st.getTcb? owner = some ot) (hHT : st.getTcb? holder = some ht)
     (hNeOH : owner ≠ holder)
     (hLsc : storeLeavesIndexAndTypes st scId.toObjId .schedContext = true)
-    (hFsc : st.objects.findsInPlace scId.toObjId = true)
+    (hFsc : st.objects.findsKey scId.toObjId = true)
     (hLr : storeLeavesIndexAndTypes st hr.toObjId .reply = true)
-    (hFr : st.objects.findsInPlace hr.toObjId = true)
+    (hFr : st.objects.findsKey hr.toObjId = true)
     (hLo : storeLeavesIndexAndTypes st owner.toObjId .tcb = true)
-    (hFo : st.objects.findsInPlace owner.toObjId = true)
+    (hFo : st.objects.findsKey owner.toObjId = true)
     (hLh : storeLeavesIndexAndTypes st holder.toObjId .tcb = true) :
     returnDonatedSchedContextResolved st holder scId owner =
       .ok (returnDonatedSchedContextInPlace st holder owner scId) := by
@@ -196,9 +196,9 @@ theorem returnDonatedSchedContextResolved_eq_inPlace (st : SystemState)
     { sc with boundThreadCode := SeLe4n.ThreadId.optCode (some owner), scReply := r.prev }) } :
       SystemState) = S1
   have hO1 : ∀ x, scId.toObjId ≠ x → S1.objects[x]? = st.objects[x]? := fun x hx => by
-    rw [← hS1]; exact RobinHood.RHTable.get?_insert_ne_of_findsInPlace x _ hFsc hx
-  have hK1 : ∀ x, S1.objects.findsInPlace x = st.objects.findsInPlace x := fun x => by
-    rw [← hS1]; exact RobinHood.RHTable.findsInPlace_insert_of_findsInPlace x _ hFsc
+    rw [← hS1]; exact RobinHood.RHTable.get?_insert_ne_of_findsKey x _ hFsc hx
+  have hK1 : ∀ x, S1.objects.findsKey x = st.objects.findsKey x := fun x => by
+    rw [← hS1]; exact RobinHood.RHTable.findsKey_insert_of_findsKey x _ hFsc
   have hL1 : ∀ {id ty}, storeLeavesIndexAndTypes st id ty = true →
       storeLeavesIndexAndTypes S1 id ty = true := fun h => by
     rw [← hS1]; exact storeLeavesIndexAndTypes_insert_inPlace_of_leaves hFsc (by simpa only [KernelObject.objectType] using hLsc) h
@@ -220,9 +220,9 @@ theorem returnDonatedSchedContextResolved_eq_inPlace (st : SystemState)
   generalize hS2 : ({ S1 with objects := S1.objects.insert hr.toObjId (.reply
     { r with prev := none, next := none }) } : SystemState) = S2
   have hO2 : ∀ x, hr.toObjId ≠ x → S2.objects[x]? = S1.objects[x]? := fun x hx => by
-    rw [← hS2]; exact RobinHood.RHTable.get?_insert_ne_of_findsInPlace x _ hFr1 hx
-  have hK2 : ∀ x, S2.objects.findsInPlace x = st.objects.findsInPlace x := fun x => by
-    rw [← hS2]; exact (RobinHood.RHTable.findsInPlace_insert_of_findsInPlace x _ hFr1).trans (hK1 x)
+    rw [← hS2]; exact RobinHood.RHTable.get?_insert_ne_of_findsKey x _ hFr1 hx
+  have hK2 : ∀ x, S2.objects.findsKey x = st.objects.findsKey x := fun x => by
+    rw [← hS2]; exact (RobinHood.RHTable.findsKey_insert_of_findsKey x _ hFr1).trans (hK1 x)
   have hL2 : ∀ {id ty}, storeLeavesIndexAndTypes st id ty = true →
       storeLeavesIndexAndTypes S2 id ty = true := fun h => by
     rw [← hS2]; exact storeLeavesIndexAndTypes_insert_inPlace_of_leaves hFr1 (by simpa only [KernelObject.objectType] using hL1 hLr) (hL1 h)
@@ -239,7 +239,7 @@ theorem returnDonatedSchedContextResolved_eq_inPlace (st : SystemState)
             (SystemState.mapReplyObject fun x => { x with next := r.next })) = T ∧
       T.objects[owner.toObjId]? = some (.tcb ot) ∧
       T.objects[holder.toObjId]? = some (.tcb ht) ∧
-      T.objects.findsInPlace owner.toObjId = true ∧
+      T.objects.findsKey owner.toObjId = true ∧
       storeLeavesIndexAndTypes T owner.toObjId .tcb = true ∧
       storeLeavesIndexAndTypes T holder.toObjId .tcb = true := by
     cases hP : r.prev with
@@ -266,9 +266,9 @@ theorem returnDonatedSchedContextResolved_eq_inPlace (st : SystemState)
         unfold SystemState.modifyObject
         rw [SeLe4n.Kernel.RobinHood.RHTable.modify_of_get? (by exact hB2), hNext]
         rfl
-      · exact (RobinHood.RHTable.get?_insert_ne_of_findsInPlace _ _ hFb2 hBOw).trans hTO2
-      · exact (RobinHood.RHTable.get?_insert_ne_of_findsInPlace _ _ hFb2 hBH).trans hTH2
-      · exact (RobinHood.RHTable.findsInPlace_insert_of_findsInPlace _ _ hFb2).trans
+      · exact (RobinHood.RHTable.get?_insert_ne_of_findsKey _ _ hFb2 hBOw).trans hTO2
+      · exact (RobinHood.RHTable.get?_insert_ne_of_findsKey _ _ hFb2 hBH).trans hTH2
+      · exact (RobinHood.RHTable.findsKey_insert_of_findsKey _ _ hFb2).trans
           ((hK2 _).trans hFo)
       · exact storeLeavesIndexAndTypes_insert_inPlace_of_leaves hFb2 (by simpa only [KernelObject.objectType] using hL2 hLb) (hL2 hLo)
       · exact storeLeavesIndexAndTypes_insert_inPlace_of_leaves hFb2 (by simpa only [KernelObject.objectType] using hL2 hLb) (hL2 hLh)
@@ -283,7 +283,7 @@ theorem returnDonatedSchedContextResolved_eq_inPlace (st : SystemState)
   generalize hT3 : ({ T with objects := T.objects.insert owner.toObjId (.tcb
     { ot with scBindingScCode := scId.val + 1, scBindingOwnerCode := k }) } : SystemState) = T3
   have hX : T3.objects[holder.toObjId]? = some (.tcb ht) := by
-    rw [← hT3]; exact (RobinHood.RHTable.get?_insert_ne_of_findsInPlace _ _ hFTo hOH).trans hTH
+    rw [← hT3]; exact (RobinHood.RHTable.get?_insert_ne_of_findsKey _ _ hFTo hOH).trans hTH
   have hXT : T3.getTcb? holder = some ht := (SystemState.getTcb?_eq_some_iff _ _ _).mpr hX
   have hLT3 : storeLeavesIndexAndTypes T3 holder.toObjId .tcb = true := by
     rw [← hT3]; exact storeLeavesIndexAndTypes_insert_inPlace_of_leaves hFTo (by simpa only [KernelObject.objectType] using hLTo) hLTh
@@ -409,9 +409,9 @@ Every read is a code, so the test builds nothing. -/
     (server : SeLe4n.ThreadId) (rid : SeLe4n.ReplyId) : Bool :=
   !c.isReserved && c.val != server.val && cBinding == 0 &&
   storeLeavesIndexAndTypes st c.toObjId .tcb &&
-  st.objects.findsInPlace c.toObjId &&
+  st.objects.findsKey c.toObjId &&
   storeLeavesIndexAndTypes st rid.toObjId .reply &&
-  st.objects.findsInPlace rid.toObjId &&
+  st.objects.findsKey rid.toObjId &&
   storeLeavesIndexAndTypes st server.toObjId .tcb &&
   (st.getTcb? server).isSome &&
   (match st.getReply? rid with
@@ -419,7 +419,7 @@ Every read is a code, so the test builds nothing. -/
      match rp.next with
      | some (.head scId) =>
        storeLeavesIndexAndTypes st scId.toObjId .schedContext &&
-       st.objects.findsInPlace scId.toObjId &&
+       st.objects.findsKey scId.toObjId &&
        (match st.getSchedContext? scId with
         | some sc =>
           (match sc.scReply with
@@ -430,7 +430,7 @@ Every read is a code, so the test builds nothing. -/
            | none => true
            | some b =>
              b.val != rid.val && storeLeavesIndexAndTypes st b.toObjId .reply &&
-             st.objects.findsInPlace b.toObjId &&
+             st.objects.findsKey b.toObjId &&
              (match st.getReply? b with
               | some bR =>
                 (match bR.next with
@@ -509,7 +509,7 @@ theorem replyPopsInPlace_pop (st : SystemState) (c server : SeLe4n.ThreadId)
   have hBelow : ∀ b, rp.prev = some b → b ≠ rid ∧ (∃ bR, st.getReply? b = some bR ∧
       bR.next = some (.frame rid) ∧ bR.callerCode ≠ 0) ∧
       storeLeavesIndexAndTypes st b.toObjId .reply = true ∧
-      st.objects.findsInPlace b.toObjId = true := by
+      st.objects.findsKey b.toObjId = true := by
     intro b hb
     rw [hb] at hBl
     dsimp only at hBl

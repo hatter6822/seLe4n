@@ -34,26 +34,26 @@ theorem ofOptCode_replyCallerServerCode (t : TCB) :
 
 
 /-- A store whose key is found in place leaves every other key's object. -/
-theorem storeObject_objects_ne_of_findsInPlace {st st' : SystemState} {id oid : SeLe4n.ObjId}
-    {obj : KernelObject} (hF : st.objects.findsInPlace id = true) (hNe : id ≠ oid)
+theorem storeObject_objects_ne_of_findsKey {st st' : SystemState} {id oid : SeLe4n.ObjId}
+    {obj : KernelObject} (hF : st.objects.findsKey id = true) (hNe : id ≠ oid)
     (h : storeObject id obj st = .ok ((), st')) : st'.objects[oid]? = st.objects[oid]? := by
   unfold storeObject at h; cases h
-  exact SeLe4n.Kernel.RobinHood.RHTable.get?_insert_ne_of_findsInPlace oid obj hF hNe
+  exact SeLe4n.Kernel.RobinHood.RHTable.get?_insert_ne_of_findsKey oid obj hF hNe
 
 /-- ...and every in-place question. -/
-theorem storeObject_findsInPlace_of_findsInPlace {st st' : SystemState} {id : SeLe4n.ObjId}
-    {obj : KernelObject} (hF : st.objects.findsInPlace id = true)
+theorem storeObject_findsKey_of_findsKey {st st' : SystemState} {id : SeLe4n.ObjId}
+    {obj : KernelObject} (hF : st.objects.findsKey id = true)
     (h : storeObject id obj st = .ok ((), st')) (k : SeLe4n.ObjId) :
-    st'.objects.findsInPlace k = st.objects.findsInPlace k := by
+    st'.objects.findsKey k = st.objects.findsKey k := by
   unfold storeObject at h; cases h
-  exact SeLe4n.Kernel.RobinHood.RHTable.findsInPlace_insert_of_findsInPlace k obj hF
+  exact SeLe4n.Kernel.RobinHood.RHTable.findsKey_insert_of_findsKey k obj hF
 
 /-- ...and reads back what it wrote at its own key. -/
-theorem storeObject_objects_self_of_findsInPlace {st st' : SystemState} {id : SeLe4n.ObjId}
-    {obj : KernelObject} (hF : st.objects.findsInPlace id = true)
+theorem storeObject_objects_self_of_findsKey {st st' : SystemState} {id : SeLe4n.ObjId}
+    {obj : KernelObject} (hF : st.objects.findsKey id = true)
     (h : storeObject id obj st = .ok ((), st')) : st'.objects[id]? = some obj := by
   unfold storeObject at h; cases h
-  exact SeLe4n.Kernel.RobinHood.RHTable.get?_insert_self_of_findsInPlace obj hF
+  exact SeLe4n.Kernel.RobinHood.RHTable.get?_insert_self_of_findsKey obj hF
 
 /-- **The cut from the frame below, as compiled**: the frame below's `next` and
 the cut frame's `prev`, each written in its slot (`storeReplyWith`), with no
@@ -62,7 +62,7 @@ where the first left it, which is its pre-state record when the first key is
 found in place; otherwise the specification's stores run. -/
 @[inline] def severReplyFrameBelowStoresInPlace (st : SystemState) (rid below : SeLe4n.ReplyId)
     (r b : Reply) : SystemState :=
-  if st.objects.findsInPlace below.toObjId then
+  if st.objects.findsKey below.toObjId then
     (st.storeReplyWith below.toObjId fun b => { b with next := none }).storeReplyWith
       rid.toObjId fun r => { r with prev := none }
   else
@@ -78,7 +78,7 @@ theorem severReplyFrameBelowStoresInPlace_eq {st : SystemState} {rid below : SeL
     have h1 := SystemState.storeObject_reply_eq_storeReplyWith hB (fun b => { b with next := none })
     have hR1 : (st.storeReplyWith below.toObjId fun b => { b with next := none }).objects[rid.toObjId]? =
         some (.reply r) := by
-      rw [storeObject_objects_ne_of_findsInPlace hF hNe h1]; exact hR
+      rw [storeObject_objects_ne_of_findsKey hF hNe h1]; exact hR
     have h2 := SystemState.storeObject_reply_eq_storeReplyWith hR1 (fun r => { r with prev := none })
     unfold severReplyFrameBelowStores
     rw [h1]; dsimp only; rw [h2]
@@ -93,13 +93,13 @@ otherwise the specification's stores run. -/
     (r a : Reply) : SystemState :=
   match cutFrameBelow? st rid r above with
   | none =>
-    if st.objects.findsInPlace above.toObjId then
+    if st.objects.findsKey above.toObjId then
       (st.storeReplyWith above.toObjId fun a => a.unlinkedFrom rid).storeReplyWith
         rid.toObjId fun r => { r with prev := none, next := none }
     else
       cutReplyFrameStoresState st rid above r a
   | some (below, _) =>
-    if st.objects.findsInPlace above.toObjId && st.objects.findsInPlace below.toObjId then
+    if st.objects.findsKey above.toObjId && st.objects.findsKey below.toObjId then
       ((st.storeReplyWith above.toObjId fun a => a.unlinkedFrom rid).storeReplyWith
         below.toObjId fun b => { b with next := none }).storeReplyWith
         rid.toObjId fun r => { r with prev := none, next := none }
@@ -128,8 +128,8 @@ theorem cutReplyFrameStoresInPlace_eq {st : SystemState} {rid above : SeLe4n.Rep
           rw [hRo] at hAo
           have hra : r = a := KernelObject.reply.inj (Option.some.inj hAo)
           subst hra
-          exact Or.inl (by rw [← hAR]; exact storeObject_objects_self_of_findsInPlace hFA h1)
-        · exact Or.inr (by rw [storeObject_objects_ne_of_findsInPlace hFA hAR h1]; exact hRo)
+          exact Or.inl (by rw [← hAR]; exact storeObject_objects_self_of_findsKey hFA h1)
+        · exact Or.inr (by rw [storeObject_objects_ne_of_findsKey hFA hAR h1]; exact hRo)
       unfold cutReplyFrameStores
       rw [hBelow]; dsimp only
       rw [h1]; dsimp only
@@ -157,17 +157,17 @@ theorem cutReplyFrameStoresInPlace_eq {st : SystemState} {rid above : SeLe4n.Rep
       generalize hS1 : st.storeReplyWith above.toObjId (fun a => a.unlinkedFrom rid) = s1
         at h1
       have hB1 : s1.objects[below.toObjId]? = some (.reply b) := by
-        rw [storeObject_objects_ne_of_findsInPlace hFA (hk (Ne.symm hNeBA)) h1]; exact hBo
+        rw [storeObject_objects_ne_of_findsKey hFA (hk (Ne.symm hNeBA)) h1]; exact hBo
       have hR1 : s1.objects[rid.toObjId]? = some (.reply r) := by
-        rw [storeObject_objects_ne_of_findsInPlace hFA (hk hNeAR) h1]; exact hRo
-      have hFB1 : s1.objects.findsInPlace below.toObjId = true := by
-        rw [storeObject_findsInPlace_of_findsInPlace hFA h1]; exact hFB
+        rw [storeObject_objects_ne_of_findsKey hFA (hk hNeAR) h1]; exact hRo
+      have hFB1 : s1.objects.findsKey below.toObjId = true := by
+        rw [storeObject_findsKey_of_findsKey hFA h1]; exact hFB
       have h2 := SystemState.storeObject_reply_eq_storeReplyWith hB1
         (fun b => { b with next := none })
       generalize hS2 : s1.storeReplyWith below.toObjId
         (fun b => { b with next := none }) = s2 at h2
       have hR2 : s2.objects[rid.toObjId]? = some (.reply r) := by
-        rw [storeObject_objects_ne_of_findsInPlace hFB1 (hk hNeBR) h2]; exact hR1
+        rw [storeObject_objects_ne_of_findsKey hFB1 (hk hNeBR) h2]; exact hR1
       have h3 := SystemState.storeObject_reply_eq_storeReplyWith hR2
         (fun r => { r with prev := none, next := none })
       unfold cutReplyFrameStores
@@ -262,20 +262,20 @@ with the frame link nor the resolved pair builds a cell. -/
   match r.prev with
   | some below =>
     if cutFrameBelowLinks st rid below above then
-      if st.objects.findsInPlace above.toObjId && st.objects.findsInPlace below.toObjId then
+      if st.objects.findsKey above.toObjId && st.objects.findsKey below.toObjId then
         ((st.storeReplyWith above.toObjId fun a => a.unlinkedFrom rid).storeReplyWith
           below.toObjId fun b => { b with next := none }).storeReplyWith
           rid.toObjId fun r => { r with prev := none, next := none }
       else
         cutReplyFrameStoresState st rid above r a
     else
-      if st.objects.findsInPlace above.toObjId then
+      if st.objects.findsKey above.toObjId then
         (st.storeReplyWith above.toObjId fun a => a.unlinkedFrom rid).storeReplyWith
           rid.toObjId fun r => { r with prev := none, next := none }
       else
         cutReplyFrameStoresState st rid above r a
   | none =>
-    if st.objects.findsInPlace above.toObjId then
+    if st.objects.findsKey above.toObjId then
       (st.storeReplyWith above.toObjId fun a => a.unlinkedFrom rid).storeReplyWith
         rid.toObjId fun r => { r with prev := none, next := none }
     else

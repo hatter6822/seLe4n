@@ -500,7 +500,6 @@
   "SeLe4n.Kernel.Architecture.uint64ToDescriptor",
   "SeLe4n.Kernel.Architecture.unifyTargetPaddr",
   "SeLe4n.Kernel.Architecture.vspaceMapPageCheckedWithFlush",
-  "SeLe4n.Kernel.Architecture.vspaceMapPageCheckedWithFlushPlatform",
   "SeLe4n.Kernel.Architecture.withAsidBound_objects_of_kind._auto_1",
   "SeLe4n.Kernel.Architecture.writeRestartFrameToTcb",
   "SeLe4n.Kernel.AuditReadField.actorDomain.elim",
@@ -3558,10 +3557,6 @@
    "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
   },
   {
-   "constant": "SeLe4n.Kernel.CarveRequest.object",
-   "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
-  },
-  {
    "constant": "SeLe4n.Kernel.CarveRequest.objectImpl",
    "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
   },
@@ -5315,14 +5310,6 @@
   },
   {
    "constant": "SeLe4n.Kernel.cspaceDeleteThreadSlotCore",
-   "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
-  },
-  {
-   "constant": "SeLe4n.Kernel.cspaceInsertSlot",
-   "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
-  },
-  {
-   "constant": "SeLe4n.Kernel.cspaceLookupSlot",
    "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
   },
   {

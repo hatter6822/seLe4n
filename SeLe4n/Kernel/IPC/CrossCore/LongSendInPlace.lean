@@ -278,13 +278,11 @@ theorem ipcBufferReadsAgree_mapTcbInPlace (X : SystemState) (r : SeLe4n.ThreadId
       | _ => rfl
   · rfl
 
-/-- An object write that keeps every object's view keeps every read, on a
-table with no resize due. -/
+/-- An object write that keeps every object's view keeps every read. -/
 theorem ipcBufferReadsAgree_modifyObject (X : SystemState) (k : SeLe4n.ObjId)
-    (F : KernelObject → KernelObject) (hF : ∀ o, ipcBufferViewOf (F o) = ipcBufferViewOf o)
-    (hNo : X.objects.noResizeDue) : ipcBufferReadsAgree (X.modifyObject k F) X := by
+    (F : KernelObject → KernelObject) (hF : ∀ o, ipcBufferViewOf (F o) = ipcBufferViewOf o) : ipcBufferReadsAgree (X.modifyObject k F) X := by
   refine ⟨fun x => ?_, ?_⟩
-  · rw [SystemState.modifyObject_eq_mapValueAt _ _ _ hNo]
+  · rw [SystemState.modifyObject_eq_mapValueAt _ _ _]
     simp only [RHTable_getElem?_eq_get?]
     rw [RobinHood.RHTable.get?_mapValueAt]
     split
@@ -292,12 +290,11 @@ theorem ipcBufferReadsAgree_modifyObject (X : SystemState) (k : SeLe4n.ObjId)
       | none => rfl
       | some o => simp only [Option.map_some, Option.bind_some, hF]
     · rfl
-  · rw [SystemState.modifyObject_eq_mapValueAt _ _ _ hNo]
+  · rw [SystemState.modifyObject_eq_mapValueAt _ _ _]
 
 theorem ipcBufferReadsAgree_updateTcb (X : SystemState) (r : SeLe4n.ThreadId)
-    (g : TCB → TCB) (hg : ∀ t, (g t).spaceCells[2] = t.spaceCells[2] ∧ (g t).ipcBuffer = t.ipcBuffer)
-    (hNo : X.objects.noResizeDue) : ipcBufferReadsAgree (X.updateTcb r g) X := by
-  rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _ hNo]
+    (g : TCB → TCB) (hg : ∀ t, (g t).spaceCells[2] = t.spaceCells[2] ∧ (g t).ipcBuffer = t.ipcBuffer) : ipcBufferReadsAgree (X.updateTcb r g) X := by
+  rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _]
   exact ipcBufferReadsAgree_mapTcbInPlace X r g hg
 
 /-- Objects that agree off their run-queue links agree on every view. -/
@@ -322,34 +319,29 @@ writes queue links and the receiver's message slots, never a buffer slot or a
 buffer address. -/
 theorem ipcBufferReadsAgree_storeSendRendezvousWith (st : SystemState)
     (endpointId : SeLe4n.ObjId) (head : SeLe4n.ThreadId) (next : Option SeLe4n.ThreadId)
-    (g : TCB → TCB) (hg : ∀ t, (g t).spaceCells[2] = t.spaceCells[2] ∧ (g t).ipcBuffer = t.ipcBuffer)
-    (hNo : st.objects.noResizeDue) :
+    (g : TCB → TCB) (hg : ∀ t, (g t).spaceCells[2] = t.spaceCells[2] ∧ (g t).ipcBuffer = t.ipcBuffer) :
     ipcBufferReadsAgree (storeSendRendezvousWith st endpointId head next g) st := by
   unfold storeSendRendezvousWith
   dsimp only
-  have h1 := modifyObject_noResizeDue st endpointId
-    (popEndpoint true (ThreadId.optCode next)) hNo
   have a1 := ipcBufferReadsAgree_modifyObject st endpointId
-    (popEndpoint true (ThreadId.optCode next)) (ipcBufferViewOf_popEndpoint _ _) hNo
-  generalize st.modifyObject endpointId (popEndpoint true (ThreadId.optCode next)) = s1 at h1 a1
+    (popEndpoint true (ThreadId.optCode next)) (ipcBufferViewOf_popEndpoint _ _)
+  generalize st.modifyObject endpointId (popEndpoint true (ThreadId.optCode next)) = s1 at a1
   cases next with
   | none =>
     dsimp only
-    have h3 := updateTcb_noResizeDue s1 head tcbOffQueue h1
-    have a3 := ipcBufferReadsAgree_updateTcb s1 head tcbOffQueue (fun _ => ⟨rfl, rfl⟩) h1
-    exact (ipcBufferReadsAgree_updateTcb _ head g hg h3).trans (a3.trans a1)
+    have a3 := ipcBufferReadsAgree_updateTcb s1 head tcbOffQueue (fun _ => ⟨rfl, rfl⟩)
+    exact (ipcBufferReadsAgree_updateTcb _ head g hg).trans (a3.trans a1)
   | some n =>
     dsimp only
-    have h2 := updateTcb_noResizeDue s1 n tcbAsQueueHead h1
-    have a2 := ipcBufferReadsAgree_updateTcb s1 n tcbAsQueueHead (fun _ => ⟨rfl, rfl⟩) h1
-    have h3 := updateTcb_noResizeDue _ head tcbOffQueue h2
-    have a3 := ipcBufferReadsAgree_updateTcb _ head tcbOffQueue (fun _ => ⟨rfl, rfl⟩) h2
-    exact (ipcBufferReadsAgree_updateTcb _ head g hg h3).trans (a3.trans (a2.trans a1))
+    have a2 := ipcBufferReadsAgree_updateTcb s1 n tcbAsQueueHead (fun _ => ⟨rfl, rfl⟩)
+    have a3 := ipcBufferReadsAgree_updateTcb (s1.updateTcb n tcbAsQueueHead) head tcbOffQueue
+      (fun _ => ⟨rfl, rfl⟩)
+    exact (ipcBufferReadsAgree_updateTcb _ head g hg).trans (a3.trans (a2.trans a1))
 
 /-- **A wake keeps every read**: it marks the thread ready and writes run-queue
 links. -/
 theorem ipcBufferReadsAgree_enqueueRunnableOnCore (st : SystemState) (c : Concurrency.CoreId)
-    (t : SeLe4n.ThreadId) (hNo : st.objects.noResizeDue) :
+    (t : SeLe4n.ThreadId) :
     ipcBufferReadsAgree (enqueueRunnableOnCore st c t) st := by
   rw [enqueueRunnableOnCore_eq_impl]
   unfold enqueueRunnableOnCoreImpl
@@ -360,7 +352,7 @@ theorem ipcBufferReadsAgree_enqueueRunnableOnCore (st : SystemState) (c : Concur
     · dsimp only
       have a1 := ipcBufferReadsAgree_modifyObject st t.toObjId
         (SystemState.mapTcbObject fun t => t.setIpcState .ready)
-        (fun o => by cases o <;> rfl) hNo
+        (fun o => by cases o <;> rfl)
       generalize st.modifyObject t.toObjId
         (SystemState.mapTcbObject fun t => t.setIpcState .ready) = s1 at a1
       have a2 := ipcBufferReadsAgree_of_offRunLinks
@@ -370,21 +362,19 @@ theorem ipcBufferReadsAgree_enqueueRunnableOnCore (st : SystemState) (c : Concur
   · exact .refl _
 
 theorem ipcBufferReadsAgree_wakeThread (st : SystemState) (t : SeLe4n.ThreadId)
-    (core : Concurrency.CoreId)
-    (hNo : st.objects.noResizeDue) : ipcBufferReadsAgree (wakeThread st t core).1 st := by
+    (core : Concurrency.CoreId) : ipcBufferReadsAgree (wakeThread st t core).1 st := by
   rw [wakeThread_state_eq_enqueue]
-  exact ipcBufferReadsAgree_enqueueRunnableOnCore st _ t hNo
+  exact ipcBufferReadsAgree_enqueueRunnableOnCore st _ t
 
 /-- …so the receiver woken by a send reads every buffer where the send found it. -/
 theorem ipcBufferReadsAgree_sendWoken (st : SystemState) (endpointId : SeLe4n.ObjId)
-    (r : SeLe4n.ThreadId) (nextCode : Nat) (core : Concurrency.CoreId)
-    (hNo : st.objects.noResizeDue) :
+    (r : SeLe4n.ThreadId) (nextCode : Nat) (core : Concurrency.CoreId) :
     ipcBufferReadsAgree
       (wakeThread (storeSendRendezvousReady st endpointId r nextCode) r core).1 st := by
   unfold storeSendRendezvousReady
   exact (ipcBufferReadsAgree_wakeThread _ r core
-    (storeSendRendezvousWith_noResizeDue _ _ _ _ _ hNo)).trans
-    (ipcBufferReadsAgree_storeSendRendezvousWith _ _ _ _ _ (fun _ => ⟨rfl, rfl⟩) hNo)
+    ).trans
+    (ipcBufferReadsAgree_storeSendRendezvousWith _ _ _ _ _ (fun _ => ⟨rfl, rfl⟩))
 
 theorem ipcBufferReadsAgree_recordPhysicalWrite (S : SystemState) (w : Architecture.PhysicalWrite) :
     ipcBufferReadsAgree (S.recordPhysicalWrite w) S := .of_eq rfl rfl
@@ -633,12 +623,12 @@ its overflow words read in a state `Y` that reads every buffer as the
 delivery's own does. -/
 theorem deliverLongSendFrame_eq (X Y : SystemState) (r s : SeLe4n.ThreadId)
     (layout : SeLe4n.SyscallRegisterLayout) (rf : SeLe4n.RegisterFile) (len : Nat)
-    (badgeWord : SeLe4n.Badge) (badged : Bool) (capInfo : Nat) (hNoX : X.objects.noResizeDue)
+    (badgeWord : SeLe4n.Badge) (badged : Bool) (capInfo : Nat)
     (hA : ipcWordReadsAgree X Y) (hSize : layout.msgRegs.size = 4) (hLen : 4 ≤ len) :
     deliverLongSendFrame X r layout rf len s badgeWord badged capInfo =
       Architecture.stageDeliveredMessage (X.mapTcbInPlace r (holdMessage
         (longSendMessage layout rf Y s len (SeLe4n.Badge.opt badgeWord badged)))) r capInfo := by
-  rw [stageDeliveredMessage_holdMessage_overflow _ r _ _ capInfo hNoX
+  rw [stageDeliveredMessage_holdMessage_overflow _ r _ _ capInfo
     (longSendMessage_tail layout rf Y s len _ hSize)]
   unfold deliverLongSendFrame
   cases hT : X.getTcb? r with

@@ -130,7 +130,7 @@ theorem faultReplyTransferChecked_donated_inPlace (ctx : LabelingContext) (st : 
         (determineTargetCore st c) core ct.faultKind mi.label ct.faultIp ct.faultSp ct.faultLr
         ct.faultX0 ct.faultX1 ct.faultX2 ct.faultX3 ct.faultX4 ct.faultX5 ct.faultX6 ct.faultX7
         layout rf (min mi.length layout.msgRegs.size) keep) := by
-  obtain ⟨rp, scId, _, hRp, hN, _, _, _, hCode, hCRes, hNe, hNo, hLC, hFC, hLR, hFR, hDon, _⟩ :=
+  obtain ⟨rp, scId, _, hRp, hN, _, _, _, hCode, hCRes, hNe, hLC, hFC, hLR, hFR, hDon, _⟩ :=
     replyPopsInPlace_donation st c server rid IpcMessage.empty ct hT hSRes hG
   have hSc : (⟨replyHeadContextCode st rid - 1⟩ : SeLe4n.SchedContextId) = scId := by
     rw [hCode]; rfl
@@ -158,7 +158,7 @@ theorem faultReplyTransferChecked_donated_inPlace (ctx : LabelingContext) (st : 
   unfold endpointReplyCrossCoreDispatch
   rw [hEq]
   simp only [hRec, hsv, hAns, hcv]
-  rw [storeReplyRendezvous_eq_hold _ _ _ _ _ hNo,
+  rw [storeReplyRendezvous_eq_hold _ _ _ _ _,
     hDon keep core cv (SeLe4n.ThreadId.toValid?_some_val_eq _ _ hcv)]
   simp only []
   unfold performFaultReplyDonatedAnswer
@@ -166,7 +166,7 @@ theorem faultReplyTransferChecked_donated_inPlace (ctx : LabelingContext) (st : 
     (min mi.length layout.msgRegs.size) 0
     (by simp only [Architecture.regMessageRegs, Array.size_map])
     (fun i _ => wordAt_regMessageRegs layout rf i),
-    storeFaultReplyRendezvous_eq, storeReplyRendezvous_eq_hold _ _ _ _ _ hNo]
+    storeFaultReplyRendezvous_eq, storeReplyRendezvous_eq_hold _ _ _ _ _]
 
 /-- **The fault answer to a caller recording no server, in place**: the reply
 leg's writes with no message, the context its reply object heads handed to it in
@@ -200,7 +200,7 @@ theorem faultReplyTransferChecked_unheld_inPlace (ctx : LabelingContext) (st : S
         (determineTargetCore st c) ct.faultKind mi.label ct.faultIp ct.faultSp ct.faultLr
         ct.faultX0 ct.faultX1 ct.faultX2 ct.faultX3 ct.faultX4 ct.faultX5 ct.faultX6 ct.faultX7
         layout rf (min mi.length layout.msgRegs.size)) := by
-  obtain ⟨rp, scId, hRp, hN, hCode, hCRes, hNo, hLC, hFC, hLR, hFR, -, hPop⟩ :=
+  obtain ⟨rp, scId, hRp, hN, hCode, hCRes, hLC, hFC, hLR, hFR, -, hPop⟩ :=
     replyUnheldPopsInPlace_pop st c rid IpcMessage.empty ct hT hG
   have hSc : (⟨replyHeadContextCode st rid - 1⟩ : SeLe4n.SchedContextId) = scId := by
     rw [hCode]; rfl
@@ -226,14 +226,14 @@ theorem faultReplyTransferChecked_unheld_inPlace (ctx : LabelingContext) (st : S
   unfold endpointReplyCrossCoreDispatch
   rw [hEq]
   simp only [hRec, hAns, hcv, SystemState.unlinkReplyWaiterOpt]
-  rw [storeReplyLeg_eq_hold _ _ _ _ hNo, hPop keep core cv (SeLe4n.ThreadId.toValid?_some_val_eq _ _ hcv)]
+  rw [storeReplyLeg_eq_hold _ _ _ _, hPop keep core cv (SeLe4n.ThreadId.toValid?_some_val_eq _ _ hcv)]
   simp only []
   unfold performFaultReplyUnheldAnswer
   rw [faultReplyApplyOnCore_decode_eq_performFaultAnswer _ c ct tf hPF mi _ layout rf
     (min mi.length layout.msgRegs.size) 0
     (by simp only [Architecture.regMessageRegs, Array.size_map])
     (fun i _ => wordAt_regMessageRegs layout rf i),
-    storeFaultReplyLeg_eq, storeReplyLeg_eq_hold _ _ _ _ hNo]
+    storeFaultReplyLeg_eq, storeReplyLeg_eq_hold _ _ _ _]
 
 /-- **The fault answer to a caller recording no server, its reply object linked
 to nothing, in place** (WS-SX SX8.3): the reply leg's writes with no message,
@@ -265,7 +265,6 @@ theorem faultReplyTransferChecked_unlinked_inPlace (ctx : LabelingContext) (st :
       .ok ((), performFaultReplyUnlinkedAnswer st c rid ct.faultKind mi.label ct.faultIp ct.faultSp
         ct.faultLr ct.faultX0 ct.faultX1 ct.faultX2 ct.faultX3 ct.faultX4 ct.faultX5 ct.faultX6
         ct.faultX7 layout rf (min mi.length layout.msgRegs.size)) := by
-  have hNo := replyWakesInPlace_noResizeDue ((replyUnlinkedInPlace_eq_wakes st c ct rid) ▸ hG)
   obtain ⟨sgi, hD⟩ := replyDispatch_unlinked_inPlace st replier c ct ep rid IpcMessage.empty core
     (by simp [IpcMessage.empty]) hT hIpc hRO hG keep
   have hTc : st.getTcb? c = some ct := (SystemState.getTcb?_eq_some_iff _ _ _).mpr hT
@@ -286,6 +285,6 @@ theorem faultReplyTransferChecked_unlinked_inPlace (ctx : LabelingContext) (st :
     (min mi.length layout.msgRegs.size) 0
     (by simp only [Architecture.regMessageRegs, Array.size_map])
     (fun i _ => wordAt_regMessageRegs layout rf i),
-    storeFaultReplyLeg_eq, storeReplyLeg_eq_hold _ _ _ _ hNo]
+    storeFaultReplyLeg_eq, storeReplyLeg_eq_hold _ _ _ _]
 
 end SeLe4n.Kernel

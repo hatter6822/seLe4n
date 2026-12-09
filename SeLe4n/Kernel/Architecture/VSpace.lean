@@ -448,7 +448,7 @@ def vspaceMapPageCheckedWithFlush (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
     44 until the v0.36.2 audit), meaning addresses in [2^40, 2^52) are rejected
     by this function but accepted by the default `vspaceMapPageCheckedWithFlush`.
     Use this function when a `MachineConfig` is available (runtime dispatch paths). -/
-def vspaceMapPageCheckedWithFlushPlatform (config : MachineConfig)
+noncomputable def vspaceMapPageCheckedWithFlushPlatform (config : MachineConfig)
     (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
     (paddr : SeLe4n.PAddr) (perms : PagePermissions := PagePermissions.readOnly) : Kernel Unit :=
   fun st =>

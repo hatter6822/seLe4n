@@ -61,14 +61,14 @@ theorem markCandidacyGainFor_msg (st : SystemState) (tid : SeLe4n.ThreadId) (e :
         · rfl
 
 theorem updateSchedContext_msg (st : SystemState) (scId : SeLe4n.SchedContextId)
-    (f : SchedContext → SchedContext) (hNo : st.objects.noResizeDue) :
+    (f : SchedContext → SchedContext) :
     (st.mapTcbInPlace r (TCB.withMessageSlots ρ μ π)).updateSchedContext scId f =
       (st.updateSchedContext scId f).mapTcbInPlace r (TCB.withMessageSlots ρ μ π) := by
   rw [SystemState.updateSchedContext_eq_impl]
   unfold SystemState.updateSchedContextImpl
   rw [SystemState.getSchedContext?_mapTcbInPlace]
   split
-  · exact modifyObject_msg r ρ μ st _ _ hNo (fun o => by cases o <;> rfl)
+  · exact modifyObject_msg r ρ μ st _ _ (fun o => by cases o <;> rfl)
   · rfl
 
 theorem lookupTcb_msg (st : SystemState) (x : SeLe4n.ThreadId) (hx : r ≠ x) :
@@ -78,42 +78,11 @@ theorem lookupTcb_msg (st : SystemState) (x : SeLe4n.ThreadId) (hx : r ≠ x) :
 
 end MessageSlots
 
-theorem updateSchedContext_noResizeDue (st : SystemState) (scId : SeLe4n.SchedContextId)
-    (f : SchedContext → SchedContext) (hNo : st.objects.noResizeDue) :
-    (st.updateSchedContext scId f).objects.noResizeDue := by
-  rw [SystemState.updateSchedContext_eq_impl]
-  unfold SystemState.updateSchedContextImpl
-  split
-  · exact modifyObject_noResizeDue _ _ _ hNo
-  · exact hNo
-
-/-- The donation leaves the table's size and capacity alone. -/
-theorem donateSchedContextInPlace_noResizeDue (st : SystemState) (client server : SeLe4n.ThreadId)
-    (scId : SeLe4n.SchedContextId) (hNo : st.objects.noResizeDue) :
-    (donateSchedContextInPlace st client server scId).objects.noResizeDue := by
-  unfold donateSchedContextInPlace
-  split
-  · exact hNo
-  · split
-    · exact hNo
-    · split
-      · exact hNo
-      · split
-        · exact hNo
-        · split
-          · exact hNo
-          · dsimp only
-            rw [markKeyChangeParts_objects, markCandidacyGainFor_objects, markKeyChangeParts_objects,
-              markCandidacyGainFor_objects]
-            refine updateTcb_noResizeDue _ _ _ (updateTcb_noResizeDue _ _ _ ?_)
-            split <;> (repeat (first | exact hNo | apply modifyObject_noResizeDue |
-              apply updateSchedContext_noResizeDue))
-
 /-- **The donation commutes with a delivery** to a thread other than the donor. -/
 theorem donateSchedContextInPlace_msg (r : SeLe4n.ThreadId)
     (ρ : SeLe4n.RegisterFile → SeLe4n.RegisterFile) (μ : Option IpcMessage → Option IpcMessage)
     (π : Nat → Nat) (st : SystemState) (client server : SeLe4n.ThreadId)
-    (scId : SeLe4n.SchedContextId) (hNo : st.objects.noResizeDue) (hC : r ≠ client) :
+    (scId : SeLe4n.SchedContextId) (hC : r ≠ client) :
     donateSchedContextInPlace (st.mapTcbInPlace r (TCB.withMessageSlots ρ μ π)) client server scId =
       (donateSchedContextInPlace st client server scId).mapTcbInPlace r
         (TCB.withMessageSlots ρ μ π) := by
@@ -145,16 +114,14 @@ theorem donateSchedContextInPlace_msg (r : SeLe4n.ThreadId)
                 TCB.withMessageSlots_domain, deadline_withMessageSlots,
                 hasSufficientBudget_withMessageSlots]
               try dsimp only
-              rw [updateSchedContext_msg r ρ μ π _ _ _ hNo,
-                modifyObject_msg r ρ μ _ _ _ (updateSchedContext_noResizeDue _ _ _ hNo)
+              rw [updateSchedContext_msg r ρ μ π _ _ _,
+                modifyObject_msg r ρ μ _ _ _
                   (fun o => by cases o <;> rfl),
-                updateTcb_msg r ρ μ π _ client _ ?_ (fun h => absurd h hC.symm),
-                updateTcb_msg r ρ μ π _ server _ ?_ ?_,
+                updateTcb_msg r ρ μ π _ client _ (fun h => absurd h hC.symm),
+                updateTcb_msg r ρ μ π _ server _ ?_,
                 markCandidacyGainFor_msg, markKeyChangeParts_msg, markCandidacyGainFor_msg,
                 markKeyChangeParts_msg]
-            all_goals (repeat (first | exact hNo | with_reducible apply updateTcb_noResizeDue |
-              with_reducible apply modifyObject_noResizeDue |
-              with_reducible apply updateSchedContext_noResizeDue | (intro _ _; rfl)))
+            all_goals (repeat (first | (intro _ _; rfl)))
           | some old =>
             rcases getTcb?_msg_cases r ρ μ π st server with h | ⟨_, h⟩ <;> rw [h] <;>
               cases st.getTcb? server <;> (try simp only [Option.map_none]) <;>
@@ -164,17 +131,15 @@ theorem donateSchedContextInPlace_msg (r : SeLe4n.ThreadId)
                 TCB.withMessageSlots_domain, deadline_withMessageSlots,
                 hasSufficientBudget_withMessageSlots]
               try dsimp only
-              rw [updateSchedContext_msg r ρ μ π _ _ _ hNo,
-                modifyObject_msg r ρ μ _ _ _ (updateSchedContext_noResizeDue _ _ _ hNo)
+              rw [updateSchedContext_msg r ρ μ π _ _ _,
+                modifyObject_msg r ρ μ _ _ _
                   (fun o => by cases o <;> rfl),
-                modifyObject_msg r ρ μ _ _ _ ?_ (fun o => by cases o <;> rfl),
-                updateTcb_msg r ρ μ π _ client _ ?_ (fun h => absurd h hC.symm),
-                updateTcb_msg r ρ μ π _ server _ ?_ ?_,
+                modifyObject_msg r ρ μ _ _ _ (fun o => by cases o <;> rfl),
+                updateTcb_msg r ρ μ π _ client _ (fun h => absurd h hC.symm),
+                updateTcb_msg r ρ μ π _ server _ ?_,
                 markCandidacyGainFor_msg, markKeyChangeParts_msg, markCandidacyGainFor_msg,
                 markKeyChangeParts_msg]
-            all_goals (repeat (first | exact hNo | with_reducible apply updateTcb_noResizeDue |
-              with_reducible apply modifyObject_noResizeDue |
-              with_reducible apply updateSchedContext_noResizeDue | (intro _ _; rfl)))
+            all_goals (repeat (first | (intro _ _; rfl)))
 
 section ReleaseMoves
 variable (r : SeLe4n.ThreadId) (g : TCB → TCB)
@@ -253,34 +218,6 @@ theorem migrateSchedContextReplenishment_mapTcbInPlace (st : SystemState)
 
 end ReleaseMoves
 
-theorem releaseUnlinkOn_noResizeDue (st : SystemState) (c : CoreId) (s : SeLe4n.SchedContextId)
-    (hNo : st.objects.noResizeDue) : (st.releaseUnlinkOn c s).objects.noResizeDue := by
-  unfold SystemState.releaseUnlinkOn
-  split
-  · dsimp only; split <;> exact hNo
-  · exact hNo
-
-theorem releaseLinkIn_noResizeDue (st : SystemState) (c : CoreId) (s : SeLe4n.SchedContextId)
-    (t : Nat) (hNo : st.objects.noResizeDue) : (st.releaseLinkIn c s t).objects.noResizeDue := by
-  unfold SystemState.releaseLinkIn
-  dsimp only; split <;> exact hNo
-
-/-- The migration leaves the table's size and capacity alone. -/
-theorem migrateSchedContextReplenishment_noResizeDue (st : SystemState)
-    (scId : SeLe4n.SchedContextId) (fromCore toCore : CoreId) (hNo : st.objects.noResizeDue) :
-    (migrateSchedContextReplenishment st scId fromCore toCore).objects.noResizeDue := by
-  unfold migrateSchedContextReplenishment
-  split
-  · exact hNo
-  · dsimp only
-    split
-    · show ((st.releaseRemoveOn fromCore scId).releaseInsertOn toCore scId _).objects.noResizeDue
-      unfold SystemState.releaseInsertOn
-      split
-      · exact releaseUnlinkOn_noResizeDue _ _ _ hNo
-      · exact releaseLinkIn_noResizeDue _ _ _ _ (releaseUnlinkOn_noResizeDue _ _ _ hNo)
-    · exact hNo
-
 /-- **The donation a call makes, checked before any write**: an unbound
 receiver, a caller holding a context it is the bound thread of, the context's
 slot local, and the frame below it, if any, another reply whose slot is local.
@@ -294,14 +231,14 @@ link in its slot whatever the cores. -/
    | 0 => false
    | k + 1 =>
      storeLeavesIndexAndTypes st (SeLe4n.SchedContextId.toObjId ⟨k⟩) .schedContext &&
-     st.objects.findsInPlace (SeLe4n.SchedContextId.toObjId ⟨k⟩) &&
+     st.objects.findsKey (SeLe4n.SchedContextId.toObjId ⟨k⟩) &&
      (match st.getSchedContext? ⟨k⟩ with
       | some sc => sc.boundThreadCode == caller.val + 1 &&
           (match sc.scReply with
            | none => true
            | some old => old != rid &&
                storeLeavesIndexAndTypes st old.toObjId .reply &&
-               st.objects.findsInPlace old.toObjId &&
+               st.objects.findsKey old.toObjId &&
                (st.getReply? old).isSome)
       | none => false))
 
@@ -383,7 +320,7 @@ theorem stageWokenDelivery_performCallDonating (st : SystemState) (endpointId : 
     (scId : SeLe4n.SchedContextId) (donorHome doneeHome : Concurrency.CoreId)
     (layout : SeLe4n.SyscallRegisterLayout) (rf : SeLe4n.RegisterFile) (len : Nat)
     (badgeWord : SeLe4n.Badge) (badged : Bool)
-    (core : Concurrency.CoreId) (hNo : st.objects.noResizeDue) (hNe : caller ≠ r)
+    (core : Concurrency.CoreId) (hNe : caller ≠ r)
     (hSz : Architecture.regMessageLength layout len ≤ 4) :
     Architecture.stageWokenDelivery
         (performCallDonating st endpointId caller r next rid scId donorHome doneeHome
@@ -392,16 +329,12 @@ theorem stageWokenDelivery_performCallDonating (st : SystemState) (endpointId : 
         (some r) 0 =
       performCallDonatingDelivered st endpointId caller r (ThreadId.optCode next) rid scId
         donorHome doneeHome layout rf len badgeWord badged core := by
-  have hNoS := storeCallRendezvousReady_noResizeDue st endpointId caller r
-    (ThreadId.optCode next) rid core hNo
-  have hNoD := migrateSchedContextReplenishment_noResizeDue _ scId donorHome doneeHome
-    (donateSchedContextInPlace_noResizeDue _ caller r scId hNoS)
   unfold performCallDonating performCallDonatingDelivered
-  rw [Architecture.regMessageFrameW_eq, storeCallRendezvous_eq_hold _ _ _ _ _ _ _ _ hNo hNe,
-    donateSchedContextInPlace_msg _ _ _ _ _ _ _ _ hNoS (Ne.symm hNe),
+  rw [Architecture.regMessageFrameW_eq, storeCallRendezvous_eq_hold _ _ _ _ _ _ _ _ hNe,
+    donateSchedContextInPlace_msg _ _ _ _ _ _ _ _ (Ne.symm hNe),
     migrateSchedContextReplenishment_mapTcbInPlace,
-    propagatePipChainCrossCore_msg _ _ _ _ _ _ _ hNoD, Architecture.stageWokenDelivery_some,
-    stageDeliveredMessage_holdMessage _ _ _ (propagatePipChainCrossCore_noResizeDue _ _ _ hNoD)
+    propagatePipChainCrossCore_msg _ _ _ _ _ _ _, Architecture.stageWokenDelivery_some,
+    stageDeliveredMessage_holdMessage _ _ _
       (by rw [Architecture.regMessageBody_size]; exact hSz),
     Architecture.returnFrameOfMessage_regMessageBody]
   rfl
@@ -425,7 +358,7 @@ theorem callRendezvousDonatingDelivered_eq (st : SystemState) (endpointId : SeLe
   · next hSz =>
     rw [← TCB.optCode_queueNext]
     exact (stageWokenDelivery_performCallDonating _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
-      (callTakesReplyInPlace_noResizeDue hG.1) (callTakesReplyInPlace_ne hG.1) hSz).symm
+       (callTakesReplyInPlace_ne hG.1) hSz).symm
   · unfold callDonatingStaged
     rw [← TCB.optCode_queueNext, SeLe4n.ThreadId.ofOptCode_optCode]
 
@@ -520,7 +453,7 @@ theorem callDispatch_donating_inPlace (st : SystemState)
   have hOld : ∀ old, sc.scReply = some old →
       (∃ oR, st'.getReply? old = some oR) ∧
       storeLeavesIndexAndTypes st' old.toObjId .reply = true ∧
-      st'.objects.findsInPlace old.toObjId = true := by
+      st'.objects.findsKey old.toObjId = true := by
     intro old hso
     rw [hso] at hOldM
     simp only [Bool.and_eq_true, bne_iff_ne, ne_eq, Option.isSome_iff_exists] at hOldM
@@ -601,14 +534,14 @@ theorem donateSchedContextInPlace_preserves_donationChainWellFormed (st : System
     (hOld : ∀ old, sc.scReply = some old →
       (∃ oR, st.getReply? old = some oR) ∧
       storeLeavesIndexAndTypes st old.toObjId .reply = true ∧
-      st.objects.findsInPlace old.toObjId = true)
+      st.objects.findsKey old.toObjId = true)
     (hS : st.getTcb? server = some srv) (hSRes : server.isReserved = false)
     (hLsc : storeLeavesIndexAndTypes st scId.toObjId .schedContext = true)
-    (hFsc : st.objects.findsInPlace scId.toObjId = true)
+    (hFsc : st.objects.findsKey scId.toObjId = true)
     (hLr : storeLeavesIndexAndTypes st rid.toObjId .reply = true)
-    (hFr : st.objects.findsInPlace rid.toObjId = true)
+    (hFr : st.objects.findsKey rid.toObjId = true)
     (hLc : storeLeavesIndexAndTypes st client.toObjId .tcb = true)
-    (hFc : st.objects.findsInPlace client.toObjId = true)
+    (hFc : st.objects.findsKey client.toObjId = true)
     (hLs : storeLeavesIndexAndTypes st server.toObjId .tcb = true)
     (hObjInv : st.objects.invExt) (hChain : donationChainWellFormed st) :
     donationChainWellFormed (donateSchedContextInPlace st client server scId) :=

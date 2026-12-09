@@ -18,7 +18,7 @@ seL4's `transferCaps` reads CNodes, untypeds, VSpace roots and the slots'
 derivation links, and writes a CNode, the links, the derivation tree and the
 physical-write ledger.  A thread write that leaves the thread's space-slot
 links alone (a delivery's message slots, a return frame) touches none of
-those, so on an object table with no resize due the two commute: the transfer
+those, so the two commute: the transfer
 reads the same and writes the same whichever runs first
 (`receiveTransferCaps_mapTcbInPlace`).  The in-place arms use this to run the
 transfer after the rendezvous they write in place and before the frame they
@@ -109,11 +109,11 @@ variable {G : TCB → TCB} (hG : LinkBlindWrite G) (x : SeLe4n.ThreadId)
 /-- An object update that commutes with the thread write on every object
 commutes with it on the state. -/
 theorem modifyObject_mapTcbInPlace_comm (Z : SystemState) (o : SeLe4n.ObjId)
-    (F : KernelObject → KernelObject) (hNo : Z.objects.noResizeDue)
+    (F : KernelObject → KernelObject)
     (hc : ∀ ob, F (KernelObject.mapTcb G ob) = KernelObject.mapTcb G (F ob)) :
     (Z.mapTcbInPlace x G).modifyObject o F = (Z.modifyObject o F).mapTcbInPlace x G := by
-  rw [SystemState.modifyObject_eq_mapValueAt _ _ _ hNo,
-    SystemState.modifyObject_eq_mapValueAt (Z.mapTcbInPlace x G) _ _ hNo]
+  rw [SystemState.modifyObject_eq_mapValueAt (Z.mapTcbInPlace x G) _ _,
+    SystemState.modifyObject_eq_mapValueAt _ _ _]
   exact SystemState.mapTcbInPlace_swap_objects Z x G o F (fun _ ob => hc ob)
 
 /-- The ledger and the thread write touch different fields. -/
@@ -128,12 +128,12 @@ theorem modifyCdt_mapTcbInPlace (Z : SystemState) (f : CapDerivationTree → Cap
 include hG
 
 omit hG in
-/-- Under no resize, a link write is the object update it makes: an object
+/-- A link write is the object update it makes: an object
 with no slots is left as it is by that update. -/
 theorem setSlotLinkWords_eq_modifyObject (Z : SystemState) (o : SeLe4n.ObjId) (s : SeLe4n.Slot)
-    (f : LinkField) (c w : Nat) (hNo : Z.objects.noResizeDue) :
+    (f : LinkField) (c w : Nat) :
     Z.setSlotLinkWords o s f c w = Z.modifyObject o (·.setLinkWords s f c w) := by
-  rw [SystemState.modifyObject_eq_mapValueAt _ _ _ hNo]
+  rw [SystemState.modifyObject_eq_mapValueAt _ _ _]
   unfold SystemState.setSlotLinkWords SystemState.getObject?
   cases hZ : Z.objects[o]? with
   | none =>
@@ -142,8 +142,8 @@ theorem setSlotLinkWords_eq_modifyObject (Z : SystemState) (o : SeLe4n.ObjId) (s
   | some ob =>
     have hg : Z.objects.get? o = some ob := by simpa only [RHTable_getElem?_eq_get?] using hZ
     cases ob
-    case cnode => simp only []; rw [SystemState.modifyObject_eq_mapValueAt _ _ _ hNo]
-    case tcb => simp only []; rw [SystemState.modifyObject_eq_mapValueAt _ _ _ hNo]
+    case cnode => simp only []; rw [SystemState.modifyObject_eq_mapValueAt _ _ _]
+    case tcb => simp only []; rw [SystemState.modifyObject_eq_mapValueAt _ _ _]
     all_goals
       simp only []
       rw [RHTable.mapValueAt_congr hg (F := fun ob => KernelObject.setLinkWords ob s f c w)
@@ -151,70 +151,38 @@ theorem setSlotLinkWords_eq_modifyObject (Z : SystemState) (o : SeLe4n.ObjId) (s
 
 /-- A link write commutes with the thread write. -/
 theorem setSlotLinkWords_mapTcbInPlace (Z : SystemState) (o : SeLe4n.ObjId) (s : SeLe4n.Slot)
-    (f : LinkField) (c w : Nat) (hNo : Z.objects.noResizeDue) :
+    (f : LinkField) (c w : Nat) :
     (Z.mapTcbInPlace x G).setSlotLinkWords o s f c w =
       (Z.setSlotLinkWords o s f c w).mapTcbInPlace x G := by
   have hc : ∀ ob, KernelObject.setLinkWords (KernelObject.mapTcb G ob) s f c w =
       KernelObject.mapTcb G (KernelObject.setLinkWords ob s f c w) := by
     intro ob; cases ob <;> try rfl
     simp only [KernelObject.mapTcb, KernelObject.setLinkWords, hG.setLinks]
-  rw [setSlotLinkWords_eq_modifyObject _ _ _ _ _ _ hNo,
-    setSlotLinkWords_eq_modifyObject (Z.mapTcbInPlace x G) _ _ _ _ _ hNo]
-  exact modifyObject_mapTcbInPlace_comm x Z o (fun ob => ob.setLinkWords s f c w) hNo hc
+  rw [setSlotLinkWords_eq_modifyObject (Z.mapTcbInPlace x G) _ _ _ _ _,
+    setSlotLinkWords_eq_modifyObject Z _ _ _ _ _]
+  exact modifyObject_mapTcbInPlace_comm x Z o (fun ob => ob.setLinkWords s f c w) hc
 
-omit hG in
-theorem setSlotLinkWords_noResizeDue (Z : SystemState) (o : SeLe4n.ObjId) (s : SeLe4n.Slot)
-    (f : LinkField) (c w : Nat) (hNo : Z.objects.noResizeDue) :
-    (Z.setSlotLinkWords o s f c w).objects.noResizeDue := by
-  rw [setSlotLinkWords_eq_modifyObject _ _ _ _ _ _ hNo,
-    SystemState.modifyObject_eq_mapValueAt _ _ _ hNo]
-  exact (RHTable.noResizeDue_mapValueAt _ _ _).mpr hNo
-
-theorem linkAddChild_mapTcbInPlace (Z : SystemState) (p c : SlotRef)
-    (hNo : Z.objects.noResizeDue) :
+theorem linkAddChild_mapTcbInPlace (Z : SystemState) (p c : SlotRef) :
     (Z.mapTcbInPlace x G).linkAddChild p c = (Z.linkAddChild p c).mapTcbInPlace x G := by
   unfold SystemState.linkAddChild
   simp only [slotLinkNodeWord_mapTcbInPlace_blind hG, slotLinkSlotWord_mapTcbInPlace_blind hG]
-  have h1 := setSlotLinkWords_noResizeDue Z c.cnode c.slot .parent (p.cnode.toNat + 1)
-    (p.slot.toNat + 1) hNo
-  rw [setSlotLinkWords_mapTcbInPlace hG x _ _ _ _ _ _ hNo]
+  rw [setSlotLinkWords_mapTcbInPlace hG x _ _ _ _ _ _]
   generalize Z.setSlotLinkWords c.cnode c.slot .parent (p.cnode.toNat + 1) (p.slot.toNat + 1)
-    = Zp at h1
-  have h2 := setSlotLinkWords_noResizeDue Zp c.cnode c.slot .next
-    (Z.slotLinkNodeWord p.cnode p.slot .firstChild)
-    (Z.slotLinkSlotWord p.cnode p.slot .firstChild) h1
-  rw [setSlotLinkWords_mapTcbInPlace hG x _ _ _ _ _ _ h1]
-  generalize Zp.setSlotLinkWords c.cnode c.slot .next _ _ = Zq at h2
-  have h3 := setSlotLinkWords_noResizeDue Zq c.cnode c.slot .prev 0 0 h2
-  rw [setSlotLinkWords_mapTcbInPlace hG x _ _ _ _ _ _ h2]
-  generalize Zq.setSlotLinkWords c.cnode c.slot .prev 0 0 = Zr at h3
+    = Zp
+  rw [setSlotLinkWords_mapTcbInPlace hG x _ _ _ _ _ _]
+  generalize Zp.setSlotLinkWords c.cnode c.slot .next _ _ = Zq
+  rw [setSlotLinkWords_mapTcbInPlace hG x _ _ _ _ _ _]
+  generalize Zq.setSlotLinkWords c.cnode c.slot .prev 0 0 = Zr
   split
-  · exact setSlotLinkWords_mapTcbInPlace hG x _ _ _ _ _ _ h3
-  · have h4 := setSlotLinkWords_noResizeDue Zr
-      (SeLe4n.ObjId.ofNat (Z.slotLinkNodeWord p.cnode p.slot .firstChild - 1))
-      (SeLe4n.Slot.ofNat (Z.slotLinkSlotWord p.cnode p.slot .firstChild - 1)) .prev
-      (c.cnode.toNat + 1) (c.slot.toNat + 1) h3
-    rw [setSlotLinkWords_mapTcbInPlace hG x _ _ _ _ _ _ h3,
-      setSlotLinkWords_mapTcbInPlace hG x _ _ _ _ _ _ h4]
+  · exact setSlotLinkWords_mapTcbInPlace hG x _ _ _ _ _ _
+  · rw [setSlotLinkWords_mapTcbInPlace hG x _ _ _ _ _ _,
+      setSlotLinkWords_mapTcbInPlace hG x _ _ _ _ _ _]
 
-omit hG in
-theorem linkAddChild_noResizeDue (Z : SystemState) (p c : SlotRef)
-    (hNo : Z.objects.noResizeDue) : (Z.linkAddChild p c).objects.noResizeDue := by
-  unfold SystemState.linkAddChild
-  dsimp only
-  split <;> (repeat apply setSlotLinkWords_noResizeDue) <;> exact hNo
-
-theorem cdtAddChild_mapTcbInPlace (Z : SystemState) (p c : SlotRef) (op : DerivationOp)
-    (hNo : Z.objects.noResizeDue) :
+theorem cdtAddChild_mapTcbInPlace (Z : SystemState) (p c : SlotRef) (op : DerivationOp) :
     (Z.mapTcbInPlace x G).cdtAddChild p c op = (Z.cdtAddChild p c op).mapTcbInPlace x G := by
   unfold SystemState.cdtAddChild
   rw [modifyCdt_mapTcbInPlace]
-  exact linkAddChild_mapTcbInPlace hG x _ p c hNo
-
-omit hG in
-theorem cdtAddChild_noResizeDue (Z : SystemState) (p c : SlotRef) (op : DerivationOp)
-    (hNo : Z.objects.noResizeDue) : (Z.cdtAddChild p c op).objects.noResizeDue :=
-  linkAddChild_noResizeDue _ p c hNo
+  exact linkAddChild_mapTcbInPlace hG x _ p c
 
 end
 
@@ -223,14 +191,14 @@ end
 /-- An insert at a present key commutes with a slot write that keeps the
 inserted value. -/
 theorem RHTable.insert_mapValueAt_comm {α β : Type} [BEq α] [Hashable α] [LawfulBEq α]
-    (t : RHTable α β) (x k : α) (F : β → β) (v obj : β) (hNo : t.noResizeDue)
+    (t : RHTable α β) (x k : α) (F : β → β) (v obj : β)
     (hk : t.get? k = some v) (hF : F obj = obj) :
     (t.mapValueAt x F).insert k obj = (t.insert k obj).mapValueAt x F := by
   have hk' : (t.mapValueAt x F).get? k = some (if x == k then F v else v) := by
     rw [RHTable.get?_mapValueAt, hk]; split <;> rfl
-  rw [RHTable.insert_eq_mapValueAt _ (RHTable.findsInPlace_of_get? hNo hk),
-    RHTable.insert_eq_mapValueAt _
-      (RHTable.findsInPlace_of_get? ((RHTable.noResizeDue_mapValueAt t x F).mpr hNo) hk')]
+  rw [RHTable.insert_eq_mapValueAt_of_findsKey _ (RHTable.findsKey_of_get? hk),
+    RHTable.insert_eq_mapValueAt_of_findsKey _
+      (RHTable.findsKey_of_get? hk')]
   by_cases hx : x = k
   · subst hx
     rw [RHTable.mapValueAt_mapValueAt, RHTable.mapValueAt_mapValueAt]
@@ -243,7 +211,7 @@ variable {G : TCB → TCB} (x : SeLe4n.ThreadId)
 
 /-- A store of a CNode over a CNode commutes with the thread write. -/
 theorem storeObject_cnode_mapTcbInPlace (Z : SystemState) (k : SeLe4n.ObjId) (cn0 cn : CNode)
-    (hk : Z.objects[k]? = some (.cnode cn0)) (hNo : Z.objects.noResizeDue) :
+    (hk : Z.objects[k]? = some (.cnode cn0)) :
     storeObject k (.cnode cn) (Z.mapTcbInPlace x G) =
       .ok ((), (match storeObject k (.cnode cn) Z with
         | .ok ((), Z') => Z' | .error _ => Z).mapTcbInPlace x G) := by
@@ -255,19 +223,7 @@ theorem storeObject_cnode_mapTcbInPlace (Z : SystemState) (k : SeLe4n.ObjId) (cn
   simp only [hk, hk', storeKeepsKind, Option.isSome_some, ↓reduceIte]
   unfold SystemState.mapTcbInPlace
   simp only [Except.ok.injEq, Prod.mk.injEq, true_and]
-  rw [RHTable.insert_mapValueAt_comm _ _ _ _ _ _ hNo hg rfl]
-
-theorem storeObject_cnode_noResizeDue (Z : SystemState) (k : SeLe4n.ObjId) (cn0 cn : CNode)
-    (hk : Z.objects[k]? = some (.cnode cn0)) (hNo : Z.objects.noResizeDue) (Z' : SystemState)
-    (h : storeObject k (.cnode cn) Z = .ok ((), Z')) : Z'.objects.noResizeDue := by
-  have hg : Z.objects.get? k = some (.cnode cn0) := by
-    simpa only [RHTable_getElem?_eq_get?] using hk
-  unfold storeObject at h
-  simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at h
-  rw [← h]
-  show (Z.objects.insert k _).noResizeDue
-  rw [RHTable.insert_eq_mapValueAt _ (RHTable.findsInPlace_of_get? hNo hg)]
-  exact hNo
+  rw [RHTable.insert_mapValueAt_comm _ _ _ _ _ _ hg rfl]
 
 theorem storeLeavesIndexAndTypes_mapTcbInPlace (Z : SystemState) (k : SeLe4n.ObjId)
     (ty : KernelObjectType) (cn0 : CNode) (hk : Z.objects[k]? = some (.cnode cn0)) :
@@ -286,8 +242,7 @@ theorem storeCNodeWith_of_not_cnode (Z : SystemState) (k : SeLe4n.ObjId) (f : CN
   · exact e
 
 /-- `storeCNodeWith` commutes with the thread write. -/
-theorem storeCNodeWith_mapTcbInPlace (Z : SystemState) (k : SeLe4n.ObjId) (f : CNode → CNode)
-    (hNo : Z.objects.noResizeDue) :
+theorem storeCNodeWith_mapTcbInPlace (Z : SystemState) (k : SeLe4n.ObjId) (f : CNode → CNode) :
     (Z.mapTcbInPlace x G).storeCNodeWith k f = (Z.storeCNodeWith k f).mapTcbInPlace x G := by
   cases hk : Z.objects[k]? with
   | none =>
@@ -303,8 +258,8 @@ theorem storeCNodeWith_mapTcbInPlace (Z : SystemState) (k : SeLe4n.ObjId) (f : C
       rw [hk, hk', storeLeavesIndexAndTypes_mapTcbInPlace x Z k _ cn0 hk]
       dsimp only
       split
-      · exact modifyObject_mapTcbInPlace_comm x Z k _ hNo (fun ob => by cases ob <;> rfl)
-      · rw [storeObject_cnode_mapTcbInPlace x Z k cn0 (f cn0) hk hNo]
+      · exact modifyObject_mapTcbInPlace_comm x Z k _ (fun ob => by cases ob <;> rfl)
+      · rw [storeObject_cnode_mapTcbInPlace x Z k cn0 (f cn0) hk]
         cases storeObject k (.cnode (f cn0)) Z <;> rfl
     all_goals
       have hne : ∀ cn, Z.objects[k]? ≠ some (.cnode cn) := by intro cn h; rw [hk] at h; cases h
@@ -313,12 +268,6 @@ theorem storeCNodeWith_mapTcbInPlace (Z : SystemState) (k : SeLe4n.ObjId) (f : C
         rw [SystemState.objects_mapTcbInPlace, hk] at h
         split at h <;> simp [KernelObject.mapTcb] at h
       rw [storeCNodeWith_of_not_cnode _ _ _ hne, storeCNodeWith_of_not_cnode _ _ _ hne']
-
-theorem storeCNodeWith_noResizeDue (Z : SystemState) (k : SeLe4n.ObjId) (f : CNode → CNode)
-    (hNo : Z.objects.noResizeDue) : (Z.storeCNodeWith k f).objects.noResizeDue := by
-  rcases SystemState.storeCNodeWith_cases Z k f with ⟨cn, hk, hS⟩ | e
-  · exact storeObject_cnode_noResizeDue Z k cn (f cn) hk hNo _ hS
-  · rw [e]; exact hNo
 
 end
 
@@ -334,30 +283,22 @@ section
 
 variable {G : TCB → TCB} (hG : LinkBlindWrite G) (x : SeLe4n.ThreadId)
 
-theorem setCapFreeIndex_mapTcbInPlace (Z : SystemState) (addr : CSpaceAddr) (idx : Nat)
-    (hNo : Z.objects.noResizeDue) :
+theorem setCapFreeIndex_mapTcbInPlace (Z : SystemState) (addr : CSpaceAddr) (idx : Nat) :
     setCapFreeIndex (Z.mapTcbInPlace x G) addr idx = (setCapFreeIndex Z addr idx).mapTcbInPlace x G :=
-  storeCNodeWith_mapTcbInPlace x Z addr.cnode _ hNo
+  storeCNodeWith_mapTcbInPlace x Z addr.cnode _
 
-theorem untypedSourceSetFull_mapTcbInPlace (Z : SystemState) (src : CSpaceAddr) (cap : Capability)
-    (hNo : Z.objects.noResizeDue) :
+theorem untypedSourceSetFull_mapTcbInPlace (Z : SystemState) (src : CSpaceAddr) (cap : Capability) :
     untypedSourceSetFull (Z.mapTcbInPlace x G) src cap =
       (untypedSourceSetFull Z src cap).mapTcbInPlace x G := by
   unfold untypedSourceSetFull
   split
   · rw [getUntyped?_mapTcbInPlace_blind (G := G) x]
     split
-    · exact setCapFreeIndex_mapTcbInPlace x Z src _ hNo
+    · exact setCapFreeIndex_mapTcbInPlace x Z src _
     · rfl
   · rfl
 
-theorem untypedSourceSetFull_noResizeDue (Z : SystemState) (src : CSpaceAddr) (cap : Capability)
-    (hNo : Z.objects.noResizeDue) : (untypedSourceSetFull Z src cap).objects.noResizeDue :=
-  untypedSourceSetFull_of (P := fun s => s.objects.noResizeDue) hNo
-    (fun _ => storeCNodeWith_noResizeDue _ _ _ hNo)
-
-theorem cspaceInsertSlot_mapTcbInPlace (dst : CSpaceAddr) (cap : Capability) (Z : SystemState)
-    (hNo : Z.objects.noResizeDue) :
+theorem cspaceInsertSlot_mapTcbInPlace (dst : CSpaceAddr) (cap : Capability) (Z : SystemState) :
     cspaceInsertSlot dst cap (Z.mapTcbInPlace x G) =
       mapStepState x G (cspaceInsertSlot dst cap Z) := by
   unfold cspaceInsertSlot
@@ -371,16 +312,9 @@ theorem cspaceInsertSlot_mapTcbInPlace (dst : CSpaceAddr) (cap : Capability) (Z 
     · split
       · rfl
       · have hk := (SystemState.getCNode?_eq_some_iff Z dst.cnode cn).mp hC
-        rw [storeObject_cnode_mapTcbInPlace x Z dst.cnode cn _ hk hNo]
+        rw [storeObject_cnode_mapTcbInPlace x Z dst.cnode cn _ hk]
         rcases storeObject_isOk Z dst.cnode (.cnode (cn.insert dst.slot cap)) with ⟨Z', hS⟩
         rw [hS]; rfl
-
-theorem cspaceInsertSlot_noResizeDue (dst : CSpaceAddr) (cap : Capability) (Z Z' : SystemState)
-    (hNo : Z.objects.noResizeDue) (h : cspaceInsertSlot dst cap Z = .ok ((), Z')) :
-    Z'.objects.noResizeDue := by
-  obtain ⟨cn, hC, -, -, hS⟩ := cspaceInsertSlot_ok_decompose Z Z' dst cap h
-  exact storeObject_cnode_noResizeDue Z dst.cnode cn _
-    ((SystemState.getCNode?_eq_some_iff Z dst.cnode cn).mp hC) hNo Z' hS
 
 include hG in
 theorem untypedDeriveRefused_mapTcbInPlace (Z : SystemState) (src : CSpaceAddr) (cap : Capability) :
@@ -391,12 +325,12 @@ theorem untypedDeriveRefused_mapTcbInPlace (Z : SystemState) (src : CSpaceAddr) 
 include hG in
 /-- **One capability's install commutes with the thread write.** -/
 theorem ipcTransferSingleCap_mapTcbInPlace (cap : Capability) (src : SlotRef) (dst : CSpaceAddr)
-    (Z : SystemState) (hNo : Z.objects.noResizeDue) :
+    (Z : SystemState) :
     ipcTransferSingleCap cap src dst (Z.mapTcbInPlace x G) =
       mapStepState x G (ipcTransferSingleCap cap src dst Z) := by
   unfold ipcTransferSingleCap cdtNodeIsRevocable
   rw [getCNode?_mapTcbInPlace_blind (G := G) x, lookupSlotCap_mapTcbInPlace_blind (G := G) x,
-    untypedDeriveRefused_mapTcbInPlace hG x, cspaceInsertSlot_mapTcbInPlace x _ _ _ hNo]
+    untypedDeriveRefused_mapTcbInPlace hG x, cspaceInsertSlot_mapTcbInPlace x _ _ _]
   cases Z.getCNode? dst.cnode with
   | none => rfl
   | some _ =>
@@ -411,17 +345,9 @@ theorem ipcTransferSingleCap_mapTcbInPlace (cap : Capability) (src : SlotRef) (d
         | error e => rfl
         | ok p =>
           obtain ⟨⟨⟩, Zp⟩ := p
-          have h1 := cspaceInsertSlot_noResizeDue _ _ _ _ hNo hI
           simp only [mapStepState]
-          rw [cdtAddChild_mapTcbInPlace hG x _ _ _ _ h1,
-            untypedSourceSetFull_mapTcbInPlace x _ _ _ (cdtAddChild_noResizeDue _ _ _ _ h1)]
-
-theorem ipcTransferSingleCap_noResizeDue (cap : Capability) (src : SlotRef) (dst : CSpaceAddr)
-    (Z Z' : SystemState) (hNo : Z.objects.noResizeDue)
-    (h : ipcTransferSingleCap cap src dst Z = .ok ((), Z')) : Z'.objects.noResizeDue := by
-  obtain ⟨_, Zq, -, -, -, hIns, rfl⟩ := ipcTransferSingleCap_ok_cases h
-  exact untypedSourceSetFull_noResizeDue _ _ _
-    (cdtAddChild_noResizeDue _ _ _ _ (cspaceInsertSlot_noResizeDue _ _ _ _ hNo hIns))
+          rw [cdtAddChild_mapTcbInPlace hG x _ _ _ _,
+            untypedSourceSetFull_mapTcbInPlace x _ _ _]
 
 /-- The buffer lookup reads only frames, and the word resolver only the
 machine. -/
@@ -440,21 +366,16 @@ theorem recordUnwrappedBadge_mapTcbInPlace (Z : SystemState) (rtcb : TCB) (i : N
   rw [lookupIPCBuffer_mapTcbInPlace (G := G) x]
   split <;> rfl
 
-theorem recordUnwrappedBadge_noResizeDue (Z : SystemState) (rtcb : TCB) (i : Nat)
-    (b : SeLe4n.Badge) (hNo : Z.objects.noResizeDue) :
-    (recordUnwrappedBadge Z rtcb i b).objects.noResizeDue := by
-  rw [recordUnwrappedBadge_objects]; exact hNo
-
 include hG in
 /-- **The transfer loop commutes with the thread write.** -/
 theorem ipcUnwrapCapsLoop_mapTcbInPlace (caps : Array TransferCap)
     (endpointId : Option SeLe4n.ObjId) (rtcb : TCB) :
     ∀ (fuel idx : Nat) (slot? : Option CSpaceAddr) (acc : Array CapTransferResult)
-      (Z : SystemState), Z.objects.noResizeDue →
+      (Z : SystemState),
       ipcUnwrapCapsLoop caps endpointId rtcb idx slot? acc fuel (Z.mapTcbInPlace x G) =
         mapStepState x G (ipcUnwrapCapsLoop caps endpointId rtcb idx slot? acc fuel Z)
-  | 0, _, _, _, _, _ => rfl
-  | fuel + 1, idx, slot?, acc, Z, hNo => by
+  | 0, _, _, _, _ => rfl
+  | fuel + 1, idx, slot?, acc, Z => by
     rw [ipcUnwrapCapsLoop_succ]
     cases caps[idx]? with
     | none => rfl
@@ -463,32 +384,16 @@ theorem ipcUnwrapCapsLoop_mapTcbInPlace (caps : Array TransferCap)
       split
       · rw [recordUnwrappedBadge_mapTcbInPlace (G := G) x]
         exact ipcUnwrapCapsLoop_mapTcbInPlace caps endpointId rtcb fuel _ _ _ _
-          (recordUnwrappedBadge_noResizeDue _ _ _ _ hNo)
       · cases slot? with
         | none => rfl
         | some dst =>
           simp only []
-          rw [ipcTransferSingleCap_mapTcbInPlace hG x _ _ _ _ hNo]
+          rw [ipcTransferSingleCap_mapTcbInPlace hG x _ _ _ _]
           cases hT : ipcTransferSingleCap tc.cap tc.srcSlot dst Z with
           | error e => rfl
           | ok p =>
             obtain ⟨⟨⟩, Zp⟩ := p
             exact ipcUnwrapCapsLoop_mapTcbInPlace caps endpointId rtcb fuel _ _ _ _
-              (ipcTransferSingleCap_noResizeDue _ _ _ _ _ hNo hT)
-
-/-- The transfer loop keeps the object table free of a pending resize. -/
-theorem ipcUnwrapCapsLoop_noResizeDue (caps : Array TransferCap)
-    (endpointId : Option SeLe4n.ObjId) (rtcb : TCB) :
-    ∀ (fuel idx : Nat) (slot? : Option CSpaceAddr) (acc : Array CapTransferResult)
-      (Z Z' : SystemState) (r : CapTransferSummary), Z.objects.noResizeDue →
-      ipcUnwrapCapsLoop caps endpointId rtcb idx slot? acc fuel Z = .ok (r, Z') →
-      Z'.objects.noResizeDue := by
-  intro fuel idx slot? acc Z Z' r hNo h
-  exact ipcUnwrapCapsLoop_rel (fun a b => b.objects.noResizeDue → a.objects.noResizeDue)
-    (fun _ h => h) (fun _ _ _ h1 h2 h => h1 (h2 h)) caps endpointId rtcb
-    (fun s i b h => recordUnwrappedBadge_noResizeDue s rtcb i b h)
-    fuel idx slot? acc Z Z' r
-    (fun _ _ _ _ _ _ hT h => ipcTransferSingleCap_noResizeDue _ _ _ _ _ h hT) h hNo
 
 include hG in
 /-- **The specification's capability transfer commutes with a link-blind
@@ -497,7 +402,7 @@ yields the same summary and the same state up to that write. -/
 theorem receiveTransferCaps_mapTcbInPlace
     (req : Option (Capability × Array SeLe4n.CPtr))
     (endpointId : Option SeLe4n.ObjId) (target? : Option (TCB × Option CSpaceAddr))
-    (Z : SystemState) (hNo : Z.objects.noResizeDue) :
+    (Z : SystemState) :
     receiveTransferCaps req endpointId target? (Z.mapTcbInPlace x G) =
       mapStepState x G (receiveTransferCaps req endpointId target? Z) := by
   unfold receiveTransferCaps
@@ -510,23 +415,7 @@ theorem receiveTransferCaps_mapTcbInPlace
     · rfl
     · rcases target? with _ | ⟨rtcb, slot?⟩
       · rfl
-      · exact ipcUnwrapCapsLoop_mapTcbInPlace hG x _ _ _ _ _ _ _ _ hNo
-
-theorem receiveTransferCaps_noResizeDue
-    (req : Option (Capability × Array SeLe4n.CPtr))
-    (endpointId : Option SeLe4n.ObjId) (target? : Option (TCB × Option CSpaceAddr))
-    (Z Z' : SystemState) (r : CapTransferSummary) (hNo : Z.objects.noResizeDue)
-    (h : receiveTransferCaps req endpointId target? Z = .ok (r, Z')) :
-    Z'.objects.noResizeDue := by
-  unfold receiveTransferCaps at h
-  rcases req with _ | ⟨root, addrs⟩
-  · cases h; exact hNo
-  · simp only [] at h
-    split at h
-    · cases h; exact hNo
-    · rcases target? with _ | ⟨rtcb, slot?⟩
-      · cases h; exact hNo
-      · exact ipcUnwrapCapsLoop_noResizeDue _ _ _ _ _ _ _ _ _ _ hNo h
+      · exact ipcUnwrapCapsLoop_mapTcbInPlace hG x _ _ _ _ _ _ _ _
 
 end
 

@@ -2215,16 +2215,15 @@ theorem ffiRegisterSpill_of_held (syscallId : UInt32) (x0 x1 x2 x3 x4 x5 x6 : UI
 
 /-- WS-ZA: the compiled `writeFfiRegistersToTcb`.  Since every entry saves
 the whole trapped frame first, the thread's context already holds the words
-the spill writes, and the spill is then the state itself (when the object
-table is below its resize threshold, where the insert it specifies is the
-identity): no register file is copied and no slot rewritten.  Otherwise the
-spill runs as specified. -/
+the spill writes, and the spill is then the state itself (the insert it
+specifies rewrites a present key with its own value, the identity at any load):
+no register file is copied and no slot rewritten.  Otherwise the spill runs as
+specified. -/
 def writeFfiRegistersToTcbImpl (st : SystemState) (tid : SeLe4n.ThreadId)
     (syscallId : UInt32) (x0 x1 x2 x3 x4 x5 x6 : UInt64) : SystemState :=
   match st.getTcb? tid with
   | some t =>
-    if !(st.objects.size * 4 ≥ st.objects.capacity * 3) &&
-        ffiRegistersHeld t.registerContext syscallId x0 x1 x2 x3 x4 x5 x6 then st
+    if ffiRegistersHeld t.registerContext syscallId x0 x1 x2 x3 x4 x5 x6 then st
     else st.updateTcb tid (ffiRegisterSpill syscallId x0 x1 x2 x3 x4 x5 x6)
   | none => st.updateTcb tid (ffiRegisterSpill syscallId x0 x1 x2 x3 x4 x5 x6)
 
@@ -2237,10 +2236,9 @@ def writeFfiRegistersToTcbImpl (st : SystemState) (tid : SeLe4n.ThreadId)
   · next t hx =>
     split
     · next hc =>
-      simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_false_iff_not] at hc
       have hObj : st.objects.get? tid.toObjId = some (.tcb t) :=
         (SystemState.getTcb?_eq_some_iff st tid t).mp hx
-      rw [SystemState.updateTcb_eq_of_some hx, ffiRegisterSpill_of_held _ _ _ _ _ _ _ _ t hc.2,
+      rw [SystemState.updateTcb_eq_of_some hx, ffiRegisterSpill_of_held _ _ _ _ _ _ _ _ t hc,
         SeLe4n.Kernel.RobinHood.RHTable.insert_eq_self_of_get? _ _ _ hObj]
     · rfl
   · rfl

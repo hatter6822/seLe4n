@@ -8116,7 +8116,9 @@ Every kernel object has a decidable well-formedness predicate:
   drives one refusal of each kind, each reading 0.
 - **Every refusal is read exactly** (`v0.37.130`, SX53.3 part 3.7.3 PR A).  An
   insert at a present key never resizes (`RHTable.resizeDue`), so no admission
-  asks that a table be found in place.  Every split arm's refusal reader is
+  asks that a table be found in place: the load conditions `findsInPlace` and
+  `noResizeDue` are deleted with every hypothesis and conjunct that carried
+  them.  Every split arm's refusal reader is
   `none` exactly where its checks pass, and a state neither admitted nor
   refused answers `illegalState` (`RefusalCarrying.ofCheckedRefusing`), so no
   such arm falls back to its operation's specification.  The IRQ handler's SetNotification

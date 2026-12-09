@@ -37,12 +37,12 @@ open Architecture.RegisterDecode
 /-! ## The return keeps every read -/
 
 theorem ipcBufferReadsAgree_updateSchedContext (X : SystemState) (scId : SeLe4n.SchedContextId)
-    (f : SchedContext → SchedContext) (hNo : X.objects.noResizeDue) :
+    (f : SchedContext → SchedContext) :
     ipcBufferReadsAgree (X.updateSchedContext scId f) X := by
   rw [SystemState.updateSchedContext_eq_impl]
   unfold SystemState.updateSchedContextImpl
   split
-  · exact ipcBufferReadsAgree_modifyObject X _ _ (fun o => by cases o <;> rfl) hNo
+  · exact ipcBufferReadsAgree_modifyObject X _ _ (fun o => by cases o <;> rfl)
   · exact .refl X
 
 theorem ipcBufferReadsAgree_markCandidacyGainFor (st : SystemState) (tid : SeLe4n.ThreadId)
@@ -69,33 +69,25 @@ theorem ipcBufferReadsAgree_settleReturnedContext (st : SystemState) (c : Concur
 /-- The writes below a pop's first link: the context, then the reply links. -/
 theorem ipcBufferReadsAgree_popLinks (st : SystemState) (scId : SeLe4n.SchedContextId)
     (f : SchedContext → SchedContext) (hr : SeLe4n.ReplyId) (prev : Option SeLe4n.ReplyId)
-    (g h : Reply → Reply) (hNo : st.objects.noResizeDue) :
+    (g h : Reply → Reply) :
     ipcBufferReadsAgree
       (match prev with
         | none => (st.updateSchedContext scId f).modifyObject hr.toObjId (SystemState.mapReplyObject g)
         | some b => ((st.updateSchedContext scId f).modifyObject hr.toObjId
-            (SystemState.mapReplyObject g)).modifyObject b.toObjId (SystemState.mapReplyObject h)) st ∧
-    (match prev with
-        | none => (st.updateSchedContext scId f).modifyObject hr.toObjId (SystemState.mapReplyObject g)
-        | some b => ((st.updateSchedContext scId f).modifyObject hr.toObjId
-            (SystemState.mapReplyObject g)).modifyObject b.toObjId
-              (SystemState.mapReplyObject h)).objects.noResizeDue := by
-  have h1 := updateSchedContext_noResizeDue st scId f hNo
-  have h2 := modifyObject_noResizeDue _ hr.toObjId (SystemState.mapReplyObject g) h1
-  have a1 := ipcBufferReadsAgree_updateSchedContext st scId f hNo
+            (SystemState.mapReplyObject g)).modifyObject b.toObjId (SystemState.mapReplyObject h)) st := by
+  have a1 := ipcBufferReadsAgree_updateSchedContext st scId f
   have a2 := (ipcBufferReadsAgree_modifyObject _ hr.toObjId (SystemState.mapReplyObject g)
-    (fun o => by cases o <;> rfl) h1).trans a1
+    (fun o => by cases o <;> rfl)).trans a1
   cases prev with
-  | none => exact ⟨a2, h2⟩
+  | none => exact a2
   | some b =>
-    exact ⟨(ipcBufferReadsAgree_modifyObject _ b.toObjId (SystemState.mapReplyObject h)
-      (fun o => by cases o <;> rfl) h2).trans a2, modifyObject_noResizeDue _ _ _ h2⟩
+    exact (ipcBufferReadsAgree_modifyObject _ b.toObjId (SystemState.mapReplyObject h)
+      (fun o => by cases o <;> rfl)).trans a2
 
 /-- **The donation pop keeps every read**: it writes the context, the reply
 links, the owner's and the holder's bindings and scheduler flags. -/
 theorem ipcBufferReadsAgree_returnDonatedSchedContextInPlace (st : SystemState)
-    (holder owner : SeLe4n.ThreadId) (scId : SeLe4n.SchedContextId)
-    (hNo : st.objects.noResizeDue) :
+    (holder owner : SeLe4n.ThreadId) (scId : SeLe4n.SchedContextId) :
     ipcBufferReadsAgree (returnDonatedSchedContextInPlace st holder owner scId) st := by
   unfold returnDonatedSchedContextInPlace
   split
@@ -115,18 +107,15 @@ theorem ipcBufferReadsAgree_returnDonatedSchedContextInPlace (st : SystemState)
   refine (ipcBufferReadsAgree_markCandidacyGainFor _ _ _).trans ?_
   refine (ipcBufferReadsAgree_markKeyChangeParts _ _ _ _ _).trans ?_
   refine (ipcBufferReadsAgree_markCandidacyGainFor _ _ _).trans ?_
-  refine (ipcBufferReadsAgree_updateTcb _ _ _ ?_ ?_).trans
-    ((ipcBufferReadsAgree_updateTcb _ _ _ ?_ ?_).trans ?_)
+  refine (ipcBufferReadsAgree_updateTcb _ _ _ ?_).trans
+    ((ipcBufferReadsAgree_updateTcb _ _ _ ?_).trans ?_)
   · exact fun _ => ⟨rfl, rfl⟩
-  · exact updateTcb_noResizeDue _ _ _ (ipcBufferReadsAgree_popLinks st scId _ hr r.prev _ _ hNo).2
   · exact fun _ => ⟨rfl, rfl⟩
-  · exact (ipcBufferReadsAgree_popLinks st scId _ hr r.prev _ _ hNo).2
-  · exact (ipcBufferReadsAgree_popLinks st scId _ hr r.prev _ _ hNo).1
+  · exact ipcBufferReadsAgree_popLinks st scId _ hr r.prev _ _
 
 /-- **The unheld pop keeps every read**, as the donation pop does. -/
 theorem ipcBufferReadsAgree_returnUnheldSchedContextInPlace (st : SystemState)
-    (owner : SeLe4n.ThreadId) (scId : SeLe4n.SchedContextId)
-    (hNo : st.objects.noResizeDue) :
+    (owner : SeLe4n.ThreadId) (scId : SeLe4n.SchedContextId) :
     ipcBufferReadsAgree (returnUnheldSchedContextInPlace st owner scId) st := by
   unfold returnUnheldSchedContextInPlace
   split
@@ -142,18 +131,17 @@ theorem ipcBufferReadsAgree_returnUnheldSchedContextInPlace (st : SystemState)
   dsimp only
   refine (ipcBufferReadsAgree_markKeyChangeParts _ _ _ _ _).trans ?_
   refine (ipcBufferReadsAgree_markCandidacyGainFor _ _ _).trans ?_
-  refine (ipcBufferReadsAgree_updateTcb _ _ _ ?_ ?_).trans ?_
+  refine (ipcBufferReadsAgree_updateTcb _ _ _ ?_).trans ?_
   · exact fun _ => ⟨rfl, rfl⟩
-  · exact (ipcBufferReadsAgree_popLinks st scId _ hr r.prev _ _ hNo).2
-  · exact (ipcBufferReadsAgree_popLinks st scId _ hr r.prev _ _ hNo).1
+  · exact ipcBufferReadsAgree_popLinks st scId _ hr r.prev _ _
 
 theorem ipcBufferReadsAgree_replyDonationPopInPlace (st : SystemState) (c holder : SeLe4n.ThreadId)
-    (scId : SeLe4n.SchedContextId) (home : Concurrency.CoreId) (hNo : st.objects.noResizeDue)
+    (scId : SeLe4n.SchedContextId) (home : Concurrency.CoreId)
     (keep : Bool := false) (core : Concurrency.CoreId := Concurrency.bootCoreId) :
     ipcBufferReadsAgree (replyDonationPopInPlace st c holder scId home keep core) st := by
   have hP : ipcBufferReadsAgree (popDonationSettledInPlace st c holder scId home) st :=
     (ipcBufferReadsAgree_settleReturnedContext _ home scId).trans
-      (ipcBufferReadsAgree_returnDonatedSchedContextInPlace st holder c scId hNo)
+      (ipcBufferReadsAgree_returnDonatedSchedContextInPlace st holder c scId)
   unfold replyDonationPopInPlace
   refine descheduleReturnedHolder_induct (fun _ b => ipcBufferReadsAgree b st) keep core _ holder hP ?_
   unfold descheduleAtPlacement descheduleAt
@@ -162,25 +150,22 @@ theorem ipcBufferReadsAgree_replyDonationPopInPlace (st : SystemState) (c holder
   · exact hP
 
 theorem ipcBufferReadsAgree_storeReplyLegReady (st : SystemState) (c : SeLe4n.ThreadId)
-    (rid : SeLe4n.ReplyId) (hNo : st.objects.noResizeDue) :
+    (rid : SeLe4n.ReplyId) :
     ipcBufferReadsAgree (storeReplyLegReady st c rid) st := by
   unfold storeReplyLegReady
   dsimp only
   generalize hS1 : st.updateTcb c receiverReady = S1
   have a1 : ipcBufferReadsAgree S1 st :=
-    hS1 ▸ ipcBufferReadsAgree_updateTcb st c receiverReady (fun _ => ⟨rfl, rfl⟩) hNo
-  have hNo1 : S1.objects.noResizeDue := hS1 ▸ updateTcb_noResizeDue _ _ _ hNo
+    hS1 ▸ ipcBufferReadsAgree_updateTcb st c receiverReady (fun _ => ⟨rfl, rfl⟩)
   generalize hS2 : enqueueRunnableOnCore S1 (determineTargetCore S1 c) c = S2
   have a2 : ipcBufferReadsAgree S2 S1 :=
-    hS2 ▸ ipcBufferReadsAgree_enqueueRunnableOnCore S1 _ c hNo1
-  have hNo2 : S2.objects.noResizeDue := hS2 ▸ enqueueRunnableOnCore_noResizeDue _ _ _ hNo1
+    hS2 ▸ ipcBufferReadsAgree_enqueueRunnableOnCore S1 _ c
   generalize hS3 : S2.modifyObject rid.toObjId replyConsumedObject = S3
   have a3 : ipcBufferReadsAgree S3 S2 :=
     hS3 ▸ ipcBufferReadsAgree_modifyObject S2 rid.toObjId replyConsumedObject
-      (fun o => by cases o <;> rfl) hNo2
-  have hNo3 : S3.objects.noResizeDue := hS3 ▸ modifyObject_noResizeDue _ _ _ hNo2
+      (fun o => by cases o <;> rfl)
   exact (ipcBufferReadsAgree_updateTcb S3 c (fun t => { t with replyObjectCode := 0 })
-    (fun _ => ⟨rfl, rfl⟩) hNo3).trans (a3.trans (a2.trans a1))
+    (fun _ => ⟨rfl, rfl⟩)).trans (a3.trans (a2.trans a1))
 
 /-! ## The transfer and the frame after a reply's writes -/
 
@@ -192,7 +177,7 @@ is the in-place transfer then the frame with the report. -/
 theorem replyHeldCaps_eq_delivered (st X : SystemState) (c : SeLe4n.ThreadId)
     (layout : SeLe4n.SyscallRegisterLayout) (rf : SeLe4n.RegisterFile) (len : Nat)
     (badgeWord : SeLe4n.Badge) (badged : Bool) (stcb ct : TCB) (count : Nat)
-    (hNoX : X.objects.noResizeDue) (hA : ipcBufferReadsAgree X st)
+    (hA : ipcBufferReadsAgree X st)
     (hSz : Architecture.regMessageLength layout len ≤ 4) :
     (match receiveTransferCaps (frameCapRequestOf st stcb count) none (capTargetOf st ct)
         (X.mapTcbInPlace c (holdMessage
@@ -213,13 +198,12 @@ theorem replyHeldCaps_eq_delivered (st X : SystemState) (c : SeLe4n.ThreadId)
     (fun i Y => deliverCapsFrame i Y c layout rf len badgeWord badged)
   simp only [transferEndpoint?, Bool.false_eq_true, ↓reduceIte] at hK
   rw [hK, hA.frameCapRequestOf, hA.capTargetOf]
-  rw [receiveTransferCaps_mapTcbInPlace (LinkBlindWrite.withMessageSlots _ _ _) c _ _ _ X hNoX]
+  rw [receiveTransferCaps_mapTcbInPlace (LinkBlindWrite.withMessageSlots _ _ _) c _ _ _ X]
   obtain ⟨s, Y1, hT⟩ := receiveTransferCaps_ok (frameCapRequestOf st stcb count) none
     (capTargetOf st ct) X
-  have hNo1 := receiveTransferCaps_noResizeDue _ _ _ X Y1 s hNoX hT
   rw [hT]
   simp only [mapStepState]
-  rw [stageDeliveredMessage_holdMessage_caps _ _ _ _ hNo1
+  rw [stageDeliveredMessage_holdMessage_caps _ _ _ _
       (by rw [Architecture.regMessageBody_size]; exact hSz),
     returnFrameOfMessage_regMessageBody_caps]
   rfl
@@ -230,7 +214,7 @@ leaves where they were (`ipcWordReadsAgree_receiveTransferCaps`). -/
 theorem replyHeldCapsLong_eq_delivered (st X : SystemState) (c replier : SeLe4n.ThreadId)
     (rf : SeLe4n.RegisterFile) (len : Nat) (badgeWord : SeLe4n.Badge) (badged : Bool)
     (stcb ct : TCB) (count : Nat)
-    (hNoX : X.objects.noResizeDue) (hA : ipcBufferReadsAgree X st) (hLen : 4 ≤ len) :
+    (hA : ipcBufferReadsAgree X st) (hLen : 4 ≤ len) :
     (match receiveTransferCaps (frameCapRequestOf st stcb count) none (capTargetOf st ct)
         (X.mapTcbInPlace c (holdMessage (longSendMessage SeLe4n.arm64DefaultLayout rf st replier
           len (SeLe4n.Badge.opt badgeWord badged)))) with
@@ -250,14 +234,13 @@ theorem replyHeldCapsLong_eq_delivered (st X : SystemState) (c replier : SeLe4n.
       badged)
   simp only [transferEndpoint?, Bool.false_eq_true, ↓reduceIte] at hK
   rw [hK, hA.frameCapRequestOf, hA.capTargetOf]
-  rw [receiveTransferCaps_mapTcbInPlace (LinkBlindWrite.withMessageSlots _ _ _) c _ _ _ X hNoX]
+  rw [receiveTransferCaps_mapTcbInPlace (LinkBlindWrite.withMessageSlots _ _ _) c _ _ _ X]
   obtain ⟨s, Y1, hT⟩ := receiveTransferCaps_ok (frameCapRequestOf st stcb count) none
     (capTargetOf st ct) X
-  have hNo1 := receiveTransferCaps_noResizeDue _ _ _ X Y1 s hNoX hT
   rw [hT]
   simp only [mapStepState]
   rw [deliverLongCapsFrame_eq Y1 st c replier SeLe4n.arm64DefaultLayout rf len badgeWord badged
-    s.capInfo hNo1 ((ipcWordReadsAgree_receiveTransferCaps _ _ _ hNoX hT).trans hA.words) rfl hLen]
+    s.capInfo ((ipcWordReadsAgree_receiveTransferCaps _ _ _ hT).trans hA.words) rfl hLen]
 
 /-! ## The donated reply that transfers capabilities -/
 
@@ -316,7 +299,7 @@ theorem replyTransferChecked_donatedCaps_inPlace (ctx : LabelingContext) (st : S
         ⟨replyHeadContextCode st rid - 1⟩ (determineTargetCore st c) layout rf len badgeWord
         badged core stcb.spaceCells[2] stcb.ipcBuffer stcb.spaceCells[0]
         (routedExtraCaps stcb.registerContext) ct.spaceCells[2] ct.ipcBuffer ct.spaceCells[0] keep) := by
-  obtain ⟨rp, scId, _, hRp, hN, _, _, _, hCode, hCRes, hNe, hNo, hLC, hFC, hLR, hFR, hDon, _⟩ :=
+  obtain ⟨rp, scId, _, hRp, hN, _, _, _, hCode, hCRes, hNe, hLC, hFC, hLR, hFR, hDon, _⟩ :=
     replyPopsInPlace_donation st c server rid msg ct hT hSRes hG
   have hSc : (⟨replyHeadContextCode st rid - 1⟩ : SeLe4n.SchedContextId) = scId := by
     rw [hCode]; rfl
@@ -338,12 +321,8 @@ theorem replyTransferChecked_donatedCaps_inPlace (ctx : LabelingContext) (st : S
     simp only [recordedReplyServer?, hTc, hIpc]
   have hAns : answeredReplyObject? st c = some rid := by
     simp only [answeredReplyObject?, hTc, Option.bind_some, hRO]
-  have hNoS := storeReplyRendezvousReady_noResizeDue st c server rid hNo
-  have hNoP := replyDonationPopInPlace_noResizeDue _ c server scId (determineTargetCore st c) hNoS
-    keep core
-  have hAX := (ipcBufferReadsAgree_propagatePipChainCrossCore _ server core hNoP).trans
-    ((ipcBufferReadsAgree_replyDonationPopInPlace _ c server scId (determineTargetCore st c)
-      hNoS keep core).trans (ipcBufferReadsAgree_storeReplyRendezvousReady st c server rid hNo))
+  have hAX := (ipcBufferReadsAgree_propagatePipChainCrossCore _ server core).trans
+    ((ipcBufferReadsAgree_replyDonationPopInPlace _ c server scId (determineTargetCore st c) keep core).trans (ipcBufferReadsAgree_storeReplyRendezvousReady st c server rid))
   have hTgt : receiverCapTarget? st c = capTargetOf st ct := by
     unfold receiverCapTarget? capTargetOf; rw [hTc]
   unfold replyTransferOnCoreChecked
@@ -352,17 +331,17 @@ theorem replyTransferChecked_donatedCaps_inPlace (ctx : LabelingContext) (st : S
   unfold endpointReplyCrossCoreDispatch
   rw [hEq]
   simp only [hRec, hsv, hAns, hcv]
-  rw [storeReplyRendezvous_eq_hold _ _ _ _ _ hNo,
+  rw [storeReplyRendezvous_eq_hold _ _ _ _ _,
     hDon keep core cv (SeLe4n.ThreadId.toValid?_some_val_eq _ _ hcv)]
   simp only []
-  rw [replyDonationPopInPlace_msg c id _ id _ c server scId _ hNoS hNe keep core,
-    propagatePipChainCrossCore_msg _ _ _ _ _ _ _ hNoP]
+  rw [replyDonationPopInPlace_msg c id _ id _ c server scId _ hNe keep core,
+    propagatePipChainCrossCore_msg _ _ _ _ _ _ _]
   unfold replyTransferCaps
   rw [replyCapRequest_of_routedReply st replier stcb capAddr mi hS hR, hTgt]
   subst hMsg
   unfold performReplyDonatedCapsDelivered
   exact replyHeldCaps_eq_delivered st _ c layout rf len badgeWord badged stcb ct _
-    (propagatePipChainCrossCore_noResizeDue _ _ _ hNoP) hAX hSz4
+     hAX hSz4
 
 /-! ## The reply to a caller recording no server that transfers capabilities -/
 
@@ -415,7 +394,7 @@ theorem replyTransferChecked_unheldCaps_inPlace (ctx : LabelingContext) (st : Sy
         (determineTargetCore st c) layout rf len badgeWord badged stcb.spaceCells[2] stcb.ipcBuffer
         stcb.spaceCells[0] (routedExtraCaps stcb.registerContext) ct.spaceCells[2] ct.ipcBuffer
         ct.spaceCells[0]) := by
-  obtain ⟨rp, scId, hRp, hN, hCode, hCRes, hNo, hLC, hFC, hLR, hFR, -, hPop⟩ :=
+  obtain ⟨rp, scId, hRp, hN, hCode, hCRes, hLC, hFC, hLR, hFR, -, hPop⟩ :=
     replyUnheldPopsInPlace_pop st c rid msg ct hT hG
   have hSc : (⟨replyHeadContextCode st rid - 1⟩ : SeLe4n.SchedContextId) = scId := by
     rw [hCode]; rfl
@@ -435,12 +414,9 @@ theorem replyTransferChecked_unheldCaps_inPlace (ctx : LabelingContext) (st : Sy
     simp only [recordedReplyServer?, hTc, hIpc]
   have hAns : answeredReplyObject? st c = some rid := by
     simp only [answeredReplyObject?, hTc, Option.bind_some, hRO]
-  have hNoS := storeReplyLegReady_noResizeDue st c rid hNo
-  have hNoP := returnUnheldSchedContextInPlace_noResizeDue _ c scId hNoS
-  have hNoQ := settleReturnedContext_noResizeDue _ (determineTargetCore st c) scId hNoP
   have hAX := (ipcBufferReadsAgree_settleReturnedContext _ (determineTargetCore st c) scId).trans
-    ((ipcBufferReadsAgree_returnUnheldSchedContextInPlace _ c scId hNoS).trans
-      (ipcBufferReadsAgree_storeReplyLegReady st c rid hNo))
+    ((ipcBufferReadsAgree_returnUnheldSchedContextInPlace _ c scId).trans
+      (ipcBufferReadsAgree_storeReplyLegReady st c rid))
   have hTgt : receiverCapTarget? st c = capTargetOf st ct := by
     unfold receiverCapTarget? capTargetOf; rw [hTc]
   unfold replyTransferOnCoreChecked
@@ -449,14 +425,14 @@ theorem replyTransferChecked_unheldCaps_inPlace (ctx : LabelingContext) (st : Sy
   unfold endpointReplyCrossCoreDispatch
   rw [hEq]
   simp only [hRec, hAns, hcv, SystemState.unlinkReplyWaiterOpt]
-  rw [storeReplyLeg_eq_hold _ _ _ _ hNo, hPop keep core cv (SeLe4n.ThreadId.toValid?_some_val_eq _ _ hcv)]
+  rw [storeReplyLeg_eq_hold _ _ _ _, hPop keep core cv (SeLe4n.ThreadId.toValid?_some_val_eq _ _ hcv)]
   simp only []
-  rw [returnUnheldSchedContextInPlace_msg c id _ id _ c scId hNoS, settleReturnedContext_msg]
+  rw [returnUnheldSchedContextInPlace_msg c id _ id _ c scId, settleReturnedContext_msg]
   unfold replyTransferCaps
   rw [replyCapRequest_of_routedReply st replier stcb capAddr mi hS hR, hTgt]
   subst hMsg
   unfold performReplyUnheldCapsDelivered
-  exact replyHeldCaps_eq_delivered st _ c layout rf len badgeWord badged stcb ct _ hNoQ hAX hSz4
+  exact replyHeldCaps_eq_delivered st _ c layout rf len badgeWord badged stcb ct _ hAX hSz4
 
 /-! ## The reply to a caller recording no server, its reply object linked to nothing, that transfers capabilities -/
 
@@ -507,7 +483,6 @@ theorem replyTransferChecked_unlinkedCaps_inPlace (ctx : LabelingContext) (st : 
       .ok ((), performReplyUnlinkedCapsDelivered st c rid layout rf len badgeWord badged
         stcb.spaceCells[2] stcb.ipcBuffer stcb.spaceCells[0] (routedExtraCaps stcb.registerContext)
         ct.spaceCells[2] ct.ipcBuffer ct.spaceCells[0]) := by
-  have hNo := replyWakesInPlace_noResizeDue ((replyUnlinkedInPlace_eq_wakes st c ct rid) ▸ hG)
   have hSz' : ¬ msg.registers.size > maxMessageRegisters := by
     rw [hMsg, Architecture.regMessageBody_size]
     have : (4 : Nat) ≤ maxMessageRegisters := by decide
@@ -518,8 +493,7 @@ theorem replyTransferChecked_unlinkedCaps_inPlace (ctx : LabelingContext) (st : 
   have hTc : st.getTcb? c = some ct := (SystemState.getTcb?_eq_some_iff _ _ _).mpr hT
   have hNF : threadHasPendingFault st c = false := by
     simp only [threadHasPendingFault, hTc, Option.bind_some, hPF, Option.isSome_none]
-  have hNoS := storeReplyLegReady_noResizeDue st c rid hNo
-  have hAX := ipcBufferReadsAgree_storeReplyLegReady st c rid hNo
+  have hAX := ipcBufferReadsAgree_storeReplyLegReady st c rid
   have hTgt : receiverCapTarget? st c = capTargetOf st ct := by
     unfold receiverCapTarget? capTargetOf; rw [hTc]
   unfold replyTransferOnCoreChecked
@@ -527,12 +501,12 @@ theorem replyTransferChecked_unlinkedCaps_inPlace (ctx : LabelingContext) (st : 
   simp only [Bool.false_eq_true, ↓reduceIte]
   rw [hD]
   simp only []
-  rw [storeReplyLeg_eq_hold _ _ _ _ hNo]
+  rw [storeReplyLeg_eq_hold _ _ _ _]
   unfold replyTransferCaps
   rw [replyCapRequest_of_routedReply st replier stcb capAddr mi hS hR, hTgt]
   subst hMsg
   unfold performReplyUnlinkedCapsDelivered
-  exact replyHeldCaps_eq_delivered st _ c layout rf len badgeWord badged stcb ct _ hNoS hAX hSz4
+  exact replyHeldCaps_eq_delivered st _ c layout rf len badgeWord badged stcb ct _ hAX hSz4
 
 /-! ## The request a routed long reply makes -/
 

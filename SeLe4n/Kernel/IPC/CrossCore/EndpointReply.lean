@@ -835,7 +835,7 @@ stands and a store to it changes only `objects`. -/
   match replyCode with
   | 0 => true
   | k + 1 =>
-      st.objects.findsInPlace (⟨k⟩ : SeLe4n.ReplyId).toObjId &&
+      st.objects.findsKey (⟨k⟩ : SeLe4n.ReplyId).toObjId &&
       storeLeavesIndexAndTypes st (⟨k⟩ : SeLe4n.ReplyId).toObjId .reply
 
 /-- WS-ZA ZA4.7: **a blocking receive writes only its slots** — the enqueue's
@@ -899,7 +899,7 @@ theorem receiveEnqueue_inPlace_eq (st : SystemState) (endpointId : SeLe4n.ObjId)
         .ok (storeEndpointEnqueue st endpointId true receiver ep.receiveQ.tail) ∧
       (storeEndpointEnqueue st endpointId true receiver ep.receiveQ.tail).getTcb? receiver =
         some (enqueueLinks ep.receiveQ.tail rt) ∧
-      (storeEndpointEnqueue st endpointId true receiver ep.receiveQ.tail).objects.findsInPlace
+      (storeEndpointEnqueue st endpointId true receiver ep.receiveQ.tail).objects.findsKey
         receiver.toObjId = true ∧
       storeLeavesIndexAndTypes (storeEndpointEnqueue st endpointId true receiver ep.receiveQ.tail)
         receiver.toObjId .tcb = true := by
@@ -914,7 +914,7 @@ theorem receiveBlock_replySlotInPlace (st : SystemState) (endpointId : SeLe4n.Ob
     (ep : Endpoint) (receiver : SeLe4n.ThreadId) (replyId : Option SeLe4n.ReplyId)
     (f : TCB → TCB)
     (hE : st.objects[endpointId]? = some (.endpoint ep))
-    (hFR : (storeEndpointEnqueue st endpointId true receiver ep.receiveQ.tail).objects.findsInPlace
+    (hFR : (storeEndpointEnqueue st endpointId true receiver ep.receiveQ.tail).objects.findsKey
         receiver.toObjId = true)
     (hG : receiveBlocksInPlace st endpointId receiver ep.receiveQ.tail replyId = true) :
     ∀ k, SeLe4n.ReplyId.optCode replyId = k + 1 → ∃ r, replySlotInPlace
@@ -1023,7 +1023,7 @@ theorem receiveBlock_inPlace_eq (st : SystemState) (endpointId : SeLe4n.ObjId)
       .ok (S.updateTcb receiver g2) := modifyTcb_eq_updateTcb _ hRes hT hL
   rw [h1]
   simp only []
-  have hT2 := updateTcb_getTcb?_self_of_findsInPlace g2 hT hF
+  have hT2 := updateTcb_getTcb?_self_of_findsKey g2 hT hF
   rw [hT2]
   simp only [hV, ↓reduceIte]
   have hL2 : storeLeavesIndexAndTypes (S.updateTcb receiver g2) receiver.toObjId .tcb = true :=
@@ -1054,12 +1054,12 @@ theorem receiveBlock_receiver_blocked (st : SystemState) (endpointId : SeLe4n.Ob
   rw [storeEndpointEnqueueCode_eq, Endpoint.ofOptCode_recvTailCode]
   generalize storeEndpointEnqueue st endpointId true receiver ep.receiveQ.tail = S at hT hF hSlot ⊢
   let g2 := fun t : TCB => (TCB.setIpcState { t with pendingMessage := none } (.blockedOnReceive endpointId))
-  have hT2 := updateTcb_getTcb?_self_of_findsInPlace g2 hT hF
-  have hF2 : (S.updateTcb receiver g2).objects.findsInPlace receiver.toObjId = true := by
-    rw [updateTcb_findsInPlace g2 hT hF]; exact hF
+  have hT2 := updateTcb_getTcb?_self_of_findsKey g2 hT hF
+  have hF2 : (S.updateTcb receiver g2).objects.findsKey receiver.toObjId = true := by
+    rw [updateTcb_findsKey g2 hT hF]; exact hF
   rw [storeReplyStasher_eq_record receiver hSlot]
   obtain ⟨hT2', hF2', _⟩ := recordReplyStasher_tcbSlotFrame (recv := receiver) hSlot hT2
-  have hT3 := updateTcb_getTcb?_self_of_findsInPlace
+  have hT3 := updateTcb_getTcb?_self_of_findsKey
     (fun t : TCB => { t with pendingReceiveReplyCode := SeLe4n.ReplyId.optCode replyId }) hT2'
     ((hF2' _).trans hF2)
   obtain ⟨t', h', e⟩ := (removeRunnableOnCore_objectsAgreeOffRunLinks _ receiver

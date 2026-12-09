@@ -20,8 +20,8 @@ the receiver's priority chain on the state the transfer left.  The transfer
 writes CNode slots, their derivation links, an untyped source's free index and
 the receiver's buffer and space-slot link words, never a thread's state, so a rendezvous that donates
 nothing still donates nothing after it (`receiveTransferCaps_keepsBindings`,
-which needs no `invExt`: every write lands on a key already present while no
-resize is due).  The in-place call (`performCallCapsDelivered`) is the
+which needs no `invExt`: every write lands on a key already present, and an
+insert at a present key never resizes).  The in-place call (`performCallCapsDelivered`) is the
 rendezvous, the transfer in place (`capTransferK`), the priority walk and the
 frame carrying the transfer's report (`callRendezvousCaps_eq_delivered`).
 -/
@@ -36,21 +36,20 @@ open SeLe4n.Model SeLe4n.Kernel.RobinHood
 def TCB.sameOffLinks (t t' : TCB) : Prop := t'.withoutLinks = t.withoutLinks
 
 /-- The states after `B` that keep every thread of `B` as it was, up to its
-space-slot link words, and make no other object a thread, with no resize
-due. -/
+space-slot link words, and make no other object a thread. -/
 def KeepsBindings (B s : SystemState) : Prop :=
-  s.objects.noResizeDue ∧ ∀ (tid : SeLe4n.ThreadId) (tcb' : TCB),
+  ∀ (tid : SeLe4n.ThreadId) (tcb' : TCB),
     s.objects[tid.toObjId]? = some (.tcb tcb') →
     ∃ tcb, B.objects[tid.toObjId]? = some (.tcb tcb) ∧ TCB.sameOffLinks tcb tcb'
 
-theorem KeepsBindings.refl (B : SystemState) (h : B.objects.noResizeDue) : KeepsBindings B B :=
-  ⟨h, fun _ t h => ⟨t, h, rfl⟩⟩
+theorem KeepsBindings.refl (B : SystemState) : KeepsBindings B B :=
+  fun _ t h => ⟨t, h, rfl⟩
 
 /-- A thread's scheduling-context binding is not a link word. -/
 theorem KeepsBindings.sameSchedContextBindings {B s : SystemState} (h : KeepsBindings B s) :
     sameSchedContextBindings B s := by
   intro tid tcb' hO
-  obtain ⟨t, hB, hE⟩ := h.2 tid tcb' hO
+  obtain ⟨t, hB, hE⟩ := h tid tcb' hO
   exact ⟨t, hB, (congrArg TCB.schedContextBinding hE).symm⟩
 
 /-- A write of one present key that keeps a thread a thread up to its link
@@ -59,7 +58,6 @@ theorem KeepsBindings.mapValueAt {B s : SystemState} (h : KeepsBindings B s) (k 
     (F : KernelObject → KernelObject)
     (hF : ∀ o t', F o = .tcb t' → ∃ t, o = .tcb t ∧ TCB.sameOffLinks t t') :
     KeepsBindings B { s with objects := s.objects.mapValueAt k F } := by
-  refine ⟨(RHTable.noResizeDue_mapValueAt _ _ _).mpr h.1, ?_⟩
   intro tid tcb' hO
   simp only [RHTable_getElem?_eq_get?, RHTable.get?_mapValueAt] at hO
   split at hO
@@ -69,15 +67,15 @@ theorem KeepsBindings.mapValueAt {B s : SystemState} (h : KeepsBindings B s) (k 
       rw [hg] at hO
       simp only [Option.map_some, Option.some.injEq] at hO
       obtain ⟨t, rfl, hb⟩ := hF o tcb' hO
-      obtain ⟨t0, h0, e0⟩ := h.2 tid t (by simpa only [RHTable_getElem?_eq_get?] using hg)
+      obtain ⟨t0, h0, e0⟩ := h tid t (by simpa only [RHTable_getElem?_eq_get?] using hg)
       exact ⟨t0, h0, hb.trans e0⟩
-  · exact h.2 tid tcb' (by simpa only [RHTable_getElem?_eq_get?] using hO)
+  · exact h tid tcb' (by simpa only [RHTable_getElem?_eq_get?] using hO)
 
 theorem KeepsBindings.setSlotLinkWords {B s : SystemState} (h : KeepsBindings B s)
     (o : SeLe4n.ObjId) (sl : SeLe4n.Slot) (f : LinkField) (c w : Nat) :
     KeepsBindings B (s.setSlotLinkWords o sl f c w) := by
-  rw [setSlotLinkWords_eq_modifyObject _ _ _ _ _ _ h.1,
-    SystemState.modifyObject_eq_mapValueAt _ _ _ h.1]
+  rw [setSlotLinkWords_eq_modifyObject _ _ _ _ _ _,
+    SystemState.modifyObject_eq_mapValueAt _ _ _]
   refine h.mapValueAt o _ ?_
   intro ob t' hEq
   cases ob <;> simp only [KernelObject.setLinkWords] at hEq <;> try cases hEq
@@ -102,7 +100,7 @@ theorem KeepsBindings.storeObject_cnode {B s s' : SystemState} (h : KeepsBinding
   simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at hS
   rw [← hS]
   have := h.mapValueAt k (fun _ => .cnode cn) (fun _ _ hE => by cases hE)
-  rw [RHTable.insert_eq_mapValueAt _ (RHTable.findsInPlace_of_get? h.1 hg)]
+  rw [RHTable.insert_eq_mapValueAt_of_findsKey _ (RHTable.findsKey_of_get? hg)]
   exact this
 
 theorem KeepsBindings.storeCNodeWith {B s : SystemState} (h : KeepsBindings B s)
@@ -127,9 +125,9 @@ theorem KeepsBindings.recordUnwrappedBadge {B s : SystemState} (h : KeepsBinding
     (rtcb : TCB) (i : Nat) (b : SeLe4n.Badge) :
     KeepsBindings B (recordUnwrappedBadge s rtcb i b) := by
   have hO := recordUnwrappedBadge_objects s rtcb i b
-  exact ⟨hO ▸ h.1, fun tid t ht => h.2 tid t (hO ▸ ht)⟩
+  exact fun tid t ht => h tid t (hO ▸ ht)
 
-/-- **The transfer keeps every thread's binding**, with no resize due. -/
+/-- **The transfer keeps every thread's binding**. -/
 theorem receiveTransferCaps_keepsBindings
     (req : Option (Capability × Array SeLe4n.CPtr))
     (endpointId : Option SeLe4n.ObjId) (target? : Option (TCB × Option CSpaceAddr))
@@ -149,15 +147,14 @@ theorem receiveTransferCaps_keepsBindings
           (fun _ _ _ _ _ _ hT B h => h.ipcTransferSingleCap _ _ _ hT) h B hK
 
 /-- The states after `B` that hold every thread of `B`, up to its space-slot
-link words, with no resize due: `KeepsBindings` read forward. -/
+link words: `KeepsBindings` read forward. -/
 def CarriesThreads (B s : SystemState) : Prop :=
-  s.objects.noResizeDue ∧ ∀ (tid : SeLe4n.ThreadId) (tcb : TCB),
+  ∀ (tid : SeLe4n.ThreadId) (tcb : TCB),
     B.objects[tid.toObjId]? = some (.tcb tcb) →
     ∃ tcb', s.objects[tid.toObjId]? = some (.tcb tcb') ∧ TCB.sameOffLinks tcb tcb'
 
-theorem CarriesThreads.refl (B : SystemState) (h : B.objects.noResizeDue) :
-    CarriesThreads B B :=
-  ⟨h, fun _ t h => ⟨t, h, rfl⟩⟩
+theorem CarriesThreads.refl (B : SystemState) : CarriesThreads B B :=
+  fun _ t h => ⟨t, h, rfl⟩
 
 /-- A write of one present key that keeps a thread there a thread up to its
 link words carries every thread. -/
@@ -165,9 +162,8 @@ theorem CarriesThreads.mapValueAt {B s : SystemState} (h : CarriesThreads B s) (
     (F : KernelObject → KernelObject)
     (hF : ∀ t, s.objects[k]? = some (.tcb t) → ∃ t', F (.tcb t) = .tcb t' ∧ TCB.sameOffLinks t t') :
     CarriesThreads B { s with objects := s.objects.mapValueAt k F } := by
-  refine ⟨(RHTable.noResizeDue_mapValueAt _ _ _).mpr h.1, ?_⟩
   intro tid tcb hB
-  obtain ⟨t1, h1, e1⟩ := h.2 tid tcb hB
+  obtain ⟨t1, h1, e1⟩ := h tid tcb hB
   simp only [RHTable_getElem?_eq_get?, RHTable.get?_mapValueAt]
   have hg : s.objects.get? tid.toObjId = some (.tcb t1) := by
     simpa only [RHTable_getElem?_eq_get?] using h1
@@ -183,8 +179,8 @@ theorem CarriesThreads.mapValueAt {B s : SystemState} (h : CarriesThreads B s) (
 theorem CarriesThreads.setSlotLinkWords {B s : SystemState} (h : CarriesThreads B s)
     (o : SeLe4n.ObjId) (sl : SeLe4n.Slot) (f : LinkField) (c w : Nat) :
     CarriesThreads B (s.setSlotLinkWords o sl f c w) := by
-  rw [setSlotLinkWords_eq_modifyObject _ _ _ _ _ _ h.1,
-    SystemState.modifyObject_eq_mapValueAt _ _ _ h.1]
+  rw [setSlotLinkWords_eq_modifyObject _ _ _ _ _ _,
+    SystemState.modifyObject_eq_mapValueAt _ _ _]
   refine h.mapValueAt o _ ?_
   intro t _
   exact ⟨_, rfl, rfl⟩
@@ -208,7 +204,7 @@ theorem CarriesThreads.storeObject_cnode {B s s' : SystemState} (h : CarriesThre
   simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at hS
   rw [← hS]
   have := h.mapValueAt k (fun _ => .cnode cn) (fun _ ht => by rw [hk] at ht; cases ht)
-  rw [RHTable.insert_eq_mapValueAt _ (RHTable.findsInPlace_of_get? h.1 hg)]
+  rw [RHTable.insert_eq_mapValueAt_of_findsKey _ (RHTable.findsKey_of_get? hg)]
   exact this
 
 theorem CarriesThreads.storeCNodeWith {B s : SystemState} (h : CarriesThreads B s)
@@ -233,9 +229,9 @@ theorem CarriesThreads.recordUnwrappedBadge {B s : SystemState} (h : CarriesThre
     (rtcb : TCB) (i : Nat) (b : SeLe4n.Badge) :
     CarriesThreads B (recordUnwrappedBadge s rtcb i b) := by
   have hO := recordUnwrappedBadge_objects s rtcb i b
-  exact ⟨hO ▸ h.1, fun tid t ht => by rw [hO]; exact h.2 tid t ht⟩
+  exact fun tid t ht => by rw [hO]; exact h tid t ht
 
-/-- **The transfer carries every thread**, with no resize due. -/
+/-- **The transfer carries every thread**. -/
 theorem receiveTransferCaps_carriesThreads
     (req : Option (Capability × Array SeLe4n.CPtr))
     (endpointId : Option SeLe4n.ObjId) (target? : Option (TCB × Option CSpaceAddr))
@@ -292,7 +288,7 @@ theorem callRendezvousCaps_eq_delivered (st : SystemState) (endpointId : SeLe4n.
     (caller r : SeLe4n.ThreadId) (next : Option SeLe4n.ThreadId) (rid : SeLe4n.ReplyId)
     (layout : SeLe4n.SyscallRegisterLayout) (rf : SeLe4n.RegisterFile) (len : Nat)
     (badgeWord : SeLe4n.Badge) (badged : Bool) (core : Concurrency.CoreId) (ctcb rt : TCB)
-    (count : Nat) (hNo : st.objects.noResizeDue) (hNe : caller ≠ r)
+    (count : Nat) (hNe : caller ≠ r)
     (hSz : Architecture.regMessageLength layout len ≤ 4) :
     (match receiveTransferCaps (frameCapRequestOf st ctcb count) (some endpointId)
         (capTargetOf st rt)
@@ -306,28 +302,23 @@ theorem callRendezvousCaps_eq_delivered (st : SystemState) (endpointId : SeLe4n.
       performCallCapsDelivered st endpointId caller r (ThreadId.optCode next) rid layout rf len
         badgeWord badged core ctcb.spaceCells[2] ctcb.ipcBuffer ctcb.spaceCells[0] count rt.spaceCells[2]
         rt.ipcBuffer rt.spaceCells[0] := by
-  have hNoX := storeCallRendezvousReady_noResizeDue st endpointId caller r
-    (ThreadId.optCode next) rid core hNo
   have hA := ipcBufferReadsAgree_storeCallRendezvousReady st endpointId caller r
-    (ThreadId.optCode next) rid core hNo
+    (ThreadId.optCode next) rid core
   unfold performCallCapsDelivered
   have hK := capTransferK_eq
     (storeCallRendezvousReady st endpointId caller r (ThreadId.optCode next) rid core)
     endpointId ctcb count rt (fun i Y => finishCallCaps i Y r core layout rf len badgeWord badged)
   simp only at hK
   rw [hK, hA.frameCapRequestOf, hA.capTargetOf,
-    storeCallRendezvous_eq_hold _ _ _ _ _ _ _ _ hNo hNe]
+    storeCallRendezvous_eq_hold _ _ _ _ _ _ _ _ hNe]
   generalize storeCallRendezvousReady st endpointId caller r (ThreadId.optCode next) rid core = X
-    at hNoX
-  rw [receiveTransferCaps_mapTcbInPlace (LinkBlindWrite.withMessageSlots _ _ _) r _ _ _ X hNoX]
+  rw [receiveTransferCaps_mapTcbInPlace (LinkBlindWrite.withMessageSlots _ _ _) r _ _ _ X]
   obtain ⟨s, Y1, hT⟩ := receiveTransferCaps_ok (frameCapRequestOf st ctcb count)
     (some endpointId) (capTargetOf st rt) X
-  have hNo1 := receiveTransferCaps_noResizeDue _ _ _ X Y1 s hNoX hT
   rw [hT]
   simp only [mapStepState]
-  rw [propagatePipChainCrossCore_msg _ _ _ _ _ _ _ hNo1, Architecture.stageWokenDelivery_some,
+  rw [propagatePipChainCrossCore_msg _ _ _ _ _ _ _, Architecture.stageWokenDelivery_some,
     stageDeliveredMessage_holdMessage_caps _ _ _ _
-      (propagatePipChainCrossCore_noResizeDue _ _ _ hNo1)
       (by rw [Architecture.regMessageBody_size]; exact hSz),
     returnFrameOfMessage_regMessageBody_caps]
   rfl
@@ -361,17 +352,11 @@ theorem callDispatchChecked_inPlace_transfer (ctx : LabelingContext) (st : Syste
   simp only [callTakesReplyInPlace, sendWakesInPlace, Bool.and_eq_true, Bool.not_eq_true'] at hG'
   have hCRes : caller.isReserved = false := hG'.1.1.1.1.1.1.1.1.2
   have hRRes : r.isReserved = false := hG'.1.1.1.1.1.1.1.1.1.1.1.1.1.1
-  have hNo : st.objects.noResizeDue :=
-    RobinHood.RHTable.noResizeDue_of_findsInPlace hG'.1.1.1.1.1.1.1.1.1.1.1.1.2
   have hEp : st.getEndpoint? endpointId = some ep :=
     (SystemState.getEndpoint?_eq_some_iff _ _ _).mpr hE
   have hK0 : KeepsBindings (storeCallRendezvous st endpointId caller r rt.queueNext rid msg core)
       (storeCallRendezvous st endpointId caller r rt.queueNext rid msg core) := by
-    apply KeepsBindings.refl
-    rw [storeCallRendezvous_eq_hold _ _ _ _ _ _ _ _ hNo
-      (callTakesReplyInPlace_ne ((callWakesInPlace_takesReply hG).1))]
-    exact (SystemState.mapTcbInPlace_noResizeDue _ _ _).mpr
-      (storeCallRendezvousReady_noResizeDue _ _ _ _ _ _ _ hNo)
+    exact KeepsBindings.refl _
   obtain ⟨hEq, hDon⟩ := callRendezvous_inPlace st endpointId ep caller r rt rid payload msg
     core hM hE hH hT hRid hGr hG
   obtain ⟨cv, hcv⟩ := Option.isSome_iff_exists.mp ((SeLe4n.ThreadId.toValid?_isSome_iff caller).mpr hCRes)
@@ -434,7 +419,7 @@ theorem callNoReplyCaps_eq_delivered (st : SystemState) (endpointId : SeLe4n.Obj
     (caller r : SeLe4n.ThreadId) (next : Option SeLe4n.ThreadId)
     (layout : SeLe4n.SyscallRegisterLayout) (rf : SeLe4n.RegisterFile) (len : Nat)
     (badgeWord : SeLe4n.Badge) (badged : Bool) (core : Concurrency.CoreId) (ctcb rt : TCB)
-    (count : Nat) (hNo : st.objects.noResizeDue)
+    (count : Nat)
     (hSz : Architecture.regMessageLength layout len ≤ 4)
     (hReady : ∃ t, (storeCallNoReplyReady st endpointId caller r true (ThreadId.optCode next)
       core).getTcb? r = some t ∧ t.ipcState = .ready) :
@@ -450,10 +435,8 @@ theorem callNoReplyCaps_eq_delivered (st : SystemState) (endpointId : SeLe4n.Obj
         rt.spaceCells[2] rt.ipcBuffer rt.spaceCells[0]
         (Architecture.regMessageWord layout rf len 0) (Architecture.regMessageWord layout rf len 1)
         (Architecture.regMessageWord layout rf len 2) (Architecture.regMessageWord layout rf len 3) := by
-  have hNoX := storeCallNoReplyReady_noResizeDue st endpointId caller r true
-    (ThreadId.optCode next) core hNo
   have hA := ipcBufferReadsAgree_storeCallNoReplyReady st endpointId caller r true
-    (ThreadId.optCode next) core hNo
+    (ThreadId.optCode next) core
   unfold performCallNoReplyCapsDelivered
   have hK := capTransferK_eq
     (storeCallNoReplyReady st endpointId caller r true (ThreadId.optCode next) core)
@@ -461,16 +444,15 @@ theorem callNoReplyCaps_eq_delivered (st : SystemState) (endpointId : SeLe4n.Obj
       (Architecture.regMessageWord layout rf len 0) (Architecture.regMessageWord layout rf len 1)
       (Architecture.regMessageWord layout rf len 2) (Architecture.regMessageWord layout rf len 3))
   simp only at hK
-  rw [hK, hA.frameCapRequestOf, hA.capTargetOf, storeCallNoReply_eq_hold _ _ _ _ _ _ _ _ hNo]
+  rw [hK, hA.frameCapRequestOf, hA.capTargetOf, storeCallNoReply_eq_hold _ _ _ _ _ _ _ _]
   generalize storeCallNoReplyReady st endpointId caller r true (ThreadId.optCode next) core = X
-    at hNoX hReady
-  rw [receiveTransferCaps_mapTcbInPlace (LinkBlindWrite.withMessageSlots _ _ _) r _ _ _ X hNoX]
+    at hReady
+  rw [receiveTransferCaps_mapTcbInPlace (LinkBlindWrite.withMessageSlots _ _ _) r _ _ _ X]
   obtain ⟨s, Y1, hT⟩ := receiveTransferCaps_ok (frameCapRequestOf st ctcb count)
     (some endpointId) (capTargetOf st rt) X
-  have hNo1 := receiveTransferCaps_noResizeDue _ _ _ X Y1 s hNoX hT
   obtain ⟨t0, hT0, hR0⟩ := hReady
   obtain ⟨t1, hT1, hS1⟩ := (receiveTransferCaps_carriesThreads _ _ _
-    (CarriesThreads.refl X hNoX) hT).2 r t0 ((SystemState.getTcb?_eq_some_iff _ _ _).mp hT0)
+    (CarriesThreads.refl X) hT) r t0 ((SystemState.getTcb?_eq_some_iff _ _ _).mp hT0)
   have hR1 : t1.ipcState = .ready := by
     have := congrArg TCB.ipcState hS1
     exact this.trans hR0
@@ -479,7 +461,7 @@ theorem callNoReplyCaps_eq_delivered (st : SystemState) (endpointId : SeLe4n.Obj
   rw [deliverCapsFrameWords_eq _ Y1 r layout rf len badgeWord badged t1
       ((SystemState.getTcb?_eq_some_iff _ _ _).mpr hT1) hR1,
     Architecture.stageWokenDelivery_some,
-    stageDeliveredMessage_holdMessage_caps _ _ _ _ hNo1
+    stageDeliveredMessage_holdMessage_caps _ _ _ _
       (by rw [Architecture.regMessageBody_size]; exact hSz),
     returnFrameOfMessage_regMessageBody_caps]
   rfl
@@ -558,11 +540,11 @@ transfer reads of them (`capTransferK`), read before the take. -/
 /-- A thread made ready before a run that keeps every thread's binding is
 still ready after it. -/
 theorem ready_of_keepsBindings_receiverReady {W Y : SystemState} {r : SeLe4n.ThreadId}
-    (hNoW : W.objects.noResizeDue) (hK : KeepsBindings (W.updateTcb r receiverReady) Y)
+    (hK : KeepsBindings (W.updateTcb r receiverReady) Y)
     {t : TCB} (h : Y.getTcb? r = some t) : t.ipcState = .ready := by
-  obtain ⟨t0, h0, e0⟩ := hK.2 r t ((SystemState.getTcb?_eq_some_iff _ _ _).mp h)
+  obtain ⟨t0, h0, e0⟩ := hK r t ((SystemState.getTcb?_eq_some_iff _ _ _).mp h)
   have h0' := (SystemState.getTcb?_eq_some_iff _ _ _).mpr h0
-  rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _ hNoW,
+  rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _,
     SystemState.mapTcbInPlace_getTcb?_self] at h0'
   have hI : t.ipcState = t0.ipcState := by
     have h' := congrArg TCB.ipcState (show t.withoutLinks = t0.withoutLinks from e0)
@@ -579,18 +561,15 @@ theorem ready_of_keepsBindings_receiverReady {W Y : SystemState} {r : SeLe4n.Thr
 receive found it. -/
 theorem ipcBufferReadsAgree_takeReady (st : SystemState) (endpointId : SeLe4n.ObjId)
     (s : SeLe4n.ThreadId) (next : Option SeLe4n.ThreadId) (receiver : SeLe4n.ThreadId)
-    (core : Concurrency.CoreId) (hNo : st.objects.noResizeDue) :
+    (core : Concurrency.CoreId) :
     ipcBufferReadsAgree ((wakeThread ((storePopHead st endpointId false s next).updateTcb
       s receiverReady) s core).1.updateTcb receiver receiverReady) st := by
   have hR : ∀ t : TCB, (receiverReady t).spaceCells[2] = t.spaceCells[2] ∧
       (receiverReady t).ipcBuffer = t.ipcBuffer := fun _ => ⟨rfl, rfl⟩
-  have h1 := storePopHead_noResizeDue st endpointId false s next hNo
-  have h2 := updateTcb_noResizeDue _ s receiverReady h1
-  have h3 := wakeThread_noResizeDue _ s core h2
-  exact (ipcBufferReadsAgree_updateTcb _ receiver receiverReady hR h3).trans
-    ((ipcBufferReadsAgree_wakeThread _ s core h2).trans
-      ((ipcBufferReadsAgree_updateTcb _ s receiverReady hR h1).trans
-        (ipcBufferReadsAgree_storePopHead st endpointId false s next hNo)))
+  exact (ipcBufferReadsAgree_updateTcb _ receiver receiverReady hR).trans
+    ((ipcBufferReadsAgree_wakeThread _ s core).trans
+      ((ipcBufferReadsAgree_updateTcb _ s receiverReady hR).trans
+        (ipcBufferReadsAgree_storePopHead st endpointId false s next)))
 
 /-! ## The take of a blocked call, delivered -/
 

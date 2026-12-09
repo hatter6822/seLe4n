@@ -7,8 +7,8 @@ import SeLe4n.Kernel.RobinHood.Invariant.MapValueAt
 /-!
 # In-place writes commute
 
-WS-ZA ZA4.7.  On a table with no resize due, every write to a present key is
-`mapValueAt` (`insert_eq_mapValueAt`, `modify_eq_mapValueAt`): one slot's value
+WS-ZA ZA4.7.  Every write to a present key is `mapValueAt`
+(`insert_eq_mapValueAt_of_findsKey`, `modify_eq_mapValueAt`): one slot's value
 rewritten where it stands, no key moved.  Two such writes at different keys
 touch different slots, so they commute (`mapValueAt_comm`), and two at one key
 compose (`mapValueAt_mapValueAt`).  A fast path that writes one key's value
@@ -25,9 +25,6 @@ variable {α β : Type} [BEq α] [Hashable α]
   findIdxLoop t.capacity (idealIndex k t.capacity t.hCapPos) k 0 t.slots
     t.capacity t.hSlotsLen t.hCapPos
 
-/-- No resize is due: an insert at a present key rewrites it in place. -/
-def RHTable.noResizeDue (t : RHTable α β) : Prop := ¬ t.size * 4 ≥ t.capacity * 3
-
 omit [BEq α] [Hashable α] in
 theorem RHTable.ext_slots {t t' : RHTable α β} (hs : t.slots = t'.slots)
     (hz : t.size = t'.size) (hc : t.capacity = t'.capacity) : t = t' := by
@@ -41,9 +38,6 @@ theorem RHTable.probe_mapValueAt (t : RHTable α β) (k x : α) (f : β → β) 
 
 theorem RHTable.mapValueAt_slots (t : RHTable α β) (k : α) (f : β → β) :
     (t.mapValueAt k f).slots = t.slots.modify (t.probe k) (RHEntry.mapValue f) := rfl
-
-@[simp] theorem RHTable.noResizeDue_mapValueAt (t : RHTable α β) (k : α) (f : β → β) :
-    (t.mapValueAt k f).noResizeDue ↔ t.noResizeDue := Iff.rfl
 
 /-- Two keys whose probes land in one slot below the capacity are one key. -/
 theorem RHTable.eq_of_probe_eq [LawfulBEq α] (t : RHTable α β) {k k' : α}
@@ -122,25 +116,6 @@ theorem RHTable.insert_eq_mapValueAt_of_findsKey [LawfulBEq α] {t : RHTable α 
   · rw [RHTable.insert_of_findsKey k v h]
     rfl
 
-/-- **An in-place insert is a slot write**. -/
-theorem RHTable.insert_eq_mapValueAt [LawfulBEq α] {t : RHTable α β} {k : α} (v : β)
-    (h : t.findsInPlace k = true) : t.insert k v = t.mapValueAt k (fun _ => v) :=
-  RHTable.insert_eq_mapValueAt_of_findsKey v (RHTable.findsKey_of_findsInPlace h)
-
-/-- A present key under no resize is found in place. -/
-theorem RHTable.findsInPlace_of_get? [LawfulBEq α] {t : RHTable α β} {k : α} {v : β}
-    (hNo : t.noResizeDue) (h : t.get? k = some v) : t.findsInPlace k = true := by
-  unfold RHTable.findsInPlace
-  simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_false_iff_not,
-    decide_eq_true_eq]
-  refine ⟨hNo, ?_⟩
-  unfold RHTable.get? at h
-  simp only [getLoop_eq_findIdxLoop] at h
-  apply Classical.byContradiction
-  intro hge
-  rw [Array.getElem?_eq_none (by rw [t.hSlotsLen]; omega)] at h
-  cases h
-
 /-- The value a present key's slot holds. -/
 theorem RHTable.slot_of_get? [LawfulBEq α] {t : RHTable α β} {k : α} {v : β}
     (h : t.get? k = some v) :
@@ -204,22 +179,14 @@ theorem RHTable.mapValueAt_id (t : RHTable α β) (k : α) : t.mapValueAt k id =
     · cases t.slots[n] <;> rfl
     · rfl
 
-/-- **`modify` under no resize is a slot write**. -/
-theorem RHTable.modify_eq_mapValueAt [LawfulBEq α] {t : RHTable α β} (k : α) (f : β → β)
-    (hNo : t.noResizeDue) : t.modify k f = t.mapValueAt k f := by
+/-- **`modify` is a slot write**. -/
+theorem RHTable.modify_eq_mapValueAt [LawfulBEq α] {t : RHTable α β} (k : α) (f : β → β) : t.modify k f = t.mapValueAt k f := by
   cases hg : t.get? k with
   | none =>
     unfold RHTable.modify; rw [hg, RHTable.mapValueAt_of_get?_none hg]
   | some v =>
-    rw [RHTable.modify_of_get? hg, RHTable.insert_eq_mapValueAt _ (RHTable.findsInPlace_of_get? hNo hg)]
+    rw [RHTable.modify_of_get? hg, RHTable.insert_eq_mapValueAt_of_findsKey _ (RHTable.findsKey_of_get? hg)]
     exact RHTable.mapValueAt_congr hg rfl
-
-/-- An insert's no-resize state is the table's when it lands in place. -/
-theorem RHTable.noResizeDue_of_findsInPlace {t : RHTable α β} {k : α}
-    (h : t.findsInPlace k = true) : t.noResizeDue := by
-  unfold RHTable.findsInPlace at h
-  simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_false_iff_not] at h
-  exact h.1
 
 theorem Array.set_modify_same {γ : Type} (a : Array γ) (i : Nat) (g : γ → γ) (v : γ)
     (h : i < (a.modify i g).size) (h' : i < a.size) :

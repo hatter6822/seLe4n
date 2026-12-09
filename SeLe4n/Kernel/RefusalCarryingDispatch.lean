@@ -345,9 +345,6 @@ theorem notificationSignalCheckedArmR_eq_general (ctx : LabelingContext)
           · next k hK =>
             split
             · next hW =>
-              have hNo : st.objects.noResizeDue := by
-                simp only [signalWakesInPlace, Bool.and_eq_true] at hW
-                exact RobinHood.RHTable.noResizeDue_of_findsInPlace hW.1.1.2
               have hHead : ntfn.waitHead = some ⟨k⟩ := by
                 rw [← Notification.ofOptCode_waitHeadCode, hK]; rfl
               have hWk : signalWokenThread? st notifId = some ⟨k⟩ := by

@@ -37,8 +37,8 @@ open SeLe4n.Model SeLe4n.Kernel.RobinHood SeLe4n.Kernel.Concurrency
 
 /-! ## Stores
 
-The receive side's stores write objects already there, so on a table with no
-resize due each is a slot write and commutes with any thread write at another
+The receive side's stores write objects already there, so each is a slot write
+(an insert at a present key never resizes) and commutes with any thread write at another
 key, or at the same key when the two writes commute. -/
 
 section Stores
@@ -48,23 +48,23 @@ variable {G : TCB → TCB} (x : SeLe4n.ThreadId)
 /-- An insert at a present key commutes with a slot write at another key. -/
 
 theorem RHTable.insert_mapValueAt_comm_ne {α β : Type} [BEq α] [Hashable α] [LawfulBEq α]
-    (t : RHTable α β) (x k : α) (F : β → β) (v obj : β) (hNo : t.noResizeDue)
+    (t : RHTable α β) (x k : α) (F : β → β) (v obj : β)
     (hk : t.get? k = some v) (hx : x ≠ k) :
     (t.mapValueAt x F).insert k obj = (t.insert k obj).mapValueAt x F := by
   have hk' : (t.mapValueAt x F).get? k = some v := by
     rw [RHTable.get?_mapValueAt, hk]
     have : (x == k) = false := by simp [hx]
     rw [this]; rfl
-  rw [RHTable.insert_eq_mapValueAt _ (RHTable.findsInPlace_of_get? hNo hk),
-    RHTable.insert_eq_mapValueAt _
-      (RHTable.findsInPlace_of_get? ((RHTable.noResizeDue_mapValueAt t x F).mpr hNo) hk')]
+  rw [RHTable.insert_eq_mapValueAt_of_findsKey _ (RHTable.findsKey_of_get? hk),
+    RHTable.insert_eq_mapValueAt_of_findsKey _
+      (RHTable.findsKey_of_get? hk')]
   exact (RHTable.mapValueAt_comm _ _ _ hx).symm
 
 /-- A store at a present key other than the thread's, which keeps the index
 and the kinds, commutes with the thread write. -/
 
 theorem storeObject_mapTcbInPlace_ne (Z : SystemState) (k : SeLe4n.ObjId) (o0 o : KernelObject)
-    (hk : Z.objects[k]? = some o0) (hne : k ≠ x.toObjId) (hNo : Z.objects.noResizeDue)
+    (hk : Z.objects[k]? = some o0) (hne : k ≠ x.toObjId)
     (hL : storeLeavesIndexAndTypes Z k o.objectType = true) :
     storeObject k o (Z.mapTcbInPlace x G) =
       .ok ((), ({ Z with objects := Z.objects.insert k o } : SystemState).mapTcbInPlace x G) := by
@@ -79,7 +79,7 @@ theorem storeObject_mapTcbInPlace_ne (Z : SystemState) (k : SeLe4n.ObjId) (o0 o 
   rw [storeObject_eq_of_leaves hL']
   unfold SystemState.mapTcbInPlace
   simp only [Except.ok.injEq, Prod.mk.injEq, true_and]
-  rw [RHTable.insert_mapValueAt_comm_ne _ _ _ _ _ _ hNo hg (Ne.symm hne)]
+  rw [RHTable.insert_mapValueAt_comm_ne _ _ _ _ _ _ hg (Ne.symm hne)]
 
 /-- A thread that is there is stored over in its kind. -/
 
@@ -92,7 +92,7 @@ theorem storeLeavesIndexAndTypes_tcb_of_getTcb? {Z : SystemState} {t : SeLe4n.Th
 another thread or commutes with it there. -/
 
 theorem modifyTcb_mapTcbInPlace (Z : SystemState) (t : SeLe4n.ThreadId) (f : TCB → TCB)
-    (hNo : Z.objects.noResizeDue) (hc : t = x → ∀ y, f (G y) = G (f y)) :
+    (hc : t = x → ∀ y, f (G y) = G (f y)) :
     modifyTcb (Z.mapTcbInPlace x G) t f = (modifyTcb Z t f).map (·.mapTcbInPlace x G) := by
   by_cases hR : t.isReserved = true
   · unfold modifyTcb lookupTcb; simp only [hR, ↓reduceIte]; rfl
@@ -108,14 +108,14 @@ theorem modifyTcb_mapTcbInPlace (Z : SystemState) (t : SeLe4n.ThreadId) (f : TCB
       rw [modifyTcb_eq_updateTcb f hR' hT (storeLeavesIndexAndTypes_tcb_of_getTcb? hT),
         modifyTcb_eq_updateTcb f hR' hT' (storeLeavesIndexAndTypes_tcb_of_getTcb? hT')]
       show Except.ok _ = Except.ok _
-      rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _ hNo,
-        SystemState.updateTcb_eq_mapTcbInPlace (Z.mapTcbInPlace x G) _ _ hNo]
+      rw [SystemState.updateTcb_eq_mapTcbInPlace (Z.mapTcbInPlace x G) _ _,
+        SystemState.updateTcb_eq_mapTcbInPlace _ _ _]
       exact congrArg Except.ok (SystemState.mapTcbInPlace_swap Z G f hc)
 
 /-- A store of a non-thread object at a present key, which keeps the index and
 the kinds, commutes with the thread write wherever it is. -/
 theorem storeObject_mapTcbInPlace_of_fixed (Z : SystemState) (k : SeLe4n.ObjId) (o0 o : KernelObject)
-    (hk : Z.objects[k]? = some o0) (hNo : Z.objects.noResizeDue)
+    (hk : Z.objects[k]? = some o0)
     (hFix : KernelObject.mapTcb G o = o) (hFix0 : KernelObject.mapTcb G o0 = o0)
     (hL : storeLeavesIndexAndTypes Z k o.objectType = true) :
     storeObject k o (Z.mapTcbInPlace x G) =
@@ -129,7 +129,7 @@ theorem storeObject_mapTcbInPlace_of_fixed (Z : SystemState) (k : SeLe4n.ObjId) 
   rw [storeObject_eq_of_leaves hL']
   unfold SystemState.mapTcbInPlace
   simp only [Except.ok.injEq, Prod.mk.injEq, true_and]
-  rw [SeLe4n.Kernel.RHTable.insert_mapValueAt_comm _ _ _ _ _ _ hNo hg hFix]
+  rw [SeLe4n.Kernel.RHTable.insert_mapValueAt_comm _ _ _ _ _ _ hg hFix]
 
 end Stores
 
@@ -157,11 +157,11 @@ theorem lookupTcb_answer (Z : SystemState) (t : SeLe4n.ThreadId) :
   split <;> split <;> rfl
 
 theorem storeTcbQueueLinks_answer (Z : SystemState) (t : SeLe4n.ThreadId) (p : Option SeLe4n.ThreadId)
-    (pp : Option QueuePPrev) (n : Option SeLe4n.ThreadId) (hNo : Z.objects.noResizeDue) :
+    (pp : Option QueuePPrev) (n : Option SeLe4n.ThreadId) :
     storeTcbQueueLinks (Z.mapTcbInPlace r (TCB.withAnswerSlots ρ μ π κ)) t p pp n =
       (storeTcbQueueLinks Z t p pp n).map (·.mapTcbInPlace r (TCB.withAnswerSlots ρ μ π κ)) := by
   unfold storeTcbQueueLinks
-  exact modifyTcb_mapTcbInPlace r Z t _ hNo (fun _ _ => rfl)
+  exact modifyTcb_mapTcbInPlace r Z t _ (fun _ _ => rfl)
 
 theorem getObject?_answer_endpoint (Z : SystemState) (k : SeLe4n.ObjId) (ep : Endpoint)
     (h : Z.getObject? k = some (.endpoint ep)) :
@@ -169,31 +169,10 @@ theorem getObject?_answer_endpoint (Z : SystemState) (k : SeLe4n.ObjId) (ep : En
   unfold SystemState.getObject? at h ⊢
   rw [SystemState.objects_mapTcbInPlace, h]; split <;> rfl
 
-theorem insert_present_noResizeDue (Z : SystemState) (k : SeLe4n.ObjId) (o0 o : KernelObject)
-    (hk : Z.objects[k]? = some o0) (hNo : Z.objects.noResizeDue) :
-    ({ Z with objects := Z.objects.insert k o } : SystemState).objects.noResizeDue := by
-  have hg : Z.objects.get? k = some o0 := by simpa only [RHTable_getElem?_eq_get?] using hk
-  show (Z.objects.insert k o).noResizeDue
-  rw [RHTable.insert_eq_mapValueAt _ (RHTable.findsInPlace_of_get? hNo hg)]
-  exact (RHTable.noResizeDue_mapValueAt _ _ _).mpr hNo
-
-theorem modifyTcb_noResizeDue (Z Z' : SystemState) (t : SeLe4n.ThreadId) (f : TCB → TCB)
-    (hNo : Z.objects.noResizeDue) (h : modifyTcb Z t f = .ok Z') : Z'.objects.noResizeDue := by
-  by_cases hR : t.isReserved = true
-  · unfold modifyTcb lookupTcb at h; simp only [hR, ↓reduceIte] at h; cases h
-  · have hR' : t.isReserved = false := by simpa using hR
-    cases hT : Z.getTcb? t with
-    | none => unfold modifyTcb lookupTcb at h; simp only [hR', hT, Bool.false_eq_true, ↓reduceIte] at h; cases h
-    | some tcb =>
-      rw [modifyTcb_eq_updateTcb f hR' hT (storeLeavesIndexAndTypes_tcb_of_getTcb? hT)] at h
-      cases h
-      exact updateTcb_noResizeDue _ _ _ hNo
-
 /-- The pop's tail, after the endpoint store: the successor's links, then the
 head's. -/
 
-theorem popTail_answer (st1 : SystemState) (tid : SeLe4n.ThreadId) (headTcb : TCB)
-    (hNo : st1.objects.noResizeDue) :
+theorem popTail_answer (st1 : SystemState) (tid : SeLe4n.ThreadId) (headTcb : TCB) :
     (match (match headTcb.queueNext with
       | none => Except.ok (st1.mapTcbInPlace r (TCB.withAnswerSlots ρ μ π κ))
       | some nextTid =>
@@ -219,7 +198,7 @@ theorem popTail_answer (st1 : SystemState) (tid : SeLe4n.ThreadId) (headTcb : TC
         | .ok st3 => Except.ok (tid, headTcb, st3)) with
      | .ok (t, tcb, Z') => Except.ok (t, tcb, Z'.mapTcbInPlace r (TCB.withAnswerSlots ρ μ π κ))
      | .error e => Except.error e) := by
-  have hTail : ∀ st2 : SystemState, st2.objects.noResizeDue →
+  have hTail : ∀ st2 : SystemState,
       (match storeTcbQueueLinks (st2.mapTcbInPlace r (TCB.withAnswerSlots ρ μ π κ)) tid none none none with
         | .error e => Except.error e
         | .ok st3 => Except.ok (tid, headTcb, st3)) =
@@ -228,11 +207,11 @@ theorem popTail_answer (st1 : SystemState) (tid : SeLe4n.ThreadId) (headTcb : TC
         | .ok st3 => Except.ok (tid, headTcb, st3)) with
        | .ok (t, tcb, Z') => Except.ok (t, tcb, Z'.mapTcbInPlace r (TCB.withAnswerSlots ρ μ π κ))
        | .error e => Except.error e) := by
-    intro st2 hNo2
-    rw [storeTcbQueueLinks_answer r ρ μ π κ st2 tid none none none hNo2]
+    intro st2
+    rw [storeTcbQueueLinks_answer r ρ μ π κ st2 tid none none none]
     cases storeTcbQueueLinks st2 tid none none none <;> rfl
   cases hN : headTcb.queueNext with
-  | none => exact hTail st1 hNo
+  | none => exact hTail st1
   | some n =>
     dsimp only
     rw [lookupTcb_answer]
@@ -256,10 +235,10 @@ theorem popTail_answer (st1 : SystemState) (tid : SeLe4n.ThreadId) (headTcb : TC
             | .ok (t, tcb, Z') => Except.ok (t, tcb, Z'.mapTcbInPlace r (TCB.withAnswerSlots ρ μ π κ))
             | .error e => Except.error e) := by
         intro nT' hq
-        rw [hq, storeTcbQueueLinks_answer r ρ μ π κ st1 n _ _ _ hNo]
+        rw [hq, storeTcbQueueLinks_answer r ρ μ π κ st1 n _ _ _]
         cases hS : storeTcbQueueLinks st1 n none (some .endpointHead) nT.queueNext with
         | error e => rfl
-        | ok st2 => exact hTail st2 (modifyTcb_noResizeDue _ _ _ _ hNo hS)
+        | ok st2 => exact hTail st2
       by_cases hrn : r = n
       · rw [if_pos hrn, Option.map_some]
         exact hStep _ rfl
@@ -272,8 +251,7 @@ links the pop rewrites and the answer leaves alone. -/
 
 theorem endpointQueuePopHead_answer (Z : SystemState) (endpointId : SeLe4n.ObjId) (isReceiveQ : Bool)
     (ep : Endpoint) (hEp : Z.getObject? endpointId = some (.endpoint ep))
-    (hHead : (if isReceiveQ then ep.receiveQ else ep.sendQ).head ≠ some r)
-    (hNo : Z.objects.noResizeDue) :
+    (hHead : (if isReceiveQ then ep.receiveQ else ep.sendQ).head ≠ some r) :
     endpointQueuePopHead endpointId isReceiveQ (Z.mapTcbInPlace r (TCB.withAnswerSlots ρ μ π κ)) =
       match endpointQueuePopHead endpointId isReceiveQ Z with
       | .ok (t, tcb, Z') => .ok (t, tcb, Z'.mapTcbInPlace r (TCB.withAnswerSlots ρ μ π κ))
@@ -296,13 +274,10 @@ theorem endpointQueuePopHead_answer (Z : SystemState) (endpointId : SeLe4n.ObjId
       have hL : ∀ e : Endpoint, storeLeavesIndexAndTypes Z endpointId
           (KernelObject.endpoint e).objectType = true := fun e => by
         unfold storeLeavesIndexAndTypes storeKeepsKind; rw [hk]; rfl
-      have hNo1 : ∀ e : Endpoint,
-          ({ Z with objects := Z.objects.insert endpointId (.endpoint e) } : SystemState).objects.noResizeDue :=
-        fun e => insert_present_noResizeDue Z endpointId _ _ hk hNo
-      rw [storeObject_mapTcbInPlace_of_fixed r Z endpointId _ _ hk hNo rfl rfl (hL _),
+      rw [storeObject_mapTcbInPlace_of_fixed r Z endpointId _ _ hk rfl rfl (hL _),
         storeObject_eq_of_leaves (hL _)]
       dsimp only
-      exact popTail_answer r ρ μ π κ _ tid headTcb (hNo1 _)
+      exact popTail_answer r ρ μ π κ _ tid headTcb
 
 end Pop
 
@@ -486,12 +461,10 @@ section AnswerWrite
 
 open Architecture
 
-/-- **Staging a delivered message is an answer-slot write**: on a table with no
-resize due, a ready thread holding a message has its delivered frame written
+/-- **Staging a delivered message is an answer-slot write**: a ready thread holding a message has its delivered frame written
 into its registers and its message dropped, and the overflow words recorded;
 any other thread is left alone. -/
-theorem stageDeliveredMessage_eq_answerSlots (X : SystemState) (c : SeLe4n.ThreadId) (n : Nat)
-    (hNo : X.objects.noResizeDue) :
+theorem stageDeliveredMessage_eq_answerSlots (X : SystemState) (c : SeLe4n.ThreadId) (n : Nat) :
     stageDeliveredMessage X c n =
       match X.getTcb? c with
       | some t =>
@@ -523,17 +496,17 @@ theorem stageDeliveredMessage_eq_answerSlots (X : SystemState) (c : SeLe4n.Threa
       | some m =>
         dsimp only
         unfold writeDeliveredFrameToTcb
-        rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _ hNo]
+        rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _]
         rfl
     · rfl
 
-/-- **The restart is an answer-slot write** on a table with no resize due. -/
+/-- **The restart is an answer-slot write.** -/
 theorem applyFaultRestart_eq_answerSlots (X : SystemState) (c : SeLe4n.ThreadId)
-    (f : FaultRestartFrame) (hNo : X.objects.noResizeDue) :
+    (f : FaultRestartFrame) :
     applyFaultRestart X c f =
       X.mapTcbInPlace c (TCB.withAnswerSlots (fun rf => rf.stageRestartFrame f) id id (fun _ => 0)) := by
   unfold applyFaultRestart
-  rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _ hNo]
+  rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _]
   rfl
 
 /-- The overflow words a delivery writes read the thread only through its
@@ -562,7 +535,6 @@ caller's TCB up to a rewrite `g` of fields the stage does not read, and reads
 the same IPC-buffer frames: then staging first and staging last agree. -/
 theorem stageDeliveredMessage_commute (F : SystemState → SystemState) (X : SystemState)
     (c : SeLe4n.ThreadId) (n : Nat)
-    (hNo : X.objects.noResizeDue) (hNoF : (F X).objects.noResizeDue)
     (hM : ∀ ρ μ π κ, F (X.mapTcbInPlace c (TCB.withAnswerSlots ρ μ π κ)) =
       (F X).mapTcbInPlace c (TCB.withAnswerSlots ρ μ π κ))
     (hR : ∀ (Y : SystemState) ws, F (recordPhysicalWrites Y ws) = recordPhysicalWrites (F Y) ws)
@@ -571,8 +543,8 @@ theorem stageDeliveredMessage_commute (F : SystemState → SystemState) (X : Sys
     (hgCell : ∀ t, (g t).spaceCells = t.spaceCells) (hgBuf : ∀ t, (g t).ipcBuffer = t.ipcBuffer)
     (hFrames : ∀ t m, messageOverflowWrites (F X) t m = messageOverflowWrites X t m) :
     F (stageDeliveredMessage X c n) = stageDeliveredMessage (F X) c n := by
-  rw [stageDeliveredMessage_eq_answerSlots X c n hNo,
-    stageDeliveredMessage_eq_answerSlots (F X) c n hNoF, hT]
+  rw [stageDeliveredMessage_eq_answerSlots X c n,
+    stageDeliveredMessage_eq_answerSlots (F X) c n, hT]
   cases X.getTcb? c with
   | none => rfl
   | some t =>
@@ -588,11 +560,10 @@ theorem stageDeliveredMessage_commute (F : SystemState → SystemState) (X : Sys
 /-- **The restart commutes with a step that commutes with its write.** -/
 theorem applyFaultRestart_commute (F : SystemState → SystemState) (X : SystemState)
     (c : SeLe4n.ThreadId) (f : FaultRestartFrame)
-    (hNo : X.objects.noResizeDue) (hNoF : (F X).objects.noResizeDue)
     (hM : ∀ ρ μ π κ, F (X.mapTcbInPlace c (TCB.withAnswerSlots ρ μ π κ)) =
       (F X).mapTcbInPlace c (TCB.withAnswerSlots ρ μ π κ)) :
     F (applyFaultRestart X c f) = applyFaultRestart (F X) c f := by
-  rw [applyFaultRestart_eq_answerSlots X c f hNo, applyFaultRestart_eq_answerSlots (F X) c f hNoF, hM]
+  rw [applyFaultRestart_eq_answerSlots X c f, applyFaultRestart_eq_answerSlots (F X) c f, hM]
 
 end AnswerWrite
 

@@ -11,6 +11,18 @@ WS-SX SX53.3 part 3.7.3, PR A of four (exactness).
   frame map, the affinity set, the unmap and the remap no longer ask that a
   table be found in place: a present key's store is a slot write
   (`RHTable.findsKey_of_get?`, `get?_insert_self_of_findsKey`).
+- **The load conditions are gone.** `RHTable.findsInPlace` (a key found and
+  the table below its resize load) and `RHTable.noResizeDue` were always
+  true where they were asked, so they are deleted with their preservation
+  lemmas, the `hNo` hypotheses of every in-place lemma, the load conjunct of
+  the admission predicates and in-place guards (`KeepsBindings`,
+  `CarriesThreads`, `KeepsWordReads`, the reply pops' facts), and the load
+  checks of `retireRecordedObjectImpl`, `writeFfiRegistersToTcbImpl` and
+  `vspaceUnmapFrameCapAdmittedAt`. Two sites still reason about the load,
+  both for a fresh key: `SystemState.objects_insert_eq_insertNoResize` (a
+  fresh insert on a presized table) and the carve's heap model
+  `rhInsertResizeHeapBytes`, which now counts a resize exactly where
+  `resizeDue` does.
 - **Every refusing arm is exact.** The fresh frame map, the page-table install
   and removal, the move, the bind and unbind and the IRQ handler's
   SetNotification read their refusals as an `Option` that is `none` exactly
@@ -40,7 +52,24 @@ WS-SX SX53.3 part 3.7.3, PR A of four (exactness).
   part 3.7.3 PR C.
 - **Plan.** Part 3.7.3 lands as four PRs: A (this one), B (the static check),
   C (the in-place fault take and the remap overwrite), D (`irqNodesWellFormed`
-  preservation); the later parts are renumbered.
+  preservation); the later parts are renumbered. A new part 3.9 follows 3.8
+  (the owner's decisions, 2026-12-09): the direct-indexed object store and
+  the hash table removed. The object store becomes an array indexed by object
+  id over the per-label id ranges (one load per hit or miss, no resize, no
+  load-factor reserve), behind an object-store interface every caller and
+  proof is first ported onto, the run queue's links become intrusive TCB fields,
+  the interface registry becomes a fixed array filled at boot, and the ghost
+  tables move to plain functional maps, so `SeLe4n/Kernel/RobinHood/` and
+  every `RHTable` and `RHSet` use are deleted; every kernel-guarantee theorem
+  over a table is restated with a D76 row, none deleted. It is measured before
+  it starts; no part followed 3.8, so none renumbers.
+- **Specifications no code runs are noncomputable.** `cspaceLookupSlot`,
+  `cspaceInsertSlot` and `CarveRequest.object` are each replaced by their
+  `…Impl` wherever they are compiled (`@[csimp]`), so their own bodies were
+  called by nothing once their closed terms stopped being shared; they are
+  `noncomputable`, and the suites that name them run the `…Impl` as before.
+  `vspaceMapPageCheckedWithFlushPlatform`, which no code calls, is
+  `noncomputable` too. Their compiled-reach pins are deleted.
 
 D76 rows:
 
@@ -50,7 +79,7 @@ D76 rows:
 | `RHTable.insertCell` | resizes whenever the load has reached 75% | resizes on its cell's `resizeDue` (`cellResizeDue`) |
 | `RHTable.insert_resizes_at_capacity` | at 75% load, `insert` is `insertNoResize` on the resized table | also needs the key absent (`hAbsent`) |
 | `RHTable.insert_eq_insertNoResize_of_load` | in `Bridge.lean` | moved to `Core.lean`, statement kept |
-| `RHTable.findsKey`, `resizeDue`, `cellResizeDue`, `insert_of_findsKey`, `insert_of_resizeDue`, `findsKey_of_findsInPlace`, `insertNoResize_slots_of_findsKey`, `insertNoResize_size_of_findsKey`, `insert_slots_of_findsKey`, `get?_insert_ne_of_findsKey`, `get?_insert_self_of_findsKey`, `insert_eq_mapValueAt_of_findsKey`, `findsKey_of_get?` | (new) | a found key's insert is a slot write at any load |
+| `RHTable.findsKey`, `resizeDue`, `cellResizeDue`, `insert_of_findsKey`, `insert_of_resizeDue`, `insertNoResize_slots_of_findsKey`, `insertNoResize_size_of_findsKey`, `insert_slots_of_findsKey`, `get?_insert_ne_of_findsKey`, `get?_insert_self_of_findsKey`, `insert_eq_mapValueAt_of_findsKey`, `findsKey_of_get?` | (new) | a found key's insert is a slot write at any load |
 | `cspaceMoveAdmitted` | read the source and destination found in place | no table condition |
 | `bindNotificationInPlace` | asked the thread found in place | no table condition |
 | `unbindNotificationAdmitted`, `unbindNotification_of_admitted` | (new) | the unbind's checks, a dangling binding among them |
@@ -85,6 +114,22 @@ D76 rows:
 | `RHTable.insert_eq_insertNoResize_of_load`, `RHTable.insert_capacity_of_load` | below the load `size * 4 < capacity * 3` | below the load after the entry, `(size + 1) * 4 < capacity * 3` |
 | `RHTable.insert_eq_self_of_get?` | took the table below its resize load | no load hypothesis: an insert at a present key never resizes |
 | `wakeThread_bootCore_eq_ensureRunnable`, `endpointSendDualOnCore_bootCore_rendezvous_eq_single` | took the object table below its resize load (`hNoResize`) | no load hypothesis |
+| `RHTable.findsInPlace`, `findsInPlace_of_get?`, `findsInPlace_insert_of_findsInPlace`, `get?_insert_ne_of_findsInPlace`, `get?_insert_self_of_findsInPlace` | a key found and the table below its resize load | deleted: an insert at a present key never resizes, so `findsKey` answers at any load; `findsKey_insert_of_findsKey` replaces the last |
+| `RHTable.noResizeDue`, `noResizeDue_mapValueAt`, `SystemState.mapTcbInPlace_noResizeDue`, `proofLayerInvariantBundle.objects_noResizeDue`, `objects_findsInPlace_iff`, and the 120 `*_noResizeDue` preservation lemmas | the object table below its resize load, kept by every in-place write | deleted: nothing needs it |
+| `RHTable.insert_eq_mapValueAt` | took `findsInPlace` | deleted; `insert_eq_mapValueAt_of_findsKey` |
+| `RHTable.modify_eq_mapValueAt`, `SystemState.updateTcb_eq_mapTcbInPlace`, `SystemState.modifyObject_eq_mapValueAt`, and every in-place commute, frame and delivery lemma that took `hNo` | took the table below its resize load | no load hypothesis |
+| `KeepsBindings`, `CarriesThreads` | the bindings (threads) kept, and the table below its resize load | the bindings (threads) kept |
+| `KeepsWordReads` | the IPC word reads kept, and no resize due | the IPC word reads kept |
+| `KeepsAnswerReads` | the answer reads kept, and no resize due | deleted: its lemmas are `answerReadsKept.*` |
+| `transferFrame_linkAddChild`, `_cdtAddChild`, `_storeCNodeWith`, `_transferInstallPerform`, `_capStepsApply_noUnwrap`, `receiveTransferCaps_reply_transferFrame` | the frame, and no resize due | the frame |
+| `ipcBufferReadsAgree_popLinks`, `ipcBufferReadsAgree_storeEndpointEnqueue`, `faultReplyApplyOnCore_answerGuardFrame`, `replyRecvFaultFirst_answerGuardFrame`, `replyRecvFaultFirst_takeGuard`, `replyRecvFaultFirst_receiveGuard` | also no resize due | that conjunct dropped |
+| `replyRecvPostReceiveDonation_noResizeDue_answerReadsKept`, `replyRecvReceiveTail_noResizeDue_answerReadsKept` | no resize due, and the answer reads kept | renamed `replyRecvPostReceiveDonation_answerReadsKept`, `replyRecvReceiveTail_answerReadsKept`; the answer reads kept |
+| `schedContextReturnLinks_inPlace`, `schedContextReturnPerform_inPlace` | no resize due, and every key's slot kept | renamed `…_keepsFinds`; every key's slot kept |
+| `replyRecvReceiveTail_answerFirst`, `replyRecvReceiveTail_inertFirst`, `endpointReplyRecvAnsweringOnCore_answerFirst` | the answer's premise over states with no resize due; the reply step's state below its resize load | the premise over every state keeping the reads; no load conjunct |
+| `replyPopsInPlace_donation`, `replyHeldPopsInPlace_pop`, `replyUnheldPopsInPlace_pop`, `ReplyRecvArm.legPop`, `ReplyRecvArm.Admits.facts` | also the table below its resize load | that conjunct dropped (`Admits.facts` is `tid ≠ c`) |
+| `retireRecordedObjectImpl`, `writeFfiRegistersToTcbImpl`, `vspaceUnmapFrameCapAdmittedAt` | also checked the table below its resize load | no load check |
+| `storeUntypedWith_clearRetiredChildren`, `reparentChildren_clearRetiredChildren` | the equation, and no resize due | the equation |
+| `rhInsertResizeHeapBytes` | counted a resize at load `size * 4 ≥ capacity * 3` | counts one when the entry brings the load there, `(size + 1) * 4 ≥ capacity * 3`, as `resizeDue` does |
 
 ## v0.37.129 — user words bounded before they become numbers
 

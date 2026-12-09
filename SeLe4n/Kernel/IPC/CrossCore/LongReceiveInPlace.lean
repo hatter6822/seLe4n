@@ -374,29 +374,25 @@ theorem overflowWordsRead_spec {st : SystemState} {tid : SeLe4n.ThreadId} {n : N
 
 theorem ipcBufferReadsAgree_storeReceiveCallReady (st : SystemState)
     (endpointId : SeLe4n.ObjId) (s : SeLe4n.ThreadId) (nextCode : Nat)
-    (receiver : SeLe4n.ThreadId) (rid : SeLe4n.ReplyId) (hNo : st.objects.noResizeDue) :
+    (receiver : SeLe4n.ThreadId) (rid : SeLe4n.ReplyId) :
     ipcBufferReadsAgree (storeReceiveCallReady st endpointId s nextCode receiver rid) st := by
   unfold storeReceiveCallReady
   dsimp only
   generalize hP : storePopHead st endpointId false s (ThreadId.ofOptCode nextCode) = P
-  have a0 : ipcBufferReadsAgree P st := hP ▸ ipcBufferReadsAgree_storePopHead st endpointId false s _ hNo
-  have hNo0 : P.objects.noResizeDue := hP ▸ storePopHead_noResizeDue st endpointId false s _ hNo
+  have a0 : ipcBufferReadsAgree P st := hP ▸ ipcBufferReadsAgree_storePopHead st endpointId false s _
   generalize hQ1 : P.updateTcb s (callCallerTcb endpointId receiver) = Q1
   have a1 : ipcBufferReadsAgree Q1 P := hQ1 ▸
-    ipcBufferReadsAgree_updateTcb P s (callCallerTcb endpointId receiver) (fun _ => ⟨rfl, rfl⟩) hNo0
-  have hNo1 : Q1.objects.noResizeDue := hQ1 ▸ updateTcb_noResizeDue _ _ _ hNo0
+    ipcBufferReadsAgree_updateTcb P s (callCallerTcb endpointId receiver) (fun _ => ⟨rfl, rfl⟩)
   generalize hQ2 : Q1.modifyObject rid.toObjId (replyWithCaller s) = Q2
   have a2 : ipcBufferReadsAgree Q2 Q1 := hQ2 ▸
     ipcBufferReadsAgree_modifyObject Q1 rid.toObjId (replyWithCaller s)
-      (fun o => by cases o <;> rfl) hNo1
-  have hNo2 : Q2.objects.noResizeDue := hQ2 ▸ modifyObject_noResizeDue _ _ _ hNo1
+      (fun o => by cases o <;> rfl)
   generalize hQ3 : Q2.updateTcb s
     (fun t => { t with replyObjectCode := SeLe4n.ReplyId.optCode (some rid) }) = Q3
   have a3 : ipcBufferReadsAgree Q3 Q2 := hQ3 ▸
-    ipcBufferReadsAgree_updateTcb Q2 s _ (fun _ => ⟨rfl, rfl⟩) hNo2
-  have hNo3 : Q3.objects.noResizeDue := hQ3 ▸ updateTcb_noResizeDue _ _ _ hNo2
+    ipcBufferReadsAgree_updateTcb Q2 s _ (fun _ => ⟨rfl, rfl⟩)
   have a4 : ipcBufferReadsAgree (Q3.updateTcb receiver receiverReady) Q3 :=
-    ipcBufferReadsAgree_updateTcb Q3 receiver receiverReady (fun _ => ⟨rfl, rfl⟩) hNo3
+    ipcBufferReadsAgree_updateTcb Q3 receiver receiverReady (fun _ => ⟨rfl, rfl⟩)
   exact (ipcBufferReadsAgree_linkReplyWaiter _ s receiver).trans
     (a4.trans (a3.trans (a2.trans (a1.trans a0))))
 
@@ -454,7 +450,6 @@ theorem receiveCallLongTake_delivered (st : SystemState) (endpointId : SeLe4n.Ob
   have hSG' := hSG
   simp only [sendWakesInPlace, Bool.and_eq_true, Bool.not_eq_true'] at hSG'
   obtain ⟨⟨⟨⟨⟨hSRes, _⟩, hFE⟩, _⟩, _⟩, _⟩ := hSG'
-  have hNo : st.objects.noResizeDue := RHTable.noResizeDue_of_findsInPlace hFE
   obtain ⟨rt, hRTo⟩ := Option.isSome_iff_exists.mp hRT
   have hDN := receiveCallTakesInPlace_lendsNothing hG hRTo
   have hTs : st.getTcb? s = some sTcb := (SystemState.getTcb?_eq_some_iff _ _ _).mpr hT
@@ -492,17 +487,10 @@ theorem receiveCallLongTake_delivered (st : SystemState) (endpointId : SeLe4n.Ob
     unfold applyReceiveRendezvousHandoff
     rw [applyReceiveRendezvousDonation_of_no_donation _ receiver s sv rv hsv hrv hNone]
     simp only [hCall, ↓reduceIte]
-  · have hNoS := storeReceiveCallReady_noResizeDue st endpointId s sTcb.queueNextCode receiver
-      rid hNo
-    have hNo4 : (receiveCallTakeState st endpointId s sTcb receiver rid).objects.noResizeDue := by
-      unfold receiveCallTakeState
-      exact linkReplyWaiter_noResizeDue _ _ _ (updateTcb_noResizeDue _ _ _
-        (updateTcb_noResizeDue _ _ _ (modifyObject_noResizeDue _ _ _ (updateTcb_noResizeDue _ _ _
-          (storePopHead_noResizeDue _ _ _ _ _ hNo)))))
-    obtain ⟨x', hx', hxI'⟩ := propagatePipChainCrossCore_ipcStateCarried _ receiver core hNo4 s x hx
+  · obtain ⟨x', hx', hxI'⟩ := propagatePipChainCrossCore_ipcStateCarried _ receiver core s x hx
     unfold applyReceiverPipHandoff
-    rw [receiveCallTakeState_eq_hold _ _ _ _ _ _ hNo, propagatePipChainCrossCore_msg _ _ _ _ _ _ _ hNoS]
-    have hAP := ipcBufferReadsAgree_storePopHead st endpointId false s sTcb.queueNext hNo
+    rw [receiveCallTakeState_eq_hold _ _ _ _ _ _, propagatePipChainCrossCore_msg _ _ _ _ _ _ _]
+    have hAP := ipcBufferReadsAgree_storePopHead st endpointId false s sTcb.queueNext
     have hReadP : ∀ j, j < mi.length - 4 → ∃ w, Architecture.IpcBufferRead.ipcBufferReadMr
         (storePopHead st endpointId false s sTcb.queueNext) s j = .ok w := fun j hj => by
       rw [hAP.ipcBufferReadMr]; exact hRead j hj
@@ -511,12 +499,11 @@ theorem receiveCallLongTake_delivered (st : SystemState) (endpointId : SeLe4n.Ob
     have hGt := (decodeSyscallArgsFromState_of_routedCallLong st s _ _ 32 capAddr mi hR).1
     have hSz : SeLe4n.arm64DefaultLayout.msgRegs.size = 4 := rfl
     rw [hSz] at hGt
-    have hAX := (ipcBufferReadsAgree_propagatePipChainCrossCore _ receiver core hNoS).trans
-      ((ipcBufferReadsAgree_storeReceiveCallReady st endpointId s sTcb.queueNextCode receiver rid
-        hNo).trans hAP.symm)
+    have hAX := (ipcBufferReadsAgree_propagatePipChainCrossCore _ receiver core).trans
+      ((ipcBufferReadsAgree_storeReceiveCallReady st endpointId s sTcb.queueNextCode receiver rid).trans hAP.symm)
     unfold performReceiveCallDeliveredLong
     exact (deliverLongSendFrame_eq _ _ receiver s SeLe4n.arm64DefaultLayout sTcb.registerContext
-      mi.length _ _ 0 (propagatePipChainCrossCore_noResizeDue _ receiver core hNoS) hAX.words hSz
+      mi.length _ _ 0 hAX.words hSz
       (by omega)).symm
 
 
@@ -604,7 +591,6 @@ theorem receiveCallTake_delivered (st : SystemState) (endpointId : SeLe4n.ObjId)
   have hSG' := hSG
   simp only [sendWakesInPlace, Bool.and_eq_true, Bool.not_eq_true'] at hSG'
   obtain ⟨⟨⟨⟨⟨hSRes, _⟩, hFE⟩, _⟩, _⟩, _⟩ := hSG'
-  have hNo : st.objects.noResizeDue := RHTable.noResizeDue_of_findsInPlace hFE
   obtain ⟨rt, hRTo⟩ := Option.isSome_iff_exists.mp hRT
   have hDN := receiveCallTakesInPlace_lendsNothing hG hRTo
   have hTs : st.getTcb? s = some sTcb := (SystemState.getTcb?_eq_some_iff _ _ _).mpr hT
@@ -642,24 +628,16 @@ theorem receiveCallTake_delivered (st : SystemState) (endpointId : SeLe4n.ObjId)
     unfold applyReceiveRendezvousHandoff
     rw [applyReceiveRendezvousDonation_of_no_donation _ receiver s sv rv hsv hrv hNone]
     simp only [hCall, ↓reduceIte]
-  · have hNoS := storeReceiveCallReady_noResizeDue st endpointId s sTcb.queueNextCode receiver
-      rid hNo
-    have hNo4 : (receiveCallTakeState st endpointId s sTcb receiver rid).objects.noResizeDue := by
-      unfold receiveCallTakeState
-      exact linkReplyWaiter_noResizeDue _ _ _ (updateTcb_noResizeDue _ _ _
-        (updateTcb_noResizeDue _ _ _ (modifyObject_noResizeDue _ _ _ (updateTcb_noResizeDue _ _ _
-          (storePopHead_noResizeDue _ _ _ _ _ hNo)))))
-    obtain ⟨x', hx', hxI'⟩ := propagatePipChainCrossCore_ipcStateCarried _ receiver core hNo4 s x hx
+  · obtain ⟨x', hx', hxI'⟩ := propagatePipChainCrossCore_ipcStateCarried _ receiver core s x hx
     unfold applyReceiverPipHandoff
-    rw [receiveCallTakeState_eq_hold _ _ _ _ _ _ hNo, propagatePipChainCrossCore_msg _ _ _ _ _ _ _ hNoS]
-    have hNoY := propagatePipChainCrossCore_noResizeDue _ receiver core hNoS
+    rw [receiveCallTakeState_eq_hold _ _ _ _ _ _, propagatePipChainCrossCore_msg _ _ _ _ _ _ _]
     have hSz : (blockedSenderMessage (storePopHead st endpointId false s sTcb.queueNext) s
         sTcb).registers.size ≤ 4 := by
       rw [(blockedSender_of_routedCall _ s sTcb capAddr mi hR hF).2]
       simp only [Architecture.regMessageBody_size, Architecture.regMessageLength]
       have : SeLe4n.arm64DefaultLayout.msgRegs.size = 4 := rfl
       omega
-    rw [stageDeliveredMessage_holdMessage _ _ _ hNoY hSz,
+    rw [stageDeliveredMessage_holdMessage _ _ _ hSz,
       (blockedSender_of_routedCall _ s sTcb capAddr mi hR hF).2,
       Architecture.returnFrameOfMessage_regMessageBody, TCB.ipcBadgeView_eq_opt]
     unfold performReceiveCallDelivered
@@ -684,19 +662,15 @@ theorem receiveCallNoLinkTake_dequeuedNoCall (st : SystemState) (endpointId : Se
   have hSG' := hSG
   simp only [sendWakesInPlace, Bool.and_eq_true, Bool.not_eq_true'] at hSG'
   obtain ⟨⟨⟨⟨⟨hSRes, _⟩, hFE⟩, _⟩, hFH⟩, _⟩ := hSG'
-  have hNo : st.objects.noResizeDue := RHTable.noResizeDue_of_findsInPlace hFE
   obtain ⟨_, hFr⟩ := popHead_inPlace st endpointId false ep s sTcb hE
     (by simp only [Bool.false_eq_true, ↓reduceIte]; exact hH) hT hSG
   have hFH1 := (hFr.keepsFinds s.toObjId).trans hFH
   unfold receiveCallNoLinkTakeState
   generalize hP : storePopHead st endpointId false s sTcb.queueNext = P at hFr hFH1 ⊢
-  have hNoP : P.objects.noResizeDue := hP ▸ storePopHead_noResizeDue _ _ _ _ _ hNo
-  have hT2s := updateTcb_getTcb?_self_of_findsInPlace receiverReady hFr.head_tcb hFH1
-  have hFH2 : (P.updateTcb s receiverReady).objects.findsInPlace s.toObjId = true :=
-    (updateTcb_findsInPlace _ hFr.head_tcb hFH1 _).trans hFH1
-  have hT3s := updateTcb_getTcb?_self_of_findsInPlace (TCB.inactiveAfterCall true) hT2s hFH2
-  have hNoX : ((P.updateTcb s receiverReady).updateTcb s (TCB.inactiveAfterCall true)).objects.noResizeDue :=
-    updateTcb_noResizeDue _ _ _ (updateTcb_noResizeDue _ _ _ hNoP)
+  have hT2s := updateTcb_getTcb?_self_of_findsKey receiverReady hFr.head_tcb hFH1
+  have hFH2 : (P.updateTcb s receiverReady).objects.findsKey s.toObjId = true :=
+    (updateTcb_findsKey _ hFr.head_tcb hFH1 _).trans hFH1
+  have hT3s := updateTcb_getTcb?_self_of_findsKey (TCB.inactiveAfterCall true) hT2s hFH2
   unfold rendezvousDequeuedCall
   have hL : ∀ f, lookupTcb (((P.updateTcb s receiverReady).updateTcb s (TCB.inactiveAfterCall true)).updateTcb
       receiver f) s = lookupTcb ((P.updateTcb s receiverReady).updateTcb s (TCB.inactiveAfterCall true)) s := by
@@ -704,7 +678,7 @@ theorem receiveCallNoLinkTake_dequeuedNoCall (st : SystemState) (endpointId : Se
     unfold lookupTcb
     split
     · rfl
-    · rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _ hNoX, SystemState.getTcb?_mapTcbInPlace,
+    · rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _, SystemState.getTcb?_mapTcbInPlace,
         if_neg hRS]
   rw [hL]
   simp only [lookupTcb, hSRes, Bool.false_eq_true, ↓reduceIte, hT3s]
@@ -758,7 +732,6 @@ theorem receiveCallNoLinkTake_delivered (st : SystemState) (endpointId : SeLe4n.
   have hSG' := hSG
   simp only [sendWakesInPlace, Bool.and_eq_true, Bool.not_eq_true'] at hSG'
   obtain ⟨⟨⟨⟨⟨hSRes, _⟩, hFE⟩, _⟩, hFH⟩, _⟩ := hSG'
-  have hNo : st.objects.noResizeDue := RHTable.noResizeDue_of_findsInPlace hFE
   obtain ⟨rt, hRTo⟩ := Option.isSome_iff_exists.mp hRT
   have hRo := (SystemState.getTcb?_eq_some_iff _ _ _).mp hRTo
   have hNeER : endpointId ≠ receiver.toObjId := fun h => by rw [h, hRo] at hE; cases hE
@@ -775,17 +748,14 @@ theorem receiveCallNoLinkTake_delivered (st : SystemState) (endpointId : SeLe4n.
   have hMsg := (blockedSender_of_routedCall (storePopHead st endpointId false s sTcb.queueNext)
     s sTcb capAddr mi hR hF).2
   generalize hP : storePopHead st endpointId false s sTcb.queueNext = P at hFr hFH1 hO1r hMsg
-  have hNoP : P.objects.noResizeDue := hP ▸ storePopHead_noResizeDue _ _ _ _ _ hNo
-  have hT2s := updateTcb_getTcb?_self_of_findsInPlace receiverReady hFr.head_tcb hFH1
-  have hO2r := (updateTcb_get?_ne_of_findsInPlace receiverReady hFr.head_tcb hFH1
+  have hT2s := updateTcb_getTcb?_self_of_findsKey receiverReady hFr.head_tcb hFH1
+  have hO2r := (updateTcb_get?_ne_of_findsKey receiverReady hFr.head_tcb hFH1
     hNeSR).trans hO1r
-  have hFH2 : (P.updateTcb s receiverReady).objects.findsInPlace s.toObjId = true :=
-    (updateTcb_findsInPlace _ hFr.head_tcb hFH1 _).trans hFH1
-  have hT3s := updateTcb_getTcb?_self_of_findsInPlace (TCB.inactiveAfterCall true) hT2s hFH2
-  have hO3r := (updateTcb_get?_ne_of_findsInPlace (TCB.inactiveAfterCall true) hT2s hFH2 hNeSR).trans hO2r
+  have hFH2 : (P.updateTcb s receiverReady).objects.findsKey s.toObjId = true :=
+    (updateTcb_findsKey _ hFr.head_tcb hFH1 _).trans hFH1
+  have hT3s := updateTcb_getTcb?_self_of_findsKey (TCB.inactiveAfterCall true) hT2s hFH2
+  have hO3r := (updateTcb_get?_ne_of_findsKey (TCB.inactiveAfterCall true) hT2s hFH2 hNeSR).trans hO2r
   generalize hX : (P.updateTcb s receiverReady).updateTcb s (TCB.inactiveAfterCall true) = X at hT3s hO3r
-  have hNoX : X.objects.noResizeDue := hX ▸ updateTcb_noResizeDue _ _ _
-    (updateTcb_noResizeDue _ _ _ hNoP)
   have hXr : X.getTcb? receiver = some rt := (SystemState.getTcb?_eq_some_iff _ _ _).mpr hO3r
   have hS4 : S4 = X.updateTcb receiver (callReceiverTcb (blockedSenderMessage P s sTcb)) := by
     show receiveCallNoLinkTakeState st endpointId s sTcb receiver = _
@@ -811,7 +781,7 @@ theorem receiveCallNoLinkTake_delivered (st : SystemState) (endpointId : SeLe4n.
       unfold lookupTcb
       split
       · rfl
-      · rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _ hNoX, SystemState.getTcb?_mapTcbInPlace,
+      · rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _, SystemState.getTcb?_mapTcbInPlace,
           if_neg hRS]
     unfold rendezvousDequeuedCall
     rw [hL]
@@ -820,14 +790,12 @@ theorem receiveCallNoLinkTake_delivered (st : SystemState) (endpointId : SeLe4n.
   · -- staging: the held message is the frame read from the caller's registers
     have hS4' : S4 = (X.updateTcb receiver receiverReady).mapTcbInPlace receiver
         (holdMessage (blockedSenderMessage P s sTcb)) := by
-      rw [hS4, SystemState.updateTcb_eq_mapTcbInPlace _ _ _ hNoX,
-        SystemState.updateTcb_eq_mapTcbInPlace _ _ _ hNoX, SystemState.mapTcbInPlace_mapTcbInPlace,
+      rw [hS4, SystemState.updateTcb_eq_mapTcbInPlace _ _ _,
+        SystemState.updateTcb_eq_mapTcbInPlace _ _ _, SystemState.mapTcbInPlace_mapTcbInPlace,
         holdMessage_receiverReady]
-    have hNoY : (X.updateTcb receiver receiverReady).objects.noResizeDue :=
-      updateTcb_noResizeDue _ _ _ hNoX
     have hYr : (X.updateTcb receiver receiverReady).getTcb? receiver =
         some (receiverReady rt) := by
-      rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _ hNoX,
+      rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _,
         SystemState.mapTcbInPlace_getTcb?_self, hXr]
       rfl
     have hSz : (blockedSenderMessage P s sTcb).registers.size ≤ 4 := by
@@ -835,7 +803,7 @@ theorem receiveCallNoLinkTake_delivered (st : SystemState) (endpointId : SeLe4n.
       simp only [Architecture.regMessageBody_size, Architecture.regMessageLength]
       have : SeLe4n.arm64DefaultLayout.msgRegs.size = 4 := rfl
       omega
-    rw [hS4', stageDeliveredMessage_holdMessage _ _ _ hNoY hSz, hMsg,
+    rw [hS4', stageDeliveredMessage_holdMessage _ _ _ hSz, hMsg,
       Architecture.returnFrameOfMessage_regMessageBody]
     unfold writeDeliveredFrameIfReady performReceiveCallNoLinkDelivered
     rw [hYr]
@@ -899,7 +867,6 @@ theorem receiveTakeLong_delivered (st : SystemState) (endpointId : SeLe4n.ObjId)
   have hSG' := hSG
   simp only [sendWakesInPlace, Bool.and_eq_true, Bool.not_eq_true'] at hSG'
   obtain ⟨⟨⟨⟨⟨hSRes, _⟩, hFE⟩, _⟩, hFH⟩, _⟩ := hSG'
-  have hNo : st.objects.noResizeDue := RHTable.noResizeDue_of_findsInPlace hFE
   obtain ⟨rt, hRTo⟩ := Option.isSome_iff_exists.mp hRT
   have hRo := (SystemState.getTcb?_eq_some_iff _ _ _).mp hRTo
   have hNeER : endpointId ≠ receiver.toObjId := fun h => by rw [h, hRo] at hE; cases hE
@@ -913,8 +880,7 @@ theorem receiveTakeLong_delivered (st : SystemState) (endpointId : SeLe4n.ObjId)
     (by simp only [Bool.false_eq_true, ↓reduceIte]; exact hH) hT hSG
   have hFH1 := (hFr.keepsFinds s.toObjId).trans hFH
   have hO1r := (hFr.other _ hNeER hNeSR hNxR).trans hRo
-  have hNoP : P.objects.noResizeDue := storePopHead_noResizeDue _ _ _ _ _ hNo
-  have hAP := ipcBufferReadsAgree_storePopHead st endpointId false s sTcb.queueNext hNo
+  have hAP := ipcBufferReadsAgree_storePopHead st endpointId false s sTcb.queueNext
   have hReadP : ∀ j, j < mi.length - 4 → ∃ w, Architecture.IpcBufferRead.ipcBufferReadMr P s j =
       .ok w := fun j hj => by
     show ∃ w, Architecture.IpcBufferRead.ipcBufferReadMr
@@ -923,13 +889,11 @@ theorem receiveTakeLong_delivered (st : SystemState) (endpointId : SeLe4n.ObjId)
   obtain ⟨_, hMsg⟩ := blockedSender_of_routedLong P s sTcb capAddr mi (.inl hR) hReadP hF
   have hRS' : s ≠ receiver := fun h => hRS h.symm
   have hT2s : (P.updateTcb s receiverReady).getTcb? s = some (receiverReady (tcbOffQueue sTcb)) :=
-    updateTcb_getTcb?_self_of_findsInPlace receiverReady hFr.head_tcb hFH1
-  have hA3 := enqueueRunnableOnCore_agree_of_findsInPlace (P.updateTcb s receiverReady)
+    updateTcb_getTcb?_self_of_findsKey receiverReady hFr.head_tcb hFH1
+  have hA3 := enqueueRunnableOnCore_agree_of_findsKey (P.updateTcb s receiverReady)
     (determineTargetCore (P.updateTcb s receiverReady) s) s _ hT2s rfl
-    (by rw [updateTcb_findsInPlace _ hFr.head_tcb hFH1]; exact hFH1)
-  have hNo2 : (P.updateTcb s receiverReady).objects.noResizeDue := updateTcb_noResizeDue _ _ _ hNoP
-  have hNoW : W.1.objects.noResizeDue := wakeThread_noResizeDue _ _ _ hNo2
-  have hO2r := (updateTcb_get?_ne_of_findsInPlace receiverReady hFr.head_tcb hFH1 hNeSR).trans hO1r
+    (by rw [updateTcb_findsKey _ hFr.head_tcb hFH1]; exact hFH1)
+  have hO2r := (updateTcb_get?_ne_of_findsKey receiverReady hFr.head_tcb hFH1 hNeSR).trans hO1r
   obtain ⟨rt3, hO3r, _⟩ := hA3.get_tcb hO2r
   have hW3r : W.1.getTcb? receiver = some rt3 := (SystemState.getTcb?_eq_some_iff _ _ _).mpr hO3r
   refine ⟨?_, ?_, ?_⟩
@@ -953,7 +917,7 @@ theorem receiveTakeLong_delivered (st : SystemState) (endpointId : SeLe4n.ObjId)
       unfold lookupTcb
       split
       · rfl
-      · rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _ hNoW, SystemState.getTcb?_mapTcbInPlace,
+      · rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _, SystemState.getTcb?_mapTcbInPlace,
           if_neg hRS]
     have h1 : rendezvousDequeuedCall S4 s = rendezvousDequeuedCall W.1 s := by
       unfold rendezvousDequeuedCall; rw [hL]
@@ -967,25 +931,22 @@ theorem receiveTakeLong_delivered (st : SystemState) (endpointId : SeLe4n.ObjId)
     have hS4 : S4 = (W.1.updateTcb receiver receiverReady).mapTcbInPlace receiver
         (holdMessage (blockedSenderMessage P s sTcb)) := by
       show W.1.updateTcb receiver _ = _
-      rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _ hNoW,
-        SystemState.updateTcb_eq_mapTcbInPlace _ _ _ hNoW, SystemState.mapTcbInPlace_mapTcbInPlace,
+      rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _,
+        SystemState.updateTcb_eq_mapTcbInPlace _ _ _, SystemState.mapTcbInPlace_mapTcbInPlace,
         holdMessage_receiverReady]
-    have hNoY : (W.1.updateTcb receiver receiverReady).objects.noResizeDue :=
-      updateTcb_noResizeDue _ _ _ hNoW
     have hYr : (W.1.updateTcb receiver receiverReady).getTcb? receiver =
         some (receiverReady rt3) := by
-      rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _ hNoW,
+      rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _,
         SystemState.mapTcbInPlace_getTcb?_self, hW3r]
       rfl
-    have hNoZ : (W.1.updateTcb receiver receiverReady).objects.noResizeDue := hNoY
     have hZr : (W.1.updateTcb receiver receiverReady).getTcb? receiver = some (receiverReady rt3) := hYr
     have hGt := (decodeSyscallArgsFromState_of_routedSendLong st s _ _ 32 capAddr mi hR).1
     have hSz : SeLe4n.arm64DefaultLayout.msgRegs.size = 4 := rfl
     rw [hSz] at hGt
     have hAY : ipcBufferReadsAgree (W.1.updateTcb receiver receiverReady) P :=
-      (ipcBufferReadsAgree_updateTcb _ receiver receiverReady (fun _ => ⟨rfl, rfl⟩) hNoW).trans
-        ((ipcBufferReadsAgree_wakeThread _ s core hNo2).trans
-          (ipcBufferReadsAgree_updateTcb _ s receiverReady (fun _ => ⟨rfl, rfl⟩) hNoP))
+      (ipcBufferReadsAgree_updateTcb _ receiver receiverReady (fun _ => ⟨rfl, rfl⟩)).trans
+        ((ipcBufferReadsAgree_wakeThread _ s core).trans
+          (ipcBufferReadsAgree_updateTcb _ s receiverReady (fun _ => ⟨rfl, rfl⟩)))
     rw [hS4, hMsg,
       TCB.ipcBadgeView_eq_opt]
     unfold performReceiveDeliveredLong
@@ -993,7 +954,7 @@ theorem receiveTakeLong_delivered (st : SystemState) (endpointId : SeLe4n.ObjId)
       deliverLongSendFrameWords_eq _ _ SeLe4n.arm64DefaultLayout sTcb.registerContext _ _ _ _ 0 _ hZr
         (by simp only [receiverReady, TCB.ipcState_setIpcState])]
     exact (deliverLongSendFrame_eq _ _ receiver s SeLe4n.arm64DefaultLayout sTcb.registerContext
-      mi.length _ _ 0 hNoZ hAY.words hSz (by omega)).symm
+      mi.length _ _ 0 hAY.words hSz (by omega)).symm
 
 /-! ## A receive taking a long caller it links to no reply -/
 
@@ -1054,7 +1015,6 @@ theorem receiveCallNoLinkTakeLong_delivered (st : SystemState) (endpointId : SeL
   have hSG' := hSG
   simp only [sendWakesInPlace, Bool.and_eq_true, Bool.not_eq_true'] at hSG'
   obtain ⟨⟨⟨⟨⟨hSRes, _⟩, hFE⟩, _⟩, hFH⟩, _⟩ := hSG'
-  have hNo : st.objects.noResizeDue := RHTable.noResizeDue_of_findsInPlace hFE
   obtain ⟨rt, hRTo⟩ := Option.isSome_iff_exists.mp hRT
   have hRo := (SystemState.getTcb?_eq_some_iff _ _ _).mp hRTo
   have hNeER : endpointId ≠ receiver.toObjId := fun h => by rw [h, hRo] at hE; cases hE
@@ -1068,27 +1028,23 @@ theorem receiveCallNoLinkTakeLong_delivered (st : SystemState) (endpointId : SeL
     (by simp only [Bool.false_eq_true, ↓reduceIte]; exact hH) hT hSG
   have hFH1 := (hFr.keepsFinds s.toObjId).trans hFH
   have hO1r := (hFr.other _ hNeER hNeSR hNxR).trans hRo
-  have hAP := ipcBufferReadsAgree_storePopHead st endpointId false s sTcb.queueNext hNo
+  have hAP := ipcBufferReadsAgree_storePopHead st endpointId false s sTcb.queueNext
   have hReadP : ∀ j, j < mi.length - 4 → ∃ w, Architecture.IpcBufferRead.ipcBufferReadMr
       (storePopHead st endpointId false s sTcb.queueNext) s j = .ok w := fun j hj => by
     rw [hAP.ipcBufferReadMr]; exact hRead j hj
   have hMsg := (blockedSender_of_routedLong _ s sTcb capAddr mi (.inr hR) hReadP hF).2
   generalize hP : storePopHead st endpointId false s sTcb.queueNext = P at hFr hFH1 hO1r hMsg hAP
-  have hNoP : P.objects.noResizeDue := hP ▸ storePopHead_noResizeDue _ _ _ _ _ hNo
-  have hT2s := updateTcb_getTcb?_self_of_findsInPlace receiverReady hFr.head_tcb hFH1
-  have hO2r := (updateTcb_get?_ne_of_findsInPlace receiverReady hFr.head_tcb hFH1
+  have hT2s := updateTcb_getTcb?_self_of_findsKey receiverReady hFr.head_tcb hFH1
+  have hO2r := (updateTcb_get?_ne_of_findsKey receiverReady hFr.head_tcb hFH1
     hNeSR).trans hO1r
-  have hFH2 : (P.updateTcb s receiverReady).objects.findsInPlace s.toObjId = true :=
-    (updateTcb_findsInPlace _ hFr.head_tcb hFH1 _).trans hFH1
-  have hT3s := updateTcb_getTcb?_self_of_findsInPlace (TCB.inactiveAfterCall true) hT2s hFH2
-  have hO3r := (updateTcb_get?_ne_of_findsInPlace (TCB.inactiveAfterCall true) hT2s hFH2 hNeSR).trans hO2r
-  have hNo2 : (P.updateTcb s receiverReady).objects.noResizeDue := updateTcb_noResizeDue _ _ _ hNoP
+  have hFH2 : (P.updateTcb s receiverReady).objects.findsKey s.toObjId = true :=
+    (updateTcb_findsKey _ hFr.head_tcb hFH1 _).trans hFH1
+  have hT3s := updateTcb_getTcb?_self_of_findsKey (TCB.inactiveAfterCall true) hT2s hFH2
+  have hO3r := (updateTcb_get?_ne_of_findsKey (TCB.inactiveAfterCall true) hT2s hFH2 hNeSR).trans hO2r
   have hAX : ipcBufferReadsAgree ((P.updateTcb s receiverReady).updateTcb s (TCB.inactiveAfterCall true)) P :=
-    (ipcBufferReadsAgree_updateTcb _ s (TCB.inactiveAfterCall true) (fun _ => ⟨rfl, rfl⟩) hNo2).trans
-      (ipcBufferReadsAgree_updateTcb _ s receiverReady (fun _ => ⟨rfl, rfl⟩) hNoP)
+    (ipcBufferReadsAgree_updateTcb _ s (TCB.inactiveAfterCall true) (fun _ => ⟨rfl, rfl⟩)).trans
+      (ipcBufferReadsAgree_updateTcb _ s receiverReady (fun _ => ⟨rfl, rfl⟩))
   generalize hX : (P.updateTcb s receiverReady).updateTcb s (TCB.inactiveAfterCall true) = X at hT3s hO3r hAX
-  have hNoX : X.objects.noResizeDue := hX ▸ updateTcb_noResizeDue _ _ _
-    (updateTcb_noResizeDue _ _ _ hNoP)
   have hXr : X.getTcb? receiver = some rt := (SystemState.getTcb?_eq_some_iff _ _ _).mpr hO3r
   have hS4 : S4 = X.updateTcb receiver (callReceiverTcb (blockedSenderMessage P s sTcb)) := by
     show receiveCallNoLinkTakeState st endpointId s sTcb receiver = _
@@ -1113,7 +1069,7 @@ theorem receiveCallNoLinkTakeLong_delivered (st : SystemState) (endpointId : SeL
       unfold lookupTcb
       split
       · rfl
-      · rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _ hNoX, SystemState.getTcb?_mapTcbInPlace,
+      · rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _, SystemState.getTcb?_mapTcbInPlace,
           if_neg hRS]
     unfold rendezvousDequeuedCall
     rw [hL]
@@ -1121,28 +1077,26 @@ theorem receiveCallNoLinkTakeLong_delivered (st : SystemState) (endpointId : SeL
     rfl
   · have hS4' : S4 = (X.updateTcb receiver receiverReady).mapTcbInPlace receiver
         (holdMessage (blockedSenderMessage P s sTcb)) := by
-      rw [hS4, SystemState.updateTcb_eq_mapTcbInPlace _ _ _ hNoX,
-        SystemState.updateTcb_eq_mapTcbInPlace _ _ _ hNoX, SystemState.mapTcbInPlace_mapTcbInPlace,
+      rw [hS4, SystemState.updateTcb_eq_mapTcbInPlace _ _ _,
+        SystemState.updateTcb_eq_mapTcbInPlace _ _ _, SystemState.mapTcbInPlace_mapTcbInPlace,
         holdMessage_receiverReady]
-    have hNoY : (X.updateTcb receiver receiverReady).objects.noResizeDue :=
-      updateTcb_noResizeDue _ _ _ hNoX
     have hYr : (X.updateTcb receiver receiverReady).getTcb? receiver =
         some (receiverReady rt) := by
-      rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _ hNoX,
+      rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _,
         SystemState.mapTcbInPlace_getTcb?_self, hXr]
       rfl
     have hGt := (decodeSyscallArgsFromState_of_routedCallLong st s _ _ 32 capAddr mi hR).1
     have hSz : SeLe4n.arm64DefaultLayout.msgRegs.size = 4 := rfl
     rw [hSz] at hGt
     have hAY : ipcBufferReadsAgree (X.updateTcb receiver receiverReady) P :=
-      (ipcBufferReadsAgree_updateTcb _ receiver receiverReady (fun _ => ⟨rfl, rfl⟩) hNoX).trans hAX
+      (ipcBufferReadsAgree_updateTcb _ receiver receiverReady (fun _ => ⟨rfl, rfl⟩)).trans hAX
     rw [hS4', hMsg, TCB.ipcBadgeView_eq_opt]
     unfold performReceiveCallNoLinkDeliveredLong
     rw [← TCB.optCode_queueNext, SeLe4n.ThreadId.ofOptCode_optCode, hP, hX,
       deliverLongSendFrameWords_eq _ _ SeLe4n.arm64DefaultLayout sTcb.registerContext _ _ _ _ 0 _ hYr
         (by simp only [receiverReady, TCB.ipcState_setIpcState])]
     exact (deliverLongSendFrame_eq _ _ receiver s SeLe4n.arm64DefaultLayout sTcb.registerContext
-      mi.length _ _ 0 hNoY hAY.words hSz (by omega)).symm
+      mi.length _ _ 0 hAY.words hSz (by omega)).symm
 
 /-! ## A receive taking a queued fault it links to no reply -/
 
@@ -1195,7 +1149,6 @@ theorem receiveFaultNoLinkTake_delivered (st : SystemState) (endpointId : SeLe4n
   have hSG' := hSG
   simp only [sendWakesInPlace, Bool.and_eq_true, Bool.not_eq_true'] at hSG'
   obtain ⟨⟨⟨⟨⟨hSRes, _⟩, hFE⟩, _⟩, hFH⟩, _⟩ := hSG'
-  have hNo : st.objects.noResizeDue := RHTable.noResizeDue_of_findsInPlace hFE
   obtain ⟨rt, hRTo⟩ := Option.isSome_iff_exists.mp hRT
   have hRo := (SystemState.getTcb?_eq_some_iff _ _ _).mp hRTo
   have hNeER : endpointId ≠ receiver.toObjId := fun h => by rw [h, hRo] at hE; cases hE
@@ -1218,16 +1171,13 @@ theorem receiveFaultNoLinkTake_delivered (st : SystemState) (endpointId : SeLe4n
     rw [hf]
     rfl
   generalize hP : storePopHead st endpointId false s sTcb.queueNext = P at hFr hFH1 hO1r hMsg
-  have hNoP : P.objects.noResizeDue := hP ▸ storePopHead_noResizeDue _ _ _ _ _ hNo
-  have hT2s := updateTcb_getTcb?_self_of_findsInPlace receiverReady hFr.head_tcb hFH1
-  have hO2r := (updateTcb_get?_ne_of_findsInPlace receiverReady hFr.head_tcb hFH1
+  have hT2s := updateTcb_getTcb?_self_of_findsKey receiverReady hFr.head_tcb hFH1
+  have hO2r := (updateTcb_get?_ne_of_findsKey receiverReady hFr.head_tcb hFH1
     hNeSR).trans hO1r
-  have hFH2 : (P.updateTcb s receiverReady).objects.findsInPlace s.toObjId = true :=
-    (updateTcb_findsInPlace _ hFr.head_tcb hFH1 _).trans hFH1
-  have hO3r := (updateTcb_get?_ne_of_findsInPlace (TCB.inactiveAfterCall true) hT2s hFH2 hNeSR).trans hO2r
+  have hFH2 : (P.updateTcb s receiverReady).objects.findsKey s.toObjId = true :=
+    (updateTcb_findsKey _ hFr.head_tcb hFH1 _).trans hFH1
+  have hO3r := (updateTcb_get?_ne_of_findsKey (TCB.inactiveAfterCall true) hT2s hFH2 hNeSR).trans hO2r
   generalize hX : (P.updateTcb s receiverReady).updateTcb s (TCB.inactiveAfterCall true) = X at hO3r
-  have hNoX : X.objects.noResizeDue := hX ▸ updateTcb_noResizeDue _ _ _
-    (updateTcb_noResizeDue _ _ _ hNoP)
   have hXr : X.getTcb? receiver = some rt := (SystemState.getTcb?_eq_some_iff _ _ _).mpr hO3r
   have hS4 : S4 = X.updateTcb receiver (callReceiverTcb (blockedSenderMessage P s sTcb)) := by
     show receiveCallNoLinkTakeState st endpointId s sTcb receiver = _
@@ -1250,20 +1200,18 @@ theorem receiveFaultNoLinkTake_delivered (st : SystemState) (endpointId : SeLe4n
     exact hDq
   · have hS4' : S4 = (X.updateTcb receiver receiverReady).mapTcbInPlace receiver
         (holdMessage (blockedSenderMessage P s sTcb)) := by
-      rw [hS4, SystemState.updateTcb_eq_mapTcbInPlace _ _ _ hNoX,
-        SystemState.updateTcb_eq_mapTcbInPlace _ _ _ hNoX, SystemState.mapTcbInPlace_mapTcbInPlace,
+      rw [hS4, SystemState.updateTcb_eq_mapTcbInPlace _ _ _,
+        SystemState.updateTcb_eq_mapTcbInPlace _ _ _, SystemState.mapTcbInPlace_mapTcbInPlace,
         holdMessage_receiverReady]
-    have hNoY : (X.updateTcb receiver receiverReady).objects.noResizeDue :=
-      updateTcb_noResizeDue _ _ _ hNoX
     have hYr : (X.updateTcb receiver receiverReady).getTcb? receiver =
         some (receiverReady rt) := by
-      rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _ hNoX,
+      rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _,
         SystemState.mapTcbInPlace_getTcb?_self, hXr]
       rfl
     rw [hS4', hMsg]
     unfold performFaultReceiveNoLinkDelivered
     rw [← TCB.optCode_queueNext, SeLe4n.ThreadId.ofOptCode_optCode, hP, hX]
-    exact (deliverFaultFrame_eq _ receiver sTcb.faultWords f hf _ _ hNoY
+    exact (deliverFaultFrame_eq _ receiver sTcb.faultWords f hf _ _
       ⟨_, hYr, by simp only [receiverReady, TCB.ipcState_setIpcState]⟩).symm
 
 end SeLe4n.Kernel

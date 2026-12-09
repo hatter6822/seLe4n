@@ -841,12 +841,10 @@ def CarveRequest.objectType : CarveRequest → KernelObjectType
   | .schedContext _ => .schedContext
   | .asidPool _ => .asidPool
 
--- Else the module initializer holds its closed terms, though the image never runs it.
-set_option compiler.extract_closed false in
 /-- The object a request carves out of `ut` (stored at `untypedId`) at free
 index `idx`, to be stored at `childId`.  A kernel object carries the id it is
 stored at as its own identity (`KernelObject.embeddedIdentityMatches`). -/
-def CarveRequest.object (untypedId childId : SeLe4n.ObjId) (ut : UntypedObject) (idx : Nat) :
+noncomputable def CarveRequest.object (untypedId childId : SeLe4n.ObjId) (ut : UntypedObject) (idx : Nat) :
     CarveRequest → KernelObject
   | .frame => .frame (untypedNextFrame ut idx)
   | .untyped b => .untyped (untypedNextChild ut idx untypedId b)
@@ -1123,14 +1121,16 @@ over-approximated: the slot's pointer, its `some` cell and the entry record. -/
 def rhSlotHeapBytes : Nat := 64
 
 /-- **The heap an insert into `t` takes for its resize**: the doubled table,
-`2 · capacity` slots, when the insert's load check (`RHTable.insert`, 75%)
-resizes it, and nothing otherwise. -/
+`2 · capacity` slots, when the insert's load check (`RHTable.resizeDue`: the
+insert would bring the load to 75%) can resize it, and nothing otherwise.  The
+check's other half, that the key is absent, is not asked, so the bound
+over-approximates. -/
 def rhInsertResizeHeapBytes {α β : Type} (t : SeLe4n.Kernel.RobinHood.RHTable α β) : Nat :=
-  if t.size * 4 ≥ t.capacity * 3 then t.capacity * 2 * rhSlotHeapBytes else 0
+  if (t.size + 1) * 4 ≥ t.capacity * 3 then t.capacity * 2 * rhSlotHeapBytes else 0
 
 /-- WS-UC UC3: **a boot-sized store's insert takes no resize heap**: on a store
 at least the boot capacity, holding at most `maxObjects` objects, the load check
-reads `4 · size < 3 · capacity`, so the resize term is 0. -/
+reads `4 · (size + 1) < 3 · capacity`, so the resize term is 0. -/
 theorem rhInsertResizeHeapBytes_objects_eq_zero {st : SystemState} (hP : st.tablesPresized)
     (hS : st.objects.size ≤ SeLe4n.Model.maxObjects) : rhInsertResizeHeapBytes st.objects = 0 := by
   unfold rhInsertResizeHeapBytes

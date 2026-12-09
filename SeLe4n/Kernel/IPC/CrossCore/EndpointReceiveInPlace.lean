@@ -41,7 +41,7 @@ the sender a plain sender, not a caller. -/
    | none => true
    | some n => receiver != n) &&
   storeLeavesIndexAndTypes st receiver.toObjId .tcb &&
-  st.objects.findsInPlace receiver.toObjId &&
+  st.objects.findsKey receiver.toObjId &&
   (st.getTcb? receiver).isSome &&
   (match sTcb.ipcState with
    | .blockedOnCall _ => false
@@ -56,7 +56,7 @@ its link code, so no `some` cell is built for a sender with a successor
   !receiver.isReserved && receiver != s &&
   queueSuccessorDiffers receiver sTcb.queueNextCode &&
   storeLeavesIndexAndTypes st receiver.toObjId .tcb &&
-  st.objects.findsInPlace receiver.toObjId &&
+  st.objects.findsKey receiver.toObjId &&
   (st.getTcb? receiver).isSome &&
   (match sTcb.ipcState with
    | .blockedOnCall _ => false
@@ -115,17 +115,17 @@ theorem receiveTake_inPlace (st : SystemState) (endpointId : SeLe4n.ObjId) (ep :
   generalize blockedSenderMessage (storePopHead st endpointId false s sTcb.queueNext) s sTcb
     = msg
   generalize hS1 : storePopHead st endpointId false s sTcb.queueNext = S1 at *
-  have hT2s := updateTcb_getTcb?_self_of_findsInPlace receiverReady hFr.head_tcb hFH1
-  have hO2r := (updateTcb_get?_ne_of_findsInPlace receiverReady hFr.head_tcb hFH1
+  have hT2s := updateTcb_getTcb?_self_of_findsKey receiverReady hFr.head_tcb hFH1
+  have hO2r := (updateTcb_get?_ne_of_findsKey receiverReady hFr.head_tcb hFH1
     hNeSR).trans hO1r
-  have hK2 : ∀ k, (S1.updateTcb s receiverReady).objects.findsInPlace k =
-      st.objects.findsInPlace k := fun k =>
-    (updateTcb_findsInPlace _ hFr.head_tcb hFH1 k).trans (hFr.keepsFinds k)
+  have hK2 : ∀ k, (S1.updateTcb s receiverReady).objects.findsKey k =
+      st.objects.findsKey k := fun k =>
+    (updateTcb_findsKey _ hFr.head_tcb hFH1 k).trans (hFr.keepsFinds k)
   have hL2 : ∀ {id ty}, storeLeavesIndexAndTypes st id ty = true →
       storeLeavesIndexAndTypes (S1.updateTcb s receiverReady) id ty = true :=
     fun h => updateTcb_storeLeaves _ hFr.head_tcb hFH1 (hFr.leaves h)
   generalize hS2 : S1.updateTcb s receiverReady = S2 at *
-  have hA3 := enqueueRunnableOnCore_agree_of_findsInPlace S2 (determineTargetCore S2 s) s _ hT2s
+  have hA3 := enqueueRunnableOnCore_agree_of_findsKey S2 (determineTargetCore S2 s) s _ hT2s
     rfl ((hK2 _).trans hFH)
   have hD3 := enqueueRunnableOnCore_onlyObjectsSchedulerDiffer S2 (determineTargetCore S2 s) s
   have hL3 : ∀ {id ty}, storeLeavesIndexAndTypes st id ty = true →
@@ -237,23 +237,19 @@ theorem receiveTake_dequeuedNoCall (st : SystemState) (endpointId : SeLe4n.ObjId
   have hSG' := hSG
   simp only [sendWakesInPlace, Bool.and_eq_true, Bool.not_eq_true'] at hSG'
   obtain ⟨⟨⟨⟨⟨hSRes, _⟩, hFE⟩, _⟩, hFH⟩, _⟩ := hSG'
-  have hNo : st.objects.noResizeDue := RHTable.noResizeDue_of_findsInPlace hFE
   obtain ⟨_, hFr⟩ := popHead_inPlace st endpointId false ep s sTcb hE
     (by simp only [Bool.false_eq_true, ↓reduceIte]; exact hH) hT hSG
   have hFH1 := (hFr.keepsFinds s.toObjId).trans hFH
-  have hNoP : P.objects.noResizeDue := storePopHead_noResizeDue _ _ _ _ _ hNo
   have hT2s : (P.updateTcb s receiverReady).getTcb? s = some (receiverReady (tcbOffQueue sTcb)) :=
-    updateTcb_getTcb?_self_of_findsInPlace receiverReady hFr.head_tcb hFH1
-  have hA3 := enqueueRunnableOnCore_agree_of_findsInPlace (P.updateTcb s receiverReady)
+    updateTcb_getTcb?_self_of_findsKey receiverReady hFr.head_tcb hFH1
+  have hA3 := enqueueRunnableOnCore_agree_of_findsKey (P.updateTcb s receiverReady)
     (determineTargetCore (P.updateTcb s receiverReady) s) s _ hT2s rfl
-    (by rw [updateTcb_findsInPlace _ hFr.head_tcb hFH1]; exact hFH1)
-  have hNo2 : (P.updateTcb s receiverReady).objects.noResizeDue := updateTcb_noResizeDue _ _ _ hNoP
-  have hNoW : W.1.objects.noResizeDue := wakeThread_noResizeDue _ _ _ hNo2
+    (by rw [updateTcb_findsKey _ hFr.head_tcb hFH1]; exact hFH1)
   have hL : lookupTcb (W.1.updateTcb receiver (callReceiverTcb msg)) s = lookupTcb W.1 s := by
     unfold lookupTcb
     split
     · rfl
-    · rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _ hNoW, SystemState.getTcb?_mapTcbInPlace,
+    · rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _, SystemState.getTcb?_mapTcbInPlace,
         if_neg hRS]
   have h1 : rendezvousDequeuedCall (W.1.updateTcb receiver (callReceiverTcb msg)) s =
       rendezvousDequeuedCall W.1 s := by
@@ -312,7 +308,6 @@ theorem receiveTake_delivered_of_message (st : SystemState) (endpointId : SeLe4n
   have hSG' := hSG
   simp only [sendWakesInPlace, Bool.and_eq_true, Bool.not_eq_true'] at hSG'
   obtain ⟨⟨⟨⟨⟨hSRes, _⟩, hFE⟩, _⟩, hFH⟩, _⟩ := hSG'
-  have hNo : st.objects.noResizeDue := RHTable.noResizeDue_of_findsInPlace hFE
   obtain ⟨rt, hRTo⟩ := Option.isSome_iff_exists.mp hRT
   have hRo := (SystemState.getTcb?_eq_some_iff _ _ _).mp hRTo
   have hNeER : endpointId ≠ receiver.toObjId := fun h => by rw [h, hRo] at hE; cases hE
@@ -326,17 +321,14 @@ theorem receiveTake_delivered_of_message (st : SystemState) (endpointId : SeLe4n
     (by simp only [Bool.false_eq_true, ↓reduceIte]; exact hH) hT hSG
   have hFH1 := (hFr.keepsFinds s.toObjId).trans hFH
   have hO1r := (hFr.other _ hNeER hNeSR hNxR).trans hRo
-  have hNoP : P.objects.noResizeDue := storePopHead_noResizeDue _ _ _ _ _ hNo
   have hMsg := hMsgs P
   have hRS' : s ≠ receiver := fun h => hRS h.symm
   have hT2s : (P.updateTcb s receiverReady).getTcb? s = some (receiverReady (tcbOffQueue sTcb)) :=
-    updateTcb_getTcb?_self_of_findsInPlace receiverReady hFr.head_tcb hFH1
-  have hA3 := enqueueRunnableOnCore_agree_of_findsInPlace (P.updateTcb s receiverReady)
+    updateTcb_getTcb?_self_of_findsKey receiverReady hFr.head_tcb hFH1
+  have hA3 := enqueueRunnableOnCore_agree_of_findsKey (P.updateTcb s receiverReady)
     (determineTargetCore (P.updateTcb s receiverReady) s) s _ hT2s rfl
-    (by rw [updateTcb_findsInPlace _ hFr.head_tcb hFH1]; exact hFH1)
-  have hNo2 : (P.updateTcb s receiverReady).objects.noResizeDue := updateTcb_noResizeDue _ _ _ hNoP
-  have hNoW : W.1.objects.noResizeDue := wakeThread_noResizeDue _ _ _ hNo2
-  have hO2r := (updateTcb_get?_ne_of_findsInPlace receiverReady hFr.head_tcb hFH1 hNeSR).trans hO1r
+    (by rw [updateTcb_findsKey _ hFr.head_tcb hFH1]; exact hFH1)
+  have hO2r := (updateTcb_get?_ne_of_findsKey receiverReady hFr.head_tcb hFH1 hNeSR).trans hO1r
   obtain ⟨rt3, hO3r, _⟩ := hA3.get_tcb hO2r
   have hW3r : W.1.getTcb? receiver = some rt3 := (SystemState.getTcb?_eq_some_iff _ _ _).mpr hO3r
   refine ⟨?_, ?_, ?_⟩
@@ -348,7 +340,7 @@ theorem receiveTake_delivered_of_message (st : SystemState) (endpointId : SeLe4n
       unfold lookupTcb
       split
       · rfl
-      · rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _ hNoW, SystemState.getTcb?_mapTcbInPlace,
+      · rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _, SystemState.getTcb?_mapTcbInPlace,
           if_neg hRS]
     have h1 : rendezvousDequeuedCall S4 s = rendezvousDequeuedCall W.1 s := by
       unfold rendezvousDequeuedCall; rw [hL]
@@ -362,24 +354,21 @@ theorem receiveTake_delivered_of_message (st : SystemState) (endpointId : SeLe4n
     have hS4 : S4 = (W.1.updateTcb receiver receiverReady).mapTcbInPlace receiver
         (holdMessage (blockedSenderMessage P s sTcb)) := by
       show W.1.updateTcb receiver _ = _
-      rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _ hNoW,
-        SystemState.updateTcb_eq_mapTcbInPlace _ _ _ hNoW, SystemState.mapTcbInPlace_mapTcbInPlace,
+      rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _,
+        SystemState.updateTcb_eq_mapTcbInPlace _ _ _, SystemState.mapTcbInPlace_mapTcbInPlace,
         holdMessage_receiverReady]
-    have hNoY : (W.1.updateTcb receiver receiverReady).objects.noResizeDue :=
-      updateTcb_noResizeDue _ _ _ hNoW
     have hYr : (W.1.updateTcb receiver receiverReady).getTcb? receiver =
         some (receiverReady rt3) := by
-      rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _ hNoW,
+      rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _,
         SystemState.mapTcbInPlace_getTcb?_self, hW3r]
       rfl
-    have hNoZ : (W.1.updateTcb receiver receiverReady).objects.noResizeDue := hNoY
     have hZr : (W.1.updateTcb receiver receiverReady).getTcb? receiver = some (receiverReady rt3) := hYr
     have hSz : (blockedSenderMessage P s sTcb).registers.size ≤ 4 := by
       rw [hMsg]
       simp only [Architecture.regMessageBody_size, Architecture.regMessageLength]
       have : SeLe4n.arm64DefaultLayout.msgRegs.size = 4 := rfl
       omega
-    rw [hS4, stageDeliveredMessage_holdMessage _ _ _ hNoZ hSz, hMsg,
+    rw [hS4, stageDeliveredMessage_holdMessage _ _ _ hSz, hMsg,
       Architecture.returnFrameOfMessage_regMessageBody]
     unfold writeDeliveredFrameIfReady performReceiveDelivered
     rw [hZr]
@@ -449,9 +438,9 @@ asked the same of its slots (`receiveCallTake_inPlace_facts`). -/
    | none => true
    | some n => receiver != n) &&
   storeLeavesIndexAndTypes st receiver.toObjId .tcb &&
-  st.objects.findsInPlace receiver.toObjId &&
+  st.objects.findsKey receiver.toObjId &&
   storeLeavesIndexAndTypes st rid.toObjId .reply &&
-  st.objects.findsInPlace rid.toObjId &&
+  st.objects.findsKey rid.toObjId &&
   sTcb.replyObject.isNone &&
   (st.getTcb? receiver).isSome &&
   (match st.getReply? rid with
@@ -469,9 +458,9 @@ asked of its link code (`receiveCallTakesReplyInPlace_eq_impl`). -/
   !receiver.isReserved && receiver != s &&
   queueSuccessorDiffers receiver sTcb.queueNextCode &&
   storeLeavesIndexAndTypes st receiver.toObjId .tcb &&
-  st.objects.findsInPlace receiver.toObjId &&
+  st.objects.findsKey receiver.toObjId &&
   storeLeavesIndexAndTypes st rid.toObjId .reply &&
-  st.objects.findsInPlace rid.toObjId &&
+  st.objects.findsKey rid.toObjId &&
   sTcb.replyObject.isNone &&
   (st.getTcb? receiver).isSome &&
   (match st.getReply? rid with
@@ -521,8 +510,8 @@ theorem receiveCallTake_inPlace_facts (st : SystemState) (endpointId : SeLe4n.Ob
           TCB.schedContextBinding = (st.getTcb? s).map TCB.schedContextBinding ∧
       ((receiveCallTakeState st endpointId s sTcb receiver rid).getTcb? receiver).map
           TCB.schedContextBinding = (st.getTcb? receiver).map TCB.schedContextBinding ∧
-      (∀ k, (receiveCallTakeState st endpointId s sTcb receiver rid).objects.findsInPlace k =
-        st.objects.findsInPlace k) ∧
+      (∀ k, (receiveCallTakeState st endpointId s sTcb receiver rid).objects.findsKey k =
+        st.objects.findsKey k) ∧
       (∀ {id ty}, storeLeavesIndexAndTypes st id ty = true → storeLeavesIndexAndTypes
         (receiveCallTakeState st endpointId s sTcb receiver rid) id ty = true) ∧
       (∀ k o, (∀ t, o ≠ .tcb t) → (∀ e, o ≠ .endpoint e) → k ≠ rid.toObjId →
@@ -609,15 +598,15 @@ theorem receiveCallTake_inPlace_facts (st : SystemState) (endpointId : SeLe4n.Ob
   generalize blockedSenderMessage (storePopHead st endpointId false s sTcb.queueNext) s sTcb
     = msg
   generalize hS1 : storePopHead st endpointId false s sTcb.queueNext = S1 at *
-  have hT2s := updateTcb_getTcb?_self_of_findsInPlace (callCallerTcb endpointId receiver)
+  have hT2s := updateTcb_getTcb?_self_of_findsKey (callCallerTcb endpointId receiver)
     hFr.head_tcb hFH1
-  have hO2r := (updateTcb_get?_ne_of_findsInPlace (callCallerTcb endpointId receiver)
+  have hO2r := (updateTcb_get?_ne_of_findsKey (callCallerTcb endpointId receiver)
     hFr.head_tcb hFH1 hNeSR).trans hO1r
-  have hO2q := (updateTcb_get?_ne_of_findsInPlace (callCallerTcb endpointId receiver)
+  have hO2q := (updateTcb_get?_ne_of_findsKey (callCallerTcb endpointId receiver)
     hFr.head_tcb hFH1 hNeSQ).trans hO1q
-  have hK2 : ∀ k, (S1.updateTcb s (callCallerTcb endpointId receiver)).objects.findsInPlace k =
-      st.objects.findsInPlace k := fun k =>
-    (updateTcb_findsInPlace _ hFr.head_tcb hFH1 k).trans (hFr.keepsFinds k)
+  have hK2 : ∀ k, (S1.updateTcb s (callCallerTcb endpointId receiver)).objects.findsKey k =
+      st.objects.findsKey k := fun k =>
+    (updateTcb_findsKey _ hFr.head_tcb hFH1 k).trans (hFr.keepsFinds k)
   have hL2 : ∀ {id ty}, storeLeavesIndexAndTypes st id ty = true →
       storeLeavesIndexAndTypes (S1.updateTcb s (callCallerTcb endpointId receiver)) id ty =
         true :=
@@ -625,7 +614,7 @@ theorem receiveCallTake_inPlace_facts (st : SystemState) (endpointId : SeLe4n.Ob
   have hOk2 : ∀ k o, (∀ t, o ≠ .tcb t) → (∀ e, o ≠ .endpoint e) → k ≠ rid.toObjId →
       st.objects[k]? = some o →
       (S1.updateTcb s (callCallerTcb endpointId receiver)).objects[k]? = some o :=
-    fun k o hnt hne hq hk => (updateTcb_get?_ne_of_findsInPlace (callCallerTcb endpointId receiver)
+    fun k o hnt hne hq hk => (updateTcb_get?_ne_of_findsKey (callCallerTcb endpointId receiver)
       hFr.head_tcb hFH1 (fun e => by rw [e, hk] at hT; exact hnt sTcb (Option.some.inj hT))).trans
       (hOk1 k o hnt hne hq hk)
   generalize hS2 : S1.updateTcb s (callCallerTcb endpointId receiver) = S2 at *
@@ -648,9 +637,9 @@ theorem receiveCallTake_inPlace_facts (st : SystemState) (endpointId : SeLe4n.Ob
       (.reply { rp with callerCode := SeLe4n.ThreadId.optCode (some s) })) } : SystemState)
       = S3 at *
   have hO3 : ∀ k, rid.toObjId ≠ k → S3.objects[k]? = S2.objects[k]? := fun k hk => by
-    rw [← hS3']; exact RHTable.get?_insert_ne_of_findsInPlace k _ hFQ2 hk
-  have hK3 : ∀ k, S3.objects.findsInPlace k = st.objects.findsInPlace k := fun k => by
-    rw [← hS3']; exact (RHTable.findsInPlace_insert_of_findsInPlace k _ hFQ2).trans (hK2 k)
+    rw [← hS3']; exact RHTable.get?_insert_ne_of_findsKey k _ hFQ2 hk
+  have hK3 : ∀ k, S3.objects.findsKey k = st.objects.findsKey k := fun k => by
+    rw [← hS3']; exact (RHTable.findsKey_insert_of_findsKey k _ hFQ2).trans (hK2 k)
   have hL3 : ∀ {id ty}, storeLeavesIndexAndTypes st id ty = true →
       storeLeavesIndexAndTypes S3 id ty = true := fun h => by
     rw [← hS3']
@@ -661,7 +650,7 @@ theorem receiveCallTake_inPlace_facts (st : SystemState) (endpointId : SeLe4n.Ob
     fun k o hnt hne hq hk => (hO3 k (Ne.symm hq)).trans (hOk2 k o hnt hne hq hk)
   have hS3q : S3.objects[rid.toObjId]? =
       some (.reply { rp with callerCode := SeLe4n.ThreadId.optCode (some s) }) := by
-    rw [← hS3']; exact RHTable.get?_insert_self_of_findsInPlace _ hFQ2
+    rw [← hS3']; exact RHTable.get?_insert_self_of_findsKey _ hFQ2
   have hT3s : S3.getTcb? s = some (callCallerTcb endpointId receiver (tcbOffQueue sTcb)) :=
     (SystemState.getTcb?_eq_some_iff _ _ _).mpr
       ((hO3 _ hNeQS).trans ((SystemState.getTcb?_eq_some_iff _ _ _).mp hT2s))
@@ -682,7 +671,7 @@ theorem receiveCallTake_inPlace_facts (st : SystemState) (endpointId : SeLe4n.Ob
       (fun t => { t with replyObjectCode := SeLe4n.ReplyId.optCode (some rid) })).getTcb?
         receiver = some rt :=
     (SystemState.getTcb?_eq_some_iff _ _ _).mpr
-      ((updateTcb_get?_ne_of_findsInPlace _ hT3s hFS3 hNeSR).trans
+      ((updateTcb_get?_ne_of_findsKey _ hT3s hFS3 hNeSR).trans
         ((SystemState.getTcb?_eq_some_iff _ _ _).mp hT3r))
   have hL4 : storeLeavesIndexAndTypes (S3.updateTcb s
       (fun t => { t with replyObjectCode := SeLe4n.ReplyId.optCode (some rid) }))
@@ -696,19 +685,19 @@ theorem receiveCallTake_inPlace_facts (st : SystemState) (endpointId : SeLe4n.Ob
         (fun t => { t with replyObjectCode := SeLe4n.ReplyId.optCode (some rid) })).updateTcb
           receiver (callReceiverTcb msg)) :=
     modifyTcb_eq_updateTcb _ hRRes hT4r hL4
-  have hFR4 := (updateTcb_findsInPlace
+  have hFR4 := (updateTcb_findsKey
     (fun t => { t with replyObjectCode := SeLe4n.ReplyId.optCode (some rid) }) hT3s hFS3
       receiver.toObjId).trans ((hK3 _).trans hFR)
-  have hT4s := updateTcb_getTcb?_self_of_findsInPlace
+  have hT4s := updateTcb_getTcb?_self_of_findsKey
     (fun t => { t with replyObjectCode := SeLe4n.ReplyId.optCode (some rid) }) hT3s hFS3
-  have hX_r := updateTcb_getTcb?_self_of_findsInPlace (callReceiverTcb msg) hT4r hFR4
+  have hX_r := updateTcb_getTcb?_self_of_findsKey (callReceiverTcb msg) hT4r hFR4
   have hX_s : ((S3.updateTcb s
       (fun t => { t with replyObjectCode := SeLe4n.ReplyId.optCode (some rid) })).updateTcb
         receiver (callReceiverTcb msg)).getTcb? s =
       some { callCallerTcb endpointId receiver (tcbOffQueue sTcb) with
         replyObjectCode := SeLe4n.ReplyId.optCode (some rid) } :=
     (SystemState.getTcb?_eq_some_iff _ _ _).mpr
-      ((updateTcb_get?_ne_of_findsInPlace _ hT4r hFR4 (fun h => hNeSR h.symm)).trans
+      ((updateTcb_get?_ne_of_findsKey _ hT4r hFR4 (fun h => hNeSR h.symm)).trans
         ((SystemState.getTcb?_eq_some_iff _ _ _).mp hT4s))
   have hA := SystemState.linkReplyWaiter_objectsAgreeOffRunLinks ((S3.updateTcb s
       (fun t => { t with replyObjectCode := SeLe4n.ReplyId.optCode (some rid) })).updateTcb
@@ -717,9 +706,9 @@ theorem receiveCallTake_inPlace_facts (st : SystemState) (endpointId : SeLe4n.Ob
   -- What the five writes and the waiter link leave.
   have hK5 : ∀ k, ((S3.updateTcb s
       (fun t => { t with replyObjectCode := SeLe4n.ReplyId.optCode (some rid) })).updateTcb
-        receiver (callReceiverTcb msg)).objects.findsInPlace k = st.objects.findsInPlace k :=
-    fun k => (updateTcb_findsInPlace _ hT4r hFR4 k).trans
-      ((updateTcb_findsInPlace _ hT3s hFS3 k).trans (hK3 k))
+        receiver (callReceiverTcb msg)).objects.findsKey k = st.objects.findsKey k :=
+    fun k => (updateTcb_findsKey _ hT4r hFR4 k).trans
+      ((updateTcb_findsKey _ hT3s hFS3 k).trans (hK3 k))
   have hL5 : ∀ {id ty}, storeLeavesIndexAndTypes st id ty = true →
       storeLeavesIndexAndTypes ((S3.updateTcb s
         (fun t => { t with replyObjectCode := SeLe4n.ReplyId.optCode (some rid) })).updateTcb
@@ -729,17 +718,17 @@ theorem receiveCallTake_inPlace_facts (st : SystemState) (endpointId : SeLe4n.Ob
       st.objects[k]? = some o → ((S3.updateTcb s
         (fun t => { t with replyObjectCode := SeLe4n.ReplyId.optCode (some rid) })).updateTcb
           receiver (callReceiverTcb msg)).objects[k]? = some o :=
-    fun k o hnt hne hq hk => (updateTcb_get?_ne_of_findsInPlace _ hT4r hFR4
+    fun k o hnt hne hq hk => (updateTcb_get?_ne_of_findsKey _ hT4r hFR4
       (fun e => by rw [e, hk] at hRo; exact hnt rt (Option.some.inj hRo))).trans
-      ((updateTcb_get?_ne_of_findsInPlace _ hT3s hFS3
+      ((updateTcb_get?_ne_of_findsKey _ hT3s hFS3
         (fun e => by rw [e, hk] at hT; exact hnt sTcb (Option.some.inj hT))).trans
         (hOk3 k o hnt hne hq hk))
   have hRq5 : ((S3.updateTcb s
       (fun t => { t with replyObjectCode := SeLe4n.ReplyId.optCode (some rid) })).updateTcb
         receiver (callReceiverTcb msg)).objects[rid.toObjId]? =
       some (.reply { rp with callerCode := SeLe4n.ThreadId.optCode (some s) }) :=
-    (updateTcb_get?_ne_of_findsInPlace _ hT4r hFR4 hNeRQ).trans
-      ((updateTcb_get?_ne_of_findsInPlace _ hT3s hFS3 hNeSQ).trans hS3q)
+    (updateTcb_get?_ne_of_findsKey _ hT4r hFR4 hNeRQ).trans
+      ((updateTcb_get?_ne_of_findsKey _ hT3s hFS3 hNeSQ).trans hS3q)
   refine ⟨?_, ?_, ?_, ?_, fun k => (linkReplyWaiter_keepsFinds _ s receiver k).trans (hK5 k),
     fun h => storeLeaves_of_agree hA (hL5 h),
     fun k o hnt hne hq hk => hA.get_of_not_tcb hnt (hOk5 k o hnt hne hq hk),
@@ -808,7 +797,7 @@ SchedContext and no reply-waiter queue is written, and nobody is woken. -/
    | none => true
    | some n => receiver != n) &&
   storeLeavesIndexAndTypes st receiver.toObjId .tcb &&
-  st.objects.findsInPlace receiver.toObjId &&
+  st.objects.findsKey receiver.toObjId &&
   (st.getTcb? receiver).isSome &&
   (match sTcb.ipcState with
    | .blockedOnCall _ => !((sTcb.ipcCanGrant || sTcb.ipcCanGrantReply) && suppliesReply)
@@ -823,7 +812,7 @@ asked of its link code, so no `some` cell is built for a caller with a successor
   !receiver.isReserved && receiver != s &&
   queueSuccessorDiffers receiver sTcb.queueNextCode &&
   storeLeavesIndexAndTypes st receiver.toObjId .tcb &&
-  st.objects.findsInPlace receiver.toObjId &&
+  st.objects.findsKey receiver.toObjId &&
   (st.getTcb? receiver).isSome &&
   (match sTcb.ipcState with
    | .blockedOnCall _ => !((sTcb.ipcCanGrant || sTcb.ipcCanGrantReply) && suppliesReply)
@@ -897,12 +886,12 @@ theorem receiveCallNoLinkTake_inPlace (st : SystemState) (endpointId : SeLe4n.Ob
   generalize blockedSenderMessage (storePopHead st endpointId false s sTcb.queueNext) s sTcb
     = msg
   generalize hS1 : storePopHead st endpointId false s sTcb.queueNext = S1 at *
-  have hT2s := updateTcb_getTcb?_self_of_findsInPlace receiverReady hFr.head_tcb hFH1
-  have hO2r := (updateTcb_get?_ne_of_findsInPlace receiverReady hFr.head_tcb hFH1
+  have hT2s := updateTcb_getTcb?_self_of_findsKey receiverReady hFr.head_tcb hFH1
+  have hO2r := (updateTcb_get?_ne_of_findsKey receiverReady hFr.head_tcb hFH1
     hNeSR).trans hO1r
-  have hFH2 : (S1.updateTcb s receiverReady).objects.findsInPlace s.toObjId = true :=
-    (updateTcb_findsInPlace _ hFr.head_tcb hFH1 _).trans hFH1
-  have hO3r := (updateTcb_get?_ne_of_findsInPlace (TCB.inactiveAfterCall true) hT2s hFH2 hNeSR).trans hO2r
+  have hFH2 : (S1.updateTcb s receiverReady).objects.findsKey s.toObjId = true :=
+    (updateTcb_findsKey _ hFr.head_tcb hFH1 _).trans hFH1
+  have hO3r := (updateTcb_get?_ne_of_findsKey (TCB.inactiveAfterCall true) hT2s hFH2 hNeSR).trans hO2r
   have hL3 : storeLeavesIndexAndTypes ((S1.updateTcb s receiverReady).updateTcb s (TCB.inactiveAfterCall true))
       receiver.toObjId .tcb = true :=
     updateTcb_storeLeaves _ hT2s hFH2
@@ -955,7 +944,7 @@ theorem receiveBlock_stashRefused_eq (st : SystemState) (endpointId : SeLe4n.Obj
       .ok (S.updateTcb receiver g2) := modifyTcb_eq_updateTcb _ hRes hT hL
   rw [h1]
   simp only []
-  rw [updateTcb_getTcb?_self_of_findsInPlace g2 hT hF]
+  rw [updateTcb_getTcb?_self_of_findsKey g2 hT hF]
   simp only [hV, Bool.false_eq_true, ↓reduceIte]
 
 /-- **The receive body, its checks first.**  The specification's rendezvous

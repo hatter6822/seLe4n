@@ -108,7 +108,7 @@ the suspend's state is `suspendPerform` (`suspendThreadOnCore_of_admitted`). -/
     tcb.threadState == .Inactive ||
       match tcb.ipcStateCode with
       | 2 =>
-        st.objects.findsInPlace tid.toObjId &&
+        st.objects.findsKey tid.toObjId &&
           (st.getNotification? ⟨tcb.ipcObjectCode⟩).isSome
       | _ => true
   | none => false

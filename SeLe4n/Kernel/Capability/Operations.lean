@@ -78,8 +78,6 @@ derivation in this slice. -/
 def capAttenuates (parent derived : Capability) : Prop :=
   derived.target = parent.target ∧ ∀ right, right ∈ derived.rights → right ∈ parent.rights
 
--- Else the module initializer holds its closed terms, though the image never runs it.
-set_option compiler.extract_closed false in
 /-- Lookup a capability at `(cnode, slot)` with typed CNode checking.
 
 AN10 residual closure (R1): the absent-arm is migrated to the `getCNode?`
@@ -87,7 +85,7 @@ typed helper. Semantically equivalent — `getCNode?` returns `none` for
 both wrong-variant and absent, collapsing into the original
 `.objectNotFound` arm; `getCNode? = some _` matches the original
 `.cnode _` arm exactly. -/
-def cspaceLookupSlot (addr : CSpaceAddr) : Kernel Capability :=
+noncomputable def cspaceLookupSlot (addr : CSpaceAddr) : Kernel Capability :=
   fun st =>
     match SystemState.lookupSlotCap st addr with
     | some cap => .ok (cap, st)
@@ -1002,14 +1000,12 @@ def resolveCNodeOpSlotsImpl (callerTid : SeLe4n.ThreadId) (destRoot : Capability
   | error e => rfl
   | ok p => rfl
 
--- Else the module initializer holds its closed terms, though the image never runs it.
-set_option compiler.extract_closed false in
 /-- Insert a capability into an empty slot.
 
 WS-E4/H-02: Guarded against occupied-slot overwrites. If the target slot
 already contains a capability, returns `targetSlotOccupied`. The caller must
 explicitly delete or revoke the existing capability before inserting. -/
-def cspaceInsertSlot (addr : CSpaceAddr) (cap : Capability) : Kernel Unit :=
+noncomputable def cspaceInsertSlot (addr : CSpaceAddr) (cap : Capability) : Kernel Unit :=
   fun st =>
     match st.getCNode? addr.cnode with
     | some cn =>

@@ -175,25 +175,22 @@ theorem ipcBufferReadsAgree_unlinkReplyWaiter (st : SystemState) (w s : SeLe4n.T
     (fun _ => ⟨rfl, rfl⟩)).trans (a3.trans (a2.trans a1))
 
 theorem ipcBufferReadsAgree_storeReplyRendezvousReady (st : SystemState)
-    (c server : SeLe4n.ThreadId) (rid : SeLe4n.ReplyId) (hNo : st.objects.noResizeDue) :
+    (c server : SeLe4n.ThreadId) (rid : SeLe4n.ReplyId) :
     ipcBufferReadsAgree (storeReplyRendezvousReady st c server rid) st := by
   unfold storeReplyRendezvousReady storeReplyLegReady
   dsimp only
   generalize hS1 : st.updateTcb c receiverReady = S1
   have a1 : ipcBufferReadsAgree S1 st :=
-    hS1 ▸ ipcBufferReadsAgree_updateTcb st c receiverReady (fun _ => ⟨rfl, rfl⟩) hNo
-  have hNo1 : S1.objects.noResizeDue := hS1 ▸ updateTcb_noResizeDue _ _ _ hNo
+    hS1 ▸ ipcBufferReadsAgree_updateTcb st c receiverReady (fun _ => ⟨rfl, rfl⟩)
   generalize hS2 : enqueueRunnableOnCore S1 (determineTargetCore S1 c) c = S2
   have a2 : ipcBufferReadsAgree S2 S1 :=
-    hS2 ▸ ipcBufferReadsAgree_enqueueRunnableOnCore S1 _ c hNo1
-  have hNo2 : S2.objects.noResizeDue := hS2 ▸ enqueueRunnableOnCore_noResizeDue _ _ _ hNo1
+    hS2 ▸ ipcBufferReadsAgree_enqueueRunnableOnCore S1 _ c
   generalize hS3 : S2.modifyObject rid.toObjId replyConsumedObject = S3
   have a3 : ipcBufferReadsAgree S3 S2 :=
     hS3 ▸ ipcBufferReadsAgree_modifyObject S2 rid.toObjId replyConsumedObject
-      (fun o => by cases o <;> rfl) hNo2
-  have hNo3 : S3.objects.noResizeDue := hS3 ▸ modifyObject_noResizeDue _ _ _ hNo2
+      (fun o => by cases o <;> rfl)
   have a4 := ipcBufferReadsAgree_updateTcb S3 c (fun t => { t with replyObjectCode := 0 })
-    (fun _ => ⟨rfl, rfl⟩) hNo3
+    (fun _ => ⟨rfl, rfl⟩)
   exact (ipcBufferReadsAgree_unlinkReplyWaiter _ c server).trans
     (a4.trans (a3.trans (a2.trans a1)))
 
@@ -214,17 +211,15 @@ its IPC buffer. -/
 theorem performReplyRendezvous_eq_deliveredLong (st : SystemState) (c server : SeLe4n.ThreadId)
     (rid : SeLe4n.ReplyId) (rf : SeLe4n.RegisterFile) (len : Nat) (replier : SeLe4n.ThreadId)
     (badgeWord : SeLe4n.Badge) (badged : Bool) (core : CoreId)
-    (hNo : st.objects.noResizeDue) (hLen : 4 ≤ len) :
+    (hLen : 4 ≤ len) :
     performReplyRendezvous st c server rid
         (longSendMessage SeLe4n.arm64DefaultLayout rf st replier len
           (SeLe4n.Badge.opt badgeWord badged)) core =
       performReplyDeliveredLong st c server rid rf len replier badgeWord badged core := by
-  have hNoS := storeReplyRendezvousReady_noResizeDue st c server rid hNo
   unfold performReplyRendezvous performReplyDeliveredLong
-  rw [storeReplyRendezvous_eq_hold _ _ _ _ _ hNo, propagatePipChainCrossCore_msg _ _ _ _ _ _ _ hNoS]
+  rw [storeReplyRendezvous_eq_hold _ _ _ _ _, propagatePipChainCrossCore_msg _ _ _ _ _ _ _]
   exact (deliverLongSendFrame_eq _ st c replier SeLe4n.arm64DefaultLayout rf len badgeWord badged 0
-    (propagatePipChainCrossCore_noResizeDue _ server core hNoS)
-    ((ipcBufferReadsAgree_propagatePipChainCrossCore _ server core hNoS).trans
-      (ipcBufferReadsAgree_storeReplyRendezvousReady st c server rid hNo)).words rfl hLen).symm
+    ((ipcBufferReadsAgree_propagatePipChainCrossCore _ server core).trans
+      (ipcBufferReadsAgree_storeReplyRendezvousReady st c server rid)).words rfl hLen).symm
 
 end SeLe4n.Kernel

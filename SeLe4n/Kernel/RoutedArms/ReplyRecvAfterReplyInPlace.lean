@@ -181,7 +181,7 @@ theorem replyRecvAnsweringReplyLegR_arm_inPlace (arm : ReplyRecvArm) (st : Syste
   have hSz : ¬ (Architecture.regMessageBody layout rf len).size > maxMessageRegisters := by
     have : maxMessageRegisters = 120 := rfl
     omega
-  obtain ⟨hRec, hNe, hNo, -, S1, x, hEq, hPop⟩ := ReplyRecvArm.legPop arm st tid c rid
+  obtain ⟨hRec, hNe, -, S1, x, hEq, hPop⟩ := ReplyRecvArm.legPop arm st tid c rid
     { registers := Architecture.regMessageBody layout rf len, badge := badge } core ct rp hAd hSz
     hT hRO hRp
   refine ⟨hRec, ?_⟩
@@ -213,10 +213,8 @@ theorem replyRecvAnsweringReplyLegR_arm_inPlace (arm : ReplyRecvArm) (st : Syste
     exact Except.ok.inj (h1.symm.trans h2)
   rw [hDone]
   simp only [replyRecvAnswerCaller, CapTransferSummary.capInfo_empty]
-  rw [ReplyRecvArm.pop_leg_hold arm st c tid rid _ hNo hNe]
-  have hNoP := arm.pop_noResizeDue (scId := ⟨replyHeadContextCode st rid - 1⟩)
-    (home := determineTargetCore st c) _ c tid (arm.legReady_noResizeDue st c tid rid hNo)
-  rw [stageDeliveredMessage_holdMessage _ _ _ hNoP hSz4',
+  rw [ReplyRecvArm.pop_leg_hold arm st c tid rid _ hNe]
+  rw [stageDeliveredMessage_holdMessage _ _ _ hSz4',
     Architecture.returnFrameOfMessage_regMessageBody]
   rfl
 

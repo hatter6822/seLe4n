@@ -99,21 +99,21 @@ theorem storeEndpointEnqueueCode_eq (st : SystemState) (endpointId : SeLe4n.ObjI
   rcases tailCode with _ | c <;> rfl
 
 /-- **An enqueue writes only its slots**: the endpoint, the appended thread and
-the old tail each rewritten where it stands (`RHTable.findsInPlace`), each
+the old tail each rewritten where it stands (`RHTable.findsKey`), each
 store changing only `objects` (`storeLeavesIndexAndTypes`), the thread and the
 tail distinct unreserved TCBs. -/
 @[inline] def enqueuesInPlace (st : SystemState) (endpointId : SeLe4n.ObjId)
     (tid : SeLe4n.ThreadId) (tail? : Option SeLe4n.ThreadId) : Bool :=
   !tid.isReserved &&
   storeLeavesIndexAndTypes st endpointId .endpoint &&
-  st.objects.findsInPlace endpointId &&
+  st.objects.findsKey endpointId &&
   storeLeavesIndexAndTypes st tid.toObjId .tcb &&
-  st.objects.findsInPlace tid.toObjId &&
+  st.objects.findsKey tid.toObjId &&
   (match tail? with
    | none => true
    | some p => !p.isReserved && p != tid &&
        storeLeavesIndexAndTypes st p.toObjId .tcb &&
-       st.objects.findsInPlace p.toObjId &&
+       st.objects.findsKey p.toObjId &&
        (st.getTcb? p).isSome)
 
 /-- `enqueuesInPlace` asked of the queue's tail **code**, as a compiled guard
@@ -122,16 +122,16 @@ reads it: decoded by a match, so no `some` cell is built for it. -/
     (tid : SeLe4n.ThreadId) (tailCode : Nat) : Bool :=
   !tid.isReserved &&
   storeLeavesIndexAndTypes st endpointId .endpoint &&
-  st.objects.findsInPlace endpointId &&
+  st.objects.findsKey endpointId &&
   storeLeavesIndexAndTypes st tid.toObjId .tcb &&
-  st.objects.findsInPlace tid.toObjId &&
+  st.objects.findsKey tid.toObjId &&
   (match tailCode with
    | 0 => true
    | c + 1 =>
        let p : SeLe4n.ThreadId := ⟨c⟩
        !p.isReserved && p != tid &&
        storeLeavesIndexAndTypes st p.toObjId .tcb &&
-       st.objects.findsInPlace p.toObjId &&
+       st.objects.findsKey p.toObjId &&
        (st.getTcb? p).isSome)
 
 theorem enqueuesInPlaceCode_eq (st : SystemState) (endpointId : SeLe4n.ObjId)
@@ -161,7 +161,7 @@ theorem endpointEnqueue_inPlace_eq (st : SystemState) (endpointId : SeLe4n.ObjId
         .ok (storeEndpointEnqueue st endpointId isReceiveQ tid tail?) ∧
       (storeEndpointEnqueue st endpointId isReceiveQ tid tail?).getTcb? tid =
         some (enqueueLinks tail? rt) ∧
-      (storeEndpointEnqueue st endpointId isReceiveQ tid tail?).objects.findsInPlace
+      (storeEndpointEnqueue st endpointId isReceiveQ tid tail?).objects.findsKey
         tid.toObjId = true ∧
       storeLeavesIndexAndTypes (storeEndpointEnqueue st endpointId isReceiveQ tid tail?)
         tid.toObjId .tcb = true := by
@@ -191,10 +191,10 @@ theorem endpointEnqueue_inPlace_eq (st : SystemState) (endpointId : SeLe4n.ObjId
   have hNotV : ∀ o, st.objects[endpointId]? = some o → o.objectType =
       (enqueueEndpoint isReceiveQ tid (ThreadId.optCode tail?) (.endpoint ep)).objectType := by
     intro o ho; rw [hE] at ho; cases ho; simp only [enqueueEndpoint]; split <;> rfl
-  have hF1 : ∀ k, S1.objects.findsInPlace k = st.objects.findsInPlace k := fun k => by
-    rw [hS1]; exact SeLe4n.Kernel.RobinHood.RHTable.findsInPlace_insert_of_findsInPlace k _ hFE
+  have hF1 : ∀ k, S1.objects.findsKey k = st.objects.findsKey k := fun k => by
+    rw [hS1]; exact SeLe4n.Kernel.RobinHood.RHTable.findsKey_insert_of_findsKey k _ hFE
   have hG1 : ∀ k, endpointId ≠ k → S1.objects[k]? = st.objects[k]? := fun k hk => by
-    rw [hS1]; exact SeLe4n.Kernel.RobinHood.RHTable.get?_insert_ne_of_findsInPlace k _ hFE hk
+    rw [hS1]; exact SeLe4n.Kernel.RobinHood.RHTable.get?_insert_ne_of_findsKey k _ hFE hk
   have hL1 : ∀ {id ty}, storeLeavesIndexAndTypes st id ty = true →
       storeLeavesIndexAndTypes S1 id ty = true := fun h => by
     rw [hS1]; exact storeLeavesIndexAndTypes_insert_inPlace hFE hNotV h
@@ -216,8 +216,8 @@ theorem endpointEnqueue_inPlace_eq (st : SystemState) (endpointId : SeLe4n.ObjId
         .ok (S1.updateTcb tid (enqueueLinks none)) :=
       modifyTcb_eq_updateTcb _ hRes hRT1 (hL1 hLR)
     refine ⟨hQ, ?_, ?_, ?_⟩
-    · exact updateTcb_getTcb?_self_of_findsInPlace _ hRT1 ((hF1 _).trans hFR)
-    · rw [updateTcb_findsInPlace _ hRT1 ((hF1 _).trans hFR), hF1]; exact hFR
+    · exact updateTcb_getTcb?_self_of_findsKey _ hRT1 ((hF1 _).trans hFR)
+    · rw [updateTcb_findsKey _ hRT1 ((hF1 _).trans hFR), hF1]; exact hFR
     · exact updateTcb_storeLeaves _ hRT1 ((hF1 _).trans hFR) (hL1 hLR)
   | some p =>
     simp only [Bool.and_eq_true, Bool.not_eq_true', bne_iff_ne, ne_eq] at hTl
@@ -256,21 +256,21 @@ theorem endpointEnqueue_inPlace_eq (st : SystemState) (endpointId : SeLe4n.ObjId
     simp only []
     obtain ⟨S2, hS2⟩ : ∃ S2 : SystemState, S2 = S1.updateTcb p g := ⟨_, rfl⟩
     rw [← hS2]
-    have hFp1 : S1.objects.findsInPlace p.toObjId = true := (hF1 _).trans hFP
+    have hFp1 : S1.objects.findsKey p.toObjId = true := (hF1 _).trans hFP
     have hRT2 : S2.getTcb? tid = some rt := by
       rw [hS2, SystemState.getTcb?_eq_some_iff,
-        updateTcb_get?_ne_of_findsInPlace g hTp1 hFp1 hNePRo]
+        updateTcb_get?_ne_of_findsKey g hTp1 hFp1 hNePRo]
       exact (SystemState.getTcb?_eq_some_iff _ _ _).mp hRT1
-    have hF2 : ∀ k, S2.objects.findsInPlace k = st.objects.findsInPlace k := fun k => by
-      rw [hS2, updateTcb_findsInPlace g hTp1 hFp1, hF1]
+    have hF2 : ∀ k, S2.objects.findsKey k = st.objects.findsKey k := fun k => by
+      rw [hS2, updateTcb_findsKey g hTp1 hFp1, hF1]
     have hL2 : storeLeavesIndexAndTypes S2 tid.toObjId .tcb = true := by
       rw [hS2]; exact updateTcb_storeLeaves g hTp1 hFp1 (hL1 hLR)
     have hQ : storeTcbQueueLinks S2 tid (some p) (some (.tcbNext p)) none =
         .ok (S2.updateTcb tid (enqueueLinks (some p))) :=
       modifyTcb_eq_updateTcb _ hRes hRT2 hL2
     refine ⟨hQ, ?_, ?_, ?_⟩
-    · exact updateTcb_getTcb?_self_of_findsInPlace _ hRT2 ((hF2 _).trans hFR)
-    · rw [updateTcb_findsInPlace _ hRT2 ((hF2 _).trans hFR), hF2]; exact hFR
+    · exact updateTcb_getTcb?_self_of_findsKey _ hRT2 ((hF2 _).trans hFR)
+    · rw [updateTcb_findsKey _ hRT2 ((hF2 _).trans hFR), hF2]; exact hFR
     · exact updateTcb_storeLeaves _ hRT2 ((hF2 _).trans hFR) hL2
 
 /-- **A guarded enqueue leaves a Reply's slot**: it writes the endpoint, the
@@ -297,15 +297,15 @@ theorem storeEndpointEnqueue_replySlotInPlace (st : SystemState) (endpointId : S
     unfold SystemState.modifyObject
     rw [SeLe4n.Kernel.RobinHood.RHTable.modify_of_get? hE]
   have hF1 : ∀ k, (st.modifyObject endpointId
-      (enqueueEndpoint isReceiveQ tid (ThreadId.optCode tail?))).objects.findsInPlace k =
-        st.objects.findsInPlace k := fun k => by
-    rw [hMo]; exact SeLe4n.Kernel.RobinHood.RHTable.findsInPlace_insert_of_findsInPlace k _ hFE
+      (enqueueEndpoint isReceiveQ tid (ThreadId.optCode tail?))).objects.findsKey k =
+        st.objects.findsKey k := fun k => by
+    rw [hMo]; exact SeLe4n.Kernel.RobinHood.RHTable.findsKey_insert_of_findsKey k _ hFE
   have hS1 : replySlotInPlace (st.modifyObject endpointId
       (enqueueEndpoint isReceiveQ tid (ThreadId.optCode tail?))) rk r := by
     refine ⟨(hF1 rk).trans h1, ?_, ?_⟩
     · rw [hMo]; exact storeLeavesIndexAndTypes_insert_inPlace hFE hNotV h2
     · rw [hMo]
-      exact (SeLe4n.Kernel.RobinHood.RHTable.get?_insert_ne_of_findsInPlace rk _ hFE hNeE).trans h3
+      exact (SeLe4n.Kernel.RobinHood.RHTable.get?_insert_ne_of_findsKey rk _ hFE hNeE).trans h3
   unfold storeEndpointEnqueue
   cases tail? with
   | none =>
@@ -315,7 +315,7 @@ theorem storeEndpointEnqueue_replySlotInPlace (st : SystemState) (endpointId : S
     obtain ⟨⟨_, hFP⟩, _⟩ := hTl
     simp only []
     exact updateTcb_replySlotInPlace _
-      ((updateTcb_findsInPlace_of_key _ ((hF1 _).trans hFP) _).trans ((hF1 _).trans hFR))
+      ((updateTcb_findsKey_of_key _ ((hF1 _).trans hFP) _).trans ((hF1 _).trans hFR))
       (updateTcb_replySlotInPlace _ ((hF1 _).trans hFP) hS1)
 
 end SeLe4n.Kernel

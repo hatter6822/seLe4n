@@ -119,7 +119,6 @@ theorem receiveCallDonatingTake_delivered (st : SystemState) (endpointId : SeLe4
   have hSG' := hSG
   simp only [sendWakesInPlace, Bool.and_eq_true, Bool.not_eq_true'] at hSG'
   obtain ⟨⟨⟨⟨⟨hSRes, _⟩, hFE⟩, hLH⟩, hFH⟩, _⟩ := hSG'
-  have hNo : st.objects.noResizeDue := RHTable.noResizeDue_of_findsInPlace hFE
   have hTs : st.getTcb? s = some sTcb := (SystemState.getTcb?_eq_some_iff _ _ _).mpr hT
   split at hDR
   case h_2 => cases hDR
@@ -179,7 +178,7 @@ theorem receiveCallDonatingTake_delivered (st : SystemState) (endpointId : SeLe4
   have hOld : ∀ old, sc.scReply = some old →
       (∃ oR, T.getReply? old = some oR) ∧
       storeLeavesIndexAndTypes T old.toObjId .reply = true ∧
-      T.objects.findsInPlace old.toObjId = true := by
+      T.objects.findsKey old.toObjId = true := by
     intro old hso
     rw [hso] at hOldM
     simp only [Bool.and_eq_true, bne_iff_ne, ne_eq, Option.isSome_iff_exists] at hOldM
@@ -238,37 +237,24 @@ theorem receiveCallDonatingTake_delivered (st : SystemState) (endpointId : SeLe4
   · unfold applyReceiveRendezvousHandoff
     rw [applyReceiveRendezvousDonation_of_call _ _ _ hCall, hDonE]
     simp only [hCall, ↓reduceIte]
-  · have hNoS := storeReceiveCallReady_noResizeDue st endpointId s sTcb.queueNextCode receiver
-      rid hNo
-    have hNo4 : T.objects.noResizeDue := by
-      rw [← hT']
-      unfold receiveCallTakeState
-      exact linkReplyWaiter_noResizeDue _ _ _ (updateTcb_noResizeDue _ _ _
-        (updateTcb_noResizeDue _ _ _ (modifyObject_noResizeDue _ _ _ (updateTcb_noResizeDue _ _ _
-          (storePopHead_noResizeDue _ _ _ _ _ hNo)))))
-    have hNoD := migrateSchedContextReplenishment_noResizeDue _ ⟨k⟩ (determineTargetCore st s)
-      (determineTargetCore st receiver) (donateSchedContextInPlace_noResizeDue _ s receiver ⟨k⟩ hNo4)
-    obtain ⟨x1, hx1, e1⟩ := donateSchedContextInPlace_ipcStateCarried T s receiver ⟨k⟩ hNo4 s x hx
+  · obtain ⟨x1, hx1, e1⟩ := donateSchedContextInPlace_ipcStateCarried T s receiver ⟨k⟩ s x hx
     have hx2 : (migrateSchedContextReplenishment (donateSchedContextInPlace T s receiver ⟨k⟩) ⟨k⟩
         (determineTargetCore st s) (determineTargetCore st receiver)).getTcb? s = some x1 :=
       (migrateSchedContextReplenishment_getTcb? _ _ _ _ _).trans hx1
-    obtain ⟨x', hx', hxI'⟩ := propagatePipChainCrossCore_ipcStateCarried _ receiver core hNoD s x1
+    obtain ⟨x', hx', hxI'⟩ := propagatePipChainCrossCore_ipcStateCarried _ receiver core s x1
       hx2
     unfold applyReceiverPipHandoff
-    rw [← hT', receiveCallTakeState_eq_hold _ _ _ _ _ _ hNo,
-      donateSchedContextInPlace_msg _ _ _ _ _ _ _ _ hNoS hRS,
+    rw [← hT', receiveCallTakeState_eq_hold _ _ _ _ _ _,
+      donateSchedContextInPlace_msg _ _ _ _ _ _ _ _ hRS,
       migrateSchedContextReplenishment_mapTcbInPlace]
-    have hNoD' := migrateSchedContextReplenishment_noResizeDue _ ⟨k⟩ (determineTargetCore st s)
-      (determineTargetCore st receiver) (donateSchedContextInPlace_noResizeDue _ s receiver ⟨k⟩ hNoS)
-    rw [propagatePipChainCrossCore_msg _ _ _ _ _ _ _ hNoD']
-    have hNoY := propagatePipChainCrossCore_noResizeDue _ receiver core hNoD'
+    rw [propagatePipChainCrossCore_msg _ _ _ _ _ _ _]
     have hSz : (blockedSenderMessage (storePopHead st endpointId false s sTcb.queueNext) s
         sTcb).registers.size ≤ 4 := by
       rw [(blockedSender_of_routedCall _ s sTcb capAddr mi hR hF).2]
       simp only [Architecture.regMessageBody_size, Architecture.regMessageLength]
       have : SeLe4n.arm64DefaultLayout.msgRegs.size = 4 := rfl
       omega
-    rw [stageDeliveredMessage_holdMessage _ _ _ hNoY hSz,
+    rw [stageDeliveredMessage_holdMessage _ _ _ hSz,
       (blockedSender_of_routedCall _ s sTcb capAddr mi hR hF).2,
       Architecture.returnFrameOfMessage_regMessageBody, TCB.ipcBadgeView_eq_opt]
     unfold performReceiveCallDonatingDelivered

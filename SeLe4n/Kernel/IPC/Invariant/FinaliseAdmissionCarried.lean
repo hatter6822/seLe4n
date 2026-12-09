@@ -62,7 +62,7 @@ structure CancelReadsKept (s' s : SystemState) : Prop where
   reply : ∀ (k : SeLe4n.ObjId) (r : Reply), s'.objects[k]? = some (KernelObject.reply r) ↔ s.objects[k]? = some (KernelObject.reply r)
   notification : ∀ m, (s'.getNotification? m).isSome = (s.getNotification? m).isSome
   tcb : tcbProjKept TCB.notificationUnbound s' s
-  finds : ∀ k, s'.objects.findsInPlace k = s.objects.findsInPlace k
+  finds : ∀ k, s'.objects.findsKey k = s.objects.findsKey k
   leaves : ∀ id ty, storeLeavesIndexAndTypes s' id ty = storeLeavesIndexAndTypes s id ty
   scheduler : s'.scheduler = s.scheduler
 
@@ -132,7 +132,7 @@ def cancelReadsPointwise (o' o : Option KernelObject) : Prop :=
 index, the kinds' table and the scheduler keeps the cancel's reads. -/
 theorem CancelReadsKept.of_pointwise {s s' : SystemState}
     (hP : ∀ k : SeLe4n.ObjId, cancelReadsPointwise s'.objects[k]? s.objects[k]?)
-    (hF : ∀ k : SeLe4n.ObjId, s'.objects.findsInPlace k = s.objects.findsInPlace k)
+    (hF : ∀ k : SeLe4n.ObjId, s'.objects.findsKey k = s.objects.findsKey k)
     (hS : s'.scheduler = s.scheduler) : CancelReadsKept s' s := by
   refine ⟨fun e => ?_, fun c => ?_, fun k r => ?_, fun m => ?_, fun y => ?_, hF, fun id ty => ?_, hS⟩
   · unfold SystemState.getEndpoint?
@@ -156,22 +156,20 @@ theorem CancelReadsKept.of_pointwise {s s' : SystemState}
 /-- **The notification unbind keeps the cancel's reads** (`CancelReadsKept`): it
 writes the thread's bound-notification code in place (its admission finds the
 thread's slot in place, `unbindNotificationInPlace`) and then a notification's
-bound-thread code, under no resize, so every in-place question is answered as
+bound-thread code, each a write at a present key, so every in-place question is answered as
 before. -/
 theorem CancelReadsKept.storeUnbindNotification (s : SystemState) (x : SeLe4n.ThreadId)
     (n : SeLe4n.ObjId) (hInv : s.objects.invExt) (hIn : unbindNotificationInPlace s x = true) :
     CancelReadsKept (SeLe4n.Kernel.storeUnbindNotification s x n) s := by
-  have hFx : s.objects.findsInPlace x.toObjId = true := by
+  have hFx : s.objects.findsKey x.toObjId = true := by
     unfold unbindNotificationInPlace at hIn
     simp only [Bool.and_eq_true] at hIn
     exact hIn.1.1.2
   unfold SeLe4n.Kernel.storeUnbindNotification
   generalize hf : (fun t : TCB => { t with boundNotificationCode := 0 }) = f
   have hInv1 := SystemState.updateTcb_preserves_objects_invExt s x f hInv
-  have hF1 : ∀ k, (s.updateTcb x f).objects.findsInPlace k = s.objects.findsInPlace k :=
-    updateTcb_findsInPlace_of_key f hFx
-  have hNo : (s.updateTcb x f).objects.noResizeDue :=
-    RobinHood.RHTable.noResizeDue_of_findsInPlace ((hF1 x.toObjId).trans hFx)
+  have hF1 : ∀ k, (s.updateTcb x f).objects.findsKey k = s.objects.findsKey k :=
+    updateTcb_findsKey_of_key f hFx
   have hP1 : ∀ k : SeLe4n.ObjId, cancelReadsPointwise (s.updateTcb x f).objects[k]? s.objects[k]? := by
     intro k
     by_cases hk : x.toObjId = k
@@ -200,8 +198,8 @@ theorem CancelReadsKept.storeUnbindNotification (s : SystemState) (x : SeLe4n.Th
       · rw [h2]; exact Or.inr (Or.inl ⟨t, b, h1, rfl⟩)
       · rw [h2]; exact Or.inr (Or.inr ⟨m, _, h1, rfl⟩)
     · exact hP1 k
-  · show ((s.updateTcb x f).objects.modify n _).findsInPlace k = _
-    rw [RobinHood.RHTable.modify_eq_mapValueAt _ _ hNo, RobinHood.RHTable.findsInPlace_mapValueAt]
+  · show ((s.updateTcb x f).objects.modify n _).findsKey k = _
+    rw [RobinHood.RHTable.modify_eq_mapValueAt _ _, RobinHood.RHTable.findsKey_mapValueAt]
     exact hF1 k
 
 -- ============================================================================

@@ -8,7 +8,7 @@ import SeLe4n.Kernel.RobinHood.Invariant.InPlaceCommute
 /-!
 # TCB writes in place commute
 
-WS-ZA ZA4.7.  On an object table with no resize due, every TCB write is
+WS-ZA ZA4.7.  Every TCB write is
 `mapTcbInPlace` (`updateTcb_eq_mapTcbInPlace`) and every object update is a
 slot write (`modifyObject_eq_mapValueAt`).  A write at one thread then commutes
 with a write at another (`mapTcbInPlace_swap`), and with a write at the same
@@ -22,10 +22,6 @@ open SeLe4n.Kernel SeLe4n.Kernel.RobinHood SeLe4n.Kernel.LinkedQueue
 
 theorem mapTcbObject_eq_mapTcb (f : TCB → TCB) : mapTcbObject f = KernelObject.mapTcb f := by
   funext o; cases o <;> rfl
-
-@[simp] theorem mapTcbInPlace_noResizeDue (st : SystemState) (t : SeLe4n.ThreadId)
-    (g : TCB → TCB) :
-    (st.mapTcbInPlace t g).objects.noResizeDue ↔ st.objects.noResizeDue := Iff.rfl
 
 theorem mapTcbInPlace_objectIndex (st : SystemState) (t : SeLe4n.ThreadId) (g : TCB → TCB) :
     (st.mapTcbInPlace t g).objectIndex = st.objectIndex := rfl
@@ -82,15 +78,15 @@ private theorem objects_get?_of_getTcb? {st : SystemState} {x : SeLe4n.ThreadId}
   have := (getTcb?_eq_some_iff st x t).mp h
   simpa only [RHTable_getElem?_eq_get?] using this
 
-/-- **Under no resize, a TCB update is a write in place.** -/
-theorem updateTcb_eq_mapTcbInPlace (st : SystemState) (x : SeLe4n.ThreadId) (f : TCB → TCB)
-    (hNo : st.objects.noResizeDue) : st.updateTcb x f = st.mapTcbInPlace x f := by
+/-- **A TCB update is a write in place**: it rewrites a present key, and an
+insert at a present key never resizes. -/
+theorem updateTcb_eq_mapTcbInPlace (st : SystemState) (x : SeLe4n.ThreadId) (f : TCB → TCB) : st.updateTcb x f = st.mapTcbInPlace x f := by
   cases h : st.getTcb? x with
   | some t =>
     rw [updateTcb_eq_of_some h]
     unfold mapTcbInPlace
     have hg := objects_get?_of_getTcb? h
-    rw [RHTable.insert_eq_mapValueAt _ (RHTable.findsInPlace_of_get? hNo hg)]
+    rw [RHTable.insert_eq_mapValueAt_of_findsKey _ (RHTable.findsKey_of_get? hg)]
     congr 1
     exact RHTable.mapValueAt_congr hg rfl
   | none =>
@@ -109,12 +105,13 @@ theorem updateTcb_eq_mapTcbInPlace (st : SystemState) (x : SeLe4n.ThreadId) (f :
         | _ => rfl
       rw [RHTable.mapValueAt_congr hg hid, RHTable.mapValueAt_id]
 
-/-- **Under no resize, an object update is a slot write.** -/
+/-- **An object update is a slot write**: it rewrites a present key, and an
+insert at a present key never resizes. -/
 theorem modifyObject_eq_mapValueAt (st : SystemState) (x : SeLe4n.ObjId)
-    (F : KernelObject → KernelObject) (hNo : st.objects.noResizeDue) :
+    (F : KernelObject → KernelObject) :
     st.modifyObject x F = { st with objects := st.objects.mapValueAt x F } := by
   unfold modifyObject
-  rw [RHTable.modify_eq_mapValueAt _ _ hNo]
+  rw [RHTable.modify_eq_mapValueAt _ _]
 
 theorem getTcb?_mapTcbInPlace (st : SystemState) (t : SeLe4n.ThreadId) (g : TCB → TCB)
     (y : SeLe4n.ThreadId) :
