@@ -1095,6 +1095,21 @@ def serviceMaxMethodCount : Nat := 1024
     8 bytes). Applies to both `maxMessageSize` and `maxResponseSize`. -/
 def serviceMaxMessageSize : Nat := 120 * 8
 
+/-- **The service register's interface-id bound**: an interface id is a word
+below `2 ^ 62`, tested on the word (`wordLtNat`) before any `Nat` is made of it,
+so a full-width word builds no heap number.  Its own bound, not
+`windowWordBound`: an interface id is only compared and stored, never a slot
+index in link arithmetic, so the slot window's tighter bound does not apply.
+Noncomputable: the decodes compare the word with the bound's own word
+(`interfaceIdWord_le_iff`), so no compiled constant is made of it. -/
+noncomputable def interfaceIdWordBound : Nat := 2 ^ 62
+
+/-- The decodes' test of an interface-id word: at or past the bound, read as a
+word comparison, so no `Nat` is made. -/
+theorem interfaceIdWord_le_iff (w : UInt64) :
+    (4611686018427387904 : UInt64) ≤ w ↔ interfaceIdWordBound ≤ w.toNat := by
+  rw [UInt64.le_iff_toNat_le]; rfl
+
 /-- Decode service register arguments from message registers.
     Requires 5 message registers (interfaceId, methodCount, maxMessageSize,
     maxResponseSize, requiresGrant).
@@ -1109,7 +1124,7 @@ def serviceMaxMessageSize : Nat := 120 * 8
     Rust-validated-but-Lean-accepted divergence.
 
     WS-SX SX8.1: the interface id is tested on its word first: a word at or
-    past `windowWordBound` is refused `invalidArgument 0` before any `Nat` is
+    past `interfaceIdWordBound` is refused `invalidArgument 0` before any `Nat` is
     made of it, so a full-width word builds no heap number. -/
 def decodeServiceRegisterArgs (decoded : SyscallDecodeResult)
     : Except KernelError ServiceRegisterArgs := do
@@ -1124,7 +1139,7 @@ def decodeServiceRegisterArgs (decoded : SyscallDecodeResult)
   else if r2.val > serviceMaxMessageSize then .error (.invalidArgument 2)
   else if r3.val > serviceMaxMessageSize then .error (.invalidArgument 3)
   else if r4.val ≥ 2 then .error .invalidMessageInfo
-  else if !wordLtNat r0.word windowWordBound then .error (.invalidArgument 0)
+  else if (4611686018427387904 : UInt64) ≤ r0.word then .error (.invalidArgument 0)
   else
     pure { interfaceId    := InterfaceId.ofNat r0.word.toNat
            methodCount    := r1.val
@@ -1215,17 +1230,19 @@ theorem decodeServiceRegisterArgs_roundtrip (args : ServiceRegisterArgs)
     (hMc : args.methodCount ≤ serviceMaxMethodCount)
     (hMms : args.maxMessageSize ≤ serviceMaxMessageSize)
     (hMrs : args.maxResponseSize ≤ serviceMaxMessageSize)
-    (hIid : args.interfaceId.toNat < windowWordBound) :
+    (hIid : args.interfaceId.toNat < interfaceIdWordBound) :
     decodeServiceRegisterArgs (stubDecoded (encodeServiceRegisterArgs args)) = .ok args := by
   rcases args with ⟨iid, mc, mms, mrs, rg⟩
   simp only at hMc hMms hMrs hIid
-  have hIidB : iid.val < windowWordBound := hIid
+  have hIidB : iid.val < interfaceIdWordBound := hIid
   have hIid : iid.val < 2 ^ 64 := Nat.lt_trans hIidB (by decide)
   have hIid' : iid.val < 2 ^ 64 := hIid
   have hW : (RegValue.ofNat iid.val).word.toNat = iid.val := by
     have := RegValue.val_ofNat_of_lt hIid
     simpa [RegValue.val] using this
-  have hNotLe : ¬ windowWordBound ≤ iid.val := Nat.not_le.mpr hIidB
+  have hNotLe : ¬ interfaceIdWordBound ≤ iid.val := Nat.not_le.mpr hIidB
+  have hG : ¬ (4611686018427387904 : UInt64) ≤ (RegValue.ofNat iid.val).word := by
+    rw [interfaceIdWord_le_iff, hW]; exact hNotLe
   have hMcW : mc < 2 ^ 64 := Nat.lt_of_le_of_lt hMc (by decide)
   have hMmsW : mms < 2 ^ 64 := Nat.lt_of_le_of_lt hMms (by decide)
   have hMrsW : mrs < 2 ^ 64 := Nat.lt_of_le_of_lt hMrs (by decide)
@@ -1239,7 +1256,7 @@ theorem decodeServiceRegisterArgs_roundtrip (args : ServiceRegisterArgs)
   cases rg <;>
     simp [hMcFalse, hMmsFalse, hMrsFalse, RegValue.val_ofNat, Nat.mod_eq_of_lt hMcW,
       Nat.mod_eq_of_lt hMmsW, Nat.mod_eq_of_lt hMrsW, 
-      wordLtNat_eq_decide, hIidB, hW]
+      hG, hW]
 
 -- ============================================================================
 -- V2-I: Notification argument structures
@@ -1524,7 +1541,7 @@ theorem decode_layer2_roundtrip_all (maxASID : Nat) :
       args.methodCount ≤ serviceMaxMethodCount →
       args.maxMessageSize ≤ serviceMaxMessageSize →
       args.maxResponseSize ≤ serviceMaxMessageSize →
-      args.interfaceId.toNat < windowWordBound →
+      args.interfaceId.toNat < interfaceIdWordBound →
       decodeServiceRegisterArgs (stubDecoded (encodeServiceRegisterArgs args)) = .ok args) ∧
     (∀ args, decodeNotificationWaitArgs (stubDecoded (encodeNotificationWaitArgs args)) = .ok args) ∧
     (∀ args : SchedContextConfigureArgs, args.budget < 2 ^ 64 → args.period < 2 ^ 64 →
@@ -2402,7 +2419,7 @@ decode's order. -/
   else if serviceMaxMessageSize.toUInt64 < r2 then .error (.invalidArgument 2)
   else if serviceMaxMessageSize.toUInt64 < r3 then .error (.invalidArgument 3)
   else if 2 ≤ r4 then .error .invalidMessageInfo
-  else if !wordLtNat r0 windowWordBound then .error (.invalidArgument 0)
+  else if (4611686018427387904 : UInt64) ≤ r0 then .error (.invalidArgument 0)
   else
     pure { interfaceId    := InterfaceId.ofNat r0.toNat
            methodCount    := r1.toNat

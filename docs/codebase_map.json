@@ -5,9 +5,9 @@
     "url": "https://github.com/hatter6822/seLe4n",
     "head": {
       "branch": "words-bounded-before-nat",
-      "commit_sha": "1a37e9ebae15efd5959587f106e1b2039c979a49",
-      "tree_sha": "479724d3a10d69fec049a2ac2ba1a7545a134d59",
-      "committed_at_utc": "2026-12-08T18:27:50+00:00"
+      "commit_sha": "3deefa94f35c8c59c8976b287a75200fa1e56917",
+      "tree_sha": "9a5e669b4b8b3d63c27ef73efc74ab7c790126df",
+      "committed_at_utc": "2026-12-08T22:37:21+00:00"
     }
   },
   "source_sync": {
@@ -17,20 +17,20 @@
       "tests/**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "fbcb5004a068ac925133e5c91cf387bf1a4a0bd7c2bd8a3b3765bda200a6ab18"
+    "source_digest": "b50b41c7b9faddcca6624d175f7b606c475fb66c421577bd5a4815ed619278d8"
   },
   "summary": {
     "module_count": 845,
-    "declaration_count": 42366
+    "declaration_count": 42368
   },
   "readme_sync": {
     "version": "0.37.129",
     "lean_toolchain": "v4.28.0",
     "production_files": 771,
-    "production_loc": 751374,
+    "production_loc": 751391,
     "test_files": 74,
-    "test_loc": 97093,
-    "proved_theorem_lemma_decls": 28176,
+    "test_loc": 97110,
+    "proved_theorem_lemma_decls": 28177,
     "hardware_target": "Raspberry Pi 5 (BCM2712 / ARM Cortex-A76 / ARMv8-A)"
   },
   "modules": [
@@ -30391,7 +30391,7 @@
     {
       "module": "SeLe4n.Kernel.Architecture.SyscallArgDecode",
       "path": "SeLe4n/Kernel/Architecture/SyscallArgDecode.lean",
-      "declaration_count": 210,
+      "declaration_count": 212,
       "declarations": [
         {
           "kind": "def",
@@ -31422,9 +31422,25 @@
         },
         {
           "kind": "def",
+          "name": "interfaceIdWordBound",
+          "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.interfaceIdWordBound",
+          "line": 1105,
+          "called": []
+        },
+        {
+          "kind": "theorem",
+          "name": "interfaceIdWord_le_iff",
+          "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.interfaceIdWord_le_iff",
+          "line": 1109,
+          "called": [
+            "SeLe4n.Kernel.Architecture.SyscallArgDecode.interfaceIdWordBound"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "decodeServiceRegisterArgs",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeServiceRegisterArgs",
-          "line": 1114,
+          "line": 1129,
           "called": [
             "SeLe4n.InterfaceId",
             "SeLe4n.InterfaceId.ofNat",
@@ -31434,17 +31450,15 @@
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.serviceMaxMessageSize",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.serviceMaxMethodCount",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.truncationMinimum",
-            "SeLe4n.Kernel.Architecture.SyscallArgDecode.windowWordBound",
             "SeLe4n.Model.KernelError",
-            "SeLe4n.Model.SyscallDecodeResult",
-            "SeLe4n.wordLtNat"
+            "SeLe4n.Model.SyscallDecodeResult"
           ]
         },
         {
           "kind": "def",
           "name": "encodeServiceRegisterArgs",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.encodeServiceRegisterArgs",
-          "line": 1141,
+          "line": 1156,
           "called": [
             "SeLe4n.InterfaceId.toNat",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.ServiceRegisterArgs",
@@ -31456,7 +31470,7 @@
           "kind": "theorem",
           "name": "decodeServiceRegisterArgs_error_of_insufficient_regs",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeServiceRegisterArgs_error_of_insufficient_regs",
-          "line": 1153,
+          "line": 1168,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeServiceRegisterArgs",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.requireMessageLength_of_le",
@@ -31471,7 +31485,7 @@
           "kind": "theorem",
           "name": "decodeServiceRegisterArgs_error_of_methodCount_too_large",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeServiceRegisterArgs_error_of_methodCount_too_large",
-          "line": 1174,
+          "line": 1189,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeServiceRegisterArgs",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.requireMessageLength_of_le",
@@ -31486,7 +31500,7 @@
           "kind": "theorem",
           "name": "decodeServiceRegisterArgs_error_of_invalid_grant",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeServiceRegisterArgs_error_of_invalid_grant",
-          "line": 1188,
+          "line": 1203,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeServiceRegisterArgs",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.requireMessageLength_of_le",
@@ -31502,40 +31516,40 @@
           "kind": "theorem",
           "name": "decodeServiceRegisterArgs_roundtrip",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeServiceRegisterArgs_roundtrip",
-          "line": 1214,
+          "line": 1229,
           "called": [
             "SeLe4n.InterfaceId.ofNat",
             "SeLe4n.InterfaceId.toNat",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.ServiceRegisterArgs",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeServiceRegisterArgs",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.encodeServiceRegisterArgs",
+            "SeLe4n.Kernel.Architecture.SyscallArgDecode.interfaceIdWordBound",
+            "SeLe4n.Kernel.Architecture.SyscallArgDecode.interfaceIdWord_le_iff",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.requireMessageLength",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.requireMsgReg",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.serviceMaxMessageSize",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.serviceMaxMethodCount",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.stubDecoded",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.truncationMinimum",
-            "SeLe4n.Kernel.Architecture.SyscallArgDecode.windowWordBound",
             "SeLe4n.RegValue",
             "SeLe4n.RegValue.ofNat",
             "SeLe4n.RegValue.val",
             "SeLe4n.RegValue.val_ofNat",
-            "SeLe4n.RegValue.val_ofNat_of_lt",
-            "SeLe4n.wordLtNat_eq_decide"
+            "SeLe4n.RegValue.val_ofNat_of_lt"
           ]
         },
         {
           "kind": "structure",
           "name": "NotificationWaitArgs",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.NotificationWaitArgs",
-          "line": 1251,
+          "line": 1268,
           "called": []
         },
         {
           "kind": "def",
           "name": "decodeNotificationWaitArgs",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeNotificationWaitArgs",
-          "line": 1255,
+          "line": 1272,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.NotificationWaitArgs",
             "SeLe4n.Model.KernelError",
@@ -31546,14 +31560,14 @@
           "kind": "structure",
           "name": "SchedContextConfigureArgs",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.SchedContextConfigureArgs",
-          "line": 1273,
+          "line": 1290,
           "called": []
         },
         {
           "kind": "structure",
           "name": "SchedContextBindArgs",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.SchedContextBindArgs",
-          "line": 1295,
+          "line": 1312,
           "called": [
             "SeLe4n.CPtr"
           ]
@@ -31562,14 +31576,14 @@
           "kind": "structure",
           "name": "SchedContextUnbindArgs",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.SchedContextUnbindArgs",
-          "line": 1301,
+          "line": 1318,
           "called": []
         },
         {
           "kind": "def",
           "name": "decodeSchedContextConfigureArgs",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeSchedContextConfigureArgs",
-          "line": 1312,
+          "line": 1329,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.SchedContextConfigureArgs",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.requireMessageLength",
@@ -31583,7 +31597,7 @@
           "kind": "def",
           "name": "decodeSchedContextConfigureArgsChecked",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeSchedContextConfigureArgsChecked",
-          "line": 1346,
+          "line": 1363,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.SchedContextConfigureArgs",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeSchedContextConfigureArgs",
@@ -31598,7 +31612,7 @@
           "kind": "theorem",
           "name": "decodeSchedContextConfigureArgsChecked_invariants",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeSchedContextConfigureArgsChecked_invariants",
-          "line": 1360,
+          "line": 1377,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.SchedContextConfigureArgs",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeSchedContextConfigureArgs",
@@ -31611,7 +31625,7 @@
           "kind": "def",
           "name": "decodeSchedContextUnbindArgs",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeSchedContextUnbindArgs",
-          "line": 1385,
+          "line": 1402,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.SchedContextUnbindArgs",
             "SeLe4n.Model.KernelError",
@@ -31622,7 +31636,7 @@
           "kind": "structure",
           "name": "TcbBindNotificationArgs",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.TcbBindNotificationArgs",
-          "line": 1396,
+          "line": 1413,
           "called": [
             "SeLe4n.CPtr"
           ]
@@ -31631,14 +31645,14 @@
           "kind": "structure",
           "name": "TcbUnbindNotificationArgs",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.TcbUnbindNotificationArgs",
-          "line": 1402,
+          "line": 1419,
           "called": []
         },
         {
           "kind": "structure",
           "name": "IrqControlGetArgs",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.IrqControlGetArgs",
-          "line": 1413,
+          "line": 1430,
           "called": [
             "SeLe4n.CPtr"
           ]
@@ -31647,7 +31661,7 @@
           "kind": "def",
           "name": "decodeIrqControlGetArgs",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeIrqControlGetArgs",
-          "line": 1420,
+          "line": 1437,
           "called": [
             "SeLe4n.CPtr",
             "SeLe4n.CPtr.ofWord",
@@ -31665,7 +31679,7 @@
           "kind": "structure",
           "name": "AsidControlMakePoolArgs",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.AsidControlMakePoolArgs",
-          "line": 1435,
+          "line": 1452,
           "called": [
             "SeLe4n.CPtr"
           ]
@@ -31674,7 +31688,7 @@
           "kind": "def",
           "name": "decodeAsidControlMakePoolArgs",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeAsidControlMakePoolArgs",
-          "line": 1441,
+          "line": 1458,
           "called": [
             "SeLe4n.CPtr",
             "SeLe4n.CPtr.ofWord",
@@ -31691,7 +31705,7 @@
           "kind": "structure",
           "name": "IrqHandlerSetNotificationArgs",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.IrqHandlerSetNotificationArgs",
-          "line": 1454,
+          "line": 1471,
           "called": [
             "SeLe4n.CPtr"
           ]
@@ -31700,7 +31714,7 @@
           "kind": "def",
           "name": "encodeSchedContextConfigureArgs",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.encodeSchedContextConfigureArgs",
-          "line": 1463,
+          "line": 1480,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.SchedContextConfigureArgs",
             "SeLe4n.RegValue",
@@ -31711,7 +31725,7 @@
           "kind": "def",
           "name": "encodeSchedContextUnbindArgs",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.encodeSchedContextUnbindArgs",
-          "line": 1468,
+          "line": 1485,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.SchedContextUnbindArgs",
             "SeLe4n.RegValue"
@@ -31721,7 +31735,7 @@
           "kind": "theorem",
           "name": "decodeSchedContextConfigureArgs_roundtrip",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeSchedContextConfigureArgs_roundtrip",
-          "line": 1476,
+          "line": 1493,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.SchedContextConfigureArgs",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeSchedContextConfigureArgs",
@@ -31737,7 +31751,7 @@
           "kind": "theorem",
           "name": "decodeSchedContextUnbindArgs_roundtrip",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeSchedContextUnbindArgs_roundtrip",
-          "line": 1483,
+          "line": 1500,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.SchedContextUnbindArgs",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeSchedContextUnbindArgs",
@@ -31749,7 +31763,7 @@
           "kind": "def",
           "name": "encodeNotificationWaitArgs",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.encodeNotificationWaitArgs",
-          "line": 1488,
+          "line": 1505,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.NotificationWaitArgs",
             "SeLe4n.RegValue"
@@ -31759,7 +31773,7 @@
           "kind": "theorem",
           "name": "decodeNotificationWaitArgs_roundtrip",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeNotificationWaitArgs_roundtrip",
-          "line": 1492,
+          "line": 1509,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.NotificationWaitArgs",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeNotificationWaitArgs",
@@ -31771,7 +31785,7 @@
           "kind": "theorem",
           "name": "decode_layer2_roundtrip_all",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decode_layer2_roundtrip_all",
-          "line": 1504,
+          "line": 1521,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.CSpaceCopyArgs",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.CSpaceDeleteArgs",
@@ -31812,6 +31826,7 @@
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.encodeServiceRegisterArgs",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.encodeUntypedRetypeArgs",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.encodeVSpaceUnifyInstructionArgs",
+            "SeLe4n.Kernel.Architecture.SyscallArgDecode.interfaceIdWordBound",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.serviceMaxMessageSize",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.serviceMaxMethodCount",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.stubDecoded",
@@ -31824,7 +31839,7 @@
           "kind": "theorem",
           "name": "decodeSchedContextConfigureArgs_error_iff",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeSchedContextConfigureArgs_error_iff",
-          "line": 1550,
+          "line": 1567,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeSchedContextConfigureArgs",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.requireMessageLength_of_le",
@@ -31840,7 +31855,7 @@
           "kind": "theorem",
           "name": "decodeSchedContextUnbindArgs_error_iff",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeSchedContextUnbindArgs_error_iff",
-          "line": 1584,
+          "line": 1601,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeSchedContextUnbindArgs",
             "SeLe4n.Model.SyscallDecodeResult"
@@ -31850,7 +31865,7 @@
           "kind": "theorem",
           "name": "arm64_regCount_valid",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.arm64_regCount_valid",
-          "line": 1604,
+          "line": 1621,
           "called": [
             "SeLe4n.RegName.arm64GPRCount"
           ]
@@ -31859,7 +31874,7 @@
           "kind": "theorem",
           "name": "machineConfig_registerCount_default_eq_arm64GPRCount",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.machineConfig_registerCount_default_eq_arm64GPRCount",
-          "line": 1611,
+          "line": 1628,
           "called": [
             "SeLe4n.MachineConfig",
             "SeLe4n.RegName.arm64GPRCount"
@@ -31869,21 +31884,21 @@
           "kind": "structure",
           "name": "SuspendArgs",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.SuspendArgs",
-          "line": 1624,
+          "line": 1641,
           "called": []
         },
         {
           "kind": "structure",
           "name": "ResumeArgs",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.ResumeArgs",
-          "line": 1630,
+          "line": 1647,
           "called": []
         },
         {
           "kind": "def",
           "name": "decodeSuspendArgs",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeSuspendArgs",
-          "line": 1634,
+          "line": 1651,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.SuspendArgs",
             "SeLe4n.Model.KernelError",
@@ -31894,7 +31909,7 @@
           "kind": "def",
           "name": "decodeResumeArgs",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeResumeArgs",
-          "line": 1639,
+          "line": 1656,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.ResumeArgs",
             "SeLe4n.Model.KernelError",
@@ -31905,7 +31920,7 @@
           "kind": "def",
           "name": "encodeSuspendArgs",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.encodeSuspendArgs",
-          "line": 1644,
+          "line": 1661,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.SuspendArgs",
             "SeLe4n.RegValue"
@@ -31915,7 +31930,7 @@
           "kind": "def",
           "name": "encodeResumeArgs",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.encodeResumeArgs",
-          "line": 1647,
+          "line": 1664,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.ResumeArgs",
             "SeLe4n.RegValue"
@@ -31925,7 +31940,7 @@
           "kind": "theorem",
           "name": "decodeSuspendArgs_roundtrip",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeSuspendArgs_roundtrip",
-          "line": 1650,
+          "line": 1667,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.SuspendArgs",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeSuspendArgs",
@@ -31937,7 +31952,7 @@
           "kind": "theorem",
           "name": "decodeResumeArgs_roundtrip",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeResumeArgs_roundtrip",
-          "line": 1655,
+          "line": 1672,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.ResumeArgs",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeResumeArgs",
@@ -31949,21 +31964,21 @@
           "kind": "structure",
           "name": "SetPriorityArgs",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.SetPriorityArgs",
-          "line": 1666,
+          "line": 1683,
           "called": []
         },
         {
           "kind": "structure",
           "name": "SetMCPriorityArgs",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.SetMCPriorityArgs",
-          "line": 1673,
+          "line": 1690,
           "called": []
         },
         {
           "kind": "def",
           "name": "decodeSetPriorityArgs",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeSetPriorityArgs",
-          "line": 1684,
+          "line": 1701,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.SetPriorityArgs",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.requireMessageLength",
@@ -31977,7 +31992,7 @@
           "kind": "def",
           "name": "decodeSetMCPriorityArgs",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeSetMCPriorityArgs",
-          "line": 1694,
+          "line": 1711,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.SetMCPriorityArgs",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.requireMessageLength",
@@ -31991,7 +32006,7 @@
           "kind": "def",
           "name": "encodeSetPriorityArgs",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.encodeSetPriorityArgs",
-          "line": 1706,
+          "line": 1723,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.SetPriorityArgs",
             "SeLe4n.RegValue",
@@ -32002,7 +32017,7 @@
           "kind": "def",
           "name": "encodeSetMCPriorityArgs",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.encodeSetMCPriorityArgs",
-          "line": 1710,
+          "line": 1727,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.SetMCPriorityArgs",
             "SeLe4n.RegValue",
@@ -32013,7 +32028,7 @@
           "kind": "theorem",
           "name": "decodeSetPriorityArgs_roundtrip",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeSetPriorityArgs_roundtrip",
-          "line": 1719,
+          "line": 1736,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.SetPriorityArgs",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeSetPriorityArgs",
@@ -32029,7 +32044,7 @@
           "kind": "theorem",
           "name": "decodeSetMCPriorityArgs_roundtrip",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeSetMCPriorityArgs_roundtrip",
-          "line": 1726,
+          "line": 1743,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.SetMCPriorityArgs",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeSetMCPriorityArgs",
@@ -32045,7 +32060,7 @@
           "kind": "def",
           "name": "ipcBufferAddrOfWord",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.ipcBufferAddrOfWord",
-          "line": 1745,
+          "line": 1762,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.windowWordBound",
             "SeLe4n.wordLtNat"
@@ -32055,7 +32070,7 @@
           "kind": "theorem",
           "name": "ipcBufferAddrOfWord_of_lt",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.ipcBufferAddrOfWord_of_lt",
-          "line": 1749,
+          "line": 1766,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.ipcBufferAddrOfWord",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.windowWordBound",
@@ -32066,7 +32081,7 @@
           "kind": "theorem",
           "name": "ipcBufferAddrOfWord_mod_page",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.ipcBufferAddrOfWord_mod_page",
-          "line": 1755,
+          "line": 1772,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.ipcBufferAddrOfWord",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.windowWordBound"
@@ -32076,7 +32091,7 @@
           "kind": "theorem",
           "name": "ipcBufferAddrOfWord_eq_zero_iff",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.ipcBufferAddrOfWord_eq_zero_iff",
-          "line": 1764,
+          "line": 1781,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.ipcBufferAddrOfWord",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.windowWordBound",
@@ -32087,7 +32102,7 @@
           "kind": "structure",
           "name": "SetIPCBufferArgs",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.SetIPCBufferArgs",
-          "line": 1779,
+          "line": 1796,
           "called": [
             "SeLe4n.VAddr"
           ]
@@ -32096,7 +32111,7 @@
           "kind": "def",
           "name": "decodeSetIPCBufferArgs",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeSetIPCBufferArgs",
-          "line": 1788,
+          "line": 1805,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.SetIPCBufferArgs",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.ipcBufferAddrOfWord",
@@ -32112,7 +32127,7 @@
           "kind": "def",
           "name": "encodeSetIPCBufferArgs",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.encodeSetIPCBufferArgs",
-          "line": 1795,
+          "line": 1812,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.SetIPCBufferArgs",
             "SeLe4n.RegValue",
@@ -32124,7 +32139,7 @@
           "kind": "theorem",
           "name": "decodeSetIPCBufferArgs_roundtrip",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeSetIPCBufferArgs_roundtrip",
-          "line": 1804,
+          "line": 1821,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.SetIPCBufferArgs",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeSetIPCBufferArgs",
@@ -32147,14 +32162,14 @@
           "kind": "structure",
           "name": "SetAffinityArgs",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.SetAffinityArgs",
-          "line": 1825,
+          "line": 1842,
           "called": []
         },
         {
           "kind": "def",
           "name": "decodeSetAffinityArgs",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeSetAffinityArgs",
-          "line": 1833,
+          "line": 1850,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.SetAffinityArgs",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.requireMessageLength",
@@ -32168,7 +32183,7 @@
           "kind": "def",
           "name": "encodeSetAffinityArgs",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.encodeSetAffinityArgs",
-          "line": 1840,
+          "line": 1857,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.SetAffinityArgs",
             "SeLe4n.RegValue"
@@ -32178,7 +32193,7 @@
           "kind": "theorem",
           "name": "decodeSetAffinityArgs_roundtrip",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeSetAffinityArgs_roundtrip",
-          "line": 1844,
+          "line": 1861,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.SetAffinityArgs",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeSetAffinityArgs",
@@ -32193,14 +32208,14 @@
           "kind": "structure",
           "name": "AuditReadArgs",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.AuditReadArgs",
-          "line": 1862,
+          "line": 1879,
           "called": []
         },
         {
           "kind": "def",
           "name": "decodeAuditReadArgs",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeAuditReadArgs",
-          "line": 1870,
+          "line": 1887,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.AuditReadArgs",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.requireMessageLength",
@@ -32214,7 +32229,7 @@
           "kind": "def",
           "name": "encodeAuditReadArgs",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.encodeAuditReadArgs",
-          "line": 1879,
+          "line": 1896,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.AuditReadArgs",
             "SeLe4n.RegValue",
@@ -32225,7 +32240,7 @@
           "kind": "theorem",
           "name": "decodeAuditReadArgs_roundtrip",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeAuditReadArgs_roundtrip",
-          "line": 1883,
+          "line": 1900,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.AuditReadArgs",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeAuditReadArgs",
@@ -32241,14 +32256,14 @@
           "kind": "structure",
           "name": "AuditDrainArgs",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.AuditDrainArgs",
-          "line": 1895,
+          "line": 1912,
           "called": []
         },
         {
           "kind": "def",
           "name": "decodeAuditDrainArgs",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeAuditDrainArgs",
-          "line": 1901,
+          "line": 1918,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.AuditDrainArgs",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.requireMessageLength",
@@ -32262,7 +32277,7 @@
           "kind": "def",
           "name": "encodeAuditDrainArgs",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.encodeAuditDrainArgs",
-          "line": 1908,
+          "line": 1925,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.AuditDrainArgs",
             "SeLe4n.RegValue",
@@ -32273,7 +32288,7 @@
           "kind": "theorem",
           "name": "decodeAuditDrainArgs_roundtrip",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeAuditDrainArgs_roundtrip",
-          "line": 1912,
+          "line": 1929,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.AuditDrainArgs",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeAuditDrainArgs",
@@ -32289,14 +32304,14 @@
           "kind": "structure",
           "name": "SetSpaceArgs",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.SetSpaceArgs",
-          "line": 1931,
+          "line": 1948,
           "called": []
         },
         {
           "kind": "def",
           "name": "decodeSetSpaceArgs",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeSetSpaceArgs",
-          "line": 1938,
+          "line": 1955,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.SetSpaceArgs",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.requireMessageLength",
@@ -32310,7 +32325,7 @@
           "kind": "def",
           "name": "encodeSetSpaceArgs",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.encodeSetSpaceArgs",
-          "line": 1946,
+          "line": 1963,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.SetSpaceArgs",
             "SeLe4n.RegValue"
@@ -32320,7 +32335,7 @@
           "kind": "theorem",
           "name": "decodeSetSpaceArgs_roundtrip",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeSetSpaceArgs_roundtrip",
-          "line": 1950,
+          "line": 1967,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.SetSpaceArgs",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeSetSpaceArgs",
@@ -32335,7 +32350,7 @@
           "kind": "structure",
           "name": "PageTableMapArgs",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.PageTableMapArgs",
-          "line": 1966,
+          "line": 1983,
           "called": [
             "SeLe4n.VAddr"
           ]
@@ -32344,7 +32359,7 @@
           "kind": "def",
           "name": "decodePageTableMapArgs",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodePageTableMapArgs",
-          "line": 1972,
+          "line": 1989,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.PageTableMapArgs",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.requireMessageLength",
@@ -32360,7 +32375,7 @@
           "kind": "def",
           "name": "encodePageTableMapArgs",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.encodePageTableMapArgs",
-          "line": 1980,
+          "line": 1997,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.PageTableMapArgs",
             "SeLe4n.RegValue",
@@ -32372,7 +32387,7 @@
           "kind": "theorem",
           "name": "decodePageTableMapArgs_roundtrip",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodePageTableMapArgs_roundtrip",
-          "line": 1984,
+          "line": 2001,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.PageTableMapArgs",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodePageTableMapArgs",
@@ -32395,7 +32410,7 @@
           "kind": "abbrev",
           "name": "MsgRegReader",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.MsgRegReader",
-          "line": 2003,
+          "line": 2020,
           "called": [
             "SeLe4n.Model.KernelError"
           ]
@@ -32404,7 +32419,7 @@
           "kind": "def",
           "name": "msgRegOfFile",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.msgRegOfFile",
-          "line": 2007,
+          "line": 2024,
           "called": [
             "SeLe4n.RegisterFile",
             "SeLe4n.SyscallRegisterLayout",
@@ -32415,7 +32430,7 @@
           "kind": "theorem",
           "name": "requireMsgReg_map_readReg",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.requireMsgReg_map_readReg",
-          "line": 2014,
+          "line": 2031,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.msgRegOfFile",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.requireMsgReg",
@@ -32430,7 +32445,7 @@
           "kind": "def",
           "name": "MsgRegsAgreeBelow",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.MsgRegsAgreeBelow",
-          "line": 2027,
+          "line": 2044,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.requireMsgReg",
             "SeLe4n.RegValue"
@@ -32440,7 +32455,7 @@
           "kind": "theorem",
           "name": "MsgRegsAgreeBelow.of_eq",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.MsgRegsAgreeBelow.of_eq",
-          "line": 2030,
+          "line": 2047,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.MsgRegsAgreeBelow",
             "SeLe4n.RegValue"
@@ -32450,7 +32465,7 @@
           "kind": "theorem",
           "name": "MsgRegsAgreeBelow.append",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.MsgRegsAgreeBelow.append",
-          "line": 2034,
+          "line": 2051,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.MsgRegsAgreeBelow",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.requireMsgReg",
@@ -32461,7 +32476,7 @@
           "kind": "theorem",
           "name": "MsgRegsAgreeBelow.append_cons",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.MsgRegsAgreeBelow.append_cons",
-          "line": 2043,
+          "line": 2060,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.MsgRegsAgreeBelow",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.requireMsgReg",
@@ -32472,7 +32487,7 @@
           "kind": "def",
           "name": "decodeCSpaceMoveArgsBy",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeCSpaceMoveArgsBy",
-          "line": 2064,
+          "line": 2081,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.CSpaceMoveArgs",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.MsgRegReader",
@@ -32484,7 +32499,7 @@
           "kind": "theorem",
           "name": "decodeCSpaceMoveArgs_eq_by",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeCSpaceMoveArgs_eq_by",
-          "line": 2072,
+          "line": 2089,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.MsgRegsAgreeBelow",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeCSpaceMoveArgs",
@@ -32504,7 +32519,7 @@
           "kind": "def",
           "name": "decodeMintReplyCapArgsBy",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeMintReplyCapArgsBy",
-          "line": 2086,
+          "line": 2103,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.MintReplyCapArgs",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.MsgRegReader",
@@ -32517,7 +32532,7 @@
           "kind": "theorem",
           "name": "decodeMintReplyCapArgs_eq_by",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeMintReplyCapArgs_eq_by",
-          "line": 2092,
+          "line": 2109,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.MsgRegsAgreeBelow",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeMintReplyCapArgs",
@@ -32537,7 +32552,7 @@
           "kind": "def",
           "name": "decodeCSpaceDeleteArgsBy",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeCSpaceDeleteArgsBy",
-          "line": 2106,
+          "line": 2123,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.CSpaceDeleteArgs",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.MsgRegReader",
@@ -32550,7 +32565,7 @@
           "kind": "theorem",
           "name": "decodeCSpaceDeleteArgs_eq_by",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeCSpaceDeleteArgs_eq_by",
-          "line": 2111,
+          "line": 2128,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.MsgRegsAgreeBelow",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeCSpaceDeleteArgs",
@@ -32570,7 +32585,7 @@
           "kind": "theorem",
           "name": "asid_isValidForConfig_ofWord",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.asid_isValidForConfig_ofWord",
-          "line": 2127,
+          "line": 2144,
           "called": [
             "SeLe4n.ASID.isValidForConfig",
             "SeLe4n.ASID.ofNat",
@@ -32583,7 +32598,7 @@
           "kind": "theorem",
           "name": "vaddr_isCanonical_ofWord",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.vaddr_isCanonical_ofWord",
-          "line": 2131,
+          "line": 2148,
           "called": [
             "SeLe4n.VAddr.canonicalBound",
             "SeLe4n.VAddr.isCanonical",
@@ -32597,7 +32612,7 @@
           "kind": "def",
           "name": "decodePageMapArgsBy",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodePageMapArgsBy",
-          "line": 2135,
+          "line": 2152,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.MsgRegReader",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.PageMapArgs",
@@ -32608,7 +32623,7 @@
           "kind": "theorem",
           "name": "decodePageMapArgs_eq_by",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodePageMapArgs_eq_by",
-          "line": 2142,
+          "line": 2159,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.MsgRegsAgreeBelow",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodePageMapArgs",
@@ -32628,7 +32643,7 @@
           "kind": "def",
           "name": "decodeVSpaceUnifyInstructionArgsBy",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeVSpaceUnifyInstructionArgsBy",
-          "line": 2156,
+          "line": 2173,
           "called": [
             "SeLe4n.ASID.ofNat",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.MsgRegReader",
@@ -32643,7 +32658,7 @@
           "kind": "theorem",
           "name": "decodeVSpaceUnifyInstructionArgs_eq_by",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeVSpaceUnifyInstructionArgs_eq_by",
-          "line": 2169,
+          "line": 2186,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.MsgRegsAgreeBelow",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.asid_isValidForConfig_ofWord",
@@ -32665,7 +32680,7 @@
           "kind": "def",
           "name": "msgRegOfFileThen",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.msgRegOfFileThen",
-          "line": 2188,
+          "line": 2205,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.MsgRegReader",
             "SeLe4n.RegisterFile",
@@ -32677,7 +32692,7 @@
           "kind": "theorem",
           "name": "requireMsgReg_map_readReg_push",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.requireMsgReg_map_readReg_push",
-          "line": 2196,
+          "line": 2213,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.msgRegOfFileThen",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.requireMsgReg",
@@ -32692,14 +32707,14 @@
           "kind": "theorem",
           "name": "word_toNat_eq_zero_iff",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.word_toNat_eq_zero_iff",
-          "line": 2219,
+          "line": 2236,
           "called": []
         },
         {
           "kind": "def",
           "name": "decodeSchedContextConfigureArgsCheckedBy",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeSchedContextConfigureArgsCheckedBy",
-          "line": 2228,
+          "line": 2245,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.MsgRegReader",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.SchedContextConfigureArgs",
@@ -32713,7 +32728,7 @@
           "kind": "theorem",
           "name": "decodeSchedContextConfigureArgsChecked_eq_by",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeSchedContextConfigureArgsChecked_eq_by",
-          "line": 2243,
+          "line": 2260,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.MsgRegsAgreeBelow",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeSchedContextConfigureArgs",
@@ -32736,7 +32751,7 @@
           "kind": "def",
           "name": "decodeCSpaceCopyArgsBy",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeCSpaceCopyArgsBy",
-          "line": 2264,
+          "line": 2281,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.CSpaceCopyArgs",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.MsgRegReader",
@@ -32749,7 +32764,7 @@
           "kind": "theorem",
           "name": "decodeCSpaceCopyArgs_eq_by",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeCSpaceCopyArgs_eq_by",
-          "line": 2273,
+          "line": 2290,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.MsgRegsAgreeBelow",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeCSpaceCopyArgs",
@@ -32770,7 +32785,7 @@
           "kind": "def",
           "name": "msgRegOfFileThenTwo",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.msgRegOfFileThenTwo",
-          "line": 2292,
+          "line": 2309,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.MsgRegReader",
             "SeLe4n.RegisterFile",
@@ -32782,7 +32797,7 @@
           "kind": "theorem",
           "name": "requireMsgReg_map_readReg_push_two",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.requireMsgReg_map_readReg_push_two",
-          "line": 2301,
+          "line": 2318,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.msgRegOfFileThenTwo",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.requireMsgReg",
@@ -32797,7 +32812,7 @@
           "kind": "def",
           "name": "decodeCSpaceMintArgsBy",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeCSpaceMintArgsBy",
-          "line": 2329,
+          "line": 2346,
           "called": [
             "SeLe4n.Badge.ofWord",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.CSpaceMintArgs",
@@ -32811,7 +32826,7 @@
           "kind": "theorem",
           "name": "decodeCSpaceMintArgs_eq_by",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeCSpaceMintArgs_eq_by",
-          "line": 2340,
+          "line": 2357,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.MsgRegsAgreeBelow",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeCSpaceMintArgs",
@@ -32832,7 +32847,7 @@
           "kind": "def",
           "name": "decodeUntypedRetypeArgsBy",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeUntypedRetypeArgsBy",
-          "line": 2358,
+          "line": 2375,
           "called": [
             "SeLe4n.CPtr.ofWord",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.MsgRegReader",
@@ -32848,7 +32863,7 @@
           "kind": "theorem",
           "name": "decodeUntypedRetypeArgs_eq_by",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeUntypedRetypeArgs_eq_by",
-          "line": 2376,
+          "line": 2393,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.MsgRegsAgreeBelow",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeUntypedRetypeArgs",
@@ -32869,7 +32884,7 @@
           "kind": "def",
           "name": "decodeServiceRegisterArgsBy",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeServiceRegisterArgsBy",
-          "line": 2394,
+          "line": 2411,
           "called": [
             "SeLe4n.InterfaceId.ofNat",
             "SeLe4n.InterfaceId.toNat",
@@ -32877,16 +32892,14 @@
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.ServiceRegisterArgs",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.serviceMaxMessageSize",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.serviceMaxMethodCount",
-            "SeLe4n.Kernel.Architecture.SyscallArgDecode.windowWordBound",
-            "SeLe4n.Model.KernelError",
-            "SeLe4n.wordLtNat"
+            "SeLe4n.Model.KernelError"
           ]
         },
         {
           "kind": "theorem",
           "name": "decodeServiceRegisterArgs_eq_by",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeServiceRegisterArgs_eq_by",
-          "line": 2413,
+          "line": 2430,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.MsgRegsAgreeBelow",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeServiceRegisterArgs",
@@ -32909,7 +32922,7 @@
           "kind": "def",
           "name": "decodeIrqControlGetArgsBy",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeIrqControlGetArgsBy",
-          "line": 2431,
+          "line": 2448,
           "called": [
             "SeLe4n.CPtr.ofWord",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.IrqControlGetArgs",
@@ -32923,7 +32936,7 @@
           "kind": "theorem",
           "name": "decodeIrqControlGetArgs_eq_by",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeIrqControlGetArgs_eq_by",
-          "line": 2438,
+          "line": 2455,
           "called": [
             "SeLe4n.CPtr.ofWord_eq_ofNat",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.MsgRegsAgreeBelow",
@@ -32944,7 +32957,7 @@
           "kind": "def",
           "name": "decodeAsidControlMakePoolArgsBy",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeAsidControlMakePoolArgsBy",
-          "line": 2453,
+          "line": 2470,
           "called": [
             "SeLe4n.CPtr.ofWord",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.AsidControlMakePoolArgs",
@@ -32957,7 +32970,7 @@
           "kind": "theorem",
           "name": "decodeAsidControlMakePoolArgs_eq_by",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeAsidControlMakePoolArgs_eq_by",
-          "line": 2459,
+          "line": 2476,
           "called": [
             "SeLe4n.CPtr.ofWord_eq_ofNat",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.MsgRegsAgreeBelow",
@@ -32978,7 +32991,7 @@
           "kind": "def",
           "name": "decodeSetPriorityArgsBy",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeSetPriorityArgsBy",
-          "line": 2474,
+          "line": 2491,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.MsgRegReader",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.SetPriorityArgs",
@@ -32989,7 +33002,7 @@
           "kind": "theorem",
           "name": "decodeSetPriorityArgs_eq_by",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeSetPriorityArgs_eq_by",
-          "line": 2480,
+          "line": 2497,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.MsgRegsAgreeBelow",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeSetPriorityArgs",
@@ -33009,7 +33022,7 @@
           "kind": "def",
           "name": "decodeSetMCPriorityArgsBy",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeSetMCPriorityArgsBy",
-          "line": 2496,
+          "line": 2513,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.MsgRegReader",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.SetMCPriorityArgs",
@@ -33020,7 +33033,7 @@
           "kind": "theorem",
           "name": "decodeSetMCPriorityArgs_eq_by",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeSetMCPriorityArgs_eq_by",
-          "line": 2502,
+          "line": 2519,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.MsgRegsAgreeBelow",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeSetMCPriorityArgs",
@@ -33040,7 +33053,7 @@
           "kind": "def",
           "name": "decodeSetIPCBufferArgsBy",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeSetIPCBufferArgsBy",
-          "line": 2518,
+          "line": 2535,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.MsgRegReader",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.SetIPCBufferArgs",
@@ -33053,7 +33066,7 @@
           "kind": "theorem",
           "name": "decodeSetIPCBufferArgs_eq_by",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeSetIPCBufferArgs_eq_by",
-          "line": 2523,
+          "line": 2540,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.MsgRegsAgreeBelow",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeSetIPCBufferArgs",
@@ -33073,7 +33086,7 @@
           "kind": "def",
           "name": "decodeSetAffinityArgsBy",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeSetAffinityArgsBy",
-          "line": 2537,
+          "line": 2554,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.MsgRegReader",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.SetAffinityArgs",
@@ -33084,7 +33097,7 @@
           "kind": "theorem",
           "name": "decodeSetAffinityArgs_eq_by",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeSetAffinityArgs_eq_by",
-          "line": 2542,
+          "line": 2559,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.MsgRegsAgreeBelow",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeSetAffinityArgs",
@@ -33104,7 +33117,7 @@
           "kind": "def",
           "name": "decodeSetSpaceArgsBy",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeSetSpaceArgsBy",
-          "line": 2556,
+          "line": 2573,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.MsgRegReader",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.SetSpaceArgs",
@@ -33115,7 +33128,7 @@
           "kind": "theorem",
           "name": "decodeSetSpaceArgs_eq_by",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeSetSpaceArgs_eq_by",
-          "line": 2562,
+          "line": 2579,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.MsgRegsAgreeBelow",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeSetSpaceArgs",
@@ -33135,7 +33148,7 @@
           "kind": "def",
           "name": "decodePageTableMapArgsBy",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodePageTableMapArgsBy",
-          "line": 2577,
+          "line": 2594,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.MsgRegReader",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.PageTableMapArgs",
@@ -33148,7 +33161,7 @@
           "kind": "theorem",
           "name": "decodePageTableMapArgs_eq_by",
           "full_name": "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodePageTableMapArgs_eq_by",
-          "line": 2583,
+          "line": 2600,
           "called": [
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.MsgRegsAgreeBelow",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodePageTableMapArgs",
@@ -652287,6 +652300,7 @@
           "full_name": "SeLe4n.Testing.Sel4ConformanceSuite.runWordFirst",
           "line": 129,
           "called": [
+            "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeCSpaceDeleteArgs",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeMintReplyCapArgs",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.decodeServiceRegisterArgs",
             "SeLe4n.Kernel.Architecture.SyscallArgDecode.windowWordBound",
@@ -652299,7 +652313,7 @@
           "kind": "def",
           "name": "bTcb",
           "full_name": "SeLe4n.Testing.Sel4ConformanceSuite.bTcb",
-          "line": 157,
+          "line": 174,
           "called": [
             "SeLe4n.Model.TCB",
             "SeLe4n.Model.TCB.spaceCellsOf",
@@ -652311,7 +652325,7 @@
           "kind": "def",
           "name": "bState",
           "full_name": "SeLe4n.Testing.Sel4ConformanceSuite.bState",
-          "line": 162,
+          "line": 179,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.SystemState",
@@ -652325,7 +652339,7 @@
           "kind": "def",
           "name": "bWaiter",
           "full_name": "SeLe4n.Testing.Sel4ConformanceSuite.bWaiter",
-          "line": 165,
+          "line": 182,
           "called": [
             "SeLe4n.ThreadId"
           ],
@@ -652335,7 +652349,7 @@
           "kind": "def",
           "name": "bScObj",
           "full_name": "SeLe4n.Testing.Sel4ConformanceSuite.bScObj",
-          "line": 166,
+          "line": 183,
           "called": [
             "SeLe4n.ObjId"
           ],
@@ -652345,7 +652359,7 @@
           "kind": "def",
           "name": "bScId",
           "full_name": "SeLe4n.Testing.Sel4ConformanceSuite.bScId",
-          "line": 167,
+          "line": 184,
           "called": [
             "SeLe4n.SchedContextId",
             "SeLe4n.SchedContextId.ofObjId",
@@ -652357,7 +652371,7 @@
           "kind": "def",
           "name": "bNtfn",
           "full_name": "SeLe4n.Testing.Sel4ConformanceSuite.bNtfn",
-          "line": 168,
+          "line": 185,
           "called": [
             "SeLe4n.ObjId"
           ],
@@ -652367,7 +652381,7 @@
           "kind": "def",
           "name": "bNtfnObject",
           "full_name": "SeLe4n.Testing.Sel4ConformanceSuite.bNtfnObject",
-          "line": 170,
+          "line": 187,
           "called": [
             "SeLe4n.Badge.ofNatMasked",
             "SeLe4n.Badge.zero",
@@ -652381,7 +652395,7 @@
           "kind": "def",
           "name": "bNtfnState",
           "full_name": "SeLe4n.Testing.Sel4ConformanceSuite.bNtfnState",
-          "line": 180,
+          "line": 197,
           "called": [
             "SeLe4n.Kernel.SchedContext.empty",
             "SeLe4n.Kernel.SchedContext.notification",
@@ -652402,7 +652416,7 @@
           "kind": "def",
           "name": "bHolds",
           "full_name": "SeLe4n.Testing.Sel4ConformanceSuite.bHolds",
-          "line": 187,
+          "line": 204,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getSchedContext?",
@@ -652416,7 +652430,7 @@
           "kind": "def",
           "name": "bHoldsNothing",
           "full_name": "SeLe4n.Testing.Sel4ConformanceSuite.bHoldsNothing",
-          "line": 191,
+          "line": 208,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getSchedContext?",
@@ -652430,7 +652444,7 @@
           "kind": "def",
           "name": "bLendersAbove",
           "full_name": "SeLe4n.Testing.Sel4ConformanceSuite.bLendersAbove",
-          "line": 200,
+          "line": 217,
           "called": [
             "SeLe4n.Kernel.LabelingContext",
             "SeLe4n.Kernel.SecurityLabel.kernelTrusted",
@@ -652446,7 +652460,7 @@
           "kind": "def",
           "name": "bSignalled",
           "full_name": "SeLe4n.Testing.Sel4ConformanceSuite.bSignalled",
-          "line": 208,
+          "line": 225,
           "called": [
             "SeLe4n.Badge.ofNatMasked",
             "SeLe4n.Kernel.Concurrency.bootCoreId",
@@ -652464,7 +652478,7 @@
           "kind": "def",
           "name": "bWoken",
           "full_name": "SeLe4n.Testing.Sel4ConformanceSuite.bWoken",
-          "line": 218,
+          "line": 235,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getTcb?",
@@ -652476,7 +652490,7 @@
           "kind": "def",
           "name": "bCheckSignal",
           "full_name": "SeLe4n.Testing.Sel4ConformanceSuite.bCheckSignal",
-          "line": 221,
+          "line": 238,
           "called": [
             "SeLe4n.Kernel.defaultLabelingContext",
             "SeLe4n.Testing.Sel4ConformanceSuite.bHolds",
@@ -652490,7 +652504,7 @@
           "kind": "def",
           "name": "bConsumed",
           "full_name": "SeLe4n.Testing.Sel4ConformanceSuite.bConsumed",
-          "line": 225,
+          "line": 242,
           "called": [
             "SeLe4n.Kernel.Concurrency.bootCoreId",
             "SeLe4n.Kernel.LabelingContext",
@@ -652506,7 +652520,7 @@
           "kind": "def",
           "name": "bCheckWaitConsume",
           "full_name": "SeLe4n.Testing.Sel4ConformanceSuite.bCheckWaitConsume",
-          "line": 230,
+          "line": 247,
           "called": [
             "SeLe4n.Kernel.defaultLabelingContext",
             "SeLe4n.Testing.Sel4ConformanceSuite.bConsumed",
@@ -652519,7 +652533,7 @@
           "kind": "def",
           "name": "bCheckWaitReturn",
           "full_name": "SeLe4n.Testing.Sel4ConformanceSuite.bCheckWaitReturn",
-          "line": 236,
+          "line": 253,
           "called": [
             "SeLe4n.Kernel.Concurrency.bootCoreId",
             "SeLe4n.Kernel.completeSignalArm",
@@ -652536,7 +652550,7 @@
           "kind": "def",
           "name": "bCheckCallLend",
           "full_name": "SeLe4n.Testing.Sel4ConformanceSuite.bCheckCallLend",
-          "line": 247,
+          "line": 264,
           "called": [
             "SeLe4n.Kernel.Concurrency.bootCoreId",
             "SeLe4n.Kernel.SchedContext.empty",
@@ -652557,7 +652571,7 @@
           "kind": "def",
           "name": "bCheckDestroyUnbinds",
           "full_name": "SeLe4n.Testing.Sel4ConformanceSuite.bCheckDestroyUnbinds",
-          "line": 270,
+          "line": 287,
           "called": [
             "SeLe4n.Kernel.SchedContext.boundThread",
             "SeLe4n.Kernel.SchedContext.empty",
@@ -652579,7 +652593,7 @@
           "kind": "def",
           "name": "bEp",
           "full_name": "SeLe4n.Testing.Sel4ConformanceSuite.bEp",
-          "line": 292,
+          "line": 309,
           "called": [
             "SeLe4n.ObjId"
           ],
@@ -652589,7 +652603,7 @@
           "kind": "def",
           "name": "bScAt",
           "full_name": "SeLe4n.Testing.Sel4ConformanceSuite.bScAt",
-          "line": 294,
+          "line": 311,
           "called": [
             "SeLe4n.Kernel.SchedContext.empty",
             "SeLe4n.Model.KernelObject",
@@ -652605,7 +652619,7 @@
           "kind": "def",
           "name": "bBinding",
           "full_name": "SeLe4n.Testing.Sel4ConformanceSuite.bBinding",
-          "line": 300,
+          "line": 317,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getTcb?",
@@ -652618,7 +652632,7 @@
           "kind": "def",
           "name": "bBoundTo",
           "full_name": "SeLe4n.Testing.Sel4ConformanceSuite.bBoundTo",
-          "line": 303,
+          "line": 320,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getSchedContext?",
@@ -652631,7 +652645,7 @@
           "kind": "def",
           "name": "bHeadOf",
           "full_name": "SeLe4n.Testing.Sel4ConformanceSuite.bHeadOf",
-          "line": 306,
+          "line": 323,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getSchedContext?",
@@ -652644,7 +652658,7 @@
           "kind": "def",
           "name": "bCheckReplyPopHeld",
           "full_name": "SeLe4n.Testing.Sel4ConformanceSuite.bCheckReplyPopHeld",
-          "line": 313,
+          "line": 330,
           "called": [
             "SeLe4n.Kernel.Concurrency.bootCoreId",
             "SeLe4n.Kernel.SchedContextBinding",
@@ -652674,7 +652688,7 @@
           "kind": "def",
           "name": "bCheckUnbindDonated",
           "full_name": "SeLe4n.Testing.Sel4ConformanceSuite.bCheckUnbindDonated",
-          "line": 341,
+          "line": 358,
           "called": [
             "SeLe4n.Kernel.Concurrency.bootCoreId",
             "SeLe4n.Kernel.SchedContextBinding",
@@ -652701,7 +652715,7 @@
           "kind": "def",
           "name": "bCheckSuspendKeeps",
           "full_name": "SeLe4n.Testing.Sel4ConformanceSuite.bCheckSuspendKeeps",
-          "line": 368,
+          "line": 385,
           "called": [
             "SeLe4n.Kernel.Concurrency.bootCoreId",
             "SeLe4n.Kernel.Lifecycle.Suspend.suspendThreadOnCore",
@@ -652721,7 +652735,7 @@
           "kind": "def",
           "name": "bCheckReceiveReturns",
           "full_name": "SeLe4n.Testing.Sel4ConformanceSuite.bCheckReceiveReturns",
-          "line": 388,
+          "line": 405,
           "called": [
             "SeLe4n.Kernel.Concurrency.bootCoreId",
             "SeLe4n.Kernel.SchedContext.empty",
@@ -652751,7 +652765,7 @@
           "kind": "def",
           "name": "bCheckBindLender",
           "full_name": "SeLe4n.Testing.Sel4ConformanceSuite.bCheckBindLender",
-          "line": 409,
+          "line": 426,
           "called": [
             "SeLe4n.Kernel.SchedContext.empty",
             "SeLe4n.Kernel.SchedContextBinding",
@@ -652778,7 +652792,7 @@
           "kind": "def",
           "name": "bLabelObj",
           "full_name": "SeLe4n.Testing.Sel4ConformanceSuite.bLabelObj",
-          "line": 438,
+          "line": 455,
           "called": [
             "SeLe4n.ObjId"
           ],
@@ -652788,7 +652802,7 @@
           "kind": "def",
           "name": "bCrossCtx",
           "full_name": "SeLe4n.Testing.Sel4ConformanceSuite.bCrossCtx",
-          "line": 439,
+          "line": 456,
           "called": [
             "SeLe4n.Kernel.LabelingContext",
             "SeLe4n.Kernel.SecurityLabel.kernelTrusted",
@@ -652801,7 +652815,7 @@
           "kind": "def",
           "name": "bUpCtx",
           "full_name": "SeLe4n.Testing.Sel4ConformanceSuite.bUpCtx",
-          "line": 445,
+          "line": 462,
           "called": [
             "SeLe4n.Kernel.LabelingContext",
             "SeLe4n.Kernel.SecurityLabel.kernelTrusted",
@@ -652813,7 +652827,7 @@
           "kind": "def",
           "name": "bSameCtx",
           "full_name": "SeLe4n.Testing.Sel4ConformanceSuite.bSameCtx",
-          "line": 449,
+          "line": 466,
           "called": [
             "SeLe4n.Kernel.LabelingContext",
             "SeLe4n.Kernel.SecurityLabel.kernelTrusted"
@@ -652824,7 +652838,7 @@
           "kind": "def",
           "name": "bEpState",
           "full_name": "SeLe4n.Testing.Sel4ConformanceSuite.bEpState",
-          "line": 452,
+          "line": 469,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Testing.Sel4ConformanceSuite.bLabelObj",
@@ -652839,7 +652853,7 @@
           "kind": "def",
           "name": "bIdleNtfn",
           "full_name": "SeLe4n.Testing.Sel4ConformanceSuite.bIdleNtfn",
-          "line": 453,
+          "line": 470,
           "called": [
             "SeLe4n.Badge.zero",
             "SeLe4n.Model.Notification"
@@ -652850,7 +652864,7 @@
           "kind": "def",
           "name": "bNtfnLabelState",
           "full_name": "SeLe4n.Testing.Sel4ConformanceSuite.bNtfnLabelState",
-          "line": 455,
+          "line": 472,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Testing.Sel4ConformanceSuite.bIdleNtfn",
@@ -652866,7 +652880,7 @@
           "kind": "def",
           "name": "bRefused",
           "full_name": "SeLe4n.Testing.Sel4ConformanceSuite.bRefused",
-          "line": 457,
+          "line": 474,
           "called": [
             "SeLe4n.Model.KernelError"
           ],
@@ -652876,7 +652890,7 @@
           "kind": "def",
           "name": "bCheckCrossSend",
           "full_name": "SeLe4n.Testing.Sel4ConformanceSuite.bCheckCrossSend",
-          "line": 460,
+          "line": 477,
           "called": [
             "SeLe4n.Badge.zero",
             "SeLe4n.Kernel.endpointSendDualChecked",
@@ -652893,7 +652907,7 @@
           "kind": "def",
           "name": "bCheckCrossReceive",
           "full_name": "SeLe4n.Testing.Sel4ConformanceSuite.bCheckCrossReceive",
-          "line": 463,
+          "line": 480,
           "called": [
             "SeLe4n.Kernel.endpointReceiveDualChecked",
             "SeLe4n.Testing.Sel4ConformanceSuite.bCrossCtx",
@@ -652909,7 +652923,7 @@
           "kind": "def",
           "name": "bCheckCrossWait",
           "full_name": "SeLe4n.Testing.Sel4ConformanceSuite.bCheckCrossWait",
-          "line": 466,
+          "line": 483,
           "called": [
             "SeLe4n.Kernel.notificationWaitChecked",
             "SeLe4n.Testing.Sel4ConformanceSuite.bCrossCtx",
@@ -652925,7 +652939,7 @@
           "kind": "def",
           "name": "bCheckCrossNotificationBind",
           "full_name": "SeLe4n.Testing.Sel4ConformanceSuite.bCheckCrossNotificationBind",
-          "line": 469,
+          "line": 486,
           "called": [
             "SeLe4n.Kernel.bindNotificationChecked",
             "SeLe4n.Testing.Sel4ConformanceSuite.bCrossCtx",
@@ -652941,7 +652955,7 @@
           "kind": "def",
           "name": "bCheckCrossContextBind",
           "full_name": "SeLe4n.Testing.Sel4ConformanceSuite.bCheckCrossContextBind",
-          "line": 472,
+          "line": 489,
           "called": [
             "SeLe4n.Kernel.schedContextBindLabelAdmits",
             "SeLe4n.Kernel.schedContextBindNotificationLabelAdmits",
@@ -652957,7 +652971,7 @@
           "kind": "def",
           "name": "behaviourChecks",
           "full_name": "SeLe4n.Testing.Sel4ConformanceSuite.behaviourChecks",
-          "line": 479,
+          "line": 496,
           "called": [
             "SeLe4n.Testing.Sel4ConformanceSuite.bCheckBindLender",
             "SeLe4n.Testing.Sel4ConformanceSuite.bCheckCallLend",
@@ -652981,7 +652995,7 @@
           "kind": "def",
           "name": "runBehaviourRows",
           "full_name": "SeLe4n.Testing.Sel4ConformanceSuite.runBehaviourRows",
-          "line": 498,
+          "line": 515,
           "called": [
             "SeLe4n.Testing.Sel4Conformance.sel4BehaviourRows",
             "SeLe4n.Testing.Sel4ConformanceSuite.behaviourChecks",
@@ -652992,7 +653006,7 @@
           "kind": "def",
           "name": "main",
           "full_name": "main",
-          "line": 508,
+          "line": 525,
           "called": [
             "SeLe4n.Testing.Sel4ConformanceSuite.runBehaviourRows",
             "SeLe4n.Testing.Sel4ConformanceSuite.runErrors",

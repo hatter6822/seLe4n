@@ -8,7 +8,13 @@
 - **`windowWordBound` is 2 ^ 52.** A slot's derivation links sit at
   `slotLinkWords * s + offset`, so a window word just below 2 ^ 62 still made a
   number past the scalar range in the link arithmetic (27 cells on a delete).
-  At 2 ^ 52 every product stays a scalar.
+  At 2 ^ 52 every product stays a scalar. Every reader of the window answers a
+  word in [2 ^ 52, 2 ^ 63) as before: each compares against a limit below
+  2 ^ 42 (a CNode's slot count, the fan-out limit, the board's last line, the
+  user top) and no refusal carries the word. The service register's interface
+  id keeps its own bound, `interfaceIdWordBound` (2 ^ 62), so an id in
+  [2 ^ 52, 2 ^ 62) is admitted as before (`Sel4ConformanceSuite` pins both
+  edges).
 - **A removal past the slot array is the node itself.** `CNode.removeImpl` fell
   back to the specification's `remove` for a slot past the array, which rebuilt
   the CNode (one 56-byte cell per delete at an unaddressed slot). It now answers
