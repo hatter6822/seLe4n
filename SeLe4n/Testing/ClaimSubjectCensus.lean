@@ -408,7 +408,6 @@ def otherStatementsUnstated : List (Name × String) := [
   (``SeLe4n.Kernel.RecordsFrame.erasure_links, "(d)"),
   (``SeLe4n.Kernel.RecordsStep.rootViews_of_kindPreservingWrite, "(d)"),
   (``SeLe4n.Kernel.RecordsStep.rootViews_of_mappingFactsKept, "(d)"),
-  (``SeLe4n.Kernel.untypedRetypeOfChecked_heapRefused, "(d)"),
   (``SeLe4n.Kernel.untypedRetypeWindow_admitsEveryCarve, "(d)"),
   (``SeLe4n.Kernel.notificationLabelsAgree.tcb_entry, "(d)"),
   (``SeLe4n.Kernel.RadixTree.foldl_countSome_eq, "(d)"),

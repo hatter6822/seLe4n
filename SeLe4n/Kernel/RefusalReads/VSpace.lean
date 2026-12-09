@@ -17,11 +17,9 @@ specification would answer, read from the state before anything is written or
 built, so the compiled arm never runs the specification to learn it.  The
 unify's admitted predicate is exact, so its reader is total
 (`RefusalCarrying.ofCheckedExact`).  The page-table install and removal and the
-fresh frame map also ask that their writes land in place
-(`RHTable.findsInPlace`) and, for the map, that the frame's epoch has room;
-their readers answer every refusal the specification makes and the arm runs
-the operation's own specification only on a state its reader finds no refusal
-in (`RefusalCarrying.ofCheckedRefusing`).
+fresh frame map read their refusals as an `Option`, `none` exactly where their
+checks pass (`…_of_refusalAt_none`), so a state neither admitted nor refused is
+never reached (`RefusalCarrying.ofCheckedRefusing`).
 -/
 
 namespace SeLe4n.Kernel

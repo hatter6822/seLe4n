@@ -2533,4 +2533,55 @@ theorem RHTable.get?_erase_self_of_keyOnlyAt [BEq α] [Hashable α] [LawfulBEq �
     exact keyAbsentBelowExcept_spec t.slots k _ t.capacity hScan j
       (by rw [t.hSlotsLen]; exact hj) e hj (fun h => hne h.symm) hS
 
+/-- A scan that finds no slot below `n` but `skip` holding `k` answers so. -/
+theorem keyAbsentBelowExcept_of [BEq α] (slots : Array (Option (RHEntry α β))) (k : α)
+    (skip : Nat) : ∀ (n : Nat),
+      (∀ j (hj : j < slots.size) (e : RHEntry α β), j < n → j ≠ skip →
+        slots[j] = some e → (e.key == k) = false) →
+      keyAbsentBelowExcept slots k skip n = true
+  | 0, _ => rfl
+  | n + 1, h => by
+    unfold keyAbsentBelowExcept
+    have hN : (n != skip && slotHoldsKey slots k n) = false := by
+      unfold slotHoldsKey
+      by_cases hn : n < slots.size
+      · rw [dif_pos hn]
+        cases hS : slots[n] with
+        | none => simp
+        | some e =>
+          by_cases hk : n = skip
+          · simp [hk]
+          · simp [h n hn e (by omega) hk hS]
+      · rw [dif_neg hn]; simp
+    rw [if_neg (by rw [hN]; decide)]
+    exact keyAbsentBelowExcept_of slots k skip n
+      (fun j hj e hjn hne hS => h j hj e (by omega) hne hS)
+
+/-- **On a table with no duplicate key, a present key is held in one slot
+only**: its probe finds it, and every other slot holding it would be a second
+slot with an equal key.  So on every well-formed table (`RHTable.invExt`
+carries `noDupKeys`) the erase of a present key leaves it absent
+(`RHTable.get?_erase_self_of_keyOnlyAt`). -/
+theorem RHTable.keyOnlyAt_of_get? [BEq α] [Hashable α] [LawfulBEq α] {t : RHTable α β}
+    {k : α} {v : β} (hND : t.noDupKeys) (h : t.get? k = some v) : t.keyOnlyAt k = true := by
+  have hF := RHTable.findsKey_of_get? h
+  unfold RHTable.findsKey at hF
+  rw [decide_eq_true_eq] at hF
+  unfold RHTable.keyOnlyAt
+  simp only [Bool.and_eq_true, decide_eq_true_eq]
+  refine ⟨hF, ?_⟩
+  obtain ⟨ei, hEi, hKi⟩ := findIdxLoop_key _ _ k 0 t.slots t.capacity t.hSlotsLen t.hCapPos hF
+  apply keyAbsentBelowExcept_of
+  intro j hj e hjn hne hS
+  apply Classical.byContradiction
+  intro hK
+  have hK' : (e.key == k) = true := by simpa using hK
+  have hIdx : findIdxLoop t.capacity (idealIndex k t.capacity t.hCapPos) k 0 t.slots
+      t.capacity t.hSlotsLen t.hCapPos < t.slots.size := by rw [t.hSlotsLen]; exact hF
+  rw [Array.getElem?_eq_getElem hIdx] at hEi
+  have hEi' := Option.some.inj hEi
+  have hEq : (e.key == ei.key) = true := by
+    rw [beq_iff_eq] at hK' hKi ⊢; rw [hK', hKi]
+  exact hne (hND j _ (by rw [← t.hSlotsLen]; exact hj) hF e ei hS hEi' hEq)
+
 end SeLe4n.Kernel.RobinHood

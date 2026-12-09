@@ -542,27 +542,6 @@ theorem writeSlotEntryState_get?_of_not_table {rootId : SeLe4n.ObjId} {level ind
       | _ => unfold SystemState.storePageTableWith; rw [hT]
   · rfl
 
-/-- A write below the top level, with no resize due, finds every key where it
-found it before: the table store is an in-place insert over a present key. -/
-theorem writeSlotEntryState_findsInPlace {rootId : SeLe4n.ObjId} {level index : Nat}
-    {d e : UInt64} {st : SystemState} (k : SeLe4n.ObjId) (hL : 1 < level)
-    (hNo : st.objects.noResizeDue) :
-    (writeSlotEntryState rootId level index d e st).objects.findsInPlace k
-      = st.objects.findsInPlace k := by
-  unfold writeSlotEntryState
-  rw [if_neg (by omega)]
-  split
-  · cases hT : st.objects[parentSlotTable st rootId level index]? with
-    | none => unfold SystemState.storePageTableWith; rw [hT]
-    | some o =>
-      cases o with
-      | pageTable t =>
-        rw [SystemState.storePageTableWith_objects hT]
-        exact RobinHood.RHTable.findsInPlace_insert_of_findsInPlace k _
-          (RobinHood.RHTable.findsInPlace_of_get? hNo hT)
-      | _ => unfold SystemState.storePageTableWith; rw [hT]
-  · rfl
-
 /-- A write below the top level keeps every pool object. -/
 theorem writeSlotEntryState_asidPoolAt? {rootId : SeLe4n.ObjId} {level index : Nat}
     {d e : UInt64} {st : SystemState} (oid : SeLe4n.ObjId) (hL : 1 < level) :
@@ -633,17 +612,16 @@ theorem writeSlotEntryState_objects_congr {rootId : SeLe4n.ObjId} {level index :
     · exact storePageTableWith_objects_congr h _ _
     · exact h
 
-/-- A key holding a page table holds one after a write below the top level,
-when no resize is due. -/
+/-- A key holding a page table holds one after a write below the top level. -/
 theorem writeSlotEntryState_table_of_table {rootId : SeLe4n.ObjId} {level index : Nat}
     {d e : UInt64} {st : SystemState} {x : SeLe4n.ObjId} {t : PageTableObject} (hL : 1 < level)
-    (hNo : st.objects.noResizeDue) (hT : st.objects[x]? = some (.pageTable t)) :
+    (hT : st.objects[x]? = some (.pageTable t)) :
     ∃ t', (writeSlotEntryState rootId level index d e st).objects[x]? = some (.pageTable t') := by
   have hW := writeSlotEntry_eq_state rootId level index d e st
   rcases writeSlotEntry_cases hW with hE | ⟨_, hL', -, -⟩ | ⟨t', -, -, hT', hS⟩
   · rw [hE]; exact ⟨t, hT⟩
   · omega
-  · have hTab := RobinHood.RHTable.findsInPlace_of_get? hNo hT'
+  · have hTab := RobinHood.RHTable.findsKey_of_get? hT'
     unfold storeObject at hS
     simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at hS
     rw [← hS]
@@ -651,10 +629,10 @@ theorem writeSlotEntryState_table_of_table {rootId : SeLe4n.ObjId} {level index 
     by_cases hk : parentSlotTable st rootId level index = x
     · refine ⟨t'.withEntry index d e, ?_⟩
       rw [SeLe4n.RHTable_getElem?_eq_get?, ← hk,
-        RobinHood.RHTable.get?_insert_self_of_findsInPlace _ hTab]
+        RobinHood.RHTable.get?_insert_self_of_findsKey _ hTab]
     · refine ⟨t, ?_⟩
       rw [SeLe4n.RHTable_getElem?_eq_get?,
-        RobinHood.RHTable.get?_insert_ne_of_findsInPlace _ _ hTab hk,
+        RobinHood.RHTable.get?_insert_ne_of_findsKey _ _ hTab hk,
         ← SeLe4n.RHTable_getElem?_eq_get?, hT]
 
 end SeLe4n.Kernel.Architecture

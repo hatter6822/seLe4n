@@ -16,11 +16,9 @@ A refused thread or scheduling-context invocation is answered with the refusal
 its specification would answer, read from the state before anything is written
 or built, so the compiled arm never runs the specification to learn it.  Where
 an operation's admitted predicate is exact, the reader is total and the arm is
-`RefusalCarrying.ofCheckedExact`; where the predicate also asks that the writes
-land in place (`bindNotificationInPlace`, `unbindNotificationInPlace`), the
-reader answers every refusal the specification makes and the arm runs the
-operation's own specification only on a state the reader finds no refusal in
-(`RefusalCarrying.ofCheckedRefusing`).
+`RefusalCarrying.ofCheckedExact`; where the reader is an `Option`, `none`
+exactly where the checks pass, a state neither admitted nor refused is never
+reached (`RefusalCarrying.ofCheckedRefusing`).
 -/
 
 namespace SeLe4n.Kernel
@@ -252,10 +250,8 @@ theorem bindNotificationInPlace_of_refusalAt_none {notificationId : SeLe4n.ObjId
 -- Else the module initializer holds its closed terms, though the image never runs it.
 set_option compiler.extract_closed false in
 /-- **The refusal a thread's notification unbind answers**, in
-`unbindNotification`'s order; `none` where its checks pass.  The unbind's
-admitted predicate (`unbindNotificationInPlace`) also asks that its writes land
-in place and that the bound notification is stored, so a state this reader
-finds no refusal in is one the arm hands to the specification. -/
+`unbindNotification`'s order; `none` exactly where its checks pass
+(`unbindNotificationAdmitted`). -/
 @[inline] def unbindNotificationRefusalAt (tcbId : SeLe4n.ThreadId) (st : SystemState) :
     Option KernelError :=
   match lookupTcb st tcbId with

@@ -596,20 +596,6 @@ theorem resumeAdmitted_retirePendingFault {st : SystemState}
         simp only [hClear, Bool.not_false, Bool.true_or, Bool.and_true]
         exact h.1
 
-/-- `vspaceMapOrRemapFromFrameCap` on its arguments' fields, out of line: an arm
-that falls back to the operation passes the fields it already holds, so the
-record is built only on that fallback, not on every map
-(`vspaceMapOrRemapFromFrameCapFields_eq`). -/
-@[noinline] def vspaceMapOrRemapFromFrameCapFields (tid : SeLe4n.ThreadId)
-    (executingCore : Concurrency.CoreId) (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
-    (frame : SeLe4n.CPtr) (perms : PagePermissions) : Kernel Unit :=
-  vspaceMapOrRemapFromFrameCap tid executingCore { asid, vaddr, frame, perms }
-
-theorem vspaceMapOrRemapFromFrameCapFields_eq (tid : SeLe4n.ThreadId)
-    (executingCore : Concurrency.CoreId) (args : VSpaceMapArgs) :
-    vspaceMapOrRemapFromFrameCapFields tid executingCore args.asid args.vaddr args.frame
-      args.perms = vspaceMapOrRemapFromFrameCap tid executingCore args := rfl
-
 /-- WS-ZA ZA5.2: `dispatchInvocationBy`, refusal-carrying, with each arm whose
 write has been split into its checks and its in-slot write
 (`RefusalCarrying.ofCheckedExact`, `RefusalCarrying.ofCheckedRefusing`) reading
@@ -970,10 +956,9 @@ refusal is read where it is, never rebuilt. -/
           (fun srcCnode srcSlot ncap _ =>
             RefusalCarrying.ofCheckedRefusing (irqHandlerSetNotificationAdmitted st line srcCnode ncap)
               (fun st => irqHandlerSetNotificationBindAt executingCore line srcCnode srcSlot ncap st)
-              (fun st => irqHandlerSetNotificationRefusalAt st line srcCnode ncap)
-              -- Never taken: the checks are exact
-              -- (`irqHandlerSetNotificationAdmitted_of_refusalAt_none`).
-              (fun _ => .error .illegalState) st)
+              -- A state neither admitted nor refused is never reached: the
+              -- checks are exact (`irqHandlerSetNotificationAdmitted_of_refusalAt_none`).
+              (fun st => irqHandlerSetNotificationRefusalAt st line srcCnode ncap) st)
     | _ => .error (.invalidCapability 0, st)
   -- WS-ZA ZA6.32: the clear reads the line's node, then empties its slot by
   -- the zombie delete every slot delete is (`zombieDeleteRun`).
@@ -1016,8 +1001,7 @@ refusal is read where it is, never rebuilt. -/
                             (fun st => storeBindNotification st notifId
                               (SeLe4n.ThreadId.ofNat tcbObjId.toNat))
                             (fun st => bindNotificationRefusalAt notifId
-                              (SeLe4n.ThreadId.ofNat tcbObjId.toNat) st)
-                            (fun _ => .error .illegalState) st
+                              (SeLe4n.ThreadId.ofNat tcbObjId.toNat) st) st
                         else .error (.flowDenied, st)
                       else .error (.illegalState, st)
                   | _ => .error (.illegalState, st))
@@ -1032,8 +1016,7 @@ refusal is read where it is, never rebuilt. -/
         (unbindNotificationAdmitted st (SeLe4n.ThreadId.ofNat tcbObjId.toNat))
         (fun st => storeUnbindNotification st (SeLe4n.ThreadId.ofNat tcbObjId.toNat)
           notificationId)
-        (fun st => unbindNotificationRefusalAt (SeLe4n.ThreadId.ofNat tcbObjId.toNat) st)
-        (fun _ => .error .illegalState) st
+        (fun st => unbindNotificationRefusalAt (SeLe4n.ThreadId.ofNat tcbObjId.toNat) st) st
     | _ => .error (.invalidCapability 0, st)
   | .cspaceMove =>
     match cap.target with
@@ -1053,8 +1036,7 @@ refusal is read where it is, never rebuilt. -/
               (fun st =>
                 if securityFlowsTo (ctx.objectLabelOf srcCNode) (ctx.objectLabelOf dstCNode) then
                   cspaceMoveRefusalAt srcCNode srcSlot dstCNode dstSlot st
-                else some .flowDenied)
-              (fun _ => .error .illegalState) st)
+                else some .flowDenied) st)
     | _ => .error (.invalidCapability 0, st)
   | .cspaceDelete =>
     match cap.target with
@@ -1091,8 +1073,7 @@ refusal is read where it is, never rebuilt. -/
         RefusalCarrying.ofCheckedRefusing
           (mintReplyCapAdmittedAt cnodeId args.srcSlot args.dstSlot st)
           (fun st => mintReplyCapPerformAt cnodeId args.srcSlot args.dstSlot st)
-          (fun st => mintReplyCapRefusalAt cnodeId args.srcSlot args.dstSlot st)
-          (fun _ => .error .illegalState) st
+          (fun st => mintReplyCapRefusalAt cnodeId args.srcSlot args.dstSlot st) st
     | _ => .error (.invalidCapability 0, st)
   | .vspaceMap =>
     match cap.target with
@@ -1112,26 +1093,19 @@ refusal is read where it is, never rebuilt. -/
               -- every refusal read before any write, in seL4's order
               -- (`vspaceMapOrRemapFromFrameCap_of_remapRefused`); admitted, the
               -- unmap in place, then the map in place on the state it leaves
-              -- (`vspaceMapOrRemapFromFrameCap_of_remapAdmitted`).
+              -- (`vspaceMapOrRemapFromFrameCap_of_remapAdmitted`); a root
+              -- table holding the address in more than one slot is refused,
+              -- as the specification refuses it
+              -- (`vspaceMapOrRemapFromFrameCap_of_remapNotInPlace`).
               if capabilityMappingLive st frameCap then
                 match vspaceRemapRefusal st args frameCap frame with
                 | .error e => .error (e, st)
                 | .ok () =>
-                  if vspaceRemapInPlaceAt st args frameCap rootId then
+                  if vspaceRemapInPlaceAt st args rootId then
                     .ok ((), vspaceMapPerformAt executingCore args.asid args.vaddr frame.base
                       args.perms rootId (frameCapObjId frameCap) frameCnode frameSlot
                       (vspaceUnmapPerformAt executingCore args.asid args.vaddr rootId st))
-                  else
-                    -- The remap's writes would not land in place: the remap's
-                    -- own specification runs (no refusal is left to read).
-                    -- (Matched here, not through `RefusalCarrying.ofKernel`, so no
-                    -- partial application of the operation is built, and handed
-                    -- the arguments' fields, so no record is built on any other
-                    -- path.)
-                    match vspaceMapOrRemapFromFrameCapFields tid executingCore args.asid
-                        args.vaddr args.frame args.perms st with
-                    | .error e => .error (e, st)
-                    | .ok r => .ok r
+                  else .error (.illegalState, st)
               else
                 -- A fresh mapping: the frame's own refusals first, read before
                 -- any write and answered on the state the call was made in
@@ -1154,10 +1128,9 @@ refusal is read where it is, never rebuilt. -/
                   RefusalCarrying.ofCheckedRefusing (vspaceMapAdmittedAt st args frameCap frame rootId)
                     (fun st => vspaceMapPerformAt executingCore args.asid args.vaddr frame.base
                       args.perms rootId (frameCapObjId frameCap) frameCnode frameSlot st)
-                    (fun st => vspaceMapFreshRefusalAt st args frame)
-                    -- Never taken: the checks are exact
-                    -- (`vspaceMapAdmittedAt_of_freshRefusalAt_none`).
-                    (fun _ => .error .illegalState) st)
+                    -- A state neither admitted nor refused is never reached: the
+                    -- checks are exact (`vspaceMapAdmittedAt_of_freshRefusalAt_none`).
+                    (fun st => vspaceMapFreshRefusalAt st args frame) st)
     | _ => .error (.invalidCapability 0, st)
   | .vspaceUnmap =>
     match cap.target with
@@ -1214,8 +1187,7 @@ refusal is read where it is, never rebuilt. -/
             else
             RefusalCarrying.ofCheckedRefusing (pageTableMapAdmittedAt st objId rootId args.vaddr)
               (fun st => pageTableMapPerformAt objId rootId args.vaddr st)
-              (fun st => pageTableMapRefusalAt st objId rootId args.vaddr)
-              (fun _ => .error .illegalState) st)
+              (fun st => pageTableMapRefusalAt st objId rootId args.vaddr) st)
     | _ => .error (.invalidCapability 0, st)
   -- WS-SX SX42.1: a table something still translates through is unmapped
   -- with it, as seL4's `performPageTableInvocationUnmap` unmaps it.
@@ -1224,8 +1196,7 @@ refusal is read where it is, never rebuilt. -/
     | .object objId =>
       RefusalCarrying.ofCheckedRefusing (pageTableUnmapAdmittedAt st objId)
         (fun st => pageTableUnmapPerformAt objId st)
-        (fun st => pageTableUnmapRefusalAt st objId)
-        (fun _ => .error .illegalState) st
+        (fun st => pageTableUnmapRefusalAt st objId) st
     | _ => .error (.invalidCapability 0, st)
   -- WS-ZA ZA5.5: the revoke and the query through the endpoint read its
   -- recorded registration first and then write in place.  WS-SX SX6.7: the
@@ -2083,9 +2054,12 @@ theorem dispatchInvocationByR_eq_of_ordinary (ctx : LabelingContext) (sid : Sysc
                   simp only [RefusalCarrying.ofKernel, dispatchInvocationBy, hD, hX, hO,
                     vspaceMapOrRemapFromFrameCap_of_remapAdmitted tid executingCore args st
                       frameSlot frameCap frame rootId hRs hLive hRf hIn]
-                · simp only [RefusalCarrying.ofKernel, dispatchInvocationBy, hD, hX, hO,
-                    vspaceMapOrRemapFromFrameCapFields_eq]
-                  split <;> simp_all
+                · next hIn =>
+                  obtain ⟨_, _, _, _, _, _, r, hRA⟩ := resolvePageMapOperands_ok hO
+                  simp only [RefusalCarrying.ofKernel, dispatchInvocationBy, hD, hX, hO,
+                    vspaceMapOrRemapFromFrameCap_of_remapNotInPlace tid executingCore args st
+                      frameSlot frameCap frame rootId r hRs hLive hRf hRA
+                      (by simpa using hIn)]
             · next hLive =>
               have hLive' : capabilityMappingLive st frameCap = false := by simpa using hLive
               cases hFA : frameMappingAdmissible frameCap frame args.perms with
@@ -3132,8 +3106,7 @@ write alone (`cspaceCopyPerformAt`); a refusal is in the state handed in
             (fun st =>
               if securityFlowsTo (ctx.objectLabelOf srcCNode) (ctx.objectLabelOf dstCNode) then
                 cspaceCopyRefusalAt srcCNode srcSlot dstCNode dstSlot args.rights st
-              else some .flowDenied)
-            (fun _ => .error .illegalState) st)
+              else some .flowDenied) st)
   | _ => .error (.invalidCapability 0, st)
 
 theorem dispatchCopyByR_eq (ctx : LabelingContext) (tid : SeLe4n.ThreadId) (xc : Nat)
@@ -3347,8 +3320,7 @@ write alone (`cspaceMintPerformAt`); a refusal is in the state handed in
               if securityFlowsTo (ctx.objectLabelOf srcCNode) (ctx.objectLabelOf dstCNode) then
                 cspaceMintRefusalAt srcCNode srcSlot dstCNode dstSlot
                   (mintMaskedRights st ⟨srcCNode, srcSlot⟩ args.rights) args.badge.word st'
-              else some .flowDenied)
-            (fun _ => .error .illegalState) st)
+              else some .flowDenied) st)
   | _ => .error (.invalidCapability 0, st)
 
 theorem dispatchMintByR_eq (ctx : LabelingContext) (tid : SeLe4n.ThreadId) (xc : Nat)

@@ -3006,6 +3006,14 @@
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
   {
+   "constant": "SeLe4n.Kernel.Architecture.asidControlMakePool",
+   "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
+  },
+  {
+   "constant": "SeLe4n.Kernel.Architecture.asidControlMakePoolPerform",
+   "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
+  },
+  {
    "constant": "SeLe4n.Kernel.Architecture.asidPoolAssignImpl",
    "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
   },
@@ -3298,6 +3306,18 @@
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
   {
+   "constant": "SeLe4n.Kernel.Architecture.pageTableMap",
+   "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
+  },
+  {
+   "constant": "SeLe4n.Kernel.Architecture.pageTableUnmap",
+   "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
+  },
+  {
+   "constant": "SeLe4n.Kernel.Architecture.performDetachWrites",
+   "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
+  },
+  {
    "constant": "SeLe4n.Kernel.Architecture.roundLockTryAcquire",
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
@@ -3406,6 +3426,10 @@
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
   {
+   "constant": "SeLe4n.Kernel.Architecture.vspaceHasTranslation",
+   "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
+  },
+  {
    "constant": "SeLe4n.Kernel.Architecture.vspaceLookup",
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
@@ -3414,11 +3438,51 @@
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
   {
+   "constant": "SeLe4n.Kernel.Architecture.vspaceMapPage",
+   "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
+  },
+  {
    "constant": "SeLe4n.Kernel.Architecture.vspaceMapPageChecked",
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
   {
+   "constant": "SeLe4n.Kernel.Architecture.vspaceMapPageCheckedWithFlushFromState",
+   "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
+  },
+  {
+   "constant": "SeLe4n.Kernel.Architecture.vspaceMapPageCheckedWithShootdownFromState",
+   "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
+  },
+  {
+   "constant": "SeLe4n.Kernel.Architecture.vspaceMapPageCheckedWithShootdownFromStatePerCore",
+   "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
+  },
+  {
+   "constant": "SeLe4n.Kernel.Architecture.vspaceMapPageWithFlush",
+   "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
+  },
+  {
    "constant": "SeLe4n.Kernel.Architecture.vspaceUnifyInstructionPage",
+   "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
+  },
+  {
+   "constant": "SeLe4n.Kernel.Architecture.vspaceUnmapPage",
+   "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
+  },
+  {
+   "constant": "SeLe4n.Kernel.Architecture.vspaceUnmapPageWithFlush",
+   "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
+  },
+  {
+   "constant": "SeLe4n.Kernel.Architecture.vspaceUnmapPageWithShootdown",
+   "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
+  },
+  {
+   "constant": "SeLe4n.Kernel.Architecture.vspaceUnmapPageWithShootdownAndIcacheBroadcast",
+   "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
+  },
+  {
+   "constant": "SeLe4n.Kernel.Architecture.vspaceUnmapPageWithShootdownPerCore",
    "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
   },
   {
@@ -3428,6 +3492,14 @@
   {
    "constant": "SeLe4n.Kernel.Architecture.waitAllAckedFrom",
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
+  },
+  {
+   "constant": "SeLe4n.Kernel.Architecture.withIcacheBroadcast",
+   "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
+  },
+  {
+   "constant": "SeLe4n.Kernel.Architecture.withShootdownRound",
+   "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
   },
   {
    "constant": "SeLe4n.Kernel.Architecture.writeRegisterState",
@@ -3468,6 +3540,34 @@
   {
    "constant": "SeLe4n.Kernel.CancelledMiddleCallerPolicy.ctorIdx",
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
+  },
+  {
+   "constant": "SeLe4n.Kernel.CarveRequest.capability",
+   "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
+  },
+  {
+   "constant": "SeLe4n.Kernel.CarveRequest.carveIndex",
+   "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
+  },
+  {
+   "constant": "SeLe4n.Kernel.CarveRequest.heapAdmitted",
+   "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
+  },
+  {
+   "constant": "SeLe4n.Kernel.CarveRequest.heapBytes",
+   "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
+  },
+  {
+   "constant": "SeLe4n.Kernel.CarveRequest.object",
+   "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
+  },
+  {
+   "constant": "SeLe4n.Kernel.CarveRequest.objectImpl",
+   "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
+  },
+  {
+   "constant": "SeLe4n.Kernel.CarveRequest.scrub",
+   "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
   },
   {
    "constant": "SeLe4n.Kernel.Concurrency.AccessMode.conflicts",
@@ -4814,7 +4914,15 @@
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
   {
+   "constant": "SeLe4n.Kernel.SchedContextOps.schedContextConfigure",
+   "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
+  },
+  {
    "constant": "SeLe4n.Kernel.SchedContextOps.schedContextUnbindNotificationObject",
+   "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
+  },
+  {
+   "constant": "SeLe4n.Kernel.SchedContextOps.schedControlConfigure",
    "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
   },
   {
@@ -4910,6 +5018,10 @@
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
   {
+   "constant": "SeLe4n.Kernel.asidControlMakePoolFromCap",
+   "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
+  },
+  {
    "constant": "SeLe4n.Kernel.asidPoolAssignFromCap",
    "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
   },
@@ -4996,6 +5108,10 @@
   {
    "constant": "SeLe4n.Kernel.bibaIntegrityFlowsTo",
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
+  },
+  {
+   "constant": "SeLe4n.Kernel.bindNotification",
+   "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
   },
   {
    "constant": "SeLe4n.Kernel.bindNotificationChecked",
@@ -5098,6 +5214,10 @@
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
   {
+   "constant": "SeLe4n.Kernel.carveZeroFrame",
+   "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
+  },
+  {
    "constant": "SeLe4n.Kernel.cdtNodeIsRevocable",
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
@@ -5166,12 +5286,48 @@
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
   {
+   "constant": "SeLe4n.Kernel.cspaceCopy",
+   "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
+  },
+  {
    "constant": "SeLe4n.Kernel.cspaceCopyChecked",
+   "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
+  },
+  {
+   "constant": "SeLe4n.Kernel.cspaceDeleteSlot",
+   "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
+  },
+  {
+   "constant": "SeLe4n.Kernel.cspaceDeleteSlotFinalising",
    "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
   },
   {
    "constant": "SeLe4n.Kernel.cspaceDeleteSlotFinalisingCores",
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
+  },
+  {
+   "constant": "SeLe4n.Kernel.cspaceDeleteSlotZombie",
+   "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
+  },
+  {
+   "constant": "SeLe4n.Kernel.cspaceDeleteThenFinalise",
+   "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
+  },
+  {
+   "constant": "SeLe4n.Kernel.cspaceDeleteThreadSlotCore",
+   "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
+  },
+  {
+   "constant": "SeLe4n.Kernel.cspaceInsertSlot",
+   "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
+  },
+  {
+   "constant": "SeLe4n.Kernel.cspaceLookupSlot",
+   "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
+  },
+  {
+   "constant": "SeLe4n.Kernel.cspaceLookupSlotImpl",
+   "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
   },
   {
    "constant": "SeLe4n.Kernel.cspaceMint",
@@ -5183,6 +5339,14 @@
   },
   {
    "constant": "SeLe4n.Kernel.cspaceMintWithCdt",
+   "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
+  },
+  {
+   "constant": "SeLe4n.Kernel.cspaceMove",
+   "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
+  },
+  {
+   "constant": "SeLe4n.Kernel.cspaceMoveChecked",
    "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
   },
   {
@@ -5574,6 +5738,10 @@
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
   {
+   "constant": "SeLe4n.Kernel.finaliseDestroyedCapabilities",
+   "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
+  },
+  {
    "constant": "SeLe4n.Kernel.fpAccessEntryStep",
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
@@ -5806,7 +5974,15 @@
    "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
   },
   {
+   "constant": "SeLe4n.Kernel.irqHandlerSetNotification",
+   "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
+  },
+  {
    "constant": "SeLe4n.Kernel.irqHandlerSetNotificationFromCap",
+   "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
+  },
+  {
+   "constant": "SeLe4n.Kernel.kernelObjectCapability",
    "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
   },
   {
@@ -5868,6 +6044,10 @@
   {
    "constant": "SeLe4n.Kernel.lockSet_tcbSuspendOnCore",
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
+  },
+  {
+   "constant": "SeLe4n.Kernel.lookupSlotCapOut",
+   "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
   },
   {
    "constant": "SeLe4n.Kernel.lookupThreadRegisterContext",
@@ -6182,6 +6362,10 @@
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
   {
+   "constant": "SeLe4n.Kernel.remapAddressHeldOnce",
+   "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
+  },
+  {
    "constant": "SeLe4n.Kernel.removeCallerReplyFrame",
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
@@ -6459,6 +6643,10 @@
   },
   {
    "constant": "SeLe4n.Kernel.resolveSetSpaceAt",
+   "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
+  },
+  {
+   "constant": "SeLe4n.Kernel.resolveVSpaceMapFrame",
    "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
   },
   {
@@ -6830,6 +7018,10 @@
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
   {
+   "constant": "SeLe4n.Kernel.tagFrameMapping",
+   "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
+  },
+  {
    "constant": "SeLe4n.Kernel.tagsAboveB",
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
@@ -6898,6 +7090,10 @@
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
   {
+   "constant": "SeLe4n.Kernel.unbindNotification",
+   "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
+  },
+  {
    "constant": "SeLe4n.Kernel.unifiedLockSetForSyscall",
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
@@ -6918,6 +7114,10 @@
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
   {
+   "constant": "SeLe4n.Kernel.untypedCapability",
+   "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
+  },
+  {
    "constant": "SeLe4n.Kernel.untypedRetypeFromCap",
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
@@ -6926,12 +7126,36 @@
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
   {
+   "constant": "SeLe4n.Kernel.untypedRetypePerformAt",
+   "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
+  },
+  {
    "constant": "SeLe4n.Kernel.untypedRetypeWindow",
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
   {
+   "constant": "SeLe4n.Kernel.untypedRetypeWindowResult",
+   "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
+  },
+  {
+   "constant": "SeLe4n.Kernel.untypedRetypeWindowWrites",
+   "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
+  },
+  {
    "constant": "SeLe4n.Kernel.validatedAuditMonitorClearance",
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
+  },
+  {
+   "constant": "SeLe4n.Kernel.vspaceMapFromFrameCap",
+   "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
+  },
+  {
+   "constant": "SeLe4n.Kernel.vspaceMapOrRemapFromFrameCap",
+   "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
+  },
+  {
+   "constant": "SeLe4n.Kernel.vspaceRootCapability",
+   "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
   },
   {
    "constant": "SeLe4n.Kernel.vspaceUnmapFrameCap",
@@ -7332,6 +7556,14 @@
   {
    "constant": "SeLe4n.Model.VSpaceRoot.lookupAddr",
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
+  },
+  {
+   "constant": "SeLe4n.Model.VSpaceRoot.mapPage",
+   "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
+  },
+  {
+   "constant": "SeLe4n.Model.VSpaceRoot.withTableSlot",
+   "reason": "a specification the kernel image no longer runs: its arm reads the refusal in place; only a suite calls it"
   },
   {
    "constant": "SeLe4n.Model._aux_SeLe4n_Model_Object_Types___macroRules_SeLe4n_Model_tacticTaint_words_kept_1",

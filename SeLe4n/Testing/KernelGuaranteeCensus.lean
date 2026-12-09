@@ -2813,7 +2813,6 @@ def lifecycleGuarantees : List Name := [
   ``SeLe4n.Kernel.untypedRetypeObject_refused_allocSizeTooSmall,
   ``SeLe4n.Kernel.untypedRetypeObject_refused_regionExhausted,
   ``SeLe4n.Kernel.untypedRetypeObject_refused_typeMismatch,
-  ``SeLe4n.Kernel.untypedRetypeOfChecked_heapRefused,
   ``SeLe4n.Kernel.untypedRetypeObject_heapRefused_heapFree,
   ``SeLe4n.Kernel.untypedRetypeRefusalWith_heapFree,
   ``SeLe4n.Kernel.untypedRetypeWindowRefusalWith_heapFree,

@@ -5103,6 +5103,16 @@ theorem resolvePageMapOperands_unassigned {tid : SeLe4n.ThreadId}
   unfold resolvePageMapOperands
   simp only [hR, hV, hU, ↓reduceIte]
 
+/-- **The remap's address is held in one slot of its root's table**: the root
+the ASID resolves to holds the address in the slot its probe finds and in no
+other (`RHTable.keyOnlyAt`), so the take-down's erase leaves it absent
+(`RHTable.get?_erase_self_of_keyOnlyAt`).  Every table with no duplicate key
+holds a present key so (`RHTable.keyOnlyAt_of_get?`). -/
+def remapAddressHeldOnce (st : SystemState) (args : VSpaceMapArgs) : Bool :=
+  match Architecture.resolveAsidRoot st args.asid with
+  | some (_, root) => root.mappings.keyOnlyAt args.vaddr
+  | none => false
+
 /-- **`seL4_ARM_Page_Map` on a frame capability: a fresh mapping, or a remap.**
 seL4's `decodeARMFrameInvocation` takes a capability whose recorded mapping is
 in place as a remap, and decides all of its refusals before it writes
@@ -5114,7 +5124,12 @@ flush and the shootdown round, so no core keeps the old rights) and the frame
 mapped again in its place (`vspaceMapFromFrameCap`, which records the new
 mapping on the same capability).  Either half refusing refuses the whole call,
 which then writes nothing; on a store the checks admit, neither does
-(`vspaceMapOrRemapFromFrameCap_of_remapAdmitted`).  A capability whose record
+(`vspaceMapOrRemapFromFrameCap_of_remapAdmitted`).  The take-down erases the
+address from the root's table, which leaves it absent only where the table
+holds it in one slot (`remapAddressHeldOnce`); every table with no duplicate
+key does (`RHTable.keyOnlyAt_of_get?`), and a table that holds it twice is
+refused with `illegalState` before any write
+(`vspaceMapOrRemapFromFrameCap_of_remapNotInPlace`).  A capability whose record
 has gone stale, or that records none, maps as a fresh mapping. -/
 def vspaceMapOrRemapFromFrameCap (tid : SeLe4n.ThreadId) (executingCore : Concurrency.CoreId)
     (args : VSpaceMapArgs) : Kernel Unit :=
@@ -5126,6 +5141,7 @@ def vspaceMapOrRemapFromFrameCap (tid : SeLe4n.ThreadId) (executingCore : Concur
         match vspaceRemapRefusal st args frameCap frame with
         | .error e => .error e
         | .ok () =>
+          if !remapAddressHeldOnce st args then .error .illegalState else
           match Architecture.vspaceUnmapPageWithShootdownAndIcacheBroadcast executingCore
               args.asid args.vaddr st with
           | .error e => .error e
@@ -5214,7 +5230,9 @@ theorem vspaceMapOrRemapFromFrameCap_cases {tid : SeLe4n.ThreadId}
       · cases h
       · split at h
         · cases h
-        · next st0 hU => exact .inr ⟨st0, hU, h⟩
+        · split at h
+          · cases h
+          · next st0 hU => exact .inr ⟨st0, hU, h⟩
     · exact .inl h
 
 /-- **A property both the unmap and a fresh mapping keep, and that composes,

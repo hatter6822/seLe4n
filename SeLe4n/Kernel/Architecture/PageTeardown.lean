@@ -416,7 +416,7 @@ def unmapPageStateInPlace (executingCore : Concurrency.CoreId) (asid : SeLe4n.AS
       have hGR : st.getVSpaceRoot? rootId = some root := by
         simp only [SystemState.getVSpaceRoot?, hObj]
       simp only [hGR, Bool.and_eq_true, Option.isSome_iff_exists] at hA'
-      obtain ⟨⟨⟨-, e, hE⟩, -⟩, -⟩ := hA'
+      obtain ⟨⟨-, e, hE⟩, -⟩ := hA'
       have hU : root.unmapPage vaddr =
           some { root with mappings := root.mappings.erase vaddr,
                            mappingEpochs := root.mappingEpochs.erase vaddr } := by

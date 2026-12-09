@@ -2003,8 +2003,9 @@ theorem mappedPageLive_of_rootMapsAt {st : SystemState} {asid : SeLe4n.ASID}
 
 open SeLe4n.Kernel.RobinHood in
 /-- **An admitted unmap leaves the root without the page in its slot**: the
-root's store lands in place (`RHTable.findsInPlace`, which the admission
-checks), and the leaf entry write below it stores a page table alone. -/
+root's store rewrites a present key, so it lands in its slot
+(`RHTable.findsKey_of_get?`), and the leaf entry write below it stores a page
+table alone. -/
 theorem unmapPageState_root_of_admitted {ec : Concurrency.CoreId} {asid : SeLe4n.ASID}
     {vaddr : SeLe4n.VAddr} {rootId : SeLe4n.ObjId} {st : SystemState} {root : VSpaceRoot}
     (hR : st.objects[rootId]? = some (.vspaceRoot root))
@@ -2016,7 +2017,7 @@ theorem unmapPageState_root_of_admitted {ec : Concurrency.CoreId} {asid : SeLe4n
     simp only [SystemState.getVSpaceRoot?, hR]
   unfold vspaceUnmapAdmittedAt at hA
   simp only [hGR, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, Option.isSome_iff_exists] at hA
-  obtain ⟨⟨⟨⟨hAs, hVa⟩, e, hE⟩, hH⟩, hIn⟩ := hA
+  obtain ⟨⟨⟨hAs, hVa⟩, e, hE⟩, hH⟩ := hA
   have hRes := resolveAsidRoot_of_holds hVa hH hR hAs
   refine ⟨hRes, ?_⟩
   have hU : root.unmapPage vaddr = some (rootWithoutMapping vaddr root) := by
@@ -2033,11 +2034,12 @@ theorem unmapPageState_root_of_admitted {ec : Concurrency.CoreId} {asid : SeLe4n
     unfold storeObjectState
     rw [SystemState.storeObject_vspaceRoot_eq_storeVSpaceRootWith hXR (rootWithoutMapping vaddr)]
   rw [hS]
-  have hIn' : X.objects.findsInPlace rootId = true := by rw [hXo]; exact hIn
+  have hIn' : X.objects.findsKey rootId = true :=
+    RHTable.findsKey_of_get? (by rw [← RHTable_getElem?_eq_get?]; exact hXR)
   have hO1 := SystemState.storeVSpaceRootWith_objects hXR (rootWithoutMapping vaddr)
   have hS1 : (X.storeVSpaceRootWith rootId (rootWithoutMapping vaddr)).objects[rootId]? =
       some (.vspaceRoot (rootWithoutMapping vaddr root)) := by
-    rw [hO1, RHTable_getElem?_eq_get?, RHTable.get?_insert_self_of_findsInPlace _ hIn']
+    rw [hO1, RHTable_getElem?_eq_get?, RHTable.get?_insert_self_of_findsKey _ hIn']
   rw [Architecture.writeSlotEntryState_get?_of_not_table (by decide)
     (fun t h => by rw [hS1] at h; cases h)]
   exact hS1
@@ -2054,7 +2056,7 @@ writes. -/
 compiled**, one page per turn of the fuel: the first slot of the root's own
 translations holding an address beneath the table (`slotBeneathFrom`) names the
 page; while the root maps it there (`rootMapsAt`) and its unmap is admitted
-(`vspaceUnmapAdmittedAt`, which finds the root's slot in place), the page is
+(`vspaceUnmapAdmittedAt`), the page is
 unmapped in place (`vspaceUnmapPerformAt`), which erases the address, so the
 next search finds the next page.  No list, page record or copy of the table is
 built.  Anything else takes the specification's pass over the pages left
@@ -2122,7 +2124,7 @@ theorem unmapBeneathLoop_eq (ec : Concurrency.CoreId) (asid : SeLe4n.ASID) (root
               have hA' := hA
               unfold vspaceUnmapAdmittedAt at hA'
               simp only [hGR, Bool.and_eq_true] at hA'
-              exact hA'.1.1.2
+              exact hA'.1.2
             obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp hE
             have hU : root.unmapPage e.key = some (rootWithoutMapping e.key root) := by
               unfold VSpaceRoot.unmapPage; rw [hv]; rfl
