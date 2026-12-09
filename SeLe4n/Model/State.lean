@@ -2717,8 +2717,8 @@ theorem SystemState.bootEmpty_tablesPresized : (SystemState.bootEmpty ()).tables
 `maxObjects` objects does not resize**: it is the in-place probe and write
 `insertNoResize`.  At the carve's boundary — 65535 objects, the most a
 store whose objects and free ids fit the table (`SystemState.idPoolsCounted`)
-holds when a carve inserts into it — the load check reads
-`4 · 65535 < 3 · 131072`. -/
+holds when a carve inserts into it — the load check on the load after the
+entry reads `4 · 65536 < 3 · 131072`. -/
 theorem SystemState.objects_insert_eq_insertNoResize {st : SystemState}
     (hP : st.tablesPresized) (hS : st.objects.size ≤ maxObjects) (k : SeLe4n.ObjId)
     (v : KernelObject) : st.objects.insert k v = st.objects.insertNoResize k v :=

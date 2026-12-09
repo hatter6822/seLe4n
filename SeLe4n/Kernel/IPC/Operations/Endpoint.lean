@@ -857,17 +857,6 @@ theorem updateTcb_get?_ne_of_some {st : SystemState} {tid : SeLe4n.ThreadId}
   rw [SystemState.updateTcb_eq_of_some hT]
   exact SeLe4n.Kernel.RobinHood.RHTable.get?_insert_ne_of_findsKey k _ hF hNe
 
-/-- **A TCB write leaves every store-locality answer**, at any load. -/
-theorem updateTcb_storeLeaves_of_some {st : SystemState} {tid : SeLe4n.ThreadId}
-    {t : TCB} (f : TCB → TCB) (hT : st.getTcb? tid = some t) {id : SeLe4n.ObjId}
-    {ty : KernelObjectType} (h : storeLeavesIndexAndTypes st id ty = true) :
-    storeLeavesIndexAndTypes (st.updateTcb tid f) id ty = true := by
-  rw [SystemState.updateTcb_eq_of_some hT]
-  refine storeLeavesIndexAndTypes_insert_of_leaves ?_ h
-  unfold storeLeavesIndexAndTypes storeKeepsKind
-  rw [(SystemState.getTcb?_eq_some_iff _ _ _).mp hT]
-  rfl
-
 /-- An `updateTcb` whose key is found in place leaves every in-place question,
 whether or not a thread is there to update. -/
 theorem updateTcb_findsInPlace_of_key {st : SystemState} {tid : SeLe4n.ThreadId}

@@ -584,19 +584,14 @@ theorem RHTable.insertNoResize_eq_self_of_get? [BEq α] [Hashable α] [LawfulBEq
   rfl
 
 /-- **Re-inserting a key's current value is the identity** — the full `insert`,
-which must additionally not trip the resize threshold.
+which never resizes at a present key (`insert_of_findsKey`), at any load.
 
-The hypothesis is not ceremony: `insert` resizes *before* delegating, and a
-resize rehashes every entry, so at load factor `insert k v ≠ t` even for a key
-already holding `v`.  Callers that need the identity therefore have to know they
-are below the threshold; `insertNoResize_eq_self_of_get?` is the unconditional
-form for callers that can use it directly. -/
+`insertNoResize_eq_self_of_get?` is the same identity for `insertNoResize`. -/
 theorem RHTable.insert_eq_self_of_get? [BEq α] [Hashable α] [LawfulBEq α]
     (t : RHTable α β) (k : α) (v : β)
-    (hNoResize : ¬ (t.size * 4 ≥ t.capacity * 3))
     (h : t.get? k = some v) :
     t.insert k v = t := by
-  rw [t.insert_eq_insertNoResize_of_load k v (Nat.lt_of_not_le hNoResize)]
+  rw [RHTable.insert_of_findsKey k v (RHTable.findsKey_of_get? h)]
   exact RHTable.insertNoResize_eq_self_of_get? t k v h
 
 /-- **An insert walk that finds its key reports "not new"** — whatever value it
@@ -903,7 +898,7 @@ private theorem insert_has_key [BEq α] [Hashable α] [LawfulBEq α]
         at h1
       exact Option.some.inj h1
     have hNoResize : ¬ t.size * 4 ≥ t.capacity * 3 := fun hL =>
-      hNR (by simp [RHTable.resizeDue, hL, hF])
+      hNR (by simp [RHTable.resizeDue, hF]; omega)
     simp only [Nat.not_le] at hNoResize
     -- t.size * 4 < t.capacity * 3, so t.size < t.capacity
     have hSizeLt : t.size < t.capacity := by
@@ -1729,7 +1724,7 @@ private theorem insert_preserves_ne_entry [BEq α] [Hashable α] [LawfulBEq α]
           at h1
         exact ⟨p, hp, e, Option.some.inj h1, hKey, rfl⟩
       have hNoResize : ¬ t.size * 4 ≥ t.capacity * 3 := fun hL =>
-        hNR (by simp [RHTable.resizeDue, hL, hF])
+        hNR (by simp [RHTable.resizeDue, hF]; omega)
       simp only [Nat.not_le] at hNoResize
       have hSizeLt : t.size < t.capacity := by have := hExt.1.sizeBound; omega
       exact hHelper t hExt hSizeLt p hp e hSlotP hKey

@@ -484,7 +484,7 @@ theorem RHTable.insert_size_lt_capacity [BEq α] [Hashable α] [LawfulBEq α]
     · rw [RHTable.insertNoResize_size_of_findsKey v hF, RHTable.insertNoResize_capacity]
       exact hSizeLt
     have hNoResize : ¬ t.size * 4 ≥ t.capacity * 3 := fun hL =>
-      hNR (by simp [RHTable.resizeDue, hL, hF])
+      hNR (by simp [RHTable.resizeDue, hF]; omega)
     have hLt : t.size * 4 < t.capacity * 3 := Nat.lt_of_not_le hNoResize
     have hInsSize := RHTable.insertNoResize_size_le t k v
     have hInsCap : (t.insertNoResize k v).capacity = t.capacity :=
@@ -1385,7 +1385,7 @@ theorem RHTable.length_le_size_of_nodup_present [BEq α] [Hashable α] [LawfulBE
 
 /-- WS-UC UC3: below the resize load, an insert keeps the table's capacity. -/
 theorem RHTable.insert_capacity_of_load [BEq α] [Hashable α] [LawfulBEq α]
-    (t : RHTable α β) (k : α) (v : β) (h : t.size * 4 < t.capacity * 3) :
+    (t : RHTable α β) (k : α) (v : β) (h : (t.size + 1) * 4 < t.capacity * 3) :
     (t.insert k v).capacity = t.capacity := by
   rw [t.insert_eq_insertNoResize_of_load k v h, RHTable.insertNoResize_capacity]
 

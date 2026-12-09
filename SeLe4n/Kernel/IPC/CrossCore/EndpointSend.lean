@@ -443,11 +443,10 @@ discharged by a hypothesis that is true on the wake paths:
   `runnableOnSomeCore` onto the boot-core test;
 * `hReady` — its `ipcState` is already `.ready` (every wake path stores the
   thread ready before enqueueing it), so the object write re-inserts the value
-  already present;
-* `hNoResize` — and the table is below its resize threshold, so that re-insert
-  is the identity rather than a rehash.
+  already present, which is the identity: an insert at a present key never
+  resizes.
 
-The last two are exactly `RHTable.insert_eq_self_of_get?`: a Robin Hood table has
+The last is exactly `RHTable.insert_eq_self_of_get?`: a Robin Hood table has
 no extensionality principle, so "the insert writes back what was already there"
 had to be proved structurally, by showing the insert walk and the lookup walk
 run in lockstep down the same probe sequence. -/
@@ -456,8 +455,7 @@ theorem wakeThread_bootCore_eq_ensureRunnable (st : SystemState) (tid : SeLe4n.T
     (hTcb : st.getTcb? tid = some tcb)
     (hHome : determineTargetCore st tid = bootCoreId)
     (hNotElsewhere : ∀ c : CoreId, c ≠ bootCoreId → st.queuedOn c tid = false)
-    (hReady : tcb.ipcState = .ready)
-    (hNoResize : ¬ (st.objects.size * 4 ≥ st.objects.capacity * 3)) :
+    (hReady : tcb.ipcState = .ready) :
     (wakeThread st tid bootCoreId).1 = ensureRunnable st tid := by
   unfold wakeThread enqueueRunnableOnCore ensureRunnable
   simp only [hHome, hTcb, SystemState.getTcbWitnessed?_eq_some hTcb, SystemState.rewriteObject]
@@ -479,7 +477,7 @@ theorem wakeThread_bootCore_eq_ensureRunnable (st : SystemState) (tid : SeLe4n.T
     rw [← hReady, TCB.setIpcState_ipcState]
   have hObj : st.objects.insert tid.toObjId (.tcb (tcb.setIpcState .ready))
       = st.objects := by
-    refine SeLe4n.Kernel.RobinHood.RHTable.insert_eq_self_of_get? _ _ _ hNoResize ?_
+    refine SeLe4n.Kernel.RobinHood.RHTable.insert_eq_self_of_get? _ _ _ ?_
     have hRaw := (SystemState.getTcb?_eq_some_iff st tid tcb).mp hTcb
     rw [RHTable_getElem?_eq_get?] at hRaw
     rw [hEta]
@@ -550,7 +548,6 @@ theorem endpointSendDualOnCore_bootCore_rendezvous_eq_single (endpointId : SeLe4
     (hHome : determineTargetCore stRecv receiver = bootCoreId)
     (hNotElsewhere : ∀ c : CoreId, c ≠ bootCoreId → stRecv.queuedOn c receiver = false)
     (hReady : rTcb.ipcState = .ready)
-    (hNoResize : ¬ (stRecv.objects.size * 4 ≥ stRecv.objects.capacity * 3))
     (hSingle : endpointSendDual endpointId sender payload st = .ok ((), st')) :
     (endpointSendDualOnCore endpointId sender payload bootCoreId st).1 = st' := by
   have hRaw := (SystemState.getEndpoint?_eq_some_iff st endpointId ep).mp hEp
@@ -570,7 +567,7 @@ theorem endpointSendDualOnCore_bootCore_rendezvous_eq_single (endpointId : SeLe4
   simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at hSingle
   rw [← hSingle]
   exact wakeThread_bootCore_eq_ensureRunnable stRecv receiver rTcb hTcb hHome
-    hNotElsewhere hReady hNoResize
+    hNotElsewhere hReady
 
 -- ============================================================================
 -- §2 Cross-core `endpointSendDualWithCaps`

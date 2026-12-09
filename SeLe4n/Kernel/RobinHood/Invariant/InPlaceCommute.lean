@@ -214,18 +214,6 @@ theorem RHTable.modify_eq_mapValueAt [LawfulBEq α] {t : RHTable α β} (k : α)
     rw [RHTable.modify_of_get? hg, RHTable.insert_eq_mapValueAt _ (RHTable.findsInPlace_of_get? hNo hg)]
     exact RHTable.mapValueAt_congr hg rfl
 
-/-- **`modify` is a slot write**, at any load: a present key's insert finds
-it, and an absent key's `modify` changes nothing. -/
-theorem RHTable.modify_eq_mapValueAt_any [LawfulBEq α] {t : RHTable α β} (k : α)
-    (f : β → β) : t.modify k f = t.mapValueAt k f := by
-  cases hg : t.get? k with
-  | none =>
-    unfold RHTable.modify; rw [hg, RHTable.mapValueAt_of_get?_none hg]
-  | some v =>
-    rw [RHTable.modify_of_get? hg,
-      RHTable.insert_eq_mapValueAt_of_findsKey _ (RHTable.findsKey_of_get? hg)]
-    exact RHTable.mapValueAt_congr hg rfl
-
 /-- An insert's no-resize state is the table's when it lands in place. -/
 theorem RHTable.noResizeDue_of_findsInPlace {t : RHTable α β} {k : α}
     (h : t.findsInPlace k = true) : t.noResizeDue := by

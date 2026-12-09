@@ -3,8 +3,10 @@
 WS-SX SX53.3 part 3.7.3, PR A of four (exactness).
 
 - **An insert at a present key never resizes.** `RHTable.insert` resizes only
-  when the load has reached 75% and the key is absent (`RHTable.resizeDue`); a
-  present key is rewritten in its slot at any load. The admission predicates
+  when the key is absent and its entry would bring the load to 75%
+  (`RHTable.resizeDue`), so every insert leaves the load below 75% and the
+  in-place forms' load condition holds on every table built by inserts and
+  erases; a present key is rewritten in its slot at any load. The admission predicates
   of the move, the notification bind, the page-table install and removal, the
   frame map, the affinity set, the unmap and the remap no longer ask that a
   table be found in place: a present key's store is a slot write
@@ -25,7 +27,7 @@ WS-SX SX53.3 part 3.7.3, PR A of four (exactness).
   a line through the line's slot in `irq_node`. The bind in neither in-place
   form (the general delete then copy) is replaced by an `illegalState`
   refusal; `irqNodesWellFormed` states seL4's `irq_node` invariant and
-  `irqHandlerSetNotification_inPlace_or_overFinal` shows a state meeting it is
+  `irqHandlerSetNotificationInPlace_or_overFinal` shows a state meeting it is
   in one of the in-place forms. Preservation of `irqNodesWellFormed` is part
   3.7.3 PR D.
 - **The remap refuses a malformed root table.** The remap takes the mapping
@@ -44,11 +46,11 @@ D76 rows:
 
 | Theorem or definition | Old statement | New statement |
 |---|---|---|
-| `RHTable.insert` | resizes whenever the load has reached 75% | resizes when the load has reached 75% and the key is absent (`resizeDue`); a present key is rewritten in its slot at any load |
+| `RHTable.insert` | resizes whenever the load has reached 75% | resizes when the key is absent and its entry would bring the load to 75% (`resizeDue`), so every insert leaves the load below 75%; a present key is rewritten in its slot at any load |
 | `RHTable.insertCell` | resizes whenever the load has reached 75% | resizes on its cell's `resizeDue` (`cellResizeDue`) |
 | `RHTable.insert_resizes_at_capacity` | at 75% load, `insert` is `insertNoResize` on the resized table | also needs the key absent (`hAbsent`) |
 | `RHTable.insert_eq_insertNoResize_of_load` | in `Bridge.lean` | moved to `Core.lean`, statement kept |
-| `RHTable.findsKey`, `resizeDue`, `cellResizeDue`, `insert_of_findsKey`, `insert_of_resizeDue`, `insert_of_not_resizeDue`, `load_of_resizeDue`, `not_findsKey_of_resizeDue`, `findsKey_of_findsInPlace`, `insertNoResize_slots_of_findsKey`, `insertNoResize_size_of_findsKey`, `insert_slots_of_findsKey`, `get?_insert_ne_of_findsKey`, `get?_insert_self_of_findsKey`, `insert_eq_mapValueAt_of_findsKey`, `findsKey_of_get?`, `modify_eq_mapValueAt_any` | (new) | a found key's insert is a slot write at any load |
+| `RHTable.findsKey`, `resizeDue`, `cellResizeDue`, `insert_of_findsKey`, `insert_of_resizeDue`, `findsKey_of_findsInPlace`, `insertNoResize_slots_of_findsKey`, `insertNoResize_size_of_findsKey`, `insert_slots_of_findsKey`, `get?_insert_ne_of_findsKey`, `get?_insert_self_of_findsKey`, `insert_eq_mapValueAt_of_findsKey`, `findsKey_of_get?` | (new) | a found key's insert is a slot write at any load |
 | `cspaceMoveAdmitted` | read the source and destination found in place | no table condition |
 | `bindNotificationInPlace` | asked the thread found in place | no table condition |
 | `unbindNotificationAdmitted`, `unbindNotification_of_admitted` | (new) | the unbind's checks, a dangling binding among them |
@@ -66,7 +68,7 @@ D76 rows:
 | `setAffinityRefusalAt`, `setThreadCpuAffinityWithMigration_of_refused`, `schedControlConfigureRefusalAt`, `checkAdmission_configured`, `schedControlConfigure_of_refused` | (new) | the configure's refusal read in place |
 | `irqHandlerSetNotification` | ran the general delete then copy where the bind was in neither in-place form | refuses those states with `illegalState` |
 | `irqHandlerSetNotificationRefusalAt` | the capability and node checks | also takes the source CNode and reads the in-place refusal |
-| `irqNodesWellFormed`, `irqHandlerSetNotification_inPlace_or_overFinal`, `irqHandlerSetNotificationAdmitted_of_refusalAt_none`, `resolveAddressBits_cnode_named` | (new) | seL4's `irq_node` invariant and the unreachability of the refused states |
+| `irqNodesWellFormed`, `irqHandlerSetNotificationInPlace_or_overFinal`, `irqHandlerSetNotificationAdmitted_of_refusalAt_none`, `resolveAddressBits_cnode_named` | (new) | seL4's `irq_node` invariant and the unreachability of the refused states |
 | `RefusalCarrying.ofChecked`, `RefusalCarrying.ofChecked_eq` | the split form whose refused path runs the operation | deleted: no dispatch arm runs it |
 | `untypedRetypeOfChecked_heapRefused` | the split carve, refused by the heap, through `ofChecked` | deleted with `ofChecked`; the heap refusal is `untypedRetypeObject_heapRefused` and `untypedRetypeAdmittedAt_heapRefused` |
 | `RefusalCarrying.ofCheckedRefusing` | took a fallback `k` run on a state neither admitted nor refused | takes no fallback; such a state answers `illegalState` |
@@ -80,6 +82,9 @@ D76 rows:
 | `vspaceMapOrRemapFromFrameCap` | a remap whose root table holds the address twice ran the unmap and map | refuses it with `illegalState` before any write (`remapAddressHeldOnce`) |
 | `remapAddressHeldOnce`, `vspaceUnmapAdmittedAt_of_remap`, `vspaceMapOrRemapFromFrameCap_of_remapNotInPlace`, `RHTable.keyOnlyAt_of_get?`, `keyAbsentBelowExcept_of` | (new) | the remap's malformed-table refusal, and every table with no duplicate key holding a present key once |
 | `vspaceMapOrRemapFromFrameCapFields` | the remap arm's specification fallback | deleted: the arm answers `illegalState` |
+| `RHTable.insert_eq_insertNoResize_of_load`, `RHTable.insert_capacity_of_load` | below the load `size * 4 < capacity * 3` | below the load after the entry, `(size + 1) * 4 < capacity * 3` |
+| `RHTable.insert_eq_self_of_get?` | took the table below its resize load | no load hypothesis: an insert at a present key never resizes |
+| `wakeThread_bootCore_eq_ensureRunnable`, `endpointSendDualOnCore_bootCore_rendezvous_eq_single` | took the object table below its resize load (`hNoResize`) | no load hypothesis |
 
 ## v0.37.129 — user words bounded before they become numbers
 

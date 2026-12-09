@@ -317,7 +317,7 @@ a capability that is neither plainly deletable nor a notification capability —
 is refused with `illegalState`: seL4 reaches none of them (its `irq_node` slots
 are unaddressable and hold only notification capabilities or nothing), and none
 is reachable under the interrupt-node invariant
-(`irqHandlerSetNotification_inPlace_or_overFinal`). -/
+(`irqHandlerSetNotificationInPlace_or_overFinal`). -/
 def irqHandlerSetNotification (executingCore : Concurrency.CoreId) (line : Nat)
     (src : CSpaceAddr) : Kernel Unit :=
   fun st =>
@@ -727,7 +727,7 @@ written in place over the plain delete or over the final delete of the
 notification capability the node slot holds.  The capability is in no node (no
 capability address reaches one), the node slot is addressable, and it is empty
 (a plain delete) or holds a notification capability. -/
-theorem irqHandlerSetNotification_inPlace_or_overFinal {st : SystemState} {line : Nat}
+theorem irqHandlerSetNotificationInPlace_or_overFinal {st : SystemState} {line : Nat}
     {t : SeLe4n.ThreadId} {tcb : TCB} {addr : SeLe4n.CPtr} {srcCnode : SeLe4n.ObjId}
     {srcSlot : SeLe4n.Slot} {cap : Capability}
     (hW : irqNodesWellFormed st) (hT : st.getTcb? t = some tcb)
