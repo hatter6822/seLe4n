@@ -8099,7 +8099,7 @@ Every kernel object has a decidable well-formedness predicate:
   own pool (`routeCells`, `routeOpsCells`) and no pool is pushed past its
   size (`pushCellCapped_length_le`).  The growth path (`roomFor`,
   `growZeros`) stays in `pushWords` until every arm's write bound is proved
-  (part 3.7.5) and `pushWords` takes a room proof (part 3.7.6).
+  (part 3.7.9) and `pushWords` takes a room proof (part 3.7.10).
 - **Refusals answered without the specification** (`v0.37.128`, SX53.3 part
   3.7.2).  No compiled kernel entry runs a specification dispatcher
   (`dispatchInvocationBy`, `dispatchCopyBy`, `dispatchMintBy`): each routed
@@ -8114,7 +8114,7 @@ Every kernel object has a decidable well-formedness predicate:
   code from every export and initializer and fails on any path to a
   specification dispatcher or any body it cannot read; the QEMU heap gate
   drives one refusal of each kind, each reading 0.
-- **Every refusal is read exactly** (`v0.37.130`, SX53.3 part 3.7.3 PR A).  An
+- **Every refusal is read exactly** (`v0.37.130`, SX53.3 part 3.7.3).  An
   insert at a present key never resizes (`RHTable.resizeDue`), so no admission
   asks that a table be found in place: the load conditions `findsInPlace` and
   `noResizeDue` are deleted with every hypothesis and conjunct that carried

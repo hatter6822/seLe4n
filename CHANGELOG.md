@@ -1,6 +1,6 @@
 ## v0.37.130 — refusals read exactly: no split arm falls back to its specification
 
-WS-SX SX53.3 part 3.7.3, PR A of four (exactness).
+WS-SX SX53.3 part 3.7.3 (exactness).
 
 - **An insert at a present key never resizes.** `RHTable.insert` resizes only
   when the key is absent and its entry would bring the load to 75%
@@ -41,7 +41,7 @@ WS-SX SX53.3 part 3.7.3, PR A of four (exactness).
   refusal; `irqNodesWellFormed` states seL4's `irq_node` invariant and
   `irqHandlerSetNotificationInPlace_or_overFinal` shows a state meeting it is
   in one of the in-place forms. Preservation of `irqNodesWellFormed` is part
-  3.7.3 PR D.
+  3.7.7.
 - **The remap refuses a malformed root table.** The remap takes the mapping
   down and maps again, which needs the address held in one slot of the root's
   table (`remapAddressHeldOnce`). Every table with no duplicate key holds a
@@ -49,21 +49,25 @@ WS-SX SX53.3 part 3.7.3, PR A of four (exactness).
   refused with `illegalState` before any write
   (`vspaceMapOrRemapFromFrameCap_of_remapNotInPlace`). seL4's direct overwrite
   of the entry (`decodeARMFrameInvocation`, `performPageInvocationMapPTE`) is
-  part 3.8: with the walk a remap is one entry write, and PR C would write the
-  per-root flat map that 3.8 deletes.
-- **Plan.** Part 3.7.3 lands as four PRs: A (this one), B (the static check),
-  C (the in-place fault take), D (`irqNodesWellFormed`
-  preservation); the later parts are renumbered. A new part 3.9 follows 3.8
-  (the owner's decisions, 2026-12-09): the direct-indexed object store and
-  the hash table removed. The object store becomes an array indexed by object
-  id over the per-label id ranges (one load per hit or miss, no resize, no
-  load-factor reserve), behind an object-store interface every caller and
-  proof is first ported onto, the run queue's links become intrusive TCB fields,
-  the interface registry becomes a fixed array filled at boot, and the ghost
-  tables move to plain functional maps, so `SeLe4n/Kernel/RobinHood/` and
-  every `RHTable` and `RHSet` use are deleted; every kernel-guarantee theorem
-  over a table is restated with a D76 row, none deleted. It is measured before
-  it starts; no part followed 3.8, so none renumbers.
+  part 3.8: with the walk a remap is one entry write, and writing it sooner
+  would write the per-root flat map that 3.8 deletes.
+- **Plan, renumbered as scheduled** (the owner's decisions, 2026-12-09; a
+  plan's numbering is its schedule). 3.7.3 is this PR, the exactness. 3.7.4
+  is the direct-indexed object store with the hash table removed, run next:
+  the object store becomes an array indexed by object id over the per-label
+  id ranges (one load per hit or miss, no resize, no load-factor reserve),
+  behind an object-store interface every caller and proof is first ported
+  onto; the run queue's links become intrusive TCB fields, the interface
+  registry a fixed array filled at boot, and the ghost tables plain
+  functional maps, so `SeLe4n/Kernel/RobinHood/` and every `RHTable` and
+  `RHSet` use are deleted; every kernel-guarantee theorem over a table is
+  restated with a D76 row, none deleted; it is measured before it starts.
+  Then 3.7.5 the static no-allocation check, 3.7.6 the in-place fault take,
+  3.7.7 `irqNodesWellFormed` preservation, 3.7.8 the uniqueness analysis
+  (was 3.7.4), 3.7.9 the per-arm write bounds (was 3.7.5), 3.7.10 the room
+  proof (was 3.7.6), 3.7.11 the Lean 4.36 move (was 3.7.7), and 3.8 the walk,
+  which now also carries the remap's in-place overwrite. The part planned as
+  3.9 is 3.7.4; the live citations moved with the rows.
 - **Specifications no code runs are noncomputable.** `cspaceLookupSlot`,
   `cspaceInsertSlot` and `CarveRequest.object` are each replaced by their
   `…Impl` wherever they are compiled (`@[csimp]`), so their own bodies were
