@@ -610,8 +610,8 @@ theorem vspaceMapOrRemapFromFrameCapFields_eq (tid : SeLe4n.ThreadId)
 
 /-- WS-ZA ZA5.2: `dispatchInvocationBy`, refusal-carrying, with each arm whose
 write has been split into its checks and its in-slot write
-(`RefusalCarrying.ofChecked`) reading the checks first and handing the state to
-the write alone.  An arm whose checks refuse, and every arm not yet split, is
+(`RefusalCarrying.ofCheckedExact`, `RefusalCarrying.ofCheckedRefusing`) reading
+the checks first and handing the state to the write alone.  An arm whose checks refuse, and every arm not yet split, is
 `ofKernel` of `dispatchInvocationBy`, whose refusal precedes any write
 (`dispatchInvocationByR_agrees`).  Where that arm of `dispatchInvocationBy` hands
 an operation's refusal on as a refusal of another type, the refused path runs
@@ -2750,57 +2750,6 @@ theorem dispatchWithCapChecked_eq_serviceRegisterBy (ctx : LabelingContext)
     simp only [dispatchWithCapChecked, dispatchCapabilityOnly, dispatchServiceRegisterBy, hDec]
   all_goals rfl
 
-/-- `dispatchServiceRegisterBy`, refusal-carrying: the endpoint resolved in
-continuation form (`resolveServiceEndpointK`), then the checks read first (the
-flow check and `registerServiceAdmitted`) and the state handed to the write
-alone (`registerServicePerform`); a refusal is in the state handed in
-(`dispatchServiceRegisterByR_eq`). -/
-@[inline] def dispatchServiceRegisterByR (ctx : LabelingContext) (tid : SeLe4n.ThreadId) (xc : Nat)
-    (layout : SyscallRegisterLayout) (regs : RegisterFile) (w : UInt64) (cap : Capability) :
-    RefusalCarrying Unit :=
-  fun st =>
-  match cap.target with
-  | .serviceRegistry _ =>
-    match decodeServiceRegisterArgsBy (msgRegOfFileThen layout regs w) with
-    | .error e => .error (e, st)
-    | .ok args =>
-      resolveServiceEndpointK .serviceRegister tid xc st (fun e => .error (e, st)) fun epCap _ =>
-      let reg : ServiceRegistration :=
-        { iface := { ifaceId := args.interfaceId, methodCount := args.methodCount
-                     maxMessageSize := args.maxMessageSize
-                     maxResponseSize := args.maxResponseSize
-                     requiresGrant := args.requiresGrant }
-          endpointCap := epCap }
-      RefusalCarrying.ofChecked
-        (registrationWriteAdmitted ctx tid reg && registerServiceAdmitted st reg)
-        (fun st => registerServicePerform st reg)
-        (registerServiceChecked ctx tid reg) st
-  | _ => .error (.invalidCapability 0, st)
-
-theorem dispatchServiceRegisterByR_eq (ctx : LabelingContext) (tid : SeLe4n.ThreadId) (xc : Nat)
-    (layout : SyscallRegisterLayout) (regs : RegisterFile) (w : UInt64) (cap : Capability)
-    (st : SystemState) :
-    dispatchServiceRegisterByR ctx tid xc layout regs w cap st =
-      RefusalCarrying.ofKernel (dispatchServiceRegisterBy ctx tid xc layout regs w cap) st := by
-  unfold dispatchServiceRegisterByR dispatchServiceRegisterBy
-  cases cap.target with
-  | serviceRegistry _ =>
-    dsimp only
-    cases decodeServiceRegisterArgsBy (msgRegOfFileThen layout regs w) with
-    | error e => rfl
-    | ok args =>
-      dsimp only
-      rw [resolveServiceEndpointK_eq]
-      cases hR : resolveServiceEndpoint .serviceRegister tid xc st with
-      | error e => simp [RefusalCarrying.ofKernel, serviceEndpointArm, hR]
-      | ok pr =>
-        obtain ⟨epCap, epId⟩ := pr
-        dsimp only
-        rw [RefusalCarrying.ofChecked_eq _ _ _ _
-          (fun hA => registerServiceChecked_of_admitted _ _ _ _ hA)]
-        simp only [RefusalCarrying.ofKernel, serviceEndpointArm, hR]
-  | _ => rfl
-
 /-- **WS-ZA ZA5.9**: the service record a register writes, built from the
 decoded words and the invoked capability — `EndpointService.ofRegistration` of
 the registration the arm names (`serviceRecordOfWords_eq`), read field by field
@@ -2894,6 +2843,61 @@ theorem registerServiceChecked_refused (ctx : LabelingContext) (tid : SeLe4n.Thr
       · rfl
   · simp only [↓reduceIte, registerServiceRefusalError]; rfl
 
+/-- `dispatchServiceRegisterBy`, refusal-carrying: the endpoint resolved in
+continuation form (`resolveServiceEndpointK`), then the checks read first (the
+flow check and `registerServiceAdmitted`) and the state handed to the write
+alone (`registerServicePerform`); a refused registration answers the refusal
+read in place (`registerServiceRefusalCode`), so no operation runs
+(`dispatchServiceRegisterByR_eq`). -/
+@[inline] def dispatchServiceRegisterByR (ctx : LabelingContext) (tid : SeLe4n.ThreadId) (xc : Nat)
+    (layout : SyscallRegisterLayout) (regs : RegisterFile) (w : UInt64) (cap : Capability) :
+    RefusalCarrying Unit :=
+  fun st =>
+  match cap.target with
+  | .serviceRegistry _ =>
+    match decodeServiceRegisterArgsBy (msgRegOfFileThen layout regs w) with
+    | .error e => .error (e, st)
+    | .ok args =>
+      resolveServiceEndpointK .serviceRegister tid xc st (fun e => .error (e, st)) fun epCap epId =>
+      let reg : ServiceRegistration :=
+        { iface := { ifaceId := args.interfaceId, methodCount := args.methodCount
+                     maxMessageSize := args.maxMessageSize
+                     maxResponseSize := args.maxResponseSize
+                     requiresGrant := args.requiresGrant }
+          endpointCap := epCap }
+      RefusalCarrying.ofCheckedExact
+        (registrationWriteAdmitted ctx tid reg && registerServiceAdmitted st reg)
+        (fun st => registerServicePerform st reg)
+        (fun st => registerServiceRefusalError
+          (registerServiceRefusalCode ctx tid epId reg.iface.ifaceId epCap st)) st
+  | _ => .error (.invalidCapability 0, st)
+
+theorem dispatchServiceRegisterByR_eq (ctx : LabelingContext) (tid : SeLe4n.ThreadId) (xc : Nat)
+    (layout : SyscallRegisterLayout) (regs : RegisterFile) (w : UInt64) (cap : Capability)
+    (st : SystemState) :
+    dispatchServiceRegisterByR ctx tid xc layout regs w cap st =
+      RefusalCarrying.ofKernel (dispatchServiceRegisterBy ctx tid xc layout regs w cap) st := by
+  unfold dispatchServiceRegisterByR dispatchServiceRegisterBy
+  cases cap.target with
+  | serviceRegistry _ =>
+    dsimp only
+    cases decodeServiceRegisterArgsBy (msgRegOfFileThen layout regs w) with
+    | error e => rfl
+    | ok args =>
+      dsimp only
+      rw [resolveServiceEndpointK_eq]
+      cases hR : resolveServiceEndpoint .serviceRegister tid xc st with
+      | error e => simp [RefusalCarrying.ofKernel, serviceEndpointArm, hR]
+      | ok pr =>
+        obtain ⟨epCap, epId⟩ := pr
+        dsimp only
+        obtain ⟨_, _, _, hTg, _, _⟩ := resolveServiceEndpoint_ok _ _ _ _ _ _ hR
+        rw [RefusalCarrying.ofCheckedExact_eq _ _ _ _ _
+          (fun hA => registerServiceChecked_of_admitted _ _ _ _ hA)
+          (fun hA => registerServiceChecked_refused _ _ _ epId _ hTg hA)]
+        simp only [RefusalCarrying.ofKernel, serviceEndpointArm, hR]
+  | _ => rfl
+
 /-- **WS-ZA ZA5.9: the register arm as compiled** — its checks read off the
 decoded words and the invoked capability, and its write
 `registerServiceWordsPerform`, and its refusal read off the same words
@@ -2941,7 +2945,7 @@ to `dispatchServiceRegisterByR` (`dispatchServiceRegisterByR_eq_impl`). -/
       obtain ⟨epCap, epId⟩ := pr
       obtain ⟨_, _, _, hTg, _, _⟩ := resolveServiceEndpoint_ok _ _ _ _ _ _ hR
       dsimp only
-      unfold RefusalCarrying.ofChecked
+      unfold RefusalCarrying.ofCheckedExact
       simp only [registerServicePerform_eq_impl]
       rcases epCap with ⟨target, rights, badge, badged, mAsid, mVaddr, mEpoch, mapped, freeIndex,
         cnGuard, cnGuardSize⟩
@@ -2974,8 +2978,7 @@ to `dispatchServiceRegisterByR` (`dispatchServiceRegisterByR_eq_impl`). -/
               | some (.endpoint ep) => Capability.hasRight cap .write && !ep.serviceRegistered
               | _ => false)) = true
       · rw [if_pos hA, if_pos hA]; rfl
-      · rw [if_neg hA, if_neg hA,
-          registerServiceChecked_refused ctx tid reg epId st rfl (by rw [hC]; simpa using hA)]
+      · rw [if_neg hA, if_neg hA]
   | _ => rfl
 
 /-- A service register's taint step leaves the state as its arm left it. -/

@@ -19,7 +19,7 @@ behind the shared operand check (`dispatchOperandCheckedR`), equal to
 `dispatchSyscallChecked` (`dispatchAuditedCheckedR_eq`).
 
 Each call has an **admitted** form and a general one, as seL4 splits an
-invocation into its decode and its perform (`RefusalCarrying.ofChecked`).  The
+invocation into its decode and its perform.  The
 admission is every check the specification makes, read from the state before
 anything is written; when it holds, the call writes in place — a downgrade's
 event over the audit ring's next slot (`DeclassificationEvent.overwrite`,

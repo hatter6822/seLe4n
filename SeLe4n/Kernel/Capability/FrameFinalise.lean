@@ -89,8 +89,8 @@ admitted by `cspaceDeleteAdmitted` and is the plain store write and splice
 decides its result afterwards, so nothing can refuse a finalising delete once
 its CNode exists (`cspaceDeleteFinalisingAdmitted`): a delete of a frame or
 page-table capability is its writes too (`cspaceDeleteFinalisingPerformAt`,
-`cspaceDeleteSlotFinalising_of_slotHolder`) and runs through `ofChecked` like any
-other.
+`cspaceDeleteSlotFinalising_of_slotHolder`) and runs through the checked arm
+(`RefusalCarrying.ofCheckedRunRefusing`) like any other.
 
 **Every revoke (WS-ZA ZA5.3 part 8).**  A revocation is seL4's `cteRevoke`
 whatever its subtree holds: the source's first child deleted and finalised until
@@ -3677,7 +3677,7 @@ so every mapping a destroyed frame
 capability recorded and every page table that lost its last capability is
 torn down with the capability (`FinalisingDeleteChain.unmapped`).  The check
 reads the state before any write, so the dispatcher runs the step through
-`RefusalCarrying.ofChecked` and the store is written in place. -/
+`RefusalCarrying.ofCheckedRunRefusing` and the store is written in place. -/
 def cspaceRevokeCdtFinalising (executingCore : Concurrency.CoreId) (addr : CSpaceAddr) :
     Kernel Unit :=
   fun st =>

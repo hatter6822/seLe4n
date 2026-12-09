@@ -20,7 +20,7 @@ from the state first (`…AdmittedAt`), and an admitted operation is its writes
 `storeVSpaceRootWith`, a frame through `storeFrameWith`, a page table through
 `storePageTableWith`, a capability's mapping record through `storeCNodeWith`.
 Each `…_of_admitted` theorem is the obligation the dispatcher's
-`RefusalCarrying.ofChecked` arm discharges: an admitted operation succeeds as
+`RefusalCarrying.ofCheckedRefusing` arm discharges: an admitted operation succeeds as
 its writes.  A ledger entry a write owes is read back from the object as stored
 after the write (`mappedRootLedger`, `rootSlotLedger`),
 equal to the specification's because the page tables it reads are unchanged.
@@ -501,7 +501,7 @@ theorem vspaceMapStepAt_objects (ec : Concurrency.CoreId) (asid : SeLe4n.ASID)
 
 open SeLe4n.Kernel.RobinHood in
 /-- **WS-ZA ZA5.4: an admitted frame map is its writes.**  The obligation the
-dispatcher's `RefusalCarrying.ofChecked` arm discharges: past the frame
+dispatcher's `RefusalCarrying.ofCheckedRefusing` arm discharges: past the frame
 resolution, the checks `vspaceMapAdmittedAt` reads are every refusal
 `vspaceMapFromFrameCap` can make, and the map then runs as
 `vspaceMapPerformAt`, each store in its object's slot. -/

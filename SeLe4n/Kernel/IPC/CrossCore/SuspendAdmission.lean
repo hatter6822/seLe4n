@@ -26,7 +26,7 @@ written, which arms run in place (`suspendAdmitted`): a thread blocked on no IPC
 or on a notification whose slot is found in place.  When it answers `true` the
 suspend's state is `suspendPerform`, every write in its slot
 (`suspendThreadOnCore_of_admitted`), so the syscall entry hands the state to the
-writes alone (`RefusalCarrying.ofChecked`) and keeps no copy of it; any other
+writes alone (`RefusalCarrying.ofCheckedThen`) and keeps no copy of it; any other
 arm runs the specification.
 -/
 
