@@ -2569,7 +2569,9 @@ theorem dispatchWithCapChecked_eq_configureBy (ctx : LabelingContext)
 /-- `dispatchConfigureBy`, refusal-carrying: the checks read first
 (`schedControlConfigureAdmitted`) and the state handed to the in-slot write
 alone (`schedControlConfigurePerform`), the move of a context homed on another
-core among them; a refusal is in the state handed in (`dispatchConfigureByR_eq`). -/
+core among them; a refused configure answers the refusal read in place
+(`schedControlConfigureRefusalAt`), so no operation runs
+(`dispatchConfigureByR_eq`). -/
 @[inline] def dispatchConfigureByR (layout : SyscallRegisterLayout) (regs : RegisterFile)
     (w : UInt64) (tid : SeLe4n.ThreadId) (xc len : Nat) (cap : Capability) :
     RefusalCarrying Unit :=
@@ -2584,13 +2586,13 @@ core among them; a refusal is in the state handed in (`dispatchConfigureByR_eq`)
       | .error e => .error (e, st)
       | .ok args =>
         if hCore : core < SeLe4n.Kernel.Concurrency.numCores then
-          RefusalCarrying.ofChecked
+          RefusalCarrying.ofCheckedExact
             (SchedContextOps.schedControlConfigureAdmitted st ⟨core, hCore⟩ vScId args.budget
               args.period args.extraRefills args.badge args.flags)
             (fun st => SchedContextOps.schedControlConfigurePerform st ⟨core, hCore⟩ vScId
               args.budget args.period args.extraRefills args.badge args.flags)
-            (SchedContextOps.schedControlConfigure ⟨core, hCore⟩ vScId args.budget args.period
-              args.extraRefills args.badge args.flags) st
+            (fun st => SchedContextOps.schedControlConfigureRefusalAt st ⟨core, hCore⟩ vScId
+              args.budget args.period) st
         else .error (.invalidCapability 0, st))
   | _ => .error (.invalidCapability 0, st)
 
@@ -2619,8 +2621,9 @@ theorem dispatchConfigureByR_eq (layout : SyscallRegisterLayout) (regs : Registe
         dsimp only
         by_cases hCore : core < SeLe4n.Kernel.Concurrency.numCores
         · simp only [dif_pos hCore]
-          rw [RefusalCarrying.ofChecked_eq _ _ _ _ (fun hA =>
-            SchedContextOps.schedControlConfigure_of_admitted _ _ _ _ _ _ _ _ hA)]
+          rw [RefusalCarrying.ofCheckedExact_eq _ _ _ _ _ (fun hA =>
+            SchedContextOps.schedControlConfigure_of_admitted _ _ _ _ _ _ _ _ hA) (fun hA =>
+            SchedContextOps.schedControlConfigure_of_refused _ _ _ _ _ _ _ _ hA)]
           rfl
         · simp only [dif_neg hCore]
   | _ => rfl

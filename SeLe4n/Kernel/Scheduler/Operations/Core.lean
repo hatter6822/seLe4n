@@ -4192,8 +4192,7 @@ theorem decodeAffinityK_eq {α : Type} (v : UInt64) (k : Option CoreId → α)
     split <;> rfl
 
 /-- WS-ZA ZA5.2: the checks `setThreadCpuAffinityWithMigration` makes, asked
-before any write: the target is a TCB found in its slot, a bound core is one the
-platform declares, the target is no idle thread, and the thread runs on no core
+before any write: the target is a TCB, a bound core is one the platform declares, the target is no idle thread, and the thread runs on no core
 but its home.  When they pass the operation's state is `setAffinityPerform`
 (`setThreadCpuAffinityOnCore_of_admitted`). -/
 @[inline] def setAffinityAdmitted (st : SystemState) (tid : SeLe4n.ThreadId)
@@ -4201,8 +4200,7 @@ but its home.  When they pass the operation's state is `setAffinityPerform`
   match st.getTcb? tid with
   | none => false
   | some _ =>
-    st.objects.findsInPlace tid.toObjId
-    && !(match affinity with
+    !(match affinity with
          | some c => decide (c.val ≥ st.machine.declaredCoreCount)
          | none => false)
     && !isIdleThreadId tid
@@ -4648,15 +4646,12 @@ theorem setThreadCpuAffinityOnCore_of_admitted (st : SystemState)
   | none => simp [hT] at h
   | some tcb =>
     simp only [hT, Bool.and_eq_true, Bool.not_eq_true'] at h
-    obtain ⟨⟨⟨hF, hD⟩, hI⟩, hR⟩ := h
+    obtain ⟨⟨hD, hI⟩, hR⟩ := h
     have hD' : (affinity.any (fun c => c.val ≥ st.machine.declaredCoreCount)) = false := by
       cases affinity <;> simp_all
     have hT0 : (vacateForAffinityChange st vTargetTid.val (determineTargetCore st vTargetTid.val)
         (affinity.getD bootCoreId)).getTcb? vTargetTid.val = some tcb := by
       rw [vacateForAffinityChange_getTcb?]; exact hT
-    have hF0 : (vacateForAffinityChange st vTargetTid.val (determineTargetCore st vTargetTid.val)
-        (affinity.getD bootCoreId)).objects.findsInPlace vTargetTid.val.toObjId = true := by
-      rw [vacateForAffinityChange_objects]; exact hF
     unfold setThreadCpuAffinityOnCore setThreadCpuAffinityWithMigration setThreadCpuAffinity
     simp only [hT, hD', hI, hR, Bool.false_eq_true, ↓reduceIte,
       SystemState.getTcbWitnessed?_eq_some hT0]
@@ -4664,5 +4659,46 @@ theorem setThreadCpuAffinityOnCore_of_admitted (st : SystemState)
     unfold setAffinityPerform
     simp only [hT]
     exact ⟨_, rfl⟩
+
+/-- **The refusal an affinity change its checks refuse answers**, in
+`setThreadCpuAffinityWithMigration`'s order: no thread, a core the platform
+does not declare or the idle thread (`invalidArgument 0`), and a thread running
+on a core other than its home (`threadOnDifferentCore`). -/
+@[inline] def setAffinityRefusalAt (st : SystemState) (tid : SeLe4n.ThreadId)
+    (affinity : Option CoreId) : KernelError :=
+  match st.getTcb? tid with
+  | none => .invalidArgument 0
+  | some _ =>
+    if affinity.any (fun c => c.val ≥ st.machine.declaredCoreCount) then .invalidArgument 0
+    else if isIdleThreadId tid then .invalidArgument 0
+    else if affinityRunningElsewhere st tid (determineTargetCore st tid)
+        SeLe4n.Kernel.Concurrency.allCores then .threadOnDifferentCore
+    -- Never taken: these are every check (`setThreadCpuAffinityWithMigration_of_refused`).
+    else .illegalState
+
+/-- **An affinity change its checks refuse fails with `setAffinityRefusalAt`'s
+refusal**, before any write. -/
+theorem setThreadCpuAffinityWithMigration_of_refused (st : SystemState)
+    (tid : SeLe4n.ThreadId) (affinity : Option CoreId) (executingCore : CoreId)
+    (h : setAffinityAdmitted st tid affinity = false) :
+    setThreadCpuAffinityWithMigration st tid affinity executingCore =
+      .error (setAffinityRefusalAt st tid affinity) := by
+  unfold setAffinityAdmitted at h
+  unfold setThreadCpuAffinityWithMigration setAffinityRefusalAt
+  cases hT : st.getTcb? tid with
+  | none => rfl
+  | some tcb =>
+    simp only [hT] at h ⊢
+    cases affinity with
+    | none =>
+      cases hI : isIdleThreadId tid <;>
+        cases hR : affinityRunningElsewhere st tid (determineTargetCore st tid)
+          SeLe4n.Kernel.Concurrency.allCores <;> simp_all
+    | some c =>
+      by_cases hC : c.val ≥ st.machine.declaredCoreCount
+      · simp [hC]
+      · cases hI : isIdleThreadId tid <;>
+          cases hR : affinityRunningElsewhere st tid (determineTargetCore st tid)
+            SeLe4n.Kernel.Concurrency.allCores <;> simp [hC, hI, hR] at h ⊢
 
 end SeLe4n.Kernel
