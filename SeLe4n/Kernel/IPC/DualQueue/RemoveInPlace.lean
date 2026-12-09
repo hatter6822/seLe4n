@@ -84,14 +84,14 @@ and the thread is unlinked. -/
 /-- **Whether the removal of `tid` writes only its slots**: the specification's
 own checks pass (`dualQueueRemovalEnabled`, and a predecessor names the thread,
 `queuePredecessorNamesSuccessor`), and the endpoint, the thread, its predecessor
-and its successor are each rewritten where they stand (`RHTable.findsInPlace`),
+and its successor are each rewritten where they stand (`RHTable.findsKey`),
 each store changing only `objects` (`storeLeavesIndexAndTypes`), the three
 threads distinct unreserved TCBs. -/
 @[inline] def queueRemoveInPlace (st : SystemState) (endpointId : SeLe4n.ObjId) (isReceiveQ : Bool)
     (tid : SeLe4n.ThreadId) (ep : Endpoint) (tcb : TCB) : Bool :=
   !tid.isReserved &&
-  storeLeavesIndexAndTypes st endpointId .endpoint && st.objects.findsInPlace endpointId &&
-  storeLeavesIndexAndTypes st tid.toObjId .tcb && st.objects.findsInPlace tid.toObjId &&
+  storeLeavesIndexAndTypes st endpointId .endpoint && st.objects.findsKey endpointId &&
+  storeLeavesIndexAndTypes st tid.toObjId .tcb && st.objects.findsKey tid.toObjId &&
   (match tcb.queuePPrev with
    | none => false
    | some pprev =>
@@ -99,14 +99,14 @@ threads distinct unreserved TCBs. -/
      match pprev with
      | .endpointHead => true
      | .tcbNext p => !p.isReserved && p != tid &&
-         storeLeavesIndexAndTypes st p.toObjId .tcb && st.objects.findsInPlace p.toObjId &&
+         storeLeavesIndexAndTypes st p.toObjId .tcb && st.objects.findsKey p.toObjId &&
          match st.getTcb? p with
          | some pt => queuePredecessorNamesSuccessor pt tid
          | none => false) &&
   (match tcb.queueNext with
    | none => true
    | some n => !n.isReserved && n != tid && tcb.queuePrev != some n &&
-       storeLeavesIndexAndTypes st n.toObjId .tcb && st.objects.findsInPlace n.toObjId &&
+       storeLeavesIndexAndTypes st n.toObjId .tcb && st.objects.findsKey n.toObjId &&
        (st.getTcb? n).isSome)
 
 /-- `dualQueueRemovalEnabled` read off a queue's two end codes and the thread's
@@ -145,8 +145,8 @@ codes, so the check builds no queue record and no `some`. -/
 @[inline] def queueRemoveInPlaceImpl (st : SystemState) (endpointId : SeLe4n.ObjId)
     (isReceiveQ : Bool) (tid : SeLe4n.ThreadId) (ep : Endpoint) (tcb : TCB) : Bool :=
   !tid.isReserved &&
-  storeLeavesIndexAndTypes st endpointId .endpoint && st.objects.findsInPlace endpointId &&
-  storeLeavesIndexAndTypes st tid.toObjId .tcb && st.objects.findsInPlace tid.toObjId &&
+  storeLeavesIndexAndTypes st endpointId .endpoint && st.objects.findsKey endpointId &&
+  storeLeavesIndexAndTypes st tid.toObjId .tcb && st.objects.findsKey tid.toObjId &&
   (match tcb.queuePPrev with
    | none => false
    | some pprev =>
@@ -155,14 +155,14 @@ codes, so the check builds no queue record and no `some`. -/
      match pprev with
      | .endpointHead => true
      | .tcbNext p => !p.isReserved && p != tid &&
-         storeLeavesIndexAndTypes st p.toObjId .tcb && st.objects.findsInPlace p.toObjId &&
+         storeLeavesIndexAndTypes st p.toObjId .tcb && st.objects.findsKey p.toObjId &&
          match st.getTcb? p with
          | some pt => queuePredecessorNamesSuccessor pt tid
          | none => false) &&
   (match tcb.queueNext with
    | none => true
    | some n => !n.isReserved && n != tid && tcb.queuePrevCode != n.val + 1 &&
-       storeLeavesIndexAndTypes st n.toObjId .tcb && st.objects.findsInPlace n.toObjId &&
+       storeLeavesIndexAndTypes st n.toObjId .tcb && st.objects.findsKey n.toObjId &&
        (st.getTcb? n).isSome)
 
 @[csimp] theorem queueRemoveInPlace_eq_impl : @queueRemoveInPlace = @queueRemoveInPlaceImpl := by
@@ -286,9 +286,9 @@ insert of its new value, and an insert in place keeps every key's in-place
 question, every other key's object and every local store local. -/
 theorem modifyObject_inPlace {st : SystemState} {k : SeLe4n.ObjId} {o : KernelObject}
     (f : KernelObject → KernelObject) (hO : st.objects[k]? = some o)
-    (hF : st.objects.findsInPlace k = true) (hKind : (f o).objectType = o.objectType) :
+    (hF : st.objects.findsKey k = true) (hKind : (f o).objectType = o.objectType) :
     st.modifyObject k f = { st with objects := st.objects.insert k (f o) } ∧
-    (∀ k', (st.modifyObject k f).objects.findsInPlace k' = st.objects.findsInPlace k') ∧
+    (∀ k', (st.modifyObject k f).objects.findsKey k' = st.objects.findsKey k') ∧
     (∀ k', k ≠ k' → (st.modifyObject k f).objects[k']? = st.objects[k']?) ∧
     (st.modifyObject k f).objects[k]? = some (f o) ∧
     (∀ {id ty}, storeLeavesIndexAndTypes st id ty = true →
@@ -296,9 +296,9 @@ theorem modifyObject_inPlace {st : SystemState} {k : SeLe4n.ObjId} {o : KernelOb
   have hEq : st.modifyObject k f = { st with objects := st.objects.insert k (f o) } := by
     unfold SystemState.modifyObject; rw [RHTable.modify_of_get? hO]
   refine ⟨hEq, fun k' => ?_, fun k' hk => ?_, ?_, fun h => ?_⟩
-  · rw [hEq]; exact RHTable.findsInPlace_insert_of_findsInPlace k' _ hF
-  · rw [hEq]; exact RHTable.get?_insert_ne_of_findsInPlace k' _ hF hk
-  · rw [hEq]; exact RHTable.get?_insert_self_of_findsInPlace _ hF
+  · rw [hEq]; exact RHTable.findsKey_insert_of_findsKey k' _ hF
+  · rw [hEq]; exact RHTable.get?_insert_ne_of_findsKey k' _ hF hk
+  · rw [hEq]; exact RHTable.get?_insert_self_of_findsKey _ hF
   · rw [hEq]
     exact storeLeavesIndexAndTypes_insert_inPlace hF
       (fun o' ho' => by rw [hO] at ho'; cases ho'; exact hKind.symm) h
@@ -348,11 +348,11 @@ theorem queueRemove_finish {S2 : SystemState} {endpointId : SeLe4n.ObjId} {isRec
     (hE2 : S2.objects[endpointId]? = some cur)
     (hCur : ∀ h t, endsSetEndpoint isReceiveQ h t cur =
       endsSetEndpoint isReceiveQ h t (.endpoint ep))
-    (hFE : S2.objects.findsInPlace endpointId = true)
+    (hFE : S2.objects.findsKey endpointId = true)
     (hLE : storeLeavesIndexAndTypes S2 endpointId .endpoint = true)
     (hR : tid.isReserved = false)
     (hT2 : S2.objects[tid.toObjId]? = some (.tcb tcb))
-    (hFT : S2.objects.findsInPlace tid.toObjId = true)
+    (hFT : S2.objects.findsKey tid.toObjId = true)
     (hLT : storeLeavesIndexAndTypes S2 tid.toObjId .tcb = true)
     (hNe : endpointId ≠ tid.toObjId) :
     let S3 := S2.modifyObject endpointId (endsSetEndpoint isReceiveQ
@@ -379,13 +379,13 @@ theorem queueRemove_finish {S2 : SystemState} {endpointId : SeLe4n.ObjId} {isRec
     hE2 hFE (by rw [hf, storeLeavesIndexAndTypes_kind hLE hE2]; rfl)
   have hT3 : S3.getTcb? tid = some tcb :=
     (SystemState.getTcb?_eq_some_iff _ _ _).mpr ((hG3 _ hNe).trans hT2)
-  have hFT3 : S3.objects.findsInPlace tid.toObjId = true := (hF3 _).trans hFT
+  have hFT3 : S3.objects.findsKey tid.toObjId = true := (hF3 _).trans hFT
   exact ⟨storeObject_endpoint_eq_modifyObject _ hE2 hf hLE,
     storeTcbQueueLinks_eq_updateTcb tcbOffQueue none none none hR hT3 (hL3 hLT) rfl,
-    updateTcb_getTcb?_self_of_findsInPlace _ hT3 hFT3,
-    fun k => (updateTcb_findsInPlace _ hT3 hFT3 k).trans (hF3 k),
+    updateTcb_getTcb?_self_of_findsKey _ hT3 hFT3,
+    fun k => (updateTcb_findsKey _ hT3 hFT3 k).trans (hF3 k),
     fun h => updateTcb_storeLeaves _ hT3 hFT3 (hL3 h),
-    fun x hEx hTx => (updateTcb_get?_ne_of_findsInPlace _ hT3 hFT3 hTx).trans (hG3 x hEx)⟩
+    fun x hEx hTx => (updateTcb_get?_ne_of_findsKey _ hT3 hFT3 hTx).trans (hG3 x hEx)⟩
 
 /-- **The removal of a waiter from an endpoint queue, in place**: under
 `queueRemoveInPlace` the specification's removal (`endpointQueueRemoveDual`)
@@ -419,7 +419,7 @@ theorem queueRemove_inPlace (st : SystemState) (endpointId : SeLe4n.ObjId) (isRe
   have rest : ∀ (S1 : SystemState) (cur : KernelObject),
       S1.objects[endpointId]? = some cur →
       (∀ h t, endsSetEndpoint isReceiveQ h t cur = endsSetEndpoint isReceiveQ h t (.endpoint ep)) →
-      (∀ k, S1.objects.findsInPlace k = st.objects.findsInPlace k) →
+      (∀ k, S1.objects.findsKey k = st.objects.findsKey k) →
       (∀ {id ty}, storeLeavesIndexAndTypes st id ty = true →
         storeLeavesIndexAndTypes S1 id ty = true) →
       S1.objects[tid.toObjId]? = some (.tcb tcb) →
@@ -460,7 +460,7 @@ theorem queueRemove_inPlace (st : SystemState) (endpointId : SeLe4n.ObjId) (isRe
             | none => S1).modifyObject endpointId (endsSetEndpoint isReceiveQ
               (removedEndCode (ep.headCodeOf isReceiveQ) (tid.val + 1) tcb.queueNextCode)
               (removedEndCode (ep.tailCodeOf isReceiveQ) (tid.val + 1) tcb.queuePrevCode))).updateTcb
-            tid tcbOffQueue).objects.findsInPlace k = st.objects.findsInPlace k) ∧
+            tid tcbOffQueue).objects.findsKey k = st.objects.findsKey k) ∧
       (∀ {id ty}, storeLeavesIndexAndTypes st id ty = true →
         storeLeavesIndexAndTypes (((match tcb.queueNext with
             | some n => S1.updateTcb n (queueUnlinkSuccessor tcb)
@@ -495,15 +495,15 @@ theorem queueRemove_inPlace (st : SystemState) (endpointId : SeLe4n.ObjId) (isRe
         (SystemState.getTcb?_eq_some_iff _ _ _).mpr ((hN1 n hN hNeEN).trans hTno)
       have hLookN : lookupTcb S1 n = some nt := by
         simp only [lookupTcb, hRn, Bool.false_eq_true, ↓reduceIte]; exact hTn1
-      have hFn1 : S1.objects.findsInPlace n.toObjId = true := (hF1 _).trans hFn
+      have hFn1 : S1.objects.findsKey n.toObjId = true := (hF1 _).trans hFn
       have hS2 := storeTcbQueueLinks_eq_updateTcb (queueUnlinkSuccessor tcb) _ _ _ hRn hTn1
         (hL1 hLn) (tcbWithQueueLinks_successor tcb nt hPP)
       have hNeNT : n.toObjId ≠ tid.toObjId := fun h => hNeN (SeLe4n.ThreadId.toObjId_injective _ _ h)
       generalize hS2d : S1.updateTcb n (queueUnlinkSuccessor tcb) = S2 at hS2
-      have hF2 : ∀ k, S2.objects.findsInPlace k = S1.objects.findsInPlace k := fun k => by
-        rw [← hS2d]; exact updateTcb_findsInPlace _ hTn1 hFn1 k
+      have hF2 : ∀ k, S2.objects.findsKey k = S1.objects.findsKey k := fun k => by
+        rw [← hS2d]; exact updateTcb_findsKey _ hTn1 hFn1 k
       have hG2 : ∀ k, n.toObjId ≠ k → S2.objects[k]? = S1.objects[k]? := fun k hk => by
-        rw [← hS2d]; exact updateTcb_get?_ne_of_findsInPlace _ hTn1 hFn1 hk
+        rw [← hS2d]; exact updateTcb_get?_ne_of_findsKey _ hTn1 hFn1 hk
       have hL2 : ∀ {id ty}, storeLeavesIndexAndTypes S1 id ty = true →
           storeLeavesIndexAndTypes S2 id ty = true := fun h => by
         rw [← hS2d]; exact updateTcb_storeLeaves _ hTn1 hFn1 h
@@ -552,11 +552,11 @@ theorem queueRemove_inPlace (st : SystemState) (endpointId : SeLe4n.ObjId) (isRe
     have hNePE : p.toObjId ≠ endpointId := by intro h; rw [h, hE] at hTpo; cases hTpo
     have hNePT' : p.toObjId ≠ tid.toObjId := fun h =>
       hNePT (SeLe4n.ThreadId.toObjId_injective _ _ h)
-    have hF1 : ∀ k, (st.updateTcb p (queueUnlinkPredecessor tcb)).objects.findsInPlace k =
-        st.objects.findsInPlace k := updateTcb_findsInPlace _ hTp hFp
+    have hF1 : ∀ k, (st.updateTcb p (queueUnlinkPredecessor tcb)).objects.findsKey k =
+        st.objects.findsKey k := updateTcb_findsKey _ hTp hFp
     have hG1 : ∀ k, p.toObjId ≠ k →
         (st.updateTcb p (queueUnlinkPredecessor tcb)).objects[k]? = st.objects[k]? :=
-      fun k hk => updateTcb_get?_ne_of_findsInPlace _ hTp hFp hk
+      fun k hk => updateTcb_get?_ne_of_findsKey _ hTp hFp hk
     obtain ⟨hR1, hT', hF', hL', hO'⟩ := rest _ _ ((hG1 _ hNePE).trans hE)
       (fun _ _ => rfl) hF1 (fun h => updateTcb_storeLeaves _ hTp hFp h)
       ((hG1 _ hNePT').trans hT) (fun n hN _ => hG1 _ (by

@@ -584,20 +584,14 @@ theorem RHTable.insertNoResize_eq_self_of_get? [BEq α] [Hashable α] [LawfulBEq
   rfl
 
 /-- **Re-inserting a key's current value is the identity** — the full `insert`,
-which must additionally not trip the resize threshold.
+which never resizes at a present key (`insert_of_findsKey`), at any load.
 
-The hypothesis is not ceremony: `insert` resizes *before* delegating, and a
-resize rehashes every entry, so at load factor `insert k v ≠ t` even for a key
-already holding `v`.  Callers that need the identity therefore have to know they
-are below the threshold; `insertNoResize_eq_self_of_get?` is the unconditional
-form for callers that can use it directly. -/
+`insertNoResize_eq_self_of_get?` is the same identity for `insertNoResize`. -/
 theorem RHTable.insert_eq_self_of_get? [BEq α] [Hashable α] [LawfulBEq α]
     (t : RHTable α β) (k : α) (v : β)
-    (hNoResize : ¬ (t.size * 4 ≥ t.capacity * 3))
     (h : t.get? k = some v) :
     t.insert k v = t := by
-  unfold RHTable.insert
-  simp only [if_neg hNoResize]
+  rw [RHTable.insert_of_findsKey k v (RHTable.findsKey_of_get? h)]
   exact RHTable.insertNoResize_eq_self_of_get? t k v h
 
 /-- **An insert walk that finds its key reports "not new"** — whatever value it
@@ -886,7 +880,25 @@ private theorem insert_has_key [BEq α] [Hashable α] [LawfulBEq α]
       t'.slots t'.capacity t'.hSlotsLen t'.hCapPos
       (by omega) hRoom
   · -- No resize case: t' = t
-    rename_i hNoResize
+    rename_i hNR
+    by_cases hF : t.findsKey k = true
+    · -- A found key is rewritten in its slot, at any load.
+      have hFound := hF
+      unfold RHTable.findsKey at hFound
+      rw [decide_eq_true_eq] at hFound
+      obtain ⟨e, he, hek⟩ := findIdxLoop_key _ _ _ _ _ _ _ _ hFound
+      refine ⟨_, hFound, { e with value := v }, ?_, hek, rfl⟩
+      have h1 : (t.insertNoResize k v).slots[findIdxLoop t.capacity
+          (idealIndex k t.capacity t.hCapPos) k 0 t.slots t.capacity t.hSlotsLen
+          t.hCapPos]? = some (some { e with value := v }) := by
+        rw [RHTable.insertNoResize_slots_of_findsKey v hF, Array.getElem?_modify, if_pos rfl,
+          he]
+        rfl
+      rw [Array.getElem?_eq_getElem (by rw [(t.insertNoResize k v).hSlotsLen]; exact hFound)]
+        at h1
+      exact Option.some.inj h1
+    have hNoResize : ¬ t.size * 4 ≥ t.capacity * 3 := fun hL =>
+      hNR (by simp [RHTable.resizeDue, hF]; omega)
     simp only [Nat.not_le] at hNoResize
     -- t.size * 4 < t.capacity * 3, so t.size < t.capacity
     have hSizeLt : t.size < t.capacity := by
@@ -1691,7 +1703,28 @@ private theorem insert_preserves_ne_entry [BEq α] [Hashable α] [LawfulBEq α]
         hHelper t.resize hResExt hResSizeLt qR hqR eR hSlotR hKeyR
       exact ⟨q2, hq2, e2, hSlot2, hKey2, hVal2.trans hValR⟩
     · -- No resize case
-      rename_i hNoResize
+      rename_i hNR
+      by_cases hF : t.findsKey k = true
+      · -- A found key is rewritten in its own slot, so `k'`'s slot is untouched.
+        have hFound := hF
+        unfold RHTable.findsKey at hFound
+        rw [decide_eq_true_eq] at hFound
+        obtain ⟨e0, he0, hek0⟩ := findIdxLoop_key _ _ _ _ _ _ _ _ hFound
+        have hpS : p < t.slots.size := by rw [t.hSlotsLen]; exact hp
+        have hne : findIdxLoop t.capacity (idealIndex k t.capacity t.hCapPos) k 0 t.slots
+            t.capacity t.hSlotsLen t.hCapPos ≠ p := by
+          intro hEq
+          rw [hEq, Array.getElem?_eq_getElem hpS, hSlotP] at he0
+          cases he0
+          exact hNeK hek0
+        have h1 : (t.insertNoResize k v).slots[p]? = some (some e) := by
+          rw [RHTable.insertNoResize_slots_of_findsKey v hF, Array.getElem?_modify, if_neg hne,
+            Array.getElem?_eq_getElem hpS, hSlotP]
+        rw [Array.getElem?_eq_getElem (by rw [(t.insertNoResize k v).hSlotsLen]; exact hp)]
+          at h1
+        exact ⟨p, hp, e, Option.some.inj h1, hKey, rfl⟩
+      have hNoResize : ¬ t.size * 4 ≥ t.capacity * 3 := fun hL =>
+        hNR (by simp [RHTable.resizeDue, hF]; omega)
       simp only [Nat.not_le] at hNoResize
       have hSizeLt : t.size < t.capacity := by have := hExt.1.sizeBound; omega
       exact hHelper t hExt hSizeLt p hp e hSlotP hKey
@@ -2494,5 +2527,56 @@ theorem RHTable.get?_erase_self_of_keyOnlyAt [BEq α] [Hashable α] [LawfulBEq �
   · next hne =>
     exact keyAbsentBelowExcept_spec t.slots k _ t.capacity hScan j
       (by rw [t.hSlotsLen]; exact hj) e hj (fun h => hne h.symm) hS
+
+/-- A scan that finds no slot below `n` but `skip` holding `k` answers so. -/
+theorem keyAbsentBelowExcept_of [BEq α] (slots : Array (Option (RHEntry α β))) (k : α)
+    (skip : Nat) : ∀ (n : Nat),
+      (∀ j (hj : j < slots.size) (e : RHEntry α β), j < n → j ≠ skip →
+        slots[j] = some e → (e.key == k) = false) →
+      keyAbsentBelowExcept slots k skip n = true
+  | 0, _ => rfl
+  | n + 1, h => by
+    unfold keyAbsentBelowExcept
+    have hN : (n != skip && slotHoldsKey slots k n) = false := by
+      unfold slotHoldsKey
+      by_cases hn : n < slots.size
+      · rw [dif_pos hn]
+        cases hS : slots[n] with
+        | none => simp
+        | some e =>
+          by_cases hk : n = skip
+          · simp [hk]
+          · simp [h n hn e (by omega) hk hS]
+      · rw [dif_neg hn]; simp
+    rw [if_neg (by rw [hN]; decide)]
+    exact keyAbsentBelowExcept_of slots k skip n
+      (fun j hj e hjn hne hS => h j hj e (by omega) hne hS)
+
+/-- **On a table with no duplicate key, a present key is held in one slot
+only**: its probe finds it, and every other slot holding it would be a second
+slot with an equal key.  So on every well-formed table (`RHTable.invExt`
+carries `noDupKeys`) the erase of a present key leaves it absent
+(`RHTable.get?_erase_self_of_keyOnlyAt`). -/
+theorem RHTable.keyOnlyAt_of_get? [BEq α] [Hashable α] [LawfulBEq α] {t : RHTable α β}
+    {k : α} {v : β} (hND : t.noDupKeys) (h : t.get? k = some v) : t.keyOnlyAt k = true := by
+  have hF := RHTable.findsKey_of_get? h
+  unfold RHTable.findsKey at hF
+  rw [decide_eq_true_eq] at hF
+  unfold RHTable.keyOnlyAt
+  simp only [Bool.and_eq_true, decide_eq_true_eq]
+  refine ⟨hF, ?_⟩
+  obtain ⟨ei, hEi, hKi⟩ := findIdxLoop_key _ _ k 0 t.slots t.capacity t.hSlotsLen t.hCapPos hF
+  apply keyAbsentBelowExcept_of
+  intro j hj e hjn hne hS
+  apply Classical.byContradiction
+  intro hK
+  have hK' : (e.key == k) = true := by simpa using hK
+  have hIdx : findIdxLoop t.capacity (idealIndex k t.capacity t.hCapPos) k 0 t.slots
+      t.capacity t.hSlotsLen t.hCapPos < t.slots.size := by rw [t.hSlotsLen]; exact hF
+  rw [Array.getElem?_eq_getElem hIdx] at hEi
+  have hEi' := Option.some.inj hEi
+  have hEq : (e.key == ei.key) = true := by
+    rw [beq_iff_eq] at hK' hKi ⊢; rw [hK', hKi]
+  exact hne (hND j _ (by rw [← t.hSlotsLen]; exact hj) hF e ei hS hEi' hEq)
 
 end SeLe4n.Kernel.RobinHood

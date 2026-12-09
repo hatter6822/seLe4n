@@ -192,34 +192,20 @@ theorem replyWordOr_longReplyRecvRegs (S X : SystemState) (s : SeLe4n.ThreadId)
 
 /-- The fault reply's writes keep every buffer read. -/
 theorem ipcBufferReadsAgree_storeFaultReplyRendezvous (st : SystemState)
-    (c server : SeLe4n.ThreadId) (rid : SeLe4n.ReplyId) (hNo : st.objects.noResizeDue) :
+    (c server : SeLe4n.ThreadId) (rid : SeLe4n.ReplyId) :
     ipcBufferReadsAgree (storeFaultReplyRendezvous st c server rid) st := by
-  rw [storeFaultReplyRendezvous_eq, storeReplyRendezvous_eq_hold _ _ _ _ _ hNo]
+  rw [storeFaultReplyRendezvous_eq, storeReplyRendezvous_eq_hold _ _ _ _ _]
   exact (ipcBufferReadsAgree_mapTcbInPlace _ c (holdMessage IpcMessage.empty)
-    (fun _ => ⟨rfl, rfl⟩)).trans (ipcBufferReadsAgree_storeReplyRendezvousReady st c server rid hNo)
-
-theorem storeFaultReplyRendezvous_noResizeDue (st : SystemState)
-    (c server : SeLe4n.ThreadId) (rid : SeLe4n.ReplyId) (hNo : st.objects.noResizeDue) :
-    (storeFaultReplyRendezvous st c server rid).objects.noResizeDue := by
-  rw [storeFaultReplyRendezvous_eq, storeReplyRendezvous_eq_hold _ _ _ _ _ hNo,
-    SystemState.mapTcbInPlace_noResizeDue]
-  exact storeReplyRendezvousReady_noResizeDue st c server rid hNo
+    (fun _ => ⟨rfl, rfl⟩)).trans (ipcBufferReadsAgree_storeReplyRendezvousReady st c server rid)
 
 /-- The fault reply leg's writes, to a caller recording no server, keep every
 buffer read. -/
 theorem ipcBufferReadsAgree_storeFaultReplyLeg (st : SystemState) (c : SeLe4n.ThreadId)
-    (rid : SeLe4n.ReplyId) (hNo : st.objects.noResizeDue) :
+    (rid : SeLe4n.ReplyId) :
     ipcBufferReadsAgree (storeFaultReplyLeg st c rid) st := by
-  rw [storeFaultReplyLeg_eq, storeReplyLeg_eq_hold _ _ _ _ hNo]
+  rw [storeFaultReplyLeg_eq, storeReplyLeg_eq_hold _ _ _ _]
   exact (ipcBufferReadsAgree_mapTcbInPlace _ c (holdMessage IpcMessage.empty)
-    (fun _ => ⟨rfl, rfl⟩)).trans (ipcBufferReadsAgree_storeReplyLegReady st c rid hNo)
-
-theorem storeFaultReplyLeg_noResizeDue (st : SystemState) (c : SeLe4n.ThreadId)
-    (rid : SeLe4n.ReplyId) (hNo : st.objects.noResizeDue) :
-    (storeFaultReplyLeg st c rid).objects.noResizeDue := by
-  rw [storeFaultReplyLeg_eq, storeReplyLeg_eq_hold _ _ _ _ hNo,
-    SystemState.mapTcbInPlace_noResizeDue]
-  exact storeReplyLegReady_noResizeDue st c rid hNo
+    (fun _ => ⟨rfl, rfl⟩)).trans (ipcBufferReadsAgree_storeReplyLegReady st c rid)
 
 /-! ## The long fault reply -/
 
@@ -259,7 +245,6 @@ theorem faultReplyTransferChecked_inPlaceLong (ctx : LabelingContext) (st : Syst
       .ok ((), performFaultReplyAnswerLong st c server rid core ct.faultKind label ct.faultIp
         ct.faultSp ct.faultLr ct.faultX0 ct.faultX1 ct.faultX2 ct.faultX3 ct.faultX4 ct.faultX5
         ct.faultX6 ct.faultX7 replier rf len) := by
-  have hNo := replyWakesInPlace_noResizeDue hG
   have hTc : st.getTcb? c = some ct := (SystemState.getTcb?_eq_some_iff _ _ _).mpr hT
   obtain ⟨tf, hPF⟩ : ∃ tf, ct.pendingFault = some tf :=
     Option.isSome_iff_exists.mp (by rw [TCB.pendingFault_isSome]; exact hF)
@@ -270,8 +255,8 @@ theorem faultReplyTransferChecked_inPlaceLong (ctx : LabelingContext) (st : Syst
   have hW : ipcWordReadsAgree (PriorityInheritance.propagatePipChainCrossCore
       (storeReplyRendezvous st c server rid IpcMessage.empty) server core).1 st :=
     ((ipcBufferReadsAgree_propagatePipChainCrossCore _ server core
-      (storeFaultReplyRendezvous_noResizeDue st c server rid hNo)).trans
-      (ipcBufferReadsAgree_storeFaultReplyRendezvous st c server rid hNo)).words
+      ).trans
+      (ipcBufferReadsAgree_storeFaultReplyRendezvous st c server rid)).words
   unfold replyTransferOnCoreChecked
   rw [hHas]
   simp only [↓reduceIte]
@@ -319,7 +304,7 @@ theorem faultReplyTransferChecked_donated_inPlaceLong (ctx : LabelingContext) (s
         ⟨replyHeadContextCode st rid - 1⟩ (determineTargetCore st c) core ct.faultKind label
         ct.faultIp ct.faultSp ct.faultLr ct.faultX0 ct.faultX1 ct.faultX2 ct.faultX3 ct.faultX4
         ct.faultX5 ct.faultX6 ct.faultX7 replier rf len keep) := by
-  obtain ⟨rp, scId, _, hRp, hN, _, _, _, hCode, hCRes, hNe, hNo, hLC, hFC, hLR, hFR, hDon, _⟩ :=
+  obtain ⟨rp, scId, _, hRp, hN, _, _, _, hCode, hCRes, hNe, hLC, hFC, hLR, hFR, hDon, _⟩ :=
     replyPopsInPlace_donation st c server rid IpcMessage.empty ct hT hSRes hG
   have hSc : (⟨replyHeadContextCode st rid - 1⟩ : SeLe4n.SchedContextId) = scId := by
     rw [hCode]; rfl
@@ -338,16 +323,15 @@ theorem faultReplyTransferChecked_donated_inPlaceLong (ctx : LabelingContext) (s
     simp only [recordedReplyServer?, hTc, hIpc]
   have hAns : answeredReplyObject? st c = some rid := by
     simp only [answeredReplyObject?, hTc, Option.bind_some, hRO]
-  have hNoS := storeFaultReplyRendezvous_noResizeDue st c server rid hNo
   have hW0 : ipcWordReadsAgree (PriorityInheritance.propagatePipChainCrossCore
       (replyDonationPopInPlace (storeFaultReplyRendezvous st c server rid) c server scId
         (determineTargetCore st c) keep core) server core).1 st :=
     ((ipcBufferReadsAgree_propagatePipChainCrossCore _ server core
-      (replyDonationPopInPlace_noResizeDue _ c server scId _ hNoS keep core)).trans
-      ((ipcBufferReadsAgree_replyDonationPopInPlace _ c server scId _ hNoS keep core).trans
-        (ipcBufferReadsAgree_storeFaultReplyRendezvous st c server rid hNo))).words
+      ).trans
+      ((ipcBufferReadsAgree_replyDonationPopInPlace _ c server scId _ keep core).trans
+        (ipcBufferReadsAgree_storeFaultReplyRendezvous st c server rid))).words
   have hW := hW0
-  rw [storeFaultReplyRendezvous_eq, storeReplyRendezvous_eq_hold _ _ _ _ _ hNo] at hW
+  rw [storeFaultReplyRendezvous_eq, storeReplyRendezvous_eq_hold _ _ _ _ _] at hW
   unfold replyTransferOnCoreChecked
   rw [hHas]
   simp only [↓reduceIte]
@@ -357,13 +341,13 @@ theorem faultReplyTransferChecked_donated_inPlaceLong (ctx : LabelingContext) (s
   unfold endpointReplyCrossCoreDispatch
   rw [hEq]
   simp only [hRec, hsv, hAns, hcv]
-  rw [storeReplyRendezvous_eq_hold _ _ _ _ _ hNo,
+  rw [storeReplyRendezvous_eq_hold _ _ _ _ _,
     hDon keep core cv (SeLe4n.ThreadId.toValid?_some_val_eq _ _ hcv)]
   simp only
   unfold performFaultReplyDonatedAnswerLong
   rw [faultReplyApplyOnCore_decode_eq_performFaultAnswerLong _ c ct tf hPF _ _ replier rf len
     (replyWordOr_longSendRegs st _ replier rf len extraCaps label hLen hW),
-    storeFaultReplyRendezvous_eq, storeReplyRendezvous_eq_hold _ _ _ _ _ hNo]
+    storeFaultReplyRendezvous_eq, storeReplyRendezvous_eq_hold _ _ _ _ _]
 
 /-- **The long fault answer to a caller recording no server, in place**: the
 reply leg's writes with no message, the context its reply object heads handed to
@@ -398,7 +382,7 @@ theorem faultReplyTransferChecked_unheld_inPlaceLong (ctx : LabelingContext) (st
         (determineTargetCore st c) ct.faultKind label ct.faultIp ct.faultSp ct.faultLr
         ct.faultX0 ct.faultX1 ct.faultX2 ct.faultX3 ct.faultX4 ct.faultX5 ct.faultX6 ct.faultX7
         replier rf len) := by
-  obtain ⟨rp, scId, hRp, hN, hCode, hCRes, hNo, hLC, hFC, hLR, hFR, -, hPop⟩ :=
+  obtain ⟨rp, scId, hRp, hN, hCode, hCRes, hLC, hFC, hLR, hFR, -, hPop⟩ :=
     replyUnheldPopsInPlace_pop st c rid IpcMessage.empty ct hT hG
   have hSc : (⟨replyHeadContextCode st rid - 1⟩ : SeLe4n.SchedContextId) = scId := by
     rw [hCode]; rfl
@@ -415,15 +399,14 @@ theorem faultReplyTransferChecked_unheld_inPlaceLong (ctx : LabelingContext) (st
     simp only [recordedReplyServer?, hTc, hIpc]
   have hAns : answeredReplyObject? st c = some rid := by
     simp only [answeredReplyObject?, hTc, Option.bind_some, hRO]
-  have hNoL := storeFaultReplyLeg_noResizeDue st c rid hNo
   have hW0 : ipcWordReadsAgree (SchedContextOps.settleReturnedContext
       (returnUnheldSchedContextInPlace (storeFaultReplyLeg st c rid) c scId)
       (determineTargetCore st c) scId) st :=
     ((ipcBufferReadsAgree_settleReturnedContext _ _ scId).trans
-      ((ipcBufferReadsAgree_returnUnheldSchedContextInPlace _ c scId hNoL).trans
-        (ipcBufferReadsAgree_storeFaultReplyLeg st c rid hNo))).words
+      ((ipcBufferReadsAgree_returnUnheldSchedContextInPlace _ c scId).trans
+        (ipcBufferReadsAgree_storeFaultReplyLeg st c rid))).words
   have hW := hW0
-  rw [storeFaultReplyLeg_eq, storeReplyLeg_eq_hold _ _ _ _ hNo] at hW
+  rw [storeFaultReplyLeg_eq, storeReplyLeg_eq_hold _ _ _ _] at hW
   unfold replyTransferOnCoreChecked
   rw [hHas]
   simp only [↓reduceIte]
@@ -433,12 +416,12 @@ theorem faultReplyTransferChecked_unheld_inPlaceLong (ctx : LabelingContext) (st
   unfold endpointReplyCrossCoreDispatch
   rw [hEq]
   simp only [hRec, hAns, hcv, SystemState.unlinkReplyWaiterOpt]
-  rw [storeReplyLeg_eq_hold _ _ _ _ hNo, hPop keep core cv (SeLe4n.ThreadId.toValid?_some_val_eq _ _ hcv)]
+  rw [storeReplyLeg_eq_hold _ _ _ _, hPop keep core cv (SeLe4n.ThreadId.toValid?_some_val_eq _ _ hcv)]
   simp only
   unfold performFaultReplyUnheldAnswerLong
   rw [faultReplyApplyOnCore_decode_eq_performFaultAnswerLong _ c ct tf hPF _ _ replier rf len
     (replyWordOr_longSendRegs st _ replier rf len extraCaps label hLen hW),
-    storeFaultReplyLeg_eq, storeReplyLeg_eq_hold _ _ _ _ hNo]
+    storeFaultReplyLeg_eq, storeReplyLeg_eq_hold _ _ _ _]
 
 /-- **The long fault answer to a caller recording no server, its reply object
 linked to nothing, in place** (WS-SX SX8.3): the reply leg's writes with no
@@ -472,7 +455,6 @@ theorem faultReplyTransferChecked_unlinked_inPlaceLong (ctx : LabelingContext) (
       .ok ((), performFaultReplyUnlinkedAnswerLong st c rid ct.faultKind label ct.faultIp
         ct.faultSp ct.faultLr ct.faultX0 ct.faultX1 ct.faultX2 ct.faultX3 ct.faultX4 ct.faultX5
         ct.faultX6 ct.faultX7 replier rf len) := by
-  have hNo := replyWakesInPlace_noResizeDue ((replyUnlinkedInPlace_eq_wakes st c ct rid) ▸ hG)
   obtain ⟨sgi, hD⟩ := replyDispatch_unlinked_inPlace st replier c ct ep rid IpcMessage.empty core
     (by simp [IpcMessage.empty]) hT hIpc hRO hG keep
   have hTc : st.getTcb? c = some ct := (SystemState.getTcb?_eq_some_iff _ _ _).mpr hT
@@ -482,7 +464,7 @@ theorem faultReplyTransferChecked_unlinked_inPlaceLong (ctx : LabelingContext) (
     simp only [threadHasPendingFault, hTc, Option.bind_some, hPF, Option.isSome_some]
   have hW : ipcWordReadsAgree (storeReplyLeg st c rid IpcMessage.empty) st := by
     rw [← storeFaultReplyLeg_eq]
-    exact (ipcBufferReadsAgree_storeFaultReplyLeg st c rid hNo).words
+    exact (ipcBufferReadsAgree_storeFaultReplyLeg st c rid).words
   unfold replyTransferOnCoreChecked
   rw [hHas]
   simp only [↓reduceIte]

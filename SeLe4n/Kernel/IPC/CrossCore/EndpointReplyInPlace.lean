@@ -53,9 +53,9 @@ ask. -/
     (rid : SeLe4n.ReplyId) : Bool :=
   !c.isReserved &&
   storeLeavesIndexAndTypes st c.toObjId .tcb &&
-  st.objects.findsInPlace c.toObjId &&
+  st.objects.findsKey c.toObjId &&
   storeLeavesIndexAndTypes st rid.toObjId .reply &&
-  st.objects.findsInPlace rid.toObjId &&
+  st.objects.findsKey rid.toObjId &&
   (match st.getReply? rid with
    | some rp => rp.next.isNone && rp.prev.isNone
    | none => false)
@@ -101,9 +101,9 @@ theorem replyOnCore_eq_storeLeg (st : SystemState) (replier c : SeLe4n.ThreadId)
     (hRO : ct.replyObject = some rid)
     (hCRes : c.isReserved = false)
     (hLC : storeLeavesIndexAndTypes st c.toObjId .tcb = true)
-    (hFC : st.objects.findsInPlace c.toObjId = true)
+    (hFC : st.objects.findsKey c.toObjId = true)
     (hLR : storeLeavesIndexAndTypes st rid.toObjId .reply = true)
-    (hFR : st.objects.findsInPlace rid.toObjId = true)
+    (hFR : st.objects.findsKey rid.toObjId = true)
     (hRo : st.objects[rid.toObjId]? = some (.reply rp))
     (hShape : (rp.next = none ∧ rp.prev = none) ∨ ∃ s, rp.next = some (.head s)) :
     endpointReplyOnCore replier c msg core st =
@@ -123,10 +123,10 @@ theorem replyOnCore_eq_storeLeg (st : SystemState) (replier c : SeLe4n.ThreadId)
     rw [storeObject_eq_of_leaves (by simpa only [KernelObject.objectType] using hLC),
       SystemState.updateTcb_eq_of_some hTc]
     rfl
-  have hT1 := updateTcb_getTcb?_self_of_findsInPlace (callReceiverTcb msg) hTc hFC
-  have hO1q := (updateTcb_get?_ne_of_findsInPlace (callReceiverTcb msg) hTc hFC hNeCQ).trans hRo
-  have hK1 : ∀ k, (st.updateTcb c (callReceiverTcb msg)).objects.findsInPlace k =
-      st.objects.findsInPlace k := updateTcb_findsInPlace _ hTc hFC
+  have hT1 := updateTcb_getTcb?_self_of_findsKey (callReceiverTcb msg) hTc hFC
+  have hO1q := (updateTcb_get?_ne_of_findsKey (callReceiverTcb msg) hTc hFC hNeCQ).trans hRo
+  have hK1 : ∀ k, (st.updateTcb c (callReceiverTcb msg)).objects.findsKey k =
+      st.objects.findsKey k := updateTcb_findsKey _ hTc hFC
   have hL1 : ∀ {id ty}, storeLeavesIndexAndTypes st id ty = true →
       storeLeavesIndexAndTypes (st.updateTcb c (callReceiverTcb msg)) id ty = true :=
     fun h => updateTcb_storeLeaves _ hTc hFC h
@@ -134,11 +134,11 @@ theorem replyOnCore_eq_storeLeg (st : SystemState) (replier c : SeLe4n.ThreadId)
   dsimp only
   generalize hS1 : st.updateTcb c (callReceiverTcb msg) = S1 at *
   -- The wake.
-  have hA2 := enqueueRunnableOnCore_agree_of_findsInPlace S1 (determineTargetCore S1 c) c _ hT1
+  have hA2 := enqueueRunnableOnCore_agree_of_findsKey S1 (determineTargetCore S1 c) c _ hT1
     rfl ((hK1 _).trans hFC)
   have hD2 := enqueueRunnableOnCore_onlyObjectsSchedulerDiffer S1 (determineTargetCore S1 c) c
-  have hK2 : ∀ k, (enqueueRunnableOnCore S1 (determineTargetCore S1 c) c).objects.findsInPlace k
-      = st.objects.findsInPlace k := fun k =>
+  have hK2 : ∀ k, (enqueueRunnableOnCore S1 (determineTargetCore S1 c) c).objects.findsKey k
+      = st.objects.findsKey k := fun k =>
     (enqueueRunnableOnCore_keepsFinds S1 _ c ((hK1 _).trans hFC) k).trans (hK1 k)
   have hL2 : ∀ {id ty}, storeLeavesIndexAndTypes st id ty = true →
       storeLeavesIndexAndTypes (enqueueRunnableOnCore S1 (determineTargetCore S1 c) c) id ty
@@ -169,11 +169,11 @@ theorem replyOnCore_eq_storeLeg (st : SystemState) (replier c : SeLe4n.ThreadId)
   have hT3c : S3.getTcb? c = some ct2 := by
     rw [← hS3']
     exact (SystemState.getTcb?_eq_some_iff _ _ _).mpr
-      ((RHTable.get?_insert_ne_of_findsInPlace _ _ hFR2 hNeQC).trans hO2c)
+      ((RHTable.get?_insert_ne_of_findsKey _ _ hFR2 hNeQC).trans hO2c)
   have hO3q : S3.objects[rid.toObjId]? = some (.reply rp.consumed) := by
-    rw [← hS3']; exact RHTable.get?_insert_self_of_findsInPlace _ hFR2
-  have hFC3 : S3.objects.findsInPlace c.toObjId = true := by
-    rw [← hS3']; exact (RHTable.findsInPlace_insert_of_findsInPlace _ _ hFR2).trans hFC2
+    rw [← hS3']; exact RHTable.get?_insert_self_of_findsKey _ hFR2
+  have hFC3 : S3.objects.findsKey c.toObjId = true := by
+    rw [← hS3']; exact (RHTable.findsKey_insert_of_findsKey _ _ hFR2).trans hFC2
   have hL3 : storeLeavesIndexAndTypes S3 c.toObjId .tcb = true := by
     rw [← hS3']
     exact storeLeavesIndexAndTypes_insert_inPlace_of_leaves hFR2 (by simpa only [KernelObject.objectType] using hL2 hLR) (hL2 hLC)
@@ -183,7 +183,7 @@ theorem replyOnCore_eq_storeLeg (st : SystemState) (replier c : SeLe4n.ThreadId)
       SystemState.updateTcb_eq_of_some hT3c]
   have hO4q : (S3.updateTcb c (fun t => { t with replyObjectCode := 0 })).objects[rid.toObjId]?
       = some (.reply rp.consumed) :=
-    (updateTcb_get?_ne_of_findsInPlace _ hT3c hFC3 hNeCQ).trans hO3q
+    (updateTcb_get?_ne_of_findsKey _ hT3c hFC3 hNeCQ).trans hO3q
   refine ⟨?_, ?_⟩
   · unfold endpointReplyOnCore
     rw [if_neg hSz, hLook]
@@ -217,9 +217,9 @@ theorem replyOnCore_eq_store (st : SystemState) (replier c server : SeLe4n.Threa
     (hRO : ct.replyObject = some rid)
     (hCRes : c.isReserved = false)
     (hLC : storeLeavesIndexAndTypes st c.toObjId .tcb = true)
-    (hFC : st.objects.findsInPlace c.toObjId = true)
+    (hFC : st.objects.findsKey c.toObjId = true)
     (hLR : storeLeavesIndexAndTypes st rid.toObjId .reply = true)
-    (hFR : st.objects.findsInPlace rid.toObjId = true)
+    (hFR : st.objects.findsKey rid.toObjId = true)
     (hRo : st.objects[rid.toObjId]? = some (.reply rp))
     (hShape : (rp.next = none ∧ rp.prev = none) ∨ ∃ s, rp.next = some (.head s)) :
     endpointReplyOnCore replier c msg core st =

@@ -2446,7 +2446,7 @@ theorem lookup_insert_eq
     (hUniq : cn.slotsUnique) (hAddr : cn.slotAddressable slot) :
     (cn.insert slot cap).lookup slot = some cap := by
   simp only [lookup, insert_slots_of_addressable cn slot cap hAddr]
-  exact RHTable.get_after_insert_eq cn.slots slot cap hUniq.1
+  exact RHTable.get_after_insert_eq _ _ _ hUniq.1
 
 /-- WS-G5: Insert at a different slot does not affect lookup.
 Maps directly to `RHTable.getElem?_insert_ne`. -/
@@ -2458,8 +2458,7 @@ theorem lookup_insert_ne
     (cn.insert slot cap).lookup slot' = cn.lookup slot' := by
   by_cases hAddr : cn.slotAddressable slot
   · simp only [lookup, insert_slots_of_addressable cn slot cap hAddr]
-    exact RHTable.get_after_insert_ne cn.slots slot slot' cap
-      (fun h => hNe (eq_of_beq h)) hUniq.1
+    exact RHTable.get_after_insert_ne _ _ _ _ (fun h => hNe (eq_of_beq h)) hUniq.1
   · rw [insert_eq_self_of_not_addressable cn slot cap hAddr]
 
 /-- WS-G5: Remove at a different slot does not affect lookup.

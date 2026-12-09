@@ -22,8 +22,7 @@ section UnheldPopWrites
 
 /-- **The unheld pop writes only what a pop writes**, each in its slot. -/
 theorem returnUnheldSchedContextInPlace_popFrame (st : SystemState)
-    (owner : SeLe4n.ThreadId) (scId : SeLe4n.SchedContextId)
-    (hNo : st.objects.noResizeDue) :
+    (owner : SeLe4n.ThreadId) (scId : SeLe4n.SchedContextId) :
     popFrame (returnUnheldSchedContextInPlace st owner scId) st := by
   unfold returnUnheldSchedContextInPlace
   split
@@ -38,46 +37,42 @@ theorem returnUnheldSchedContextInPlace_popFrame (st : SystemState)
           refine (markKeyChangeParts_popFrame _ _ _ _ _).trans
             ((markCandidacyGainFor_popFrame _ _ _).trans ?_)
           split
-          · refine (popFrame_updateTcb _ _ _ ?_ ?_).trans
-              ((popFrame_modifyObject _ _ _ ?_ ?_).trans
-              (popFrame_updateSchedContext _ _ _ hNo))
-            all_goals (repeat (first | exact hNo | apply updateTcb_noResizeDue |
-              apply modifyObject_noResizeDue | apply updateSchedContext_noResizeDue |
-              (intro o; cases o <;> rfl) | (intro _; rfl)))
-          · refine (popFrame_updateTcb _ _ _ ?_ ?_).trans
-              ((popFrame_modifyObject _ _ _ ?_ ?_).trans
-              ((popFrame_modifyObject _ _ _ ?_ ?_).trans
-              (popFrame_updateSchedContext _ _ _ hNo)))
-            all_goals (repeat (first | exact hNo | apply updateTcb_noResizeDue |
-              apply modifyObject_noResizeDue | apply updateSchedContext_noResizeDue |
-              (intro o; cases o <;> rfl) | (intro _; rfl)))
+          · refine (popFrame_updateTcb _ _ _ ?_).trans
+              ((popFrame_modifyObject _ _ _ ?_).trans
+              (popFrame_updateSchedContext _ _ _))
+            all_goals (repeat (first | (intro o; cases o <;> rfl) | (intro _; rfl)))
+          · refine (popFrame_updateTcb _ _ _ ?_).trans
+              ((popFrame_modifyObject _ _ _ ?_).trans
+              ((popFrame_modifyObject _ _ _ ?_).trans
+              (popFrame_updateSchedContext _ _ _)))
+            all_goals (repeat (first | (intro o; cases o <;> rfl) | (intro _; rfl)))
 
 /-- A context's update leaves a thread's slot as it was. -/
 theorem updateSchedContext_tcbAt (s : SystemState) (scId : SeLe4n.SchedContextId)
-    (f : SchedContext → SchedContext) (hNo : s.objects.noResizeDue) {x : SeLe4n.ObjId} {t : TCB}
+    (f : SchedContext → SchedContext) {x : SeLe4n.ObjId} {t : TCB}
     (hX : s.objects[x]? = some (.tcb t)) :
     (s.updateSchedContext scId f).objects[x]? = some (.tcb t) := by
   rw [SystemState.updateSchedContext_eq_impl]
   unfold SystemState.updateSchedContextImpl
   split
   · by_cases e : x = scId.toObjId
-    · subst e; rw [objects_modifyObject_self _ _ _ hNo, hX]; rfl
-    · rw [objects_modifyObject_ne _ _ _ hNo _ e, hX]
+    · subst e; rw [objects_modifyObject_self _ _ _, hX]; rfl
+    · rw [objects_modifyObject_ne _ _ _ _ e, hX]
   · exact hX
 
 /-- A reply's update leaves a thread's slot as it was. -/
 theorem modifyReply_tcbAt (s : SystemState) (k : SeLe4n.ObjId) (f : Reply → Reply)
-    (hNo : s.objects.noResizeDue) {x : SeLe4n.ObjId} {t : TCB}
+    {x : SeLe4n.ObjId} {t : TCB}
     (hX : s.objects[x]? = some (.tcb t)) :
     (s.modifyObject k (SystemState.mapReplyObject f)).objects[x]? = some (.tcb t) := by
   by_cases e : x = k
-  · subst e; rw [objects_modifyObject_self _ _ _ hNo, hX]; rfl
-  · rw [objects_modifyObject_ne _ _ _ hNo _ e, hX]
+  · subst e; rw [objects_modifyObject_self _ _ _, hX]; rfl
+  · rw [objects_modifyObject_ne _ _ _ _ e, hX]
 
 /-- **The unheld pop leaves every thread but its recipient as it was.** -/
 theorem returnUnheldSchedContextInPlace_tcbAt (st : SystemState)
     (owner : SeLe4n.ThreadId) (scId : SeLe4n.SchedContextId)
-    (hNo : st.objects.noResizeDue) {x : SeLe4n.ObjId} {t : TCB} (hx : x ≠ owner.toObjId)
+    {x : SeLe4n.ObjId} {t : TCB} (hx : x ≠ owner.toObjId)
     (hX : st.objects[x]? = some (.tcb t)) :
     (returnUnheldSchedContextInPlace st owner scId).objects[x]? = some (.tcb t) := by
   unfold returnUnheldSchedContextInPlace
@@ -92,22 +87,19 @@ theorem returnUnheldSchedContextInPlace_tcbAt (st : SystemState)
         · dsimp only
           rw [markKeyChangeParts_objects, markCandidacyGainFor_objects]
           split
-          · rw [objects_updateTcb_ne _ _ _ (modifyObject_noResizeDue _ _ _
-              (updateSchedContext_noResizeDue _ _ _ hNo)) _ hx]
-            exact modifyReply_tcbAt _ _ _ (updateSchedContext_noResizeDue _ _ _ hNo)
-              (updateSchedContext_tcbAt _ _ _ hNo hX)
-          · rw [objects_updateTcb_ne _ _ _ (modifyObject_noResizeDue _ _ _ (modifyObject_noResizeDue _ _ _
-              (updateSchedContext_noResizeDue _ _ _ hNo))) _ hx]
-            exact modifyReply_tcbAt _ _ _ (modifyObject_noResizeDue _ _ _
-              (updateSchedContext_noResizeDue _ _ _ hNo))
-              (modifyReply_tcbAt _ _ _ (updateSchedContext_noResizeDue _ _ _ hNo)
-                (updateSchedContext_tcbAt _ _ _ hNo hX))
+          · rw [objects_updateTcb_ne _ _ _ _ hx]
+            exact modifyReply_tcbAt _ _ _
+              (updateSchedContext_tcbAt _ _ _ hX)
+          · rw [objects_updateTcb_ne _ _ _ _ hx]
+            exact modifyReply_tcbAt _ _ _
+              (modifyReply_tcbAt _ _ _
+                (updateSchedContext_tcbAt _ _ _ hX))
 
 /-- **The unheld pop takes its head off the stack**: the reply object the
 context heads ends with no links. -/
 theorem returnUnheldSchedContextInPlace_reply (st : SystemState)
     (owner : SeLe4n.ThreadId) (scId : SeLe4n.SchedContextId) (sc : SchedContext)
-    (hr : SeLe4n.ReplyId) (r : Reply) (ot : TCB) (hNo : st.objects.noResizeDue)
+    (hr : SeLe4n.ReplyId) (r : Reply) (ot : TCB)
     (hSc : st.getSchedContext? scId = some sc) (hH : sc.scReply = some hr)
     (hR : st.getReply? hr = some r) (hO : st.getTcb? owner = some ot)
     (hb : ∀ b, r.prev = some b → b ≠ hr) :
@@ -123,26 +115,23 @@ theorem returnUnheldSchedContextInPlace_reply (st : SystemState)
     rw [SystemState.updateSchedContext_eq_impl]
     unfold SystemState.updateSchedContextImpl
     rw [hSc]
-    rw [objects_modifyObject_ne _ _ _ hNo _ hSR, hRo]
+    rw [objects_modifyObject_ne _ _ _ _ hSR, hRo]
   unfold returnUnheldSchedContextInPlace
   simp only [hSc, hH, hR, hO]
   rw [markKeyChangeParts_objects, markCandidacyGainFor_objects]
   cases hP : r.prev with
   | none =>
     dsimp only
-    rw [objects_updateTcb_ne _ _ _ (modifyObject_noResizeDue _ _ _
-        (updateSchedContext_noResizeDue _ _ _ hNo)) _ hOR,
-      objects_modifyObject_self _ _ _ (updateSchedContext_noResizeDue _ _ _ hNo), hU]
+    rw [objects_updateTcb_ne _ _ _ _ hOR,
+      objects_modifyObject_self _ _ _, hU]
     rfl
   | some b =>
     dsimp only
     have hbr : b.toObjId ≠ hr.toObjId := fun e =>
       hb b hP (SeLe4n.ReplyId.toObjId_injective _ _ e)
-    rw [objects_updateTcb_ne _ _ _ (modifyObject_noResizeDue _ _ _ (modifyObject_noResizeDue _ _ _
-        (updateSchedContext_noResizeDue _ _ _ hNo))) _ hOR,
-      objects_modifyObject_ne _ _ _ (modifyObject_noResizeDue _ _ _
-        (updateSchedContext_noResizeDue _ _ _ hNo)) _ (Ne.symm hbr),
-      objects_modifyObject_self _ _ _ (updateSchedContext_noResizeDue _ _ _ hNo), hU]
+    rw [objects_updateTcb_ne _ _ _ _ hOR,
+      objects_modifyObject_ne _ _ _ _ (Ne.symm hbr),
+      objects_modifyObject_self _ _ _, hU]
     rfl
 
 end UnheldPopWrites

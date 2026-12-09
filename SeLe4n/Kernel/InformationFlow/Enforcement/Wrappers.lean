@@ -45,6 +45,8 @@ def endpointSendDualChecked
     else
       .error .flowDenied
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- Policy-checked capability mint: verifies that information may flow from
 the source CNode's security domain to the destination CNode's security domain
 before delegating to `cspaceMintWithCdt` for CDT-tracked derivation.
@@ -572,6 +574,8 @@ Findings addressed:
 This section adds 4 new policy-checked wrappers and their correctness theorems,
 extending the enforcement boundary from 3 to 7 policy-gated operations. -/
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- WS-H8/H-07: Policy-checked notification signal: verifies that information
 may flow from the signaler's security domain to the notification object's
 security domain before delegating to `notificationSignal`.
@@ -593,6 +597,8 @@ def notificationSignalChecked
     else
       .error .flowDenied
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- WS-H8/H-07: Policy-checked capability copy: verifies that information may
 flow from the source CNode's domain to the destination CNode's domain before
 delegating to `cspaceCopy`.
@@ -612,6 +618,8 @@ def cspaceCopyChecked
     else
       .error .flowDenied
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- WS-H8/H-07: Policy-checked capability move: verifies that information may
 flow from the source CNode's domain to the destination CNode's domain before
 delegating to `cspaceMove`.
@@ -687,6 +695,8 @@ def registrationWriteAdmitted (ctx : LabelingContext) (caller : SeLe4n.ThreadId)
   | .object epId => serviceEndpointWriteAdmitted ctx caller epId
   | _ => false
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- WS-Q1/Q1-D: Policy-checked service registration: information must be able
 to flow from the registering thread to the endpoint the registration names
 (`registrationWriteAdmitted`) before `registerService` runs.
@@ -748,6 +758,8 @@ def serviceQueryStaged
     | .ok (reg, st') => .ok ((), Architecture.writeCallReturnWord st' caller reg.sid.val.toUInt64)
     | .error e => .error e
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- Policy-checked service revocation: the caller's label must flow to the
 endpoint's (`serviceEndpointWriteAdmitted`) before the registration that
 endpoint records is removed (`revokeServiceByRecordedRegistration`).
@@ -845,6 +857,8 @@ def endpointCallChecked
 -- U5-C/U-M04: Reply enforcement wrapper
 -- ============================================================================
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- U5-C/U-M04: Policy-checked endpoint reply.
 Verifies that information may flow from the replier's security domain to the
 target thread's security domain before delegating to `endpointReply`.
@@ -891,6 +905,8 @@ def notificationWaitChecked
     else
       .error .flowDenied
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **Policy-checked notification bind**: binds `notificationId` to the thread
 `tcbId` only when their labels flow both ways (`notificationFlowGate`).
 
@@ -968,6 +984,8 @@ theorem endpointSendDualChecked_endpointPolicy_dependent :
           { endpointPolicy := fun _ => some { canFlow := fun _ _ => false } },
           ⟨0⟩, SecurityLabel.publicLabel, SecurityLabel.publicLabel, by decide⟩
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- V2-C: Policy-checked endpointReplyRecv: verifies that information may flow
 from the replier's domain to the reply target's domain (for the reply leg),
 and both ways between the endpoint's domain and the receiver's (for the receive leg).

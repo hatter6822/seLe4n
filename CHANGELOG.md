@@ -1,3 +1,156 @@
+## v0.37.130 — refusals read exactly: no split arm falls back to its specification
+
+WS-SX SX53.3 part 3.7.3 (exactness).
+
+- **An insert at a present key never resizes.** `RHTable.insert` resizes only
+  when the key is absent and its entry would bring the load to 75%
+  (`RHTable.resizeDue`), so every insert leaves the load below 75% and the
+  in-place forms' load condition holds on every table built by inserts and
+  erases; a present key is rewritten in its slot at any load. The admission predicates
+  of the move, the notification bind, the page-table install and removal, the
+  frame map, the affinity set, the unmap and the remap no longer ask that a
+  table be found in place: a present key's store is a slot write
+  (`RHTable.findsKey_of_get?`, `get?_insert_self_of_findsKey`).
+- **The load conditions are gone.** `RHTable.findsInPlace` (a key found and
+  the table below its resize load) and `RHTable.noResizeDue` were always
+  true where they were asked, so they are deleted with their preservation
+  lemmas, the `hNo` hypotheses of every in-place lemma, the load conjunct of
+  the admission predicates and in-place guards (`KeepsBindings`,
+  `CarriesThreads`, `KeepsWordReads`, the reply pops' facts), and the load
+  checks of `retireRecordedObjectImpl`, `writeFfiRegistersToTcbImpl` and
+  `vspaceUnmapFrameCapAdmittedAt`. Two sites still reason about the load,
+  both for a fresh key: `SystemState.objects_insert_eq_insertNoResize` (a
+  fresh insert on a presized table) and the carve's heap model
+  `rhInsertResizeHeapBytes`, which now counts a resize exactly where
+  `resizeDue` does.
+- **Every refusing arm is exact.** The fresh frame map, the page-table install
+  and removal, the move, the bind and unbind and the IRQ handler's
+  SetNotification read their refusals as an `Option` that is `none` exactly
+  where their checks pass (`…_of_refusalAt_none`), as the copy, the mint and
+  the reply mint already did. `RefusalCarrying.ofCheckedRefusing` takes no
+  fallback: a state neither admitted nor refused answers `illegalState`. The
+  configure and the service register are `RefusalCarrying.ofCheckedExact`; the
+  MakePool's slot walk reads its refusal (`asidControlMakePoolWalkRefusalAt`).
+  The operation fallbacks `vspaceMapFromFrameCapFields`,
+  `asidControlMakePoolFromCapFields` and `vspaceMapOrRemapFromFrameCapFields`
+  are deleted, with `RefusalCarrying.ofChecked`, which no arm ran.
+- **SetNotification refuses what seL4 cannot reach.** seL4's
+  `decodeIRQHandlerInvocation` and `invokeIRQHandler` bind a notification to
+  a line through the line's slot in `irq_node`. The bind in neither in-place
+  form (the general delete then copy) is replaced by an `illegalState`
+  refusal; `irqNodesWellFormed` states seL4's `irq_node` invariant and
+  `irqHandlerSetNotificationInPlace_or_overFinal` shows a state meeting it is
+  in one of the in-place forms. Preservation of `irqNodesWellFormed` is part
+  3.7.7.
+- **The remap refuses a malformed root table.** The remap takes the mapping
+  down and maps again, which needs the address held in one slot of the root's
+  table (`remapAddressHeldOnce`). Every table with no duplicate key holds a
+  present key so (`RHTable.keyOnlyAt_of_get?`); a table holding it twice is
+  refused with `illegalState` before any write
+  (`vspaceMapOrRemapFromFrameCap_of_remapNotInPlace`). seL4's direct overwrite
+  of the entry (`decodeARMFrameInvocation`, `performPageInvocationMapPTE`) is
+  part 3.8: with the walk a remap is one entry write, and writing it sooner
+  would write the per-root flat map that 3.8 deletes.
+- **Plan, renumbered as scheduled** (the owner's decisions, 2026-12-09; a
+  plan's numbering is its schedule). 3.7.3 is this PR, the exactness. 3.7.4
+  is the direct-indexed object store with the hash table removed, run next:
+  the object store becomes an array indexed by object id over the per-label
+  id ranges (one load per hit or miss, no resize, no load-factor reserve),
+  behind an object-store interface every caller and proof is first ported
+  onto; the run queue's links become intrusive TCB fields, the interface
+  registry a fixed array filled at boot, and the ghost tables plain
+  functional maps, so every `RHTable` and `RHSet` use but the per-root
+  `mappings` and `mappingEpochs` is deleted; those flat maps are the table's
+  last use, and `SeLe4n/Kernel/RobinHood/` dies with them at 3.8 (no double
+  port); every kernel-guarantee theorem over a table is
+  restated with a D76 row, none deleted; it is measured before it starts.
+  Then 3.7.5 the static no-allocation check, 3.7.6 the in-place fault take,
+  3.7.7 `irqNodesWellFormed` preservation, 3.7.8 the uniqueness analysis
+  (was 3.7.4), 3.7.9 the per-arm write bounds (was 3.7.5), 3.7.10 the room
+  proof (was 3.7.6), 3.7.11 the Lean 4.36 move (was 3.7.7), and 3.8 the walk,
+  which now also carries the remap's in-place overwrite. The part planned as
+  3.9 is 3.7.4; the live citations moved with the rows.
+- **Specifications no code runs are noncomputable.** `cspaceLookupSlot`,
+  `cspaceInsertSlot` and `CarveRequest.object` are each replaced by their
+  `…Impl` wherever they are compiled (`@[csimp]`), so their own bodies were
+  called by nothing once their closed terms stopped being shared; they are
+  `noncomputable`, and the suites that name them run the `…Impl` as before.
+  `vspaceMapPageCheckedWithFlushPlatform`, which no code calls, is
+  `noncomputable` too. Their compiled-reach pins are deleted.
+- **No closed constant the image never runs grows the image.** A closed term
+  the compiler extracts is held by its module's initializer, so it survives
+  the link even when nothing the kernel runs reads it. The specifications the
+  arms no longer run, and the suite-only wrappers their shared terms passed
+  to (`cspaceCopyChecked`, `cspaceMoveChecked`, `registerServiceChecked`,
+  `revokeServiceChecked`, `endpointReplyChecked`, `bindNotificationChecked`,
+  `endpointReplyRecvChecked`, `cspaceRevoke`, `cspaceDeleteThreadSlotCore`,
+  `dispatchCapabilityOnlyChecked`, `dispatchSyscallCheckedImpl`,
+  `dispatchServiceRegisterByRImpl`, `vspaceMapPageCheckedWithFlushFromState`),
+  are compiled without extracted closed terms, and `hashMapVSpaceBackend`,
+  which nothing runs, is `noncomputable`. The linked image's survivors fall
+  below main's on both boards.
+
+D76 rows:
+
+| Theorem or definition | Old statement | New statement |
+|---|---|---|
+| `RHTable.insert` | resizes whenever the load has reached 75% | resizes when the key is absent and its entry would bring the load to 75% (`resizeDue`), so every insert leaves the load below 75%; a present key is rewritten in its slot at any load |
+| `RHTable.insertCell` | resizes whenever the load has reached 75% | resizes on its cell's `resizeDue` (`cellResizeDue`) |
+| `RHTable.insert_resizes_at_capacity` | at 75% load, `insert` is `insertNoResize` on the resized table | also needs the key absent (`hAbsent`) |
+| `RHTable.insert_eq_insertNoResize_of_load` | in `Bridge.lean` | moved to `Core.lean`, statement kept |
+| `RHTable.findsKey`, `resizeDue`, `cellResizeDue`, `insert_of_findsKey`, `insert_of_resizeDue`, `insertNoResize_slots_of_findsKey`, `insertNoResize_size_of_findsKey`, `insert_slots_of_findsKey`, `get?_insert_ne_of_findsKey`, `get?_insert_self_of_findsKey`, `insert_eq_mapValueAt_of_findsKey`, `findsKey_of_get?` | (new) | a found key's insert is a slot write at any load |
+| `cspaceMoveAdmitted` | read the source and destination found in place | no table condition |
+| `bindNotificationInPlace` | asked the thread found in place | no table condition |
+| `unbindNotificationAdmitted`, `unbindNotification_of_admitted` | (new) | the unbind's checks, a dangling binding among them |
+| `pageTableUnmapAdmittedAt` | asked the table found in place | the table present |
+| `pageTableMapAdmittedAt` | asked the table and root found in place | no table condition |
+| `storeObject_root_slot_eq_inSlot`, `storeVSpaceRootWith_getPageTable?` | took the root found in place | no table hypothesis |
+| `vspaceMapAdmittedAt` | asked the root and frame found in place | no table condition; exact (`vspaceMapAdmittedAt_of_freshRefusalAt_none`) |
+| `vspaceMapPageCheckedWithShootdownFromStatePerCore_eq_stepAt`, `tagFrameMapping_eq_inSlot` | took the root found in place (`hIn`) | no table hypothesis |
+| `Architecture.writeSlotEntryState_get?_of_not_table`, `writeSlotEntryState_asidPoolAt?` | took `noResizeDue` | no table hypothesis |
+| `vspaceMapFreshRefusalAt` | the checks' refusals | the checks' refusals (`vspaceMapFreshChecksRefusalAt`), then the epoch tag's `resourceExhausted` |
+| `vspaceMapFromFrameCapFields`, `asidControlMakePoolFromCapFields` | the arms' specification fallbacks | deleted |
+| `asidControlMakePoolWalkRefusalAt`, `asidControlMakePoolFromCap_of_walkRefused` | (new) | a MakePool whose slots do not resolve answers the refusal read |
+| `setAffinityAdmitted` | asked the thread found in place | no table condition |
+| `ConfigureAdmissionFrame.updateTcb_of_findsInPlace`, `setAffinityPerform_configureAdmissionFrame` | took the thread found in place | `updateTcb_of_some`; no table hypothesis |
+| `setAffinityRefusalAt`, `setThreadCpuAffinityWithMigration_of_refused`, `schedControlConfigureRefusalAt`, `checkAdmission_configured`, `schedControlConfigure_of_refused` | (new) | the configure's refusal read in place |
+| `irqHandlerSetNotification` | ran the general delete then copy where the bind was in neither in-place form | refuses those states with `illegalState` |
+| `irqHandlerSetNotificationRefusalAt` | the capability and node checks | also takes the source CNode and reads the in-place refusal |
+| `irqNodesWellFormed`, `irqHandlerSetNotificationInPlace_or_overFinal`, `irqHandlerSetNotificationAdmitted_of_refusalAt_none`, `resolveAddressBits_cnode_named` | (new) | seL4's `irq_node` invariant and the unreachability of the refused states |
+| `RefusalCarrying.ofChecked`, `RefusalCarrying.ofChecked_eq` | the split form whose refused path runs the operation | deleted: no dispatch arm runs it |
+| `untypedRetypeOfChecked_heapRefused` | the split carve, refused by the heap, through `ofChecked` | deleted with `ofChecked`; the heap refusal is `untypedRetypeObject_heapRefused` and `untypedRetypeAdmittedAt_heapRefused` |
+| `RefusalCarrying.ofCheckedRefusing` | took a fallback `k` run on a state neither admitted nor refused | takes no fallback; such a state answers `illegalState` |
+| `RefusalCarrying.ofCheckedRefusing_eq` | third obligation `K st = k st` | third obligation `K st = .error .illegalState` |
+| `vspaceUnmapAdmittedAt` | asked the root found in place | no table condition |
+| `vspaceUnmapPerformAt_keys` | took the root found in place; also stated every key found where it was | no table hypothesis; that conjunct dropped |
+| `Architecture.writeSlotEntryState_table_of_table` | took `noResizeDue` | no table hypothesis |
+| `Architecture.writeSlotEntryState_findsInPlace` | a write below the top level keeps `findsInPlace` | deleted: nothing reads it |
+| `unmapPageState_root_of_admitted` | the root's store lands by the admission's `findsInPlace` | lands by `findsKey_of_get?` |
+| `vspaceRemapInPlaceAt` | took the frame capability; asked the frame found in place | no frame argument; the unmap admitted and the address held once |
+| `vspaceMapOrRemapFromFrameCap` | a remap whose root table holds the address twice ran the unmap and map | refuses it with `illegalState` before any write (`remapAddressHeldOnce`) |
+| `remapAddressHeldOnce`, `vspaceUnmapAdmittedAt_of_remap`, `vspaceMapOrRemapFromFrameCap_of_remapNotInPlace`, `RHTable.keyOnlyAt_of_get?`, `keyAbsentBelowExcept_of` | (new) | the remap's malformed-table refusal, and every table with no duplicate key holding a present key once |
+| `vspaceMapOrRemapFromFrameCapFields` | the remap arm's specification fallback | deleted: the arm answers `illegalState` |
+| `RHTable.insert_eq_insertNoResize_of_load`, `RHTable.insert_capacity_of_load` | below the load `size * 4 < capacity * 3` | below the load after the entry, `(size + 1) * 4 < capacity * 3` |
+| `RHTable.insert_eq_self_of_get?` | took the table below its resize load | no load hypothesis: an insert at a present key never resizes |
+| `wakeThread_bootCore_eq_ensureRunnable`, `endpointSendDualOnCore_bootCore_rendezvous_eq_single` | took the object table below its resize load (`hNoResize`) | no load hypothesis |
+| `RHTable.findsInPlace`, `findsInPlace_of_get?`, `findsInPlace_insert_of_findsInPlace`, `get?_insert_ne_of_findsInPlace`, `get?_insert_self_of_findsInPlace` | a key found and the table below its resize load | deleted: an insert at a present key never resizes, so `findsKey` answers at any load; `findsKey_insert_of_findsKey` replaces the last |
+| `RHTable.noResizeDue`, `noResizeDue_mapValueAt`, `SystemState.mapTcbInPlace_noResizeDue`, `proofLayerInvariantBundle.objects_noResizeDue`, `objects_findsInPlace_iff`, and the 120 `*_noResizeDue` preservation lemmas | the object table below its resize load, kept by every in-place write | deleted: nothing needs it |
+| `RHTable.insert_eq_mapValueAt` | took `findsInPlace` | deleted; `insert_eq_mapValueAt_of_findsKey` |
+| `RHTable.modify_eq_mapValueAt`, `SystemState.updateTcb_eq_mapTcbInPlace`, `SystemState.modifyObject_eq_mapValueAt`, and every in-place commute, frame and delivery lemma that took `hNo` | took the table below its resize load | no load hypothesis |
+| `KeepsBindings`, `CarriesThreads` | the bindings (threads) kept, and the table below its resize load | the bindings (threads) kept |
+| `KeepsWordReads` | the IPC word reads kept, and no resize due | the IPC word reads kept |
+| `KeepsAnswerReads` | the answer reads kept, and no resize due | deleted: its lemmas are `answerReadsKept.*` |
+| `transferFrame_linkAddChild`, `_cdtAddChild`, `_storeCNodeWith`, `_transferInstallPerform`, `_capStepsApply_noUnwrap`, `receiveTransferCaps_reply_transferFrame` | the frame, and no resize due | the frame |
+| `overflowCopyStore_objects`, `replyUnlinkedInPlace_eq_wakes` | the overflow copy keeps the object table; the unlinked reply guard is the wake guard | deleted: helpers whose only uses were the deleted load lemmas |
+| `ipcBufferReadsAgree_popLinks`, `ipcBufferReadsAgree_storeEndpointEnqueue`, `faultReplyApplyOnCore_answerGuardFrame`, `replyRecvFaultFirst_answerGuardFrame`, `replyRecvFaultFirst_takeGuard`, `replyRecvFaultFirst_receiveGuard` | also no resize due | that conjunct dropped |
+| `replyRecvPostReceiveDonation_noResizeDue_answerReadsKept`, `replyRecvReceiveTail_noResizeDue_answerReadsKept` | no resize due, and the answer reads kept | renamed `replyRecvPostReceiveDonation_answerReadsKept`, `replyRecvReceiveTail_answerReadsKept`; the answer reads kept |
+| `schedContextReturnLinks_inPlace`, `schedContextReturnPerform_inPlace` | no resize due, and every key's slot kept | renamed `…_keepsFinds`; every key's slot kept |
+| `replyRecvReceiveTail_answerFirst`, `replyRecvReceiveTail_inertFirst`, `endpointReplyRecvAnsweringOnCore_answerFirst` | the answer's premise over states with no resize due; the reply step's state below its resize load | the premise over every state keeping the reads; no load conjunct |
+| `replyPopsInPlace_donation`, `replyHeldPopsInPlace_pop`, `replyUnheldPopsInPlace_pop`, `ReplyRecvArm.legPop`, `ReplyRecvArm.Admits.facts` | also the table below its resize load | that conjunct dropped (`Admits.facts` is `tid ≠ c`) |
+| `retireRecordedObjectImpl`, `writeFfiRegistersToTcbImpl`, `vspaceUnmapFrameCapAdmittedAt` | also checked the table below its resize load | no load check |
+| `storeUntypedWith_clearRetiredChildren`, `reparentChildren_clearRetiredChildren` | the equation, and no resize due | the equation |
+| `rhInsertResizeHeapBytes` | counted a resize at load `size * 4 ≥ capacity * 3` | counts one when the entry brings the load there, `(size + 1) * 4 ≥ capacity * 3`, as `resizeDue` does |
+
 ## v0.37.129 — user words bounded before they become numbers
 
 - **The delete's and the revoke's slot are read on their word.**

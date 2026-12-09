@@ -69,50 +69,41 @@ theorem vspaceUnmapPerformAt_fields {ec : Concurrency.CoreId} {asid : SeLe4n.ASI
       Architecture.recordIcacheMaintenance, Architecture.icInvalidateBroadcast, hOw, hAw, hMw]
 
 open SeLe4n.Kernel.RobinHood in
-/-- **The unmap in place, key by key**, when its root is found in place: the
-root holds the address's erase, a key holding a page table still holds one (its
-leaf entry the one written), and every other key is as it was; every key is
-found where it was. -/
+/-- **The unmap in place, key by key**: the root holds the address's erase, a
+key holding a page table still holds one (its leaf entry the one written), and
+every other key is as it was. -/
 theorem vspaceUnmapPerformAt_keys {ec : Concurrency.CoreId} {asid : SeLe4n.ASID}
     {vaddr : SeLe4n.VAddr} {rootId : SeLe4n.ObjId} {st : SystemState} {root : VSpaceRoot}
-    (hR : st.objects[rootId]? = some (.vspaceRoot root))
-    (hInR : st.objects.findsInPlace rootId = true) :
+    (hR : st.objects[rootId]? = some (.vspaceRoot root)) :
     (vspaceUnmapPerformAt ec asid vaddr rootId st).objects[rootId]?
         = some (.vspaceRoot (rootWithoutMapping vaddr root)) ∧
       (∀ x : SeLe4n.ObjId, x ≠ rootId → (∀ t, st.objects[x]? ≠ some (KernelObject.pageTable t)) →
         (vspaceUnmapPerformAt ec asid vaddr rootId st).objects[x]? = st.objects[x]?) ∧
       (∀ (x : SeLe4n.ObjId) (t : PageTableObject), st.objects[x]? = some (KernelObject.pageTable t) →
         ∃ t', (vspaceUnmapPerformAt ec asid vaddr rootId st).objects[x]?
-          = some (KernelObject.pageTable t')) ∧
-      (∀ k : SeLe4n.ObjId, (vspaceUnmapPerformAt ec asid vaddr rootId st).objects.findsInPlace k
-        = st.objects.findsInPlace k) := by
+          = some (KernelObject.pageTable t')) := by
   obtain ⟨hO, -, -⟩ := vspaceUnmapPerformAt_fields (ec := ec) (asid := asid) (vaddr := vaddr) hR
   have hOR := SystemState.storeVSpaceRootWith_objects hR (rootWithoutMapping vaddr)
-  have hInRR : (st.storeVSpaceRootWith rootId (rootWithoutMapping vaddr)).objects.findsInPlace
-      rootId = true := by
-    rw [hOR, RHTable.findsInPlace_insert_of_findsInPlace _ _ hInR]; exact hInR
-  have hNo := RHTable.noResizeDue_of_findsInPlace hInRR
+  have hInR : st.objects.findsKey rootId = true :=
+    RHTable.findsKey_of_get? (by rw [← RHTable_getElem?_eq_get?]; exact hR)
   have hNe : ∀ x, x ≠ rootId →
       (st.storeVSpaceRootWith rootId (rootWithoutMapping vaddr)).objects[x]? = st.objects[x]? :=
     fun x hx => by
       rw [hOR, RHTable_getElem?_eq_get?,
-        RHTable.get?_insert_ne_of_findsInPlace _ _ hInR (Ne.symm hx), ← RHTable_getElem?_eq_get?]
+        RHTable.get?_insert_ne_of_findsKey _ _ hInR (Ne.symm hx), ← RHTable_getElem?_eq_get?]
   have hRR : (st.storeVSpaceRootWith rootId (rootWithoutMapping vaddr)).objects[rootId]?
       = some (.vspaceRoot (rootWithoutMapping vaddr root)) := by
-    rw [hOR, RHTable_getElem?_eq_get?, RHTable.get?_insert_self_of_findsInPlace _ hInR]
-  refine ⟨?_, fun x hx hX => ?_, fun x t hT => ?_, fun k => ?_⟩
-  · rw [hO, Architecture.writeSlotEntryState_get?_of_not_table (by decide) hNo
+    rw [hOR, RHTable_getElem?_eq_get?, RHTable.get?_insert_self_of_findsKey _ hInR]
+  refine ⟨?_, fun x hx hX => ?_, fun x t hT => ?_⟩
+  · rw [hO, Architecture.writeSlotEntryState_get?_of_not_table (by decide)
       (fun t h => by rw [hRR] at h; cases h)]
     exact hRR
-  · rw [hO, Architecture.writeSlotEntryState_get?_of_not_table (by decide) hNo
+  · rw [hO, Architecture.writeSlotEntryState_get?_of_not_table (by decide)
       (fun t h => by rw [hNe x hx] at h; exact hX t h)]
     exact hNe x hx
   · have hx : x ≠ rootId := fun e => by subst e; rw [hR] at hT; cases hT
     rw [hO]
-    exact Architecture.writeSlotEntryState_table_of_table (by decide) hNo
-      ((hNe x hx).trans hT)
-  · rw [hO, Architecture.writeSlotEntryState_findsInPlace k (by decide) hNo, hOR,
-      RHTable.findsInPlace_insert_of_findsInPlace _ _ hInR]
+    exact Architecture.writeSlotEntryState_table_of_table (by decide) ((hNe x hx).trans hT)
 
 /-- A frame resolution reads threads, CNodes and frames alone. -/
 theorem resolveVSpaceMapFrame_congr {s t : SystemState} (tid : SeLe4n.ThreadId)
@@ -141,21 +132,20 @@ theorem resolveVSpaceMapFrame_congr {s t : SystemState} (tid : SeLe4n.ThreadId)
         · simp only [h1, Bool.false_eq_true, ↓reduceIte]
 
 /-- **The remap's in-place conditions**, read before any write: the unmap of
-the address is admitted in place (`vspaceUnmapAdmittedAt`), the root holds the
+the address is admitted (`vspaceUnmapAdmittedAt`), and the root holds the
 address in one slot only, so the unmap's erase leaves it absent
-(`RHTable.keyOnlyAt`), and the frame's object is rewritten in its slot.  With
-the remap's refusals passed (`vspaceRemapRefusal`), these are what make the
-map half admitted on the state the unmap leaves
-(`vspaceMapAdmittedAt_of_remapInPlace`).  Inline, so the decoded arguments are
-read as words and no record of them is built. -/
+(`RHTable.keyOnlyAt`).  With the remap's refusals passed
+(`vspaceRemapRefusal`), these are what make the map half admitted on the state
+the unmap leaves (`vspaceMapAdmittedAt_of_remapInPlace`); where they fail, the
+specification refuses (`vspaceMapOrRemapFromFrameCap_of_remapNotInPlace`).
+Inline, so the decoded arguments are read as words and no record of them is
+built. -/
 @[inline] def vspaceRemapInPlaceAt (st : SystemState)
-    (args : Architecture.SyscallArgDecode.VSpaceMapArgs) (frameCap : Capability)
-    (rootId : SeLe4n.ObjId) : Bool :=
+    (args : Architecture.SyscallArgDecode.VSpaceMapArgs) (rootId : SeLe4n.ObjId) : Bool :=
   vspaceUnmapAdmittedAt st args.asid args.vaddr rootId &&
   (match st.getVSpaceRoot? rootId with
    | some root => root.mappings.keyOnlyAt args.vaddr
-   | none => false) &&
-  st.objects.findsInPlace (frameCapObjId frameCap)
+   | none => false)
 
 /-- What a remap that passes its refusals has established, one fact per check. -/
 theorem vspaceRemapRefusal_ok {st : SystemState}
@@ -240,14 +230,14 @@ theorem vspaceMapAdmittedAt_of_remapInPlace (ec : Concurrency.CoreId)
     (args : Architecture.SyscallArgDecode.VSpaceMapArgs) (st : SystemState)
     (frameCap : Capability) (frame : FrameObject) (rootId : SeLe4n.ObjId)
     (hRf : vspaceRemapRefusal st args frameCap frame = .ok ())
-    (hIn : vspaceRemapInPlaceAt st args frameCap rootId = true) :
+    (hIn : vspaceRemapInPlaceAt st args rootId = true) :
     vspaceMapAdmittedAt (vspaceUnmapPerformAt ec args.asid args.vaddr rootId st) args frameCap
       frame rootId = true := by
   obtain ⟨oid, root0, hRes0, hAl, hAs, hVa, hTr, hAd, hWin, ⟨p, hV⟩, hCan, hPa, hWx, hRoom⟩ :=
     vspaceRemapRefusal_ok hRf
   unfold vspaceRemapInPlaceAt at hIn
   simp only [Bool.and_eq_true] at hIn
-  obtain ⟨⟨hU, hK⟩, hFF⟩ := hIn
+  obtain ⟨hU, hK⟩ := hIn
   unfold vspaceUnmapAdmittedAt at hU
   cases hGR : st.getVSpaceRoot? rootId with
   | none => simp [hGR] at hU
@@ -255,7 +245,7 @@ theorem vspaceMapAdmittedAt_of_remapInPlace (ec : Concurrency.CoreId)
   have hR : st.objects[rootId]? = some (.vspaceRoot root) :=
     (SystemState.getVSpaceRoot?_eq_some_iff st rootId root).1 hGR
   simp only [hGR, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hU hK
-  obtain ⟨⟨⟨⟨hRA, hNI⟩, -⟩, hH⟩, hInR⟩ := hU
+  obtain ⟨⟨⟨hRA, hNI⟩, -⟩, hH⟩ := hU
   have hRes := resolveAsidRoot_of_holds hNI hH hR hRA
   rw [hRes] at hRes0
   have hEq := Option.some.inj hRes0
@@ -265,8 +255,8 @@ theorem vspaceMapAdmittedAt_of_remapInPlace (ec : Concurrency.CoreId)
   subst hE1
   obtain ⟨-, hA, hM⟩ := vspaceUnmapPerformAt_fields (ec := ec) (vaddr := args.vaddr)
     (asid := args.asid) hR
-  obtain ⟨hR0, hNeT, hTT, hFindU⟩ := vspaceUnmapPerformAt_keys (ec := ec) (vaddr := args.vaddr)
-    (asid := args.asid) hR hInR
+  obtain ⟨hR0, hNeT, hTT⟩ := vspaceUnmapPerformAt_keys (ec := ec) (vaddr := args.vaddr)
+    (asid := args.asid) hR
   have hGR0 : (vspaceUnmapPerformAt ec args.asid args.vaddr rootId st).getVSpaceRoot? rootId =
       some (rootWithoutMapping args.vaddr root) :=
     (SystemState.getVSpaceRoot?_eq_some_iff _ rootId _).2 hR0
@@ -299,9 +289,9 @@ theorem vspaceMapAdmittedAt_of_remapInPlace (ec : Concurrency.CoreId)
   unfold Architecture.pageMappingAligned at hAl
   simp only [Bool.and_eq_true] at hAl
   unfold vspaceMapAdmittedAt
-  rw [hAd, hNotLive, hM, hV, hGR0, hFindU, hFindU]
+  rw [hAd, hNotLive, hM, hV, hGR0]
   simp [Architecture.asidTranslationReady, hRes0, hErase, hTr0, hWin, hCan, hPa, hWx,
-    Architecture.pageMappingAligned, hAl.1, hAl.2, hA0, hNI, hH0, hInR, hFF, hRoom]
+    Architecture.pageMappingAligned, hAl.1, hAl.2, hA0, hNI, hH0, hRoom]
 
 open SeLe4n.Kernel.RobinHood in
 /-- **An admitted remap is its writes**: the unmap in place, then the map in
@@ -313,7 +303,7 @@ theorem vspaceMapOrRemapFromFrameCap_of_remapAdmitted (tid : SeLe4n.ThreadId)
     (hRes : resolveVSpaceMapFrame tid args st = .ok (frameSlot, frameCap, frame))
     (hLive : capabilityMappingLive st frameCap = true)
     (hRf : vspaceRemapRefusal st args frameCap frame = .ok ())
-    (hIn : vspaceRemapInPlaceAt st args frameCap rootId = true) :
+    (hIn : vspaceRemapInPlaceAt st args rootId = true) :
     vspaceMapOrRemapFromFrameCap tid ec args st =
       .ok ((), vspaceMapPerformAt ec args.asid args.vaddr frame.base args.perms rootId
         (frameCapObjId frameCap) frameSlot.cnode frameSlot.slot
@@ -322,7 +312,7 @@ theorem vspaceMapOrRemapFromFrameCap_of_remapAdmitted (tid : SeLe4n.ThreadId)
   have hIn' := hIn
   unfold vspaceRemapInPlaceAt at hIn'
   simp only [Bool.and_eq_true] at hIn'
-  obtain ⟨⟨hU, -⟩, -⟩ := hIn'
+  obtain ⟨hU, hK⟩ := hIn'
   have hU' := hU
   unfold vspaceUnmapAdmittedAt at hU'
   cases hGR : st.getVSpaceRoot? rootId with
@@ -331,9 +321,13 @@ theorem vspaceMapOrRemapFromFrameCap_of_remapAdmitted (tid : SeLe4n.ThreadId)
   have hR : st.objects[rootId]? = some (.vspaceRoot root) :=
     (SystemState.getVSpaceRoot?_eq_some_iff st rootId root).1 hGR
   simp only [hGR, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hU'
-  obtain ⟨⟨⟨⟨hRA, hVa⟩, -⟩, hH⟩, hInR⟩ := hU'
-  obtain ⟨hR0, hNeT, hTT, -⟩ := vspaceUnmapPerformAt_keys (ec := ec) (vaddr := args.vaddr)
-    (asid := args.asid) hR hInR
+  obtain ⟨⟨⟨hRA, hVa⟩, -⟩, hH⟩ := hU'
+  obtain ⟨hR0, hNeT, hTT⟩ := vspaceUnmapPerformAt_keys (ec := ec) (vaddr := args.vaddr)
+    (asid := args.asid) hR
+  have hOnce : remapAddressHeldOnce st args = true := by
+    unfold remapAddressHeldOnce
+    rw [resolveAsidRoot_of_holds hVa hH hR hRA]
+    simpa [hGR] using hK
   let st0 := vspaceUnmapPerformAt ec args.asid args.vaddr rootId st
   have hGet : ∀ id, st0.objects[id]? = st.objects[id]? ∨
       (id = rootId ∧ st0.objects[id]? = some (.vspaceRoot (rootWithoutMapping args.vaddr root))) ∨
@@ -369,7 +363,7 @@ theorem vspaceMapOrRemapFromFrameCap_of_remapAdmitted (tid : SeLe4n.ThreadId)
     rw [resolveVSpaceMapFrame_congr tid args hT hCn hF]; exact hRes
   unfold vspaceMapOrRemapFromFrameCap
   rw [hRes]
-  simp only [hLive, ↓reduceIte, hRf]
+  simp only [hLive, ↓reduceIte, hRf, hOnce, Bool.not_true, Bool.false_eq_true]
   rw [vspaceUnmapPageWithShootdownAndIcacheBroadcast_of_admitted ec args.asid args.vaddr rootId st hU]
   exact vspaceMapFromFrameCap_of_admitted tid ec args _ frameSlot frameCap frame rootId hRes0 hMA
 
@@ -389,10 +383,64 @@ theorem vspaceMapOrRemapFromFrameCap_of_admitted (tid : SeLe4n.ThreadId)
     have h := hA
     unfold vspaceMapAdmittedAt at h
     simp only [Bool.and_eq_true, Bool.not_eq_true'] at h
-    exact h.1.1.1.1.1.1.1.1.1.1.1.1.2
+    exact h.1.1.1.1.1.1.1.1.1.1.2
   unfold vspaceMapOrRemapFromFrameCap
   rw [hRes]
   simp only [hLive, Bool.false_eq_true, ↓reduceIte]
   exact vspaceMapFromFrameCap_of_admitted tid ec args st frameSlot frameCap frame rootId hRes hA
+
+/-- **A remap past its refusals takes its mapping down in place**: the root the
+operands resolve carries the ASID, the ASID bindings name it, and the
+capability's live record is the address the call names, so the root maps it. -/
+theorem vspaceUnmapAdmittedAt_of_remap {st : SystemState}
+    {args : Architecture.SyscallArgDecode.VSpaceMapArgs} {frameCap : Capability}
+    {frame : FrameObject} {rootId : SeLe4n.ObjId} {r : VSpaceRoot}
+    (hRA : Architecture.resolveAsidRoot st args.asid = some (rootId, r))
+    (hLive : capabilityMappingLive st frameCap = true)
+    (hRf : vspaceRemapRefusal st args frameCap frame = .ok ()) :
+    vspaceUnmapAdmittedAt st args.asid args.vaddr rootId = true := by
+  obtain ⟨_, _, _, _, hAs, hVa, -⟩ := vspaceRemapRefusal_ok hRf
+  obtain ⟨hLk, hObj, hA⟩ :=
+    Architecture.resolveAsidRoot_some_implies_obj st args.asid rootId r hRA
+  have hV := Architecture.resolveAsidRoot_some_ne_invalid hRA
+  have hGR : st.getVSpaceRoot? rootId = some r := by
+    simp only [SystemState.getVSpaceRoot?, hObj]
+  have hM : (r.mappings[args.vaddr]?).isSome = true := by
+    cases hL : r.mappings[args.vaddr]? with
+    | some _ => rfl
+    | none =>
+      have hF := capabilityMappingLive_of_lookup_none (cap := frameCap)
+        (by rw [hAs]; exact hRA) (by rw [hVa]; exact hL)
+      rw [hLive] at hF
+      cases hF
+  unfold vspaceUnmapAdmittedAt
+  simp [hGR, hA, hV, hM, SystemState.asidHolds_of_asidLookup hLk]
+
+/-- **A remap whose address its root's table holds twice is refused**, before
+any write: past its refusals the take-down is admitted
+(`vspaceUnmapAdmittedAt_of_remap`), so the in-place conditions fail only where
+the table holds the address in more than one slot (`remapAddressHeldOnce`),
+which no table with no duplicate key does (`RHTable.keyOnlyAt_of_get?`). -/
+theorem vspaceMapOrRemapFromFrameCap_of_remapNotInPlace (tid : SeLe4n.ThreadId)
+    (ec : Concurrency.CoreId) (args : Architecture.SyscallArgDecode.VSpaceMapArgs)
+    (st : SystemState) (frameSlot : CSpaceAddr) (frameCap : Capability) (frame : FrameObject)
+    (rootId : SeLe4n.ObjId) (r : VSpaceRoot)
+    (hRes : resolveVSpaceMapFrame tid args st = .ok (frameSlot, frameCap, frame))
+    (hLive : capabilityMappingLive st frameCap = true)
+    (hRf : vspaceRemapRefusal st args frameCap frame = .ok ())
+    (hRA : Architecture.resolveAsidRoot st args.asid = some (rootId, r))
+    (hIn : vspaceRemapInPlaceAt st args rootId = false) :
+    vspaceMapOrRemapFromFrameCap tid ec args st = .error .illegalState := by
+  have hU := vspaceUnmapAdmittedAt_of_remap hRA hLive hRf
+  obtain ⟨-, hObj, -⟩ := Architecture.resolveAsidRoot_some_implies_obj st args.asid rootId r hRA
+  have hGR : st.getVSpaceRoot? rootId = some r := by
+    simp only [SystemState.getVSpaceRoot?, hObj]
+  have hOnce : remapAddressHeldOnce st args = false := by
+    unfold vspaceRemapInPlaceAt at hIn
+    unfold remapAddressHeldOnce
+    rw [hRA]
+    simpa [hU, hGR] using hIn
+  unfold vspaceMapOrRemapFromFrameCap
+  simp only [hRes, hLive, ↓reduceIte, hRf, hOnce, Bool.not_false]
 
 end SeLe4n.Kernel

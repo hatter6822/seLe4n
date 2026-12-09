@@ -2768,6 +2768,8 @@ theorem resolveSchedContextBindThread_refuses_idle_capability
   unfold syscallLookupArgumentCap syscallLookupCap syscallResolveCap
   simp only [SyscallGate.lookupSlot_mk, hRef, hSlot, hIdle, if_true, KernelError.forArgumentCap]
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **WS-BP BP7.1 (`v0.36.4`): the frame a `.vspaceMap` installs is one the
 caller holds a capability to, resolved through the caller's own CSpace — never
 a raw physical address.**
@@ -3939,6 +3941,8 @@ theorem carveRequestWordsK_eq {α : Type} (st : SystemState) (executingCore : Co
   all_goals simp only [carveRequestWordsK, carveRequestOf?]
   all_goals split <;> rfl
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **WS-BP BP7.1 (`v0.36.5`, child untypeds at slice 4, `v0.36.8`): the live
 `.untypedRetype` arm's transition** — seL4's `seL4_Untyped_Retype`, at every
 object kind since WS-ZA ZA5.4 part 14.
@@ -4029,6 +4033,8 @@ def irqHandlerSetNotificationFromCap (tid : SeLe4n.ThreadId)
       | .error e => .error (e.forArgumentCap irqHandlerNotificationCapNumber)
       | .ok (src, _, _) => irqHandlerSetNotification executingCore line src st
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **WS-SX SX53.2 part 3: the live `.asidPoolAssign` arm's transition** —
 seL4's `seL4_ARM_ASIDPool_Assign`.  The VSpace root capability is the caller's
 extra capability 0 (`root?`; none is `seL4_TruncatedMessage`, as seL4 refuses a
@@ -4088,6 +4094,8 @@ def resolveMakePoolSlots (callerTid : SeLe4n.ThreadId) (utAddr rootAddr : SeLe4n
       | .error f => .error (.failedLookup false f)
       | .ok rootRef => .ok (parent, SystemState.lookupSlotCap st rootRef)
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **WS-SX SX53.2 part 6: the live `.asidControlMakePool` arm's transition** —
 seL4's `seL4_ARM_ASIDControl_MakePool`.  The decode (seL4's `length < 2`), then
 the untyped and the destination root, the caller's extra capabilities 0 and 1
@@ -4261,6 +4269,74 @@ theorem asidControlMakePoolFromCap_of_refused {tid : SeLe4n.ThreadId}
         subst hPp
         unfold Architecture.asidControlMakePool
         rw [Architecture.asidControlMakePoolChecks_of_refused hD hA]
+
+/-- **The refusal a MakePool whose slots do not resolve answers**, read from
+the state: the slot resolution's (`resolveMakePoolSlots`), then seL4's checks
+in its order (`Architecture.asidControlMakePoolChecks`), which a destination
+walk that stops short refuses at the latest
+(`asidControlMakePoolFromCap_of_walkRefused`).  The live arm answers it on a
+walk that stops short, so no state is held. -/
+def asidControlMakePoolWalkRefusalAt (tid : SeLe4n.ThreadId) (utAddr rootAddr : SeLe4n.CPtr)
+    (index : SeLe4n.CPtr) (depth : Nat) (st : SystemState) : KernelError :=
+  match resolveMakePoolSlots tid utAddr rootAddr st with
+  | .error e => e
+  | .ok (parent, rootCap?) =>
+    match Architecture.asidControlMakePoolChecks parent rootCap? index depth st with
+    | .error e => e
+    -- Never taken on a walk that stops short (`asidControlMakePoolFromCap_of_walkRefused`).
+    | .ok _ => .illegalState
+
+/-- **A MakePool whose slots do not resolve is refused** with the refusal
+`asidControlMakePoolWalkRefusalAt` reads: the walk that stops short is the
+untyped's or the root's (the slot resolution's own refusal) or the destination's,
+which the checks refuse in their turn (`Architecture.asidControlDstSlot`). -/
+theorem asidControlMakePoolFromCap_of_walkRefused {tid : SeLe4n.ThreadId}
+    {utAddr rootAddr : SeLe4n.CPtr} {args : AsidControlMakePoolArgs} {st : SystemState}
+    {e0 : KernelError}
+    (hR : resolveIssuingSlotsAt tid utAddr rootAddr args.dstIndex args.dstDepth st = .error e0) :
+    asidControlMakePoolFromCap tid (some utAddr) (some rootAddr) (.ok args) st =
+      .error (asidControlMakePoolWalkRefusalAt tid utAddr rootAddr args.dstIndex args.dstDepth st) := by
+  unfold asidControlMakePoolWalkRefusalAt
+  unfold asidControlMakePoolFromCap
+  dsimp only
+  cases hS : resolveMakePoolSlots tid utAddr rootAddr st with
+  | error e => rfl
+  | ok pr =>
+  obtain ⟨parent, rootCap?⟩ := pr
+  dsimp only
+  unfold Architecture.asidControlMakePool
+  cases hC : Architecture.asidControlMakePoolChecks parent rootCap? args.dstIndex args.dstDepth st with
+  | error e => rfl
+  | ok q =>
+  exfalso
+  obtain ⟨dst, k⟩ := q
+  obtain ⟨_, _, _, _, _, _, _, _, _, hD, _⟩ := Architecture.asidControlMakePoolChecks_ok hC
+  unfold resolveMakePoolSlots at hS
+  unfold resolveIssuingSlotsAt at hR
+  cases hT : st.getTcb? tid with
+  | none => rw [hT] at hS; cases hS
+  | some callerTcb =>
+  rw [hT] at hS hR
+  simp only at hS hR
+  cases hP : lookupSlot callerTcb utAddr st with
+  | error f => rw [hP] at hS; cases hS
+  | ok p =>
+  rw [hP] at hS hR
+  simp only at hS hR
+  cases hQ : lookupSlot callerTcb rootAddr st with
+  | error f => rw [hQ] at hS; cases hS
+  | ok rootRef =>
+  rw [hQ] at hS hR
+  simp only [Except.ok.injEq, Prod.mk.injEq] at hS hR
+  obtain ⟨-, rfl⟩ := hS
+  unfold Architecture.asidControlDstSlot at hD
+  cases hK : SystemState.lookupSlotCap st rootRef with
+  | none => rw [hK] at hD; cases hD
+  | some rootCap =>
+  rw [hK] at hD hR
+  simp only at hD hR
+  rw [hD] at hR
+  cases hR
 
 /-- **WS-ZA ZA6.32**: what a successful `.irqControlGet` consists of — the
 decode, the line checks, the resolved slots, and the issue. -/
@@ -4577,6 +4653,8 @@ def frameCapObjId (cap : Capability) : SeLe4n.ObjId :=
   | .object id => id
   | _ => SeLe4n.ObjId.sentinel
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **WS-BP BP7.1: the `.vspaceMap` arm past its address-space check, named.**
 
 Resolve the invoked frame capability (`resolveVSpaceMapFrame`), check what
@@ -5035,6 +5113,18 @@ theorem resolvePageMapOperands_unassigned {tid : SeLe4n.ThreadId}
   unfold resolvePageMapOperands
   simp only [hR, hV, hU, ↓reduceIte]
 
+/-- **The remap's address is held in one slot of its root's table**: the root
+the ASID resolves to holds the address in the slot its probe finds and in no
+other (`RHTable.keyOnlyAt`), so the take-down's erase leaves it absent
+(`RHTable.get?_erase_self_of_keyOnlyAt`).  Every table with no duplicate key
+holds a present key so (`RHTable.keyOnlyAt_of_get?`). -/
+def remapAddressHeldOnce (st : SystemState) (args : VSpaceMapArgs) : Bool :=
+  match Architecture.resolveAsidRoot st args.asid with
+  | some (_, root) => root.mappings.keyOnlyAt args.vaddr
+  | none => false
+
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **`seL4_ARM_Page_Map` on a frame capability: a fresh mapping, or a remap.**
 seL4's `decodeARMFrameInvocation` takes a capability whose recorded mapping is
 in place as a remap, and decides all of its refusals before it writes
@@ -5046,7 +5136,12 @@ flush and the shootdown round, so no core keeps the old rights) and the frame
 mapped again in its place (`vspaceMapFromFrameCap`, which records the new
 mapping on the same capability).  Either half refusing refuses the whole call,
 which then writes nothing; on a store the checks admit, neither does
-(`vspaceMapOrRemapFromFrameCap_of_remapAdmitted`).  A capability whose record
+(`vspaceMapOrRemapFromFrameCap_of_remapAdmitted`).  The take-down erases the
+address from the root's table, which leaves it absent only where the table
+holds it in one slot (`remapAddressHeldOnce`); every table with no duplicate
+key does (`RHTable.keyOnlyAt_of_get?`), and a table that holds it twice is
+refused with `illegalState` before any write
+(`vspaceMapOrRemapFromFrameCap_of_remapNotInPlace`).  A capability whose record
 has gone stale, or that records none, maps as a fresh mapping. -/
 def vspaceMapOrRemapFromFrameCap (tid : SeLe4n.ThreadId) (executingCore : Concurrency.CoreId)
     (args : VSpaceMapArgs) : Kernel Unit :=
@@ -5058,6 +5153,7 @@ def vspaceMapOrRemapFromFrameCap (tid : SeLe4n.ThreadId) (executingCore : Concur
         match vspaceRemapRefusal st args frameCap frame with
         | .error e => .error e
         | .ok () =>
+          if !remapAddressHeldOnce st args then .error .illegalState else
           match Architecture.vspaceUnmapPageWithShootdownAndIcacheBroadcast executingCore
               args.asid args.vaddr st with
           | .error e => .error e
@@ -5146,7 +5242,9 @@ theorem vspaceMapOrRemapFromFrameCap_cases {tid : SeLe4n.ThreadId}
       · cases h
       · split at h
         · cases h
-        · next st0 hU => exact .inr ⟨st0, hU, h⟩
+        · split at h
+          · cases h
+          · next st0 hU => exact .inr ⟨st0, hU, h⟩
     · exact .inl h
 
 /-- **A property both the unmap and a fresh mapping keep, and that composes,
@@ -5164,6 +5262,8 @@ theorem vspaceMapOrRemapFromFrameCap_closed {tid : SeLe4n.ThreadId}
   · exact hMap _ _ hM
   · exact hTrans _ _ _ (hUnmap _ _ hU) (hMap _ _ hM)
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **The `.tcbBindNotification` arm, with its bind as a parameter.**  The
 notification is extra capability 0 (WS-SX SX6.4, `tcbBindNotificationArgsOf`),
 resolved through the caller's CSpace; `bind` then binds it to the TCB the
@@ -6661,6 +6761,8 @@ theorem asidPoolAssignLabelGate_preserves_asidBindingsLabelled {ctx : LabelingCo
     (asidPoolAssignLabelAdmits_eq (asidPoolAssignLabelGate_admits h hX hR hC)
       (Architecture.asidPoolAssignChecks_ok hC).2.2.2.2) hA
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **The flow gates of the two capability-only service arms.**  The service
 query reads the registration its endpoint records, and the revoke removes it,
 so each is a read or a write of the endpoint its extra capability 0 names
@@ -9718,6 +9820,8 @@ step over the pre-state's taint (`dispatchCheckedArmThenTaintFused_eq`). -/
           st.declassificationAudit.length
           (sourceTaint (planSourceWords (syscallTaintPlan st tid decoded) st)) st
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **The compiled general dispatcher's arm and taint step, once the caller's
 gate is known** (WS-SX SX36): a reply-receive whose reply answers and whose
 receive capability the gate refuses runs the one compiled after-reply route
@@ -9759,6 +9863,8 @@ theorem dispatchCheckedImplArm_of_entryOrder {ctx : LabelingContext}
       · rfl
   · rw [if_neg hRR]
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- WS-ZA ZA1.1: the compiled `dispatchSyscallChecked`.  It reads what the taint
 step needs of the pre-state before the arm, so the arm owns the state it writes
 (WS-ZA D1).  WS-ZA ZA5.12: the taint it reads is the

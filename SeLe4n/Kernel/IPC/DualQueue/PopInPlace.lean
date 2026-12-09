@@ -16,7 +16,7 @@ delete's cancellation of an endpoint's waiters, which is why the pop sits below
 all of them rather than inside the send.
 
 What makes the proof go without a table invariant is that each write either
-rewrites a key where it stands (`RHTable.findsInPlace`) or maps one slot's value
+rewrites a key where it stands (`RHTable.findsKey`) or maps one slot's value
 (`RHTable.mapValueAt`): neither moves a key, so the in-place question asked of
 the pre-state stays answered along the chain (`objectsKeepFinds`).
 -/
@@ -27,9 +27,9 @@ variable {α β : Type} [BEq α] [Hashable α]
 
 /-- Mapping one slot's value moves no key, so every in-place question is
 answered as before. -/
-theorem RHTable.findsInPlace_mapValueAt (t : RHTable α β) (k k' : α) (f : β → β) :
-    (t.mapValueAt k f).findsInPlace k' = t.findsInPlace k' := by
-  unfold RHTable.findsInPlace RHTable.mapValueAt
+theorem RHTable.findsKey_mapValueAt (t : RHTable α β) (k k' : α) (f : β → β) :
+    (t.mapValueAt k f).findsKey k' = t.findsKey k' := by
+  unfold RHTable.findsKey RHTable.mapValueAt
   dsimp only
   rw [findIdxLoop_modify_mapValue]
 
@@ -41,7 +41,7 @@ open SeLe4n.Kernel.RobinHood
 
 /-- Every key's in-place question is answered in `st'` as in `st`. -/
 def objectsKeepFinds (st' st : SystemState) : Prop :=
-  ∀ k, st'.objects.findsInPlace k = st.objects.findsInPlace k
+  ∀ k, st'.objects.findsKey k = st.objects.findsKey k
 
 namespace objectsKeepFinds
 
@@ -94,21 +94,21 @@ theorem tcbAsQueueHead_eq (t : TCB) :
 
 /-- WS-ZA ZA4.7: **the send rendezvous writes only its slots** — the endpoint,
 the popped receiver and its successor each rewritten where it stands
-(`RHTable.findsInPlace`), each store changing only `objects`
+(`RHTable.findsKey`), each store changing only `objects`
 (`storeLeavesIndexAndTypes`), the receiver and its successor distinct,
 unreserved TCBs. -/
 @[inline] def sendWakesInPlace (st : SystemState) (endpointId : SeLe4n.ObjId)
     (head : SeLe4n.ThreadId) (next : Option SeLe4n.ThreadId) : Bool :=
   !head.isReserved &&
   storeLeavesIndexAndTypes st endpointId .endpoint &&
-  st.objects.findsInPlace endpointId &&
+  st.objects.findsKey endpointId &&
   storeLeavesIndexAndTypes st head.toObjId .tcb &&
-  st.objects.findsInPlace head.toObjId &&
+  st.objects.findsKey head.toObjId &&
   (match next with
    | none => true
    | some n => !n.isReserved && n != head &&
        storeLeavesIndexAndTypes st n.toObjId .tcb &&
-       st.objects.findsInPlace n.toObjId &&
+       st.objects.findsKey n.toObjId &&
        (st.getTcb? n).isSome)
 
 /-- `sendWakesInPlace` asked of the successor's link **code**, as a compiled
@@ -118,16 +118,16 @@ has a successor (`sendWakesInPlaceCode_eq`). -/
     (head : SeLe4n.ThreadId) (nextCode : Nat) : Bool :=
   !head.isReserved &&
   storeLeavesIndexAndTypes st endpointId .endpoint &&
-  st.objects.findsInPlace endpointId &&
+  st.objects.findsKey endpointId &&
   storeLeavesIndexAndTypes st head.toObjId .tcb &&
-  st.objects.findsInPlace head.toObjId &&
+  st.objects.findsKey head.toObjId &&
   (match nextCode with
    | 0 => true
    | c + 1 =>
        let n : SeLe4n.ThreadId := ⟨c⟩
        !n.isReserved && n != head &&
        storeLeavesIndexAndTypes st n.toObjId .tcb &&
-       st.objects.findsInPlace n.toObjId &&
+       st.objects.findsKey n.toObjId &&
        (st.getTcb? n).isSome)
 
 theorem sendWakesInPlaceCode_eq (st : SystemState) (endpointId : SeLe4n.ObjId)
@@ -226,10 +226,10 @@ theorem popHead_inPlace (st : SystemState) (endpointId : SeLe4n.ObjId) (isReceiv
   have hLE' : ∀ e : Endpoint, storeLeavesIndexAndTypes st endpointId
       (KernelObject.endpoint e).objectType = true := fun _ => by
     simpa only [KernelObject.objectType] using hLE
-  have hF1 : ∀ k, S1.objects.findsInPlace k = st.objects.findsInPlace k := fun k => by
-    rw [hS1]; exact RHTable.findsInPlace_insert_of_findsInPlace k _ hFE
+  have hF1 : ∀ k, S1.objects.findsKey k = st.objects.findsKey k := fun k => by
+    rw [hS1]; exact RHTable.findsKey_insert_of_findsKey k _ hFE
   have hG1 : ∀ k, endpointId ≠ k → S1.objects[k]? = st.objects[k]? := fun k hk => by
-    rw [hS1]; exact RHTable.get?_insert_ne_of_findsInPlace k _ hFE hk
+    rw [hS1]; exact RHTable.get?_insert_ne_of_findsKey k _ hFE hk
   have hL1 : ∀ {id ty}, storeLeavesIndexAndTypes st id ty = true →
       storeLeavesIndexAndTypes S1 id ty = true := fun h => by
     rw [hS1]; exact storeLeavesIndexAndTypes_insert_inPlace hFE hNotV h
@@ -248,13 +248,13 @@ theorem popHead_inPlace (st : SystemState) (endpointId : SeLe4n.ObjId) (isReceiv
         .ok (S1.updateTcb head tcbOffQueue) :=
       modifyTcb_eq_updateTcb _ hRes hT1 (hL1 hLH)
     rw [hQ]
-    have hFH1 : S1.objects.findsInPlace head.toObjId = true := (hF1 _).trans hFH
+    have hFH1 : S1.objects.findsKey head.toObjId = true := (hF1 _).trans hFH
     exact ⟨rfl,
-      { head_tcb := updateTcb_getTcb?_self_of_findsInPlace _ hT1 hFH1
-        keepsFinds := fun k => (updateTcb_findsInPlace _ hT1 hFH1 k).trans (hF1 k)
+      { head_tcb := updateTcb_getTcb?_self_of_findsKey _ hT1 hFH1
+        keepsFinds := fun k => (updateTcb_findsKey _ hT1 hFH1 k).trans (hF1 k)
         leaves := fun h => updateTcb_storeLeaves _ hT1 hFH1 (hL1 h)
         other := fun x hEx hHx _ =>
-          (updateTcb_get?_ne_of_findsInPlace _ hT1 hFH1 hHx).trans (hG1 x hEx) }⟩
+          (updateTcb_get?_ne_of_findsKey _ hT1 hFH1 hHx).trans (hG1 x hEx) }⟩
   | some n =>
     rw [hN] at hNx
     simp only [Bool.and_eq_true, Bool.not_eq_true', bne_iff_ne, ne_eq] at hNx
@@ -294,13 +294,13 @@ theorem popHead_inPlace (st : SystemState) (endpointId : SeLe4n.ObjId) (isReceiv
     simp only
     obtain ⟨S2, hS2⟩ : ∃ S2 : SystemState, S2 = S1.updateTcb n g := ⟨_, rfl⟩
     rw [← hS2]
-    have hFn1 : S1.objects.findsInPlace n.toObjId = true := (hF1 _).trans hFN
+    have hFn1 : S1.objects.findsKey n.toObjId = true := (hF1 _).trans hFN
     have hT2 : S2.getTcb? head = some ht := by
       rw [hS2, SystemState.getTcb?_eq_some_iff,
-        updateTcb_get?_ne_of_findsInPlace g hTn1 hFn1 hNeNH]
+        updateTcb_get?_ne_of_findsKey g hTn1 hFn1 hNeNH]
       exact (SystemState.getTcb?_eq_some_iff _ _ _).mp hT1
-    have hF2 : ∀ k, S2.objects.findsInPlace k = st.objects.findsInPlace k := fun k => by
-      rw [hS2, updateTcb_findsInPlace g hTn1 hFn1, hF1]
+    have hF2 : ∀ k, S2.objects.findsKey k = st.objects.findsKey k := fun k => by
+      rw [hS2, updateTcb_findsKey g hTn1 hFn1, hF1]
     have hL2 : ∀ {id ty}, storeLeavesIndexAndTypes st id ty = true →
         storeLeavesIndexAndTypes S2 id ty = true := fun h => by
       rw [hS2]; exact updateTcb_storeLeaves g hTn1 hFn1 (hL1 h)
@@ -308,14 +308,14 @@ theorem popHead_inPlace (st : SystemState) (endpointId : SeLe4n.ObjId) (isReceiv
         .ok (S2.updateTcb head tcbOffQueue) :=
       modifyTcb_eq_updateTcb _ hRes hT2 (hL2 hLH)
     rw [hQ]
-    have hFH2 : S2.objects.findsInPlace head.toObjId = true := (hF2 _).trans hFH
+    have hFH2 : S2.objects.findsKey head.toObjId = true := (hF2 _).trans hFH
     exact ⟨rfl,
-      { head_tcb := updateTcb_getTcb?_self_of_findsInPlace _ hT2 hFH2
-        keepsFinds := fun k => (updateTcb_findsInPlace _ hT2 hFH2 k).trans (hF2 k)
+      { head_tcb := updateTcb_getTcb?_self_of_findsKey _ hT2 hFH2
+        keepsFinds := fun k => (updateTcb_findsKey _ hT2 hFH2 k).trans (hF2 k)
         leaves := fun h => updateTcb_storeLeaves _ hT2 hFH2 (hL2 h)
         other := fun x hEx hHx hNx' => by
-          rw [updateTcb_get?_ne_of_findsInPlace _ hT2 hFH2 hHx, hS2,
-            updateTcb_get?_ne_of_findsInPlace g hTn1 hFn1 (hNx' n rfl)]
+          rw [updateTcb_get?_ne_of_findsKey _ hT2 hFH2 hHx, hS2,
+            updateTcb_get?_ne_of_findsKey g hTn1 hFn1 (hNx' n rfl)]
           exact hG1 x hEx }⟩
 
 end SeLe4n.Kernel

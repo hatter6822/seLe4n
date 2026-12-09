@@ -5,7 +5,7 @@
 # under certain conditions. See: https://github.com/hatter6822/seLe4n/blob/main/LICENSE
 
 name = "seLe4n"
-version = "0.37.129"
+version = "0.37.130"
 defaultTargets = ["sele4n"]
 
 # Every Lean warning is an error, in every library, test and executable target:

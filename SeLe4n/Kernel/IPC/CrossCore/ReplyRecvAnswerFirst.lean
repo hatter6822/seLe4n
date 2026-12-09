@@ -28,16 +28,6 @@ namespace SeLe4n.Kernel
 
 open SeLe4n.Model SeLe4n.Kernel.RobinHood SeLe4n.Kernel.Concurrency
 
-theorem applyReceiveLegPipHandoff_noResizeDue (Z : SystemState)
-    (receiver dequeued walked : SeLe4n.ThreadId) (ec : CoreId) (hNo : Z.objects.noResizeDue) :
-    (applyReceiveLegPipHandoff Z receiver dequeued walked ec).objects.noResizeDue := by
-  unfold applyReceiveLegPipHandoff applyReceiverPipHandoff
-  split
-  · exact hNo
-  · split
-    · exact propagatePipChainCrossCore_noResizeDue _ _ _ hNo
-    · exact hNo
-
 section Tail
 
 variable (r : SeLe4n.ThreadId) (ρ : SeLe4n.RegisterFile → SeLe4n.RegisterFile)
@@ -49,7 +39,7 @@ post-receive donation and the priority hand-off. -/
 theorem replyRecvReceiveTail_answer (epId : SeLe4n.ObjId) (tid : SeLe4n.ThreadId)
     (rid : SeLe4n.ReplyId) (rs : SeLe4n.ThreadId) (ec : CoreId)
     (ret? : Option (SeLe4n.SchedContextId × SeLe4n.ThreadId)) (Z : SystemState)
-    (hNo : Z.objects.noResizeDue) (hR : r ≠ tid)
+    (hR : r ≠ tid)
     (hHead : receiveRendezvousSender? (receiveReturnSchedContext true Z tid) epId ≠ some r) :
     (match endpointReceiveDualWithCapsOnCore epId tid (some rid) ec
         (receiveReturnSchedContext true (Z.mapTcbInPlace r (TCB.withAnswerSlots ρ μ id κ)) tid) with
@@ -67,67 +57,58 @@ theorem replyRecvReceiveTail_answer (epId : SeLe4n.ObjId) (tid : SeLe4n.ThreadId
           | .ok ((), st3) => .ok (summary, applyReceiveLegPipHandoff st3 tid nextThread rs ec)).map
       (fun p : CapTransferSummary × SystemState =>
         (p.1, p.2.mapTcbInPlace r (TCB.withAnswerSlots ρ μ id κ))) := by
-  have hNo1 := receiveReturnSchedContext_noResizeDue true Z tid hNo
-  rw [receiveReturnSchedContext_answer r ρ μ κ true Z tid hNo hR,
-    endpointReceiveDualWithCapsOnCore_answer r ρ μ κ _ epId tid (some rid) ec hHead (Ne.symm hR) hNo1]
-  have hNo2 := endpointReceiveDualWithCapsOnCore_noResizeDue _ epId tid (some rid) ec hNo1
+  rw [receiveReturnSchedContext_answer r ρ μ κ true Z tid hR,
+    endpointReceiveDualWithCapsOnCore_answer r ρ μ κ _ epId tid (some rid) ec hHead (Ne.symm hR)]
   generalize endpointReceiveDualWithCapsOnCore epId tid (some rid) ec
-    (receiveReturnSchedContext true Z tid) = p at hNo2 ⊢
+    (receiveReturnSchedContext true Z tid) = p at ⊢
   obtain ⟨st2, res⟩ := p
   cases res with
   | error e => rfl
   | ok v =>
     obtain ⟨nt, summary, x⟩ := v
-    dsimp only at hNo2 ⊢
-    rw [replyRecvPostReceiveDonation_answer r ρ μ κ tid rs nt ec ret? st2 hNo2]
+    dsimp only at ⊢
+    rw [replyRecvPostReceiveDonation_answer r ρ μ κ tid rs nt ec ret? st2]
     cases hP : replyRecvPostReceiveDonation tid rs nt ec ret? st2 with
     | error e => rfl
     | ok w =>
       obtain ⟨⟨⟩, st3⟩ := w
-      have hNo3 := (replyRecvPostReceiveDonation_noResizeDue_answerReadsKept tid tid rs nt ec
-        ret? st2 st3 hNo2 hP).1
       dsimp only [Except.map]
-      rw [applyReceiveLegPipHandoff_answer r ρ μ κ st3 tid nt rs ec hNo3]
+      rw [applyReceiveLegPipHandoff_answer r ρ μ κ st3 tid nt rs ec]
 
 
-/-- **The tail's result**: it keeps no resize due and what the stage reads off
-the caller `c`, which is neither the receiver nor the send queue's head. -/
-theorem replyRecvReceiveTail_noResizeDue_answerReadsKept (c : SeLe4n.ThreadId)
+/-- **The tail's result**: it keeps what the stage reads off the caller `c`,
+which is neither the receiver nor the send queue's head. -/
+theorem replyRecvReceiveTail_answerReadsKept (c : SeLe4n.ThreadId)
     (epId : SeLe4n.ObjId) (tid : SeLe4n.ThreadId) (rid : SeLe4n.ReplyId) (rs : SeLe4n.ThreadId)
     (ec : CoreId) (ret? : Option (SeLe4n.SchedContextId × SeLe4n.ThreadId)) (Z : SystemState)
-    (hNo : Z.objects.noResizeDue) (hc : c ≠ tid)
+    (hc : c ≠ tid)
     (hHead : receiveRendezvousSender? (receiveReturnSchedContext true Z tid) epId ≠ some c)
     (st2 : SystemState) (nt : SeLe4n.ThreadId) (summary : CapTransferSummary)
     (x : Option (CoreId × SgiKind))
     (hRx : endpointReceiveDualWithCapsOnCore epId tid (some rid) ec
       (receiveReturnSchedContext true Z tid) = (st2, .ok (nt, summary, x)))
     (st3 : SystemState) (hP : replyRecvPostReceiveDonation tid rs nt ec ret? st2 = .ok ((), st3)) :
-    (applyReceiveLegPipHandoff st3 tid nt rs ec).objects.noResizeDue ∧
-      answerReadsKept c Z (applyReceiveLegPipHandoff st3 tid nt rs ec) := by
-  have hNo1 := receiveReturnSchedContext_noResizeDue true Z tid hNo
-  have hK1 := receiveReturnSchedContext_answerReadsKept c true Z tid hNo
-  have hNo2 := endpointReceiveDualWithCapsOnCore_noResizeDue _ epId tid (some rid) ec hNo1
+    answerReadsKept c Z (applyReceiveLegPipHandoff st3 tid nt rs ec) := by
+  have hK1 := receiveReturnSchedContext_answerReadsKept c true Z tid
   have hK2 := endpointReceiveDualWithCapsOnCore_answerReadsKept c _ epId tid (some rid) ec
-    hHead (Ne.symm hc) hNo1
-  rw [hRx] at hNo2 hK2
-  obtain ⟨hNo3, hK3⟩ :=
-    replyRecvPostReceiveDonation_noResizeDue_answerReadsKept c tid rs nt ec ret? st2 st3 hNo2 hP
-  exact ⟨applyReceiveLegPipHandoff_noResizeDue st3 tid nt rs ec hNo3,
-    (hK1.trans hK2).trans (hK3.trans (applyReceiveLegPipHandoff_answerReadsKept c st3 tid nt rs ec hNo3))⟩
+    hHead (Ne.symm hc)
+  rw [hRx] at hK2
+  have hK3 := replyRecvPostReceiveDonation_answerReadsKept c tid rs nt ec ret? st2 st3 hP
+  exact (hK1.trans hK2).trans (hK3.trans (applyReceiveLegPipHandoff_answerReadsKept c st3 tid nt rs ec))
 
 
 /-- **The answer moves ahead of the tail.**  An answer that is the caller's
 slot write on the tail's entry state and on every state the tail can reach
-(one with no resize due and the caller's reads kept) can be written before the
+(one that keeps the caller's reads) can be written before the
 tail instead of after it. -/
 theorem replyRecvReceiveTail_answerFirst (c : SeLe4n.ThreadId)
     (F : SystemState → SystemState)
     (epId : SeLe4n.ObjId) (tid : SeLe4n.ThreadId) (rid : SeLe4n.ReplyId) (rs : SeLe4n.ThreadId)
     (ec : CoreId) (ret? : Option (SeLe4n.SchedContextId × SeLe4n.ThreadId)) (Z : SystemState)
-    (hNo : Z.objects.noResizeDue) (hc : c ≠ tid)
+    (hc : c ≠ tid)
     (hHead : receiveRendezvousSender? (receiveReturnSchedContext true Z tid) epId ≠ some c)
     (hFZ : F Z = Z.mapTcbInPlace c (TCB.withAnswerSlots ρ μ id κ))
-    (hFX : ∀ X : SystemState, X.objects.noResizeDue → answerReadsKept c Z X →
+    (hFX : ∀ X : SystemState, answerReadsKept c Z X →
       F X = X.mapTcbInPlace c (TCB.withAnswerSlots ρ μ id κ)) :
     (match endpointReceiveDualWithCapsOnCore epId tid (some rid) ec
         (receiveReturnSchedContext true (F Z) tid) with
@@ -143,7 +124,7 @@ theorem replyRecvReceiveTail_answerFirst (c : SeLe4n.ThreadId)
           match replyRecvPostReceiveDonation tid rs nextThread ec ret? st2 with
           | .error e => .error e
           | .ok ((), st3) => .ok (summary, F (applyReceiveLegPipHandoff st3 tid nextThread rs ec))) := by
-  rw [hFZ, replyRecvReceiveTail_answer c ρ μ κ epId tid rid rs ec ret? Z hNo hc hHead]
+  rw [hFZ, replyRecvReceiveTail_answer c ρ μ κ epId tid rid rs ec ret? Z hc hHead]
   cases hRx : endpointReceiveDualWithCapsOnCore epId tid (some rid) ec
       (receiveReturnSchedContext true Z tid) with
   | mk st2 res =>
@@ -156,20 +137,20 @@ theorem replyRecvReceiveTail_answerFirst (c : SeLe4n.ThreadId)
       | error e => rfl
       | ok w =>
         obtain ⟨⟨⟩, st3⟩ := w
-        obtain ⟨hNoF, hKF⟩ := replyRecvReceiveTail_noResizeDue_answerReadsKept c epId tid rid rs ec
-          ret? Z hNo hc hHead st2 nt summary x hRx st3 hP
+        have hKF := replyRecvReceiveTail_answerReadsKept c epId tid rid rs ec
+          ret? Z hc hHead st2 nt summary x hRx st3 hP
         dsimp only [Except.map]
-        rw [hFX _ hNoF hKF]
+        rw [hFX _ hKF]
 
 /-- **An answer that writes nothing** moves ahead of the tail too. -/
 theorem replyRecvReceiveTail_inertFirst (c : SeLe4n.ThreadId)
     (F : SystemState → SystemState)
     (epId : SeLe4n.ObjId) (tid : SeLe4n.ThreadId) (rid : SeLe4n.ReplyId) (rs : SeLe4n.ThreadId)
     (ec : CoreId) (ret? : Option (SeLe4n.SchedContextId × SeLe4n.ThreadId)) (Z : SystemState)
-    (hNo : Z.objects.noResizeDue) (hc : c ≠ tid)
+    (hc : c ≠ tid)
     (hHead : receiveRendezvousSender? (receiveReturnSchedContext true Z tid) epId ≠ some c)
     (hFZ : F Z = Z)
-    (hFX : ∀ X : SystemState, X.objects.noResizeDue → answerReadsKept c Z X → F X = X) :
+    (hFX : ∀ X : SystemState, answerReadsKept c Z X → F X = X) :
     (match endpointReceiveDualWithCapsOnCore epId tid (some rid) ec
         (receiveReturnSchedContext true (F Z) tid) with
       | (_, .error e) => (Except.error e : Except KernelError (CapTransferSummary × SystemState))
@@ -197,10 +178,10 @@ theorem replyRecvReceiveTail_inertFirst (c : SeLe4n.ThreadId)
       | error e => rfl
       | ok w =>
         obtain ⟨⟨⟩, st3⟩ := w
-        obtain ⟨hNoF, hKF⟩ := replyRecvReceiveTail_noResizeDue_answerReadsKept c epId tid rid rs ec
-          ret? Z hNo hc hHead st2 nt summary x hRx st3 hP
+        have hKF := replyRecvReceiveTail_answerReadsKept c epId tid rid rs ec
+          ret? Z hc hHead st2 nt summary x hRx st3 hP
         dsimp only
-        rw [hFX _ hNoF hKF]
+        rw [hFX _ hKF]
 
 
 end Tail
@@ -224,11 +205,11 @@ noncomputable abbrev deliveredAnswerSlots (m : IpcMessage) (n : Nat) : TCB → T
 /-- **Staging a short message is its slot write**, read off what the stage reads
 alone: a ready thread holding a message of at most four words. -/
 theorem stageDeliveredMessage_of_answerReads (X : SystemState) (c : SeLe4n.ThreadId) (n : Nat)
-    (m : IpcMessage) (hNo : X.objects.noResizeDue)
+    (m : IpcMessage)
     (hR : (X.getTcb? c).map tcbAnswerReads = some (.ready, some m))
     (hS : m.registers.size ≤ 4) :
     stageDeliveredMessage X c n = X.mapTcbInPlace c (deliveredAnswerSlots m n) := by
-  rw [stageDeliveredMessage_eq_answerSlots X c n hNo]
+  rw [stageDeliveredMessage_eq_answerSlots X c n]
   cases hT : X.getTcb? c with
   | none => rw [hT] at hR; cases hR
   | some t =>
@@ -243,10 +224,10 @@ theorem stageDeliveredMessage_of_answerReads (X : SystemState) (c : SeLe4n.Threa
 /-- **Staging writes nothing** on a thread that is not a ready one holding a
 message. -/
 theorem stageDeliveredMessage_of_answerReads_inert (X : SystemState) (c : SeLe4n.ThreadId)
-    (n : Nat) (hNo : X.objects.noResizeDue)
+    (n : Nat)
     (hR : ∀ m, (X.getTcb? c).map tcbAnswerReads ≠ some (.ready, some m)) :
     stageDeliveredMessage X c n = X := by
-  rw [stageDeliveredMessage_eq_answerSlots X c n hNo]
+  rw [stageDeliveredMessage_eq_answerSlots X c n]
   cases hT : X.getTcb? c with
   | none => rfl
   | some t =>
@@ -272,7 +253,7 @@ the physical-write log is then empty on every state). -/
 theorem replyRecvReceiveTail_stageFirst (c : SeLe4n.ThreadId) (n : Nat)
     (epId : SeLe4n.ObjId) (tid : SeLe4n.ThreadId) (rid : SeLe4n.ReplyId) (rs : SeLe4n.ThreadId)
     (ec : CoreId) (ret? : Option (SeLe4n.SchedContextId × SeLe4n.ThreadId)) (Z : SystemState)
-    (hNo : Z.objects.noResizeDue) (hc : c ≠ tid)
+    (hc : c ≠ tid)
     (hHead : receiveRendezvousSender? (receiveReturnSchedContext true Z tid) epId ≠ some c)
     (hLog : ∀ t m, Z.getTcb? c = some t → t.pendingMessage = some m → m.registers.size ≤ 4) :
     (match endpointReceiveDualWithCapsOnCore epId tid (some rid) ec
@@ -300,24 +281,24 @@ theorem replyRecvReceiveTail_stageFirst (c : SeLe4n.ThreadId) (n : Nat)
         simp only [Option.map_some, tcbAnswerReads, Option.some.injEq, Prod.mk.injEq] at hm
         exact hLog t m hT hm.2
     exact replyRecvReceiveTail_answerFirst _ _ _ c (fun X => stageDeliveredMessage X c n)
-      epId tid rid rs ec ret? Z hNo hc hHead
-      (stageDeliveredMessage_of_answerReads Z c n m hNo hm hS)
-      (fun X hNoX hK => stageDeliveredMessage_of_answerReads X c n m hNoX
+      epId tid rid rs ec ret? Z hc hHead
+      (stageDeliveredMessage_of_answerReads Z c n m hm hS)
+      (fun X hK => stageDeliveredMessage_of_answerReads X c n m
         (by unfold answerReadsKept at hK; rw [hK]; exact hm) hS)
   · have hM' : ∀ m, (Z.getTcb? c).map tcbAnswerReads ≠ some (.ready, some m) :=
       fun m h => hM ⟨m, h⟩
     exact replyRecvReceiveTail_inertFirst c (fun X => stageDeliveredMessage X c n)
-      epId tid rid rs ec ret? Z hNo hc hHead
-      (stageDeliveredMessage_of_answerReads_inert Z c n hNo hM')
-      (fun X hNoX hK => stageDeliveredMessage_of_answerReads_inert X c n hNoX
+      epId tid rid rs ec ret? Z hc hHead
+      (stageDeliveredMessage_of_answerReads_inert Z c n hM')
+      (fun X hK => stageDeliveredMessage_of_answerReads_inert X c n
         (fun m h => hM' m (by unfold answerReadsKept at hK; rw [← hK]; exact h)))
 
 /-- **The restart moves ahead of the tail**: it is the caller's slot write on
-every state with no resize due. -/
+every state. -/
 theorem replyRecvReceiveTail_restartFirst (c : SeLe4n.ThreadId) (f : FaultRestartFrame)
     (epId : SeLe4n.ObjId) (tid : SeLe4n.ThreadId) (rid : SeLe4n.ReplyId) (rs : SeLe4n.ThreadId)
     (ec : CoreId) (ret? : Option (SeLe4n.SchedContextId × SeLe4n.ThreadId)) (Z : SystemState)
-    (hNo : Z.objects.noResizeDue) (hc : c ≠ tid)
+    (hc : c ≠ tid)
     (hHead : receiveRendezvousSender? (receiveReturnSchedContext true Z tid) epId ≠ some c) :
     (match endpointReceiveDualWithCapsOnCore epId tid (some rid) ec
         (receiveReturnSchedContext true (applyFaultRestart Z c f) tid) with
@@ -335,8 +316,8 @@ theorem replyRecvReceiveTail_restartFirst (c : SeLe4n.ThreadId) (f : FaultRestar
           | .ok ((), st3) => .ok (summary, applyFaultRestart
               (applyReceiveLegPipHandoff st3 tid nextThread rs ec) c f)) :=
   replyRecvReceiveTail_answerFirst _ _ _ c (fun X => applyFaultRestart X c f)
-    epId tid rid rs ec ret? Z hNo hc hHead (applyFaultRestart_eq_answerSlots Z c f hNo)
-    (fun X hNoX _ => applyFaultRestart_eq_answerSlots X c f hNoX)
+    epId tid rid rs ec ret? Z hc hHead (applyFaultRestart_eq_answerSlots Z c f)
+    (fun X _ => applyFaultRestart_eq_answerSlots X c f)
 
 /-- The overflow words a delivery writes, on two states that read every IPC
 buffer's words alike, to a thread they read alike. -/
@@ -372,7 +353,7 @@ theorem replyRecvReceiveTail_recordFirst (c : SeLe4n.ThreadId)
     (κ : Nat → Nat) (W : List PhysicalWrite) (F : SystemState → SystemState)
     (epId : SeLe4n.ObjId) (tid : SeLe4n.ThreadId) (rid : SeLe4n.ReplyId) (rs : SeLe4n.ThreadId)
     (ec : CoreId) (ret? : Option (SeLe4n.SchedContextId × SeLe4n.ThreadId)) (Z : SystemState)
-    (hNo : Z.objects.noResizeDue) (hc : c ≠ tid)
+    (hc : c ≠ tid)
     (hHead : receiveRendezvousSender? (receiveReturnSchedContext true Z tid) epId ≠ some c)
     (hNoCaps : receiveCapRequest (receiveReturnSchedContext true Z tid) epId = none)
     (hFZ : F Z = recordPhysicalWrites (Z.mapTcbInPlace c (TCB.withAnswerSlots ρ μ id κ)) W)
@@ -399,12 +380,12 @@ theorem replyRecvReceiveTail_recordFirst (c : SeLe4n.ThreadId)
           | .ok ((), st3) => .ok (summary, F (applyReceiveLegPipHandoff st3 tid nextThread rs ec))) := by
   have hNoCapsM : receiveCapRequest (receiveReturnSchedContext true
       (Z.mapTcbInPlace c (TCB.withAnswerSlots ρ μ id κ)) tid) epId = none := by
-    rw [receiveReturnSchedContext_answer c ρ μ κ true Z tid hNo hc,
+    rw [receiveReturnSchedContext_answer c ρ μ κ true Z tid hc,
       receiveCapRequest_answer c ρ μ κ _ epId hHead, hNoCaps]
   rw [hFZ]
   refine Eq.trans (replyRecvReceiveTail_ledger W epId tid rid rs ec ret? _ hNoCapsM) ?_
   refine (congrArg (Except.map _)
-    (replyRecvReceiveTail_answer c ρ μ κ epId tid rid rs ec ret? Z hNo hc hHead)).trans ?_
+    (replyRecvReceiveTail_answer c ρ μ κ epId tid rid rs ec ret? Z hc hHead)).trans ?_
   cases hRx : endpointReceiveDualWithCapsOnCore epId tid (some rid) ec
       (receiveReturnSchedContext true Z tid) with
   | mk st2 res =>
@@ -430,13 +411,13 @@ noncomputable abbrev stagedAnswerRegs (m : IpcMessage) (n k : Nat) :
 /-- **Staging a message is its slot write and the recording of its overflow
 words**, on a ready thread holding it. -/
 theorem stageDeliveredMessage_of_ready (X : SystemState) (c : SeLe4n.ThreadId) (n : Nat)
-    (t : TCB) (m : IpcMessage) (hNo : X.objects.noResizeDue) (hT : X.getTcb? c = some t)
+    (t : TCB) (m : IpcMessage) (hT : X.getTcb? c = some t)
     (h1 : t.ipcState = .ready) (h2 : t.pendingMessage = some m) :
     stageDeliveredMessage X c n =
       recordPhysicalWrites (X.mapTcbInPlace c (TCB.withAnswerSlots
         (stagedAnswerRegs m n (messageOverflowWrites X t m).length) (fun _ => none) id id))
         (messageOverflowWrites X t m) := by
-  rw [stageDeliveredMessage_eq_answerSlots X c n hNo, hT]
+  rw [stageDeliveredMessage_eq_answerSlots X c n, hT]
   simp only [h1, h2, ↓reduceIte]
 
 /-- **The ordinary answer moves ahead of the tail where the tail records
@@ -447,7 +428,7 @@ before the tail and after it. -/
 theorem replyRecvReceiveTail_stageFirst_quiet (c : SeLe4n.ThreadId) (n : Nat)
     (epId : SeLe4n.ObjId) (tid : SeLe4n.ThreadId) (rid : SeLe4n.ReplyId) (rs : SeLe4n.ThreadId)
     (ec : CoreId) (ret? : Option (SeLe4n.SchedContextId × SeLe4n.ThreadId)) (Z : SystemState)
-    (hNo : Z.objects.noResizeDue) (hc : c ≠ tid)
+    (hc : c ≠ tid)
     (hHead : receiveRendezvousSender? (receiveReturnSchedContext true Z tid) epId ≠ some c)
     (hNoCaps : receiveCapRequest (receiveReturnSchedContext true Z tid) epId = none)
     (hBuf : ∀ st2 nt summary x st3,
@@ -478,11 +459,11 @@ theorem replyRecvReceiveTail_stageFirst_quiet (c : SeLe4n.ThreadId) (n : Nat)
       rw [hT] at hm
       simp only [Option.map_some, tcbAnswerReads, Option.some.injEq, Prod.mk.injEq] at hm
       exact replyRecvReceiveTail_recordFirst c _ _ _ (messageOverflowWrites Z t m)
-        (fun X => stageDeliveredMessage X c n) epId tid rid rs ec ret? Z hNo hc hHead hNoCaps
-        (stageDeliveredMessage_of_ready Z c n t m hNo hT hm.1 hm.2)
+        (fun X => stageDeliveredMessage X c n) epId tid rid rs ec ret? Z hc hHead hNoCaps
+        (stageDeliveredMessage_of_ready Z c n t m hT hm.1 hm.2)
         (fun st2 nt summary x st3 hRx hP => by
-          obtain ⟨hNoF, hKF⟩ := replyRecvReceiveTail_noResizeDue_answerReadsKept c epId tid rid rs
-            ec ret? Z hNo hc hHead st2 nt summary x hRx st3 hP
+          have hKF := replyRecvReceiveTail_answerReadsKept c epId tid rid rs
+            ec ret? Z hc hHead st2 nt summary x hRx st3 hP
           have hK := hKF
           unfold answerReadsKept at hK
           rw [hT] at hK
@@ -494,14 +475,14 @@ theorem replyRecvReceiveTail_stageFirst_quiet (c : SeLe4n.ThreadId) (n : Nat)
             have hW := messageOverflowWrites_of_wordReadsAgree (hBuf st2 nt summary x st3 hRx hP)
               c t t' hT hX m
             dsimp only
-            rw [stageDeliveredMessage_of_ready _ c n t' m hNoF hX (hK.1.trans hm.1)
+            rw [stageDeliveredMessage_of_ready _ c n t' m hX (hK.1.trans hm.1)
               (hK.2.trans hm.2), hW])
   · have hM' : ∀ m, (Z.getTcb? c).map tcbAnswerReads ≠ some (.ready, some m) :=
       fun m h => hM ⟨m, h⟩
     exact replyRecvReceiveTail_inertFirst c (fun X => stageDeliveredMessage X c n)
-      epId tid rid rs ec ret? Z hNo hc hHead
-      (stageDeliveredMessage_of_answerReads_inert Z c n hNo hM')
-      (fun X hNoX hK => stageDeliveredMessage_of_answerReads_inert X c n hNoX
+      epId tid rid rs ec ret? Z hc hHead
+      (stageDeliveredMessage_of_answerReads_inert Z c n hM')
+      (fun X hK => stageDeliveredMessage_of_answerReads_inert X c n
         (fun m h => hM' m (by unfold answerReadsKept at hK; rw [← hK]; exact h)))
 
 end Kinds
@@ -586,8 +567,7 @@ theorem endpointReplyRecvAnsweringOnCore_answerFirst_of_tail
 `endpointReplyRecvAnsweringOnCore` is the composite written with the answer
 last, on the tail's result.
 On every state the reply step can leave, the caller is not the receiver and not
-the send queue's head at the receive's entry, no resize of the object table is
-due, and, on an ordinary answer, either a message the caller holds fits in its
+the send queue's head at the receive's entry, and, on an ordinary answer, either a message the caller holds fits in its
 registers (no overflow word, so the physical-write log is untouched) or the
 tail records nothing and reads the caller's IPC buffer as the reply step left
 it (WS-SX D55's two premises; the second is D58's).  A
@@ -602,7 +582,6 @@ theorem endpointReplyRecvAnsweringOnCore_answerFirst
       endpointReplyOnCore tid prevCaller msg ec st = (st1, .ok sgi) →
       replyRecvPopDonation rid prevCaller st1 = .ok (returnedSc?, st1q) →
       replyRecvReplyTransfer answer st tid prevCaller grant st1q = .ok (replySummary, st1p) →
-      st1p.objects.noResizeDue ∧
       receiveRendezvousSender? (receiveReturnSchedContext true st1p tid) epId ≠ some prevCaller ∧
       (answer = none →
         (∀ t m, st1p.getTcb? prevCaller = some t → t.pendingMessage = some m →
@@ -638,19 +617,19 @@ theorem endpointReplyRecvAnsweringOnCore_answerFirst
                    prevCaller replySummary.capInfo)) := by
   apply endpointReplyRecvAnsweringOnCore_answerFirst_of_tail
   intro st1 sgi returnedSc? st1q replySummary st1p h1 h2 h3
-  obtain ⟨hNo, hHead, hLog⟩ := hStep st1 sgi returnedSc? st1q replySummary st1p h1 h2 h3
+  obtain ⟨hHead, hLog⟩ := hStep st1 sgi returnedSc? st1q replySummary st1p h1 h2 h3
   cases answer with
   | none =>
     rcases hLog rfl with hShort | ⟨hNoCaps, hBuf⟩
     · exact replyRecvReceiveTail_stageFirst prevCaller replySummary.capInfo epId tid rid _ ec
-        returnedSc? st1p hNo hc hHead hShort
+        returnedSc? st1p hc hHead hShort
     · exact replyRecvReceiveTail_stageFirst_quiet prevCaller replySummary.capInfo epId tid rid _ ec
-        returnedSc? st1p hNo hc hHead hNoCaps hBuf
+        returnedSc? st1p hc hHead hNoCaps hBuf
   | some o =>
     cases o with
     | restart f =>
       exact replyRecvReceiveTail_restartFirst prevCaller f epId tid rid _ ec returnedSc? st1p
-        hNo hc hHead
+        hc hHead
     | abandon => exact absurd rfl hAns
 
 /-- **The equality at a known reply step**: where the reply leg, the pop and
@@ -667,7 +646,6 @@ theorem endpointReplyRecvAnsweringOnCore_answerFirst_at
     (h1 : endpointReplyOnCore tid prevCaller msg ec st = (S1, .ok sgi))
     (h2 : replyRecvPopDonation rid prevCaller S1 = .ok (ret?, S1q))
     (h3 : replyRecvReplyTransfer answer st tid prevCaller grant S1q = .ok (rs, S2))
-    (hNo : S2.objects.noResizeDue)
     (hHead : receiveRendezvousSender? (receiveReturnSchedContext true S2 tid) epId ≠ some prevCaller)
     (hLog : answer = none →
       (∀ t m, S2.getTcb? prevCaller = some t → t.pendingMessage = some m →
@@ -706,7 +684,7 @@ theorem endpointReplyRecvAnsweringOnCore_answerFirst_at
       rw [h3] at e3
       simp only [Except.ok.injEq, Prod.mk.injEq] at e3
       obtain ⟨rfl, rfl⟩ := e3
-      refine ⟨hNo, hHead, fun hA => ?_⟩
+      refine ⟨hHead, fun hA => ?_⟩
       rcases hLog hA with hShort | ⟨hNoCaps, hE⟩
       · exact .inl hShort
       · refine .inr ⟨hNoCaps, fun st2 nt summary x st3 hRx hP => hE summary _ ?_⟩

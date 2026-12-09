@@ -30,26 +30,6 @@ namespace SeLe4n.Kernel
 
 open SeLe4n.Model SeLe4n.Kernel.RobinHood SeLe4n.Kernel.Concurrency
 
-/-- An in-place removal leaves the object table without a resize due. -/
-theorem storeQueueRemove_noResizeDue (st : SystemState) (endpointId : SeLe4n.ObjId)
-    (isReceiveQ : Bool) (tid : SeLe4n.ThreadId) (ep : Endpoint) (tcb : TCB)
-    (hNo : st.objects.noResizeDue) :
-    (storeQueueRemove st endpointId isReceiveQ tid ep tcb).objects.noResizeDue := by
-  unfold storeQueueRemove
-  dsimp only
-  apply updateTcb_noResizeDue
-  apply modifyObject_noResizeDue
-  split
-  · apply updateTcb_noResizeDue
-    split
-    · exact modifyObject_noResizeDue _ _ _ hNo
-    · exact updateTcb_noResizeDue _ _ _ hNo
-    · exact hNo
-  · split
-    · exact modifyObject_noResizeDue _ _ _ hNo
-    · exact updateTcb_noResizeDue _ _ _ hNo
-    · exact hNo
-
 /-- **A bound delivery's writes, each in its slot**: the bound thread `t`, blocked
 receiving on `epId`, taken off that endpoint's receive queue where every write
 stays in its slot (`queueRemoveInPlace`), made ready with the badge in its

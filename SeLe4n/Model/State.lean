@@ -2569,38 +2569,12 @@ def RefusalCarrying.ofKernel (k : Kernel α) : RefusalCarrying α :=
     | .error e => .error (e, st)
     | .ok r => .ok r
 
-/-- WS-ZA ZA5.2: `k` split as seL4 splits an invocation into its decode and its
-perform.  `admitted` is the checks, read from the state before anything is
-written; when they pass, `perform` is the write, total, and the state is handed
-to it alone, so every table it writes is written in place
-(`ofChecked_eq` is the obligation: an admitted `k` succeeds as `perform`).
-Otherwise `ofKernel k`, whose refusal precedes any write. -/
-@[inline] def RefusalCarrying.ofChecked (admitted : Bool) (perform : SystemState → SystemState)
-    (k : Kernel Unit) : RefusalCarrying Unit :=
-  fun st =>
-    if admitted then .ok ((), perform st)
-    else
-      -- `ofKernel k st` written out, so a partial application `k` is applied
-      -- here rather than built as a closure for a call.
-      match k st with
-      | .error e => .error (e, st)
-      | .ok r => .ok r
-
-/-- `ofChecked` is `ofKernel` when an admitted `k` is `perform`. -/
-theorem RefusalCarrying.ofChecked_eq (admitted : Bool) (perform : SystemState → SystemState)
-    (k : Kernel Unit) (st : SystemState)
-    (h : admitted = true → k st = .ok ((), perform st)) :
-    RefusalCarrying.ofChecked admitted perform k st = RefusalCarrying.ofKernel k st := by
-  unfold RefusalCarrying.ofChecked
-  cases admitted with
-  | false =>
-    simp only [Bool.false_eq_true, ↓reduceIte, RefusalCarrying.ofKernel]
-    cases k st <;> rfl
-  | true => simp only [↓reduceIte, RefusalCarrying.ofKernel, h rfl]
-
-/-- `ofChecked` whose refused path runs the operation `k` the kernel computation
-`K` wraps, and `next` on its result, rather than `K` itself
-(`ofCheckedThen_eq`).  `K` hands `k`'s refusal on as a refusal of another type,
+/-- WS-ZA ZA5.2: a kernel computation `K` split as seL4 splits an invocation
+into its decode and its perform.  `admitted` is the checks, read from the state
+before anything is written; when they pass, `perform` is the write, total, and
+the state is handed to it alone, so every table it writes is written in place.
+Refused, it runs the operation `k` that `K` wraps, and `next` on its result,
+rather than `K` itself (`ofCheckedThen_eq`).  `K` hands `k`'s refusal on as a refusal of another type,
 which builds a cell whenever `k`'s refusal is a shared constant; here `k`'s
 refusal meets the caller's own match and is never rebuilt. -/
 @[inline] def RefusalCarrying.ofCheckedThen (admitted : Bool)
@@ -2635,37 +2609,34 @@ theorem RefusalCarrying.ofCheckedThen_eq (admitted : Bool)
     | ok b => dsimp only; cases next b <;> rfl
   | true => simp only [↓reduceIte, RefusalCarrying.ofKernel, h rfl]
 
-/-- **`ofChecked` whose refusal is read from the state**: the checks read
+/-- **The split form whose refusal is read from the state**: the checks read
 before any write; admitted, `perform` on the state handed to it alone; refused,
 the refusal `refusal?` reads from the state (`some`), answered on the state the
-call was made in, so no operation runs and nothing is written.  Only a state
-neither admitted nor refused runs `k`: an admitted operation whose in-place
-conditions do not hold (a table due a resize, which no reachable state is), `k`
-being then the operation itself; where the checks are exact no state reaches it
-and `k` is a constant.  The obligation is `ofCheckedRefusing_eq`. -/
+call was made in, so no operation runs and nothing is written.  A state neither
+admitted nor refused answers `illegalState` on the state handed in: for every
+operation the dispatcher splits this way the checks are exact, so the
+specification refuses such a state too, or no state reaches it.  The obligation
+is `ofCheckedRefusing_eq`. -/
 @[inline] def RefusalCarrying.ofCheckedRefusing (admitted : Bool)
-    (perform : SystemState → SystemState) (refusal? : SystemState → Option KernelError)
-    (k : Kernel Unit) : RefusalCarrying Unit :=
+    (perform : SystemState → SystemState) (refusal? : SystemState → Option KernelError) :
+    RefusalCarrying Unit :=
   fun st =>
     if admitted then .ok ((), perform st)
     else
       match refusal? st with
       | some e => .error (e, st)
-      | none =>
-        match k st with
-        | .error e => .error (e, st)
-        | .ok r => .ok r
+      | none => .error (.illegalState, st)
 
 /-- `ofCheckedRefusing` is `ofKernel K` when an admitted `K` is `perform`, a
 refused `K` refuses with the refusal read, and on a state neither admitted nor
-refused `K` is `k`. -/
+refused `K` refuses with `illegalState`. -/
 theorem RefusalCarrying.ofCheckedRefusing_eq (admitted : Bool)
     (perform : SystemState → SystemState) (refusal? : SystemState → Option KernelError)
-    (k K : Kernel Unit) (st : SystemState)
+    (K : Kernel Unit) (st : SystemState)
     (h : admitted = true → K st = .ok ((), perform st))
     (hR : admitted = false → ∀ e, refusal? st = some e → K st = .error e)
-    (hN : admitted = false → refusal? st = none → K st = k st) :
-    RefusalCarrying.ofCheckedRefusing admitted perform refusal? k st =
+    (hN : admitted = false → refusal? st = none → K st = .error .illegalState) :
+    RefusalCarrying.ofCheckedRefusing admitted perform refusal? st =
       RefusalCarrying.ofKernel K st := by
   unfold RefusalCarrying.ofCheckedRefusing RefusalCarrying.ofKernel
   cases admitted with
@@ -2674,7 +2645,7 @@ theorem RefusalCarrying.ofCheckedRefusing_eq (admitted : Bool)
     simp only [Bool.false_eq_true, ↓reduceIte]
     cases hE : refusal? st with
     | some e => simp only [hR rfl e hE]
-    | none => rw [hN rfl hE]; cases k st <;> rfl
+    | none => simp only [hN rfl hE]
 
 /-- **A checked arm whose refusals are all read in place**: on `admitted` the
 writes `perform` make the step; otherwise the refusal `refusal st` is read from
@@ -2746,8 +2717,8 @@ theorem SystemState.bootEmpty_tablesPresized : (SystemState.bootEmpty ()).tables
 `maxObjects` objects does not resize**: it is the in-place probe and write
 `insertNoResize`.  At the carve's boundary — 65535 objects, the most a
 store whose objects and free ids fit the table (`SystemState.idPoolsCounted`)
-holds when a carve inserts into it — the load check reads
-`4 · 65535 < 3 · 131072`. -/
+holds when a carve inserts into it — the load check on the load after the
+entry reads `4 · 65536 < 3 · 131072`. -/
 theorem SystemState.objects_insert_eq_insertNoResize {st : SystemState}
     (hP : st.tablesPresized) (hS : st.objects.size ≤ maxObjects) (k : SeLe4n.ObjId)
     (v : KernelObject) : st.objects.insert k v = st.objects.insertNoResize k v :=

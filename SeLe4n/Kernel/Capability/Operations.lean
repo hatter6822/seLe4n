@@ -85,7 +85,7 @@ typed helper. Semantically equivalent — `getCNode?` returns `none` for
 both wrong-variant and absent, collapsing into the original
 `.objectNotFound` arm; `getCNode? = some _` matches the original
 `.cnode _` arm exactly. -/
-def cspaceLookupSlot (addr : CSpaceAddr) : Kernel Capability :=
+noncomputable def cspaceLookupSlot (addr : CSpaceAddr) : Kernel Capability :=
   fun st =>
     match SystemState.lookupSlotCap st addr with
     | some cap => .ok (cap, st)
@@ -102,6 +102,8 @@ slot's own `some` cell as the result. -/
 @[noinline] def lookupSlotCapOut (st : SystemState) (addr : CSpaceAddr) : Option Capability :=
   SystemState.lookupSlotCap st addr
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- WS-UC UC4: `cspaceLookupSlot` as compiled: the slot is read out of line
 (`lookupSlotCapOut`), so no cell taken from the address or the slot holds the
 result. -/
@@ -454,6 +456,42 @@ theorem resolveAddressBits_slotAddressable
                 · exact ih _ (by omega) _ hOk
                 · cases hOk; exact ⟨cn, hObj, hAddr _⟩
               · cases hOk; exact ⟨cn, hObj, hAddr _⟩
+    · cases hOk
+
+/-- **The CNode a resolution stops in is named by a capability**: the node
+capability it starts from, or a capability some CNode's slot holds (the walk
+descends only through the CNode capabilities its slots hold). -/
+theorem resolveAddressBits_cnode_named
+    (nodeCap : Capability) (cptr : SeLe4n.CPtr) (nBits : Nat) (st : SystemState)
+    (ref : SlotRef) (rem : Nat)
+    (hOk : resolveAddressBits nodeCap cptr nBits st = .ok (ref, rem)) :
+    nodeCap.target = .object ref.cnode ∨
+      ∃ id cn s c, st.getCNode? id = some cn ∧ cn.lookup s = some c ∧
+        c.target = .object ref.cnode := by
+  induction nBits using Nat.strongRecOn generalizing nodeCap with
+  | _ n ih =>
+    rw [resolveAddressBits] at hOk
+    split at hOk
+    · rename_i id hT
+      cases hC : st.getCNode? id with
+      | none => rw [hC] at hOk; cases hOk
+      | some cn =>
+        rw [hC] at hOk
+        simp only at hOk
+        split at hOk
+        · cases hOk
+        · split at hOk
+          · cases hOk
+          · split at hOk
+            · cases hOk; exact .inl hT
+            · split at hOk
+              · rename_i c hL
+                split at hOk
+                · rcases ih _ (by omega) _ hOk with h | h
+                  · exact .inr ⟨id, cn, _, c, hC, hL, h⟩
+                  · exact .inr h
+                · cases hOk; exact .inl hT
+              · cases hOk; exact .inl hT
     · cases hOk
 
 /-- A resolution of no bits fails: the first level's guard or depth refuses. -/
@@ -967,7 +1005,7 @@ def resolveCNodeOpSlotsImpl (callerTid : SeLe4n.ThreadId) (destRoot : Capability
 WS-E4/H-02: Guarded against occupied-slot overwrites. If the target slot
 already contains a capability, returns `targetSlotOccupied`. The caller must
 explicitly delete or revoke the existing capability before inserting. -/
-def cspaceInsertSlot (addr : CSpaceAddr) (cap : Capability) : Kernel Unit :=
+noncomputable def cspaceInsertSlot (addr : CSpaceAddr) (cap : Capability) : Kernel Unit :=
   fun st =>
     match st.getCNode? addr.cnode with
     | some cn =>
@@ -994,6 +1032,8 @@ def cspaceInsertSlot (addr : CSpaceAddr) (cap : Capability) : Kernel Unit :=
               storeObject addr.cnode (.cnode cn') st
     | none => .error .objectNotFound
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- `cspaceInsertSlot` as compiled: the CNode is written where it lies
 (`storeCNodeWith`) once the checks have read it, so a CNode nothing else holds
 is changed in place rather than copied and stored again (WS-ZA ZA5.3 part 6). -/
@@ -1450,6 +1490,8 @@ theorem mintDerivedCapNonNull_ok_implies_mintDerivedCap_ok
     subst hMintNN
     exact hMint
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- Mint from source slot and insert into destination slot under attenuation checks.
 
 **CDT-untracked base operation (C-01)**: This function creates capabilities
@@ -1806,6 +1848,8 @@ copied (WS-ZA ZA5.3 part 6); a thread's space slot out of line
   | some _ => st.storeCNodeWith addr.cnode (·.remove addr.slot)
   | none => threadSlotCleared addr.cnode addr.slot st
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- The thread arm of the compiled core delete, out of line, on the address's
 two words. -/
 @[noinline] def cspaceDeleteThreadSlotCore (tcbId : SeLe4n.ObjId) (slot : SeLe4n.Slot) :
@@ -2048,6 +2092,8 @@ theorem detachRevokedSlots_agree {st : SystemState} (hInv : st.objects.invExt)
   obtain ⟨_, h⟩ := detachRevokedSlots_shape st cnodeId cn sourceSlot target
   exact ⟨h.agree hInv, h.invExt hInv⟩
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- V5-G (M-DEF-7): **Revocation routing guide.**
 
 seLe4n has two revocations:
@@ -2188,6 +2234,8 @@ theorem cspaceRevoke_ok_decompose (addr : CSpaceAddr) (st st' : SystemState)
 -- WS-E4/C-02: Capability copy, move, and mutate operations
 -- ============================================================================
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- WS-E4/C-02: Copy a capability from source to destination, its rights
 masked by `mask` (seL4's `CNode_Copy`, `maskCapRights`).
 
@@ -2262,6 +2310,8 @@ theorem cspaceCopy_ok_decompose {src dst : CSpaceAddr} {mask : AccessRightSet}
           exact ⟨cap, st2, rfl, hN', hI, hU, h.symm⟩
         · rw [hU] at h; cases h
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- WS-E4/C-02: Move a capability from source to destination.
 
 The source slot is cleared and the capability is placed in the destination.
@@ -2401,6 +2451,8 @@ def cspaceMutate (addr : CSpaceAddr) (rights : AccessRightSet)
 -- WS-E4/C-03: CDT-aware mint
 -- ============================================================================
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- WS-E4/C-03: Mint a derived capability and record a CDT derivation edge. -/
 def cspaceMintWithCdt (src dst : CSpaceAddr) (rights : AccessRightSet)
     (badge : Option SeLe4n.Badge) : Kernel Unit :=
@@ -3009,17 +3061,18 @@ theorem cspaceCopy_of_admitted {src dst : CSpaceAddr} {mask : AccessRightSet}
     rfl
 
 /-- WS-ZA ZA5.3: **`cspaceMove`'s checks**, read before any write: two distinct
-slots, the source holding a capability that is not null, an admitted
-destination, and a destination CNode the object table rewrites where it stands
-(`RHTable.findsInPlace`), so the source's CNode is read back unchanged, or as
-just written, by the source's write (`cspaceMove_of_admitted`). -/
+slots, the source holding a capability that is not null, and an admitted
+destination.  The destination CNode is held, so the object table rewrites it
+where it stands at any load (`RHTable.findsKey`), and the source's CNode is read
+back unchanged, or as just written, by the source's write
+(`cspaceMove_of_admitted`); the checks are exactly the move's refusals
+(`cspaceMoveAdmitted_of_refusalAt_none`). -/
 @[inline] def cspaceMoveAdmitted (src dst : CSpaceAddr) (st : SystemState) : Bool :=
   !decide (src = dst) &&
   (match SystemState.lookupSlotCap st src with
    | some cap => cap.isNotNull
    | none => false) &&
-  cspaceDstAdmitted dst st &&
-  st.objects.findsInPlace dst.cnode
+  cspaceDstAdmitted dst st
 
 /-- WS-ZA ZA5.3: **`cspaceMove`'s writes**, in place: the capability into the
 destination's slot, the source's slot emptied, and the source's edges moved to
@@ -3042,7 +3095,7 @@ theorem cspaceMove_of_admitted {src dst : CSpaceAddr} {st : SystemState}
   | some cap =>
     simp only [hL, Capability.isNotNull, Bool.and_eq_true, Bool.not_eq_true',
       decide_eq_false_iff_not] at h
-    obtain ⟨⟨⟨hNe, hN⟩, hD⟩, hF⟩ := h
+    obtain ⟨⟨hNe, hN⟩, hD⟩ := h
     have hNN : cap.toNonNull? = some ⟨cap, hN⟩ := by
       unfold Capability.toNonNull?; rw [dif_pos hN]
     have hS : ∃ cnS, st.objects[src.cnode]? = some (.cnode cnS) := by
@@ -3062,6 +3115,7 @@ theorem cspaceMove_of_admitted {src dst : CSpaceAddr} {st : SystemState}
     | none => simp [hDC] at hD'
     | some cnD =>
     have hDst := (SystemState.getCNode?_eq_some_iff st dst.cnode cnD).mp hDC
+    have hF := SeLe4n.Kernel.RobinHood.RHTable.findsKey_of_get? hDst
     simp only [hNe, ↓reduceIte, hNN, cspaceInsertSlot_of_admitted hD]
     have h1 : (st.storeCNodeWith dst.cnode (·.insert dst.slot cap)).objects =
         st.objects.insert dst.cnode (.cnode (cnD.insert dst.slot cap)) :=
@@ -3072,10 +3126,10 @@ theorem cspaceMove_of_admitted {src dst : CSpaceAddr} {st : SystemState}
       · refine ⟨cnD.insert dst.slot cap, ?_⟩
         show SeLe4n.Kernel.RobinHood.RHTable.get? _ src.cnode = _
         rw [h1, ← hEq]
-        exact SeLe4n.Kernel.RobinHood.RHTable.get?_insert_self_of_findsInPlace _ hF
+        exact SeLe4n.Kernel.RobinHood.RHTable.get?_insert_self_of_findsKey _ hF
       · refine ⟨cnS, ?_⟩
         show SeLe4n.Kernel.RobinHood.RHTable.get? _ src.cnode = _
-        rw [h1, SeLe4n.Kernel.RobinHood.RHTable.get?_insert_ne_of_findsInPlace _ _ hF hEq]
+        rw [h1, SeLe4n.Kernel.RobinHood.RHTable.get?_insert_ne_of_findsKey _ _ hF hEq]
         exact hSrc
     obtain ⟨cn2, hS2⟩ := hS1
     have hG2 := (SystemState.getCNode?_eq_some_iff _ src.cnode cn2).mpr hS2
@@ -3227,7 +3281,7 @@ theorem cnodeInvoked_of_moveAdmitted {src dst : CSpaceAddr} {st : SystemState}
     (h : cspaceMoveAdmitted src dst st = true) : cnodeInvoked dst.cnode st = true := by
   unfold cspaceMoveAdmitted at h
   simp only [Bool.and_eq_true] at h
-  exact cnodeInvoked_of_dstAdmitted h.1.2
+  exact cnodeInvoked_of_dstAdmitted h.2
 
 theorem cnodeInvoked_of_mintReplyCapAdmitted {src dst : CSpaceAddr} {st : SystemState}
     (h : mintReplyCapAdmitted src dst st = true) : cnodeInvoked dst.cnode st = true := by

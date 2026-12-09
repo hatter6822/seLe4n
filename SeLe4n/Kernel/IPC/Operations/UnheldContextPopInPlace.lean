@@ -79,15 +79,15 @@ theorem returnUnheldSchedContextResolved_eq_inPlace (st : SystemState)
     (hBelow : ∀ b, r.prev = some b → b ≠ hr ∧ (∃ bR, st.getReply? b = some bR ∧
       bR.next = some (.frame hr) ∧ bR.callerCode ≠ 0) ∧
       storeLeavesIndexAndTypes st b.toObjId .reply = true ∧
-      st.objects.findsInPlace b.toObjId = true)
+      st.objects.findsKey b.toObjId = true)
     (hOuter : outerCallerAcceptable st owner owner
       (SeLe4n.ThreadId.ofOptCode (popOuterCode st r)) = true)
     (hRecip : donationRecipientAcceptable st owner = true)
     (hORes : owner.isReserved = false) (hOT : st.getTcb? owner = some ot)
     (hLsc : storeLeavesIndexAndTypes st scId.toObjId .schedContext = true)
-    (hFsc : st.objects.findsInPlace scId.toObjId = true)
+    (hFsc : st.objects.findsKey scId.toObjId = true)
     (hLr : storeLeavesIndexAndTypes st hr.toObjId .reply = true)
-    (hFr : st.objects.findsInPlace hr.toObjId = true)
+    (hFr : st.objects.findsKey hr.toObjId = true)
     (hLo : storeLeavesIndexAndTypes st owner.toObjId .tcb = true) :
     returnUnheldSchedContextResolved st scId owner =
       .ok (returnUnheldSchedContextInPlace st owner scId) := by
@@ -122,9 +122,9 @@ theorem returnUnheldSchedContextResolved_eq_inPlace (st : SystemState)
     { sc with boundThreadCode := SeLe4n.ThreadId.optCode (some owner), scReply := r.prev }) } :
       SystemState) = S1
   have hO1 : ∀ x, scId.toObjId ≠ x → S1.objects[x]? = st.objects[x]? := fun x hx => by
-    rw [← hS1]; exact RobinHood.RHTable.get?_insert_ne_of_findsInPlace x _ hFsc hx
-  have hK1 : ∀ x, S1.objects.findsInPlace x = st.objects.findsInPlace x := fun x => by
-    rw [← hS1]; exact RobinHood.RHTable.findsInPlace_insert_of_findsInPlace x _ hFsc
+    rw [← hS1]; exact RobinHood.RHTable.get?_insert_ne_of_findsKey x _ hFsc hx
+  have hK1 : ∀ x, S1.objects.findsKey x = st.objects.findsKey x := fun x => by
+    rw [← hS1]; exact RobinHood.RHTable.findsKey_insert_of_findsKey x _ hFsc
   have hL1 : ∀ {id ty}, storeLeavesIndexAndTypes st id ty = true →
       storeLeavesIndexAndTypes S1 id ty = true := fun h => by
     rw [← hS1]; exact storeLeavesIndexAndTypes_insert_inPlace_of_leaves hFsc (by simpa only [KernelObject.objectType] using hLsc) h
@@ -146,9 +146,9 @@ theorem returnUnheldSchedContextResolved_eq_inPlace (st : SystemState)
   generalize hS2 : ({ S1 with objects := S1.objects.insert hr.toObjId (.reply
     { r with prev := none, next := none }) } : SystemState) = S2
   have hO2 : ∀ x, hr.toObjId ≠ x → S2.objects[x]? = S1.objects[x]? := fun x hx => by
-    rw [← hS2]; exact RobinHood.RHTable.get?_insert_ne_of_findsInPlace x _ hFr1 hx
-  have hK2 : ∀ x, S2.objects.findsInPlace x = st.objects.findsInPlace x := fun x => by
-    rw [← hS2]; exact (RobinHood.RHTable.findsInPlace_insert_of_findsInPlace x _ hFr1).trans (hK1 x)
+    rw [← hS2]; exact RobinHood.RHTable.get?_insert_ne_of_findsKey x _ hFr1 hx
+  have hK2 : ∀ x, S2.objects.findsKey x = st.objects.findsKey x := fun x => by
+    rw [← hS2]; exact (RobinHood.RHTable.findsKey_insert_of_findsKey x _ hFr1).trans (hK1 x)
   have hL2 : ∀ {id ty}, storeLeavesIndexAndTypes st id ty = true →
       storeLeavesIndexAndTypes S2 id ty = true := fun h => by
     rw [← hS2]; exact storeLeavesIndexAndTypes_insert_inPlace_of_leaves hFr1 (by simpa only [KernelObject.objectType] using hL1 hLr) (hL1 h)
@@ -185,7 +185,7 @@ theorem returnUnheldSchedContextResolved_eq_inPlace (st : SystemState)
         unfold SystemState.modifyObject
         rw [SeLe4n.Kernel.RobinHood.RHTable.modify_of_get? (by exact hB2), hNext]
         rfl
-      · exact (RobinHood.RHTable.get?_insert_ne_of_findsInPlace _ _ hFb2 hBOw).trans hTO2
+      · exact (RobinHood.RHTable.get?_insert_ne_of_findsKey _ _ hFb2 hBOw).trans hTO2
       · exact storeLeavesIndexAndTypes_insert_inPlace_of_leaves hFb2 (by simpa only [KernelObject.objectType] using hL2 hLb) (hL2 hLo)
   rw [hReHead, hEq3]
   simp only []
@@ -207,7 +207,7 @@ a code, so the test builds nothing. -/
     (c : SeLe4n.ThreadId) : Bool :=
   !c.isReserved && storeLeavesIndexAndTypes st c.toObjId .tcb &&
   storeLeavesIndexAndTypes st scId.toObjId .schedContext &&
-  st.objects.findsInPlace scId.toObjId &&
+  st.objects.findsKey scId.toObjId &&
   (match st.getTcb? c with
    | some ct => ct.scBindingScCode == 0
    | none => false) &&
@@ -217,7 +217,7 @@ a code, so the test builds nothing. -/
      (match sc.scReply with
       | some rid =>
         storeLeavesIndexAndTypes st rid.toObjId .reply &&
-        st.objects.findsInPlace rid.toObjId &&
+        st.objects.findsKey rid.toObjId &&
         (match st.getReply? rid with
          | some rp =>
            (match rp.next with
@@ -227,7 +227,7 @@ a code, so the test builds nothing. -/
             | none => true
             | some b =>
               b.val != rid.val && storeLeavesIndexAndTypes st b.toObjId .reply &&
-              st.objects.findsInPlace b.toObjId &&
+              st.objects.findsKey b.toObjId &&
               (match st.getReply? b with
                | some bR =>
                  (match bR.next with
@@ -290,7 +290,7 @@ theorem unheldPopsInPlace_pop (st : SystemState) (scId : SeLe4n.SchedContextId)
   have hBelow : ∀ b, rp.prev = some b → b ≠ rid ∧ (∃ bR, st.getReply? b = some bR ∧
       bR.next = some (.frame rid) ∧ bR.callerCode ≠ 0) ∧
       storeLeavesIndexAndTypes st b.toObjId .reply = true ∧
-      st.objects.findsInPlace b.toObjId = true := by
+      st.objects.findsKey b.toObjId = true := by
     intro b hb
     rw [hb] at hBl
     dsimp only at hBl

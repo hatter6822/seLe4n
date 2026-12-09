@@ -58,6 +58,8 @@ to no thread or its thread is already homed on `core`. -/
   | some t => if determineTargetCore st t = core then none else some t
   | none => none
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **WS-ZA ZA6.4: configure through core `core`'s scheduling control**
 (`invokeSchedControl_ConfigureFlags`).  A context whose bound thread is homed on
 another core moves to `core` with its thread first, after every check of the
@@ -483,17 +485,18 @@ theorem of_releaseOnlyWrite {st' st : SystemState} (hW : SystemState.releaseOnly
     ConfigureAdmissionFrame st' st :=
   of_schedulerLinks ⟨hW.1, hW.asidPoolObjects⟩ (.of_releaseLinks hA) hSl
 
-/-- A thread rewritten in its slot, found where it stands, stays a thread, and
+/-- A thread rewritten in its slot stays a thread, and
 every other slot is left. -/
-theorem updateTcb_of_findsInPlace {st : SystemState} {tid : SeLe4n.ThreadId} {t : TCB}
-    (f : TCB → TCB) (hT : st.getTcb? tid = some t)
-    (hF : st.objects.findsInPlace tid.toObjId = true) :
+theorem updateTcb_of_some {st : SystemState} {tid : SeLe4n.ThreadId} {t : TCB}
+    (f : TCB → TCB) (hT : st.getTcb? tid = some t) :
     ConfigureAdmissionFrame (st.updateTcb tid f) st := by
+  have hF : st.objects.findsKey tid.toObjId = true :=
+    RHTable.findsKey_of_get? ((SystemState.getTcb?_eq_some_iff _ _ _).mp hT)
   refine ⟨.updateTcb _ _ _, fun x => ?view, ?slots⟩
   case slots =>
     rw [SystemState.updateTcb_eq_of_some hT f]
     show admissionSlotView (st.objects.insert tid.toObjId (.tcb (f t))) = _
-    rw [RHTable.insert_eq_mapValueAt _ hF]
+    rw [RHTable.insert_eq_mapValueAt_of_findsKey _ hF]
     refine admissionSlotView_mapValueAt _ _ _ fun v hv => ?_
     have hT' := (SystemState.getTcb?_eq_some_iff _ _ _).mp hT
     rw [show st.objects.get? tid.toObjId = st.objects[tid.toObjId]? from rfl, hT'] at hv
@@ -501,10 +504,10 @@ theorem updateTcb_of_findsInPlace {st : SystemState} {tid : SeLe4n.ThreadId} {t 
   case view =>
   by_cases hx : tid.toObjId = x
   · subst hx
-    have h1 := updateTcb_getTcb?_self_of_findsInPlace f hT hF
-    rw [(SystemState.getTcb?_eq_some_iff _ _ _).mp h1, (SystemState.getTcb?_eq_some_iff _ _ _).mp hT]
+    rw [SystemState.updateTcb_eq_of_some hT f, RHTable_getElem?_eq_get?,
+      RHTable.get?_insert_self_of_findsKey _ hF, (SystemState.getTcb?_eq_some_iff _ _ _).mp hT]
     rfl
-  · rw [updateTcb_get?_ne_of_findsInPlace f hT hF hx]
+  · rw [updateTcb_get?_ne_of_some f hT hx]
 
 end ConfigureAdmissionFrame
 
@@ -542,10 +545,9 @@ theorem requeueVacatedOnNewHome_configureAdmissionFrame (st : SystemState)
   · exact .refl _
 
 /-- **The affinity change holds the configure's checks**: it writes the
-scheduler, the thread's own record (found in its slot) and the scheduler links. -/
+scheduler, the thread's own record (in its slot) and the scheduler links. -/
 theorem setAffinityPerform_configureAdmissionFrame {st : SystemState} {tid : SeLe4n.ThreadId}
-    {tcb : TCB} (affinity : Option Concurrency.CoreId) (hT : st.getTcb? tid = some tcb)
-    (hF : st.objects.findsInPlace tid.toObjId = true) :
+    {tcb : TCB} (affinity : Option Concurrency.CoreId) (hT : st.getTcb? tid = some tcb) :
     ConfigureAdmissionFrame (setAffinityPerform st tid affinity) st := by
   unfold setAffinityPerform
   simp only [hT]
@@ -558,11 +560,8 @@ theorem setAffinityPerform_configureAdmissionFrame {st : SystemState} {tid : SeL
   have hT0 : (vacateForAffinityChange st tid (determineTargetCore st tid)
       (affinity.getD bootCoreId)).getTcb? tid = some tcb := by
     rw [vacateForAffinityChange_getTcb?]; exact hT
-  have hF0 : (vacateForAffinityChange st tid (determineTargetCore st tid)
-      (affinity.getD bootCoreId)).objects.findsInPlace tid.toObjId = true := by
-    rw [vacateForAffinityChange_objects]; exact hF
-  have h1 := (ConfigureAdmissionFrame.updateTcb_of_findsInPlace
-    (fun t => { t with cpuAffinity := affinity }) hT0 hF0).trans hV
+  have h1 := (ConfigureAdmissionFrame.updateTcb_of_some
+    (fun t => { t with cpuAffinity := affinity }) hT0).trans hV
   refine (requeueVacatedOnNewHome_configureAdmissionFrame _ _ _ _).trans
     ((migrateRunQueueOnAffinityChange_configureAdmissionFrame _ _ _ _).trans ?_)
   split
@@ -584,7 +583,7 @@ theorem setThreadCpuAffinityWithMigration_of_admitted (st : SystemState)
   | none => simp [hT] at h
   | some tcb =>
     simp only [hT, Bool.and_eq_true, Bool.not_eq_true'] at h
-    obtain ⟨⟨⟨hF, hD⟩, hI⟩, hR⟩ := h
+    obtain ⟨⟨hD, hI⟩, hR⟩ := h
     have hD' : (affinity.any (fun c => c.val ≥ st.machine.declaredCoreCount)) = false := by
       cases affinity <;> simp_all
     have hT0 : (vacateForAffinityChange st tid (determineTargetCore st tid)
@@ -686,8 +685,93 @@ theorem schedControlConfigure_of_admitted (st : SystemState) (core : Concurrency
           rw [hTcb] at hA
           simp only [Bool.and_eq_true] at hA
           rw [(setAffinityPerform_configureAdmissionFrame (some core) hTcb
-            hA.1.1.1).schedContextConfigureAdmitted_eq]
+            ).schedContextConfigureAdmitted_eq]
           exact hC
+
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
+/-- **The refusal a configure through a control its checks refuse answers**, in
+`schedControlConfigure`'s order: the parameters, the context
+(`objectNotFound`), admission (`resourceExhausted`), and, when the context's
+thread moves, the move's (`setAffinityRefusalAt`). -/
+@[inline] def schedControlConfigureRefusalAt (st : SystemState) (core : Concurrency.CoreId)
+    (vScId : ValidObjId) (budget period : Nat) : KernelError :=
+  match validateSchedContextParams budget period with
+  | .error e => e
+  | .ok () =>
+    match st.getSchedContext? (SchedContextId.ofObjId vScId.val) with
+    | none => .objectNotFound
+    | some sc =>
+      if !decide (admissionUtilizationFrom st true vScId.val +
+          (Bandwidth.mk budget period).utilization ≤ 1000) then .resourceExhausted
+      else
+        match schedControlMovedThread? st core sc with
+        | some t => setAffinityRefusalAt st t (some core)
+        -- Never taken: these are every check (`schedControlConfigure_of_refused`).
+        | none => .illegalState
+
+/-- Admission of the configured context reads its budget and period alone. -/
+theorem checkAdmission_configured (st : SystemState) (sc : SchedContext) (vScId : ValidObjId)
+    (budget period : Nat) (extraRefills badge flags : UInt64) (keep : Bool) :
+    checkAdmission st (configuredSchedContext budget period extraRefills badge flags
+        st.machine.timer keep sc) (some vScId.val) =
+      decide (admissionUtilizationFrom st true vScId.val +
+        (Bandwidth.mk budget period).utilization ≤ 1000) := by
+  rw [checkAdmission_eq_impl]
+  have hb := configuredSchedContext_budget_period budget period extraRefills badge flags
+    st.machine.timer keep sc
+  simp only [checkAdmissionImpl, admissionUtilizationOf, SchedContext.utilizationPerMille,
+    SchedContext.bandwidth, hb.1, hb.2]
+
+/-- **A configure through a control its checks refuse fails with
+`schedControlConfigureRefusalAt`'s refusal**, before any write. -/
+theorem schedControlConfigure_of_refused (st : SystemState) (core : Concurrency.CoreId)
+    (vScId : ValidObjId) (budget period : Nat) (extraRefills badge flags : UInt64)
+    (h : schedControlConfigureAdmitted st core vScId budget period extraRefills badge flags =
+      false) :
+    schedControlConfigure core vScId budget period extraRefills badge flags st =
+      .error (schedControlConfigureRefusalAt st core vScId budget period) := by
+  unfold schedControlConfigureAdmitted schedContextConfigureAdmitted at h
+  unfold schedControlConfigure schedControlConfigureRefusalAt
+  cases hS : st.getSchedContext? (SchedContextId.ofObjId vScId.val) with
+  | none =>
+    unfold schedContextConfigure
+    cases validateSchedContextParams budget period with
+    | error e => rfl
+    | ok u => cases u; simp only [hS]
+  | some sc =>
+    have hO := (SystemState.getSchedContext?_eq_some_iff _ _ _).mp hS
+    have hL : storeLeavesIndexAndTypes st vScId.val .schedContext = true := by
+      unfold storeLeavesIndexAndTypes storeKeepsKind
+      rw [show vScId.val = (SchedContextId.ofObjId vScId.val).toObjId from rfl, hO]
+      rfl
+    simp only [hS] at h ⊢
+    cases hV : validateSchedContextParams budget period with
+    | error e =>
+      cases schedControlMovedThread? st core sc with
+      | none => unfold schedContextConfigure; simp only [hV]
+      | some t => rfl
+    | ok u =>
+    cases u
+    simp only [hV] at h ⊢
+    rw [checkAdmission_configured]
+    cases hA : decide (admissionUtilizationFrom st true vScId.val +
+        (Bandwidth.mk budget period).utilization ≤ 1000) with
+    | false =>
+      cases schedControlMovedThread? st core sc with
+      | none =>
+        unfold schedContextConfigure
+        simp only [hV, hS, checkAdmission_configured, hA]
+        rfl
+      | some t => rfl
+    | true =>
+      simp only [hA, hL, Bool.true_and] at h
+      cases hT : schedControlMovedThread? st core sc with
+      | none => rw [hT] at h; cases h
+      | some t =>
+        rw [hT] at h
+        simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+        rw [setThreadCpuAffinityWithMigration_of_refused st t (some core) core h]
 
 /-- WS-ZA ZA6.4: **the affinity change moves one home core and no blocking
 edge**: it rewrites the thread's affinity and the scheduler links, so every other

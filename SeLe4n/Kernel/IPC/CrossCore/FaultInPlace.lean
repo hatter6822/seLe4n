@@ -44,29 +44,29 @@ theorem ipcStateCarried_refl (s : SystemState) : ipcStateCarried s s :=
   fun _ x hx => ⟨x, hx, rfl⟩
 
 theorem ipcStateCarried_modifyObject (s : SystemState) (k : SeLe4n.ObjId)
-    (F : KernelObject → KernelObject) (hNo : s.objects.noResizeDue)
+    (F : KernelObject → KernelObject)
     (hF : ∀ t, F (.tcb t) = .tcb t) : ipcStateCarried s (s.modifyObject k F) := by
   intro t x hx
   refine ⟨x, (SystemState.getTcb?_eq_some_iff _ _ _).mpr ?_, rfl⟩
   have hx' := (SystemState.getTcb?_eq_some_iff _ _ _).mp hx
   by_cases e : t.toObjId = k
-  · rw [← e, objects_modifyObject_self _ _ _ hNo, hx']
+  · rw [← e, objects_modifyObject_self _ _ _, hx']
     simp only [Option.map_some, hF]
-  · rw [objects_modifyObject_ne _ _ _ hNo _ e]; exact hx'
+  · rw [objects_modifyObject_ne _ _ _ _ e]; exact hx'
 
 theorem ipcStateCarried_updateSchedContext (s : SystemState) (scId : SeLe4n.SchedContextId)
-    (f : SchedContext → SchedContext) (hNo : s.objects.noResizeDue) :
+    (f : SchedContext → SchedContext) :
     ipcStateCarried s (s.updateSchedContext scId f) := by
   rw [SystemState.updateSchedContext_eq_impl]
   unfold SystemState.updateSchedContextImpl
   split
-  · exact ipcStateCarried_modifyObject _ _ _ hNo (fun _ => rfl)
+  · exact ipcStateCarried_modifyObject _ _ _ (fun _ => rfl)
   · exact ipcStateCarried_refl s
 
 theorem ipcStateCarried_updateTcb (s : SystemState) (t : SeLe4n.ThreadId) (g : TCB → TCB)
-    (hNo : s.objects.noResizeDue) (hg : ∀ x, (g x).ipcState = x.ipcState) :
+    (hg : ∀ x, (g x).ipcState = x.ipcState) :
     ipcStateCarried s (s.updateTcb t g) := by
-  rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _ hNo]
+  rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _]
   exact ipcStateCarried_mapTcbInPlace _ _ _ hg
 
 /-- The donation's scheduler marks write no object. -/
@@ -82,8 +82,7 @@ theorem ipcStateCarried_donationMarks (X : SystemState) (c srv : SeLe4n.ThreadId
 /-- **The in-place donation moves no thread's IPC state**: it rewrites
 bindings, the context and the reply frames, and marks the scheduler. -/
 theorem donateSchedContextInPlace_ipcStateCarried (st : SystemState)
-    (client server : SeLe4n.ThreadId) (scId : SeLe4n.SchedContextId)
-    (hNo : st.objects.noResizeDue) :
+    (client server : SeLe4n.ThreadId) (scId : SeLe4n.SchedContextId) :
     ipcStateCarried st (donateSchedContextInPlace st client server scId) := by
   unfold donateSchedContextInPlace
   split
@@ -99,21 +98,17 @@ theorem donateSchedContextInPlace_ipcStateCarried (st : SystemState)
   dsimp only
   refine ipcStateCarried.trans ?_ (ipcStateCarried_donationMarks _ _ _ _ _ _ _ _ _ _ _)
   refine ipcStateCarried.trans (ipcStateCarried.trans ?_
-    (ipcStateCarried_updateTcb _ client _ ?_ ?_))
-    (ipcStateCarried_updateTcb _ server _ ?_ ?_)
+    (ipcStateCarried_updateTcb _ client _ ?_))
+    (ipcStateCarried_updateTcb _ server _ ?_)
   · split
-    · exact (ipcStateCarried_updateSchedContext _ _ _ hNo).trans
-        (ipcStateCarried_modifyObject _ _ _ (updateSchedContext_noResizeDue _ _ _ hNo)
+    · exact (ipcStateCarried_updateSchedContext _ _ _).trans
+        (ipcStateCarried_modifyObject _ _ _
           (fun _ => rfl))
-    · exact ((ipcStateCarried_updateSchedContext _ _ _ hNo).trans
-        (ipcStateCarried_modifyObject _ _ _ (updateSchedContext_noResizeDue _ _ _ hNo)
+    · exact ((ipcStateCarried_updateSchedContext _ _ _).trans
+        (ipcStateCarried_modifyObject _ _ _
           (fun _ => rfl))).trans
-        (ipcStateCarried_modifyObject _ _ _ (modifyObject_noResizeDue _ _ _
-          (updateSchedContext_noResizeDue _ _ _ hNo)) (fun _ => rfl))
-  all_goals first
-    | (intro _; rfl)
-    | (repeat (first | exact hNo | apply updateTcb_noResizeDue |
-        apply modifyObject_noResizeDue | apply updateSchedContext_noResizeDue | split))
+        (ipcStateCarried_modifyObject _ _ _ (fun _ => rfl))
+  all_goals (intro _; rfl)
 
 end IpcStateCarried
 
@@ -129,9 +124,9 @@ theorem ipcStateHolds.of_carried {s s' : SystemState} {r : SeLe4n.ThreadId}
   exact ⟨t', ht', e ▸ hp⟩
 
 theorem ipcStateHolds.updateTcb_ne {s : SystemState} {r t : SeLe4n.ThreadId}
-    {P : ThreadIpcState → Prop} (g : TCB → TCB) (hNo : s.objects.noResizeDue)
+    {P : ThreadIpcState → Prop} (g : TCB → TCB)
     (hNe : t ≠ r) (hP : ipcStateHolds s r P) : ipcStateHolds (s.updateTcb t g) r P := by
-  rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _ hNo]
+  rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _]
   obtain ⟨x, hx, hp⟩ := hP
   refine ⟨x, ?_, hp⟩
   rw [SystemState.mapTcbInPlace_getTcb?_ne _ _ _ _
@@ -139,10 +134,10 @@ theorem ipcStateHolds.updateTcb_ne {s : SystemState} {r t : SeLe4n.ThreadId}
   exact hx
 
 theorem ipcStateHolds_updateTcb_self {s : SystemState} {r : SeLe4n.ThreadId} {x : TCB}
-    {P : ThreadIpcState → Prop} (g : TCB → TCB) (hNo : s.objects.noResizeDue)
+    {P : ThreadIpcState → Prop} (g : TCB → TCB)
     (hx : s.getTcb? r = some x) (hg : P (g x).ipcState) :
     ipcStateHolds (s.updateTcb r g) r P := by
-  rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _ hNo]
+  rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _]
   exact ⟨g x, by rw [SystemState.mapTcbInPlace_getTcb?_self, hx]; rfl, hg⟩
 
 /-- The replenishment migration writes no thread. -/
@@ -280,18 +275,16 @@ stage of the message held in the receiver's TCB. -/
 theorem stageWokenDelivery_performCallRendezvous_held (st : SystemState)
     (endpointId : SeLe4n.ObjId) (caller r : SeLe4n.ThreadId) (next : Option SeLe4n.ThreadId)
     (rid : SeLe4n.ReplyId) (msg : IpcMessage) (core : CoreId)
-    (hNo : st.objects.noResizeDue) (hNe : caller ≠ r) :
+    (hNe : caller ≠ r) :
     Architecture.stageWokenDelivery
         (performCallRendezvous st endpointId caller r next rid msg core) (some r) 0 =
       Architecture.stageDeliveredMessage
         ((PriorityInheritance.propagatePipChainCrossCore
           (storeCallRendezvousReady st endpointId caller r (ThreadId.optCode next) rid core)
           r core).1.mapTcbInPlace r (holdMessage msg)) r 0 := by
-  have hNoS := storeCallRendezvousReady_noResizeDue st endpointId caller r
-    (ThreadId.optCode next) rid core hNo
   unfold performCallRendezvous
-  rw [storeCallRendezvous_eq_hold _ _ _ _ _ _ _ _ hNo hNe,
-    propagatePipChainCrossCore_msg _ _ _ _ _ _ _ hNoS, Architecture.stageWokenDelivery_some]
+  rw [storeCallRendezvous_eq_hold _ _ _ _ _ _ _ _ hNe,
+    propagatePipChainCrossCore_msg _ _ _ _ _ _ _, Architecture.stageWokenDelivery_some]
 
 /-- The message length of the fault a kind code names (`faultMessageLength`). -/
 @[inline] def faultLengthOfKind (k : Nat) (lk : UInt64) : Nat :=
@@ -453,12 +446,12 @@ theorem recordPhysicalWrites_cons (S : SystemState) (w : Architecture.PhysicalWr
   cases ws <;> rfl
 
 /-- **Staging a held message is writing its frame and its words past the
-fourth** (`stageDeliveredMessage_holdMessage` for a message of any length): on
-a table with no resize due, a ready thread holding a message stages the frame
+fourth** (`stageDeliveredMessage_holdMessage` for a message of any length): a
+ready thread holding a message stages the frame
 whose length counts the overflow words its IPC buffer takes, then those words,
 resolved against the thread as it was before the message was held. -/
 theorem stageDeliveredMessage_holdMessage_overflow (X : SystemState) (r : SeLe4n.ThreadId)
-    (msg : IpcMessage) (ws : List SeLe4n.RegValue) (capInfo : Nat) (hNo : X.objects.noResizeDue)
+    (msg : IpcMessage) (ws : List SeLe4n.RegValue) (capInfo : Nat)
     (hTail : msg.registers.toList.drop 4 = ws) :
     Architecture.stageDeliveredMessage (X.mapTcbInPlace r (holdMessage msg)) r capInfo =
       match X.getTcb? r with
@@ -495,7 +488,7 @@ theorem stageDeliveredMessage_holdMessage_overflow (X : SystemState) (r : SeLe4n
         exact overflowDeliveryWrites_mapTcbInPlace X r _ t (holdMessage msg t) rfl rfl ws 0
       rw [hW]
       unfold Architecture.writeDeliveredFrameToTcb
-      rw [SystemState.updateTcb_eq_mapTcbInPlace (X.mapTcbInPlace r (holdMessage msg)) _ _ hNo,
+      rw [SystemState.updateTcb_eq_mapTcbInPlace (X.mapTcbInPlace r (holdMessage msg)) _ _,
         SystemState.mapTcbInPlace_mapTcbInPlace]
       rfl
     · rfl
@@ -731,12 +724,12 @@ end
 fault the words decode to encodes. -/
 theorem deliverFaultFrame_eq (X : SystemState) (r : SeLe4n.ThreadId) (w : ThreadFaultWords)
     (f : Fault) (hf : w.fault? = some f) (badgeWord : SeLe4n.Badge) (badged : Bool)
-    (hNoX : X.objects.noResizeDue) (hReady : ipcStateHolds X r (· = .ready)) :
+    (hReady : ipcStateHolds X r (· = .ready)) :
     deliverFaultFrame X r badgeWord badged w.kind w.flag w.word0 w.word1 w.lookup w.ip w.sp
         w.lr w.spsr w.x0 w.x1 w.x2 w.x3 w.x4 w.x5 w.x6 w.x7 =
       Architecture.stageDeliveredMessage (X.mapTcbInPlace r (holdMessage
         (faultMessage f w.context (SeLe4n.Badge.opt badgeWord badged)))) r 0 := by
-  rw [stageDeliveredMessage_holdMessage_overflow _ r _ _ 0 hNoX
+  rw [stageDeliveredMessage_holdMessage_overflow _ r _ _ 0
     (faultMessage_overflowRegs_words w f hf _)]
   unfold deliverFaultFrame
   cases hT : X.getTcb? r with
@@ -780,39 +773,30 @@ theorem storeCallRendezvousReady_ready (st : SystemState) (endpointId : SeLe4n.O
   have hSG' := hSG
   simp only [sendWakesInPlace, Bool.and_eq_true, Bool.not_eq_true'] at hSG'
   obtain ⟨⟨⟨⟨⟨-, -⟩, hFE⟩, -⟩, hFH⟩, -⟩ := hSG'
-  have hNo : st.objects.noResizeDue := RobinHood.RHTable.noResizeDue_of_findsInPlace hFE
   obtain ⟨-, hFr⟩ := popHead_inPlace st endpointId true ep r rt hE hH hT hSG
   unfold storeCallRendezvousReady
   dsimp only
   rw [TCB.ofOptCode_queueNextCode]
-  have hNo1 := storePopHead_noResizeDue st endpointId true r rt.queueNext hNo
-  generalize storePopHead st endpointId true r rt.queueNext = S1 at hFr hNo1
-  have hFH1 : S1.objects.findsInPlace r.toObjId = true := (hFr.keepsFinds _).trans hFH
-  have hT2 := updateTcb_getTcb?_self_of_findsInPlace receiverReady hFr.head_tcb hFH1
-  have hF2 := (updateTcb_findsInPlace receiverReady hFr.head_tcb hFH1 r.toObjId).trans hFH1
+  generalize storePopHead st endpointId true r rt.queueNext = S1 at hFr
+  have hFH1 : S1.objects.findsKey r.toObjId = true := (hFr.keepsFinds _).trans hFH
+  have hT2 := updateTcb_getTcb?_self_of_findsKey receiverReady hFr.head_tcb hFH1
+  have hF2 := (updateTcb_findsKey receiverReady hFr.head_tcb hFH1 r.toObjId).trans hFH1
   have hR2 : (receiverReady (tcbOffQueue rt)).ipcState = .ready := by
     simp only [receiverReady, TCB.ipcState_setIpcState]
-  have hNo2 := updateTcb_noResizeDue S1 r receiverReady hNo1
-  have hA3 := enqueueRunnableOnCore_agree_of_findsInPlace _
+  have hA3 := enqueueRunnableOnCore_agree_of_findsKey _
     (determineTargetCore (S1.updateTcb r receiverReady) r) r _ hT2 hR2 hF2
   have h3 : ipcStateHolds (enqueueRunnableOnCore (S1.updateTcb r receiverReady)
       (determineTargetCore (S1.updateTcb r receiverReady) r) r) r (· = .ready) :=
     ipcStateHolds.of_carried (ipcStateCarried_of_agree hA3) ⟨_, hT2, hR2⟩
-  have hNo3 := enqueueRunnableOnCore_noResizeDue _
-    (determineTargetCore (S1.updateTcb r receiverReady) r) r hNo2
   generalize enqueueRunnableOnCore (S1.updateTcb r receiverReady)
-    (determineTargetCore (S1.updateTcb r receiverReady) r) r = S3 at h3 hNo3
-  have h4 := ipcStateHolds.updateTcb_ne (callCallerTcb endpointId r) hNo3 hCR h3
-  have hNo4 := updateTcb_noResizeDue S3 caller (callCallerTcb endpointId r) hNo3
+    (determineTargetCore (S1.updateTcb r receiverReady) r) r = S3 at h3
+  have h4 := ipcStateHolds.updateTcb_ne (callCallerTcb endpointId r) hCR h3
   have h5 := ipcStateHolds.of_carried (ipcStateCarried_modifyObject _ rid.toObjId
-    (replyWithCaller caller) hNo4 (fun _ => rfl)) h4
-  have hNo5 := modifyObject_noResizeDue _ rid.toObjId (replyWithCaller caller) hNo4
+    (replyWithCaller caller) (fun _ => rfl)) h4
   have h6 := ipcStateHolds.updateTcb_ne
-    (fun t => { t with replyObjectCode := SeLe4n.ReplyId.optCode (some rid) }) hNo5 hCR h5
-  have hNo6 := updateTcb_noResizeDue _ caller
-    (fun t => { t with replyObjectCode := SeLe4n.ReplyId.optCode (some rid) }) hNo5
+    (fun t => { t with replyObjectCode := SeLe4n.ReplyId.optCode (some rid) }) hCR h5
   have h7 := ipcStateHolds.of_carried (ipcStateCarried_updateTcb _ r
-    (fun t => { t with pendingReceiveReplyCode := 0 }) hNo6 (fun _ => rfl)) h6
+    (fun t => { t with pendingReceiveReplyCode := 0 }) (fun _ => rfl)) h6
   have h8 := ipcStateHolds.of_carried
     (ipcStateCarried_of_agree (removeRunnableOnCore_objectsAgreeOffRunLinks _ caller core)) h7
   exact ipcStateHolds.of_carried
@@ -832,31 +816,27 @@ theorem storeCallNoReplyReady_ready (st : SystemState) (endpointId : SeLe4n.ObjI
   have hG' := hG
   simp only [sendWakesInPlace, Bool.and_eq_true, Bool.not_eq_true'] at hG'
   obtain ⟨⟨⟨⟨⟨-, -⟩, hFE⟩, -⟩, hFH⟩, -⟩ := hG'
-  have hNo : st.objects.noResizeDue := RobinHood.RHTable.noResizeDue_of_findsInPlace hFE
   obtain ⟨-, hFr⟩ := popHead_inPlace st endpointId true ep r rt hE hH hT hG
   unfold storeCallNoReplyReady descheduleInactive storeSendRendezvousReady
   rw [TCB.ofOptCode_queueNextCode,
     show storeSendRendezvousWith st endpointId r rt.queueNext receiveReadyTcb =
       (storePopHead st endpointId true r rt.queueNext).updateTcb r receiveReadyTcb from rfl]
-  have hNo1 := storePopHead_noResizeDue st endpointId true r rt.queueNext hNo
-  generalize storePopHead st endpointId true r rt.queueNext = S1 at hFr hNo1
-  have hFH1 : S1.objects.findsInPlace r.toObjId = true := (hFr.keepsFinds _).trans hFH
-  have hT2 := updateTcb_getTcb?_self_of_findsInPlace receiveReadyTcb hFr.head_tcb hFH1
-  have hF2 := (updateTcb_findsInPlace receiveReadyTcb hFr.head_tcb hFH1 r.toObjId).trans hFH1
+  generalize storePopHead st endpointId true r rt.queueNext = S1 at hFr
+  have hFH1 : S1.objects.findsKey r.toObjId = true := (hFr.keepsFinds _).trans hFH
+  have hT2 := updateTcb_getTcb?_self_of_findsKey receiveReadyTcb hFr.head_tcb hFH1
+  have hF2 := (updateTcb_findsKey receiveReadyTcb hFr.head_tcb hFH1 r.toObjId).trans hFH1
   have hR2 : (receiveReadyTcb (tcbOffQueue rt)).ipcState = .ready := by
     simp only [receiveReadyTcb, TCB.ipcState_setIpcState]
-  have hNo2 := updateTcb_noResizeDue S1 r receiveReadyTcb hNo1
-  have hA3 := enqueueRunnableOnCore_agree_of_findsInPlace _
+  have hA3 := enqueueRunnableOnCore_agree_of_findsKey _
     (determineTargetCore (S1.updateTcb r receiveReadyTcb) r) r _ hT2 hR2 hF2
   have h3 : ipcStateHolds (wakeThread (S1.updateTcb r receiveReadyTcb) r core).1 r
       (· = .ready) :=
     ipcStateHolds.of_carried (ipcStateCarried_of_agree hA3) ⟨_, hT2, hR2⟩
-  have hNo3 := wakeThread_noResizeDue _ r core hNo2
-  generalize (wakeThread (S1.updateTcb r receiveReadyTcb) r core).1 = S3 at h3 hNo3
+  generalize (wakeThread (S1.updateTcb r receiveReadyTcb) r core).1 = S3 at h3
   have h4 := ipcStateHolds.of_carried
     (ipcStateCarried_of_agree (removeRunnableOnCore_objectsAgreeOffRunLinks _ caller core)) h3
   exact ipcStateHolds.of_carried (ipcStateCarried_updateTcb _ caller (TCB.inactiveAfterCall rewind)
-    (removeRunnableOnCore_noResizeDue _ _ _ hNo3) (fun _ => rfl)) h4
+     (fun _ => rfl)) h4
 
 /-- **The fault's call that links no reply, delivered**: the handler woken
 without the message, the faulting thread descheduled and `Inactive` (keeping
@@ -876,7 +856,6 @@ message the fault and its context encode. -/
 theorem performFaultCallNoReplyDelivered_eq (st : SystemState) (endpointId : SeLe4n.ObjId)
     (caller r : SeLe4n.ThreadId) (next : Option SeLe4n.ThreadId)
     (cap : Capability) (f : Fault) (ctx : FaultContext) (core : CoreId)
-    (hNo : st.objects.noResizeDue)
     (hReady : ipcStateHolds (storeCallNoReplyReady st endpointId caller r false
       (ThreadId.optCode next) core) r (· = .ready)) :
     performFaultCallNoReplyDelivered st endpointId caller r (ThreadId.optCode next) cap
@@ -892,12 +871,10 @@ theorem performFaultCallNoReplyDelivered_eq (st : SystemState) (endpointId : SeL
       Architecture.stageWokenDelivery
         (descheduleInactive (wakeThread (storeSendRendezvous st endpointId r next
           (faultMessage f ctx cap.badge)) r core).1 caller false core) (some r) 0 := by
-  rw [storeCallNoReply_eq_hold _ _ _ _ _ _ _ _ hNo, Architecture.stageWokenDelivery_some]
-  have hNoS := storeCallNoReplyReady_noResizeDue st endpointId caller r false (ThreadId.optCode next)
-    core hNo
+  rw [storeCallNoReply_eq_hold _ _ _ _ _ _ _ _, Architecture.stageWokenDelivery_some]
   unfold performFaultCallNoReplyDelivered
   have h := deliverFaultFrame_eq _ r (ThreadFaultWords.ofFault f ctx) f
-    (ThreadFaultWords.fault?_ofFault f ctx) cap.badgeWord cap.badged hNoS hReady
+    (ThreadFaultWords.fault?_ofFault f ctx) cap.badgeWord cap.badged hReady
   rw [ThreadFaultWords.context_ofFault] at h
   exact h
 
@@ -955,7 +932,7 @@ fault and its context encode. -/
 theorem performFaultCallDelivered_eq (st : SystemState) (endpointId : SeLe4n.ObjId)
     (caller r : SeLe4n.ThreadId) (next : Option SeLe4n.ThreadId) (rid : SeLe4n.ReplyId)
     (cap : Capability) (f : Fault) (ctx : FaultContext) (core : CoreId)
-    (hNo : st.objects.noResizeDue) (hNe : caller ≠ r)
+    (hNe : caller ≠ r)
     (hReady : ipcStateHolds (storeCallRendezvousReady st endpointId caller r
       (ThreadId.optCode next) rid core) r (· = .ready)) :
     performFaultCallDelivered st endpointId caller r (ThreadId.optCode next) rid cap
@@ -971,14 +948,11 @@ theorem performFaultCallDelivered_eq (st : SystemState) (endpointId : SeLe4n.Obj
       Architecture.stageWokenDelivery
         (performCallRendezvous st endpointId caller r next rid
           (faultMessage f ctx cap.badge) core) (some r) 0 := by
-  rw [stageWokenDelivery_performCallRendezvous_held _ _ _ _ _ _ _ _ hNo hNe]
-  have hNoS := storeCallRendezvousReady_noResizeDue st endpointId caller r (ThreadId.optCode next)
-    rid core hNo
-  have hNoX := propagatePipChainCrossCore_noResizeDue _ r core hNoS
+  rw [stageWokenDelivery_performCallRendezvous_held _ _ _ _ _ _ _ _ hNe]
   unfold performFaultCallDelivered
   have h := deliverFaultFrame_eq _ r (ThreadFaultWords.ofFault f ctx) f
-    (ThreadFaultWords.fault?_ofFault f ctx) cap.badgeWord cap.badged hNoX
-    (ipcStateHolds.of_carried (propagatePipChainCrossCore_ipcStateCarried _ r core hNoS) hReady)
+    (ThreadFaultWords.fault?_ofFault f ctx) cap.badgeWord cap.badged
+    (ipcStateHolds.of_carried (propagatePipChainCrossCore_ipcStateCarried _ r core) hReady)
   rw [ThreadFaultWords.context_ofFault] at h
   exact h
 
@@ -989,7 +963,7 @@ held in the receiver's TCB. -/
 theorem stageWokenDelivery_performCallDonating_held (st : SystemState)
     (endpointId : SeLe4n.ObjId) (caller r : SeLe4n.ThreadId) (next : Option SeLe4n.ThreadId)
     (rid : SeLe4n.ReplyId) (scId : SeLe4n.SchedContextId) (donorHome doneeHome : CoreId)
-    (msg : IpcMessage) (core : CoreId) (hNo : st.objects.noResizeDue) (hNe : caller ≠ r) :
+    (msg : IpcMessage) (core : CoreId) (hNe : caller ≠ r) :
     Architecture.stageWokenDelivery
         (performCallDonating st endpointId caller r next rid scId donorHome doneeHome msg core)
         (some r) 0 =
@@ -1000,15 +974,11 @@ theorem stageWokenDelivery_performCallDonating_held (st : SystemState)
               (storeCallRendezvousReady st endpointId caller r (ThreadId.optCode next) rid core)
               caller r scId) scId donorHome doneeHome) r core).1.mapTcbInPlace r
           (holdMessage msg)) r 0 := by
-  have hNoS := storeCallRendezvousReady_noResizeDue st endpointId caller r
-    (ThreadId.optCode next) rid core hNo
-  have hNoD := migrateSchedContextReplenishment_noResizeDue _ scId donorHome doneeHome
-    (donateSchedContextInPlace_noResizeDue _ caller r scId hNoS)
   unfold performCallDonating
-  rw [storeCallRendezvous_eq_hold _ _ _ _ _ _ _ _ hNo hNe,
-    donateSchedContextInPlace_msg _ _ _ _ _ _ _ _ hNoS (Ne.symm hNe),
+  rw [storeCallRendezvous_eq_hold _ _ _ _ _ _ _ _ hNe,
+    donateSchedContextInPlace_msg _ _ _ _ _ _ _ _ (Ne.symm hNe),
     migrateSchedContextReplenishment_mapTcbInPlace,
-    propagatePipChainCrossCore_msg _ _ _ _ _ _ _ hNoD, Architecture.stageWokenDelivery_some]
+    propagatePipChainCrossCore_msg _ _ _ _ _ _ _, Architecture.stageWokenDelivery_some]
 
 /-- **The fault's donating call rendezvous, delivered**: the handler woken
 without the message, the faulting thread's SchedContext donated to the passive
@@ -1032,7 +1002,7 @@ theorem performFaultCallDonatingDelivered_eq (st : SystemState) (endpointId : Se
     (caller r : SeLe4n.ThreadId) (next : Option SeLe4n.ThreadId) (rid : SeLe4n.ReplyId)
     (scId : SeLe4n.SchedContextId) (donorHome doneeHome : CoreId)
     (cap : Capability) (f : Fault) (ctx : FaultContext) (core : CoreId)
-    (hNo : st.objects.noResizeDue) (hNe : caller ≠ r)
+    (hNe : caller ≠ r)
     (hReady : ipcStateHolds (storeCallRendezvousReady st endpointId caller r
       (ThreadId.optCode next) rid core) r (· = .ready)) :
     performFaultCallDonatingDelivered st endpointId caller r (ThreadId.optCode next) rid scId
@@ -1045,20 +1015,15 @@ theorem performFaultCallDonatingDelivered_eq (st : SystemState) (endpointId : Se
       Architecture.stageWokenDelivery
         (performCallDonating st endpointId caller r next rid scId donorHome doneeHome
           (faultMessage f ctx cap.badge) core) (some r) 0 := by
-  rw [stageWokenDelivery_performCallDonating_held _ _ _ _ _ _ _ _ _ _ _ hNo hNe]
-  have hNoS := storeCallRendezvousReady_noResizeDue st endpointId caller r (ThreadId.optCode next)
-    rid core hNo
-  have hNoD := migrateSchedContextReplenishment_noResizeDue _ scId donorHome doneeHome
-    (donateSchedContextInPlace_noResizeDue _ caller r scId hNoS)
-  have hNoX := propagatePipChainCrossCore_noResizeDue _ r core hNoD
-  have hR := ipcStateHolds.of_carried (propagatePipChainCrossCore_ipcStateCarried _ r core hNoD)
+  rw [stageWokenDelivery_performCallDonating_held _ _ _ _ _ _ _ _ _ _ _ hNe]
+  have hR := ipcStateHolds.of_carried (propagatePipChainCrossCore_ipcStateCarried _ r core)
     (ipcStateHolds.of_carried
       (ipcStateCarried_migrateSchedContextReplenishment _ scId donorHome doneeHome)
-      (ipcStateHolds.of_carried (donateSchedContextInPlace_ipcStateCarried _ caller r scId hNoS)
+      (ipcStateHolds.of_carried (donateSchedContextInPlace_ipcStateCarried _ caller r scId)
         hReady))
   unfold performFaultCallDonatingDelivered
   have h := deliverFaultFrame_eq _ r (ThreadFaultWords.ofFault f ctx) f
-    (ThreadFaultWords.fault?_ofFault f ctx) cap.badgeWord cap.badged hNoX hR
+    (ThreadFaultWords.fault?_ofFault f ctx) cap.badgeWord cap.badged hR
   rw [ThreadFaultWords.context_ofFault] at h
   exact h
 
@@ -1231,10 +1196,6 @@ theorem faultDeliverHandledWords_eq (st : SystemState) (tid : SeLe4n.ThreadId) (
             · next t hT0 => rw [hT0]; rfl
           have hE := (SystemState.getEndpoint?_eq_some_iff _ _ _).mp hEp
           have hT' := (SystemState.getTcb?_eq_some_iff _ _ _).mp hT
-          have hNo : st.objects.noResizeDue := by
-            have hW' := hW
-            simp only [sendWakesInPlace, Bool.and_eq_true] at hW'
-            exact RobinHood.RHTable.noResizeDue_of_findsInPlace hW'.1.1.1.2
           subst hw
           have hD := callDispatch_noReply_inPlace st tgt.endpoint ep tid r rt
             (.fault f ctx tgt.cap.badge tgt.cap.canLinkReply) (faultMessage f ctx tgt.cap.badge)
@@ -1248,7 +1209,7 @@ theorem faultDeliverHandledWords_eq (st : SystemState) (tid : SeLe4n.ThreadId) (
           have hRdy := storeCallNoReplyReady_ready st tgt.endpoint ep tid r rt false c hE hH hT' hW
           rw [← TCB.optCode_queueNext] at hRdy
           rw [hIC, ← performFaultCallNoReplyDelivered_eq st tgt.endpoint tid r rt.queueNext tgt.cap
-            f ctx c hNo hRdy, faultWordsOf_fields, TCB.optCode_queueNext]
+            f ctx c hRdy, faultWordsOf_fields, TCB.optCode_queueNext]
         split
         · next rid hRid =>
           split
@@ -1271,7 +1232,7 @@ theorem faultDeliverHandledWords_eq (st : SystemState) (tid : SeLe4n.ThreadId) (
               ((callWakesInPlace_takesReply hIn).1)
             rw [← TCB.optCode_queueNext] at hRdy
             rw [hIC, ← performFaultCallDelivered_eq st tgt.endpoint tid r rt.queueNext rid tgt.cap
-              f ctx c (callTakesReplyInPlace_noResizeDue ((callWakesInPlace_takesReply hIn).1))
+              f ctx c
               (callTakesReplyInPlace_ne ((callWakesInPlace_takesReply hIn).1)) hRdy,
               faultWordsOf_fields]
           · split
@@ -1298,7 +1259,7 @@ theorem faultDeliverHandledWords_eq (st : SystemState) (tid : SeLe4n.ThreadId) (
                 hT' hTR
               rw [← TCB.optCode_queueNext] at hRdy
               rw [hIC, ← performFaultCallDonatingDelivered_eq st tgt.endpoint tid r rt.queueNext rid
-                _ _ _ tgt.cap f ctx c (callTakesReplyInPlace_noResizeDue hTR)
+                _ _ _ tgt.cap f ctx c
                 (callTakesReplyInPlace_ne hTR) hRdy,
                 faultWordsOf_fields]
             · exact hSpec

@@ -151,7 +151,7 @@ class VSpaceBackend (Root : Type) where
 
     This instance serves as the specification against which the ARMv8
     hierarchical page-table instance (AG6) will be proven to refine. -/
-instance hashMapVSpaceBackend : VSpaceBackend VSpaceRoot where
+noncomputable instance hashMapVSpaceBackend : VSpaceBackend VSpaceRoot where
   mapPage := fun root vaddr paddr perms => root.mapPage vaddr paddr perms
   unmapPage := fun root vaddr => root.unmapPage vaddr
   lookupPage := fun root vaddr => root.lookup vaddr

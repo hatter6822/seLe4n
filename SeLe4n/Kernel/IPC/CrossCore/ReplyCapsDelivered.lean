@@ -61,7 +61,7 @@ theorem replyRendezvousCaps_eq_delivered (st : SystemState) (c server : SeLe4n.T
     (layout : SeLe4n.SyscallRegisterLayout) (rf : SeLe4n.RegisterFile) (len : Nat)
     (badgeWord : SeLe4n.Badge) (badged : Bool) (core : Concurrency.CoreId) (stcb ct : TCB)
     (count : Nat)
-    (hNo : st.objects.noResizeDue) (hSz : Architecture.regMessageLength layout len ≤ 4) :
+    (hSz : Architecture.regMessageLength layout len ≤ 4) :
     (match receiveTransferCaps (frameCapRequestOf st stcb count) none (capTargetOf st ct)
         (PriorityInheritance.propagatePipChainCrossCore
           (storeReplyRendezvous st c server rid
@@ -74,10 +74,8 @@ theorem replyRendezvousCaps_eq_delivered (st : SystemState) (c server : SeLe4n.T
       .ok ((), performReplyCapsDelivered st c server rid layout rf len badgeWord badged core
         stcb.spaceCells[2] stcb.ipcBuffer stcb.spaceCells[0] count ct.spaceCells[2] ct.ipcBuffer
         ct.spaceCells[0]) := by
-  have hNoS := storeReplyRendezvousReady_noResizeDue st c server rid hNo
-  have hNoX := propagatePipChainCrossCore_noResizeDue _ server core hNoS
-  have hA := (ipcBufferReadsAgree_propagatePipChainCrossCore _ server core hNoS).trans
-    (ipcBufferReadsAgree_storeReplyRendezvousReady st c server rid hNo)
+  have hA := (ipcBufferReadsAgree_propagatePipChainCrossCore _ server core).trans
+    (ipcBufferReadsAgree_storeReplyRendezvousReady st c server rid)
   unfold performReplyCapsDelivered
   have hK := capTransferK_eq_at
     (PriorityInheritance.propagatePipChainCrossCore
@@ -86,16 +84,15 @@ theorem replyRendezvousCaps_eq_delivered (st : SystemState) (c server : SeLe4n.T
     (fun i Y => deliverCapsFrame i Y c layout rf len badgeWord badged)
   simp only [transferEndpoint?, Bool.false_eq_true, ↓reduceIte] at hK
   rw [hK, hA.frameCapRequestOf, hA.capTargetOf]
-  rw [storeReplyRendezvous_eq_hold _ _ _ _ _ hNo, propagatePipChainCrossCore_msg _ _ _ _ _ _ _ hNoS]
+  rw [storeReplyRendezvous_eq_hold _ _ _ _ _, propagatePipChainCrossCore_msg _ _ _ _ _ _ _]
   generalize (PriorityInheritance.propagatePipChainCrossCore
-    (storeReplyRendezvousReady st c server rid) server core).1 = Y0 at hNoX
-  rw [receiveTransferCaps_mapTcbInPlace (LinkBlindWrite.withMessageSlots _ _ _) c _ _ _ Y0 hNoX]
+    (storeReplyRendezvousReady st c server rid) server core).1 = Y0
+  rw [receiveTransferCaps_mapTcbInPlace (LinkBlindWrite.withMessageSlots _ _ _) c _ _ _ Y0]
   obtain ⟨s, Y1, hT⟩ := receiveTransferCaps_ok (frameCapRequestOf st stcb count) none
     (capTargetOf st ct) Y0
-  have hNo1 := receiveTransferCaps_noResizeDue _ _ _ Y0 Y1 s hNoX hT
   rw [hT]
   simp only [mapStepState]
-  rw [stageDeliveredMessage_holdMessage_caps _ _ _ _ hNo1
+  rw [stageDeliveredMessage_holdMessage_caps _ _ _ _
       (by rw [Architecture.regMessageBody_size]; exact hSz),
     returnFrameOfMessage_regMessageBody_caps]
   rfl
@@ -205,6 +202,6 @@ theorem replyTransferChecked_caps_inPlace (ctx : LabelingContext) (st : SystemSt
   unfold replyTransferCaps
   rw [replyCapRequest_of_routedReply st replier stcb capAddr mi hS hR, hTgt]
   exact replyRendezvousCaps_eq_delivered st c server rid layout rf len badgeWord badged core
-    stcb ct _ (replyWakesInPlace_noResizeDue hG) hSz
+    stcb ct _ hSz
 
 end SeLe4n.Kernel

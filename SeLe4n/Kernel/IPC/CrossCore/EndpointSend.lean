@@ -186,10 +186,10 @@ theorem sendRendezvous_inPlace_eq (st : SystemState) (endpointId : SeLe4n.ObjId)
   have hNotV : ∀ o, st.objects[endpointId]? = some o → o.objectType =
       (popEndpoint true (ThreadId.optCode ht.queueNext) (.endpoint ep)).objectType := by
     intro o ho; rw [hE] at ho; cases ho; simp only [popEndpoint]; split <;> rfl
-  have hF1 : ∀ k, S1.objects.findsInPlace k = st.objects.findsInPlace k := fun k => by
-    rw [hS1]; exact SeLe4n.Kernel.RobinHood.RHTable.findsInPlace_insert_of_findsInPlace k _ hFE
+  have hF1 : ∀ k, S1.objects.findsKey k = st.objects.findsKey k := fun k => by
+    rw [hS1]; exact SeLe4n.Kernel.RobinHood.RHTable.findsKey_insert_of_findsKey k _ hFE
   have hG1 : ∀ k, endpointId ≠ k → S1.objects[k]? = st.objects[k]? := fun k hk => by
-    rw [hS1]; exact SeLe4n.Kernel.RobinHood.RHTable.get?_insert_ne_of_findsInPlace k _ hFE hk
+    rw [hS1]; exact SeLe4n.Kernel.RobinHood.RHTable.get?_insert_ne_of_findsKey k _ hFE hk
   have hL1 : ∀ {id ty}, storeLeavesIndexAndTypes st id ty = true →
       storeLeavesIndexAndTypes S1 id ty = true := fun h => by
     rw [hS1]; exact storeLeavesIndexAndTypes_insert_inPlace hFE hNotV h
@@ -209,7 +209,7 @@ theorem sendRendezvous_inPlace_eq (st : SystemState) (endpointId : SeLe4n.ObjId)
       modifyTcb_eq_updateTcb _ hRes hT1 (hL1 hLH)
     rw [hQ]
     simp only
-    have hT3 := updateTcb_getTcb?_self_of_findsInPlace
+    have hT3 := updateTcb_getTcb?_self_of_findsKey
       tcbOffQueue hT1 ((hF1 _).trans hFH)
     have hRC : storeTcbReceiveComplete
         (S1.updateTcb head tcbOffQueue) head (some msg) =
@@ -251,13 +251,13 @@ theorem sendRendezvous_inPlace_eq (st : SystemState) (endpointId : SeLe4n.ObjId)
     simp only
     obtain ⟨S2, hS2⟩ : ∃ S2 : SystemState, S2 = S1.updateTcb n g := ⟨_, rfl⟩
     rw [← hS2]
-    have hFn1 : S1.objects.findsInPlace n.toObjId = true := (hF1 _).trans hFN
+    have hFn1 : S1.objects.findsKey n.toObjId = true := (hF1 _).trans hFN
     have hT2 : S2.getTcb? head = some ht := by
       rw [hS2, SystemState.getTcb?_eq_some_iff,
-        updateTcb_get?_ne_of_findsInPlace g hTn1 hFn1 hNeNH]
+        updateTcb_get?_ne_of_findsKey g hTn1 hFn1 hNeNH]
       exact (SystemState.getTcb?_eq_some_iff _ _ _).mp hT1
-    have hF2 : ∀ k, S2.objects.findsInPlace k = st.objects.findsInPlace k := fun k => by
-      rw [hS2, updateTcb_findsInPlace g hTn1 hFn1, hF1]
+    have hF2 : ∀ k, S2.objects.findsKey k = st.objects.findsKey k := fun k => by
+      rw [hS2, updateTcb_findsKey g hTn1 hFn1, hF1]
     have hL2 : storeLeavesIndexAndTypes S2 head.toObjId .tcb = true := by
       rw [hS2]; exact updateTcb_storeLeaves g hTn1 hFn1 (hL1 hLH)
     have hQ : storeTcbQueueLinks S2 head none none none =
@@ -265,7 +265,7 @@ theorem sendRendezvous_inPlace_eq (st : SystemState) (endpointId : SeLe4n.ObjId)
       modifyTcb_eq_updateTcb _ hRes hT2 hL2
     rw [hQ]
     simp only
-    have hT3 := updateTcb_getTcb?_self_of_findsInPlace
+    have hT3 := updateTcb_getTcb?_self_of_findsKey
       tcbOffQueue hT2 ((hF2 _).trans hFH)
     have hRC : storeTcbReceiveComplete
         (S2.updateTcb head tcbOffQueue) head (some msg) =
@@ -443,11 +443,10 @@ discharged by a hypothesis that is true on the wake paths:
   `runnableOnSomeCore` onto the boot-core test;
 * `hReady` — its `ipcState` is already `.ready` (every wake path stores the
   thread ready before enqueueing it), so the object write re-inserts the value
-  already present;
-* `hNoResize` — and the table is below its resize threshold, so that re-insert
-  is the identity rather than a rehash.
+  already present, which is the identity: an insert at a present key never
+  resizes.
 
-The last two are exactly `RHTable.insert_eq_self_of_get?`: a Robin Hood table has
+The last is exactly `RHTable.insert_eq_self_of_get?`: a Robin Hood table has
 no extensionality principle, so "the insert writes back what was already there"
 had to be proved structurally, by showing the insert walk and the lookup walk
 run in lockstep down the same probe sequence. -/
@@ -456,8 +455,7 @@ theorem wakeThread_bootCore_eq_ensureRunnable (st : SystemState) (tid : SeLe4n.T
     (hTcb : st.getTcb? tid = some tcb)
     (hHome : determineTargetCore st tid = bootCoreId)
     (hNotElsewhere : ∀ c : CoreId, c ≠ bootCoreId → st.queuedOn c tid = false)
-    (hReady : tcb.ipcState = .ready)
-    (hNoResize : ¬ (st.objects.size * 4 ≥ st.objects.capacity * 3)) :
+    (hReady : tcb.ipcState = .ready) :
     (wakeThread st tid bootCoreId).1 = ensureRunnable st tid := by
   unfold wakeThread enqueueRunnableOnCore ensureRunnable
   simp only [hHome, hTcb, SystemState.getTcbWitnessed?_eq_some hTcb, SystemState.rewriteObject]
@@ -479,7 +477,7 @@ theorem wakeThread_bootCore_eq_ensureRunnable (st : SystemState) (tid : SeLe4n.T
     rw [← hReady, TCB.setIpcState_ipcState]
   have hObj : st.objects.insert tid.toObjId (.tcb (tcb.setIpcState .ready))
       = st.objects := by
-    refine SeLe4n.Kernel.RobinHood.RHTable.insert_eq_self_of_get? _ _ _ hNoResize ?_
+    refine SeLe4n.Kernel.RobinHood.RHTable.insert_eq_self_of_get? _ _ _ ?_
     have hRaw := (SystemState.getTcb?_eq_some_iff st tid tcb).mp hTcb
     rw [RHTable_getElem?_eq_get?] at hRaw
     rw [hEta]
@@ -550,7 +548,6 @@ theorem endpointSendDualOnCore_bootCore_rendezvous_eq_single (endpointId : SeLe4
     (hHome : determineTargetCore stRecv receiver = bootCoreId)
     (hNotElsewhere : ∀ c : CoreId, c ≠ bootCoreId → stRecv.queuedOn c receiver = false)
     (hReady : rTcb.ipcState = .ready)
-    (hNoResize : ¬ (stRecv.objects.size * 4 ≥ stRecv.objects.capacity * 3))
     (hSingle : endpointSendDual endpointId sender payload st = .ok ((), st')) :
     (endpointSendDualOnCore endpointId sender payload bootCoreId st).1 = st' := by
   have hRaw := (SystemState.getEndpoint?_eq_some_iff st endpointId ep).mp hEp
@@ -570,7 +567,7 @@ theorem endpointSendDualOnCore_bootCore_rendezvous_eq_single (endpointId : SeLe4
   simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at hSingle
   rw [← hSingle]
   exact wakeThread_bootCore_eq_ensureRunnable stRecv receiver rTcb hTcb hHome
-    hNotElsewhere hReady hNoResize
+    hNotElsewhere hReady
 
 -- ============================================================================
 -- §2 Cross-core `endpointSendDualWithCaps`

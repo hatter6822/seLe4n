@@ -39,7 +39,7 @@ section ReplyLegGuards
 holder and its recipient. -/
 theorem returnDonatedSchedContextInPlace_tcbAt (st : SystemState)
     (holder owner : SeLe4n.ThreadId) (scId : SeLe4n.SchedContextId)
-    (hNo : st.objects.noResizeDue) {x : SeLe4n.ObjId} {t : TCB}
+    {x : SeLe4n.ObjId} {t : TCB}
     (hxo : x ≠ owner.toObjId) (hxh : x ≠ holder.toObjId)
     (hX : st.objects[x]? = some (.tcb t)) :
     (returnDonatedSchedContextInPlace st holder owner scId).objects[x]? = some (.tcb t) := by
@@ -57,29 +57,17 @@ theorem returnDonatedSchedContextInPlace_tcbAt (st : SystemState)
           · dsimp only
             rw [markKeyChangeParts_objects, markCandidacyGainFor_objects, markKeyChangeParts_objects,
               markCandidacyGainFor_objects]
-            rw [objects_updateTcb_ne _ _ _ (by
-                split <;> repeat (first
-                  | assumption
-                  | apply updateTcb_noResizeDue
-                  | apply modifyObject_noResizeDue
-                  | apply updateSchedContext_noResizeDue)) _ hxh,
-              objects_updateTcb_ne _ _ _ (by
-                  split <;> repeat (first
-                    | assumption
-                    | apply updateTcb_noResizeDue
-                    | apply modifyObject_noResizeDue
-                    | apply updateSchedContext_noResizeDue)) _ hxo]
+            rw [objects_updateTcb_ne _ _ _ _ hxh,
+              objects_updateTcb_ne _ _ _ _ hxo]
             split <;> repeat (first
                 | assumption
                 | apply modifyReply_tcbAt
-                | apply updateSchedContext_tcbAt
-                | apply modifyObject_noResizeDue
-                | apply updateSchedContext_noResizeDue)
+                | apply updateSchedContext_tcbAt)
 
 /-- **The held pop leaves every thread but the holder as it was.** -/
 theorem keepDonatedSchedContextInPlace_tcbAt (st : SystemState)
     (holder : SeLe4n.ThreadId) (scId : SeLe4n.SchedContextId)
-    (hNo : st.objects.noResizeDue) {x : SeLe4n.ObjId} {t : TCB} (hxh : x ≠ holder.toObjId)
+    {x : SeLe4n.ObjId} {t : TCB} (hxh : x ≠ holder.toObjId)
     (hX : st.objects[x]? = some (.tcb t)) :
     (keepDonatedSchedContextInPlace st holder scId).objects[x]? = some (.tcb t) := by
   unfold keepDonatedSchedContextInPlace
@@ -92,18 +80,11 @@ theorem keepDonatedSchedContextInPlace_tcbAt (st : SystemState)
       · split
         · exact hX
         · dsimp only
-          rw [objects_updateTcb_ne _ _ _ (by
-              split <;> repeat (first
-                | assumption
-                | apply updateTcb_noResizeDue
-                | apply modifyObject_noResizeDue
-                | apply updateSchedContext_noResizeDue)) _ hxh]
+          rw [objects_updateTcb_ne _ _ _ _ hxh]
           split <;> repeat (first
               | assumption
               | apply modifyReply_tcbAt
-              | apply updateSchedContext_tcbAt
-              | apply modifyObject_noResizeDue
-              | apply updateSchedContext_noResizeDue)
+              | apply updateSchedContext_tcbAt)
 
 /-- **The take's guard across the reply leg and the donated pop with its
 settle**: on the state they leave, the endpoint is as it was, the sender a
@@ -114,9 +95,8 @@ theorem popDonationSettled_takeGuard (st : SystemState) (c tid : SeLe4n.ThreadId
     (rid : SeLe4n.ReplyId) (msg : IpcMessage) (ct : TCB) (rp : Reply)
     (scId : SeLe4n.SchedContextId) (home : CoreId)
     (epId : SeLe4n.ObjId) (ep : Endpoint) (s : SeLe4n.ThreadId) (sTcb : TCB)
-    (hNo : st.objects.noResizeDue)
     (hT : st.objects[c.toObjId]? = some (.tcb ct))
-    (hFC : st.objects.findsInPlace c.toObjId = true)
+    (hFC : st.objects.findsKey c.toObjId = true)
     (hRp : st.objects[rid.toObjId]? = some (.reply rp))
     (hE : st.objects[epId]? = some (.endpoint ep))
     (hS : st.objects[s.toObjId]? = some (.tcb sTcb)) (hSC : s ≠ c) (hST : s ≠ tid)
@@ -131,12 +111,11 @@ theorem popDonationSettled_takeGuard (st : SystemState) (c tid : SeLe4n.ThreadId
   have hSc' : s.toObjId ≠ c.toObjId := fun e => hSC (SeLe4n.ThreadId.toObjId_injective _ _ e)
   have hSt' : s.toObjId ≠ tid.toObjId := fun e => hST (SeLe4n.ThreadId.toObjId_injective _ _ e)
   obtain ⟨hE1, sTcb1, hS1, hK, hG1⟩ := storeReplyRendezvous_takeGuard st c tid rid msg ct rp epId
-    ep s sTcb hNo hT hFC hRp hE hS hSC hG
-  have hNoT := storeReplyRendezvous_noResizeDue st c tid rid msg hNo
+    ep s sTcb hT hFC hRp hE hS hSC hG
   unfold popDonationSettledInPlace
-  generalize storeReplyRendezvous st c tid rid msg = T at hE1 hS1 hG1 hNoT
-  have hPt := returnDonatedSchedContextInPlace_tcbAt T tid c scId hNoT hSc' hSt' hS1
-  have hFr := returnDonatedSchedContextInPlace_popFrame T tid c scId hNoT
+  generalize storeReplyRendezvous st c tid rid msg = T at hE1 hS1 hG1
+  have hPt := returnDonatedSchedContextInPlace_tcbAt T tid c scId hSc' hSt' hS1
+  have hFr := returnDonatedSchedContextInPlace_popFrame T tid c scId
   generalize returnDonatedSchedContextInPlace T tid c scId = Rr at hPt hFr
   have hPt' := releaseAgreeAt_of_not_sc (SchedContextOps.settleReturnedContext_agree Rr home scId)
     hPt (fun _ e => by cases e)
@@ -151,9 +130,8 @@ theorem keepHeldPop_takeGuard (st : SystemState) (c tid : SeLe4n.ThreadId)
     (rid : SeLe4n.ReplyId) (msg : IpcMessage) (ct : TCB) (rp : Reply)
     (scId : SeLe4n.SchedContextId)
     (epId : SeLe4n.ObjId) (ep : Endpoint) (s : SeLe4n.ThreadId) (sTcb : TCB)
-    (hNo : st.objects.noResizeDue)
     (hT : st.objects[c.toObjId]? = some (.tcb ct))
-    (hFC : st.objects.findsInPlace c.toObjId = true)
+    (hFC : st.objects.findsKey c.toObjId = true)
     (hRp : st.objects[rid.toObjId]? = some (.reply rp))
     (hE : st.objects[epId]? = some (.endpoint ep))
     (hS : st.objects[s.toObjId]? = some (.tcb sTcb)) (hSC : s ≠ c) (hST : s ≠ tid)
@@ -167,11 +145,10 @@ theorem keepHeldPop_takeGuard (st : SystemState) (c tid : SeLe4n.ThreadId)
           tid scId) epId tid s sTcb1 = true := by
   have hSt' : s.toObjId ≠ tid.toObjId := fun e => hST (SeLe4n.ThreadId.toObjId_injective _ _ e)
   obtain ⟨hE1, sTcb1, hS1, hK, hG1⟩ := storeReplyRendezvous_takeGuard st c tid rid msg ct rp epId
-    ep s sTcb hNo hT hFC hRp hE hS hSC hG
-  have hNoT := storeReplyRendezvous_noResizeDue st c tid rid msg hNo
-  generalize storeReplyRendezvous st c tid rid msg = T at hE1 hS1 hG1 hNoT
-  have hPt := keepDonatedSchedContextInPlace_tcbAt T tid scId hNoT hSt' hS1
-  obtain ⟨hEP, hGP⟩ := takeGuard_of_popFrame (keepDonatedSchedContextInPlace_popFrame T tid scId hNoT)
+    ep s sTcb hT hFC hRp hE hS hSC hG
+  generalize storeReplyRendezvous st c tid rid msg = T at hE1 hS1 hG1
+  have hPt := keepDonatedSchedContextInPlace_tcbAt T tid scId hSt' hS1
+  obtain ⟨hEP, hGP⟩ := takeGuard_of_popFrame (keepDonatedSchedContextInPlace_popFrame T tid scId)
     hE1 hG1
   exact ⟨hEP, sTcb1, hPt, hK, hGP⟩
 
@@ -181,7 +158,7 @@ other than the recipient and a context other than the returned one stand as
 they were. -/
 theorem returnUnheldSchedContextInPlace_keepsAt (S : SystemState)
     (owner : SeLe4n.ThreadId) (scId : SeLe4n.SchedContextId)
-    (hNo : S.objects.noResizeDue) {x : SeLe4n.ObjId} {o : KernelObject}
+    {x : SeLe4n.ObjId} {o : KernelObject}
     (hx : S.objects[x]? = some o)
     (hT : ∀ u, o = .tcb u → x ≠ owner.toObjId)
     (hS : ∀ sc, o = .schedContext sc → x ≠ scId.toObjId)
@@ -203,18 +180,13 @@ theorem returnUnheldSchedContextInPlace_keepsAt (S : SystemState)
   · exact hx
   dsimp only
   rw [markKeyChangeParts_objects, markCandidacyGainFor_objects]
-  have hN : ∀ {s : SystemState}, s.objects.noResizeDue → ∀ k F,
-      (s.modifyObject k F).objects.noResizeDue := fun h k F => modifyObject_noResizeDue _ k F h
-  apply updateTcb_keepsAt _ _ _ ?_ ?_ hT
-  · split
-    · exact hN (updateSchedContext_noResizeDue _ _ _ hNo) _ _
-    · exact hN (hN (updateSchedContext_noResizeDue _ _ _ hNo) _ _) _ _
+  apply updateTcb_keepsAt _ _ _ ?_ hT
   split
-  · exact modifyObject_keepsAt _ _ _ (updateSchedContext_noResizeDue _ _ _ hNo)
-      (updateSchedContext_keepsAt _ _ _ hNo hx hS) (hRp _ _)
-  · exact modifyObject_keepsAt _ _ _ (hN (updateSchedContext_noResizeDue _ _ _ hNo) _ _)
-      (modifyObject_keepsAt _ _ _ (updateSchedContext_noResizeDue _ _ _ hNo)
-        (updateSchedContext_keepsAt _ _ _ hNo hx hS) (hRp _ _)) (hRp _ _)
+  · exact modifyObject_keepsAt _ _ _
+      (updateSchedContext_keepsAt _ _ _ hx hS) (hRp _ _)
+  · exact modifyObject_keepsAt _ _ _
+      (modifyObject_keepsAt _ _ _
+        (updateSchedContext_keepsAt _ _ _ hx hS) (hRp _ _)) (hRp _ _)
 
 /-- **The donating take's guard across the reply leg, the unheld pop and its
 settle**: `popDonationSettled_callDonationGuard` for the unheld pop.  The pop
@@ -227,15 +199,14 @@ theorem popUnheldSettled_callDonationGuard (st : SystemState) (c tid : SeLe4n.Th
     (epId : SeLe4n.ObjId) (ep : Endpoint) (s : SeLe4n.ThreadId) (sTcb rt : TCB) (P : SystemState)
     (hP : SchedContextOps.settleReturnedContext (returnUnheldSchedContextInPlace
       (storeReplyLeg st c rid msg) c scId) home scId = P)
-    (hNo : st.objects.noResizeDue)
     (hT : st.objects[c.toObjId]? = some (.tcb ct))
-    (hFC : st.objects.findsInPlace c.toObjId = true)
+    (hFC : st.objects.findsKey c.toObjId = true)
     (hRp : st.objects[rid.toObjId]? = some (.reply rp)) (hNext : rp.next = some (.head scId))
     (hScO : st.objects[scId.toObjId]? = some (.schedContext sc)) (hHead : sc.scReply = some rid)
     (hBelow : ∀ b, rp.prev = some b → b ≠ rid)
     (hNe : tid ≠ c)
     (hLR : storeLeavesIndexAndTypes st rid.toObjId .reply = true)
-    (hFR : st.objects.findsInPlace rid.toObjId = true)
+    (hFR : st.objects.findsKey rid.toObjId = true)
     (hRtT : st.getTcb? tid = some rt) (hRt0 : rt.scBindingScCode = 0)
     (hE : st.objects[epId]? = some (.endpoint ep))
     (hS : st.objects[s.toObjId]? = some (.tcb sTcb)) (hSC : s ≠ c)
@@ -290,17 +261,15 @@ theorem popUnheldSettled_callDonationGuard (st : SystemState) (c tid : SeLe4n.Th
     rw [hk] at hPopNe
     exact hPopNe rfl
   -- the reply leg
-  have hKS := storeReplyLegReady_keepsSendCaps st c rid hNo
-  rw [storeReplyLeg_eq_hold _ _ _ _ hNo] at hP
+  have hKS := storeReplyLegReady_keepsSendCaps st c rid
+  rw [storeReplyLeg_eq_hold _ _ _ _] at hP
   generalize hS1 : storeReplyLegReady st c rid = S1 at hKS hP
-  have hAg := fun x hx hy => hS1 ▸ storeReplyLegReady_agree st c rid ct hNo hTc hFC x hx hy
-  have hNo1 : S1.objects.noResizeDue := hS1 ▸ storeReplyLegReady_noResizeDue st c rid hNo
-  have hK : S1.objectsKeepFinds st := hS1 ▸ storeReplyLegReady_keepsFinds st c rid hNo hFC
-  obtain ⟨tc1, htc1, -⟩ := hS1 ▸ storeReplyLegReady_callerView st c rid ct hNo hTc hFC hRc
+  have hAg := fun x hx hy => hS1 ▸ storeReplyLegReady_agree st c rid ct hTc hFC x hx hy
+  have hK : S1.objectsKeepFinds st := hS1 ▸ storeReplyLegReady_keepsFinds st c rid hFC
+  obtain ⟨tc1, htc1, -⟩ := hS1 ▸ storeReplyLegReady_callerView st c rid ct hTc hFC hRc
   have hR1 : S1.objects[rid.toObjId]? = some (.reply rp.consumed) :=
-    hS1 ▸ storeReplyLegReady_reply st c rid ct rp hNo hTc hFC hRp hRc
+    hS1 ▸ storeReplyLegReady_reply st c rid ct rp hTc hFC hRp hRc
   generalize hTdef : S1.mapTcbInPlace c (holdMessage msg) = T at hP
-  have hNoT : T.objects.noResizeDue := by rw [← hTdef]; exact hNo1
   have hHold : ∀ x, x ≠ c.toObjId → T.objects[x]? = S1.objects[x]? := fun x hx => by
     rw [← hTdef, SystemState.objects_mapTcbInPlace, if_neg (fun h => hx (beq_iff_eq.mp h).symm)]
   have hTC : T.objects[c.toObjId]? = some (.tcb (holdMessage msg tc1)) := by
@@ -321,17 +290,17 @@ theorem popUnheldSettled_callDonationGuard (st : SystemState) (c tid : SeLe4n.Th
     exact this.trans hRt0
   have hHeadC : rp.consumed = { rp with callerCode := 0 } := Reply.consumed_of_head rp scId hNext
   have hPr := returnUnheldSchedContextInPlace_reply T c scId sc rid rp.consumed
-    (holdMessage msg tc1) hNoT hScT hHead ((SystemState.getReply?_eq_some_iff _ _ _).mpr hTR)
+    (holdMessage msg tc1) hScT hHead ((SystemState.getReply?_eq_some_iff _ _ _).mpr hTR)
     ((SystemState.getTcb?_eq_some_iff _ _ _).mpr hTC)
     (fun b hb => hBelow b (by rw [hHeadC] at hb; exact hb))
-  have hPt := returnUnheldSchedContextInPlace_tcbAt T c scId hNoT hTc' hRtT'
-  have hFr := returnUnheldSchedContextInPlace_popFrame T c scId hNoT
+  have hPt := returnUnheldSchedContextInPlace_tcbAt T c scId hTc' hRtT'
+  have hFr := returnUnheldSchedContextInPlace_popFrame T c scId
   obtain ⟨sTcb1, hS1o, e1⟩ := agreeAt_tcb (hAg _ hsc hsr) hS
   have hsT : T.objects[s.toObjId]? = some (.tcb sTcb1) := by rw [hHold _ hsc]; exact hS1o
-  have hsR := returnUnheldSchedContextInPlace_tcbAt T c scId hNoT hsc hsT
+  have hsR := returnUnheldSchedContextInPlace_tcbAt T c scId hsc hsT
   have hkT : T.objects[(SeLe4n.SchedContextId.toObjId ⟨k⟩)]? = some (.schedContext scs) := by
     rw [hHold _ hkc]; exact agreeAt_of_not_tcb (hAg _ hkc hkr) (fun _ e => by cases e) hScsO
-  have hkR := returnUnheldSchedContextInPlace_keepsAt T c scId hNoT hkT
+  have hkR := returnUnheldSchedContextInPlace_keepsAt T c scId hkT
     (fun _ e => by cases e) (fun _ _ => hkS) (fun _ e => by cases e)
   generalize returnUnheldSchedContextInPlace T c scId = Rr at hPt hPr hFr hsR hkR hP
   have hAgS := SchedContextOps.settleReturnedContext_agree Rr home scId
@@ -467,15 +436,14 @@ theorem popUnheldSettled_callTakeGuard (st : SystemState) (c tid : SeLe4n.Thread
     (epId : SeLe4n.ObjId) (ep : Endpoint) (s : SeLe4n.ThreadId) (sTcb rt : TCB) (P : SystemState)
     (hP : SchedContextOps.settleReturnedContext (returnUnheldSchedContextInPlace
       (storeReplyLeg st c rid msg) c scId) home scId = P)
-    (hNo : st.objects.noResizeDue)
     (hT : st.objects[c.toObjId]? = some (.tcb ct))
-    (hFC : st.objects.findsInPlace c.toObjId = true)
+    (hFC : st.objects.findsKey c.toObjId = true)
     (hRp : st.objects[rid.toObjId]? = some (.reply rp)) (hNext : rp.next = some (.head scId))
     (hScO : st.objects[scId.toObjId]? = some (.schedContext sc)) (hHead : sc.scReply = some rid)
     (hBelow : ∀ b, rp.prev = some b → b ≠ rid)
     (hNe : tid ≠ c)
     (hLR : storeLeavesIndexAndTypes st rid.toObjId .reply = true)
-    (hFR : st.objects.findsInPlace rid.toObjId = true)
+    (hFR : st.objects.findsKey rid.toObjId = true)
     (hRtT : st.getTcb? tid = some rt) (hRtB : rt.scBindingScCode ≠ 0)
     (hE : st.objects[epId]? = some (.endpoint ep))
     (hS : st.objects[s.toObjId]? = some (.tcb sTcb)) (hSC : s ≠ c)
@@ -505,17 +473,15 @@ theorem popUnheldSettled_callTakeGuard (st : SystemState) (c tid : SeLe4n.Thread
     ne_eq] at hG'
   obtain ⟨⟨⟨⟨⟨⟨⟨hSW, hRRes⟩, hRS⟩, hRN⟩, hLRt⟩, hFRt⟩, hRO⟩, hCall⟩ := hG'
   -- the reply leg
-  have hKS := storeReplyLegReady_keepsSendCaps st c rid hNo
-  rw [storeReplyLeg_eq_hold _ _ _ _ hNo] at hP
+  have hKS := storeReplyLegReady_keepsSendCaps st c rid
+  rw [storeReplyLeg_eq_hold _ _ _ _] at hP
   generalize hS1 : storeReplyLegReady st c rid = S1 at hKS hP
-  have hAg := fun x hx hy => hS1 ▸ storeReplyLegReady_agree st c rid ct hNo hTc hFC x hx hy
-  have hNo1 : S1.objects.noResizeDue := hS1 ▸ storeReplyLegReady_noResizeDue st c rid hNo
-  have hK : S1.objectsKeepFinds st := hS1 ▸ storeReplyLegReady_keepsFinds st c rid hNo hFC
-  obtain ⟨tc1, htc1, -⟩ := hS1 ▸ storeReplyLegReady_callerView st c rid ct hNo hTc hFC hRc
+  have hAg := fun x hx hy => hS1 ▸ storeReplyLegReady_agree st c rid ct hTc hFC x hx hy
+  have hK : S1.objectsKeepFinds st := hS1 ▸ storeReplyLegReady_keepsFinds st c rid hFC
+  obtain ⟨tc1, htc1, -⟩ := hS1 ▸ storeReplyLegReady_callerView st c rid ct hTc hFC hRc
   have hR1 : S1.objects[rid.toObjId]? = some (.reply rp.consumed) :=
-    hS1 ▸ storeReplyLegReady_reply st c rid ct rp hNo hTc hFC hRp hRc
+    hS1 ▸ storeReplyLegReady_reply st c rid ct rp hTc hFC hRp hRc
   generalize hTdef : S1.mapTcbInPlace c (holdMessage msg) = T at hP
-  have hNoT : T.objects.noResizeDue := by rw [← hTdef]; exact hNo1
   have hHold : ∀ x, x ≠ c.toObjId → T.objects[x]? = S1.objects[x]? := fun x hx => by
     rw [← hTdef, SystemState.objects_mapTcbInPlace, if_neg (fun h => hx (beq_iff_eq.mp h).symm)]
   have hTC : T.objects[c.toObjId]? = some (.tcb (holdMessage msg tc1)) := by
@@ -536,14 +502,14 @@ theorem popUnheldSettled_callTakeGuard (st : SystemState) (c tid : SeLe4n.Thread
     exact fun e => hRtB (this.symm.trans e)
   have hHeadC : rp.consumed = { rp with callerCode := 0 } := Reply.consumed_of_head rp scId hNext
   have hPr := returnUnheldSchedContextInPlace_reply T c scId sc rid rp.consumed
-    (holdMessage msg tc1) hNoT hScT hHead ((SystemState.getReply?_eq_some_iff _ _ _).mpr hTR)
+    (holdMessage msg tc1) hScT hHead ((SystemState.getReply?_eq_some_iff _ _ _).mpr hTR)
     ((SystemState.getTcb?_eq_some_iff _ _ _).mpr hTC)
     (fun b hb => hBelow b (by rw [hHeadC] at hb; exact hb))
-  have hPt := returnUnheldSchedContextInPlace_tcbAt T c scId hNoT hTc' hRtT'
-  have hFr := returnUnheldSchedContextInPlace_popFrame T c scId hNoT
+  have hPt := returnUnheldSchedContextInPlace_tcbAt T c scId hTc' hRtT'
+  have hFr := returnUnheldSchedContextInPlace_popFrame T c scId
   obtain ⟨sTcb1, hS1o, e1⟩ := agreeAt_tcb (hAg _ hsc hsr) hS
   have hsT : T.objects[s.toObjId]? = some (.tcb sTcb1) := by rw [hHold _ hsc]; exact hS1o
-  have hsR := returnUnheldSchedContextInPlace_tcbAt T c scId hNoT hsc hsT
+  have hsR := returnUnheldSchedContextInPlace_tcbAt T c scId hsc hsT
   generalize returnUnheldSchedContextInPlace T c scId = Rr at hPt hPr hFr hsR hP
   have hAgS := SchedContextOps.settleReturnedContext_agree Rr home scId
   have hF := (settleReturnedContext_popFrame Rr home scId).trans hFr
@@ -646,15 +612,14 @@ theorem keepHeldPop_callTakeGuard (st : SystemState) (c tid : SeLe4n.ThreadId)
     (scId : SeLe4n.SchedContextId) (sc : SchedContext)
     (epId : SeLe4n.ObjId) (ep : Endpoint) (s : SeLe4n.ThreadId) (sTcb rt : TCB) (P : SystemState)
     (hP : keepDonatedSchedContextInPlace (storeReplyRendezvous st c tid rid msg) tid scId = P)
-    (hNo : st.objects.noResizeDue)
     (hT : st.objects[c.toObjId]? = some (.tcb ct))
-    (hFC : st.objects.findsInPlace c.toObjId = true)
+    (hFC : st.objects.findsKey c.toObjId = true)
     (hRp : st.objects[rid.toObjId]? = some (.reply rp)) (hNext : rp.next = some (.head scId))
     (hScO : st.objects[scId.toObjId]? = some (.schedContext sc)) (hHead : sc.scReply = some rid)
     (hBelow : ∀ b, rp.prev = some b → b ≠ rid)
     (hNe : tid ≠ c)
     (hLR : storeLeavesIndexAndTypes st rid.toObjId .reply = true)
-    (hFR : st.objects.findsInPlace rid.toObjId = true)
+    (hFR : st.objects.findsKey rid.toObjId = true)
     (hRtT : st.getTcb? tid = some rt)
     (hE : st.objects[epId]? = some (.endpoint ep))
     (hS : st.objects[s.toObjId]? = some (.tcb sTcb)) (hSC : s ≠ c)
@@ -686,17 +651,15 @@ theorem keepHeldPop_callTakeGuard (st : SystemState) (c tid : SeLe4n.ThreadId)
   have hst : s.toObjId ≠ tid.toObjId := fun e =>
     hRS (SeLe4n.ThreadId.toObjId_injective _ _ e).symm
   -- the reply leg
-  have hKS := storeReplyRendezvousReady_keepsSendCaps st c tid rid hNo
-  rw [storeReplyRendezvous_eq_hold _ _ _ _ _ hNo] at hP
+  have hKS := storeReplyRendezvousReady_keepsSendCaps st c tid rid
+  rw [storeReplyRendezvous_eq_hold _ _ _ _ _] at hP
   generalize hS1 : storeReplyRendezvousReady st c tid rid = S1 at hKS hP
-  have hAg := fun x hx hy => hS1 ▸ storeReplyRendezvousReady_agree st c tid rid ct hNo hTc hFC x hx hy
-  have hNo1 : S1.objects.noResizeDue := hS1 ▸ storeReplyRendezvousReady_noResizeDue st c tid rid hNo
-  have hK : S1.objectsKeepFinds st := hS1 ▸ storeReplyRendezvousReady_keepsFinds st c tid rid hNo hFC
-  obtain ⟨tc1, htc1, -⟩ := hS1 ▸ storeReplyRendezvousReady_caller st c tid rid ct hNo hTc hFC hRc
+  have hAg := fun x hx hy => hS1 ▸ storeReplyRendezvousReady_agree st c tid rid ct hTc hFC x hx hy
+  have hK : S1.objectsKeepFinds st := hS1 ▸ storeReplyRendezvousReady_keepsFinds st c tid rid hFC
+  obtain ⟨tc1, htc1, -⟩ := hS1 ▸ storeReplyRendezvousReady_caller st c tid rid ct hTc hFC hRc
   have hR1 : S1.objects[rid.toObjId]? = some (.reply rp.consumed) :=
-    hS1 ▸ storeReplyRendezvousReady_reply st c tid rid ct rp hNo hTc hFC hRp hRc
+    hS1 ▸ storeReplyRendezvousReady_reply st c tid rid ct rp hTc hFC hRp hRc
   generalize hTdef : S1.mapTcbInPlace c (holdMessage msg) = T at hP
-  have hNoT : T.objects.noResizeDue := by rw [← hTdef]; exact hNo1
   have hHold : ∀ x, x ≠ c.toObjId → T.objects[x]? = S1.objects[x]? := fun x hx => by
     rw [← hTdef, SystemState.objects_mapTcbInPlace, if_neg (fun h => hx (beq_iff_eq.mp h).symm)]
   have hTC : T.objects[c.toObjId]? = some (.tcb (holdMessage msg tc1)) := by
@@ -714,13 +677,13 @@ theorem keepHeldPop_callTakeGuard (st : SystemState) (c tid : SeLe4n.ThreadId)
   obtain ⟨rtT, hRtT', _⟩ := agreeAt_tcb (hView _ hTc' hTr) hR
   have hHeadC : rp.consumed = { rp with callerCode := 0 } := Reply.consumed_of_head rp scId hNext
   obtain ⟨⟨t, hPt, hB, -, -⟩, hPr⟩ := keepDonatedSchedContextInPlace_exact T tid scId sc rid
-    rp.consumed rtT hNoT hScT hHead ((SystemState.getReply?_eq_some_iff _ _ _).mpr hTR)
+    rp.consumed rtT hScT hHead ((SystemState.getReply?_eq_some_iff _ _ _).mpr hTR)
     ((SystemState.getTcb?_eq_some_iff _ _ _).mpr hRtT')
     (fun b hb => hBelow b (by rw [hHeadC] at hb; exact hb))
-  have hF := keepDonatedSchedContextInPlace_popFrame T tid scId hNoT
+  have hF := keepDonatedSchedContextInPlace_popFrame T tid scId
   obtain ⟨sTcb1, hS1o, e1⟩ := agreeAt_tcb (hAg _ hsc hsr) hS
   have hsT : T.objects[s.toObjId]? = some (.tcb sTcb1) := by rw [hHold _ hsc]; exact hS1o
-  have hsP := keepDonatedSchedContextInPlace_tcbAt T tid scId hNoT hst hsT
+  have hsP := keepDonatedSchedContextInPlace_tcbAt T tid scId hst hsT
   rw [hP] at hPt hPr hF hsP
   have hComb : ∀ x, x ≠ c.toObjId → x ≠ rid.toObjId →
       (P.objects[x]?).map popFieldsView = (st.objects[x]?).map popFieldsView :=

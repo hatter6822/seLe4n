@@ -300,8 +300,8 @@ run_check "INVARIANT" rg -n '^theorem schedule_preserves_schedulerInvariantBundl
 run_check "INVARIANT" rg -n '^theorem handleYield_preserves_schedulerInvariantBundle($|[ ({:\[\]])' SeLe4n/Kernel/Scheduler/Operations/Preservation.lean
 
 # M2 closure anchors: CSpace transition APIs + capability-bundle preservation theorem entrypoints.
-run_check "INVARIANT" rg -n '^def cspaceLookupSlot($|[ ({:\[\]])' SeLe4n/Kernel/Capability/Operations.lean
-run_check "INVARIANT" rg -n '^def cspaceInsertSlot($|[ ({:\[\]])' SeLe4n/Kernel/Capability/Operations.lean
+run_check "INVARIANT" rg -n '^noncomputable def cspaceLookupSlot($|[ ({:\[\]])' SeLe4n/Kernel/Capability/Operations.lean
+run_check "INVARIANT" rg -n '^noncomputable def cspaceInsertSlot($|[ ({:\[\]])' SeLe4n/Kernel/Capability/Operations.lean
 run_check "INVARIANT" rg -n '^def cspaceMint($|[ ({:\[\]])' SeLe4n/Kernel/Capability/Operations.lean
 run_check "INVARIANT" rg -n '^def cspaceDeleteSlot($|[ ({:\[\]])' SeLe4n/Kernel/Capability/Operations.lean
 run_check "INVARIANT" rg -n '^def cspaceRevoke($|[ ({:\[\]])' SeLe4n/Kernel/Capability/Operations.lean
@@ -828,7 +828,7 @@ run_check "INVARIANT" bash -lc 'rg -U -n "theorem cancelIpcBlocking_reply_arm_eq
 # The caller's answer commutes with the receive side's writes (WS-SX SX30):
 # the stage and the restart are one thread's answer-slot write, and each
 # commutes with a step that commutes with that write.
-run_check "INVARIANT" bash -lc 'rg -U -n "^theorem stageDeliveredMessage_eq_answerSlots[^\n]*(\n([ \t][^\n]*)?)*\(hNo : X\.objects\.noResizeDue\) :\n[ \t]*stageDeliveredMessage X c n =" SeLe4n/Kernel/IPC/CrossCore/AnswerCommute.lean'
+run_check "INVARIANT" bash -lc 'rg -U -n "^theorem stageDeliveredMessage_eq_answerSlots \(X : SystemState\) \(c : SeLe4n\.ThreadId\) \(n : Nat\) :\n[ \t]*stageDeliveredMessage X c n =" SeLe4n/Kernel/IPC/CrossCore/AnswerCommute.lean'
 run_check "INVARIANT" rg -n '^theorem propagatePipChainCrossCore_answer($|[ ({:\[\]])' SeLe4n/Kernel/IPC/CrossCore/DeliveryCommute.lean
 run_check "INVARIANT" bash -lc 'rg -U -n "^theorem removeRunnableOnCore_answer[^\n]*(\n([ \t][^\n]*)?)*\n[ \t]*removeRunnableOnCore \(st\.mapTcbInPlace r \(TCB\.withAnswerSlots ρ μ π κ\)\) t c =\n[ \t]*\(removeRunnableOnCore st t c\)\.mapTcbInPlace r \(TCB\.withAnswerSlots ρ μ π κ\) :=" SeLe4n/Kernel/IPC/CrossCore/DeliveryCommute.lean'
 run_check "INVARIANT" rg -n 'TCB\.withMessageSlots ρ μ π = TCB\.withAnswerSlots ρ μ π id := rfl' SeLe4n/Kernel/IPC/CrossCore/DeliveryCommute.lean
@@ -844,24 +844,24 @@ run_check "INVARIANT" bash -lc 'rg -U -n "^theorem endpointQueuePopHead_answer[^
 # The answer slots commute with the whole receive leg (WS-SX SX31): its
 # body, its cap transfer and its context return, under the caller-is-not-
 # the-receiver, caller-is-not-the-send-head and no-resize-due premises.
-run_check "INVARIANT" bash -lc 'rg -U -n "^theorem endpointReceiveDualOnCore_answer [^\n]*(\n([ \t][^\n]*)?)*\(hHead : receiveRendezvousSender\? Z k ≠ some r\) \(ht : tid ≠ r\) \(hNo : Z\.objects\.noResizeDue\) :\n[ \t]*endpointReceiveDualOnCore k tid rid ec \(Z\.mapTcbInPlace r \(TCB\.withAnswerSlots ρ μ id κ\)\) =\n[ \t]*\(\(endpointReceiveDualOnCore k tid rid ec Z\)\.1\.mapTcbInPlace r" SeLe4n/Kernel/IPC/CrossCore/ReceiveAnswerCommute.lean'
-run_check "INVARIANT" bash -lc 'rg -U -n "^theorem endpointReceiveDualWithCapsOnCore_answer [^\n]*(\n([ \t][^\n]*)?)*\(hHead : receiveRendezvousSender\? Z k ≠ some r\) \(ht : tid ≠ r\) \(hNo : Z\.objects\.noResizeDue\) :\n[ \t]*endpointReceiveDualWithCapsOnCore k tid rid ec \(Z\.mapTcbInPlace r \(TCB\.withAnswerSlots ρ μ id κ\)\) =\n[ \t]*\(\(endpointReceiveDualWithCapsOnCore k tid rid ec Z\)\.1\.mapTcbInPlace r" SeLe4n/Kernel/IPC/CrossCore/ReceiveAnswerCommute.lean'
-run_check "INVARIANT" bash -lc 'rg -U -n "^theorem cleanupPreReceiveDonationMigrated_answer [^\n]*\n[ \t]*\(hNo : Z\.objects\.noResizeDue\) :\n[ \t]*cleanupPreReceiveDonationMigrated \(Z\.mapTcbInPlace r \(TCB\.withAnswerSlots ρ μ id κ\)\) x =\n[ \t]*\(cleanupPreReceiveDonationMigrated Z x\)\.map" SeLe4n/Kernel/IPC/CrossCore/ReceiveAnswerCommute.lean'
-run_check "INVARIANT" bash -lc 'rg -U -n "^theorem receiveReturnSchedContext_answer [^\n]*\n[ \t]*\(hNo : Z\.objects\.noResizeDue\) \(hR : r ≠ tid\) :\n[ \t]*receiveReturnSchedContext blocks \(Z\.mapTcbInPlace r \(TCB\.withAnswerSlots ρ μ id κ\)\) tid =" SeLe4n/Kernel/IPC/CrossCore/ReceiveAnswerCommute.lean'
+run_check "INVARIANT" bash -lc 'rg -U -n "^theorem endpointReceiveDualOnCore_answer [^\n]*(\n([ \t][^\n]*)?)*\(hHead : receiveRendezvousSender\? Z k ≠ some r\) \(ht : tid ≠ r\) :\n[ \t]*endpointReceiveDualOnCore k tid rid ec \(Z\.mapTcbInPlace r \(TCB\.withAnswerSlots ρ μ id κ\)\) =\n[ \t]*\(\(endpointReceiveDualOnCore k tid rid ec Z\)\.1\.mapTcbInPlace r" SeLe4n/Kernel/IPC/CrossCore/ReceiveAnswerCommute.lean'
+run_check "INVARIANT" bash -lc 'rg -U -n "^theorem endpointReceiveDualWithCapsOnCore_answer [^\n]*(\n([ \t][^\n]*)?)*\(hHead : receiveRendezvousSender\? Z k ≠ some r\) \(ht : tid ≠ r\) :\n[ \t]*endpointReceiveDualWithCapsOnCore k tid rid ec \(Z\.mapTcbInPlace r \(TCB\.withAnswerSlots ρ μ id κ\)\) =\n[ \t]*\(\(endpointReceiveDualWithCapsOnCore k tid rid ec Z\)\.1\.mapTcbInPlace r" SeLe4n/Kernel/IPC/CrossCore/ReceiveAnswerCommute.lean'
+run_check "INVARIANT" bash -lc 'rg -U -n "^theorem cleanupPreReceiveDonationMigrated_answer \(Z : SystemState\) \(x : SeLe4n\.ThreadId\) :\n[ \t]*cleanupPreReceiveDonationMigrated \(Z\.mapTcbInPlace r \(TCB\.withAnswerSlots ρ μ id κ\)\) x =\n[ \t]*\(cleanupPreReceiveDonationMigrated Z x\)\.map" SeLe4n/Kernel/IPC/CrossCore/ReceiveAnswerCommute.lean'
+run_check "INVARIANT" bash -lc 'rg -U -n "^theorem receiveReturnSchedContext_answer [^\n]*\n[ \t]*\(hR : r ≠ tid\) :\n[ \t]*receiveReturnSchedContext blocks \(Z\.mapTcbInPlace r \(TCB\.withAnswerSlots ρ μ id κ\)\) tid =" SeLe4n/Kernel/IPC/CrossCore/ReceiveAnswerCommute.lean'
 run_check "INVARIANT" bash -lc 'rg -U -n "^theorem storeObject_tcb_answer [^\n]*\n[^\n]*\n[ \t]*\(hc : x = r → ∀ y, f \(TCB\.withAnswerSlots ρ μ id κ y\) = TCB\.withAnswerSlots ρ μ id κ \(f y\)\) :" SeLe4n/Kernel/IPC/CrossCore/ReceiveAnswerCommute.lean'
-run_check "INVARIANT" bash -lc 'rg -U -n "^theorem endpointQueueEnqueue_answer [^\n]*\n[ \t]*\(t : SeLe4n\.ThreadId\) \(hNo : Z\.objects\.noResizeDue\) :\n[ \t]*endpointQueueEnqueue k isRecv t \(Z\.mapTcbInPlace r \(TCB\.withAnswerSlots ρ μ id κ\)\) =" SeLe4n/Kernel/IPC/CrossCore/ReceiveAnswerCommute.lean'
+run_check "INVARIANT" bash -lc 'rg -U -n "^theorem endpointQueueEnqueue_answer [^\n]*\n[ \t]*\(t : SeLe4n\.ThreadId\) :\n[ \t]*endpointQueueEnqueue k isRecv t \(Z\.mapTcbInPlace r \(TCB\.withAnswerSlots ρ μ id κ\)\) =" SeLe4n/Kernel/IPC/CrossCore/ReceiveAnswerCommute.lean'
 # The tail after the reply step keeps what the stage reads off the caller,
 # and the answer moves ahead of it (WS-SX SX31): the frame, the post-receive
 # donation's commutation, the reordering and the prefix lemma.
-run_check "INVARIANT" bash -lc 'rg -U -n "^theorem endpointReceiveDualWithCapsOnCore_answerReadsKept [^\n]*\n[^\n]*\n[ \t]*\(hHead : receiveRendezvousSender\? Z k ≠ some c\) \(ht : tid ≠ c\) \(hNo : Z\.objects\.noResizeDue\) :\n[ \t]*answerReadsKept c Z \(endpointReceiveDualWithCapsOnCore k tid rid ec Z\)\.1 :=" SeLe4n/Kernel/IPC/CrossCore/ReceiveAnswerFrame.lean'
-run_check "INVARIANT" bash -lc 'rg -U -n "^theorem replyRecvPostReceiveDonation_answer [^\n]*\n[^\n]*\n[ \t]*\(hNo : Z\.objects\.noResizeDue\) :\n[ \t]*replyRecvPostReceiveDonation tid rs nt ec ret\? \(Z\.mapTcbInPlace r \(TCB\.withAnswerSlots ρ μ id κ\)\) =\n[ \t]*\(replyRecvPostReceiveDonation tid rs nt ec ret\? Z\)\.map\n[ \t]*\(fun p => \(p\.1, p\.2\.mapTcbInPlace r \(TCB\.withAnswerSlots ρ μ id κ\)\)\) :=" SeLe4n/Kernel/IPC/CrossCore/ReceiveAnswerFrame.lean'
-run_check "INVARIANT" bash -lc 'rg -U -n "^theorem replyRecvPostReceiveDonation_noResizeDue_answerReadsKept [^\n]*\n[^\n]*\n[ \t]*\(hNo : Z\.objects\.noResizeDue\) \(h : replyRecvPostReceiveDonation tid rs nt ec ret\? Z = \.ok \(\(\), Z.\)\) :\n[ \t]*Z.\.objects\.noResizeDue ∧ answerReadsKept c Z Z. :=" SeLe4n/Kernel/IPC/CrossCore/ReceiveAnswerFrame.lean'
-run_check "INVARIANT" bash -lc 'rg -U -n "^theorem replyRecvReceiveTail_answerFirst [^\n]*(\n([ \t][^\n]*)?)*\(hFZ : F Z = Z\.mapTcbInPlace c \(TCB\.withAnswerSlots ρ μ id κ\)\)\n[ \t]*\(hFX : ∀ X : SystemState, X\.objects\.noResizeDue → answerReadsKept c Z X →\n[ \t]*F X = X\.mapTcbInPlace c \(TCB\.withAnswerSlots ρ μ id κ\)\) :" SeLe4n/Kernel/IPC/CrossCore/ReplyRecvAnswerFirst.lean'
+run_check "INVARIANT" bash -lc 'rg -U -n "^theorem endpointReceiveDualWithCapsOnCore_answerReadsKept [^\n]*\n[^\n]*\n[ \t]*\(hHead : receiveRendezvousSender\? Z k ≠ some c\) \(ht : tid ≠ c\) :\n[ \t]*answerReadsKept c Z \(endpointReceiveDualWithCapsOnCore k tid rid ec Z\)\.1 :=" SeLe4n/Kernel/IPC/CrossCore/ReceiveAnswerFrame.lean'
+run_check "INVARIANT" bash -lc 'rg -U -n "^theorem replyRecvPostReceiveDonation_answer [^\n]*\n[ \t]*\(ret\? : Option \(SeLe4n\.SchedContextId × SeLe4n\.ThreadId\)\) \(Z : SystemState\) :\n[ \t]*replyRecvPostReceiveDonation tid rs nt ec ret\? \(Z\.mapTcbInPlace r \(TCB\.withAnswerSlots ρ μ id κ\)\) =\n[ \t]*\(replyRecvPostReceiveDonation tid rs nt ec ret\? Z\)\.map\n[ \t]*\(fun p => \(p\.1, p\.2\.mapTcbInPlace r \(TCB\.withAnswerSlots ρ μ id κ\)\)\) :=" SeLe4n/Kernel/IPC/CrossCore/ReceiveAnswerFrame.lean'
+run_check "INVARIANT" bash -lc 'rg -U -n "^theorem replyRecvPostReceiveDonation_answerReadsKept [^\n]*\n[^\n]*\n[ \t]*\(h : replyRecvPostReceiveDonation tid rs nt ec ret\? Z = \.ok \(\(\), Z.\)\) :\n[ \t]*answerReadsKept c Z Z. :=" SeLe4n/Kernel/IPC/CrossCore/ReceiveAnswerFrame.lean'
+run_check "INVARIANT" bash -lc 'rg -U -n "^theorem replyRecvReceiveTail_answerFirst [^\n]*(\n([ \t][^\n]*)?)*\(hFZ : F Z = Z\.mapTcbInPlace c \(TCB\.withAnswerSlots ρ μ id κ\)\)\n[ \t]*\(hFX : ∀ X : SystemState, answerReadsKept c Z X →\n[ \t]*F X = X\.mapTcbInPlace c \(TCB\.withAnswerSlots ρ μ id κ\)\) :" SeLe4n/Kernel/IPC/CrossCore/ReplyRecvAnswerFirst.lean'
 run_check "INVARIANT" bash -lc 'rg -U -n "^theorem stageDeliveredMessage_of_answerReads [^\n]*\n[^\n]*\n[ \t]*\(hR : \(X\.getTcb\? c\)\.map tcbAnswerReads = some \(\.ready, some m\)\)\n[ \t]*\(hS : m\.registers\.size ≤ 4\) :\n[ \t]*stageDeliveredMessage X c n = X\.mapTcbInPlace c \(deliveredAnswerSlots m n\) :=" SeLe4n/Kernel/IPC/CrossCore/ReplyRecvAnswerFirst.lean'
 run_check "INVARIANT" bash -lc 'rg -U -n "^theorem endpointReplyRecvAnsweringOnCore_answerFirst_of_tail\n(([ \t][^\n]*)\n)*?[ \t]*\(receiveReturnSchedContext true\n[ \t]*\(replyRecvAnswerCaller answer st1p prevCaller replySummary\.capInfo\) tid\) with\n(([ \t][^\n]*)\n)*?[ \t]*endpointReplyRecvAnsweringOnCore answer epId tid rid prevCaller msg grant ec st =\n[ \t]*\(let recordedServer := \(recordedReplyServer\? st prevCaller\)\.getD tid\n(([ \t][^\n]*)\n)*?[ \t]*\(receiveReturnSchedContext true st1p tid\) with\n(([ \t][^\n]*)\n)*?[ \t]*\.ok \(summary, replyRecvAnswerCaller answer\n[ \t]*\(applyReceiveLegPipHandoff st3 tid nextThread recordedServer ec\)\n[ \t]*prevCaller replySummary\.capInfo\)\) := by" SeLe4n/Kernel/IPC/CrossCore/ReplyRecvAnswerFirst.lean'
 # The equality: the answer-first composite is the composite for the ordinary
 # answer and the fault restart (WS-SX SX31, D57), under its premises.
-run_check "INVARIANT" bash -lc 'rg -U -n "^theorem endpointReplyRecvAnsweringOnCore_answerFirst\n[^\n]*\n[^\n]*\n[^\n]*\n[ \t]*\(hAns : answer ≠ some \.abandon\) \(hc : prevCaller ≠ tid\)\n(([ \t][^\n]*)\n)*?[ \t]*st1p\.objects\.noResizeDue ∧\n[ \t]*receiveRendezvousSender\? \(receiveReturnSchedContext true st1p tid\) epId ≠ some prevCaller ∧\n[ \t]*\(answer = none →\n[ \t]*\(∀ t m, st1p\.getTcb\? prevCaller = some t → t\.pendingMessage = some m →\n[ \t]*m\.registers\.size ≤ 4\) ∨\n[ \t]*\(receiveCapRequest \(receiveReturnSchedContext true st1p tid\) epId = none ∧\n(([ \t][^\n]*)\n)*?[ \t]*ipcWordReadsAgree \(applyReceiveLegPipHandoff st3 tid nt\n[ \t]*\(\(recordedReplyServer\? st prevCaller\)\.getD tid\) ec\) st1p\)\)\) :\n[ \t]*endpointReplyRecvAnsweringOnCore answer epId tid rid prevCaller msg grant ec st =\n[ \t]*\(let recordedServer := \(recordedReplyServer\? st prevCaller\)\.getD tid\n(([ \t][^\n]*)\n)*?[ \t]*\(receiveReturnSchedContext true st1p tid\) with\n(([ \t][^\n]*)\n)*?[ \t]*\.ok \(summary, replyRecvAnswerCaller answer\n[ \t]*\(applyReceiveLegPipHandoff st3 tid nextThread recordedServer ec\)\n[ \t]*prevCaller replySummary\.capInfo\)\) := by" SeLe4n/Kernel/IPC/CrossCore/ReplyRecvAnswerFirst.lean'
+run_check "INVARIANT" bash -lc 'rg -U -n "^theorem endpointReplyRecvAnsweringOnCore_answerFirst\n[^\n]*\n[^\n]*\n[^\n]*\n[ \t]*\(hAns : answer ≠ some \.abandon\) \(hc : prevCaller ≠ tid\)\n(([ \t][^\n]*)\n)*?[ \t]*receiveRendezvousSender\? \(receiveReturnSchedContext true st1p tid\) epId ≠ some prevCaller ∧\n[ \t]*\(answer = none →\n[ \t]*\(∀ t m, st1p\.getTcb\? prevCaller = some t → t\.pendingMessage = some m →\n[ \t]*m\.registers\.size ≤ 4\) ∨\n[ \t]*\(receiveCapRequest \(receiveReturnSchedContext true st1p tid\) epId = none ∧\n(([ \t][^\n]*)\n)*?[ \t]*ipcWordReadsAgree \(applyReceiveLegPipHandoff st3 tid nt\n[ \t]*\(\(recordedReplyServer\? st prevCaller\)\.getD tid\) ec\) st1p\)\)\) :\n[ \t]*endpointReplyRecvAnsweringOnCore answer epId tid rid prevCaller msg grant ec st =\n[ \t]*\(let recordedServer := \(recordedReplyServer\? st prevCaller\)\.getD tid\n(([ \t][^\n]*)\n)*?[ \t]*\(receiveReturnSchedContext true st1p tid\) with\n(([ \t][^\n]*)\n)*?[ \t]*\.ok \(summary, replyRecvAnswerCaller answer\n[ \t]*\(applyReceiveLegPipHandoff st3 tid nextThread recordedServer ec\)\n[ \t]*prevCaller replySummary\.capInfo\)\) := by" SeLe4n/Kernel/IPC/CrossCore/ReplyRecvAnswerFirst.lean'
 # The receive tail commutes with the physical-write log where the dequeued
 # sender asks to transfer nothing (WS-SX SX32, D58): the receive body records
 # nothing, the receive transfers nothing, and the tail carries a recording.
@@ -3884,10 +3884,17 @@ run_check "INVARIANT" rg -n '^              \| \.ok \(_, args\) => vspaceMapOrRe
 # map half no longer leaves the unmap standing.
 run_check "INVARIANT" rg -n '^def vspaceMapOrRemapFromFrameCap \(tid' SeLe4n/Kernel/API.lean
 run_check "INVARIANT" rg -n -U 'def vspaceRemapRefusal[^\n]*(\n([ \t][^\n]*)?)*  match Architecture\.resolveAsidRoot st args\.asid with\n  \| none => \.error \.asidNotBound\n  \| some \(_, root\) =>\n    if !Architecture\.pageMappingAligned args\.vaddr frame\.base then \.error \.alignmentError\n    else if frameCap\.mapAsid != args\.asid then \.error \(\.invalidCapability pageMapVSpaceCapNumber\)\n    else if frameCap\.mapVaddr != args\.vaddr then \.error \(\.invalidArgument 0\)\n    else if !root\.translationReady args\.vaddr then Architecture\.mapWalkRefused root args\.vaddr' SeLe4n/Kernel/API.lean
-run_check "INVARIANT" rg -n -U 'def vspaceMapOrRemapFromFrameCap[^\n]*(\n([ \t][^\n]*)?)*      if capabilityMappingLive st frameCap then\n        match vspaceRemapRefusal st args frameCap frame with\n        \| \.error e => \.error e\n        \| \.ok \(\) =>\n          match Architecture\.vspaceUnmapPageWithShootdownAndIcacheBroadcast executingCore\n              args\.asid args\.vaddr st with\n          \| \.error e => \.error e\n          \| \.ok \(\(\), st0\) => vspaceMapFromFrameCap tid executingCore args st0$' SeLe4n/Kernel/API.lean
+run_check "INVARIANT" rg -n -U 'def vspaceMapOrRemapFromFrameCap[^\n]*(\n([ \t][^\n]*)?)*      if capabilityMappingLive st frameCap then\n        match vspaceRemapRefusal st args frameCap frame with\n        \| \.error e => \.error e\n        \| \.ok \(\) =>\n          if !remapAddressHeldOnce st args then \.error \.illegalState else\n          match Architecture\.vspaceUnmapPageWithShootdownAndIcacheBroadcast executingCore\n              args\.asid args\.vaddr st with\n          \| \.error e => \.error e\n          \| \.ok \(\(\), st0\) => vspaceMapFromFrameCap tid executingCore args st0$' SeLe4n/Kernel/API.lean
 run_negative_check "INVARIANT" rg -n 'vspaceRemapChecks|vspaceRemapMapFallback|vspaceRemapAdmittedAt' SeLe4n tests
 run_check "INVARIANT" rg -n '^theorem vspaceMapOrRemapFromFrameCap_of_remapRefused($|[ ({:\[\]])' SeLe4n/Kernel/API.lean
 run_check "INVARIANT" rg -n '^theorem vspaceMapAdmittedAt_of_remapInPlace($|[ ({:\[\]])' SeLe4n/Kernel/VSpaceRemapPerform.lean
+# WS-SX SX53.3 part 3.7.3: a remap whose root table holds the address twice is
+# refused before any write, in the specification and in the compiled arm alike;
+# every table with no duplicate key holds a present key once.
+run_check "INVARIANT" rg -n '^theorem vspaceMapOrRemapFromFrameCap_of_remapNotInPlace($|[ ({:\[\]])' SeLe4n/Kernel/VSpaceRemapPerform.lean
+run_check "INVARIANT" rg -n '^theorem RHTable\.keyOnlyAt_of_get\?($|[ ({:\[\]])' SeLe4n/Kernel/RobinHood/Invariant/Lookup.lean
+run_check "INVARIANT" rg -n -U '^                  if vspaceRemapInPlaceAt st args rootId then\n(.*\n){3}                  else \.error \(\.illegalState, st\)$' SeLe4n/Kernel/RefusalCarryingInvocation.lean
+run_negative_check "INVARIANT" rg -n 'vspaceMapOrRemapFromFrameCapFields|RefusalCarrying\.ofChecked\b' SeLe4n tests
 run_check "INVARIANT" rg -n '^theorem RHTable\.get\?_erase_self_of_keyOnlyAt($|[ ({:\[\]])' SeLe4n/Kernel/RobinHood/Invariant/Lookup.lean
 run_check "INVARIANT" rg -n '^theorem vspaceMapOrRemapFromFrameCap_mappingStage($|[ ({:\[\]])' SeLe4n/Kernel/MappingRecordStage/Capability.lean
 run_check "INVARIANT" rg -n '^theorem vspaceMapOrRemapFromFrameCap_confinedToCores($|[ ({:\[\]])' SeLe4n/Kernel/SlotConfinement/MemoryArms.lean
@@ -4470,9 +4477,9 @@ run_check "INVARIANT" rg -n -U '        if a\.prev != some rid then st\n        
 # Both writing arms of the compiled splice write their links in their slots
 # (`storeReplyWith`), with no record rebuilt; each is the specification's store
 # step (`_eq`), so the `@[csimp]` the final delete runs allocates nothing there.
-run_check "INVARIANT" rg -n -U '  if st\.objects\.findsInPlace below\.toObjId then\n    \(st\.storeReplyWith below\.toObjId fun b => \{ b with next := none \}\)\.storeReplyWith\n      rid\.toObjId fun r => \{ r with prev := none \}' SeLe4n/Kernel/IPC/Operations/ReplyFrameInPlace.lean
-run_check "INVARIANT" rg -n -U '    if st\.objects\.findsInPlace above\.toObjId && st\.objects\.findsInPlace below\.toObjId then\n      \(\(st\.storeReplyWith above\.toObjId fun a => a\.unlinkedFrom rid\)\.storeReplyWith\n        below\.toObjId fun b => \{ b with next := none \}\)\.storeReplyWith\n        rid\.toObjId fun r => \{ r with prev := none, next := none \}' SeLe4n/Kernel/IPC/Operations/ReplyFrameInPlace.lean
-run_check "INVARIANT" rg -n -U '  \| none =>\n    if st\.objects\.findsInPlace above\.toObjId then\n      \(st\.storeReplyWith above\.toObjId fun a => a\.unlinkedFrom rid\)\.storeReplyWith\n        rid\.toObjId fun r => \{ r with prev := none, next := none \}' SeLe4n/Kernel/IPC/Operations/ReplyFrameInPlace.lean
+run_check "INVARIANT" rg -n -U '  if st\.objects\.findsKey below\.toObjId then\n    \(st\.storeReplyWith below\.toObjId fun b => \{ b with next := none \}\)\.storeReplyWith\n      rid\.toObjId fun r => \{ r with prev := none \}' SeLe4n/Kernel/IPC/Operations/ReplyFrameInPlace.lean
+run_check "INVARIANT" rg -n -U '    if st\.objects\.findsKey above\.toObjId && st\.objects\.findsKey below\.toObjId then\n      \(\(st\.storeReplyWith above\.toObjId fun a => a\.unlinkedFrom rid\)\.storeReplyWith\n        below\.toObjId fun b => \{ b with next := none \}\)\.storeReplyWith\n        rid\.toObjId fun r => \{ r with prev := none, next := none \}' SeLe4n/Kernel/IPC/Operations/ReplyFrameInPlace.lean
+run_check "INVARIANT" rg -n -U '  \| none =>\n    if st\.objects\.findsKey above\.toObjId then\n      \(st\.storeReplyWith above\.toObjId fun a => a\.unlinkedFrom rid\)\.storeReplyWith\n        rid\.toObjId fun r => \{ r with prev := none, next := none \}' SeLe4n/Kernel/IPC/Operations/ReplyFrameInPlace.lean
 run_check "INVARIANT" rg -n '^theorem severReplyFrameBelowStoresInPlace_eq($|[ ({:\[\]])' SeLe4n/Kernel/IPC/Operations/ReplyFrameInPlace.lean
 run_check "INVARIANT" rg -n '^theorem cutReplyFrameStoresInPlace_eq($|[ ({:\[\]])' SeLe4n/Kernel/IPC/Operations/ReplyFrameInPlace.lean
 # WS-ZA ZA6.33: a donating call writes in place.  The donation's in-place form
@@ -10668,7 +10675,6 @@ run_check "INVARIANT" rg -n -U '^def objIdRangesPlaced \(config : PlatformConfig
 # admission nor the caller-id carve reads `maxObjects`.
 run_negative_check "INVARIANT" rg -n 'maxObjects' SeLe4n/Kernel/Lifecycle/Operations/RetypeWindow.lean SeLe4n/Kernel/Lifecycle/Operations/RetypePerform.lean SeLe4n/Kernel/Lifecycle/Operations/RetypeWindowAdmission.lean
 run_negative_check "INVARIANT" rg -n 'objects\.size ≥ maxObjects' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
-run_negative_check "INVARIANT" rg -n -U 'theorem proofLayerInvariantBundle\.objects_noResizeDue[^\n]*\n[^\n]*hS' SeLe4n/Kernel/Architecture/Invariant.lean
 # WS-UC UC3: the boot's object and ASID tables are boot-sized, built where the
 # boot calls for them and never as a module constant: the boot builder's empty
 # state and the tables it holds are `never_extract` calls.
@@ -19962,7 +19968,7 @@ run_negative_check "INVARIANT" rg -n '^def (lifecycleRetypeObject|lifecycleRetyp
 run_negative_check "INVARIANT" rg -n '^  \| lifecycleRetype\s*$' SeLe4n/Model/Object/Types.lean
 # The carve's per-kind facts: every kind's object, its type, its identity and the
 # capability it mints are one request's answers.
-run_check "INVARIANT" rg -n '^def CarveRequest\.object \(untypedId childId : SeLe4n\.ObjId\)' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
+run_check "INVARIANT" rg -n '^noncomputable def CarveRequest\.object \(untypedId childId : SeLe4n\.ObjId\)' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
 run_check "INVARIANT" rg -n '^theorem CarveRequest\.object_objectType ' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
 run_check "INVARIANT" rg -n '^theorem CarveRequest\.object_embeddedIdentityMatches ' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
 run_check "INVARIANT" rg -n '^theorem CarveRequest\.capability_eq ' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
@@ -20824,7 +20830,7 @@ run_check "INVARIANT" rg -n '^@\[csimp\] theorem SchedContext\.refillUnblockChec
 # equality to the specification is a theorem.  Mutation: drop the in-place
 # clause of the notification arm.
 run_check "INVARIANT" rg -n '^theorem suspendThreadOnCore_of_admitted \(st : SystemState\)' SeLe4n/Kernel/IPC/CrossCore/SuspendAdmission.lean
-run_check "INVARIANT" bash -lc 'rg -U -n "      \| 2 =>\n        st\.objects\.findsInPlace tid\.toObjId &&\n          \(st\.getNotification\? ⟨tcb\.ipcObjectCode⟩\)\.isSome" SeLe4n/Kernel/IPC/CrossCore/SuspendAdmission.lean'
+run_check "INVARIANT" bash -lc 'rg -U -n "      \| 2 =>\n        st\.objects\.findsKey tid\.toObjId &&\n          \(st\.getNotification\? ⟨tcb\.ipcObjectCode⟩\)\.isSome" SeLe4n/Kernel/IPC/CrossCore/SuspendAdmission.lean'
 # WS-SX SX4: seL4's `suspend` of an already-`.Inactive` thread writes nothing,
 # and the specification returns the state it was handed.  RELATION: the
 # admission takes that thread, and the admitted suspend hands the state back
@@ -20836,7 +20842,7 @@ run_check "INVARIANT" bash -lc 'rg -U -n "^@\[inline\] def suspendAdmitted [^\n]
 run_check "INVARIANT" bash -lc 'rg -U -n "^def suspendPerform \(st : SystemState\)[^\n]*\n    SystemState :=\n  let tid := vtid\.val\n  if threadIsInactive st tid then st else\n" SeLe4n/Kernel/IPC/CrossCore/SuspendAdmission.lean'
 # The faulted resume is admitted only when its slot is found in place, which is
 # what lets the fault's retirement read back without the store invariant.
-run_check "INVARIANT" rg -n '\(!tcb\.faultWords\.isFault \|\| st\.objects\.findsInPlace tid\.toObjId\)' SeLe4n/Kernel/Lifecycle/Suspend.lean
+run_check "INVARIANT" rg -n '\(!tcb\.faultWords\.isFault \|\| st\.objects\.findsKey tid\.toObjId\)' SeLe4n/Kernel/Lifecycle/Suspend.lean
 run_check "INVARIANT" rg -n '^theorem resumeAdmitted_retirePendingFault \{' SeLe4n/Kernel/RefusalCarryingInvocation.lean
 # A configure clears the context's release links (the purge took it off every
 # queue) and then builds its refills as seL4-MCS does: `refill_update` when the
@@ -21402,7 +21408,7 @@ run_check "INVARIANT" rg -n -U '^def tagFrameMapping [^\n]*\n[^\n]*\n  fun st =>
 run_check "INVARIANT" rg -n '^theorem mapEpochRoomFor_iff($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/PageTeardown.lean
 run_check "INVARIANT" rg -n '^theorem tagFrameMapping_epoch_lt($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/PageTeardown.lean
 run_check "INVARIANT" rg -n '^theorem tagFrameMapping_word_fresh($|[ ({:\[\]])' SeLe4n/Kernel/Architecture/PageTeardown.lean
-run_check "INVARIANT" rg -n -U '^  st\.objects\.findsInPlace \(frameCapObjId frameCap\) &&\n  mapEpochRoomFor frame\.mapEpoch\n\n' SeLe4n/Kernel/VSpacePerform.lean
+run_check "INVARIANT" rg -n -U '^  st\.asidHolds args\.asid rootId &&\n  mapEpochRoomFor frame\.mapEpoch\n\n' SeLe4n/Kernel/VSpacePerform.lean
 run_check "INVARIANT" rg -n -U '^            else if !args\.perms\.wxCompliant then \.error \.policyDenied\n( *\n)*            else if !mapEpochRoomFor frame\.mapEpoch then \.error \.resourceExhausted\n            else \.ok \(\)$' SeLe4n/Kernel/API.lean
 # WS-SX SX53.3 part 3.5.1 (D101): the leaf table a frame map or unmap writes is
 # the one the root's level-3 slot names for the address, and both footprints

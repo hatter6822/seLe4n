@@ -386,14 +386,14 @@ theorem donateSchedContextInPlace_preserves_lendingLabelsEqual {ctx : LabelingCo
     (hOld : ∀ old, sc.scReply = some old →
       (∃ oR, st.getReply? old = some oR) ∧
       storeLeavesIndexAndTypes st old.toObjId .reply = true ∧
-      st.objects.findsInPlace old.toObjId = true)
+      st.objects.findsKey old.toObjId = true)
     (hS : st.getTcb? server = some srv) (hSRes : server.isReserved = false)
     (hLsc : storeLeavesIndexAndTypes st scId.toObjId .schedContext = true)
-    (hFsc : st.objects.findsInPlace scId.toObjId = true)
+    (hFsc : st.objects.findsKey scId.toObjId = true)
     (hLr : storeLeavesIndexAndTypes st rid.toObjId .reply = true)
-    (hFr : st.objects.findsInPlace rid.toObjId = true)
+    (hFr : st.objects.findsKey rid.toObjId = true)
     (hLc : storeLeavesIndexAndTypes st client.toObjId .tcb = true)
-    (hFc : st.objects.findsInPlace client.toObjId = true)
+    (hFc : st.objects.findsKey client.toObjId = true)
     (hLs : storeLeavesIndexAndTypes st server.toObjId .tcb = true)
     (hObjInv : st.objects.invExt) (hChain : donationChainWellFormed st)
     (hRecip : replyCallerLinkageReciprocal st) (hInv : lendingLabelsEqual ctx st)
@@ -415,7 +415,7 @@ theorem returnDonatedSchedContextInPlace_preserves_lendingLabelsEqual {ctx : Lab
     (hBelow : ∀ b, r.prev = some b → b ≠ hr ∧ (∃ bR, st.getReply? b = some bR ∧
       bR.next = some (.frame hr) ∧ bR.callerCode ≠ 0) ∧
       storeLeavesIndexAndTypes st b.toObjId .reply = true ∧
-      st.objects.findsInPlace b.toObjId = true)
+      st.objects.findsKey b.toObjId = true)
     (hOuter : outerCallerAcceptable st holder owner
       (SeLe4n.ThreadId.ofOptCode (popOuterCode st r)) = true)
     (hRecip : donationRecipientAcceptable st owner = true)
@@ -423,11 +423,11 @@ theorem returnDonatedSchedContextInPlace_preserves_lendingLabelsEqual {ctx : Lab
     (hOT : st.getTcb? owner = some ot) (hHT : st.getTcb? holder = some ht)
     (hNeOH : owner ≠ holder)
     (hLsc : storeLeavesIndexAndTypes st scId.toObjId .schedContext = true)
-    (hFsc : st.objects.findsInPlace scId.toObjId = true)
+    (hFsc : st.objects.findsKey scId.toObjId = true)
     (hLr : storeLeavesIndexAndTypes st hr.toObjId .reply = true)
-    (hFr : st.objects.findsInPlace hr.toObjId = true)
+    (hFr : st.objects.findsKey hr.toObjId = true)
     (hLo : storeLeavesIndexAndTypes st owner.toObjId .tcb = true)
-    (hFo : st.objects.findsInPlace owner.toObjId = true)
+    (hFo : st.objects.findsKey owner.toObjId = true)
     (hLh : storeLeavesIndexAndTypes st holder.toObjId .tcb = true)
     (hObjInv : st.objects.invExt) (hInv : lendingLabelsEqual ctx st)
     (hOwner : ctx.threadLabelOf owner = ctx.objectLabelOf scId.toObjId) :

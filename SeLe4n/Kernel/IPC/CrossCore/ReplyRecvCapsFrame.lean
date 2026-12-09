@@ -134,7 +134,7 @@ theorem transferFrame.trans {a b d : SystemState} (h₂ : transferFrame d b)
 theorem transferFrame_mapValueAt (s : SystemState) (k : SeLe4n.ObjId)
     (F : KernelObject → KernelObject) (hF : ∀ o, transferView (F o) = transferView o) :
     transferFrame { s with objects := s.objects.mapValueAt k F } s := by
-  refine ⟨rfl, rfl, fun _ => RHTable.findsInPlace_mapValueAt _ _ _ _, fun x => ?_⟩
+  refine ⟨rfl, rfl, fun _ => RHTable.findsKey_mapValueAt _ _ _ _, fun x => ?_⟩
   show ((s.objects.mapValueAt k F)[x]?).map transferView = (s.objects[x]?).map transferView
   simp only [RHTable_getElem?_eq_get?]
   rw [RHTable.get?_mapValueAt]
@@ -145,43 +145,36 @@ theorem transferFrame_mapValueAt (s : SystemState) (k : SeLe4n.ObjId)
   · rfl
 
 theorem transferFrame_modifyObject (s : SystemState) (k : SeLe4n.ObjId)
-    (F : KernelObject → KernelObject) (hNo : s.objects.noResizeDue)
+    (F : KernelObject → KernelObject)
     (hF : ∀ o, transferView (F o) = transferView o) :
     transferFrame (s.modifyObject k F) s := by
-  rw [SystemState.modifyObject_eq_mapValueAt _ _ _ hNo]
+  rw [SystemState.modifyObject_eq_mapValueAt _ _ _]
   exact transferFrame_mapValueAt s k F hF
 
 theorem transferFrame_setSlotLinkWords (s : SystemState) (o : SeLe4n.ObjId) (sl : SeLe4n.Slot)
-    (f : LinkField) (c w : Nat) (hNo : s.objects.noResizeDue) :
+    (f : LinkField) (c w : Nat) :
     transferFrame (s.setSlotLinkWords o sl f c w) s := by
-  rw [setSlotLinkWords_eq_modifyObject _ _ _ _ _ _ hNo]
-  exact transferFrame_modifyObject s o _ hNo (fun x => transferView_setLinkWords x _ _ _ _)
+  rw [setSlotLinkWords_eq_modifyObject _ _ _ _ _ _]
+  exact transferFrame_modifyObject s o _ (fun x => transferView_setLinkWords x _ _ _ _)
 
-theorem transferFrame_linkAddChild (s : SystemState) (p c : SlotRef)
-    (hNo : s.objects.noResizeDue) :
-    transferFrame (s.linkAddChild p c) s ∧ (s.linkAddChild p c).objects.noResizeDue := by
+theorem transferFrame_linkAddChild (s : SystemState) (p c : SlotRef) :
+    transferFrame (s.linkAddChild p c) s := by
   unfold SystemState.linkAddChild
   dsimp only
   have step : ∀ (t : SystemState) (o : SeLe4n.ObjId) (sl : SeLe4n.Slot) (f : LinkField) (c w : Nat),
-      transferFrame t s → t.objects.noResizeDue →
-      transferFrame (t.setSlotLinkWords o sl f c w) s ∧
-        (t.setSlotLinkWords o sl f c w).objects.noResizeDue :=
-    fun t o sl f c w h hN => ⟨(transferFrame_setSlotLinkWords t o sl f c w hN).trans h,
-      setSlotLinkWords_noResizeDue t o sl f c w hN⟩
-  obtain ⟨h1, n1⟩ := step _ _ _ _ _ _ (transferFrame.refl s) hNo
-  obtain ⟨h2, n2⟩ := step _ _ _ _ _ _ h1 n1
-  obtain ⟨h3, n3⟩ := step _ _ _ _ _ _ h2 n2
+      transferFrame t s → transferFrame (t.setSlotLinkWords o sl f c w) s :=
+    fun t o sl f c w h => (transferFrame_setSlotLinkWords t o sl f c w).trans h
   split
-  · exact step _ _ _ _ _ _ h3 n3
-  · obtain ⟨h4, n4⟩ := step _ _ _ _ _ _ h3 n3
-    exact step _ _ _ _ _ _ h4 n4
+  · exact step _ _ _ _ _ _ (step _ _ _ _ _ _ (step _ _ _ _ _ _ (step _ _ _ _ _ _
+      (transferFrame.refl s))))
+  · exact step _ _ _ _ _ _ (step _ _ _ _ _ _ (step _ _ _ _ _ _ (step _ _ _ _ _ _
+      (step _ _ _ _ _ _ (transferFrame.refl s)))))
 
-theorem transferFrame_cdtAddChild (s : SystemState) (p c : SlotRef) (op : DerivationOp)
-    (hNo : s.objects.noResizeDue) :
-    transferFrame (s.cdtAddChild p c op) s ∧ (s.cdtAddChild p c op).objects.noResizeDue := by
+theorem transferFrame_cdtAddChild (s : SystemState) (p c : SlotRef) (op : DerivationOp) :
+    transferFrame (s.cdtAddChild p c op) s := by
   unfold SystemState.cdtAddChild
-  obtain ⟨h, n⟩ := transferFrame_linkAddChild (s.modifyCdt (·.addEdge p c op)) p c hNo
-  exact ⟨h.trans ⟨rfl, rfl, SystemState.objectsKeepFinds.refl s, fun _ => rfl⟩, n⟩
+  exact (transferFrame_linkAddChild (s.modifyCdt (·.addEdge p c op)) p c).trans
+    ⟨rfl, rfl, SystemState.objectsKeepFinds.refl s, fun _ => rfl⟩
 
 /-- A transfer keeps the kind at every key: `transferView` erases a CNode and
 keeps every other object's kind (WS-UC UC2: the kind is what the store's
@@ -203,34 +196,29 @@ theorem transferFrame.leaves {s' s : SystemState} (h : transferFrame s' s) {id :
 
 /-- **A CNode store** keeps the frame: a CNode keeps its kind, so it is written
 in place, and anything else is left alone. -/
-theorem transferFrame_storeCNodeWith (s : SystemState) (id : SeLe4n.ObjId) (f : CNode → CNode)
-    (hNo : s.objects.noResizeDue) :
-    transferFrame (s.storeCNodeWith id f) s ∧ (s.storeCNodeWith id f).objects.noResizeDue := by
+theorem transferFrame_storeCNodeWith (s : SystemState) (id : SeLe4n.ObjId) (f : CNode → CNode) :
+    transferFrame (s.storeCNodeWith id f) s := by
   unfold SystemState.storeCNodeWith
   split
   · next cn hc =>
     rw [if_pos (by unfold storeLeavesIndexAndTypes storeKeepsKind; rw [hc]; rfl)]
-    refine ⟨transferFrame_modifyObject s id _ hNo (transferView_mapCNodeObject f), ?_⟩
-    rw [SystemState.modifyObject_eq_mapValueAt _ _ _ hNo]
-    exact (RHTable.noResizeDue_mapValueAt _ _ _).mpr hNo
-  · exact ⟨transferFrame.refl s, hNo⟩
+    exact transferFrame_modifyObject s id _ (transferView_mapCNodeObject f)
+  · exact transferFrame.refl s
 
 /-- **One install** keeps the frame. -/
 theorem transferFrame_transferInstallPerform (scn : SeLe4n.ObjId) (ssl : SeLe4n.Slot)
-    (dcn : SeLe4n.ObjId) (dsl : SeLe4n.Slot) (cap : Capability) (s : SystemState)
-    (hNo : s.objects.noResizeDue) :
-    transferFrame (transferInstallPerform scn ssl dcn dsl cap s) s ∧
-      (transferInstallPerform scn ssl dcn dsl cap s).objects.noResizeDue := by
+    (dcn : SeLe4n.ObjId) (dsl : SeLe4n.Slot) (cap : Capability) (s : SystemState) :
+    transferFrame (transferInstallPerform scn ssl dcn dsl cap s) s := by
   unfold transferInstallPerform
-  obtain ⟨f1, n1⟩ := transferFrame_storeCNodeWith s dcn
+  have f1 := transferFrame_storeCNodeWith s dcn
     (·.insertFields dsl cap.target cap.rights cap.badgeWord cap.badged cap.freeIndex
-      cap.cnodeGuard cap.cnodeGuardSize) hNo
-  obtain ⟨f2, n2⟩ := transferFrame_cdtAddChild _ ⟨scn, ssl⟩ ⟨dcn, dsl⟩ .ipcTransfer n1
+      cap.cnodeGuard cap.cnodeGuardSize)
+  have f2 := transferFrame_cdtAddChild (s.storeCNodeWith dcn
+    (·.insertFields dsl cap.target cap.rights cap.badgeWord cap.badged cap.freeIndex
+      cap.cnodeGuard cap.cnodeGuardSize)) ⟨scn, ssl⟩ ⟨dcn, dsl⟩ .ipcTransfer
   have f12 := f2.trans f1
-  refine untypedSourceSetFull_of (P := fun t => transferFrame t s ∧ t.objects.noResizeDue)
-    ⟨f12, n2⟩ (fun idx => ?_)
-  obtain ⟨f3, n3⟩ := transferFrame_storeCNodeWith _ scn (·.setFreeIndex ssl idx) n2
-  exact ⟨f3.trans f12, n3⟩
+  refine untypedSourceSetFull_of (P := fun t => transferFrame t s) f12 (fun idx => ?_)
+  exact (transferFrame_storeCNodeWith _ scn (·.setFreeIndex ssl idx)).trans f12
 
 /-! ### The reply's loop: at most one install, at index 0 -/
 
@@ -270,15 +258,13 @@ theorem capStepsApply_noUnwrap_cases (ep : SeLe4n.ObjId) (rv : Option Capability
 theorem transferFrame_capStepsApply_noUnwrap (ep : SeLe4n.ObjId) (rv : Option Capability)
     (rb : SeLe4n.VAddr) (c0 c1 c2 : Capability) (r0c : SeLe4n.ObjId) (r0s : SeLe4n.Slot)
     (r1c : SeLe4n.ObjId) (r1s : SeLe4n.Slot) (r2c : SeLe4n.ObjId) (r2s : SeLe4n.Slot)
-    (dcn : SeLe4n.ObjId) (dsl : SeLe4n.Slot) (fuel : Nat) (free : Bool) (st : SystemState)
-    (hNo : st.objects.noResizeDue) :
-    transferFrame (capStepsApply ep false rv rb c0 c1 c2 r0c r0s r1c r1s r2c r2s dcn dsl 0 fuel free st) st ∧
-      (capStepsApply ep false rv rb c0 c1 c2 r0c r0s r1c r1s r2c r2s dcn dsl 0 fuel free st).objects.noResizeDue := by
+    (dcn : SeLe4n.ObjId) (dsl : SeLe4n.Slot) (fuel : Nat) (free : Bool) (st : SystemState) :
+    transferFrame (capStepsApply ep false rv rb c0 c1 c2 r0c r0s r1c r1s r2c r2s dcn dsl 0 fuel free st) st := by
   rcases capStepsApply_noUnwrap_cases ep rv rb c0 c1 c2 r0c r0s r1c r1s r2c r2s dcn dsl fuel free st
     with h | ⟨_, _, h⟩
-  · rw [h]; exact ⟨transferFrame.refl st, hNo⟩
+  · rw [h]; exact transferFrame.refl st
   · rw [h]
-    exact transferFrame_transferInstallPerform r0c r0s dcn dsl c0 st hNo
+    exact transferFrame_transferInstallPerform r0c r0s dcn dsl c0 st
 
 /-! ### What the receive leg's guard reads, across the frame -/
 
@@ -401,12 +387,12 @@ leg runs (no endpoint, the request and the receive side read on `st`) leaves a
 state in `transferFrame` of `S`: every CNode it writes keeps its kind, so it is
 written in place. -/
 theorem receiveTransferCaps_reply_transferFrame {S st : SystemState}
-    (hAg : ipcBufferReadsAgree S st) (hNo : S.objects.noResizeDue) (ep : SeLe4n.ObjId)
+    (hAg : ipcBufferReadsAgree S st) (ep : SeLe4n.ObjId)
     (stcb rt : TCB) (count : Nat)
     {s : CapTransferSummary} {S' : SystemState}
     (hT : receiveTransferCaps (frameCapRequestOf st stcb count) none (capTargetOf st rt) S =
       .ok (s, S')) :
-    transferFrame S' S ∧ S'.objects.noResizeDue := by
+    transferFrame S' S := by
   rw [← hAg.frameCapRequestOf, ← hAg.capTargetOf] at hT
   have hK := capTransferK_eq_at S ep false stcb count rt (fun _ Y => Y)
   simp only [transferEndpoint?, Bool.false_eq_true, ↓reduceIte, hT] at hK
@@ -415,6 +401,6 @@ theorem receiveTransferCaps_reply_transferFrame {S st : SystemState}
     rt.spaceCells[2] rt.ipcBuffer rt.spaceCells[0] = w at hK
   dsimp only at hK
   rw [← hK]
-  exact transferFrame_capStepsApply_noUnwrap _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ S hNo
+  exact transferFrame_capStepsApply_noUnwrap _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ S
 
 end SeLe4n.Kernel

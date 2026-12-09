@@ -58,15 +58,15 @@ open SeLe4n.Kernel.RobinHood in
 /-- A root written in its slot leaves every page table where it was. -/
 theorem storeVSpaceRootWith_getPageTable? {st : SystemState} {rootId : SeLe4n.ObjId}
     {root : VSpaceRoot} (hR : st.objects[rootId]? = some (.vspaceRoot root))
-    (hIn : st.objects.findsInPlace rootId = true) (f : VSpaceRoot → VSpaceRoot)
-    (id : SeLe4n.ObjId) :
+    (f : VSpaceRoot → VSpaceRoot) (id : SeLe4n.ObjId) :
     (st.storeVSpaceRootWith rootId f).getPageTable? id = st.getPageTable? id := by
+  have hIn := RHTable.findsKey_of_get? (show st.objects.get? rootId = _ from hR)
   unfold SystemState.getPageTable?
   rw [SystemState.storeVSpaceRootWith_objects hR f]
   by_cases hEq : rootId = id
   · subst hEq
-    rw [RHTable_getElem?_eq_get?, RHTable.get?_insert_self_of_findsInPlace _ hIn, hR]
-  · rw [RHTable_getElem?_eq_get?, RHTable.get?_insert_ne_of_findsInPlace _ _ hIn hEq]
+    rw [RHTable_getElem?_eq_get?, RHTable.get?_insert_self_of_findsKey _ hIn, hR]
+  · rw [RHTable_getElem?_eq_get?, RHTable.get?_insert_ne_of_findsKey _ _ hIn hEq]
     rfl
 
 /-- Recording physical writes touches only the ledger, so it commutes with a
@@ -200,15 +200,16 @@ noncomputable def vspaceUnmapPerformAt (ec : Concurrency.CoreId) (asid : SeLe4n.
 
 /-- WS-ZA ZA5.4: **the unmap's checks**, read before any write: the root the
 invoked capability names carries `asid` and maps `vaddr` (`.translationFault`
-otherwise), and the in-place conditions of the map (`vspaceMapAdmittedAt`). -/
+otherwise), and the ASID bindings name that root for `asid`.  The root's
+store rewrites a present key, so it is written in its slot at any load
+(`RHTable.get?_insert_self_of_findsKey`). -/
 def vspaceUnmapAdmittedAt (st : SystemState) (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
     (rootId : SeLe4n.ObjId) : Bool :=
   (match st.getVSpaceRoot? rootId with
    | some root =>
      root.asid == asid && decide (asid ≠ SeLe4n.ASID.invalid) && (root.mappings[vaddr]?).isSome
    | none => false) &&
-  st.asidHolds asid rootId &&
-  st.objects.findsInPlace rootId
+  st.asidHolds asid rootId
 
 open SeLe4n.Kernel.RobinHood in
 /-- **WS-ZA ZA5.4: an admitted unmap is its writes.** -/
@@ -224,7 +225,9 @@ theorem vspaceUnmapPageWithShootdownAndIcacheBroadcast_of_admitted (ec : Concurr
   have hR : st.objects[rootId]? = some (.vspaceRoot root) :=
     (SystemState.getVSpaceRoot?_eq_some_iff st rootId root).1 hGR
   simp only [hGR, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, Option.isSome_iff_exists] at hA
-  obtain ⟨⟨⟨⟨hAs, hVa⟩, e, hE⟩, hH⟩, hIn⟩ := hA
+  obtain ⟨⟨⟨hAs, hVa⟩, e, hE⟩, hH⟩ := hA
+  have hIn : st.objects.findsKey rootId = true :=
+    RHTable.findsKey_of_get? (by rw [← RHTable_getElem?_eq_get?]; exact hR)
   have hRes := resolveAsidRoot_of_holds hVa hH hR hAs
   let f := rootWithoutMapping vaddr
   have hf : (f root).asid = root.asid := rfl
@@ -232,14 +235,14 @@ theorem vspaceUnmapPageWithShootdownAndIcacheBroadcast_of_admitted (ec : Concurr
   have hObj1 : st1.objects[rootId]? = some (.vspaceRoot (f root)) := by
     show (st.storeVSpaceRootWith rootId f).objects[rootId]? = _
     rw [SystemState.storeVSpaceRootWith_objects hR f, RHTable_getElem?_eq_get?,
-      RHTable.get?_insert_self_of_findsInPlace _ hIn]
+      RHTable.get?_insert_self_of_findsKey _ hIn]
   have hLedger : mappedRootLedger st1 rootId vaddr =
       (Architecture.mappingStore? st (f root) vaddr).toList := by
     unfold mappedRootLedger
     rw [show st1.getVSpaceRoot? rootId = some (f root) by
       simp only [SystemState.getVSpaceRoot?, hObj1]]
     dsimp only
-    rw [mappingStore?_congr (storeVSpaceRootWith_getPageTable? hR hIn f)]
+    rw [mappingStore?_congr (storeVSpaceRootWith_getPageTable? hR f)]
   have hStore : storeObject rootId (.vspaceRoot (f root))
       (Architecture.recordPhysicalWrites st (Architecture.mappingStore? st (f root) vaddr).toList)
       = .ok ((), Architecture.recordPhysicalWrites st1 (mappedRootLedger st1 rootId vaddr)) := by

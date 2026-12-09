@@ -99,6 +99,39 @@ theorem cspaceMove_of_refusalAt {srcCNode dstCNode : SeLe4n.ObjId} {srcSlot dstS
           unfold Capability.toNonNull?; rw [dif_neg hN']
         simp only [hNN, h]
 
+/-- **The move's reader is exact**: where it finds no refusal, the move is
+admitted (its destination CNode is held, so its store rewrites it in its slot
+at any load). -/
+theorem cspaceMoveAdmitted_of_refusalAt_none {srcCNode dstCNode : SeLe4n.ObjId}
+    {srcSlot dstSlot : SeLe4n.Slot} {st : SystemState}
+    (h : cspaceMoveRefusalAt srcCNode srcSlot dstCNode dstSlot st = none) :
+    cspaceMoveAdmitted ⟨srcCNode, srcSlot⟩ ⟨dstCNode, dstSlot⟩ st = true := by
+  unfold cspaceMoveRefusalAt at h
+  by_cases hEq : srcCNode = dstCNode ∧ srcSlot = dstSlot
+  · simp [hEq] at h
+  have hNe : ¬ ((⟨srcCNode, srcSlot⟩ : CSpaceAddr) = ⟨dstCNode, dstSlot⟩) := by
+    intro hc; cases hc; exact hEq ⟨rfl, rfl⟩
+  simp only [hEq, ↓reduceIte] at h
+  cases hL : SystemState.lookupSlotCap st ⟨srcCNode, srcSlot⟩ with
+  | none => simp [hL] at h
+  | some cap =>
+  simp only [hL] at h
+  by_cases hN : cap.isNotNull = true
+  · simp only [hN, ↓reduceIte] at h
+    unfold cspaceDstRefusalAt at h
+    cases hC : st.getCNode? dstCNode with
+    | none => simp [hC] at h
+    | some cn =>
+    simp only [hC] at h
+    by_cases hA : cn.slotAddressable dstSlot = true
+    · by_cases hO : (cn.lookup dstSlot).isSome = true
+      · simp [hA, hO] at h
+      · unfold cspaceMoveAdmitted cspaceDstAdmitted
+        simp only [hNe, decide_false, Bool.not_false, hL, hN, hC, hA, Bool.true_and]
+        simpa using hO
+    · simp [hA] at h
+  · simp [hN] at h
+
 -- Else the module initializer holds its closed terms, though the image never runs it.
 set_option compiler.extract_closed false in
 /-- **`cspaceCopy`'s refusal** on the slots' words, in its order: an empty

@@ -170,7 +170,7 @@ theorem popFrame.trans {a b d : SystemState} (h₂ : popFrame d b) (h₁ : popFr
 theorem popFrame_mapValueAt (s : SystemState) (k : SeLe4n.ObjId) (F : KernelObject → KernelObject)
     (hF : ∀ o, popFieldsView (F o) = popFieldsView o) :
     popFrame { s with objects := s.objects.mapValueAt k F } s := by
-  refine ⟨rfl, rfl, fun _ => RHTable.findsInPlace_mapValueAt _ _ _ _, fun x => ?_⟩
+  refine ⟨rfl, rfl, fun _ => RHTable.findsKey_mapValueAt _ _ _ _, fun x => ?_⟩
   show ((s.objects.mapValueAt k F)[x]?).map popFieldsView = (s.objects[x]?).map popFieldsView
   simp only [RHTable_getElem?_eq_get?]
   rw [RHTable.get?_mapValueAt]
@@ -181,9 +181,9 @@ theorem popFrame_mapValueAt (s : SystemState) (k : SeLe4n.ObjId) (F : KernelObje
   · rfl
 
 theorem popFrame_modifyObject (s : SystemState) (k : SeLe4n.ObjId) (F : KernelObject → KernelObject)
-    (hNo : s.objects.noResizeDue) (hF : ∀ o, popFieldsView (F o) = popFieldsView o) :
+    (hF : ∀ o, popFieldsView (F o) = popFieldsView o) :
     popFrame (s.modifyObject k F) s := by
-  rw [SystemState.modifyObject_eq_mapValueAt _ _ _ hNo]
+  rw [SystemState.modifyObject_eq_mapValueAt _ _ _]
   exact popFrame_mapValueAt s k F hF
 
 theorem popFrame_mapTcbInPlace (s : SystemState) (t : SeLe4n.ThreadId) (g : TCB → TCB)
@@ -195,20 +195,19 @@ theorem popFrame_mapTcbInPlace (s : SystemState) (t : SeLe4n.ThreadId) (g : TCB 
   cases o <;> simp only [KernelObject.mapTcb, popFieldsView, hg]
 
 theorem popFrame_updateTcb (s : SystemState) (t : SeLe4n.ThreadId) (g : TCB → TCB)
-    (hNo : s.objects.noResizeDue)
     (hg : ∀ x : TCB, ({ (g x).withoutRunLinks with scBindingScCode := 0, scBindingOwnerCode := 0 } : TCB) =
       { x.withoutRunLinks with scBindingScCode := 0, scBindingOwnerCode := 0 }) :
     popFrame (s.updateTcb t g) s := by
-  rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _ hNo]
+  rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _]
   exact popFrame_mapTcbInPlace s t g hg
 
 theorem popFrame_updateSchedContext (s : SystemState) (scId : SeLe4n.SchedContextId)
-    (f : SchedContext → SchedContext) (hNo : s.objects.noResizeDue) :
+    (f : SchedContext → SchedContext) :
     popFrame (s.updateSchedContext scId f) s := by
   rw [SystemState.updateSchedContext_eq_impl]
   unfold SystemState.updateSchedContextImpl
   split
-  · exact popFrame_modifyObject s _ _ hNo (fun o => by cases o <;> rfl)
+  · exact popFrame_modifyObject s _ _ (fun o => by cases o <;> rfl)
   · exact popFrame.refl s
 
 theorem markKeyChangeParts_popFrame (st : SystemState) (tid : SeLe4n.ThreadId) (p0 : SeLe4n.Priority)
@@ -238,8 +237,7 @@ theorem markCandidacyGainFor_popFrame (st : SystemState) (tid : SeLe4n.ThreadId)
 
 /-- **The pop writes only what a pop writes**, each in its slot. -/
 theorem returnDonatedSchedContextInPlace_popFrame (st : SystemState)
-    (holder owner : SeLe4n.ThreadId) (scId : SeLe4n.SchedContextId)
-    (hNo : st.objects.noResizeDue) :
+    (holder owner : SeLe4n.ThreadId) (scId : SeLe4n.SchedContextId) :
     popFrame (returnDonatedSchedContextInPlace st holder owner scId) st := by
   unfold returnDonatedSchedContextInPlace
   split
@@ -258,21 +256,17 @@ theorem returnDonatedSchedContextInPlace_popFrame (st : SystemState)
               ((markKeyChangeParts_popFrame _ _ _ _ _).trans
               ((markCandidacyGainFor_popFrame _ _ _).trans ?_)))
             split
-            · refine (popFrame_updateTcb _ _ _ ?_ ?_).trans
-                ((popFrame_updateTcb _ _ _ ?_ ?_).trans
-                ((popFrame_modifyObject _ _ _ ?_ ?_).trans
-                (popFrame_updateSchedContext _ _ _ hNo)))
-              all_goals (repeat (first | exact hNo | apply updateTcb_noResizeDue |
-                apply modifyObject_noResizeDue | apply updateSchedContext_noResizeDue |
-                (intro o; cases o <;> rfl) | (intro _; rfl)))
-            · refine (popFrame_updateTcb _ _ _ ?_ ?_).trans
-                ((popFrame_updateTcb _ _ _ ?_ ?_).trans
-                ((popFrame_modifyObject _ _ _ ?_ ?_).trans
-                ((popFrame_modifyObject _ _ _ ?_ ?_).trans
-                (popFrame_updateSchedContext _ _ _ hNo))))
-              all_goals (repeat (first | exact hNo | apply updateTcb_noResizeDue |
-                apply modifyObject_noResizeDue | apply updateSchedContext_noResizeDue |
-                (intro o; cases o <;> rfl) | (intro _; rfl)))
+            · refine (popFrame_updateTcb _ _ _ ?_).trans
+                ((popFrame_updateTcb _ _ _ ?_).trans
+                ((popFrame_modifyObject _ _ _ ?_).trans
+                (popFrame_updateSchedContext _ _ _)))
+              all_goals (repeat (first | (intro o; cases o <;> rfl) | (intro _; rfl)))
+            · refine (popFrame_updateTcb _ _ _ ?_).trans
+                ((popFrame_updateTcb _ _ _ ?_).trans
+                ((popFrame_modifyObject _ _ _ ?_).trans
+                ((popFrame_modifyObject _ _ _ ?_).trans
+                (popFrame_updateSchedContext _ _ _))))
+              all_goals (repeat (first | (intro o; cases o <;> rfl) | (intro _; rfl)))
 
 end ReplyRecvDonationWrites
 
@@ -283,9 +277,9 @@ theorem releaseLinkIn_keepsFinds (st : SystemState) (c : CoreId) (s : SeLe4n.Sch
   unfold SystemState.releaseLinkIn
   dsimp only
   split
-  · exact fun _ => RHTable.findsInPlace_mapValueAt _ _ _ _
-  · exact fun _ => (RHTable.findsInPlace_mapValueAt _ _ _ _).trans
-      (RHTable.findsInPlace_mapValueAt _ _ _ _)
+  · exact fun _ => RHTable.findsKey_mapValueAt _ _ _ _
+  · exact fun _ => (RHTable.findsKey_mapValueAt _ _ _ _).trans
+      (RHTable.findsKey_mapValueAt _ _ _ _)
 
 theorem releaseInsertOn_keepsFinds (st : SystemState) (c : CoreId) (s : SeLe4n.SchedContextId)
     (t : Nat) : (st.releaseInsertOn c s t).objectsKeepFinds st := by
@@ -348,7 +342,7 @@ The holder ends unbound and the popped head off its links. -/
 theorem popWrites_exact (S : SystemState) (scId : SeLe4n.SchedContextId)
     (f : SchedContext → SchedContext) (hr : SeLe4n.ReplyId) (rprev : Option SeLe4n.ReplyId)
     (rnext : Option ReplyStackLink) (owner holder : SeLe4n.ThreadId) (gO : TCB → TCB)
-    (r : Reply) (ht : TCB) (hNo : S.objects.noResizeDue)
+    (r : Reply) (ht : TCB)
     (hSR : hr.toObjId ≠ scId.toObjId) (hb : ∀ b, rprev = some b → b ≠ hr)
     (hOR : owner.toObjId ≠ hr.toObjId) (hHR : holder.toObjId ≠ hr.toObjId)
     (hgO : ∀ x : TCB, ({ (gO x).withoutRunLinks with scBindingScCode := 0, scBindingOwnerCode := 0 } : TCB) =
@@ -373,61 +367,57 @@ theorem popWrites_exact (S : SystemState) (scId : SeLe4n.SchedContextId)
           owner gO).updateTcb holder
           (fun t => { t with scBindingScCode := 0, scBindingOwnerCode := 0 })).objects[hr.toObjId]? =
         some (.reply { r with prev := none, next := none }) := by
-  have h1 := updateSchedContext_noResizeDue S scId f hNo
-  have hF1 := popFrame_updateSchedContext S scId f hNo
+  have hF1 := popFrame_updateSchedContext S scId f
   have hS1R : (S.updateSchedContext scId f).objects[hr.toObjId]? = S.objects[hr.toObjId]? := by
     rw [SystemState.updateSchedContext_eq_impl]
     unfold SystemState.updateSchedContextImpl
     split
-    · exact objects_modifyObject_ne _ _ _ hNo _ hSR
+    · exact objects_modifyObject_ne _ _ _ _ hSR
     · rfl
-  generalize S.updateSchedContext scId f = s1 at h1 hF1 hS1R
+  generalize S.updateSchedContext scId f = s1 at hF1 hS1R
   have hRp : ∀ (g : Reply → Reply), (∀ r, ({ g r with prev := none, next := none } : Reply) =
       { r with prev := none, next := none }) →
       ∀ o, popFieldsView (SystemState.mapReplyObject g o) = popFieldsView o := by
     intro g hg o; cases o <;> simp only [SystemState.mapReplyObject, popFieldsView, hg]
-  have h2 := modifyObject_noResizeDue s1 hr.toObjId
-    (SystemState.mapReplyObject fun x => { x with prev := none, next := none }) h1
-  have hF2 := (popFrame_modifyObject s1 hr.toObjId _ h1
+  have hF2 := (popFrame_modifyObject s1 hr.toObjId _
     (hRp (fun x => { x with prev := none, next := none }) (fun _ => rfl))).trans hF1
   have hS2R : (s1.modifyObject hr.toObjId
       (SystemState.mapReplyObject fun x => { x with prev := none, next := none })).objects[hr.toObjId]? =
       some (.reply { r with prev := none, next := none }) := by
-    rw [objects_modifyObject_self _ _ _ h1, hS1R, hRo]; rfl
+    rw [objects_modifyObject_self _ _ _, hS1R, hRo]; rfl
   generalize s1.modifyObject hr.toObjId
-    (SystemState.mapReplyObject fun x => { x with prev := none, next := none }) = s2 at h2 hF2 hS2R
-  obtain ⟨s3, h3, hF3, hS3R, hE3⟩ : ∃ s3 : SystemState, s3.objects.noResizeDue ∧ popFrame s3 S ∧
+    (SystemState.mapReplyObject fun x => { x with prev := none, next := none }) = s2 at hF2 hS2R
+  obtain ⟨s3, hF3, hS3R, hE3⟩ : ∃ s3 : SystemState, popFrame s3 S ∧
       s3.objects[hr.toObjId]? = some (.reply { r with prev := none, next := none }) ∧
       (match (generalizing := false) rprev with
         | none => s2
         | some b => s2.modifyObject b.toObjId
             (SystemState.mapReplyObject fun x => { x with next := rnext })) = s3 := by
     cases hp : rprev with
-    | none => exact ⟨s2, h2, hF2, hS2R, rfl⟩
+    | none => exact ⟨s2, hF2, hS2R, rfl⟩
     | some b =>
-      refine ⟨_, modifyObject_noResizeDue _ _ _ h2,
-        (popFrame_modifyObject _ _ _ h2
+      refine ⟨_,
+        (popFrame_modifyObject _ _ _
           (hRp (fun x => { x with next := rnext }) (fun _ => rfl))).trans hF2, ?_, rfl⟩
-      rw [objects_modifyObject_ne _ _ _ h2 _
+      rw [objects_modifyObject_ne _ _ _ _
         (fun e => hb b hp (SeLe4n.ReplyId.toObjId_injective _ _ e).symm), hS2R]
   rw [hE3]
-  have h4 := updateTcb_noResizeDue s3 owner gO h3
-  have hF4 := (popFrame_updateTcb s3 owner gO h3 hgO).trans hF3
-  have hS4R := (objects_updateTcb_ne s3 owner gO h3 _ (fun e => hOR e.symm)).trans hS3R
-  generalize s3.updateTcb owner gO = s4 at h4 hF4 hS4R
+  have hF4 := (popFrame_updateTcb s3 owner gO hgO).trans hF3
+  have hS4R := (objects_updateTcb_ne s3 owner gO _ (fun e => hOR e.symm)).trans hS3R
+  generalize s3.updateTcb owner gO = s4 at hF4 hS4R
   obtain ⟨x, hx, _⟩ := popAgreeAt_tcb (hF4.2.2.2 holder.toObjId) hHo
   refine ⟨⟨{ x with scBindingScCode := 0, scBindingOwnerCode := 0 }, ?_, rfl⟩, ?_⟩
-  · rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _ h4, SystemState.objects_mapTcbInPlace,
+  · rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _, SystemState.objects_mapTcbInPlace,
       if_pos (beq_self_eq_true _), hx]
     rfl
-  · rw [objects_updateTcb_ne _ _ _ h4 _ (fun e => hHR e.symm)]
+  · rw [objects_updateTcb_ne _ _ _ _ (fun e => hHR e.symm)]
     exact hS4R
 
 /-- **The pop's two exact writes the receive reads**: the holder unbound and the
 popped head off its links. -/
 theorem returnDonatedSchedContextInPlace_exact (S : SystemState) (holder owner : SeLe4n.ThreadId)
     (scId : SeLe4n.SchedContextId) (sc : SchedContext) (hr : SeLe4n.ReplyId) (r : Reply)
-    (ot ht : TCB) (hNo : S.objects.noResizeDue)
+    (ot ht : TCB)
     (hSc : S.getSchedContext? scId = some sc) (hH : sc.scReply = some hr)
     (hR : S.getReply? hr = some r) (hO : S.getTcb? owner = some ot)
     (hHt : S.getTcb? holder = some ht) (hb : ∀ b, r.prev = some b → b ≠ hr) :
@@ -446,7 +436,7 @@ theorem returnDonatedSchedContextInPlace_exact (S : SystemState) (holder owner :
   simp only [hSc, hH, hR, hO, hHt]
   rw [markKeyChangeParts_objects, markCandidacyGainFor_objects, markKeyChangeParts_objects,
     markCandidacyGainFor_objects]
-  refine popWrites_exact S scId _ hr r.prev r.next owner holder _ r ht hNo hSR hb hOR hHR
+  refine popWrites_exact S scId _ hr r.prev r.next owner holder _ r ht hSR hb hOR hHR
     ?_ hRo hHo
   intro _; rfl
 
@@ -463,13 +453,6 @@ end DonatedReplyRecvGuard
 
 
 section DonatedReplyRecvDelivered
-
-theorem descheduleAtPlacement_noResizeDue (s : SystemState) (t : SeLe4n.ThreadId)
-    (hNo : s.objects.noResizeDue) : (descheduleAtPlacement s t).objects.noResizeDue := by
-  unfold descheduleAtPlacement descheduleAt
-  split
-  · exact removeRunnableOnCore_noResizeDue _ _ _ hNo
-  · exact hNo
 
 theorem descheduleAtPlacement_ipcStateCarried (s : SystemState) (t : SeLe4n.ThreadId) :
     ipcStateCarried s (descheduleAtPlacement s t) := by

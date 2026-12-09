@@ -125,7 +125,7 @@ theorem returnFrameOfMessage_regMessageBody_caps (layout : SeLe4n.SyscallRegiste
 /-- **Staging a held message with a report is writing its frame**
 (`stageDeliveredMessage_holdMessage` with the transfer's report). -/
 theorem stageDeliveredMessage_holdMessage_caps (X : SystemState) (r : SeLe4n.ThreadId)
-    (msg : IpcMessage) (capInfo : Nat) (hNo : X.objects.noResizeDue)
+    (msg : IpcMessage) (capInfo : Nat)
     (hSz : msg.registers.size ≤ 4) :
     Architecture.stageDeliveredMessage (X.mapTcbInPlace r (holdMessage msg)) r capInfo =
       writeDeliveredFrameIfReady X r (Architecture.returnFrameOfMessage msg capInfo 0)
@@ -139,7 +139,7 @@ theorem stageDeliveredMessage_holdMessage_caps (X : SystemState) (r : SeLe4n.Thr
     split
     · rw [messageOverflowWrites_of_size_le _ _ _ hSz, Architecture.recordPhysicalWrites_nil]
       unfold Architecture.writeDeliveredFrameToTcb
-      rw [SystemState.updateTcb_eq_mapTcbInPlace (X.mapTcbInPlace r (holdMessage msg)) _ _ hNo,
+      rw [SystemState.updateTcb_eq_mapTcbInPlace (X.mapTcbInPlace r (holdMessage msg)) _ _,
         SystemState.mapTcbInPlace_mapTcbInPlace]
       rfl
     · rfl
@@ -209,7 +209,7 @@ theorem sendRendezvousCaps_eq_delivered (st : SystemState) (endpointId : SeLe4n.
     (r : SeLe4n.ThreadId) (next : Option SeLe4n.ThreadId)
     (layout : SeLe4n.SyscallRegisterLayout) (rf : SeLe4n.RegisterFile) (len : Nat)
     (badgeWord : SeLe4n.Badge) (badged : Bool) (core : Concurrency.CoreId) (stcb rt : TCB) (count : Nat)
-    (hNo : st.objects.noResizeDue) (hSz : Architecture.regMessageLength layout len ≤ 4) :
+    (hSz : Architecture.regMessageLength layout len ≤ 4) :
     (match receiveTransferCaps (frameCapRequestOf st stcb count) (some endpointId)
         (capTargetOf st rt)
         (wakeThread (storeSendRendezvous st endpointId r next
@@ -222,9 +222,7 @@ theorem sendRendezvousCaps_eq_delivered (st : SystemState) (endpointId : SeLe4n.
       performSendCapsDelivered st endpointId r (ThreadId.optCode next) layout rf len badgeWord badged
         core stcb.spaceCells[2] stcb.ipcBuffer stcb.spaceCells[0] count rt.spaceCells[2] rt.ipcBuffer
         rt.spaceCells[0] := by
-  have hNo0 := storeSendRendezvousWith_noResizeDue st endpointId r next ipcReadyTcb hNo
-  have hNoY := wakeThread_noResizeDue _ r core hNo0
-  have hA := ipcBufferReadsAgree_sendWoken st endpointId r (ThreadId.optCode next) core hNo
+  have hA := ipcBufferReadsAgree_sendWoken st endpointId r (ThreadId.optCode next) core
   unfold performSendCapsDelivered
   have hK := capTransferK_eq
     (wakeThread (storeSendRendezvousReady st endpointId r (ThreadId.optCode next)) r core).1
@@ -235,17 +233,15 @@ theorem sendRendezvousCaps_eq_delivered (st : SystemState) (endpointId : SeLe4n.
   unfold storeSendRendezvousReady
   rw [SeLe4n.ThreadId.ofOptCode_optCode]
   rw [storeSendRendezvous_eq_with, receiveCompleteTcb_eq_slots, receiveReadyTcb_eq_slots,
-    storeSendRendezvousWith_comp _ _ _ _ _ _ hNo, storeSendRendezvousWith_comp _ _ _ _ _ _ hNo]
+    storeSendRendezvousWith_comp _ _ _ _ _ _, storeSendRendezvousWith_comp _ _ _ _ _ _]
   simp only [receiveCompleteSlots, clearMessageSlots]
-  rw [wakeThread_msg _ _ _ _ _ _ _ hNo0, wakeThread_msg _ _ _ _ _ _ _ hNo0]
+  rw [wakeThread_msg _ _ _ _ _ _ _, wakeThread_msg _ _ _ _ _ _ _]
   dsimp only
   generalize (wakeThread (storeSendRendezvousWith st endpointId r next ipcReadyTcb) r core).1 = Y0
-    at hNoY
-  rw [receiveTransferCaps_mapTcbInPlace (LinkBlindWrite.withMessageSlots _ _ _) r _ _ _ Y0 hNoY,
-    receiveTransferCaps_mapTcbInPlace (LinkBlindWrite.withMessageSlots _ _ _) r _ _ _ Y0 hNoY]
+  rw [receiveTransferCaps_mapTcbInPlace (LinkBlindWrite.withMessageSlots _ _ _) r _ _ _ Y0,
+    receiveTransferCaps_mapTcbInPlace (LinkBlindWrite.withMessageSlots _ _ _) r _ _ _ Y0]
   obtain ⟨s, Y1, hT⟩ := receiveTransferCaps_ok (frameCapRequestOf st stcb count) (some endpointId)
     (capTargetOf st rt) Y0
-  have hNo1 := receiveTransferCaps_noResizeDue _ _ _ Y0 Y1 s hNoY hT
   rw [hT]
   simp only [mapStepState]
   have hD : ∀ M : IpcMessage,
@@ -255,7 +251,6 @@ theorem sendRendezvousCaps_eq_delivered (st : SystemState) (endpointId : SeLe4n.
     hD, ← SystemState.mapTcbInPlace_mapTcbInPlace,
     Architecture.stageWokenDelivery_some,
     stageDeliveredMessage_holdMessage_caps _ _ _ _
-      ((SystemState.mapTcbInPlace_noResizeDue _ _ _).mpr hNo1)
       (by rw [Architecture.regMessageBody_size]; exact hSz),
     returnFrameOfMessage_regMessageBody_caps]
   rfl

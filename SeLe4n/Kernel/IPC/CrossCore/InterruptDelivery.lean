@@ -131,9 +131,6 @@ signal's own state; every other signal runs the specification. -/
       · next k hK =>
         split
         · next hW =>
-          have hNo : st.objects.noResizeDue := by
-            simp only [signalWakesInPlace, Bool.and_eq_true] at hW
-            exact RobinHood.RHTable.noResizeDue_of_findsInPlace hW.1.1.2
           have hHead : n.waitHead = some ⟨k⟩ := by
             rw [← Notification.ofOptCode_waitHeadCode, hK]; rfl
           have hWk : signalWokenThread? st ntfn = some ⟨k⟩ := by

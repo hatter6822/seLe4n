@@ -39,7 +39,7 @@ theorem returnDonatedSchedContextInPlace_preserves_donationChainWellFormed (st :
     (hBelow : ∀ b, r.prev = some b → b ≠ hr ∧ (∃ bR, st.getReply? b = some bR ∧
       bR.next = some (.frame hr) ∧ bR.callerCode ≠ 0) ∧
       storeLeavesIndexAndTypes st b.toObjId .reply = true ∧
-      st.objects.findsInPlace b.toObjId = true)
+      st.objects.findsKey b.toObjId = true)
     (hOuter : outerCallerAcceptable st holder owner
       (SeLe4n.ThreadId.ofOptCode (popOuterCode st r)) = true)
     (hRecip : donationRecipientAcceptable st owner = true)
@@ -47,11 +47,11 @@ theorem returnDonatedSchedContextInPlace_preserves_donationChainWellFormed (st :
     (hOT : st.getTcb? owner = some ot) (hHT : st.getTcb? holder = some ht)
     (hNeOH : owner ≠ holder)
     (hLsc : storeLeavesIndexAndTypes st scId.toObjId .schedContext = true)
-    (hFsc : st.objects.findsInPlace scId.toObjId = true)
+    (hFsc : st.objects.findsKey scId.toObjId = true)
     (hLr : storeLeavesIndexAndTypes st hr.toObjId .reply = true)
-    (hFr : st.objects.findsInPlace hr.toObjId = true)
+    (hFr : st.objects.findsKey hr.toObjId = true)
     (hLo : storeLeavesIndexAndTypes st owner.toObjId .tcb = true)
-    (hFo : st.objects.findsInPlace owner.toObjId = true)
+    (hFo : st.objects.findsKey owner.toObjId = true)
     (hLh : storeLeavesIndexAndTypes st holder.toObjId .tcb = true)
     (hObjInv : st.objects.invExt)
     (hChainNone : ∀ sc, st.getSchedContext? scId = some sc →
@@ -78,7 +78,7 @@ theorem applyReplyDonationOnCore_eq_inPlace (S : SystemState) (rid : SeLe4n.Repl
     (hBelow : ∀ b, r.prev = some b → b ≠ rid ∧ (∃ bR, S.getReply? b = some bR ∧
       bR.next = some (.frame rid) ∧ bR.callerCode ≠ 0) ∧
       storeLeavesIndexAndTypes S b.toObjId .reply = true ∧
-      S.objects.findsInPlace b.toObjId = true)
+      S.objects.findsKey b.toObjId = true)
     (hOuter : outerCallerAcceptable S holder c
       (SeLe4n.ThreadId.ofOptCode (popOuterCode S r)) = true)
     (hRecip : donationRecipientAcceptable S c = true)
@@ -86,11 +86,11 @@ theorem applyReplyDonationOnCore_eq_inPlace (S : SystemState) (rid : SeLe4n.Repl
     (hOT : S.getTcb? c = some ot) (hHT : S.getTcb? holder = some ht)
     (hNeOH : c ≠ holder)
     (hLsc : storeLeavesIndexAndTypes S scId.toObjId .schedContext = true)
-    (hFsc : S.objects.findsInPlace scId.toObjId = true)
+    (hFsc : S.objects.findsKey scId.toObjId = true)
     (hLr : storeLeavesIndexAndTypes S rid.toObjId .reply = true)
-    (hFr : S.objects.findsInPlace rid.toObjId = true)
+    (hFr : S.objects.findsKey rid.toObjId = true)
     (hLo : storeLeavesIndexAndTypes S c.toObjId .tcb = true)
-    (hFo : S.objects.findsInPlace c.toObjId = true)
+    (hFo : S.objects.findsKey c.toObjId = true)
     (hLh : storeLeavesIndexAndTypes S holder.toObjId .tcb = true) (keep : Bool := false)
     (core : CoreId := bootCoreId) :
     applyReplyDonationOnCore S rid cv (determineTargetCore S c) keep core =
@@ -123,7 +123,7 @@ theorem replyRecvPopDonation_eq_inPlace (S : SystemState) (rid : SeLe4n.ReplyId)
     (hBelow : ∀ b, r.prev = some b → b ≠ rid ∧ (∃ bR, S.getReply? b = some bR ∧
       bR.next = some (.frame rid) ∧ bR.callerCode ≠ 0) ∧
       storeLeavesIndexAndTypes S b.toObjId .reply = true ∧
-      S.objects.findsInPlace b.toObjId = true)
+      S.objects.findsKey b.toObjId = true)
     (hOuter : outerCallerAcceptable S holder c
       (SeLe4n.ThreadId.ofOptCode (popOuterCode S r)) = true)
     (hRecip : donationRecipientAcceptable S c = true)
@@ -131,11 +131,11 @@ theorem replyRecvPopDonation_eq_inPlace (S : SystemState) (rid : SeLe4n.ReplyId)
     (hOT : S.getTcb? c = some ot) (hHT : S.getTcb? holder = some ht)
     (hNeOH : c ≠ holder)
     (hLsc : storeLeavesIndexAndTypes S scId.toObjId .schedContext = true)
-    (hFsc : S.objects.findsInPlace scId.toObjId = true)
+    (hFsc : S.objects.findsKey scId.toObjId = true)
     (hLr : storeLeavesIndexAndTypes S rid.toObjId .reply = true)
-    (hFr : S.objects.findsInPlace rid.toObjId = true)
+    (hFr : S.objects.findsKey rid.toObjId = true)
     (hLo : storeLeavesIndexAndTypes S c.toObjId .tcb = true)
-    (hFo : S.objects.findsInPlace c.toObjId = true)
+    (hFo : S.objects.findsKey c.toObjId = true)
     (hLh : storeLeavesIndexAndTypes S holder.toObjId .tcb = true) :
     replyRecvPopDonation rid c S =
       .ok (some (scId, holder), popDonationSettledInPlace S c holder scId (determineTargetCore S c)) := by
@@ -156,34 +156,11 @@ theorem replyRecvPopDonation_eq_inPlace (S : SystemState) (rid : SeLe4n.ReplyId)
     hR hNext hBelow hOuter hRecip hORes hHRes hOT hHT hNeOH hLsc hFsc hLr hFr hLo hFo hLh]
   rfl
 
-/-- The pop leaves the table's size and capacity alone. -/
-theorem returnDonatedSchedContextInPlace_noResizeDue (st : SystemState)
-    (holder owner : SeLe4n.ThreadId) (scId : SeLe4n.SchedContextId)
-    (hNo : st.objects.noResizeDue) :
-    (returnDonatedSchedContextInPlace st holder owner scId).objects.noResizeDue := by
-  unfold returnDonatedSchedContextInPlace
-  split
-  · exact hNo
-  · split
-    · exact hNo
-    · split
-      · exact hNo
-      · split
-        · exact hNo
-        · split
-          · exact hNo
-          · dsimp only
-            rw [markKeyChangeParts_objects, markCandidacyGainFor_objects, markKeyChangeParts_objects,
-              markCandidacyGainFor_objects]
-            refine updateTcb_noResizeDue _ _ _ (updateTcb_noResizeDue _ _ _ ?_)
-            split <;> (repeat (first | exact hNo | apply modifyObject_noResizeDue |
-              apply updateSchedContext_noResizeDue))
-
 /-- **The pop commutes with a delivery** to a thread other than the holder. -/
 theorem returnDonatedSchedContextInPlace_msg (r : SeLe4n.ThreadId)
     (ρ : SeLe4n.RegisterFile → SeLe4n.RegisterFile) (μ : Option IpcMessage → Option IpcMessage)
     (π : Nat → Nat) (st : SystemState) (holder owner : SeLe4n.ThreadId)
-    (scId : SeLe4n.SchedContextId) (hNo : st.objects.noResizeDue) (hH : r ≠ holder) :
+    (scId : SeLe4n.SchedContextId) (hH : r ≠ holder) :
     returnDonatedSchedContextInPlace (st.mapTcbInPlace r (TCB.withMessageSlots ρ μ π)) holder owner
         scId =
       (returnDonatedSchedContextInPlace st holder owner scId).mapTcbInPlace r
@@ -223,29 +200,25 @@ theorem returnDonatedSchedContextInPlace_msg (r : SeLe4n.ThreadId)
             cases rr.prev with
             | none =>
               try dsimp only
-              rw [updateSchedContext_msg r ρ μ π _ _ _ hNo,
-                modifyObject_msg r ρ μ _ _ _ (updateSchedContext_noResizeDue _ _ _ hNo)
+              rw [updateSchedContext_msg r ρ μ π _ _ _,
+                modifyObject_msg r ρ μ _ _ _
                   (fun o => by cases o <;> rfl),
-                updateTcb_msg r ρ μ π _ owner _ ?_ ?_,
-                updateTcb_msg r ρ μ π _ holder _ ?_ (fun h => absurd h hH.symm),
+                updateTcb_msg r ρ μ π _ owner _ ?_,
+                updateTcb_msg r ρ μ π _ holder _ (fun h => absurd h hH.symm),
                 markCandidacyGainFor_msg, markKeyChangeParts_msg, markCandidacyGainFor_msg,
                 markKeyChangeParts_msg]
-              all_goals (repeat (first | exact hNo | with_reducible apply updateTcb_noResizeDue |
-                with_reducible apply modifyObject_noResizeDue |
-                with_reducible apply updateSchedContext_noResizeDue | (intro _ _; rfl)))
+              all_goals (repeat (first | (intro _ _; rfl)))
             | some b =>
               try dsimp only
-              rw [updateSchedContext_msg r ρ μ π _ _ _ hNo,
-                modifyObject_msg r ρ μ _ _ _ (updateSchedContext_noResizeDue _ _ _ hNo)
+              rw [updateSchedContext_msg r ρ μ π _ _ _,
+                modifyObject_msg r ρ μ _ _ _
                   (fun o => by cases o <;> rfl),
-                modifyObject_msg r ρ μ _ _ _ ?_ (fun o => by cases o <;> rfl),
-                updateTcb_msg r ρ μ π _ owner _ ?_ ?_,
-                updateTcb_msg r ρ μ π _ holder _ ?_ (fun h => absurd h hH.symm),
+                modifyObject_msg r ρ μ _ _ _ (fun o => by cases o <;> rfl),
+                updateTcb_msg r ρ μ π _ owner _ ?_,
+                updateTcb_msg r ρ μ π _ holder _ (fun h => absurd h hH.symm),
                 markCandidacyGainFor_msg, markKeyChangeParts_msg, markCandidacyGainFor_msg,
                 markKeyChangeParts_msg]
-              all_goals (repeat (first | exact hNo | with_reducible apply updateTcb_noResizeDue |
-                with_reducible apply modifyObject_noResizeDue |
-                with_reducible apply updateSchedContext_noResizeDue | (intro _ _; rfl)))
+              all_goals (repeat (first | (intro _ _; rfl)))
 
 section SettleMoves
 variable (r : SeLe4n.ThreadId) (ρ : SeLe4n.RegisterFile → SeLe4n.RegisterFile)
@@ -328,78 +301,27 @@ the holder. -/
 theorem popDonationSettledInPlace_msg (r : SeLe4n.ThreadId)
     (ρ : SeLe4n.RegisterFile → SeLe4n.RegisterFile) (μ : Option IpcMessage → Option IpcMessage)
     (π : Nat → Nat) (st : SystemState) (c holder : SeLe4n.ThreadId)
-    (scId : SeLe4n.SchedContextId) (home : CoreId) (hNo : st.objects.noResizeDue)
+    (scId : SeLe4n.SchedContextId) (home : CoreId)
     (hH : r ≠ holder) :
     popDonationSettledInPlace (st.mapTcbInPlace r (TCB.withMessageSlots ρ μ π)) c holder scId home =
       (popDonationSettledInPlace st c holder scId home).mapTcbInPlace r
         (TCB.withMessageSlots ρ μ π) := by
   unfold popDonationSettledInPlace
-  rw [returnDonatedSchedContextInPlace_msg r ρ μ π st holder c scId hNo hH,
+  rw [returnDonatedSchedContextInPlace_msg r ρ μ π st holder c scId hH,
     settleReturnedContext_msg]
 
 theorem replyDonationPopInPlace_msg (r : SeLe4n.ThreadId)
     (ρ : SeLe4n.RegisterFile → SeLe4n.RegisterFile) (μ : Option IpcMessage → Option IpcMessage)
     (π : Nat → Nat) (st : SystemState) (c holder : SeLe4n.ThreadId)
-    (scId : SeLe4n.SchedContextId) (home : CoreId) (hNo : st.objects.noResizeDue)
+    (scId : SeLe4n.SchedContextId) (home : CoreId)
     (hH : r ≠ holder) (keep : Bool := false) (core : CoreId := bootCoreId) :
     replyDonationPopInPlace (st.mapTcbInPlace r (TCB.withMessageSlots ρ μ π)) c holder scId home
         keep core =
       (replyDonationPopInPlace st c holder scId home keep core).mapTcbInPlace r
         (TCB.withMessageSlots ρ μ π) := by
   unfold replyDonationPopInPlace
-  rw [popDonationSettledInPlace_msg r ρ μ π st c holder scId home hNo hH,
+  rw [popDonationSettledInPlace_msg r ρ μ π st c holder scId home hH,
     descheduleReturnedHolder_msg]
-
-theorem releaseRemoveOn_noResizeDue (st : SystemState) (c : CoreId) (s : SeLe4n.SchedContextId)
-    (hNo : st.objects.noResizeDue) : (st.releaseRemoveOn c s).objects.noResizeDue :=
-  releaseUnlinkOn_noResizeDue _ _ _ hNo
-
-theorem releaseInsertOn_noResizeDue (st : SystemState) (c : CoreId) (s : SeLe4n.SchedContextId)
-    (t : Nat) (hNo : st.objects.noResizeDue) : (st.releaseInsertOn c s t).objects.noResizeDue := by
-  unfold SystemState.releaseInsertOn
-  split
-  · exact hNo
-  · exact releaseLinkIn_noResizeDue _ _ _ _ hNo
-
-/-- The settle leaves the table's size and capacity alone. -/
-theorem settleReturnedContext_noResizeDue (st : SystemState) (c : CoreId)
-    (s : SeLe4n.SchedContextId) (hNo : st.objects.noResizeDue) :
-    (SchedContextOps.settleReturnedContext st c s).objects.noResizeDue := by
-  have hP : (SchedContextOps.purgeReplenishment st s).objects.noResizeDue := by
-    unfold SchedContextOps.purgeReplenishment SystemState.releaseRemoveAnywhere
-    split
-    · exact releaseRemoveOn_noResizeDue _ _ _ hNo
-    · exact hNo
-  unfold SchedContextOps.settleReturnedContext
-  dsimp only
-  split
-  · unfold SystemState.releasePlace
-    split
-    · split
-      · exact releaseInsertOn_noResizeDue _ _ _ _ (releaseRemoveOn_noResizeDue _ _ _ hP)
-      · exact releaseRemoveOn_noResizeDue _ _ _ hP
-    · exact hP
-  · exact hP
-
-/-- The pop and its settle leave the table's size and capacity alone. -/
-theorem popDonationSettledInPlace_noResizeDue (st : SystemState) (c holder : SeLe4n.ThreadId)
-    (scId : SeLe4n.SchedContextId) (home : CoreId) (hNo : st.objects.noResizeDue) :
-    (popDonationSettledInPlace st c holder scId home).objects.noResizeDue :=
-  settleReturnedContext_noResizeDue _ home scId
-    (returnDonatedSchedContextInPlace_noResizeDue st holder c scId hNo)
-
-/-- The reply's donation pop leaves the table's size and capacity alone. -/
-theorem replyDonationPopInPlace_noResizeDue (st : SystemState) (c holder : SeLe4n.ThreadId)
-    (scId : SeLe4n.SchedContextId) (home : CoreId) (hNo : st.objects.noResizeDue)
-    (keep : Bool := false) (core : CoreId := bootCoreId) :
-    (replyDonationPopInPlace st c holder scId home keep core).objects.noResizeDue := by
-  have h := popDonationSettledInPlace_noResizeDue st c holder scId home hNo
-  unfold replyDonationPopInPlace
-  refine descheduleReturnedHolder_induct (fun _ b => b.objects.noResizeDue) keep core _ holder h ?_
-  unfold descheduleAtPlacement descheduleAt
-  split
-  · exact removeRunnableOnCore_noResizeDue _ _ _ h
-  · exact h
 
 end DonationPop
 
@@ -434,24 +356,20 @@ theorem outerTestAt_of_view {s s' : SystemState} {x : SeLe4n.ThreadId}
 /-- The answered caller after the reply's writes, off its run-queue links: woken
 ready with its reply object released, every other field as it was. -/
 theorem storeReplyRendezvousReady_callerView (st : SystemState) (c server : SeLe4n.ThreadId)
-    (rid : SeLe4n.ReplyId) (ct : TCB) (hNo : st.objects.noResizeDue)
-    (hT : st.getTcb? c = some ct) (hFC : st.objects.findsInPlace c.toObjId = true)
+    (rid : SeLe4n.ReplyId) (ct : TCB)
+    (hT : st.getTcb? c = some ct) (hFC : st.objects.findsKey c.toObjId = true)
     (hNe : rid.toObjId ≠ c.toObjId) :
     ∃ t, (storeReplyRendezvousReady st c server rid).objects[c.toObjId]? = some (.tcb t) ∧
       t.withoutRunLinks = ({ receiverReady ct with replyObjectCode := 0 } : TCB).withoutRunLinks := by
   unfold storeReplyRendezvousReady storeReplyLegReady
   dsimp only
-  have hNo1 := updateTcb_noResizeDue st c receiverReady hNo
-  have hNo2 := enqueueRunnableOnCore_noResizeDue _ (determineTargetCore (st.updateTcb c receiverReady) c)
-    c hNo1
-  have hNo3 := modifyObject_noResizeDue _ rid.toObjId replyConsumedObject hNo2
   have hT1 : (st.updateTcb c receiverReady).getTcb? c = some (receiverReady ct) := by
-    rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _ hNo, SystemState.mapTcbInPlace_getTcb?_self, hT]
+    rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _, SystemState.mapTcbInPlace_getTcb?_self, hT]
     rfl
-  have hF1 : (st.updateTcb c receiverReady).objects.findsInPlace c.toObjId = true := by
-    rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _ hNo]
+  have hF1 : (st.updateTcb c receiverReady).objects.findsKey c.toObjId = true := by
+    rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _]
     exact (SystemState.mapTcbInPlace_keepsFinds _ _ _ _).trans hFC
-  have hA2 := enqueueRunnableOnCore_agree_of_findsInPlace _
+  have hA2 := enqueueRunnableOnCore_agree_of_findsKey _
     (determineTargetCore (st.updateTcb c receiverReady) c) c (receiverReady ct) hT1
       (by simp [receiverReady]) hF1
   obtain ⟨t2, h2, e2⟩ := hA2.get_tcb ((SystemState.getTcb?_eq_some_iff _ _ _).mp hT1)
@@ -459,13 +377,12 @@ theorem storeReplyRendezvousReady_callerView (st : SystemState) (c server : SeLe
       (determineTargetCore (st.updateTcb c receiverReady) c) c).modifyObject rid.toObjId
         replyConsumedObject).getTcb? c = some t2 :=
     (SystemState.getTcb?_eq_some_iff _ _ _).mpr
-      (by rw [objects_modifyObject_ne _ _ _ hNo2 _ (fun e => hNe e.symm)]; exact h2)
-  have h4 := SystemState.updateTcb_eq_mapTcbInPlace _ c (fun t => { t with replyObjectCode := 0 }) hNo3
+      (by rw [objects_modifyObject_ne _ _ _ _ (fun e => hNe e.symm)]; exact h2)
   have h4' : (((enqueueRunnableOnCore (st.updateTcb c receiverReady)
       (determineTargetCore (st.updateTcb c receiverReady) c) c).modifyObject rid.toObjId
         replyConsumedObject).updateTcb c (fun t => { t with replyObjectCode := 0 })).objects[c.toObjId]?
         = some (.tcb { t2 with replyObjectCode := 0 }) := by
-    rw [h4]
+    rw [SystemState.updateTcb_eq_mapTcbInPlace _ c (fun t => { t with replyObjectCode := 0 })]
     exact (SystemState.getTcb?_eq_some_iff _ _ _).mp
       (by rw [SystemState.mapTcbInPlace_getTcb?_self, h3]; rfl)
   obtain ⟨t5, h5, e5⟩ := (SystemState.unlinkReplyWaiter_objectsAgreeOffRunLinks _ c server).get_tcb h4'
@@ -488,11 +405,11 @@ theorem replyPopsInPlace_donation (st : SystemState) (c server : SeLe4n.ThreadId
       st.objects[scId.toObjId]? = some (.schedContext sc) ∧ sc.scReply = some rid ∧
       (∀ b, rp.prev = some b → b ≠ rid) ∧
       replyHeadContextCode st rid = scId.val + 1 ∧
-      c.isReserved = false ∧ c ≠ server ∧ st.objects.noResizeDue ∧
+      c.isReserved = false ∧ c ≠ server ∧
       storeLeavesIndexAndTypes st c.toObjId .tcb = true ∧
-      st.objects.findsInPlace c.toObjId = true ∧
+      st.objects.findsKey c.toObjId = true ∧
       storeLeavesIndexAndTypes st rid.toObjId .reply = true ∧
-      st.objects.findsInPlace rid.toObjId = true ∧
+      st.objects.findsKey rid.toObjId = true ∧
       (∀ (keep : Bool) (core : CoreId) (cv : SeLe4n.ValidThreadId), cv.val = c →
         applyReplyDonationOnCore
             ((storeReplyRendezvousReady st c server rid).mapTcbInPlace c (holdMessage msg)) rid cv
@@ -511,7 +428,6 @@ theorem replyPopsInPlace_donation (st : SystemState) (c server : SeLe4n.ThreadId
   unfold replyPopsInPlace at hG
   simp only [Bool.and_eq_true, Bool.not_eq_true'] at hG
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨hCRes, hNeV⟩, hCB⟩, hLC⟩, hFC⟩, hLR⟩, hFR⟩, hLS⟩, hSome⟩, hM⟩ := hG
-  have hNo : st.objects.noResizeDue := RHTable.noResizeDue_of_findsInPlace hFC
   have hNe : c ≠ server := fun e => by subst e; simp at hNeV
   obtain ⟨srv, hSrv⟩ := Option.isSome_iff_exists.mp hSome
   have hSrvO : st.objects[server.toObjId]? = some (.tcb srv) :=
@@ -553,7 +469,7 @@ theorem replyPopsInPlace_donation (st : SystemState) (c server : SeLe4n.ThreadId
   have hB : sc.boundThread = some server := by
     unfold SchedContext.boundThread; rw [beq_iff_eq.mp hBT]; rfl
   refine ⟨rp, scId, sc, hRp, hN, hScO, hHead, ?_, by simp only [replyHeadContextCode, hRg, hN],
-    hCRes, hNe, hNo, hLC, hFC, hLR, hFR, ?_⟩
+    hCRes, hNe, hLC, hFC, hLR, hFR, ?_⟩
   · intro b hb
     rw [hb] at hBl
     dsimp only at hBl
@@ -563,14 +479,14 @@ theorem replyPopsInPlace_donation (st : SystemState) (c server : SeLe4n.ThreadId
   -- The state after the reply leg, against the pre-state.
   have hRc : rid.toObjId ≠ c.toObjId := fun e => by rw [e, hT] at hRp; cases hRp
   generalize hS1 : storeReplyRendezvousReady st c server rid = S1
-  have hAg := fun x hx hy => hS1 ▸ storeReplyRendezvousReady_agree st c server rid ct hNo hTc hFC x hx hy
+  have hAg := fun x hx hy => hS1 ▸ storeReplyRendezvousReady_agree st c server rid ct hTc hFC x hx hy
   have hHold : ∀ x, x ≠ c.toObjId →
       (S1.mapTcbInPlace c (holdMessage msg)).objects[x]? = S1.objects[x]? := fun x hx => by
     rw [SystemState.objects_mapTcbInPlace, if_neg (fun h => hx (beq_iff_eq.mp h).symm)]
-  have hK : S1.objectsKeepFinds st := hS1 ▸ storeReplyRendezvousReady_keepsFinds st c server rid hNo hFC
-  obtain ⟨tc1, htc1, hc1⟩ := hS1 ▸ storeReplyRendezvousReady_callerView st c server rid ct hNo hTc hFC hRc
+  have hK : S1.objectsKeepFinds st := hS1 ▸ storeReplyRendezvousReady_keepsFinds st c server rid hFC
+  obtain ⟨tc1, htc1, hc1⟩ := hS1 ▸ storeReplyRendezvousReady_callerView st c server rid ct hTc hFC hRc
   have hR1 : S1.objects[rid.toObjId]? = some (.reply rp.consumed) :=
-    hS1 ▸ storeReplyRendezvousReady_reply st c server rid ct rp hNo hTc hFC hRp hRc
+    hS1 ▸ storeReplyRendezvousReady_reply st c server rid ct rp hTc hFC hRp hRc
   generalize hTdef : S1.mapTcbInPlace c (holdMessage msg) = T
   have hTC : T.objects[c.toObjId]? = some (.tcb (holdMessage msg tc1)) := by
     rw [← hTdef, SystemState.objects_mapTcbInPlace, if_pos (beq_self_eq_true _), htc1]; rfl
@@ -589,7 +505,7 @@ theorem replyPopsInPlace_donation (st : SystemState) (c server : SeLe4n.ThreadId
       · exact getObjectType?_of_view (hView x hxc hxr)
   have hLT : ∀ {id ty}, storeLeavesIndexAndTypes st id ty = true →
       storeLeavesIndexAndTypes T id ty = true := fun h => storeLeavesIndexAndTypes_of_frame hV h
-  have hFT : ∀ k, T.objects.findsInPlace k = st.objects.findsInPlace k := fun k => by
+  have hFT : ∀ k, T.objects.findsKey k = st.objects.findsKey k := fun k => by
     rw [← hTdef]; exact ((SystemState.mapTcbInPlace_keepsFinds _ _ _).trans hK) k
   have hRT : T.getReply? rid = some rp.consumed := (SystemState.getReply?_eq_some_iff _ _ _).mpr hTR
   have hNextC : rp.consumed.next = some (.head scId) := by simp only [Reply.consumed, hN]
@@ -626,7 +542,7 @@ theorem replyPopsInPlace_donation (st : SystemState) (c server : SeLe4n.ThreadId
   have hBelowT : ∀ b, rp.consumed.prev = some b → b ≠ rid ∧ (∃ bR, T.getReply? b = some bR ∧
       bR.next = some (.frame rid) ∧ bR.callerCode ≠ 0) ∧
       storeLeavesIndexAndTypes T b.toObjId .reply = true ∧
-      T.objects.findsInPlace b.toObjId = true := by
+      T.objects.findsKey b.toObjId = true := by
     intro b hb
     rw [hPrevC] at hb
     rw [hb] at hBl
@@ -762,7 +678,7 @@ theorem replyTransferChecked_donated_inPlace (ctx : LabelingContext) (st : Syste
       .ok ((), performReplyDonatedDelivered st c server rid ⟨replyHeadContextCode st rid - 1⟩
         (determineTargetCore st c) layout rf len badgeWord badged core keep) := by
   replace hMsg := hMsg.symm
-  obtain ⟨rp, scId, _, hRp, hN, _, _, _, hCode, hCRes, hNe, hNo, hLC, hFC, hLR, hFR, hDon, _⟩ :=
+  obtain ⟨rp, scId, _, hRp, hN, _, _, _, hCode, hCRes, hNe, hLC, hFC, hLR, hFR, hDon, _⟩ :=
     replyPopsInPlace_donation st c server rid msg ct hT hSRes hG
   have hSc : (⟨replyHeadContextCode st rid - 1⟩ : SeLe4n.SchedContextId) = scId := by
     rw [hCode]; rfl
@@ -782,9 +698,6 @@ theorem replyTransferChecked_donated_inPlace (ctx : LabelingContext) (st : Syste
     simp only [recordedReplyServer?, hTc, hIpc]
   have hAns : answeredReplyObject? st c = some rid := by
     simp only [answeredReplyObject?, hTc, Option.bind_some, hRO]
-  have hNoS := storeReplyRendezvousReady_noResizeDue st c server rid hNo
-  have hNoP := replyDonationPopInPlace_noResizeDue _ c server scId (determineTargetCore st c) hNoS
-    keep core
   unfold replyTransferOnCoreChecked
   rw [hNF, endpointReplyCrossCoreDispatchChecked_flow_allowed _ _ _ _ _ _ hFlow keep]
   simp only [Bool.false_eq_true, ↓reduceIte,
@@ -792,14 +705,14 @@ theorem replyTransferChecked_donated_inPlace (ctx : LabelingContext) (st : Syste
   unfold endpointReplyCrossCoreDispatch
   rw [hEq]
   simp only [hRec, hsv, hAns, hcv]
-  rw [storeReplyRendezvous_eq_hold _ _ _ _ _ hNo,
+  rw [storeReplyRendezvous_eq_hold _ _ _ _ _,
     hDon keep core cv (SeLe4n.ThreadId.toValid?_some_val_eq _ _ hcv)]
   simp only []
   unfold performReplyDonatedDelivered
   subst hMsg
-  rw [replyDonationPopInPlace_msg c id _ id _ c server scId _ hNoS hNe keep core,
-    Architecture.regMessageFrameW_eq, propagatePipChainCrossCore_msg _ _ _ _ _ _ _ hNoP,
-    stageDeliveredMessage_holdMessage _ _ _ (propagatePipChainCrossCore_noResizeDue _ _ _ hNoP)
+  rw [replyDonationPopInPlace_msg c id _ id _ c server scId _ hNe keep core,
+    Architecture.regMessageFrameW_eq, propagatePipChainCrossCore_msg _ _ _ _ _ _ _,
+    stageDeliveredMessage_holdMessage _ _ _
       (by rw [Architecture.regMessageBody_size]; exact hSz4),
     Architecture.returnFrameOfMessage_regMessageBody]
   rfl

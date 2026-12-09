@@ -593,12 +593,11 @@ overwrites the slot, so the take is invisible to it
     | none => (default, st)
   | none => (default, st)
 
-/-- **The take is invisible to the release**: on a table with no resize due, the
-release after `fpTakeOwnerCell` commits exactly the state the release commits
-alone — the take changes neither the owner nor the current thread
+/-- **The take is invisible to the release**: the release after
+`fpTakeOwnerCell` commits exactly the state the release commits alone — the take changes neither the owner nor the current thread
 (`fpReleaseNeeded`), and the release's write of the slot overwrites the take's. -/
 theorem fpReleaseOnCore_fpTakeOwnerCell (st : SeLe4n.Model.SystemState) (c : CoreId)
-    (live : SeLe4n.FpContext) (hNo : st.objects.noResizeDue) :
+    (live : SeLe4n.FpContext) :
     Architecture.fpReleaseOnCore (fpTakeOwnerCell st c).2 c live =
       Architecture.fpReleaseOnCore st c live := by
   unfold fpTakeOwnerCell
@@ -617,9 +616,8 @@ theorem fpReleaseOnCore_fpTakeOwnerCell (st : SeLe4n.Model.SystemState) (c : Cor
       rw [hR', hR]
       unfold Architecture.writeFpContextToTcb
       dsimp only
-      rw [SeLe4n.Model.SystemState.updateTcb_eq_mapTcbInPlace _ _ _
-          ((SeLe4n.Model.SystemState.mapTcbInPlace_noResizeDue _ _ _).mpr hNo),
-        SeLe4n.Model.SystemState.updateTcb_eq_mapTcbInPlace _ _ _ hNo,
+      rw [SeLe4n.Model.SystemState.updateTcb_eq_mapTcbInPlace _ _ _,
+        SeLe4n.Model.SystemState.updateTcb_eq_mapTcbInPlace _ _ _,
         SeLe4n.Model.SystemState.mapTcbInPlace_mapTcbInPlace]
       rfl
 

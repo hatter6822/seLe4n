@@ -71,11 +71,10 @@ message of at most four words (`stageDeliveredMessage_holdMessage`). -/
       else otherwise ()
   | none => st
 
-/-- **Staging a held message is writing its frame**: on a table with no resize
-due, a thread holding a message of at most four words stages exactly the frame
+/-- **Staging a held message is writing its frame**: a thread holding a message of at most four words stages exactly the frame
 `writeDeliveredFrameIfReady` writes, with the message never held. -/
 theorem stageDeliveredMessage_holdMessage (X : SystemState) (r : SeLe4n.ThreadId)
-    (msg : IpcMessage) (hNo : X.objects.noResizeDue) (hSz : msg.registers.size ≤ 4) :
+    (msg : IpcMessage) (hSz : msg.registers.size ≤ 4) :
     Architecture.stageDeliveredMessage (X.mapTcbInPlace r (holdMessage msg)) r 0 =
       writeDeliveredFrameIfReady X r (Architecture.returnFrameOfMessage msg 0 0)
         (fun _ => X.mapTcbInPlace r (holdMessage msg)) := by
@@ -88,72 +87,21 @@ theorem stageDeliveredMessage_holdMessage (X : SystemState) (r : SeLe4n.ThreadId
     split
     · rw [messageOverflowWrites_of_size_le _ _ _ hSz, Architecture.recordPhysicalWrites_nil]
       unfold Architecture.writeDeliveredFrameToTcb
-      rw [SystemState.updateTcb_eq_mapTcbInPlace (X.mapTcbInPlace r (holdMessage msg)) _ _ hNo,
+      rw [SystemState.updateTcb_eq_mapTcbInPlace (X.mapTcbInPlace r (holdMessage msg)) _ _,
         SystemState.mapTcbInPlace_mapTcbInPlace]
       rfl
     · rfl
 
-section NoResize
-
-theorem updateTcb_noResizeDue (st : SystemState) (x : SeLe4n.ThreadId) (f : TCB → TCB)
-    (hNo : st.objects.noResizeDue) : (st.updateTcb x f).objects.noResizeDue := by
-  rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _ hNo]; exact hNo
-
-theorem modifyObject_noResizeDue (st : SystemState) (x : SeLe4n.ObjId)
-    (F : KernelObject → KernelObject) (hNo : st.objects.noResizeDue) :
-    (st.modifyObject x F).objects.noResizeDue := by
-  rw [SystemState.modifyObject_eq_mapValueAt _ _ _ hNo]; exact hNo
-
-theorem storePopHead_noResizeDue (st : SystemState) (endpointId : SeLe4n.ObjId)
-    (isReceiveQ : Bool) (head : SeLe4n.ThreadId) (next : Option SeLe4n.ThreadId)
-    (hNo : st.objects.noResizeDue) :
-    (storePopHead st endpointId isReceiveQ head next).objects.noResizeDue := by
-  unfold storePopHead
-  have h1 := modifyObject_noResizeDue st endpointId
-    (popEndpoint isReceiveQ (ThreadId.optCode next)) hNo
-  cases next with
-  | none => exact updateTcb_noResizeDue _ _ _ h1
-  | some n => exact updateTcb_noResizeDue _ _ _ (updateTcb_noResizeDue _ _ _ h1)
-
-theorem enqueueRunnableOnCore_noResizeDue (st : SystemState) (c : CoreId) (t : SeLe4n.ThreadId)
-    (hNo : st.objects.noResizeDue) : (enqueueRunnableOnCore st c t).objects.noResizeDue := by
-  rw [enqueueRunnableOnCore_eq_impl]
-  unfold enqueueRunnableOnCoreImpl
-  split
-  · dsimp only
-    split
-    · exact hNo
-    · exact (runEnqueueAdmitted_noResizeDue _ c t _).mpr (modifyObject_noResizeDue _ _ _ hNo)
-  · exact hNo
-
-theorem removeRunnableOnCore_noResizeDue (st : SystemState) (t : SeLe4n.ThreadId) (c : CoreId)
-    (hNo : st.objects.noResizeDue) : (removeRunnableOnCore st t c).objects.noResizeDue :=
-  (runRemoveOnCore_noResizeDue st c t).mpr hNo
-
-theorem linkReplyWaiter_noResizeDue (st : SystemState) (w s : SeLe4n.ThreadId)
-    (hNo : st.objects.noResizeDue) : (st.linkReplyWaiter w s).objects.noResizeDue := by
-  unfold SystemState.linkReplyWaiter
-  dsimp only
-  exact (updateTcbAtCode_noResizeDue _ _ _).mpr hNo
-
-theorem unlinkReplyWaiter_noResizeDue (st : SystemState) (w s : SeLe4n.ThreadId)
-    (hNo : st.objects.noResizeDue) : (st.unlinkReplyWaiter w s).objects.noResizeDue := by
-  unfold SystemState.unlinkReplyWaiter
-  dsimp only
-  exact (updateTcbAtCode_noResizeDue _ _ _).mpr ((updateTcbAtCode_noResizeDue _ _ _).mpr hNo)
-
-end NoResize
-
 /-- An object update that leaves every TCB alone commutes with a delivery. -/
 theorem modifyObject_msg (r : SeLe4n.ThreadId) (ρ : SeLe4n.RegisterFile → SeLe4n.RegisterFile)
     (μ : Option IpcMessage → Option IpcMessage) (st : SystemState) (x : SeLe4n.ObjId)
-    (F : KernelObject → KernelObject) (hNo : st.objects.noResizeDue)
+    (F : KernelObject → KernelObject)
     (hF : ∀ o, F (KernelObject.mapTcb (TCB.withMessageSlots ρ μ π) o) =
       KernelObject.mapTcb (TCB.withMessageSlots ρ μ π) (F o)) :
     (st.mapTcbInPlace r (TCB.withMessageSlots ρ μ π)).modifyObject x F =
       (st.modifyObject x F).mapTcbInPlace r (TCB.withMessageSlots ρ μ π) := by
-  rw [SystemState.modifyObject_eq_mapValueAt _ _ _ hNo,
-    SystemState.modifyObject_eq_mapValueAt (st.mapTcbInPlace r (TCB.withMessageSlots ρ μ π)) _ _ hNo]
+  rw [SystemState.modifyObject_eq_mapValueAt (st.mapTcbInPlace r (TCB.withMessageSlots ρ μ π)) _ _,
+    SystemState.modifyObject_eq_mapValueAt _ _ _]
   exact SystemState.mapTcbInPlace_swap_objects st r _ x F (fun _ => hF)
 
 /-- The receiver a call or a reply wakes, ready, with no message held. -/
@@ -176,23 +124,12 @@ theorem holdMessage_receiverReady (msg : IpcMessage) :
     (fun t => { t with pendingReceiveReplyCode := 0 })
   (removeRunnableOnCore s7 caller core).linkReplyWaiter caller r
 
-theorem storeCallRendezvousReady_noResizeDue (st : SystemState) (endpointId : SeLe4n.ObjId)
-    (caller r : SeLe4n.ThreadId) (nextCode : Nat) (rid : SeLe4n.ReplyId)
-    (core : Concurrency.CoreId) (hNo : st.objects.noResizeDue) :
-    (storeCallRendezvousReady st endpointId caller r nextCode rid core).objects.noResizeDue := by
-  unfold storeCallRendezvousReady
-  dsimp only
-  exact linkReplyWaiter_noResizeDue _ _ _ (removeRunnableOnCore_noResizeDue _ _ _
-    (updateTcb_noResizeDue _ _ _ (updateTcb_noResizeDue _ _ _ (modifyObject_noResizeDue _ _ _
-      (updateTcb_noResizeDue _ _ _ (enqueueRunnableOnCore_noResizeDue _ _ _
-        (updateTcb_noResizeDue _ _ _ (storePopHead_noResizeDue _ _ _ _ _ hNo))))))))
-
 /-- **The call rendezvous holds its message in one write**: the receiver woken
 with the message is the receiver woken without it, the message written in
 afterwards. -/
 theorem storeCallRendezvous_eq_hold (st : SystemState) (endpointId : SeLe4n.ObjId)
     (caller r : SeLe4n.ThreadId) (next : Option SeLe4n.ThreadId) (rid : SeLe4n.ReplyId)
-    (msg : IpcMessage) (core : Concurrency.CoreId) (hNo : st.objects.noResizeDue)
+    (msg : IpcMessage) (core : Concurrency.CoreId)
     (hNe : caller ≠ r) :
     storeCallRendezvous st endpointId caller r next rid msg core =
       (storeCallRendezvousReady st endpointId caller r (ThreadId.optCode next) rid
@@ -200,35 +137,23 @@ theorem storeCallRendezvous_eq_hold (st : SystemState) (endpointId : SeLe4n.ObjI
   unfold storeCallRendezvous storeCallRendezvousReady
   rw [SeLe4n.ThreadId.ofOptCode_optCode]
   dsimp only
-  have hNo1 := storePopHead_noResizeDue st endpointId true r next hNo
   have hHold : (storePopHead st endpointId true r next).updateTcb r (callReceiverTcb msg) =
       ((storePopHead st endpointId true r next).updateTcb r receiverReady).mapTcbInPlace r
         (holdMessage msg) := by
-    rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _ hNo1,
-      SystemState.updateTcb_eq_mapTcbInPlace _ _ _ hNo1, SystemState.mapTcbInPlace_mapTcbInPlace,
+    rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _,
+      SystemState.updateTcb_eq_mapTcbInPlace _ _ _, SystemState.mapTcbInPlace_mapTcbInPlace,
       holdMessage_receiverReady]
-  have hNo2 := updateTcb_noResizeDue _ r receiverReady hNo1
-  generalize (storePopHead st endpointId true r next).updateTcb r receiverReady = s2 at hHold hNo2
-  rw [hHold, determineTargetCore_msg, enqueueRunnableOnCore_msg _ _ _ _ _ _ _ hNo2]
-  have hNo3 := enqueueRunnableOnCore_noResizeDue s2 (determineTargetCore s2 r) r hNo2
-  generalize enqueueRunnableOnCore s2 (determineTargetCore s2 r) r = s3 at hNo3
-  rw [updateTcb_msg _ _ _ _ _ _ _ hNo3 (fun h => absurd h hNe)]
-  have hNo4 := updateTcb_noResizeDue s3 caller (callCallerTcb endpointId r) hNo3
-  generalize s3.updateTcb caller (callCallerTcb endpointId r) = s4 at hNo4
-  rw [modifyObject_msg _ _ _ _ _ _ hNo4 (fun o => by cases o <;> rfl)]
-  have hNo5 := modifyObject_noResizeDue s4 rid.toObjId (replyWithCaller caller) hNo4
-  generalize s4.modifyObject rid.toObjId (replyWithCaller caller) = s5 at hNo5
-  rw [updateTcb_msg _ _ _ _ _ _ _ hNo5 (fun h => absurd h hNe)]
-  have hNo6 := updateTcb_noResizeDue s5 caller (fun t => { t with replyObjectCode := SeLe4n.ReplyId.optCode (some rid) }) hNo5
-  generalize s5.updateTcb caller (fun t => { t with replyObjectCode := SeLe4n.ReplyId.optCode (some rid) }) = s6 at hNo6
-  rw [updateTcb_msg _ _ _ _ _ _ _ hNo6 ?_, removeRunnableOnCore_msg, linkReplyWaiter_msg]
+  generalize (storePopHead st endpointId true r next).updateTcb r receiverReady = s2 at hHold
+  rw [hHold, determineTargetCore_msg, enqueueRunnableOnCore_msg _ _ _ _ _ _ _]
+  generalize enqueueRunnableOnCore s2 (determineTargetCore s2 r) r = s3
+  rw [updateTcb_msg _ _ _ _ _ _ _ (fun h => absurd h hNe)]
+  generalize s3.updateTcb caller (callCallerTcb endpointId r) = s4
+  rw [modifyObject_msg _ _ _ _ _ _ (fun o => by cases o <;> rfl)]
+  generalize s4.modifyObject rid.toObjId (replyWithCaller caller) = s5
+  rw [updateTcb_msg _ _ _ _ _ _ _ (fun h => absurd h hNe)]
+  generalize s5.updateTcb caller (fun t => { t with replyObjectCode := SeLe4n.ReplyId.optCode (some rid) }) = s6
+  rw [updateTcb_msg _ _ _ _ _ _ _ ?_, removeRunnableOnCore_msg, linkReplyWaiter_msg]
   intros; rfl
-
-theorem propagatePipChainCrossCore_noResizeDue (st : SystemState) (tid : SeLe4n.ThreadId)
-    (ec : CoreId) (hNo : st.objects.noResizeDue) :
-    (PriorityInheritance.propagatePipChainCrossCore st tid ec).1.objects.noResizeDue := by
-  rw [PriorityInheritance.propagatePipChainCrossCore_eq_walks]
-  exact propagatePipChainStateWalk_noResizeDue st tid _ hNo
 
 /-- The fallback of a delivery: the message built and held, as the
 specification holds it.  Kept out of line so the message record is built only
@@ -259,7 +184,7 @@ theorem stageWokenDelivery_performCallRendezvous (st : SystemState) (endpointId 
     (caller r : SeLe4n.ThreadId) (next : Option SeLe4n.ThreadId) (rid : SeLe4n.ReplyId)
     (layout : SeLe4n.SyscallRegisterLayout) (rf : SeLe4n.RegisterFile) (len : Nat)
     (badgeWord : SeLe4n.Badge) (badged : Bool)
-    (core : Concurrency.CoreId) (hNo : st.objects.noResizeDue) (hNe : caller ≠ r)
+    (core : Concurrency.CoreId) (hNe : caller ≠ r)
     (hSz : Architecture.regMessageLength layout len ≤ 4) :
     Architecture.stageWokenDelivery
         (performCallRendezvous st endpointId caller r next rid
@@ -268,12 +193,10 @@ theorem stageWokenDelivery_performCallRendezvous (st : SystemState) (endpointId 
         (some r) 0 =
       performCallDelivered st endpointId caller r (ThreadId.optCode next) rid layout rf len
         badgeWord badged core := by
-  have hNoS := storeCallRendezvousReady_noResizeDue st endpointId caller r
-    (ThreadId.optCode next) rid core hNo
   unfold performCallRendezvous performCallDelivered
-  rw [Architecture.regMessageFrameW_eq, storeCallRendezvous_eq_hold _ _ _ _ _ _ _ _ hNo hNe,
-    propagatePipChainCrossCore_msg _ _ _ _ _ _ _ hNoS, Architecture.stageWokenDelivery_some,
-    stageDeliveredMessage_holdMessage _ _ _ (propagatePipChainCrossCore_noResizeDue _ _ _ hNoS)
+  rw [Architecture.regMessageFrameW_eq, storeCallRendezvous_eq_hold _ _ _ _ _ _ _ _ hNe,
+    propagatePipChainCrossCore_msg _ _ _ _ _ _ _, Architecture.stageWokenDelivery_some,
+    stageDeliveredMessage_holdMessage _ _ _
       (by rw [Architecture.regMessageBody_size]; exact hSz),
     Architecture.returnFrameOfMessage_regMessageBody]
   rfl
@@ -291,67 +214,44 @@ theorem stageWokenDelivery_performCallRendezvous (st : SystemState) (endpointId 
     (rid : SeLe4n.ReplyId) : SystemState :=
   (storeReplyLegReady st c rid).unlinkReplyWaiter c server
 
-theorem storeReplyRendezvousReady_noResizeDue (st : SystemState) (c server : SeLe4n.ThreadId)
-    (rid : SeLe4n.ReplyId) (hNo : st.objects.noResizeDue) :
-    (storeReplyRendezvousReady st c server rid).objects.noResizeDue := by
-  unfold storeReplyRendezvousReady storeReplyLegReady
-  dsimp only
-  exact unlinkReplyWaiter_noResizeDue _ _ _ (updateTcb_noResizeDue _ _ _
-    (modifyObject_noResizeDue _ _ _ (enqueueRunnableOnCore_noResizeDue _ _ _
-      (updateTcb_noResizeDue _ _ _ hNo))))
-
 theorem storeReplyRendezvous_eq_hold (st : SystemState) (c server : SeLe4n.ThreadId)
-    (rid : SeLe4n.ReplyId) (msg : IpcMessage) (hNo : st.objects.noResizeDue) :
+    (rid : SeLe4n.ReplyId) (msg : IpcMessage) :
     storeReplyRendezvous st c server rid msg =
       (storeReplyRendezvousReady st c server rid).mapTcbInPlace c (holdMessage msg) := by
   unfold storeReplyRendezvous storeReplyRendezvousReady storeReplyLeg storeReplyLegReady
   dsimp only
   have hHold : st.updateTcb c (callReceiverTcb msg) =
       (st.updateTcb c receiverReady).mapTcbInPlace c (holdMessage msg) := by
-    rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _ hNo,
-      SystemState.updateTcb_eq_mapTcbInPlace _ _ _ hNo, SystemState.mapTcbInPlace_mapTcbInPlace,
+    rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _,
+      SystemState.updateTcb_eq_mapTcbInPlace _ _ _, SystemState.mapTcbInPlace_mapTcbInPlace,
       holdMessage_receiverReady]
-  have hNo1 := updateTcb_noResizeDue st c receiverReady hNo
-  generalize st.updateTcb c receiverReady = s1 at hHold hNo1
-  rw [hHold, determineTargetCore_msg, enqueueRunnableOnCore_msg _ _ _ _ _ _ _ hNo1]
-  have hNo2 := enqueueRunnableOnCore_noResizeDue s1 (determineTargetCore s1 c) c hNo1
-  generalize enqueueRunnableOnCore s1 (determineTargetCore s1 c) c = s2 at hNo2
-  rw [modifyObject_msg _ _ _ _ _ _ hNo2 (fun o => by cases o <;> rfl)]
-  have hNo3 := modifyObject_noResizeDue s2 rid.toObjId replyConsumedObject hNo2
-  generalize s2.modifyObject rid.toObjId replyConsumedObject = s3 at hNo3
-  rw [updateTcb_msg _ _ _ _ _ _ _ hNo3 ?_, unlinkReplyWaiter_msg]
+  generalize st.updateTcb c receiverReady = s1 at hHold
+  rw [hHold, determineTargetCore_msg, enqueueRunnableOnCore_msg _ _ _ _ _ _ _]
+  generalize enqueueRunnableOnCore s1 (determineTargetCore s1 c) c = s2
+  rw [modifyObject_msg _ _ _ _ _ _ (fun o => by cases o <;> rfl)]
+  generalize s2.modifyObject rid.toObjId replyConsumedObject = s3
+  rw [updateTcb_msg _ _ _ _ _ _ _ ?_, unlinkReplyWaiter_msg]
   intros; rfl
 
-
-/-- The reply leg's writes leave room. -/
-theorem storeReplyRendezvous_noResizeDue (st : SystemState) (c server : SeLe4n.ThreadId)
-    (rid : SeLe4n.ReplyId) (msg : IpcMessage) (hNo : st.objects.noResizeDue) :
-    (storeReplyRendezvous st c server rid msg).objects.noResizeDue := by
-  rw [storeReplyRendezvous_eq_hold _ _ _ _ _ hNo]
-  exact (SystemState.mapTcbInPlace_noResizeDue _ _ _).mpr
-    (storeReplyRendezvousReady_noResizeDue st c server rid hNo)
 
 /-- The reply leg holding a message is the leg woken holding none, then the
 message held. -/
 theorem storeReplyLeg_eq_hold (st : SystemState) (c : SeLe4n.ThreadId)
-    (rid : SeLe4n.ReplyId) (msg : IpcMessage) (hNo : st.objects.noResizeDue) :
+    (rid : SeLe4n.ReplyId) (msg : IpcMessage) :
     storeReplyLeg st c rid msg = (storeReplyLegReady st c rid).mapTcbInPlace c (holdMessage msg) := by
   unfold storeReplyLeg storeReplyLegReady
   dsimp only
   have hHold : st.updateTcb c (callReceiverTcb msg) =
       (st.updateTcb c receiverReady).mapTcbInPlace c (holdMessage msg) := by
-    rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _ hNo,
-      SystemState.updateTcb_eq_mapTcbInPlace _ _ _ hNo, SystemState.mapTcbInPlace_mapTcbInPlace,
+    rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _,
+      SystemState.updateTcb_eq_mapTcbInPlace _ _ _, SystemState.mapTcbInPlace_mapTcbInPlace,
       holdMessage_receiverReady]
-  have hNo1 := updateTcb_noResizeDue st c receiverReady hNo
-  generalize st.updateTcb c receiverReady = s1 at hHold hNo1
-  rw [hHold, determineTargetCore_msg, enqueueRunnableOnCore_msg _ _ _ _ _ _ _ hNo1]
-  have hNo2 := enqueueRunnableOnCore_noResizeDue s1 (determineTargetCore s1 c) c hNo1
-  generalize enqueueRunnableOnCore s1 (determineTargetCore s1 c) c = s2 at hNo2
-  rw [modifyObject_msg _ _ _ _ _ _ hNo2 (fun o => by cases o <;> rfl)]
-  have hNo3 := modifyObject_noResizeDue s2 rid.toObjId replyConsumedObject hNo2
-  generalize s2.modifyObject rid.toObjId replyConsumedObject = s3 at hNo3
-  rw [updateTcb_msg _ _ _ _ _ _ _ hNo3 ?_]
+  generalize st.updateTcb c receiverReady = s1 at hHold
+  rw [hHold, determineTargetCore_msg, enqueueRunnableOnCore_msg _ _ _ _ _ _ _]
+  generalize enqueueRunnableOnCore s1 (determineTargetCore s1 c) c = s2
+  rw [modifyObject_msg _ _ _ _ _ _ (fun o => by cases o <;> rfl)]
+  generalize s2.modifyObject rid.toObjId replyConsumedObject = s3
+  rw [updateTcb_msg _ _ _ _ _ _ _ ?_]
   intros; rfl
 
 /-- A TCB rewrite in its slot leaves every Reply and SchedContext as it was,
@@ -390,12 +290,12 @@ theorem storeReplyLegReady_preserves_donationChainWellFormed (st : SystemState)
     (hIpc : ct.ipcState = .blockedOnReply ep none)
     (hRO : ct.replyObject = some rid)
     (hG : replyWakesInPlace st c ct rid = true)
-    (hObjInv : st.objects.invExt) (hNo : st.objects.noResizeDue)
+    (hObjInv : st.objects.invExt)
     (hChain : donationChainWellFormed st) :
     donationChainWellFormed (storeReplyLegReady st c rid) := by
   have h := storeReplyLeg_preserves_donationChainWellFormed st c ct ep rid
     { registers := #[] } core (by simp) hT hIpc hRO hG hObjInv hChain
-  rw [storeReplyLeg_eq_hold _ _ _ _ hNo] at h
+  rw [storeReplyLeg_eq_hold _ _ _ _] at h
   exact donationChainWellFormed_of_frame (donationChainFrame_of_mapTcbInPlace_rev _ _ _) h
 
 /-- **The in-place reply keeps the donation chain**, its caller woken with no
@@ -410,12 +310,12 @@ theorem storeReplyRendezvousReady_preserves_donationChainWellFormed (st : System
     (hIpc : ct.ipcState = .blockedOnReply ep (some server))
     (hRO : ct.replyObject = some rid)
     (hG : replyWakesInPlace st c ct rid = true)
-    (hObjInv : st.objects.invExt) (hNo : st.objects.noResizeDue)
+    (hObjInv : st.objects.invExt)
     (hChain : donationChainWellFormed st) :
     donationChainWellFormed (storeReplyRendezvousReady st c server rid) := by
   have h := storeReplyRendezvous_preserves_donationChainWellFormed st c server ct ep rid
     { registers := #[] } core (by simp) hT hIpc hRO hG hObjInv hChain
-  rw [storeReplyRendezvous_eq_hold _ _ _ _ _ hNo] at h
+  rw [storeReplyRendezvous_eq_hold _ _ _ _ _] at h
   exact donationChainWellFormed_of_frame (donationChainFrame_of_mapTcbInPlace_rev _ _ _) h
 
 /-- **The reply, delivered**: the caller woken without the message, the
@@ -437,17 +337,16 @@ theorem performReplyRendezvous_eq_delivered (st : SystemState) (c server : SeLe4
     (rid : SeLe4n.ReplyId)
     (layout : SeLe4n.SyscallRegisterLayout) (rf : SeLe4n.RegisterFile) (len : Nat)
     (badgeWord : SeLe4n.Badge) (badged : Bool)
-    (core : Concurrency.CoreId) (hNo : st.objects.noResizeDue)
+    (core : Concurrency.CoreId)
     (hSz : Architecture.regMessageLength layout len ≤ 4) :
     performReplyRendezvous st c server rid
         { registers := Architecture.regMessageBody layout rf len,
           badge := SeLe4n.Badge.opt badgeWord badged }
         core =
       performReplyDelivered st c server rid layout rf len badgeWord badged core := by
-  have hNoS := storeReplyRendezvousReady_noResizeDue st c server rid hNo
   unfold performReplyRendezvous performReplyDelivered
-  rw [Architecture.regMessageFrameW_eq, storeReplyRendezvous_eq_hold _ _ _ _ _ hNo, propagatePipChainCrossCore_msg _ _ _ _ _ _ _ hNoS,
-    stageDeliveredMessage_holdMessage _ _ _ (propagatePipChainCrossCore_noResizeDue _ _ _ hNoS)
+  rw [Architecture.regMessageFrameW_eq, storeReplyRendezvous_eq_hold _ _ _ _ _, propagatePipChainCrossCore_msg _ _ _ _ _ _ _,
+    stageDeliveredMessage_holdMessage _ _ _
       (by rw [Architecture.regMessageBody_size]; exact hSz),
     Architecture.returnFrameOfMessage_regMessageBody]
   rfl
@@ -480,12 +379,6 @@ longer one is held and staged as the specification does
   else callRendezvousStaged st endpointId caller r nextCode rid layout rf len
     (SeLe4n.Badge.opt badgeWord badged) core
 
-theorem callTakesReplyInPlace_noResizeDue {st : SystemState} {endpointId : SeLe4n.ObjId}
-    {caller r : SeLe4n.ThreadId} {rt : TCB} {rid : SeLe4n.ReplyId}
-    (h : callTakesReplyInPlace st endpointId caller r rt rid = true) : st.objects.noResizeDue := by
-  simp only [callTakesReplyInPlace, sendWakesInPlace, Bool.and_eq_true] at h
-  exact RHTable.noResizeDue_of_findsInPlace h.1.1.1.1.1.1.1.1.1.1.1.1.2
-
 theorem callTakesReplyInPlace_ne {st : SystemState} {endpointId : SeLe4n.ObjId}
     {caller r : SeLe4n.ThreadId} {rt : TCB} {rid : SeLe4n.ReplyId}
     (h : callTakesReplyInPlace st endpointId caller r rt rid = true) : caller ≠ r := by
@@ -509,13 +402,8 @@ theorem callRendezvousDelivered_eq (st : SystemState) (endpointId : SeLe4n.ObjId
   · next hSz =>
     rw [← TCB.optCode_queueNext]
     exact (stageWokenDelivery_performCallRendezvous _ _ _ _ _ _ _ _ _ _ _ _
-      (callTakesReplyInPlace_noResizeDue hG) (callTakesReplyInPlace_ne hG) hSz).symm
+       (callTakesReplyInPlace_ne hG) hSz).symm
   · unfold callRendezvousStaged; rfl
-
-theorem replyWakesInPlace_noResizeDue {st : SystemState} {c : SeLe4n.ThreadId} {ct : TCB}
-    {rid : SeLe4n.ReplyId} (h : replyWakesInPlace st c ct rid = true) : st.objects.noResizeDue := by
-  simp only [replyWakesInPlace, Bool.and_eq_true] at h
-  exact RHTable.noResizeDue_of_findsInPlace h.1.1.1.2
 
 /-- The rendezvous of a reply longer than four words, its message read from the
 registers where it runs.  Out of line: the read (`Architecture.regMessageBody`)
@@ -542,11 +430,10 @@ delivered straight into the caller's registers (`performReplyDelivered`). -/
     performReplyDelivered st c server rid layout rf len badgeWord badged core
   else performReplyRendezvousRegs st c server rid layout rf len badgeWord badged core
 
-theorem replyRendezvousDelivered_eq (st : SystemState) (c server : SeLe4n.ThreadId) (ct : TCB)
+theorem replyRendezvousDelivered_eq (st : SystemState) (c server : SeLe4n.ThreadId)
     (rid : SeLe4n.ReplyId)
     (layout : SeLe4n.SyscallRegisterLayout) (rf : SeLe4n.RegisterFile) (len : Nat)
-    (badgeWord : SeLe4n.Badge) (badged : Bool)
-    (core : Concurrency.CoreId) (hG : replyWakesInPlace st c ct rid = true) :
+    (badgeWord : SeLe4n.Badge) (badged : Bool) (core : Concurrency.CoreId) :
     replyRendezvousDelivered st c server rid layout rf len badgeWord badged core =
       performReplyRendezvous st c server rid
         { registers := Architecture.regMessageBody layout rf len,
@@ -554,8 +441,7 @@ theorem replyRendezvousDelivered_eq (st : SystemState) (c server : SeLe4n.Thread
         core := by
   unfold replyRendezvousDelivered
   split
-  · next hSz => exact (performReplyRendezvous_eq_delivered _ _ _ _ _ _ _ _ _ _
-      (replyWakesInPlace_noResizeDue hG) hSz).symm
+  · next hSz => exact (performReplyRendezvous_eq_delivered _ _ _ _ _ _ _ _ _ _ hSz).symm
   · rfl
 
 /-! ### Send -/
@@ -576,52 +462,29 @@ theorem storeSendRendezvous_eq_with (st : SystemState) (endpointId : SeLe4n.ObjI
       storeSendRendezvousWith st endpointId head next (receiveCompleteTcb msg) := rfl
 
 theorem storeSendRendezvousWith_comp (st : SystemState) (endpointId : SeLe4n.ObjId)
-    (head : SeLe4n.ThreadId) (next : Option SeLe4n.ThreadId) (f g : TCB → TCB)
-    (hNo : st.objects.noResizeDue) :
+    (head : SeLe4n.ThreadId) (next : Option SeLe4n.ThreadId) (f g : TCB → TCB) :
     storeSendRendezvousWith st endpointId head next (f ∘ g) =
       (storeSendRendezvousWith st endpointId head next g).mapTcbInPlace head f := by
   unfold storeSendRendezvousWith
   dsimp only
-  have h1 := modifyObject_noResizeDue st endpointId
-    (popEndpoint true (ThreadId.optCode next)) hNo
-  generalize st.modifyObject endpointId (popEndpoint true (ThreadId.optCode next)) = s1 at h1
-  have h2 : (match next with
-      | none => s1
-      | some n => s1.updateTcb n tcbAsQueueHead).objects.noResizeDue := by
-    cases next with
-    | none => exact h1
-    | some n => exact updateTcb_noResizeDue _ _ _ h1
+  generalize st.modifyObject endpointId (popEndpoint true (ThreadId.optCode next)) = s1
   generalize (match next with
       | none => s1
-      | some n => s1.updateTcb n tcbAsQueueHead) = s2 at h2
-  have h3 := updateTcb_noResizeDue s2 head tcbOffQueue h2
-  generalize s2.updateTcb head tcbOffQueue = s3 at h3
-  rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _ h3,
-    SystemState.updateTcb_eq_mapTcbInPlace _ _ _ h3, SystemState.mapTcbInPlace_mapTcbInPlace]
-
-theorem storeSendRendezvousWith_noResizeDue (st : SystemState) (endpointId : SeLe4n.ObjId)
-    (head : SeLe4n.ThreadId) (next : Option SeLe4n.ThreadId) (g : TCB → TCB)
-    (hNo : st.objects.noResizeDue) :
-    (storeSendRendezvousWith st endpointId head next g).objects.noResizeDue := by
-  unfold storeSendRendezvousWith
-  dsimp only
-  have h1 := modifyObject_noResizeDue st endpointId
-    (popEndpoint true (ThreadId.optCode next)) hNo
-  apply updateTcb_noResizeDue _ _ _ (updateTcb_noResizeDue _ _ _ _)
-  cases next with
-  | none => exact h1
-  | some n => exact updateTcb_noResizeDue _ _ _ h1
+      | some n => s1.updateTcb n tcbAsQueueHead) = s2
+  generalize s2.updateTcb head tcbOffQueue = s3
+  rw [SystemState.updateTcb_eq_mapTcbInPlace _ _ _,
+    SystemState.updateTcb_eq_mapTcbInPlace _ _ _, SystemState.mapTcbInPlace_mapTcbInPlace]
 
 /-- A wake commutes with a message-slot write. -/
 theorem wakeThread_msg (r : SeLe4n.ThreadId) (ρ : SeLe4n.RegisterFile → SeLe4n.RegisterFile)
     (μ : Option IpcMessage → Option IpcMessage) (π : Nat → Nat)
-    (st : SystemState) (t : SeLe4n.ThreadId) (core : CoreId) (hNo : st.objects.noResizeDue) :
+    (st : SystemState) (t : SeLe4n.ThreadId) (core : CoreId) :
     wakeThread (st.mapTcbInPlace r (TCB.withMessageSlots ρ μ π)) t core =
       ((wakeThread st t core).1.mapTcbInPlace r (TCB.withMessageSlots ρ μ π),
         (wakeThread st t core).2) := by
   unfold wakeThread
   dsimp only
-  rw [determineTargetCore_msg, enqueueRunnableOnCore_msg _ _ _ _ _ _ _ hNo]
+  rw [determineTargetCore_msg, enqueueRunnableOnCore_msg _ _ _ _ _ _ _]
   rcases getTcb?_msg_cases r ρ μ π st t with h | ⟨_, h⟩ <;> rw [h]
   cases st.getTcb? t <;> rfl
 
@@ -664,10 +527,6 @@ built only where the receiver is, unexpectedly, not ready. -/
   let X := (wakeThread (storeSendRendezvousReady st endpointId r nextCode) r core).1
   writeDeliveredFrameIfReady X r (Architecture.regMessageFrameW layout rf len badgeWord badged)
     (fun _ => holdDeliveredBody X r layout rf len (SeLe4n.Badge.opt badgeWord badged))
-
-theorem wakeThread_noResizeDue (st : SystemState) (t : SeLe4n.ThreadId) (core : CoreId)
-    (hNo : st.objects.noResizeDue) : (wakeThread st t core).1.objects.noResizeDue :=
-  enqueueRunnableOnCore_noResizeDue _ _ _ hNo
 
 /-! ### A signal waking a waiter
 

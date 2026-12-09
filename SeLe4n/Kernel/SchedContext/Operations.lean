@@ -894,6 +894,8 @@ theorem configureResumeBound_replenishQueueOnCore (st : SystemState)
   all_goals simp [SchedulerState.setRunQueueOnCore_replenishQueueOnCore,
     SchedulerState.setRunQueueEndsOnCore_replenishQueueOnCore]
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- Z5-F3: Configure a SchedContext's scheduling parameters.
 
 1. Validates parameters (period > 0, budget ≤ period, etc.)

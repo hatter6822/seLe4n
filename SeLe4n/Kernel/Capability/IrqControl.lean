@@ -294,18 +294,32 @@ capability `0` (seL4's `decodeIRQHandlerInvocation` answers a capability that is
 no notification capability with the send right `invalidCapNumber = 1`). -/
 def irqHandlerNotificationCapNumber : UInt64 := 1
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **`seL4_IRQHandler_SetNotification`**: the capability in `src` (the
 notification capability the caller named) bound to line `line`: refused unless it
 is a notification capability with the send right and the line has its node;
-then the node slot emptied by the finalising delete every slot delete is
-(`cspaceDeleteSlotZombie`, seL4's `cteDeleteOne`) and `src` copied into it as a
-derivation child (`cspaceCopy`, `cteInsert`).  Every refusal of the capability
-precedes the delete, as in seL4's `decodeIRQHandlerInvocation`.  When the delete
-is the plain one the two steps are written in place
-(`irqHandlerSetNotificationPerform`), and so are they when the node slot holds a
-notification capability (`irqHandlerSetNotificationOverFinalPerform`); each is
-the same delete and copy on every state whose object table is well formed
-(`irqHandlerSetNotification_inPlace_copy`, `irqHandlerSetNotification_overFinal_copy`). -/
+then the node slot emptied by its delete (seL4's `cteDeleteOne`) and `src` copied
+into it as a derivation child (`cteInsert`).
+
+seL4's `decodeIRQHandlerInvocation` (`src/object/interrupt.c`), on
+`IRQSetIRQHandler`, refuses a short message (`seL4_TruncatedMessage`) and a
+capability with `cap_get_capType(ntfnCap) != cap_notification_cap ||
+!cap_notification_cap_get_capNtfnCanSend(ntfnCap)` (`seL4_InvalidCapability`,
+argument 1); its `invokeIRQHandler` is `cteDeleteOne(irqSlot); cteInsert(...)`.
+Every refusal of the capability precedes the delete, as there.  The delete is the
+plain one (`irqHandlerSetNotificationPerform`) or the final delete of the
+notification capability the node slot holds
+(`irqHandlerSetNotificationOverFinalPerform`), each written in place and each the
+same delete and copy on every state whose object table is well formed
+(`irqHandlerSetNotification_inPlace_copy`,
+`irqHandlerSetNotification_overFinal_copy`).  Any other state — the capability
+in the node itself, a node slot that is not addressable, or a node slot holding
+a capability that is neither plainly deletable nor a notification capability —
+is refused with `illegalState`: seL4 reaches none of them (its `irq_node` slots
+are unaddressable and hold only notification capabilities or nothing), and none
+is reachable under the interrupt-node invariant
+(`irqHandlerSetNotificationInPlace_or_overFinal`). -/
 def irqHandlerSetNotification (executingCore : Concurrency.CoreId) (line : Nat)
     (src : CSpaceAddr) : Kernel Unit :=
   fun st =>
@@ -319,22 +333,23 @@ def irqHandlerSetNotification (executingCore : Concurrency.CoreId) (line : Nat)
         .ok ((), irqHandlerSetNotificationPerform line src st)
       else if irqHandlerSetNotificationOverFinal st line src.cnode cap then
         .ok ((), irqHandlerSetNotificationOverFinalPerform executingCore line src st)
-      else
-        match cspaceDeleteSlotZombie executingCore (irqNodeAddr line) st with
-        | .error e => .error e
-        | .ok ((), st1) => cspaceCopy src (irqNodeAddr line) .full st1
+      else .error .illegalState
 
 -- Else the module initializer holds its closed terms, though the image never runs it.
 set_option compiler.extract_closed false in
 /-- **The refusals a bind answers before its delete**, in
 `irqHandlerSetNotification`'s order: a capability that is no notification
-capability with the send right (`invalidCapability 1`), then a line with no
-node (`objectNotFound`); `none` where both checks pass. -/
+capability with the send right (`invalidCapability 1`), a line with no node
+(`objectNotFound`), then a node slot the bind cannot write in place
+(`illegalState`); `none` where the bind is admitted
+(`irqHandlerSetNotificationAdmitted_of_refusalAt_none`). -/
 @[inline] def irqHandlerSetNotificationRefusalAt (st : SystemState) (line : Nat)
-    (cap : Capability) : Option KernelError :=
+    (srcCnode : SeLe4n.ObjId) (cap : Capability) : Option KernelError :=
   if !irqNotificationCapAdmitted st cap then
     some (.invalidCapability irqHandlerNotificationCapNumber)
   else if !cnodeInvoked (irqNodeId line) st then some .objectNotFound
+  else if !(irqHandlerSetNotificationInPlace st line srcCnode cap ||
+      irqHandlerSetNotificationOverFinal st line srcCnode cap) then some .illegalState
   else none
 
 /-- A bind its capability or line check refuses fails with that refusal,
@@ -342,7 +357,7 @@ before any write. -/
 theorem irqHandlerSetNotification_of_refusalAt {ec : Concurrency.CoreId} {line : Nat}
     {src : CSpaceAddr} {cap : Capability} {st : SystemState} {e : KernelError}
     (hL : st.lookupSlotCap src = some cap)
-    (h : irqHandlerSetNotificationRefusalAt st line cap = some e) :
+    (h : irqHandlerSetNotificationRefusalAt st line src.cnode cap = some e) :
     irqHandlerSetNotification ec line src st = .error e := by
   unfold irqHandlerSetNotificationRefusalAt at h
   unfold irqHandlerSetNotification
@@ -355,7 +370,23 @@ theorem irqHandlerSetNotification_of_refusalAt {ec : Concurrency.CoreId} {line :
       simp only [hA, hC, Bool.not_true, Bool.not_false, Bool.false_eq_true, ↓reduceIte,
         Option.some.injEq] at h ⊢
       rw [h]
-    | true => simp [hA, hC] at h
+    | true =>
+      cases hP : irqHandlerSetNotificationInPlace st line src.cnode cap <;>
+        cases hO : irqHandlerSetNotificationOverFinal st line src.cnode cap <;>
+        simp_all
+
+/-- **The bind's reader is exact**: a bind it reads no refusal from is admitted. -/
+theorem irqHandlerSetNotificationAdmitted_of_refusalAt_none {line : Nat}
+    {srcCnode : SeLe4n.ObjId} {cap : Capability} {st : SystemState}
+    (h : irqHandlerSetNotificationRefusalAt st line srcCnode cap = none) :
+    irqHandlerSetNotificationAdmitted st line srcCnode cap = true := by
+  unfold irqHandlerSetNotificationRefusalAt at h
+  unfold irqHandlerSetNotificationAdmitted
+  cases hA : irqNotificationCapAdmitted st cap <;>
+    cases hC : cnodeInvoked (irqNodeId line) st <;>
+    cases hP : irqHandlerSetNotificationInPlace st line srcCnode cap <;>
+    cases hO : irqHandlerSetNotificationOverFinal st line srcCnode cap <;>
+    simp_all
 
 /-- An admitted bind is its in-place writes. -/
 theorem irqHandlerSetNotification_of_admitted {ec : Concurrency.CoreId} {line : Nat}
@@ -676,6 +707,92 @@ theorem irqHandlerSetNotification_overFinal_copy (ec : Concurrency.CoreId) {line
     obtain ⟨hL1, hU1, hD1⟩ := retireFinalisedObject_copyParts ec _ _ hI0 hX hL0 hU0 hD0
     exact cspaceCopyAdmitted_of_parts hL1 hNN hU1 hD1
 
+/-- **The interrupt-node invariant**, seL4's for its `irq_node` slots (they are
+unaddressable from user CSpaces and hold a notification capability or
+nothing): for every line, the node's one slot is addressable; the slot is empty
+or holds a notification capability (`irqNodeHoldsNotificationCap`); and no
+capability a CNode slot or a thread's CSpace root holds names a node, so no
+capability address reaches a node's slot. -/
+def irqNodesWellFormed (st : SystemState) : Prop :=
+  ∀ line,
+    (∀ cn, st.getCNode? (irqNodeId line) = some cn → cn.slotAddressable irqNodeSlot = true) ∧
+    (st.slotCapAt (irqNodeAddr line) = none ∨ irqNodeHoldsNotificationCap st line = true) ∧
+    (∀ id cn s c, st.getCNode? id = some cn → cn.lookup s = some c →
+      c.target ≠ .object (irqNodeId line)) ∧
+    (∀ t tcb root, st.getTcb? t = some tcb → tcb.spaceCells[0] = some root →
+      root.target ≠ .object (irqNodeId line))
+
+/-- **No state the bind refuses with `illegalState` is reachable under the
+interrupt-node invariant**: for a notification capability with the send right
+that a caller's capability address names, on a line with its node, the bind is
+written in place over the plain delete or over the final delete of the
+notification capability the node slot holds.  The capability is in no node (no
+capability address reaches one), the node slot is addressable, and it is empty
+(a plain delete) or holds a notification capability. -/
+theorem irqHandlerSetNotificationInPlace_or_overFinal {st : SystemState} {line : Nat}
+    {t : SeLe4n.ThreadId} {tcb : TCB} {addr : SeLe4n.CPtr} {srcCnode : SeLe4n.ObjId}
+    {srcSlot : SeLe4n.Slot} {cap : Capability}
+    (hW : irqNodesWellFormed st) (hT : st.getTcb? t = some tcb)
+    (hLk : lookupSlot tcb addr st = .ok ⟨srcCnode, srcSlot⟩)
+    (hA : irqNotificationCapAdmitted st cap = true)
+    (hC : cnodeInvoked (irqNodeId line) st = true) :
+    (irqHandlerSetNotificationInPlace st line srcCnode cap ||
+      irqHandlerSetNotificationOverFinal st line srcCnode cap) = true := by
+  obtain ⟨hAddr, hSlot, hStored, hRoot⟩ := hW line
+  have hNull : cap.isNotNull = true := by
+    unfold irqNotificationCapAdmitted at hA
+    unfold Capability.isNotNull Capability.isNull
+    cases hTg : cap.target with
+    | object n =>
+      rw [hTg] at hA
+      simp only [Bool.and_eq_true] at hA
+      have hB : cap.rights.bits ≠ 0 := by
+        intro h0
+        have h1 := hA.1
+        simp [Capability.hasRight, AccessRightSet.mem, h0] at h1
+      simp [hB]
+    | _ => rfl
+  have hSrc : srcCnode ≠ irqNodeId line := by
+    intro hEq
+    unfold lookupSlot lookupSlotFrom at hLk
+    cases hR : tcb.spaceCells[0] with
+    | none => rw [hR] at hLk; cases hLk
+    | some root =>
+      rw [hR] at hLk
+      simp only at hLk
+      cases hB : resolveAddressBits root addr 64 st with
+      | error f => rw [hB] at hLk; cases hLk
+      | ok p =>
+        obtain ⟨ref, rem⟩ := p
+        rw [hB] at hLk
+        simp only [Except.ok.injEq] at hLk
+        subst hLk
+        rcases resolveAddressBits_cnode_named root addr 64 st _ rem hB with h | ⟨id, cn, s, c, hCn, hL, h⟩
+        · exact hRoot t tcb root hT hR (by rw [h, hEq])
+        · exact hStored id cn s c hCn hL (by rw [h, hEq])
+  obtain ⟨cn, hCn⟩ : ∃ cn, st.getCNode? (irqNodeId line) = some cn := by
+    unfold cnodeInvoked at hC
+    cases h : st.getCNode? (irqNodeId line) with
+    | none => rw [h] at hC; cases hC
+    | some cn => exact ⟨cn, rfl⟩
+  have hSA : (match st.getCNode? (irqNodeId line) with
+      | some cn => cn.slotAddressable irqNodeSlot
+      | none => false) = true := by
+    rw [hCn]; exact hAddr cn hCn
+  have hSrc' : (srcCnode != irqNodeId line) = true := by simpa using hSrc
+  rcases hSlot with hE | hN
+  · have hD : cspaceDeleteAdmitted (irqNodeAddr line) st = true := by
+      have hObj := (SystemState.getCNode?_eq_some_iff st _ cn).mp hCn
+      unfold cspaceDeleteAdmitted
+      have hE' := hE
+      unfold SystemState.slotCapAt at hE'
+      simp only [irqNodeAddr, SystemState.getObject?, hObj] at hE' ⊢
+      simp [hE', KernelObject.holdsSlots]
+    unfold irqHandlerSetNotificationInPlace
+    simp [hNull, hSrc', hD, hSA]
+  · unfold irqHandlerSetNotificationOverFinal
+    simp [hNull, hSrc', hN, hSA]
+
 /-- **What a successful `seL4_IRQHandler_SetNotification` is**, on any state:
 the source admitted, the node slot's delete, then the copy into it, or, on the
 in-place branch, the plain delete and the copy's writes. -/
@@ -707,12 +824,7 @@ theorem irqHandlerSetNotification_ok_cases {ec : Concurrency.CoreId} {line : Nat
             exact ⟨cap, _, rfl, hA, hC, cspaceDeleteSlotZombie_of_admitted
               (cspaceDeleteFinalisingAdmitted_of_cnodeInvoked hC), .inr rfl⟩
           simp only [hO, Bool.false_eq_true, ↓reduceIte] at h
-          cases hD : cspaceDeleteSlotZombie ec (irqNodeAddr line) st with
-          | error e => rw [hD] at h; cases h
-          | ok r =>
-            obtain ⟨⟨⟩, st1⟩ := r
-            rw [hD] at h
-            exact ⟨cap, st1, rfl, hA, hC, rfl, .inl h⟩
+          cases h
       · simp only [Bool.not_eq_true] at hC
         simp [hA, hC] at h
     · simp only [Bool.not_eq_true] at hA
@@ -751,17 +863,14 @@ theorem irqHandlerSetNotification_ok {ec : Concurrency.CoreId} {line : Nat}
               (cspaceDeleteFinalisingAdmitted_of_cnodeInvoked hC),
               irqHandlerSetNotification_overFinal_copy ec hObjInv hL hA hC hO⟩
           simp only [hO, Bool.false_eq_true, ↓reduceIte] at h
-          cases hD : cspaceDeleteSlotZombie ec (irqNodeAddr line) st with
-          | error e => rw [hD] at h; cases h
-          | ok r =>
-            obtain ⟨⟨⟩, st1⟩ := r
-            rw [hD] at h
-            exact ⟨cap, st1, rfl, hA, hC, rfl, h⟩
+          cases h
       · simp only [Bool.not_eq_true] at hC
         simp [hA, hC] at h
     · simp only [Bool.not_eq_true] at hA
       simp [hA] at h
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **`seL4_IRQHandler_Clear`**: the line's node slot emptied by the finalising
 delete (`cspaceDeleteSlotZombie`, seL4's `cteDeleteOne`), so the line signals
 nothing until a notification is set again. -/

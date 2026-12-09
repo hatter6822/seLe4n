@@ -89,8 +89,8 @@ admitted by `cspaceDeleteAdmitted` and is the plain store write and splice
 decides its result afterwards, so nothing can refuse a finalising delete once
 its CNode exists (`cspaceDeleteFinalisingAdmitted`): a delete of a frame or
 page-table capability is its writes too (`cspaceDeleteFinalisingPerformAt`,
-`cspaceDeleteSlotFinalising_of_slotHolder`) and runs through `ofChecked` like any
-other.
+`cspaceDeleteSlotFinalising_of_slotHolder`) and runs through the checked arm
+(`RefusalCarrying.ofCheckedRunRefusing`) like any other.
 
 **Every revoke (WS-ZA ZA5.3 part 8).**  A revocation is seL4's `cteRevoke`
 whatever its subtree holds: the source's first child deleted and finalised until
@@ -1188,16 +1188,15 @@ theorem vspaceUnmapFrameCap_eq_teardownAt (ec : Concurrency.CoreId) (cnode : SeL
     unmapLivePagesState_slotMappedPages_eq]
 
 /-- **`Page_Unmap` admitted in place**: the slot is a CNode's and holds a
-capability (the record clear's two questions, asked before the teardown), and
-the object table has no resize due, so the teardown's root store rewrites the
-root where it lies and leaves every other object's lookup, the CNode's among
-them, as it was (`vspaceUnmapFrameCapTeardownAt_objects_ne`). -/
+capability (the record clear's two questions, asked before the teardown).  The
+teardown's root store rewrites the root where it lies, at any load, and leaves
+every other object's lookup, the CNode's among them, as it was
+(`vspaceUnmapFrameCapTeardownAt_objects_ne`). -/
 @[inline] def vspaceUnmapFrameCapAdmittedAt (cnode : SeLe4n.ObjId) (slot : SeLe4n.Slot)
     (st : SystemState) : Bool :=
-  (match st.getCNode? cnode with
-   | some cn => (cn.lookup slot).isSome
-   | none => false) &&
-  !decide (st.objects.size * 4 ≥ st.objects.capacity * 3)
+  match st.getCNode? cnode with
+  | some cn => (cn.lookup slot).isSome
+  | none => false
 
 /-- **`Page_Unmap` in place**: the teardown on the record's words, then the
 record dropped where the CNode lies.  Out of line, so the CNode store is
@@ -1210,12 +1209,11 @@ so neither copies a table (`vspaceUnmapFrameCap_eq_performAt`). -/
     (·.clearMappingCells slot)
 
 /-- **The teardown leaves every object but the root and the leaf table it
-rewrites as it was** when no resize is due: one page's unmap stores the root
+rewrites as it was**: one page's unmap stores the root
 over a present key and writes its leaf table's entry, each an in-place insert
-(`RHTable.get?_insert_ne_of_findsInPlace`), on every table. -/
+(`RHTable.get?_insert_ne_of_findsKey`), on every table. -/
 theorem vspaceUnmapFrameCapTeardownAt_objects_ne (ec : Concurrency.CoreId)
     (cnode : SeLe4n.ObjId) (slot : SeLe4n.Slot) (st : SystemState) (x : SeLe4n.ObjId)
-    (hNo : st.objects.noResizeDue)
     (hX : ∀ r, st.objects[x]? ≠ some (.vspaceRoot r))
     (hXT : ∀ t, st.objects[x]? ≠ some (.pageTable t)) :
     (vspaceUnmapFrameCapTeardownAt ec cnode slot st).objects[x]? = st.objects[x]? := by
@@ -1232,7 +1230,7 @@ theorem vspaceUnmapFrameCapTeardownAt_objects_ne (ec : Concurrency.CoreId)
         obtain ⟨-, hObj, -⟩ := Architecture.resolveAsidRoot_some_implies_obj st asid rid r hR
         rw [(unmapPageState_tables hR hU).1]
         have hNe : rid ≠ x := fun h => hX r (h ▸ hObj)
-        have hIn := RobinHood.RHTable.findsInPlace_of_get? hNo hObj
+        have hIn := RobinHood.RHTable.findsKey_of_get? hObj
         have hS : (storeObjectState rid (.vspaceRoot r')
             (Architecture.recordPhysicalWrites st (Architecture.mappingStore? st r' vaddr).toList)).objects
             = st.objects.insert rid (.vspaceRoot r') := by
@@ -1241,10 +1239,8 @@ theorem vspaceUnmapFrameCapTeardownAt_objects_ne (ec : Concurrency.CoreId)
             (Architecture.recordPhysicalWrites st (Architecture.mappingStore? st r' vaddr).toList)).objects[x]?
             = st.objects[x]? := by
           rw [hS]
-          exact RobinHood.RHTable.get?_insert_ne_of_findsInPlace x _ hIn hNe
+          exact RobinHood.RHTable.get?_insert_ne_of_findsKey x _ hIn hNe
         rw [Architecture.writeSlotEntryState_get?_of_not_table (by decide)
-          (RobinHood.RHTable.noResizeDue_of_findsInPlace (k := rid) (by
-            rw [hS, RobinHood.RHTable.findsInPlace_insert_of_findsInPlace _ _ hIn]; exact hIn))
           (fun t h => hXT t (hS0 ▸ h)), hS0]
   unfold vspaceUnmapFrameCapTeardownAt
   split
@@ -1266,20 +1262,18 @@ theorem vspaceUnmapFrameCap_eq_performAt (ec : Concurrency.CoreId) (cnode : SeLe
     cspaceClearFrameMappingImpl ⟨cnode, slot⟩ (vspaceUnmapFrameCapTeardownAt ec cnode slot st) =
       .ok ((), vspaceUnmapFrameCapPerformAt ec cnode slot st) := by
   unfold vspaceUnmapFrameCapAdmittedAt at hA
-  simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_false_iff_not] at hA
-  obtain ⟨hC, hNo⟩ := hA
-  split at hC
+  split at hA
   · next cn hG0 =>
     have hO := (SystemState.getCNode?_eq_some_iff st cnode cn).1 hG0
-    have hT := vspaceUnmapFrameCapTeardownAt_objects_ne ec cnode slot st cnode hNo
+    have hT := vspaceUnmapFrameCapTeardownAt_objects_ne ec cnode slot st cnode
       (fun r h => by rw [hO] at h; cases h) (fun t h => by rw [hO] at h; cases h)
     rw [hO] at hT
     have hG : (vspaceUnmapFrameCapTeardownAt ec cnode slot st).getCNode? cnode = some cn :=
       (SystemState.getCNode?_eq_some_iff _ _ _).2 hT
-    obtain ⟨cap, hL⟩ := Option.isSome_iff_exists.1 hC
+    obtain ⟨cap, hL⟩ := Option.isSome_iff_exists.1 hA
     unfold cspaceClearFrameMappingImpl vspaceUnmapFrameCapPerformAt
     simp only [hG, hL]
-  · cases hC
+  · cases hA
 
 /-- **A property the teardown and the record clear both keep, and that
 composes, holds across a `Page_Unmap`.** -/
@@ -2005,8 +1999,9 @@ theorem mappedPageLive_of_rootMapsAt {st : SystemState} {asid : SeLe4n.ASID}
 
 open SeLe4n.Kernel.RobinHood in
 /-- **An admitted unmap leaves the root without the page in its slot**: the
-root's store lands in place (`RHTable.findsInPlace`, which the admission
-checks), and the leaf entry write below it stores a page table alone. -/
+root's store rewrites a present key, so it lands in its slot
+(`RHTable.findsKey_of_get?`), and the leaf entry write below it stores a page
+table alone. -/
 theorem unmapPageState_root_of_admitted {ec : Concurrency.CoreId} {asid : SeLe4n.ASID}
     {vaddr : SeLe4n.VAddr} {rootId : SeLe4n.ObjId} {st : SystemState} {root : VSpaceRoot}
     (hR : st.objects[rootId]? = some (.vspaceRoot root))
@@ -2018,7 +2013,7 @@ theorem unmapPageState_root_of_admitted {ec : Concurrency.CoreId} {asid : SeLe4n
     simp only [SystemState.getVSpaceRoot?, hR]
   unfold vspaceUnmapAdmittedAt at hA
   simp only [hGR, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, Option.isSome_iff_exists] at hA
-  obtain ⟨⟨⟨⟨hAs, hVa⟩, e, hE⟩, hH⟩, hIn⟩ := hA
+  obtain ⟨⟨⟨hAs, hVa⟩, e, hE⟩, hH⟩ := hA
   have hRes := resolveAsidRoot_of_holds hVa hH hR hAs
   refine ⟨hRes, ?_⟩
   have hU : root.unmapPage vaddr = some (rootWithoutMapping vaddr root) := by
@@ -2035,17 +2030,13 @@ theorem unmapPageState_root_of_admitted {ec : Concurrency.CoreId} {asid : SeLe4n
     unfold storeObjectState
     rw [SystemState.storeObject_vspaceRoot_eq_storeVSpaceRootWith hXR (rootWithoutMapping vaddr)]
   rw [hS]
-  have hIn' : X.objects.findsInPlace rootId = true := by rw [hXo]; exact hIn
+  have hIn' : X.objects.findsKey rootId = true :=
+    RHTable.findsKey_of_get? (by rw [← RHTable_getElem?_eq_get?]; exact hXR)
   have hO1 := SystemState.storeVSpaceRootWith_objects hXR (rootWithoutMapping vaddr)
   have hS1 : (X.storeVSpaceRootWith rootId (rootWithoutMapping vaddr)).objects[rootId]? =
       some (.vspaceRoot (rootWithoutMapping vaddr root)) := by
-    rw [hO1, RHTable_getElem?_eq_get?, RHTable.get?_insert_self_of_findsInPlace _ hIn']
-  have hNo : (X.storeVSpaceRootWith rootId (rootWithoutMapping vaddr)).objects.noResizeDue := by
-    rw [hO1]
-    refine RHTable.noResizeDue_of_findsInPlace (k := rootId) ?_
-    rw [RHTable.findsInPlace_insert_of_findsInPlace rootId _ hIn']
-    exact hIn'
-  rw [Architecture.writeSlotEntryState_get?_of_not_table (by decide) hNo
+    rw [hO1, RHTable_getElem?_eq_get?, RHTable.get?_insert_self_of_findsKey _ hIn']
+  rw [Architecture.writeSlotEntryState_get?_of_not_table (by decide)
     (fun t h => by rw [hS1] at h; cases h)]
   exact hS1
 
@@ -2061,7 +2052,7 @@ writes. -/
 compiled**, one page per turn of the fuel: the first slot of the root's own
 translations holding an address beneath the table (`slotBeneathFrom`) names the
 page; while the root maps it there (`rootMapsAt`) and its unmap is admitted
-(`vspaceUnmapAdmittedAt`, which finds the root's slot in place), the page is
+(`vspaceUnmapAdmittedAt`), the page is
 unmapped in place (`vspaceUnmapPerformAt`), which erases the address, so the
 next search finds the next page.  No list, page record or copy of the table is
 built.  Anything else takes the specification's pass over the pages left
@@ -2129,7 +2120,7 @@ theorem unmapBeneathLoop_eq (ec : Concurrency.CoreId) (asid : SeLe4n.ASID) (root
               have hA' := hA
               unfold vspaceUnmapAdmittedAt at hA'
               simp only [hGR, Bool.and_eq_true] at hA'
-              exact hA'.1.1.2
+              exact hA'.1.2
             obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp hE
             have hU : root.unmapPage e.key = some (rootWithoutMapping e.key root) := by
               unfold VSpaceRoot.unmapPage; rw [hv]; rfl
@@ -2148,11 +2139,11 @@ theorem unmapBeneathLoop_eq (ec : Concurrency.CoreId) (asid : SeLe4n.ASID) (root
 
 open SeLe4n.Kernel.RobinHood in
 /-- **The detach leaves the root's translations as they were, in its slot**:
-the root's store lands in place (`RHTable.findsInPlace`), and the parent
+the root's store lands in place (`RHTable.findsKey`), and the parent
 entry's write rewrites the root's top-level entry or stores a page table. -/
 theorem detachTableAt_root (inst : PageTableInstall) (table : SeLe4n.ObjId) (st : SystemState)
     (root : VSpaceRoot) (hR : st.getVSpaceRoot? inst.root = some root)
-    (hIn : st.objects.findsInPlace inst.root = true) :
+    (hIn : st.objects.findsKey inst.root = true) :
     ∃ R, (detachTableAt inst.root inst.level inst.index table st).objects[inst.root]? =
       some (.vspaceRoot R) ∧ R.mappings = root.mappings := by
   rw [detachTableAt_eq inst table st root hR]
@@ -2167,20 +2158,20 @@ theorem detachTableAt_root (inst : PageTableInstall) (table : SeLe4n.ObjId) (st 
     unfold storeObjectState
     rw [SystemState.storeObject_vspaceRoot_eq_storeVSpaceRootWith hXR f]
   rw [hS]
-  have hIn' : X.objects.findsInPlace inst.root = true := by rw [hXo]; exact hIn
+  have hIn' : X.objects.findsKey inst.root = true := by rw [hXo]; exact hIn
   have hO1 := SystemState.storeVSpaceRootWith_objects hXR f
   have hS1 : (X.storeVSpaceRootWith inst.root f).objects[inst.root]? =
       some (.vspaceRoot (f root)) := by
-    rw [hO1, RHTable_getElem?_eq_get?, RHTable.get?_insert_self_of_findsInPlace _ hIn']
-  have hInStored : (X.storeVSpaceRootWith inst.root f).objects.findsInPlace inst.root = true := by
-    rw [hO1, RHTable.findsInPlace_insert_of_findsInPlace inst.root _ hIn']; exact hIn'
+    rw [hO1, RHTable_getElem?_eq_get?, RHTable.get?_insert_self_of_findsKey _ hIn']
+  have hInStored : (X.storeVSpaceRootWith inst.root f).objects.findsKey inst.root = true := by
+    rw [hO1, RHTable.findsKey_insert_of_findsKey inst.root _ hIn']; exact hIn'
   by_cases hL : inst.level ≤ 1
   · unfold Architecture.writeSlotEntryState
     rw [if_pos hL, SystemState.storeVSpaceRootWith_objects hS1, RHTable_getElem?_eq_get?,
-      RHTable.get?_insert_self_of_findsInPlace _ hInStored]
+      RHTable.get?_insert_self_of_findsKey _ hInStored]
     exact ⟨_, rfl, Architecture.mappings_withTopEntry _ _ _ _⟩
   · rw [Architecture.writeSlotEntryState_get?_of_not_table (by omega)
-      (RHTable.noResizeDue_of_findsInPlace hInStored) (fun t h => by rw [hS1] at h; cases h)]
+      (fun t h => by rw [hS1] at h; cases h)]
     exact ⟨_, hS1, rfl⟩
 
 /-- **The finalisation of a deleted page-table capability, as compiled**: when
@@ -2205,7 +2196,7 @@ def finaliseInstalledTableCells (executingCore : Concurrency.CoreId) (tableId : 
           if !Architecture.mappingsIndexedFrom root.mappings.slots p.installLevel p.installIndex 0 then
             detachTableAt p.installRoot p.installLevel p.installIndex tableId st
           else if decide (root.mappings.size < root.mappings.capacity) &&
-              st.objects.findsInPlace p.installRoot then
+              st.objects.findsKey p.installRoot then
             unmapBeneathLoop executingCore root.asid p.installRoot p.installLevel p.installIndex
               root.mappings.size (detachTableAt p.installRoot p.installLevel p.installIndex tableId st)
           else finaliseDestroyedCapabilitiesState executingCore [tableId] [] st
@@ -3688,7 +3679,7 @@ so every mapping a destroyed frame
 capability recorded and every page table that lost its last capability is
 torn down with the capability (`FinalisingDeleteChain.unmapped`).  The check
 reads the state before any write, so the dispatcher runs the step through
-`RefusalCarrying.ofChecked` and the store is written in place. -/
+`RefusalCarrying.ofCheckedRunRefusing` and the store is written in place. -/
 def cspaceRevokeCdtFinalising (executingCore : Concurrency.CoreId) (addr : CSpaceAddr) :
     Kernel Unit :=
   fun st =>
