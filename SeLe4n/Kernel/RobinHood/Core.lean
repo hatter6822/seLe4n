@@ -1059,18 +1059,75 @@ theorem RHTable.resize_preserves_len [BEq α] [Hashable α] [LawfulBEq α] (t : 
 -- N1-D: Top-Level Insert with Resize
 -- ============================================================================
 
-/-- N1-D1: Top-level insert — checks load factor (75%) and resizes if needed,
-    then delegates to `insertLoop`. -/
+/-- Whether `k`'s probe finds it: the slot `findIdxLoop` answers is below the
+capacity, so an insert at `k` rewrites that slot's value where it stands. -/
+@[inline] def RHTable.findsKey [BEq α] [Hashable α] (t : RHTable α β) (k : α) : Bool :=
+  decide (findIdxLoop t.capacity (idealIndex k t.capacity t.hCapPos) k 0 t.slots
+    t.capacity t.hSlotsLen t.hCapPos < t.capacity)
+
+/-- **An insert's resize is due**: the load has reached 75% and `k` is absent,
+so the insert adds an entry.  An insert at a present key never resizes: it
+rewrites the key's value in its slot at any load, adding nothing. -/
+@[inline] def RHTable.resizeDue [BEq α] [Hashable α] (t : RHTable α β) (k : α) : Bool :=
+  decide (t.size * 4 ≥ t.capacity * 3) && !t.findsKey k
+
+/-- N1-D1: Top-level insert — resizes when the load factor has reached 75% and
+    the key is absent (`resizeDue`), then delegates to `insertLoop`. -/
 def RHTable.insert [BEq α] [Hashable α] [LawfulBEq α] (t : RHTable α β) (k : α) (v : β)
     : RHTable α β :=
-  let t' := if t.size * 4 ≥ t.capacity * 3 then t.resize else t
+  let t' := if t.resizeDue k then t.resize else t
   t'.insertNoResize k v
+
+/-- WS-UC UC3: **below the resize load, `insert` is `insertNoResize`.**  The
+75% check (`size * 4 ≥ capacity * 3`) is false, so no slot array is rebuilt. -/
+theorem RHTable.insert_eq_insertNoResize_of_load [BEq α] [Hashable α] [LawfulBEq α]
+    (t : RHTable α β) (k : α) (v : β) (h : t.size * 4 < t.capacity * 3) :
+    t.insert k v = t.insertNoResize k v := by
+  simp [RHTable.insert, RHTable.resizeDue, Nat.not_le.mpr h]
+
+/-- An insert at a key its probe finds is `insertNoResize`, at any load. -/
+theorem RHTable.insert_of_findsKey [BEq α] [Hashable α] [LawfulBEq α] {t : RHTable α β}
+    (k : α) (v : β) (h : t.findsKey k = true) :
+    t.insert k v = t.insertNoResize k v := by
+  simp [RHTable.insert, RHTable.resizeDue, h]
+
+/-- An insert whose resize is due is `insertNoResize` on the resized table. -/
+theorem RHTable.insert_of_resizeDue [BEq α] [Hashable α] [LawfulBEq α] {t : RHTable α β}
+    (k : α) (v : β) (h : t.resizeDue k = true) :
+    t.insert k v = t.resize.insertNoResize k v := by
+  simp [RHTable.insert, h]
+
+/-- An insert whose resize is not due is `insertNoResize`. -/
+theorem RHTable.insert_of_not_resizeDue [BEq α] [Hashable α] [LawfulBEq α]
+    {t : RHTable α β} (k : α) (v : β) (h : ¬ t.resizeDue k = true) :
+    t.insert k v = t.insertNoResize k v := by
+  simp [RHTable.insert, h]
+
+/-- A due resize has reached 75% load. -/
+theorem RHTable.load_of_resizeDue [BEq α] [Hashable α] {t : RHTable α β} {k : α}
+    (h : t.resizeDue k = true) : t.size * 4 ≥ t.capacity * 3 := by
+  simp only [RHTable.resizeDue, Bool.and_eq_true, decide_eq_true_eq] at h
+  exact h.1
+
+/-- A due resize's key is absent from its probe. -/
+theorem RHTable.not_findsKey_of_resizeDue [BEq α] [Hashable α] {t : RHTable α β} {k : α}
+    (h : t.resizeDue k = true) : ¬ t.findsKey k = true := by
+  simp only [RHTable.resizeDue, Bool.and_eq_true, Bool.not_eq_true'] at h
+  simp [h.2]
+
+/-- The resize decision `insertCell` makes for the cell it is handed: its key's
+(`resizeDue`), or the load alone for no cell. -/
+@[inline] def RHTable.cellResizeDue [BEq α] [Hashable α] (t : RHTable α β)
+    (c : Option (RHEntry α β)) : Bool :=
+  match c with
+  | some ce => t.resizeDue ce.key
+  | none => decide (t.size * 4 ≥ t.capacity * 3)
 
 /-- WS-ZA ZA5.4: `insert` with the new entry's cell supplied (`insertNoResizeCell`
 after the resize check). -/
 def RHTable.insertCell [BEq α] [Hashable α] [LawfulBEq α] (t : RHTable α β)
     (c : Option (RHEntry α β)) : RHTable α β :=
-  let t' := if t.size * 4 ≥ t.capacity * 3 then t.resize else t
+  let t' := if t.cellResizeDue c then t.resize else t
   t'.insertNoResizeCell c
 
 theorem RHTable.insertCell_eq [BEq α] [Hashable α] [LawfulBEq α] (t : RHTable α β)
@@ -1180,8 +1237,7 @@ unchanged kept that record alive across the write). -/
       · rw [hE] at hGet
         simp at hGet
         simp only [hGet]
-        unfold RHTable.insert
-        rw [if_neg hNo, RHTable.insertNoResize_eq_impl]
+        rw [t.insert_eq_insertNoResize_of_load _ _ (Nat.lt_of_not_le hNo), RHTable.insertNoResize_eq_impl]
         unfold RHTable.insertNoResizeImpl
         dsimp only
         rw [if_pos hi]
@@ -1328,19 +1384,59 @@ def RHTable.findsInPlace [BEq α] [Hashable α] (t : RHTable α β) (k : α) : B
   decide (findIdxLoop t.capacity (idealIndex k t.capacity t.hCapPos) k 0 t.slots
     t.capacity t.hSlotsLen t.hCapPos < t.capacity)
 
+/-- An in-place insert's key is one its probe finds. -/
+theorem RHTable.findsKey_of_findsInPlace [BEq α] [Hashable α] {t : RHTable α β} {k : α}
+    (h : t.findsInPlace k = true) : t.findsKey k = true := by
+  unfold RHTable.findsInPlace at h
+  simp only [Bool.and_eq_true] at h
+  exact h.2
+
+/-- **An insert at a found key rewrites its slot**: on every table, at any
+load, `insertNoResize` at a key its probe finds changes that slot's value and
+nothing else. -/
+theorem RHTable.insertNoResize_slots_of_findsKey [BEq α] [Hashable α] [LawfulBEq α]
+    {t : RHTable α β} {k : α} (v : β) (h : t.findsKey k = true) :
+    (t.insertNoResize k v).slots = t.slots.modify
+      (findIdxLoop t.capacity (idealIndex k t.capacity t.hCapPos) k 0 t.slots
+        t.capacity t.hSlotsLen t.hCapPos) (RHEntry.withValue v) := by
+  unfold RHTable.findsKey at h
+  rw [decide_eq_true_eq] at h
+  rw [RHTable.insertNoResize_eq_impl]
+  unfold RHTable.insertNoResizeImpl modifySlotAt
+  dsimp only
+  rw [if_pos h]
+
+/-- An insert at a found key leaves the size as it was. -/
+theorem RHTable.insertNoResize_size_of_findsKey [BEq α] [Hashable α] [LawfulBEq α]
+    {t : RHTable α β} {k : α} (v : β) (h : t.findsKey k = true) :
+    (t.insertNoResize k v).size = t.size := by
+  unfold RHTable.findsKey at h
+  rw [decide_eq_true_eq] at h
+  rw [RHTable.insertNoResize_eq_impl]
+  unfold RHTable.insertNoResizeImpl
+  dsimp only
+  rw [if_pos h]
+
+/-- An insert at a found key is `insertNoResize` at it, at any load, and
+rewrites one slot's value (`insertNoResize_slots_of_findsKey`). -/
+theorem RHTable.insert_slots_of_findsKey [BEq α] [Hashable α] [LawfulBEq α]
+    {t : RHTable α β} {k : α} (v : β) (h : t.findsKey k = true) :
+    (t.insert k v).slots = t.slots.modify
+      (findIdxLoop t.capacity (idealIndex k t.capacity t.hCapPos) k 0 t.slots
+        t.capacity t.hSlotsLen t.hCapPos) (RHEntry.withValue v) := by
+  rw [RHTable.insert_of_findsKey k v h, RHTable.insertNoResize_slots_of_findsKey v h]
+
 /-- WS-ZA ZA4: an insert that rewrites its key in place leaves every other key's
 lookup as it was.  No `invExt`: only the one slot's value moves, and a probe
 reads slots through their keys and distances. -/
-theorem RHTable.get?_insert_ne_of_findsInPlace [BEq α] [Hashable α] [LawfulBEq α]
-    {t : RHTable α β} {k : α} (k' : α) (v : β) (h : t.findsInPlace k = true)
+theorem RHTable.get?_insert_ne_of_findsKey [BEq α] [Hashable α] [LawfulBEq α]
+    {t : RHTable α β} {k : α} (k' : α) (v : β) (h : t.findsKey k = true)
     (hNe : k ≠ k') : (t.insert k v).get? k' = t.get? k' := by
-  unfold RHTable.findsInPlace at h
-  simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_false_iff_not,
-    decide_eq_true_eq] at h
-  obtain ⟨hNo, hFound⟩ := h
+  have hFound := h
+  unfold RHTable.findsKey at hFound
+  rw [decide_eq_true_eq] at hFound
   obtain ⟨e, he, hek⟩ := findIdxLoop_key _ _ _ _ _ _ _ _ hFound
-  unfold RHTable.insert
-  rw [if_neg hNo, RHTable.insertNoResize_eq_impl]
+  rw [RHTable.insert_of_findsKey k v h, RHTable.insertNoResize_eq_impl]
   unfold RHTable.insertNoResizeImpl modifySlotAt
   dsimp only
   rw [if_pos hFound]
@@ -1356,6 +1452,12 @@ theorem RHTable.get?_insert_ne_of_findsInPlace [BEq α] [Hashable α] [LawfulBEq
     exact absurd ((beq_iff_eq.1 hek).symm.trans (beq_iff_eq.1 hek')) hNe
   · rw [Array.getElem?_modify, if_neg hji]
 
+/-- `get?_insert_ne_of_findsKey` for an in-place insert. -/
+theorem RHTable.get?_insert_ne_of_findsInPlace [BEq α] [Hashable α] [LawfulBEq α]
+    {t : RHTable α β} {k : α} (k' : α) (v : β) (h : t.findsInPlace k = true)
+    (hNe : k ≠ k') : (t.insert k v).get? k' = t.get? k' :=
+  RHTable.get?_insert_ne_of_findsKey k' v (RHTable.findsKey_of_findsInPlace h) hNe
+
 
 /-- WS-ZA ZA4.4: an insert that rewrites its key in place leaves every key's
 in-place question as it was: the size, the capacity and every slot's key and
@@ -1369,8 +1471,7 @@ theorem RHTable.findsInPlace_insert_of_findsInPlace [BEq α] [Hashable α] [Lawf
   simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_false_iff_not,
     decide_eq_true_eq] at h'
   obtain ⟨hNo, hFound⟩ := h'
-  unfold RHTable.insert
-  rw [if_neg hNo, RHTable.insertNoResize_eq_impl]
+  rw [t.insert_eq_insertNoResize_of_load _ _ (Nat.lt_of_not_le hNo), RHTable.insertNoResize_eq_impl]
   unfold RHTable.insertNoResizeImpl modifySlotAt
   dsimp only
   rw [if_pos hFound]
@@ -1380,16 +1481,14 @@ theorem RHTable.findsInPlace_insert_of_findsInPlace [BEq α] [Hashable α] [Lawf
 
 /-- WS-ZA ZA4.4: an insert that rewrites its key in place reads back what it
 wrote, on every table, well-formed or not. -/
-theorem RHTable.get?_insert_self_of_findsInPlace [BEq α] [Hashable α] [LawfulBEq α]
-    {t : RHTable α β} {k : α} (v : β) (h : t.findsInPlace k = true) :
+theorem RHTable.get?_insert_self_of_findsKey [BEq α] [Hashable α] [LawfulBEq α]
+    {t : RHTable α β} {k : α} (v : β) (h : t.findsKey k = true) :
     (t.insert k v).get? k = some v := by
-  unfold RHTable.findsInPlace at h
-  simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_false_iff_not,
-    decide_eq_true_eq] at h
-  obtain ⟨hNo, hFound⟩ := h
+  have hFound := h
+  unfold RHTable.findsKey at hFound
+  rw [decide_eq_true_eq] at hFound
   obtain ⟨e, he, hek⟩ := findIdxLoop_key _ _ _ _ _ _ _ _ hFound
-  unfold RHTable.insert
-  rw [if_neg hNo, RHTable.insertNoResize_eq_impl]
+  rw [RHTable.insert_of_findsKey k v h, RHTable.insertNoResize_eq_impl]
   unfold RHTable.insertNoResizeImpl modifySlotAt
   dsimp only
   rw [if_pos hFound]
@@ -1397,6 +1496,12 @@ theorem RHTable.get?_insert_self_of_findsInPlace [BEq α] [Hashable α] [LawfulB
   simp only [getLoop_eq_findIdxLoop]
   rw [findIdxLoop_modify_withValue, Array.getElem?_modify, if_pos rfl, he]
   simp [RHEntry.withValue]
+
+/-- `get?_insert_self_of_findsKey` for an in-place insert. -/
+theorem RHTable.get?_insert_self_of_findsInPlace [BEq α] [Hashable α] [LawfulBEq α]
+    {t : RHTable α β} {k : α} (v : β) (h : t.findsInPlace k = true) :
+    (t.insert k v).get? k = some v :=
+  RHTable.get?_insert_self_of_findsKey v (RHTable.findsKey_of_findsInPlace h)
 
 /-- N1-D3: `insertNoResize` increases size by at most 1. -/
 theorem RHTable.insertNoResize_size_le [BEq α] [Hashable α] [LawfulBEq α]

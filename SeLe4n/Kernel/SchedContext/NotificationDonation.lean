@@ -807,7 +807,8 @@ theorem schedContextReturnLinks_getSchedContext?_self (st : SystemState) (vS : S
   · rw [markKeyChangeFor_objects, markCandidacyGainFor_objects]
     cases runningCoreOf? st tid <;> rfl
   · rw [SystemState.updateTcb_getSchedContext? _ _ _ hInv1]
-    exact SystemState.rewriteObject_schedContext_getSchedContext?_self st _ _ _ hInv
+    exact SystemState.rewriteObject_schedContext_getSchedContext?_self st
+      (SeLe4n.SchedContextId.ofObjId vS.val) _ _ hInv
 
 /-- **seL4's three writes keep every release link**: they clear a context's
 thread link and a TCB's binding codes, no release field. -/

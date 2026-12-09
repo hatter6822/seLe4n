@@ -54,15 +54,17 @@ theorem RHTable.empty_loadFactorBounded (cap : Nat) (hCapGe4 : 4 ≤ cap) :
     (RHTable.empty cap hCapGe4 : RHTable α β).loadFactorBounded := by
   simp [loadFactorBounded, RHTable.empty]
 
-/-- S3-K: Insert triggers resize when load factor reaches 75%.
-    This theorem witnesses that `insert` prevents unbounded load by checking
-    `size * 4 ≥ capacity * 3` before insertion. After resize, the load factor
-    is approximately halved, maintaining the 75% bound. -/
+/-- S3-K: Insert triggers resize when load factor reaches 75% and the key is
+    absent.  This theorem witnesses that `insert` prevents unbounded load by
+    checking `size * 4 ≥ capacity * 3` before adding an entry. After resize,
+    the load factor is approximately halved, maintaining the 75% bound.  An
+    insert at a present key adds no entry, so it rewrites the key in place at
+    any load (`insert_of_findsKey`). -/
 theorem RHTable.insert_resizes_at_capacity [BEq α] [Hashable α] [LawfulBEq α]
     (t : RHTable α β) (k : α) (v : β)
-    (hLoad : t.size * 4 ≥ t.capacity * 3) :
-    (t.insert k v) = (t.resize).insertNoResize k v := by
-  simp [RHTable.insert, hLoad]
+    (hLoad : t.size * 4 ≥ t.capacity * 3) (hAbsent : ¬ t.findsKey k = true) :
+    (t.insert k v) = (t.resize).insertNoResize k v :=
+  RHTable.insert_of_resizeDue k v (by simp [RHTable.resizeDue, hLoad, hAbsent])
 
 /-- Composite invariant bundle: well-formedness ∧ distance correctness ∧
     no duplicate keys ∧ Robin Hood ordering. -/

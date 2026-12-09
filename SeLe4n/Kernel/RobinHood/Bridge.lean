@@ -477,8 +477,14 @@ theorem RHTable.insert_size_lt_capacity [BEq α] [Hashable α] [LawfulBEq α]
         ≤ t.resize.size + 1 := hInsSize
       _ ≤ t.size + 1 := Nat.add_le_add_right hResizeSize 1
       _ < t.capacity * 2 := by omega
-  · -- No resize branch: size * 4 < capacity * 3, with capacity ≥ 4
-    rename_i hNoResize
+  · -- No resize branch: the key is found (rewritten in place, the size kept),
+    -- or size * 4 < capacity * 3, with capacity ≥ 4
+    rename_i hNR
+    by_cases hF : t.findsKey k = true
+    · rw [RHTable.insertNoResize_size_of_findsKey v hF, RHTable.insertNoResize_capacity]
+      exact hSizeLt
+    have hNoResize : ¬ t.size * 4 ≥ t.capacity * 3 := fun hL =>
+      hNR (by simp [RHTable.resizeDue, hL, hF])
     have hLt : t.size * 4 < t.capacity * 3 := Nat.lt_of_not_le hNoResize
     have hInsSize := RHTable.insertNoResize_size_le t k v
     have hInsCap : (t.insertNoResize k v).capacity = t.capacity :=
@@ -1376,14 +1382,6 @@ theorem RHTable.length_le_size_of_nodup_present [BEq α] [Hashable α] [LawfulBE
 -- ============================================================================
 -- WS-UC UC3: a table never shrinks, and below its load it never resizes
 -- ============================================================================
-
-/-- WS-UC UC3: **below the resize load, `insert` is `insertNoResize`.**  The
-75% check (`size * 4 ≥ capacity * 3`) is false, so no slot array is rebuilt. -/
-theorem RHTable.insert_eq_insertNoResize_of_load [BEq α] [Hashable α] [LawfulBEq α]
-    (t : RHTable α β) (k : α) (v : β) (h : t.size * 4 < t.capacity * 3) :
-    t.insert k v = t.insertNoResize k v := by
-  unfold RHTable.insert
-  rw [if_neg (by omega)]
 
 /-- WS-UC UC3: below the resize load, an insert keeps the table's capacity. -/
 theorem RHTable.insert_capacity_of_load [BEq α] [Hashable α] [LawfulBEq α]
