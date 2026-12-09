@@ -456,6 +456,42 @@ theorem resolveAddressBits_slotAddressable
               · cases hOk; exact ⟨cn, hObj, hAddr _⟩
     · cases hOk
 
+/-- **The CNode a resolution stops in is named by a capability**: the node
+capability it starts from, or a capability some CNode's slot holds (the walk
+descends only through the CNode capabilities its slots hold). -/
+theorem resolveAddressBits_cnode_named
+    (nodeCap : Capability) (cptr : SeLe4n.CPtr) (nBits : Nat) (st : SystemState)
+    (ref : SlotRef) (rem : Nat)
+    (hOk : resolveAddressBits nodeCap cptr nBits st = .ok (ref, rem)) :
+    nodeCap.target = .object ref.cnode ∨
+      ∃ id cn s c, st.getCNode? id = some cn ∧ cn.lookup s = some c ∧
+        c.target = .object ref.cnode := by
+  induction nBits using Nat.strongRecOn generalizing nodeCap with
+  | _ n ih =>
+    rw [resolveAddressBits] at hOk
+    split at hOk
+    · rename_i id hT
+      cases hC : st.getCNode? id with
+      | none => rw [hC] at hOk; cases hOk
+      | some cn =>
+        rw [hC] at hOk
+        simp only at hOk
+        split at hOk
+        · cases hOk
+        · split at hOk
+          · cases hOk
+          · split at hOk
+            · cases hOk; exact .inl hT
+            · split at hOk
+              · rename_i c hL
+                split at hOk
+                · rcases ih _ (by omega) _ hOk with h | h
+                  · exact .inr ⟨id, cn, _, c, hC, hL, h⟩
+                  · exact .inr h
+                · cases hOk; exact .inl hT
+              · cases hOk; exact .inl hT
+    · cases hOk
+
 /-- A resolution of no bits fails: the first level's guard or depth refuses. -/
 theorem resolveAddressBits_zero_bits (nodeCap : Capability) (cptr : SeLe4n.CPtr)
     (st : SystemState) : ∃ f, resolveAddressBits nodeCap cptr 0 st = .error f := by

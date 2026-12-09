@@ -968,8 +968,10 @@ refusal is read where it is, never rebuilt. -/
           (fun srcCnode srcSlot ncap _ =>
             RefusalCarrying.ofCheckedRefusing (irqHandlerSetNotificationAdmitted st line srcCnode ncap)
               (fun st => irqHandlerSetNotificationBindAt executingCore line srcCnode srcSlot ncap st)
-              (fun st => irqHandlerSetNotificationRefusalAt st line ncap)
-              (irqHandlerSetNotification executingCore line ⟨srcCnode, srcSlot⟩) st)
+              (fun st => irqHandlerSetNotificationRefusalAt st line srcCnode ncap)
+              -- Never taken: the checks are exact
+              -- (`irqHandlerSetNotificationAdmitted_of_refusalAt_none`).
+              (fun _ => .error .illegalState) st)
     | _ => .error (.invalidCapability 0, st)
   -- WS-ZA ZA6.32: the clear reads the line's node, then empties its slot by
   -- the zombie delete every slot delete is (`zombieDeleteRun`).
@@ -1872,8 +1874,9 @@ theorem dispatchInvocationByR_eq_of_ordinary (ctx : LabelingContext) (sid : Sysc
           · intro _ e hE
             simp only [dispatchInvocationBy, irqHandlerSetNotificationFromCap, hD, hR,
               irqHandlerSetNotification_of_refusalAt hLk hE]
-          · intro _ _
-            simp only [dispatchInvocationBy, irqHandlerSetNotificationFromCap, hD, hR]
+          · intro hA hNo
+            rw [irqHandlerSetNotificationAdmitted_of_refusalAt_none hNo] at hA
+            cases hA
     all_goals rfl
   case irqHandlerClear => simp [invocationPreemptible] at hO
   case tcbBindNotification =>
