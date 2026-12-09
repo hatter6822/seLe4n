@@ -49,9 +49,10 @@ WS-SX SX53.3 part 3.7.3, PR A of four (exactness).
   refused with `illegalState` before any write
   (`vspaceMapOrRemapFromFrameCap_of_remapNotInPlace`). seL4's direct overwrite
   of the entry (`decodeARMFrameInvocation`, `performPageInvocationMapPTE`) is
-  part 3.7.3 PR C.
+  part 3.8: with the walk a remap is one entry write, and PR C would write the
+  per-root flat map that 3.8 deletes.
 - **Plan.** Part 3.7.3 lands as four PRs: A (this one), B (the static check),
-  C (the in-place fault take and the remap overwrite), D (`irqNodesWellFormed`
+  C (the in-place fault take), D (`irqNodesWellFormed`
   preservation); the later parts are renumbered. A new part 3.9 follows 3.8
   (the owner's decisions, 2026-12-09): the direct-indexed object store and
   the hash table removed. The object store becomes an array indexed by object
