@@ -31,7 +31,7 @@ namespace SeLe4n.Model
 
 /-- **The most interfaces the registry holds**, checked by the boot against
 `PlatformConfig.initialInterfaces`. -/
-def maxInterfaces : Nat := 64
+@[inline] def maxInterfaces : Nat := 64
 
 /-- The entries' ids strictly ascend, so no id is held twice. -/
 abbrev IdsAscending (l : List InterfaceSpec) : Prop :=
@@ -47,9 +47,9 @@ structure InterfaceRegistry where
 namespace InterfaceRegistry
 
 /-- The registry with no interface. -/
-def empty : InterfaceRegistry := ⟨#[], List.Pairwise.nil, by decide⟩
+@[inline] def empty : InterfaceRegistry := ⟨#[], List.Pairwise.nil, by decide⟩
 
-instance : EmptyCollection InterfaceRegistry := ⟨empty⟩
+@[inline] instance : EmptyCollection InterfaceRegistry := ⟨empty⟩
 
 /-- **The specification registered under `k`**: the first entry with that id.
 The specification; the compiled lookup is the binary search (`search`,

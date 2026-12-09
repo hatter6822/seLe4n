@@ -12,8 +12,10 @@ direct-indexed object store).
   and the compiled lookup is a binary search (`search`, `@[csimp]
   get?_eq_search`). `contains` answers the presence check from the search's
   index, so it builds no `Option`; the service register's admission
-  (`registerServiceAdmitted`) and its refusal code
-  (`registerServiceRefusalCode`) read it (`contains_eq_isSome`).
+  (`registerServiceAdmitted`), its refusal code
+  (`registerServiceRefusalCode`), and `registerInterface`'s and
+  `registerService`'s interface checks read it (`contains_eq_isSome`); every
+  theorem about them keeps its statement over the lookup.
 - **The boot checks the bound.** The boot is the registry's only writer. The
   twelfth `wellFormed` conjunct (`bootInterfacesWellFormed`) now also refuses
   more than `maxInterfaces` configured interfaces, under its own diagnostic.

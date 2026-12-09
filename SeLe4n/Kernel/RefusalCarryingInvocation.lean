@@ -2805,9 +2805,9 @@ theorem registerServiceChecked_refused (ctx : LabelingContext) (tid : SeLe4n.Thr
   cases hR : recordedRegistrationPresent st (SeLe4n.ObjId.ofNat (ServiceId.ofNat epId.toNat).toNat)
   · simp only [hR, Bool.not_false, Bool.true_and, Bool.false_eq_true, ↓reduceIte] at hA ⊢
     cases hI : st.interfaceRegistry[reg.iface.ifaceId]?
-    · simp only [↓reduceIte, registerServiceRefusalError]; rfl
+    · simp only [registerServiceRefusalError]; rfl
     simp only [hI, Option.isSome_some, Bool.not_true, Bool.true_and, Bool.false_eq_true,
-      ↓reduceIte, reduceCtorEq] at hA ⊢
+      ↓reduceIte] at hA ⊢
     split
     · next hO => simp only [hO, registerServiceRefusalError]; rfl
     · next ep hO =>

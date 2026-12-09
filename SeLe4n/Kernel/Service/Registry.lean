@@ -46,7 +46,7 @@ already holds `maxInterfaces` interfaces (WS-SX SX53.3 part 3.7.4.2: the
 registry is a sorted array of at most that many entries). -/
 def registerInterface (spec : InterfaceSpec) : Kernel Unit :=
   fun st =>
-    if st.interfaceRegistry[spec.ifaceId]? != none then
+    if st.interfaceRegistry.contains spec.ifaceId then
       .error .illegalState
     else if maxInterfaces ≤ st.interfaceRegistry.entries.size then
       .error .resourceExhausted
@@ -100,7 +100,7 @@ def registerService (reg : ServiceRegistration) : Kernel Unit :=
   fun st =>
     if recordedRegistrationPresent st (SeLe4n.ObjId.ofNat reg.sid.toNat) then
       .error .illegalState
-    else if st.interfaceRegistry[reg.iface.ifaceId]? = none then
+    else if !st.interfaceRegistry.contains reg.iface.ifaceId then
       .error .objectNotFound
     else
       match reg.endpointCap.target with
@@ -200,12 +200,8 @@ theorem registerService_of_admitted (st : SystemState) (reg : ServiceRegistratio
   unfold registerService registerServicePerform
   simp only [Bool.and_eq_true, Bool.not_eq_true'] at h
   obtain ⟨⟨hFree, hIface⟩, hRest⟩ := h
-  have hIface' : ¬ st.interfaceRegistry[reg.iface.ifaceId]? = none := by
-    intro hN
-    rw [InterfaceRegistry.contains_eq_isSome, ← InterfaceRegistry.getElem?_eq_get?, hN] at hIface
-    cases hIface
   rw [hFree]
-  simp only [Bool.false_eq_true, ↓reduceIte, hIface']
+  simp only [Bool.false_eq_true, ↓reduceIte, hIface, Bool.not_true]
   revert hRest
   cases reg.endpointCap.target with
   | object epId =>
@@ -412,8 +408,11 @@ theorem registerInterface_error_duplicate
     (st : SystemState) (spec : InterfaceSpec)
     (hDup : st.interfaceRegistry[spec.ifaceId]? ≠ none) :
     registerInterface spec st = .error .illegalState := by
+  have hC : st.interfaceRegistry.contains spec.ifaceId = true := by
+    rw [InterfaceRegistry.contains_eq_getElem?_isSome]
+    cases h : st.interfaceRegistry[spec.ifaceId]? <;> simp_all
   unfold registerInterface
-  rw [if_pos (by simpa using hDup)]
+  rw [if_pos hC]
 
 /-- A full registry refuses a new interface with `resourceExhausted`. -/
 theorem registerInterface_error_full
@@ -422,7 +421,7 @@ theorem registerInterface_error_full
     (hFull : maxInterfaces ≤ st.interfaceRegistry.entries.size) :
     registerInterface spec st = .error .resourceExhausted := by
   unfold registerInterface
-  rw [if_neg (by simp [hNew]), if_pos hFull]
+  rw [if_neg (by simp [InterfaceRegistry.contains_eq_getElem?_isSome, hNew]), if_pos hFull]
 
 /-- Successful interface registration stores the spec in the registry. -/
 theorem registerInterface_success_stores
@@ -477,7 +476,8 @@ theorem registerService_error_unknown_interface
     (hNoIface : st.interfaceRegistry[reg.iface.ifaceId]? = none) :
     registerService reg st = .error .objectNotFound := by
   unfold registerService
-  simp [recordedRegistrationPresent_of_none hNoDup, hNoIface]
+  simp [recordedRegistrationPresent_of_none hNoDup,
+    InterfaceRegistry.contains_eq_getElem?_isSome, hNoIface]
 
 /-- Revoking a non-existent service returns `objectNotFound`. -/
 theorem revokeService_error_not_found
@@ -498,8 +498,11 @@ theorem registerService_error_no_write_right
     (hEp : st.objects[epId]? = some (.endpoint ep))
     (hNoWrite : Capability.hasRight reg.endpointCap .write = false) :
     registerService reg st = .error .illegalAuthority := by
+  have hC : st.interfaceRegistry.contains reg.iface.ifaceId = true := by
+    rw [InterfaceRegistry.contains_eq_getElem?_isSome]
+    cases h : st.interfaceRegistry[reg.iface.ifaceId]? <;> simp_all
   unfold registerService
-  simp only [recordedRegistrationPresent_of_none hNoDup, hHasIface, hTarget]
+  simp only [recordedRegistrationPresent_of_none hNoDup, hC, Bool.not_true, hTarget]
   repeat' split
   all_goals (simp_all; try (rename_i hne heq; exact hne _ heq.symm))
 

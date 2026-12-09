@@ -76,7 +76,8 @@ theorem registerInterface_st'_eq
     registerInterface spec st = .ok ((), { st with
       interfaceRegistry := st.interfaceRegistry.insert spec }) := by
   unfold registerInterface
-  rw [if_neg (by simp [hNoDup]), if_neg (by omega)]
+  rw [if_neg (by simp [InterfaceRegistry.contains_eq_getElem?_isSome, hNoDup]),
+    if_neg (by omega)]
 
 theorem registerInterface_preserves_registryInterfaceValid
     (st st' : SystemState) (spec : InterfaceSpec)

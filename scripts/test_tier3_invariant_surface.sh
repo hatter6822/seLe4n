@@ -20963,7 +20963,7 @@ run_check "INVARIANT" rg -n '^  ifaces\.foldl registerInterface ist$' SeLe4n/Pla
 # most `maxInterfaces` entries read by binary search; the twelfth conjunct
 # bounds the configured count, so the boot installs every interface, and the
 # service register's presence check is the search's, building no `Option`.
-run_check "INVARIANT" rg -n '^def maxInterfaces : Nat := 64$' SeLe4n/Kernel/Service/InterfaceRegistry.lean
+run_check "INVARIANT" rg -n '^@\[inline\] def maxInterfaces : Nat := 64$' SeLe4n/Kernel/Service/InterfaceRegistry.lean
 run_check "INVARIANT" rg -n '^  bounded : entries\.size ≤ maxInterfaces$' SeLe4n/Kernel/Service/InterfaceRegistry.lean
 run_check "INVARIANT" rg -n '^@\[csimp\] theorem get\?_eq_search : @get\? = @search' SeLe4n/Kernel/Service/InterfaceRegistry.lean
 run_check "INVARIANT" rg -n -U '^def bootInterfacesWellFormed \(config : PlatformConfig\) : Bool :=\n  listAllDistinct \(config\.initialInterfaces\.map \(·\.ifaceId\.val\)\) &&\n    config\.initialInterfaces\.all \(fun spec => !spec\.ifaceId\.isReserved\) &&\n    decide \(config\.initialInterfaces\.length ≤ maxInterfaces\)$' SeLe4n/Platform/Boot.lean

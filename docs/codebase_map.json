@@ -5,9 +5,9 @@
     "url": "https://github.com/hatter6822/seLe4n",
     "head": {
       "branch": "interface-registry-array",
-      "commit_sha": "6e899c6b62b274250911e88fc033970b45e0eb70",
-      "tree_sha": "8cc360795aadf9b7cbd54aafe73fb28befb36e7b",
-      "committed_at_utc": "2026-12-09T21:59:13+00:00"
+      "commit_sha": "fe572896016f0c4920aaa55aea8d24bf363297ea",
+      "tree_sha": "53c23b03148c00add8c9599b855effc4979e870d",
+      "committed_at_utc": "2026-12-09T23:03:13+00:00"
     }
   },
   "source_sync": {
@@ -17,7 +17,7 @@
       "tests/**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "a381a5d45bc36c48810b74cc627c4eef430369b274c692c3ed04e1f4e6933027"
+    "source_digest": "38c98c88f5c2108405eb5c3730213415d525cf1829e44b5182a8509433833e2f"
   },
   "summary": {
     "module_count": 846,
@@ -27,7 +27,7 @@
     "version": "0.37.132",
     "lean_toolchain": "v4.28.0",
     "production_files": 772,
-    "production_loc": 750062,
+    "production_loc": 750066,
     "test_files": 74,
     "test_loc": 97133,
     "proved_theorem_lemma_decls": 28102,
@@ -514730,6 +514730,7 @@
           "called": [
             "SeLe4n.Kernel.registerInterface",
             "SeLe4n.Model.InterfaceRegistry",
+            "SeLe4n.Model.InterfaceRegistry.contains_eq_getElem?_isSome",
             "SeLe4n.Model.InterfaceRegistry.insert",
             "SeLe4n.Model.InterfaceSpec",
             "SeLe4n.Model.SystemState",
@@ -514740,7 +514741,7 @@
           "kind": "theorem",
           "name": "registerInterface_preserves_registryInterfaceValid",
           "full_name": "SeLe4n.Kernel.registerInterface_preserves_registryInterfaceValid",
-          "line": 81,
+          "line": 82,
           "called": [
             "SeLe4n.Kernel.registerInterface",
             "SeLe4n.Kernel.registryInterfaceValid",
@@ -514757,7 +514758,7 @@
           "kind": "theorem",
           "name": "registerService_preserves_registryInterfaceValid",
           "full_name": "SeLe4n.Kernel.registerService_preserves_registryInterfaceValid",
-          "line": 109,
+          "line": 110,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Kernel.registerService",
@@ -514781,7 +514782,7 @@
           "kind": "theorem",
           "name": "revokeService_preserves_registryInterfaceValid",
           "full_name": "SeLe4n.Kernel.revokeService_preserves_registryInterfaceValid",
-          "line": 138,
+          "line": 139,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Kernel.registryInterfaceValid",
@@ -514800,7 +514801,7 @@
           "kind": "theorem",
           "name": "registerInterface_preserves_registryInvariant",
           "full_name": "SeLe4n.Kernel.registerInterface_preserves_registryInvariant",
-          "line": 161,
+          "line": 162,
           "called": [
             "SeLe4n.Kernel.registerInterface",
             "SeLe4n.Kernel.registerInterface_preserves_registryInterfaceValid",
@@ -514814,7 +514815,7 @@
           "kind": "theorem",
           "name": "registerService_preserves_registryInvariant",
           "full_name": "SeLe4n.Kernel.registerService_preserves_registryInvariant",
-          "line": 168,
+          "line": 169,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Kernel.registerService",
@@ -514829,7 +514830,7 @@
           "kind": "theorem",
           "name": "revokeService_preserves_registryInvariant",
           "full_name": "SeLe4n.Kernel.revokeService_preserves_registryInvariant",
-          "line": 175,
+          "line": 176,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Kernel.registryEndpointValid_holds",
@@ -514844,7 +514845,7 @@
           "kind": "def",
           "name": "registryEndpointUnique",
           "full_name": "SeLe4n.Kernel.registryEndpointUnique",
-          "line": 189,
+          "line": 190,
           "called": [
             "SeLe4n.Model.CapTarget",
             "SeLe4n.Model.Capability",
@@ -514858,7 +514859,7 @@
           "kind": "theorem",
           "name": "registryEndpointUnique_holds",
           "full_name": "SeLe4n.Kernel.registryEndpointUnique_holds",
-          "line": 201,
+          "line": 202,
           "called": [
             "SeLe4n.Kernel.registryEndpointUnique",
             "SeLe4n.Model.SystemState",
@@ -514869,7 +514870,7 @@
           "kind": "theorem",
           "name": "lookupServiceFold_sound",
           "full_name": "SeLe4n.Kernel.lookupServiceFold_sound",
-          "line": 215,
+          "line": 216,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.fold",
             "SeLe4n.Kernel.RobinHood.RHTable.fold_preserves_of_lookup",
@@ -514885,7 +514886,7 @@
           "kind": "theorem",
           "name": "lookupServiceFold_complete",
           "full_name": "SeLe4n.Kernel.lookupServiceFold_complete",
-          "line": 245,
+          "line": 246,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.fold",
             "SeLe4n.Kernel.RobinHood.RHTable.fold_pointwise",
@@ -514901,7 +514902,7 @@
           "kind": "theorem",
           "name": "lookupServiceByRecordedRegistration_eq_lookupServiceByCap",
           "full_name": "SeLe4n.Kernel.lookupServiceByRecordedRegistration_eq_lookupServiceByCap",
-          "line": 272,
+          "line": 273,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.fold",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -515060,9 +515061,6 @@
             "SeLe4n.Kernel.registerServiceAdmitted",
             "SeLe4n.Kernel.registerServicePerform",
             "SeLe4n.Model.Capability",
-            "SeLe4n.Model.InterfaceRegistry.contains_eq_isSome",
-            "SeLe4n.Model.InterfaceRegistry.getElem?_eq_get?",
-            "SeLe4n.Model.InterfaceSpec",
             "SeLe4n.Model.ServiceRegistration",
             "SeLe4n.Model.SystemState"
           ]
@@ -515071,7 +515069,7 @@
           "kind": "def",
           "name": "lookupServiceStep",
           "full_name": "SeLe4n.Kernel.lookupServiceStep",
-          "line": 236,
+          "line": 232,
           "called": [
             "SeLe4n.Model.Capability",
             "SeLe4n.Model.KernelObject",
@@ -515083,7 +515081,7 @@
           "kind": "def",
           "name": "lookupServiceByCap",
           "full_name": "SeLe4n.Kernel.lookupServiceByCap",
-          "line": 267,
+          "line": 263,
           "called": [
             "SeLe4n.Kernel.lookupServiceStep",
             "SeLe4n.Model.Kernel",
@@ -515095,7 +515093,7 @@
           "kind": "def",
           "name": "lookupServiceByRecordedRegistration",
           "full_name": "SeLe4n.Kernel.lookupServiceByRecordedRegistration",
-          "line": 281,
+          "line": 277,
           "called": [
             "SeLe4n.Model.Kernel",
             "SeLe4n.Model.ServiceRegistration",
@@ -515106,7 +515104,7 @@
           "kind": "def",
           "name": "clearServiceRecord",
           "full_name": "SeLe4n.Kernel.clearServiceRecord",
-          "line": 296,
+          "line": 292,
           "called": [
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.SystemState.getObject?",
@@ -515118,7 +515116,7 @@
           "kind": "def",
           "name": "clearServiceRecordImpl",
           "full_name": "SeLe4n.Kernel.clearServiceRecordImpl",
-          "line": 308,
+          "line": 304,
           "called": [
             "SeLe4n.Kernel.setServiceObject",
             "SeLe4n.Model.SystemState",
@@ -515131,7 +515129,7 @@
           "kind": "theorem",
           "name": "clearServiceRecord_eq_impl",
           "full_name": "SeLe4n.Kernel.clearServiceRecord_eq_impl",
-          "line": 313,
+          "line": 309,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.modify_of_get?",
             "SeLe4n.Kernel.clearServiceRecord",
@@ -515146,7 +515144,7 @@
           "kind": "def",
           "name": "revokeService",
           "full_name": "SeLe4n.Kernel.revokeService",
-          "line": 339,
+          "line": 335,
           "called": [
             "SeLe4n.Kernel.clearServiceRecord",
             "SeLe4n.Kernel.recordedRegistrationPresent",
@@ -515159,7 +515157,7 @@
           "kind": "def",
           "name": "revokeServiceByRecordedRegistration",
           "full_name": "SeLe4n.Kernel.revokeServiceByRecordedRegistration",
-          "line": 353,
+          "line": 349,
           "called": [
             "SeLe4n.Kernel.revokeService",
             "SeLe4n.Model.Kernel",
@@ -515171,7 +515169,7 @@
           "kind": "def",
           "name": "revokeServiceByRecordedRegistrationPerform",
           "full_name": "SeLe4n.Kernel.revokeServiceByRecordedRegistrationPerform",
-          "line": 365,
+          "line": 361,
           "called": [
             "SeLe4n.Kernel.clearServiceRecord",
             "SeLe4n.Model.SystemState",
@@ -515182,7 +515180,7 @@
           "kind": "theorem",
           "name": "revokeServiceByRecordedRegistration_of_admitted",
           "full_name": "SeLe4n.Kernel.revokeServiceByRecordedRegistration_of_admitted",
-          "line": 370,
+          "line": 366,
           "called": [
             "SeLe4n.Kernel.recordedRegistrationPresent",
             "SeLe4n.Kernel.revokeService",
@@ -515196,7 +515194,7 @@
           "kind": "theorem",
           "name": "revokeServiceByRecordedRegistration_ok",
           "full_name": "SeLe4n.Kernel.revokeServiceByRecordedRegistration_ok",
-          "line": 390,
+          "line": 386,
           "called": [
             "SeLe4n.Kernel.revokeService",
             "SeLe4n.Kernel.revokeServiceByRecordedRegistration",
@@ -515210,7 +515208,7 @@
           "kind": "theorem",
           "name": "revokeServiceByRecordedRegistration_revokeService",
           "full_name": "SeLe4n.Kernel.revokeServiceByRecordedRegistration_revokeService",
-          "line": 404,
+          "line": 400,
           "called": [
             "SeLe4n.Kernel.revokeService",
             "SeLe4n.Kernel.revokeServiceByRecordedRegistration",
@@ -515223,9 +515221,11 @@
           "kind": "theorem",
           "name": "registerInterface_error_duplicate",
           "full_name": "SeLe4n.Kernel.registerInterface_error_duplicate",
-          "line": 411,
+          "line": 407,
           "called": [
             "SeLe4n.Kernel.registerInterface",
+            "SeLe4n.Model.InterfaceRegistry.contains",
+            "SeLe4n.Model.InterfaceRegistry.contains_eq_getElem?_isSome",
             "SeLe4n.Model.InterfaceSpec",
             "SeLe4n.Model.SystemState"
           ]
@@ -515234,10 +515234,11 @@
           "kind": "theorem",
           "name": "registerInterface_error_full",
           "full_name": "SeLe4n.Kernel.registerInterface_error_full",
-          "line": 419,
+          "line": 418,
           "called": [
             "SeLe4n.Kernel.registerInterface",
             "SeLe4n.Model.InterfaceRegistry",
+            "SeLe4n.Model.InterfaceRegistry.contains_eq_getElem?_isSome",
             "SeLe4n.Model.InterfaceSpec",
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.maxInterfaces"
@@ -515247,7 +515248,7 @@
           "kind": "theorem",
           "name": "registerInterface_success_stores",
           "full_name": "SeLe4n.Kernel.registerInterface_success_stores",
-          "line": 428,
+          "line": 427,
           "called": [
             "SeLe4n.Kernel.registerInterface",
             "SeLe4n.Model.InterfaceRegistry.get?_insert",
@@ -515260,7 +515261,7 @@
           "kind": "theorem",
           "name": "registerInterface_preserves_objects",
           "full_name": "SeLe4n.Kernel.registerInterface_preserves_objects",
-          "line": 443,
+          "line": 442,
           "called": [
             "SeLe4n.Kernel.registerInterface",
             "SeLe4n.Model.InterfaceSpec",
@@ -515271,7 +515272,7 @@
           "kind": "theorem",
           "name": "registerService_error_duplicate",
           "full_name": "SeLe4n.Kernel.registerService_error_duplicate",
-          "line": 455,
+          "line": 454,
           "called": [
             "SeLe4n.Kernel.recordedRegistrationPresent",
             "SeLe4n.Kernel.recordedRegistrationPresent_eq_isSome",
@@ -515288,7 +515289,7 @@
           "kind": "theorem",
           "name": "recordedRegistrationPresent_of_none",
           "full_name": "SeLe4n.Kernel.recordedRegistrationPresent_of_none",
-          "line": 468,
+          "line": 467,
           "called": [
             "SeLe4n.Kernel.recordedRegistrationPresent",
             "SeLe4n.Kernel.recordedRegistrationPresent_eq_isSome",
@@ -515302,10 +515303,11 @@
           "kind": "theorem",
           "name": "registerService_error_unknown_interface",
           "full_name": "SeLe4n.Kernel.registerService_error_unknown_interface",
-          "line": 474,
+          "line": 473,
           "called": [
             "SeLe4n.Kernel.recordedRegistrationPresent_of_none",
             "SeLe4n.Kernel.registerService",
+            "SeLe4n.Model.InterfaceRegistry.contains_eq_getElem?_isSome",
             "SeLe4n.Model.InterfaceSpec",
             "SeLe4n.Model.ServiceRegistration",
             "SeLe4n.Model.ServiceRegistration.sid",
@@ -515337,6 +515339,8 @@
             "SeLe4n.Model.Capability",
             "SeLe4n.Model.Capability.hasRight",
             "SeLe4n.Model.Endpoint",
+            "SeLe4n.Model.InterfaceRegistry.contains",
+            "SeLe4n.Model.InterfaceRegistry.contains_eq_getElem?_isSome",
             "SeLe4n.Model.InterfaceSpec",
             "SeLe4n.Model.ServiceRegistration",
             "SeLe4n.Model.ServiceRegistration.sid",
@@ -515348,7 +515352,7 @@
           "kind": "theorem",
           "name": "registerService_ok",
           "full_name": "SeLe4n.Kernel.registerService_ok",
-          "line": 513,
+          "line": 516,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.insert",
             "SeLe4n.Kernel.recordedRegistrationPresent_eq_isSome",
@@ -515365,7 +515369,7 @@
           "kind": "theorem",
           "name": "registerService_preserves_scheduler",
           "full_name": "SeLe4n.Kernel.registerService_preserves_scheduler",
-          "line": 549,
+          "line": 552,
           "called": [
             "SeLe4n.Kernel.registerService",
             "SeLe4n.Kernel.registerService_ok",
@@ -515377,7 +515381,7 @@
           "kind": "theorem",
           "name": "registerService_preserves_machine",
           "full_name": "SeLe4n.Kernel.registerService_preserves_machine",
-          "line": 556,
+          "line": 559,
           "called": [
             "SeLe4n.Kernel.registerService",
             "SeLe4n.Kernel.registerService_ok",
@@ -515389,7 +515393,7 @@
           "kind": "theorem",
           "name": "clearServiceRecord_cases",
           "full_name": "SeLe4n.Kernel.clearServiceRecord_cases",
-          "line": 563,
+          "line": 566,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.insert",
             "SeLe4n.Kernel.clearServiceRecord",
@@ -515401,7 +515405,7 @@
           "kind": "theorem",
           "name": "clearServiceRecord_scheduler",
           "full_name": "SeLe4n.Kernel.clearServiceRecord_scheduler",
-          "line": 576,
+          "line": 579,
           "called": [
             "SeLe4n.Kernel.clearServiceRecord",
             "SeLe4n.Model.SystemState",
@@ -515412,7 +515416,7 @@
           "kind": "theorem",
           "name": "revokeService_ok",
           "full_name": "SeLe4n.Kernel.revokeService_ok",
-          "line": 583,
+          "line": 586,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.insert",
             "SeLe4n.Kernel.clearServiceRecord",
@@ -515427,7 +515431,7 @@
           "kind": "theorem",
           "name": "revokeService_success_removes",
           "full_name": "SeLe4n.Kernel.revokeService_success_removes",
-          "line": 608,
+          "line": 611,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
@@ -515444,7 +515448,7 @@
           "kind": "theorem",
           "name": "revokeService_preserves_scheduler",
           "full_name": "SeLe4n.Kernel.revokeService_preserves_scheduler",
-          "line": 620,
+          "line": 623,
           "called": [
             "SeLe4n.Kernel.revokeService",
             "SeLe4n.Kernel.revokeService_ok",
@@ -515456,7 +515460,7 @@
           "kind": "theorem",
           "name": "revokeService_preserves_machine",
           "full_name": "SeLe4n.Kernel.revokeService_preserves_machine",
-          "line": 627,
+          "line": 630,
           "called": [
             "SeLe4n.Kernel.revokeService",
             "SeLe4n.Kernel.revokeService_ok",
@@ -515468,7 +515472,7 @@
           "kind": "theorem",
           "name": "clearServiceRecord_eq_withObjects",
           "full_name": "SeLe4n.Kernel.clearServiceRecord_eq_withObjects",
-          "line": 634,
+          "line": 637,
           "called": [
             "SeLe4n.Kernel.clearServiceRecord",
             "SeLe4n.Model.SystemState",
@@ -515479,7 +515483,7 @@
           "kind": "theorem",
           "name": "clearServiceRecord_objects_none_iff",
           "full_name": "SeLe4n.Kernel.clearServiceRecord_objects_none_iff",
-          "line": 639,
+          "line": 642,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq",
             "SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_ne",
@@ -515494,7 +515498,7 @@
           "kind": "theorem",
           "name": "revokeService_objects_none_iff",
           "full_name": "SeLe4n.Kernel.revokeService_objects_none_iff",
-          "line": 654,
+          "line": 657,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq",
             "SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_ne",
@@ -515512,7 +515516,7 @@
           "kind": "theorem",
           "name": "registerService_objects_none_iff",
           "full_name": "SeLe4n.Kernel.registerService_objects_none_iff",
-          "line": 667,
+          "line": 670,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq",
             "SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_ne",
@@ -515529,7 +515533,7 @@
           "kind": "def",
           "name": "ServiceRecordRewrite",
           "full_name": "SeLe4n.Kernel.ServiceRecordRewrite",
-          "line": 683,
+          "line": 686,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable",
             "SeLe4n.Kernel.RobinHood.RHTable.insert",
@@ -515541,7 +515545,7 @@
           "kind": "theorem",
           "name": "registerService_serviceRecordRewrite",
           "full_name": "SeLe4n.Kernel.registerService_serviceRecordRewrite",
-          "line": 687,
+          "line": 690,
           "called": [
             "SeLe4n.Kernel.ServiceRecordRewrite",
             "SeLe4n.Kernel.registerService",
@@ -515554,7 +515558,7 @@
           "kind": "theorem",
           "name": "revokeService_serviceRecordRewrite",
           "full_name": "SeLe4n.Kernel.revokeService_serviceRecordRewrite",
-          "line": 693,
+          "line": 696,
           "called": [
             "SeLe4n.Kernel.ServiceRecordRewrite",
             "SeLe4n.Kernel.revokeService",
@@ -515567,7 +515571,7 @@
           "kind": "theorem",
           "name": "ServiceRecordRewrite.lookup",
           "full_name": "SeLe4n.Kernel.ServiceRecordRewrite.lookup",
-          "line": 701,
+          "line": 704,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq",
             "SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_ne",
@@ -515581,7 +515585,7 @@
           "kind": "theorem",
           "name": "ServiceRecordRewrite.invExt",
           "full_name": "SeLe4n.Kernel.ServiceRecordRewrite.invExt",
-          "line": 715,
+          "line": 718,
           "called": [
             "SeLe4n.Kernel.ServiceRecordRewrite"
           ]
@@ -515590,7 +515594,7 @@
           "kind": "theorem",
           "name": "ServiceRecordRewrite.size_le",
           "full_name": "SeLe4n.Kernel.ServiceRecordRewrite.size_le",
-          "line": 721,
+          "line": 724,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable",
             "SeLe4n.Kernel.RobinHood.RHTable.invExt",
