@@ -351,7 +351,6 @@
   "SeLe4n.Kernel.Architecture.decodeShareability",
   "SeLe4n.Kernel.Architecture.descriptorToUInt64",
   "SeLe4n.Kernel.Architecture.handleTlbShootdownReqOnCoreInWindow",
-  "SeLe4n.Kernel.Architecture.hashMapVSpaceBackend",
   "SeLe4n.Kernel.Architecture.icacheLinesPerPage",
   "SeLe4n.Kernel.Architecture.instBEqAccessPermission",
   "SeLe4n.Kernel.Architecture.instBEqCacheLineState",

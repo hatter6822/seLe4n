@@ -70,6 +70,18 @@ WS-SX SX53.3 part 3.7.3, PR A of four (exactness).
   `noncomputable`, and the suites that name them run the `…Impl` as before.
   `vspaceMapPageCheckedWithFlushPlatform`, which no code calls, is
   `noncomputable` too. Their compiled-reach pins are deleted.
+- **No closed constant the image never runs grows the image.** A closed term
+  the compiler extracts is held by its module's initializer, so it survives
+  the link even when nothing the kernel runs reads it. The specifications the
+  arms no longer run, and the suite-only wrappers their shared terms passed
+  to (`cspaceCopyChecked`, `cspaceMoveChecked`, `registerServiceChecked`,
+  `revokeServiceChecked`, `endpointReplyChecked`, `bindNotificationChecked`,
+  `endpointReplyRecvChecked`, `cspaceRevoke`, `cspaceDeleteThreadSlotCore`,
+  `dispatchCapabilityOnlyChecked`, `dispatchSyscallCheckedImpl`,
+  `dispatchServiceRegisterByRImpl`, `vspaceMapPageCheckedWithFlushFromState`),
+  are compiled without extracted closed terms, and `hashMapVSpaceBackend`,
+  which nothing runs, is `noncomputable`. The linked image's survivors fall
+  below main's on both boards.
 
 D76 rows:
 

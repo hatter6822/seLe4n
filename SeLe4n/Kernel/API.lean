@@ -6761,6 +6761,8 @@ theorem asidPoolAssignLabelGate_preserves_asidBindingsLabelled {ctx : LabelingCo
     (asidPoolAssignLabelAdmits_eq (asidPoolAssignLabelGate_admits h hX hR hC)
       (Architecture.asidPoolAssignChecks_ok hC).2.2.2.2) hA
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **The flow gates of the two capability-only service arms.**  The service
 query reads the registration its endpoint records, and the revoke removes it,
 so each is a read or a write of the endpoint its extra capability 0 names
@@ -9861,6 +9863,8 @@ theorem dispatchCheckedImplArm_of_entryOrder {ctx : LabelingContext}
       · rfl
   · rw [if_neg hRR]
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- WS-ZA ZA1.1: the compiled `dispatchSyscallChecked`.  It reads what the taint
 step needs of the pre-state before the arm, so the arm owns the state it writes
 (WS-ZA D1).  WS-ZA ZA5.12: the taint it reads is the

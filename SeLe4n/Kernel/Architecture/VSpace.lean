@@ -459,6 +459,8 @@ noncomputable def vspaceMapPageCheckedWithFlushPlatform (config : MachineConfig)
     else if paddr.toNat % pageBytes != 0 then .error .alignmentError
     else vspaceMapPageWithFlush asid vaddr paddr perms st
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- X2-E: **State-aware production entry point** — bounds-checked map with TLB flush
     using `physicalAddressWidth` stored in `SystemState.machine`.
     This avoids requiring a separate `MachineConfig` at the API dispatch site;

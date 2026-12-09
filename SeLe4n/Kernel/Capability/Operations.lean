@@ -1848,6 +1848,8 @@ copied (WS-ZA ZA5.3 part 6); a thread's space slot out of line
   | some _ => st.storeCNodeWith addr.cnode (·.remove addr.slot)
   | none => threadSlotCleared addr.cnode addr.slot st
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- The thread arm of the compiled core delete, out of line, on the address's
 two words. -/
 @[noinline] def cspaceDeleteThreadSlotCore (tcbId : SeLe4n.ObjId) (slot : SeLe4n.Slot) :
@@ -2090,6 +2092,8 @@ theorem detachRevokedSlots_agree {st : SystemState} (hInv : st.objects.invExt)
   obtain ⟨_, h⟩ := detachRevokedSlots_shape st cnodeId cn sourceSlot target
   exact ⟨h.agree hInv, h.invExt hInv⟩
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- V5-G (M-DEF-7): **Revocation routing guide.**
 
 seLe4n has two revocations:

@@ -2881,6 +2881,8 @@ theorem dispatchServiceRegisterByR_eq (ctx : LabelingContext) (tid : SeLe4n.Thre
         simp only [RefusalCarrying.ofKernel, serviceEndpointArm, hR]
   | _ => rfl
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **WS-ZA ZA5.9: the register arm as compiled** — its checks read off the
 decoded words and the invoked capability, and its write
 `registerServiceWordsPerform`, and its refusal read off the same words
