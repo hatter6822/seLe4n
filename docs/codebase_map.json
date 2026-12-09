@@ -5,9 +5,9 @@
     "url": "https://github.com/hatter6822/seLe4n",
     "head": {
       "branch": "interface-registry-array",
-      "commit_sha": "7d95b868e6afa53efadb0e40a4347e92e06b3258",
-      "tree_sha": "e8ad57c44ddafb559d368d23aa06b726f473b73a",
-      "committed_at_utc": "2026-12-09T21:40:31+00:00"
+      "commit_sha": "6e899c6b62b274250911e88fc033970b45e0eb70",
+      "tree_sha": "8cc360795aadf9b7cbd54aafe73fb28befb36e7b",
+      "committed_at_utc": "2026-12-09T21:59:13+00:00"
     }
   },
   "source_sync": {
@@ -17,17 +17,17 @@
       "tests/**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "e4e5c34c3f2d8f0bf1215f72cbf3f7ae2719343fd6e305dd56faeb4bccb58356"
+    "source_digest": "a381a5d45bc36c48810b74cc627c4eef430369b274c692c3ed04e1f4e6933027"
   },
   "summary": {
     "module_count": 846,
-    "declaration_count": 42302
+    "declaration_count": 42301
   },
   "readme_sync": {
     "version": "0.37.132",
     "lean_toolchain": "v4.28.0",
     "production_files": 772,
-    "production_loc": 750059,
+    "production_loc": 750062,
     "test_files": 74,
     "test_loc": 97133,
     "proved_theorem_lemma_decls": 28102,
@@ -514260,7 +514260,7 @@
     {
       "module": "SeLe4n.Kernel.Service.InterfaceRegistry",
       "path": "SeLe4n/Kernel/Service/InterfaceRegistry.lean",
-      "declaration_count": 33,
+      "declaration_count": 32,
       "declarations": [
         {
           "kind": "def",
@@ -514310,20 +514310,10 @@
           ]
         },
         {
-          "kind": "instance",
-          "name": "instInhabited",
-          "full_name": "SeLe4n.Model.InterfaceRegistry.instInhabited",
-          "line": 53,
-          "called": [
-            "SeLe4n.Model.InterfaceRegistry",
-            "SeLe4n.Model.InterfaceRegistry.empty"
-          ]
-        },
-        {
           "kind": "def",
           "name": "get?",
           "full_name": "SeLe4n.Model.InterfaceRegistry.get?",
-          "line": 56,
+          "line": 57,
           "called": [
             "SeLe4n.InterfaceId",
             "SeLe4n.Model.InterfaceRegistry",
@@ -514331,28 +514321,10 @@
           ]
         },
         {
-          "kind": "instance",
-          "name": "",
-          "full_name": null,
-          "line": 59,
-          "called": []
-        },
-        {
-          "kind": "theorem",
-          "name": "getElem?_eq_get?",
-          "full_name": "SeLe4n.Model.InterfaceRegistry.getElem?_eq_get?",
-          "line": 65,
-          "called": [
-            "SeLe4n.InterfaceId",
-            "SeLe4n.Model.InterfaceRegistry",
-            "SeLe4n.Model.InterfaceRegistry.get?"
-          ]
-        },
-        {
           "kind": "theorem",
           "name": "get?_empty",
           "full_name": "SeLe4n.Model.InterfaceRegistry.get?_empty",
-          "line": 68,
+          "line": 60,
           "called": [
             "SeLe4n.InterfaceId",
             "SeLe4n.Model.InterfaceRegistry",
@@ -514363,7 +514335,7 @@
           "kind": "theorem",
           "name": "get?_emptyCollection",
           "full_name": "SeLe4n.Model.InterfaceRegistry.get?_emptyCollection",
-          "line": 70,
+          "line": 62,
           "called": [
             "SeLe4n.InterfaceId",
             "SeLe4n.Model.InterfaceRegistry",
@@ -514374,7 +514346,7 @@
           "kind": "def",
           "name": "searchIndex",
           "full_name": "SeLe4n.Model.InterfaceRegistry.searchIndex",
-          "line": 75,
+          "line": 67,
           "called": [
             "SeLe4n.InterfaceId",
             "SeLe4n.Model.InterfaceSpec"
@@ -514384,7 +514356,7 @@
           "kind": "def",
           "name": "search",
           "full_name": "SeLe4n.Model.InterfaceRegistry.search",
-          "line": 89,
+          "line": 81,
           "called": [
             "SeLe4n.InterfaceId",
             "SeLe4n.Model.InterfaceRegistry",
@@ -514396,7 +514368,7 @@
           "kind": "def",
           "name": "contains",
           "full_name": "SeLe4n.Model.InterfaceRegistry.contains",
-          "line": 95,
+          "line": 87,
           "called": [
             "SeLe4n.InterfaceId",
             "SeLe4n.Model.InterfaceRegistry",
@@ -514407,7 +514379,7 @@
           "kind": "theorem",
           "name": "id_lt_of_lt",
           "full_name": "SeLe4n.Model.InterfaceRegistry.id_lt_of_lt",
-          "line": 99,
+          "line": 91,
           "called": [
             "SeLe4n.InterfaceId",
             "SeLe4n.Model.IdsAscending",
@@ -514418,7 +514390,7 @@
           "kind": "theorem",
           "name": "searchIndex_spec",
           "full_name": "SeLe4n.Model.InterfaceRegistry.searchIndex_spec",
-          "line": 108,
+          "line": 100,
           "called": [
             "SeLe4n.InterfaceId",
             "SeLe4n.Model.IdsAscending",
@@ -514431,7 +514403,7 @@
           "kind": "theorem",
           "name": "searchIndex_full",
           "full_name": "SeLe4n.Model.InterfaceRegistry.searchIndex_full",
-          "line": 145,
+          "line": 137,
           "called": [
             "SeLe4n.Model.InterfaceRegistry",
             "SeLe4n.Model.InterfaceRegistry.searchIndex",
@@ -514442,7 +514414,7 @@
           "kind": "theorem",
           "name": "get?_of_index",
           "full_name": "SeLe4n.Model.InterfaceRegistry.get?_of_index",
-          "line": 154,
+          "line": 146,
           "called": [
             "SeLe4n.InterfaceId",
             "SeLe4n.Model.InterfaceRegistry",
@@ -514454,7 +514426,7 @@
           "kind": "theorem",
           "name": "get?_of_none",
           "full_name": "SeLe4n.Model.InterfaceRegistry.get?_of_none",
-          "line": 167,
+          "line": 159,
           "called": [
             "SeLe4n.InterfaceId",
             "SeLe4n.Model.InterfaceRegistry",
@@ -514465,7 +514437,7 @@
           "kind": "theorem",
           "name": "get?_eq_search",
           "full_name": "SeLe4n.Model.InterfaceRegistry.get?_eq_search",
-          "line": 177,
+          "line": 169,
           "called": [
             "SeLe4n.Model.InterfaceRegistry.get?",
             "SeLe4n.Model.InterfaceRegistry.get?_of_index",
@@ -514478,7 +514450,7 @@
           "kind": "theorem",
           "name": "contains_eq_isSome",
           "full_name": "SeLe4n.Model.InterfaceRegistry.contains_eq_isSome",
-          "line": 187,
+          "line": 179,
           "called": [
             "SeLe4n.InterfaceId",
             "SeLe4n.Model.InterfaceRegistry",
@@ -514489,10 +514461,28 @@
           ]
         },
         {
+          "kind": "instance",
+          "name": "",
+          "full_name": null,
+          "line": 188,
+          "called": []
+        },
+        {
+          "kind": "theorem",
+          "name": "getElem?_eq_get?",
+          "full_name": "SeLe4n.Model.InterfaceRegistry.getElem?_eq_get?",
+          "line": 194,
+          "called": [
+            "SeLe4n.InterfaceId",
+            "SeLe4n.Model.InterfaceRegistry",
+            "SeLe4n.Model.InterfaceRegistry.get?"
+          ]
+        },
+        {
           "kind": "theorem",
           "name": "contains_eq_getElem?_isSome",
           "full_name": "SeLe4n.Model.InterfaceRegistry.contains_eq_getElem?_isSome",
-          "line": 195,
+          "line": 198,
           "called": [
             "SeLe4n.InterfaceId",
             "SeLe4n.Model.InterfaceRegistry",
@@ -514505,7 +514495,7 @@
           "kind": "def",
           "name": "insertAscending",
           "full_name": "SeLe4n.Model.InterfaceRegistry.insertAscending",
-          "line": 203,
+          "line": 206,
           "called": [
             "SeLe4n.InterfaceId",
             "SeLe4n.Model.InterfaceSpec"
@@ -514515,7 +514505,7 @@
           "kind": "theorem",
           "name": "mem_insertAscending",
           "full_name": "SeLe4n.Model.InterfaceRegistry.mem_insertAscending",
-          "line": 210,
+          "line": 213,
           "called": [
             "SeLe4n.Model.InterfaceRegistry.insertAscending",
             "SeLe4n.Model.InterfaceSpec"
@@ -514525,7 +514515,7 @@
           "kind": "theorem",
           "name": "insertAscending_ascending",
           "full_name": "SeLe4n.Model.InterfaceRegistry.insertAscending_ascending",
-          "line": 225,
+          "line": 228,
           "called": [
             "SeLe4n.Model.IdsAscending",
             "SeLe4n.Model.InterfaceRegistry.insertAscending",
@@ -514536,7 +514526,7 @@
           "kind": "theorem",
           "name": "find?_insertAscending",
           "full_name": "SeLe4n.Model.InterfaceRegistry.find?_insertAscending",
-          "line": 245,
+          "line": 248,
           "called": [
             "SeLe4n.InterfaceId",
             "SeLe4n.Model.IdsAscending",
@@ -514548,7 +514538,7 @@
           "kind": "theorem",
           "name": "length_insertAscending_le",
           "full_name": "SeLe4n.Model.InterfaceRegistry.length_insertAscending_le",
-          "line": 270,
+          "line": 273,
           "called": [
             "SeLe4n.Model.InterfaceRegistry.insertAscending",
             "SeLe4n.Model.InterfaceSpec"
@@ -514558,7 +514548,7 @@
           "kind": "theorem",
           "name": "length_insertAscending_of_mem",
           "full_name": "SeLe4n.Model.InterfaceRegistry.length_insertAscending_of_mem",
-          "line": 281,
+          "line": 284,
           "called": [
             "SeLe4n.InterfaceId",
             "SeLe4n.Model.IdsAscending",
@@ -514570,7 +514560,7 @@
           "kind": "def",
           "name": "insert",
           "full_name": "SeLe4n.Model.InterfaceRegistry.insert",
-          "line": 310,
+          "line": 313,
           "called": [
             "SeLe4n.Model.InterfaceRegistry",
             "SeLe4n.Model.InterfaceRegistry.insertAscending",
@@ -514583,7 +514573,7 @@
           "kind": "theorem",
           "name": "insert_room",
           "full_name": "SeLe4n.Model.InterfaceRegistry.insert_room",
-          "line": 317,
+          "line": 320,
           "called": [
             "SeLe4n.Model.InterfaceRegistry",
             "SeLe4n.Model.InterfaceRegistry.get?",
@@ -514598,7 +514588,7 @@
           "kind": "theorem",
           "name": "get?_insert",
           "full_name": "SeLe4n.Model.InterfaceRegistry.get?_insert",
-          "line": 327,
+          "line": 330,
           "called": [
             "SeLe4n.InterfaceId",
             "SeLe4n.Model.InterfaceRegistry",
@@ -514614,7 +514604,7 @@
           "kind": "theorem",
           "name": "size_insert_le",
           "full_name": "SeLe4n.Model.InterfaceRegistry.size_insert_le",
-          "line": 341,
+          "line": 344,
           "called": [
             "SeLe4n.Model.InterfaceRegistry",
             "SeLe4n.Model.InterfaceRegistry.insert",
@@ -514626,7 +514616,7 @@
           "kind": "theorem",
           "name": "get?_foldl_insert",
           "full_name": "SeLe4n.Model.InterfaceRegistry.get?_foldl_insert",
-          "line": 353,
+          "line": 356,
           "called": [
             "SeLe4n.InterfaceId",
             "SeLe4n.Model.InterfaceRegistry",

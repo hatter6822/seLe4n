@@ -50,20 +50,12 @@ namespace InterfaceRegistry
 def empty : InterfaceRegistry := ⟨#[], List.Pairwise.nil, by decide⟩
 
 instance : EmptyCollection InterfaceRegistry := ⟨empty⟩
-instance : Inhabited InterfaceRegistry := ⟨empty⟩
 
-/-- **The specification registered under `k`**: the first entry with that id. -/
-def get? (r : InterfaceRegistry) (k : SeLe4n.InterfaceId) : Option InterfaceSpec :=
+/-- **The specification registered under `k`**: the first entry with that id.
+The specification; the compiled lookup is the binary search (`search`,
+`get?_eq_search`). -/
+@[inline] def get? (r : InterfaceRegistry) (k : SeLe4n.InterfaceId) : Option InterfaceSpec :=
   r.entries.toList.find? (fun e => e.ifaceId.val == k.val)
-
-instance : GetElem? InterfaceRegistry SeLe4n.InterfaceId InterfaceSpec
-    (fun r k => (r.get? k).isSome) where
-  getElem r k h := (r.get? k).get h
-  getElem? r k := r.get? k
-  getElem! r k := (r.get? k).getD default
-
-@[simp] theorem getElem?_eq_get? (r : InterfaceRegistry) (k : SeLe4n.InterfaceId) :
-    r[k]? = r.get? k := rfl
 
 @[simp] theorem get?_empty (k : SeLe4n.InterfaceId) : (empty : InterfaceRegistry).get? k = none := rfl
 
@@ -190,6 +182,17 @@ theorem contains_eq_isSome (r : InterfaceRegistry) (k : SeLe4n.InterfaceId) :
   unfold contains search
   dsimp only
   split <;> simp_all
+
+/-- The lookup notation, declared after `get?_eq_search` so its compiled
+fields run the search. -/
+instance : GetElem? InterfaceRegistry SeLe4n.InterfaceId InterfaceSpec
+    (fun r k => (r.get? k).isSome) where
+  getElem r k h := (r.get? k).get h
+  getElem? r k := r.get? k
+  getElem! r k := (r.get? k).getD default
+
+@[simp] theorem getElem?_eq_get? (r : InterfaceRegistry) (k : SeLe4n.InterfaceId) :
+    r[k]? = r.get? k := rfl
 
 /-- The presence check, stated over the lookup notation the proofs read. -/
 theorem contains_eq_getElem?_isSome (r : InterfaceRegistry) (k : SeLe4n.InterfaceId) :
