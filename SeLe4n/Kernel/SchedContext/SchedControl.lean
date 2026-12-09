@@ -58,6 +58,8 @@ to no thread or its thread is already homed on `core`. -/
   | some t => if determineTargetCore st t = core then none else some t
   | none => none
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **WS-ZA ZA6.4: configure through core `core`'s scheduling control**
 (`invokeSchedControl_ConfigureFlags`).  A context whose bound thread is homed on
 another core moves to `core` with its thread first, after every check of the
@@ -686,6 +688,8 @@ theorem schedControlConfigure_of_admitted (st : SystemState) (core : Concurrency
             ).schedContextConfigureAdmitted_eq]
           exact hC
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **The refusal a configure through a control its checks refuse answers**, in
 `schedControlConfigure`'s order: the parameters, the context
 (`objectNotFound`), admission (`resourceExhausted`), and, when the context's

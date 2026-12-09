@@ -294,6 +294,8 @@ capability `0` (seL4's `decodeIRQHandlerInvocation` answers a capability that is
 no notification capability with the send right `invalidCapNumber = 1`). -/
 def irqHandlerNotificationCapNumber : UInt64 := 1
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **`seL4_IRQHandler_SetNotification`**: the capability in `src` (the
 notification capability the caller named) bound to line `line`: refused unless it
 is a notification capability with the send right and the line has its node;
@@ -867,6 +869,8 @@ theorem irqHandlerSetNotification_ok {ec : Concurrency.CoreId} {line : Nat}
     · simp only [Bool.not_eq_true] at hA
       simp [hA] at h
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **`seL4_IRQHandler_Clear`**: the line's node slot emptied by the finalising
 delete (`cspaceDeleteSlotZombie`, seL4's `cteDeleteOne`), so the line signals
 nothing until a notification is set again. -/

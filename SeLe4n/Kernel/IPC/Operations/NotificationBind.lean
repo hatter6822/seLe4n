@@ -177,6 +177,8 @@ theorem endpointQueueRemoveDual_preserves_objects_invExt
 -- §1  Bind / unbind operations
 -- ============================================================================
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- WS-SM SM6.B (`NotificationBind`): bind notification `notificationId` to TCB
 `tcbId`, setting **both** directions of the relation (`Notification.boundTCB` and
 `TCB.boundNotification`).  Fails with `.illegalState` if either end is already
@@ -208,6 +210,8 @@ def bindNotification (notificationId : SeLe4n.ObjId) (tcbId : SeLe4n.ThreadId) :
         if (st.getObject? notificationId).isSome then .error .illegalState
         else .error .objectNotFound
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- WS-SM SM6.B (`UnbindNotification`): unbind TCB `tcbId` from its bound
 notification, clearing **both** directions.  Fails with `.illegalState` if the TCB
 is not bound.  Fail-safe: if the notification record has vanished, the TCB side is

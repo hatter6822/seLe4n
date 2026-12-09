@@ -45,6 +45,8 @@ def endpointSendDualChecked
     else
       .error .flowDenied
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- Policy-checked capability mint: verifies that information may flow from
 the source CNode's security domain to the destination CNode's security domain
 before delegating to `cspaceMintWithCdt` for CDT-tracked derivation.
@@ -572,6 +574,8 @@ Findings addressed:
 This section adds 4 new policy-checked wrappers and their correctness theorems,
 extending the enforcement boundary from 3 to 7 policy-gated operations. -/
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- WS-H8/H-07: Policy-checked notification signal: verifies that information
 may flow from the signaler's security domain to the notification object's
 security domain before delegating to `notificationSignal`.

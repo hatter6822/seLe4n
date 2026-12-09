@@ -262,6 +262,8 @@ theorem pageMappingAligned_of_mapPage {root root' : VSpaceRoot} {vaddr : SeLe4n.
   simp [pageMappingAligned, pageBytes, VSpaceRoot.mapPage_pageAligned hMap,
     VSpaceRoot.mapPage_vaddrAligned hMap]
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- WS-H11/S6-B/V4-E: Core VSpace map transition — page table only, no TLB flush.
 
 **Internal proof decomposition helper.** This function operates on the page table
@@ -305,6 +307,8 @@ def vspaceMapPage (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr) (paddr : SeLe4n.PA
                 rootId 4 (leafEntryIndex vaddr) (userPageDescriptorValue paddr perms) 0
                 (recordPhysicalWrites st (mappingStore? st root' vaddr).toList)
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- WS-H11/A-05/S6-B/V4-E: Address-bounds-checked VSpace map — no TLB flush.
 
 **Internal proof decomposition helper.** Use `vspaceMapPageCheckedWithFlush`
@@ -331,6 +335,8 @@ def vspaceMapPageChecked (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr) (paddr : Se
     else if paddr.toNat % pageBytes != 0 then .error .alignmentError
     else vspaceMapPage asid vaddr paddr perms st
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- S6-B/V4-E: Core VSpace unmap transition — page table only, no TLB flush.
 
 **Internal proof decomposition helper.** Use `vspaceUnmapPageWithFlush` for
@@ -421,6 +427,8 @@ def vspaceUnmapPageWithFlush (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr) : Kerne
     | .ok ((), st') =>
         .ok ((), { st' with tlb := adapterFlushTlbByVAddr st'.tlb asid vaddr })
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- R7-A.3/M-17/S6-A: **Production entry point** — address-bounds-checked map with TLB flush.
 This is the recommended entry point for user-space-initiated VSpace map operations. -/
 def vspaceMapPageCheckedWithFlush (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)

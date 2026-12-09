@@ -78,6 +78,8 @@ derivation in this slice. -/
 def capAttenuates (parent derived : Capability) : Prop :=
   derived.target = parent.target ∧ ∀ right, right ∈ derived.rights → right ∈ parent.rights
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- Lookup a capability at `(cnode, slot)` with typed CNode checking.
 
 AN10 residual closure (R1): the absent-arm is migrated to the `getCNode?`
@@ -102,6 +104,8 @@ slot's own `some` cell as the result. -/
 @[noinline] def lookupSlotCapOut (st : SystemState) (addr : CSpaceAddr) : Option Capability :=
   SystemState.lookupSlotCap st addr
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- WS-UC UC4: `cspaceLookupSlot` as compiled: the slot is read out of line
 (`lookupSlotCapOut`), so no cell taken from the address or the slot holds the
 result. -/
@@ -998,6 +1002,8 @@ def resolveCNodeOpSlotsImpl (callerTid : SeLe4n.ThreadId) (destRoot : Capability
   | error e => rfl
   | ok p => rfl
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- Insert a capability into an empty slot.
 
 WS-E4/H-02: Guarded against occupied-slot overwrites. If the target slot
@@ -1030,6 +1036,8 @@ def cspaceInsertSlot (addr : CSpaceAddr) (cap : Capability) : Kernel Unit :=
               storeObject addr.cnode (.cnode cn') st
     | none => .error .objectNotFound
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- `cspaceInsertSlot` as compiled: the CNode is written where it lies
 (`storeCNodeWith`) once the checks have read it, so a CNode nothing else holds
 is changed in place rather than copied and stored again (WS-ZA ZA5.3 part 6). -/
@@ -1486,6 +1494,8 @@ theorem mintDerivedCapNonNull_ok_implies_mintDerivedCap_ok
     subst hMintNN
     exact hMint
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- Mint from source slot and insert into destination slot under attenuation checks.
 
 **CDT-untracked base operation (C-01)**: This function creates capabilities
@@ -2224,6 +2234,8 @@ theorem cspaceRevoke_ok_decompose (addr : CSpaceAddr) (st st' : SystemState)
 -- WS-E4/C-02: Capability copy, move, and mutate operations
 -- ============================================================================
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- WS-E4/C-02: Copy a capability from source to destination, its rights
 masked by `mask` (seL4's `CNode_Copy`, `maskCapRights`).
 
@@ -2298,6 +2310,8 @@ theorem cspaceCopy_ok_decompose {src dst : CSpaceAddr} {mask : AccessRightSet}
           exact ⟨cap, st2, rfl, hN', hI, hU, h.symm⟩
         · rw [hU] at h; cases h
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- WS-E4/C-02: Move a capability from source to destination.
 
 The source slot is cleared and the capability is placed in the destination.
@@ -2437,6 +2451,8 @@ def cspaceMutate (addr : CSpaceAddr) (rights : AccessRightSet)
 -- WS-E4/C-03: CDT-aware mint
 -- ============================================================================
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- WS-E4/C-03: Mint a derived capability and record a CDT derivation edge. -/
 def cspaceMintWithCdt (src dst : CSpaceAddr) (rights : AccessRightSet)
     (badge : Option SeLe4n.Badge) : Kernel Unit :=

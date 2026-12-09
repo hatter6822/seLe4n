@@ -129,6 +129,8 @@ theorem mapEpochRoomFor_iff (n : Nat) :
     · exact h
   · exact Or.inr
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **PR #904 review (`v0.36.41`): give a capability's new mapping its epoch.**
 The frame's current `mapEpoch` is written beside the translation in the address
 space the ASID resolves to (`VSpaceRoot.mappingEpochs`), the frame's counter

@@ -2754,6 +2754,8 @@ def registerServiceWordsPerform (st : SystemState) (epId : SeLe4n.ObjId)
       (serviceRecordOfWords ifaceId methodCount maxMessageSize maxResponseSize requiresGrant cap))
   | none => st
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **The register's refusal, on its words**: `0` when every check of
 `registerServiceChecked` passes on the endpoint `epId` the capability names,
 otherwise the first that fails, in its order — the flow (`1`), a registration
@@ -2822,6 +2824,8 @@ theorem registerServiceChecked_refused (ctx : LabelingContext) (tid : SeLe4n.Thr
       · rfl
   · simp only [↓reduceIte, registerServiceRefusalError]; rfl
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- `dispatchServiceRegisterBy`, refusal-carrying: the endpoint resolved in
 continuation form (`resolveServiceEndpointK`), then the checks read first (the
 flow check and `registerServiceAdmitted`) and the state handed to the write

@@ -2768,6 +2768,8 @@ theorem resolveSchedContextBindThread_refuses_idle_capability
   unfold syscallLookupArgumentCap syscallLookupCap syscallResolveCap
   simp only [SyscallGate.lookupSlot_mk, hRef, hSlot, hIdle, if_true, KernelError.forArgumentCap]
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **WS-BP BP7.1 (`v0.36.4`): the frame a `.vspaceMap` installs is one the
 caller holds a capability to, resolved through the caller's own CSpace — never
 a raw physical address.**
@@ -3939,6 +3941,8 @@ theorem carveRequestWordsK_eq {α : Type} (st : SystemState) (executingCore : Co
   all_goals simp only [carveRequestWordsK, carveRequestOf?]
   all_goals split <;> rfl
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **WS-BP BP7.1 (`v0.36.5`, child untypeds at slice 4, `v0.36.8`): the live
 `.untypedRetype` arm's transition** — seL4's `seL4_Untyped_Retype`, at every
 object kind since WS-ZA ZA5.4 part 14.
@@ -4029,6 +4033,8 @@ def irqHandlerSetNotificationFromCap (tid : SeLe4n.ThreadId)
       | .error e => .error (e.forArgumentCap irqHandlerNotificationCapNumber)
       | .ok (src, _, _) => irqHandlerSetNotification executingCore line src st
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **WS-SX SX53.2 part 3: the live `.asidPoolAssign` arm's transition** —
 seL4's `seL4_ARM_ASIDPool_Assign`.  The VSpace root capability is the caller's
 extra capability 0 (`root?`; none is `seL4_TruncatedMessage`, as seL4 refuses a
@@ -4088,6 +4094,8 @@ def resolveMakePoolSlots (callerTid : SeLe4n.ThreadId) (utAddr rootAddr : SeLe4n
       | .error f => .error (.failedLookup false f)
       | .ok rootRef => .ok (parent, SystemState.lookupSlotCap st rootRef)
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **WS-SX SX53.2 part 6: the live `.asidControlMakePool` arm's transition** —
 seL4's `seL4_ARM_ASIDControl_MakePool`.  The decode (seL4's `length < 2`), then
 the untyped and the destination root, the caller's extra capabilities 0 and 1
@@ -4645,6 +4653,8 @@ def frameCapObjId (cap : Capability) : SeLe4n.ObjId :=
   | .object id => id
   | _ => SeLe4n.ObjId.sentinel
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **WS-BP BP7.1: the `.vspaceMap` arm past its address-space check, named.**
 
 Resolve the invoked frame capability (`resolveVSpaceMapFrame`), check what
@@ -5113,6 +5123,8 @@ def remapAddressHeldOnce (st : SystemState) (args : VSpaceMapArgs) : Bool :=
   | some (_, root) => root.mappings.keyOnlyAt args.vaddr
   | none => false
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **`seL4_ARM_Page_Map` on a frame capability: a fresh mapping, or a remap.**
 seL4's `decodeARMFrameInvocation` takes a capability whose recorded mapping is
 in place as a remap, and decides all of its refusals before it writes
@@ -5250,6 +5262,8 @@ theorem vspaceMapOrRemapFromFrameCap_closed {tid : SeLe4n.ThreadId}
   · exact hMap _ _ hM
   · exact hTrans _ _ _ (hUnmap _ _ hU) (hMap _ _ hM)
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **The `.tcbBindNotification` arm, with its bind as a parameter.**  The
 notification is extra capability 0 (WS-SX SX6.4, `tcbBindNotificationArgsOf`),
 resolved through the caller's CSpace; `bind` then binds it to the TCB the
@@ -9804,6 +9818,8 @@ step over the pre-state's taint (`dispatchCheckedArmThenTaintFused_eq`). -/
           st.declassificationAudit.length
           (sourceTaint (planSourceWords (syscallTaintPlan st tid decoded) st)) st
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **The compiled general dispatcher's arm and taint step, once the caller's
 gate is known** (WS-SX SX36): a reply-receive whose reply answers and whose
 receive capability the gate refuses runs the one compiled after-reply route

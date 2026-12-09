@@ -197,6 +197,8 @@ already mapped; `none` where these checks pass. -/
         else none
 
 open Architecture.SyscallArgDecode in
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **The refusal a fresh frame map answers past the frame's own checks**: the
 checks' refusals (`vspaceMapFreshChecksRefusalAt`), then a frame whose epoch
 counter has no room left (`resourceExhausted`, the epoch tag's refusal,

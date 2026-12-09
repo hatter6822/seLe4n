@@ -462,6 +462,8 @@ noncomputable def _root_.SeLe4n.Model.VSpaceRoot.withoutTableSlot (root : VSpace
 no address space `invalidCapNumber = 1`). -/
 def pageTableMapRootCapNumber : UInt64 := 1
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **`seL4_ARM_PageTable_Map`**: install the page table `tableId` in the address
 space `rootId` at the shallowest level the walk to `vaddr` is missing. -/
 def pageTableMap (tableId rootId : SeLe4n.ObjId) (vaddr : SeLe4n.VAddr) : Kernel Unit :=
@@ -553,6 +555,8 @@ theorem performDetachWrites_of_not_live {st : SystemState} {root : VSpaceRoot}
     (performDetachWrites st root inst table).scheduler = st.scheduler := by
   unfold performDetachWrites; split <;> simp [tlbInvalidateAsidBroadcast_scheduler]
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **`seL4_ARM_PageTable_Unmap`** (seL4's `performPageTableInvocationUnmap`):
 take the table `tableId` out of the address space it is installed in, with
 everything that translated through it (`VSpaceRoot.withoutSubtree`), its page

@@ -676,6 +676,8 @@ def untypedNextChild (ut : UntypedObject) (idx : Nat) (parentId : SeLe4n.ObjId)
     isDevice := ut.isDevice
     parent := some parentId }
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **WS-BP BP7.1 slice 4: the capability a carve hands back for a child
 untyped.**  Read, write and retype — the rights the boot hands the root task for
 its own untypeds (`rpi5RootTaskUntypeds`), so a carved untyped is exactly as
@@ -839,6 +841,8 @@ def CarveRequest.objectType : CarveRequest → KernelObjectType
   | .schedContext _ => .schedContext
   | .asidPool _ => .asidPool
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- The object a request carves out of `ut` (stored at `untypedId`) at free
 index `idx`, to be stored at `childId`.  A kernel object carries the id it is
 stored at as its own identity (`KernelObject.embeddedIdentityMatches`). -/
@@ -857,6 +861,8 @@ def CarveRequest.object (untypedId childId : SeLe4n.ObjId) (ut : UntypedObject) 
       .schedContext (SeLe4n.Kernel.SchedContext.empty (SeLe4n.SchedContextId.ofObjId childId))
   | .asidPool k => .asidPool { slot := k, entries := AsidPoolTable.freshPool asidPoolSize }
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- `CarveRequest.object` as compiled: the endpoint and the notification, built
 from constant fields alone, are closed terms the compiler would hold as one
 shared static value, so the first in-place write to a carved one (a receive's
