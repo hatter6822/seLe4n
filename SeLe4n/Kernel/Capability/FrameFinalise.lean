@@ -1241,8 +1241,6 @@ theorem vspaceUnmapFrameCapTeardownAt_objects_ne (ec : Concurrency.CoreId)
           rw [hS]
           exact RobinHood.RHTable.get?_insert_ne_of_findsInPlace x _ hIn hNe
         rw [Architecture.writeSlotEntryState_get?_of_not_table (by decide)
-          (RobinHood.RHTable.noResizeDue_of_findsInPlace (k := rid) (by
-            rw [hS, RobinHood.RHTable.findsInPlace_insert_of_findsInPlace _ _ hIn]; exact hIn))
           (fun t h => hXT t (hS0 ▸ h)), hS0]
   unfold vspaceUnmapFrameCapTeardownAt
   split
@@ -2038,12 +2036,7 @@ theorem unmapPageState_root_of_admitted {ec : Concurrency.CoreId} {asid : SeLe4n
   have hS1 : (X.storeVSpaceRootWith rootId (rootWithoutMapping vaddr)).objects[rootId]? =
       some (.vspaceRoot (rootWithoutMapping vaddr root)) := by
     rw [hO1, RHTable_getElem?_eq_get?, RHTable.get?_insert_self_of_findsInPlace _ hIn']
-  have hNo : (X.storeVSpaceRootWith rootId (rootWithoutMapping vaddr)).objects.noResizeDue := by
-    rw [hO1]
-    refine RHTable.noResizeDue_of_findsInPlace (k := rootId) ?_
-    rw [RHTable.findsInPlace_insert_of_findsInPlace rootId _ hIn']
-    exact hIn'
-  rw [Architecture.writeSlotEntryState_get?_of_not_table (by decide) hNo
+  rw [Architecture.writeSlotEntryState_get?_of_not_table (by decide)
     (fun t h => by rw [hS1] at h; cases h)]
   exact hS1
 
@@ -2178,7 +2171,7 @@ theorem detachTableAt_root (inst : PageTableInstall) (table : SeLe4n.ObjId) (st 
       RHTable.get?_insert_self_of_findsInPlace _ hInStored]
     exact ⟨_, rfl, Architecture.mappings_withTopEntry _ _ _ _⟩
   · rw [Architecture.writeSlotEntryState_get?_of_not_table (by omega)
-      (RHTable.noResizeDue_of_findsInPlace hInStored) (fun t h => by rw [hS1] at h; cases h)]
+      (fun t h => by rw [hS1] at h; cases h)]
     exact ⟨_, hS1, rfl⟩
 
 /-- **The finalisation of a deleted page-table capability, as compiled**: when

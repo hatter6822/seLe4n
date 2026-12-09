@@ -594,21 +594,10 @@ theorem resumeAdmitted_retirePendingFault {st : SystemState}
         simp only [hClear, Bool.not_false, Bool.true_or, Bool.and_true]
         exact h.1
 
-/-- `vspaceMapFromFrameCap` on its arguments' fields, out of line: an arm that
-falls back to the operation passes the fields it already holds, so the record
-is built only on that fallback, not on every map (`vspaceMapFromFrameCapFields_eq`). -/
-@[noinline] def vspaceMapFromFrameCapFields (tid : SeLe4n.ThreadId)
-    (executingCore : Concurrency.CoreId) (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
-    (frame : SeLe4n.CPtr) (perms : PagePermissions) : Kernel Unit :=
-  vspaceMapFromFrameCap tid executingCore { asid, vaddr, frame, perms }
-
-theorem vspaceMapFromFrameCapFields_eq (tid : SeLe4n.ThreadId)
-    (executingCore : Concurrency.CoreId) (args : VSpaceMapArgs) :
-    vspaceMapFromFrameCapFields tid executingCore args.asid args.vaddr args.frame args.perms =
-      vspaceMapFromFrameCap tid executingCore args := rfl
-
-/-- `vspaceMapOrRemapFromFrameCap` on its arguments' fields, out of line, for the
-same reason (`vspaceMapOrRemapFromFrameCapFields_eq`). -/
+/-- `vspaceMapOrRemapFromFrameCap` on its arguments' fields, out of line: an arm
+that falls back to the operation passes the fields it already holds, so the
+record is built only on that fallback, not on every map
+(`vspaceMapOrRemapFromFrameCapFields_eq`). -/
 @[noinline] def vspaceMapOrRemapFromFrameCapFields (tid : SeLe4n.ThreadId)
     (executingCore : Concurrency.CoreId) (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
     (frame : SeLe4n.CPtr) (perms : PagePermissions) : Kernel Unit :=
@@ -1175,8 +1164,9 @@ refusal is read where it is, never rebuilt. -/
                     (fun st => vspaceMapPerformAt executingCore args.asid args.vaddr frame.base
                       args.perms rootId (frameCapObjId frameCap) frameCnode frameSlot st)
                     (fun st => vspaceMapFreshRefusalAt st args frame)
-                    (vspaceMapFromFrameCapFields tid executingCore args.asid args.vaddr
-                      args.frame args.perms) st)
+                    -- Never taken: the checks are exact
+                    -- (`vspaceMapAdmittedAt_of_freshRefusalAt_none`).
+                    (fun _ => .error .illegalState) st)
     | _ => .error (.invalidCapability 0, st)
   | .vspaceUnmap =>
     match cap.target with
@@ -2139,9 +2129,10 @@ theorem dispatchInvocationByR_eq_of_ordinary (ctx : LabelingContext) (sid : Sysc
                     simp only [dispatchInvocationBy, hD, hX, hO, vspaceMapOrRemapFromFrameCap, hRs,
                       hLive', Bool.false_eq_true, ↓reduceIte,
                       vspaceMapFromFrameCap_of_freshRefusalAt hRs hFA hLive' hC' hE]
-                  · intro _ _
-                    simp only [dispatchInvocationBy, hD, hX, hO, vspaceMapOrRemapFromFrameCap, hRs,
-                      hLive', Bool.false_eq_true, ↓reduceIte, vspaceMapFromFrameCapFields_eq]
+                  · intro hA hNo
+                    obtain ⟨_, _, _, _, _, _, r, hRA⟩ := resolvePageMapOperands_ok hO
+                    rw [vspaceMapAdmittedAt_of_freshRefusalAt_none hFA hLive' hC' hRA hNo] at hA
+                    cases hA
     all_goals rfl
   case vspaceUnmap =>
     cases target

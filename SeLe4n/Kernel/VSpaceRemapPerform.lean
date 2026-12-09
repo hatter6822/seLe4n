@@ -101,10 +101,10 @@ theorem vspaceUnmapPerformAt_keys {ec : Concurrency.CoreId} {asid : SeLe4n.ASID}
       = some (.vspaceRoot (rootWithoutMapping vaddr root)) := by
     rw [hOR, RHTable_getElem?_eq_get?, RHTable.get?_insert_self_of_findsInPlace _ hInR]
   refine ⟨?_, fun x hx hX => ?_, fun x t hT => ?_, fun k => ?_⟩
-  · rw [hO, Architecture.writeSlotEntryState_get?_of_not_table (by decide) hNo
+  · rw [hO, Architecture.writeSlotEntryState_get?_of_not_table (by decide)
       (fun t h => by rw [hRR] at h; cases h)]
     exact hRR
-  · rw [hO, Architecture.writeSlotEntryState_get?_of_not_table (by decide) hNo
+  · rw [hO, Architecture.writeSlotEntryState_get?_of_not_table (by decide)
       (fun t h => by rw [hNe x hx] at h; exact hX t h)]
     exact hNe x hx
   · have hx : x ≠ rootId := fun e => by subst e; rw [hR] at hT; cases hT
@@ -299,9 +299,9 @@ theorem vspaceMapAdmittedAt_of_remapInPlace (ec : Concurrency.CoreId)
   unfold Architecture.pageMappingAligned at hAl
   simp only [Bool.and_eq_true] at hAl
   unfold vspaceMapAdmittedAt
-  rw [hAd, hNotLive, hM, hV, hGR0, hFindU, hFindU]
+  rw [hAd, hNotLive, hM, hV, hGR0]
   simp [Architecture.asidTranslationReady, hRes0, hErase, hTr0, hWin, hCan, hPa, hWx,
-    Architecture.pageMappingAligned, hAl.1, hAl.2, hA0, hNI, hH0, hInR, hFF, hRoom]
+    Architecture.pageMappingAligned, hAl.1, hAl.2, hA0, hNI, hH0, hRoom]
 
 open SeLe4n.Kernel.RobinHood in
 /-- **An admitted remap is its writes**: the unmap in place, then the map in
@@ -389,7 +389,7 @@ theorem vspaceMapOrRemapFromFrameCap_of_admitted (tid : SeLe4n.ThreadId)
     have h := hA
     unfold vspaceMapAdmittedAt at h
     simp only [Bool.and_eq_true, Bool.not_eq_true'] at h
-    exact h.1.1.1.1.1.1.1.1.1.1.1.1.2
+    exact h.1.1.1.1.1.1.1.1.1.1.2
   unfold vspaceMapOrRemapFromFrameCap
   rw [hRes]
   simp only [hLive, Bool.false_eq_true, ↓reduceIte]

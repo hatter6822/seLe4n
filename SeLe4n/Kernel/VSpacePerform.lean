@@ -25,12 +25,11 @@ its writes.  A ledger entry a write owes is read back from the object as stored
 after the write (`mappedRootLedger`, `rootSlotLedger`),
 equal to the specification's because the page tables it reads are unchanged.
 
-The checks are each operation's own refusals, plus the ones its stores need to
-be in-slot writes on every table, well-formed or not: the ASID table names the
-root for its ASID (frame map and unmap), and the object table finds each object
-written where it stands (`RHTable.findsInPlace`).  A state where one of these
-fails runs the specification instead (`RefusalCarrying.ofChecked`), so none
-refuses an operation the specification admits.
+The checks are each operation's own refusals, plus the one its stores need to
+be in-slot writes: the ASID table names the root for its ASID (frame map and
+unmap).  No object-table condition is read: every store writes a key the table
+holds, and an insert over a present key never resizes (`RHTable.findsKey_of_get?`,
+`RHTable.get?_insert_ne_of_findsKey`).
 -/
 
 namespace SeLe4n.Kernel
@@ -307,8 +306,10 @@ def vspaceMapPerformAt (ec : Concurrency.CoreId) (asid : SeLe4n.ASID)
 
 /-- WS-ZA ZA5.4: **the frame map's checks**, read from the state before any
 write: `vspaceMapFromFrameCap`'s refusals past the frame resolution, the
-address-space step's (`vspaceMapPageCheckedWithFlushFromState`), and the
-in-place conditions (see the module docstring).  `rootId` is the root the
+address-space step's (`vspaceMapPageCheckedWithFlushFromState`), the ASID
+table naming `rootId`, and the epoch tag's room (`tagFrameMapping`).  Exact:
+past the arm's earlier checks, it fails only where `vspaceMapFreshRefusalAt`
+reads a refusal (`vspaceMapAdmittedAt_of_freshRefusalAt_none`).  `rootId` is the root the
 invoked capability names, which the dispatcher's authorisation check resolved
 for `args.asid`. -/
 @[inline] def vspaceMapAdmittedAt (st : SystemState) (args : VSpaceMapArgs) (frameCap : Capability)
@@ -333,8 +334,6 @@ for `args.asid`. -/
        (root.mappings[args.vaddr]?).isNone
    | none => false) &&
   st.asidHolds args.asid rootId &&
-  st.objects.findsInPlace rootId &&
-  st.objects.findsInPlace (frameCapObjId frameCap) &&
   mapEpochRoomFor frame.mapEpoch
 
 -- ============================================================================
@@ -365,9 +364,11 @@ theorem vspaceMapPageCheckedWithShootdownFromStatePerCore_eq_stepAt
     (hWx : perms.wxCompliant = true) (hAl : Architecture.pageMappingAligned vaddr paddr = true)
     (hCanon : vaddr.isCanonical = true)
     (hBound : paddr.toNat < 2 ^ st.machine.physicalAddressWidth)
-    (hPg : paddr.toNat % Architecture.pageBytes = 0) (hIn : st.objects.findsInPlace rootId = true) :
+    (hPg : paddr.toNat % Architecture.pageBytes = 0) :
     Architecture.vspaceMapPageCheckedWithShootdownFromStatePerCore ec asid vaddr paddr perms st
       = .ok ((), vspaceMapStepAt ec asid vaddr paddr perms rootId st) := by
+  have hIn : st.objects.findsKey rootId = true :=
+    RHTable.findsKey_of_get? (by rw [← RHTable_getElem?_eq_get?]; exact hR)
   have hRes := resolveAsidRoot_of_holds hVa hH hR hAs
   have hFresh : Architecture.vspaceHasTranslation st asid vaddr = false := by
     unfold Architecture.vspaceHasTranslation
@@ -381,7 +382,7 @@ theorem vspaceMapPageCheckedWithShootdownFromStatePerCore_eq_stepAt
   have hObj1 : st1.objects[rootId]? = some (.vspaceRoot (f root)) := by
     show (st.storeVSpaceRootWith rootId f).objects[rootId]? = _
     rw [SystemState.storeVSpaceRootWith_objects hR f, RHTable_getElem?_eq_get?,
-      RHTable.get?_insert_self_of_findsInPlace _ hIn]
+      RHTable.get?_insert_self_of_findsKey _ hIn]
   have hLedger : mappedRootLedger st1 rootId vaddr =
       (Architecture.mappingStore? st (f root) vaddr).toList := by
     unfold mappedRootLedger
@@ -417,7 +418,7 @@ theorem tagFrameMapping_eq_inSlot (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
     (hR : st.objects[rootId]? = some (.vspaceRoot root)) (hAs : root.asid = asid)
     (hVa : asid ≠ SeLe4n.ASID.invalid)
     (hH : st.asidHolds asid rootId = true) (hFr : st.objects[frameId]? = some (.frame fr))
-    (hIn : st.objects.findsInPlace rootId = true) (hNe : rootId ≠ frameId)
+    (hNe : rootId ≠ frameId)
     (hRoom : mapEpochRoomFor fr.mapEpoch = true)
     (hD : Architecture.mappingDescriptorWord root vaddr = d) :
     tagFrameMapping asid vaddr frameId perms st =
@@ -425,6 +426,8 @@ theorem tagFrameMapping_eq_inSlot (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
         d fr.mapEpoch.toUInt64
         (st.storeVSpaceRootWith rootId (rootWithEpoch vaddr fr.mapEpoch))).storeFrameWith
         frameId (frameWithNextEpoch perms)) := by
+  have hIn : st.objects.findsKey rootId = true :=
+    RHTable.findsKey_of_get? (by rw [← RHTable_getElem?_eq_get?]; exact hR)
   have hRes := resolveAsidRoot_of_holds hVa hH hR hAs
   have hG : st.getFrame? frameId = some fr := by simp only [SystemState.getFrame?, hFr]
   have hS1 := SystemState.storeObject_vspaceRoot_eq_storeVSpaceRootWith hR
@@ -432,17 +435,14 @@ theorem tagFrameMapping_eq_inSlot (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
   have hO4 := SystemState.storeVSpaceRootWith_objects hR (rootWithEpoch vaddr fr.mapEpoch)
   have hFr4 : (st.storeVSpaceRootWith rootId (rootWithEpoch vaddr fr.mapEpoch)).objects[frameId]?
       = some (.frame fr) := by
-    rw [hO4, RHTable_getElem?_eq_get?, RHTable.get?_insert_ne_of_findsInPlace _ _ hIn hNe]
+    rw [hO4, RHTable_getElem?_eq_get?, RHTable.get?_insert_ne_of_findsKey _ _ hIn hNe]
     exact hFr
-  have hFindsRoot : (st.storeVSpaceRootWith rootId (rootWithEpoch vaddr fr.mapEpoch)).objects.findsInPlace
-      rootId = true := by
-    rw [hO4, RHTable.findsInPlace_insert_of_findsInPlace _ _ hIn]; exact hIn
   have hFrW : (Architecture.writeSlotEntryState rootId 4 (Architecture.leafEntryIndex vaddr)
       d fr.mapEpoch.toUInt64
       (st.storeVSpaceRootWith rootId (rootWithEpoch vaddr fr.mapEpoch))).objects[frameId]?
       = some (.frame fr) := by
     rw [Architecture.writeSlotEntryState_get?_of_not_table (by decide)
-      (RHTable.noResizeDue_of_findsInPlace hFindsRoot) (fun t h => by rw [hFr4] at h; cases h)]
+      (fun t h => by rw [hFr4] at h; cases h)]
     exact hFr4
   have hS2 := SystemState.storeObject_frame_eq_storeFrameWith hFrW (frameWithNextEpoch perms)
   unfold tagFrameMapping
@@ -534,59 +534,54 @@ theorem vspaceMapFromFrameCap_of_admitted (tid : SeLe4n.ThreadId) (ec : Concurre
   have hR : st.objects[rootId]? = some (.vspaceRoot root) :=
     (SystemState.getVSpaceRoot?_eq_some_iff st rootId root).1 hGR
   simp only [hFA, hV, hGR, Bool.true_and, Bool.and_eq_true, Bool.not_eq_true',
-    beq_iff_eq, decide_eq_true_eq, Option.isNone_iff_eq_none, hFid] at hA
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hWin, hLive⟩, hReady⟩, -⟩, hCanon⟩, hBound⟩, hPg⟩, hWx⟩, hAl⟩,
-    ⟨⟨hAs, hVa⟩, hFresh⟩⟩, hH⟩, hInR⟩, hInF⟩, hRoom⟩ := hA
+    beq_iff_eq, decide_eq_true_eq, Option.isNone_iff_eq_none] at hA
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hWin, hLive⟩, hReady⟩, -⟩, hCanon⟩, hBound⟩, hPg⟩, hWx⟩, hAl⟩,
+    ⟨⟨hAs, hVa⟩, hFresh⟩⟩, hH⟩, hRoom⟩ := hA
   have hNe : rootId ≠ frameObjId := by
     intro h; rw [h, hFr] at hR; cases hR
+  have hKR : st.objects.findsKey rootId = true :=
+    RHTable.findsKey_of_get? (by rw [← RHTable_getElem?_eq_get?]; exact hR)
   -- the address-space step
   have hStep := vspaceMapPageCheckedWithShootdownFromStatePerCore_eq_stepAt ec args.asid args.vaddr
-    frame.base args.perms rootId root st hR hAs hVa hH hFresh hWx hAl hCanon hBound hPg hInR
+    frame.base args.perms rootId root st hR hAs hVa hH hFresh hWx hAl hCanon hBound hPg
   let f := rootWithMapping args.vaddr frame.base args.perms
   let st3 := vspaceMapStepAt ec args.asid args.vaddr frame.base args.perms rootId st
   obtain ⟨hO3, hA3⟩ := vspaceMapStepAt_objects ec args.asid args.vaddr frame.base args.perms rootId st
-  -- the root store, then the leaf entry: an in-place insert over a present key
+  -- the root store, then the leaf entry: inserts over present keys, which never resize
   let sR := st.storeVSpaceRootWith rootId f
   have hOR : sR.objects = st.objects.insert rootId (.vspaceRoot (f root)) :=
     SystemState.storeVSpaceRootWith_objects hR f
-  have hInRR : sR.objects.findsInPlace rootId = true := by
-    rw [hOR, RHTable.findsInPlace_insert_of_findsInPlace _ _ hInR]; exact hInR
-  have hNoR : sR.objects.noResizeDue := RHTable.noResizeDue_of_findsInPlace hInRR
   have hRR : sR.objects[rootId]? = some (.vspaceRoot (f root)) := by
-    rw [hOR, RHTable_getElem?_eq_get?, RHTable.get?_insert_self_of_findsInPlace _ hInR]
+    rw [hOR, RHTable_getElem?_eq_get?, RHTable.get?_insert_self_of_findsKey _ hKR]
   have hKeep : ∀ x, (∀ t, sR.objects[x]? ≠ some (KernelObject.pageTable t)) →
       st3.objects[x]? = sR.objects[x]? := fun x hX => by
-    rw [hO3]; exact Architecture.writeSlotEntryState_get?_of_not_table (by decide) hNoR hX
-  have hFind : ∀ k, st3.objects.findsInPlace k = sR.objects.findsInPlace k := fun k => by
-    rw [hO3]; exact Architecture.writeSlotEntryState_findsInPlace k (by decide) hNoR
+    rw [hO3]; exact Architecture.writeSlotEntryState_get?_of_not_table (by decide) hX
   have hA3' : st3.asidPools = st.asidPools := by
     rw [hA3, SystemState.storeVSpaceRootWith_asidPools]
   have hR3 : st3.objects[rootId]? = some (.vspaceRoot (f root)) := by
     rw [hKeep rootId (fun t h => by rw [hRR] at h; cases h), hRR]
   have hFrR : sR.objects[frameObjId]? = some (.frame frame) := by
-    rw [hOR, RHTable_getElem?_eq_get?, RHTable.get?_insert_ne_of_findsInPlace _ _ hInR hNe]
+    rw [hOR, RHTable_getElem?_eq_get?, RHTable.get?_insert_ne_of_findsKey _ _ hKR hNe]
     exact hFr
   have hFr3 : st3.objects[frameObjId]? = some (.frame frame) := by
     rw [hKeep frameObjId (fun t h => by rw [hFrR] at h; cases h), hFrR]
-  have hInAfterStep : st3.objects.findsInPlace rootId = true := by
-    rw [hFind]; exact hInRR
   have hP3 : ∀ oid, st3.asidPoolAt? oid = st.asidPoolAt? oid := fun oid => by
     have hW : st3.asidPoolAt? oid = (Architecture.writeSlotEntryState rootId 4
         (Architecture.leafEntryIndex args.vaddr)
         (Architecture.userPageDescriptorValue frame.base args.perms) 0 sR).asidPoolAt? oid := by
       unfold SystemState.asidPoolAt?; rw [hO3]
-    rw [hW, Architecture.writeSlotEntryState_asidPoolAt? oid (by decide) hNoR]
+    rw [hW, Architecture.writeSlotEntryState_asidPoolAt? oid (by decide)]
     unfold SystemState.asidPoolAt?
     by_cases hk : rootId = oid
     · subst hk; rw [hRR, hR]
-    · rw [hOR, RHTable_getElem?_eq_get?, RHTable.get?_insert_ne_of_findsInPlace _ _ hInR hk,
+    · rw [hOR, RHTable_getElem?_eq_get?, RHTable.get?_insert_ne_of_findsKey _ _ hKR hk,
         ← RHTable_getElem?_eq_get?]
   have hH3 : st3.asidHolds args.asid rootId = true := by
     refine SystemState.asidHolds_of_asidLookup ?_
     rw [SystemState.asidLookup_congr (SystemState.asidPoolView_congr hA3' hP3)]
     exact SystemState.asidLookup_of_asidHolds hH
   have hTag := tagFrameMapping_eq_inSlot args.asid args.vaddr rootId frameObjId (perms := args.perms) st3 (f root) frame
-    hR3 hAs hVa hH3 hFr3 hInAfterStep hNe hRoom (d := rootDescriptorWordOf st3 rootId args.vaddr)
+    hR3 hAs hVa hH3 hFr3 hNe hRoom (d := rootDescriptorWordOf st3 rootId args.vaddr)
     (by unfold rootDescriptorWordOf; simp only [SystemState.getVSpaceRoot?, hR3])
   have hEpoch : frameMapEpochOf st3 frameObjId = frame.mapEpoch := by
     unfold frameMapEpochOf; simp only [SystemState.getFrame?, hFr3]
@@ -598,22 +593,18 @@ theorem vspaceMapFromFrameCap_of_admitted (tid : SeLe4n.ThreadId) (ec : Concurre
   have hO4r : st4r.objects = st3.objects.insert rootId
       (.vspaceRoot (rootWithEpoch args.vaddr frame.mapEpoch (f root))) :=
     SystemState.storeVSpaceRootWith_objects hR3 _
-  have hNo4r : st4r.objects.noResizeDue := by
-    refine RHTable.noResizeDue_of_findsInPlace (k := rootId) ?_
-    rw [hO4r, RHTable.findsInPlace_insert_of_findsInPlace _ _ hInAfterStep]; exact hInAfterStep
+  have hK3 : st3.objects.findsKey rootId = true :=
+    RHTable.findsKey_of_get? (by rw [← RHTable_getElem?_eq_get?]; exact hR3)
   have hKeep4 : ∀ x, (∀ t, st4r.objects[x]? ≠ some (KernelObject.pageTable t)) →
       st4.objects[x]? = st4r.objects[x]? := fun x hX =>
-    Architecture.writeSlotEntryState_get?_of_not_table (by decide) hNo4r hX
+    Architecture.writeSlotEntryState_get?_of_not_table (by decide) hX
   have hFr4r : st4r.objects[frameObjId]? = some (.frame frame) := by
-    rw [hO4r, RHTable_getElem?_eq_get?, RHTable.get?_insert_ne_of_findsInPlace _ _ hInAfterStep hNe]
+    rw [hO4r, RHTable_getElem?_eq_get?, RHTable.get?_insert_ne_of_findsKey _ _ hK3 hNe]
     exact hFr3
   have hFr4 : st4.objects[frameObjId]? = some (.frame frame) := by
     rw [hKeep4 _ (fun t h => by rw [hFr4r] at h; cases h)]; exact hFr4r
-  have hInF4 : st4.objects.findsInPlace frameObjId = true := by
-    rw [Architecture.writeSlotEntryState_findsInPlace _ (by decide) hNo4r, hO4r,
-      RHTable.findsInPlace_insert_of_findsInPlace _ _ hInAfterStep, hFind, hOR,
-      RHTable.findsInPlace_insert_of_findsInPlace _ _ hInR]
-    exact hInF
+  have hK4 : st4.objects.findsKey frameObjId = true :=
+    RHTable.findsKey_of_get? (by rw [← RHTable_getElem?_eq_get?]; exact hFr4)
   have hO5 : st5.objects = st4.objects.insert frameObjId (.frame (frameWithNextEpoch args.perms frame)) :=
     SystemState.storeFrameWith_objects hFr4 _
   obtain ⟨cn, hCn, hLk⟩ : ∃ cn, st.objects[frameSlot.cnode]? = some (.cnode cn) ∧
@@ -632,18 +623,18 @@ theorem vspaceMapFromFrameCap_of_admitted (tid : SeLe4n.ThreadId) (ec : Concurre
   have hCF : frameSlot.cnode ≠ frameObjId := by intro h; rw [h, hFr] at hCn; cases hCn
   have hCnR : sR.objects[frameSlot.cnode]? = some (.cnode cn) := by
     rw [hOR, RHTable_getElem?_eq_get?,
-      RHTable.get?_insert_ne_of_findsInPlace _ _ hInR (Ne.symm hCR)]
+      RHTable.get?_insert_ne_of_findsKey _ _ hKR (Ne.symm hCR)]
     exact hCn
   have hCn3 : st3.objects[frameSlot.cnode]? = some (.cnode cn) := by
     rw [hKeep _ (fun t h => by rw [hCnR] at h; cases h), hCnR]
   have hCn5 : st5.objects[frameSlot.cnode]? = some (.cnode cn) := by
     have hCn4r : st4r.objects[frameSlot.cnode]? = some (.cnode cn) := by
       rw [hO4r, RHTable_getElem?_eq_get?,
-        RHTable.get?_insert_ne_of_findsInPlace _ _ hInAfterStep (Ne.symm hCR),
+        RHTable.get?_insert_ne_of_findsKey _ _ hK3 (Ne.symm hCR),
         ← RHTable_getElem?_eq_get?]
       exact hCn3
     rw [hO5, RHTable_getElem?_eq_get?,
-      RHTable.get?_insert_ne_of_findsInPlace _ _ hInF4 (Ne.symm hCF), ← RHTable_getElem?_eq_get?,
+      RHTable.get?_insert_ne_of_findsKey _ _ hK4 (Ne.symm hCF), ← RHTable_getElem?_eq_get?,
       hKeep4 _ (fun t h => by rw [hCn4r] at h; cases h)]
     exact hCn4r
   have hRec := cspaceRecordFrameMapping_eq_recordAt st5 frameSlot
@@ -667,6 +658,99 @@ theorem vspaceMapFromFrameCap_of_admitted (tid : SeLe4n.ThreadId) (ec : Concurre
     rootId st) frameObjId = frame.mapEpoch from hEpoch]
   rfl
 
+
+open SeLe4n.Kernel.RobinHood in
+/-- **A frame map whose frame has no epoch left is refused with
+`resourceExhausted`**, on the state the call was made in: every earlier check
+passes, the address-space step runs, and the epoch tag refuses before either of
+its stores (`tagFrameMapping`).  The last refusal `vspaceMapFreshRefusalAt`
+reads. -/
+theorem vspaceMapFromFrameCap_of_epochExhausted (tid : SeLe4n.ThreadId) (ec : Concurrency.CoreId)
+    (args : VSpaceMapArgs) (st : SystemState) (frameSlot : CSpaceAddr) (frameCap : Capability)
+    (frame : FrameObject) (rid : SeLe4n.ObjId) (root : VSpaceRoot)
+    (hRes : resolveVSpaceMapFrame tid args st = .ok (frameSlot, frameCap, frame))
+    (hFA : frameMappingAdmissible frameCap frame args.perms = .ok ())
+    (hWin : args.vaddr.inUserWindow = true)
+    (hLive : capabilityMappingLive st frameCap = false)
+    (hReady : Architecture.asidTranslationReady st args.asid args.vaddr = true)
+    (hV : validateVSpaceMapPermsForMemoryKind frame.base args.perms st.machine.memoryMap =
+      .ok args.perms)
+    (hCanon : args.vaddr.isCanonical = true)
+    (hBound : frame.base.toNat < 2 ^ st.machine.physicalAddressWidth)
+    (hPg : frame.base.toNat % Architecture.pageBytes = 0)
+    (hWx : args.perms.wxCompliant = true)
+    (hAl : Architecture.pageMappingAligned args.vaddr frame.base = true)
+    (hRA : Architecture.resolveAsidRoot st args.asid = some (rid, root))
+    (hFresh : root.mappings[args.vaddr]? = none)
+    (hRoom : mapEpochRoomFor frame.mapEpoch = false) :
+    vspaceMapFromFrameCap tid ec args st = .error .resourceExhausted := by
+  obtain ⟨_, frameObjId, _, _, hTgt, hFrame, _, _⟩ :=
+    resolveVSpaceMapFrame_ok_authorised tid args st frameSlot frameCap frame hRes
+  have hFid : frameCapObjId frameCap = frameObjId := by unfold frameCapObjId; rw [hTgt]
+  have hFr : st.objects[frameObjId]? = some (.frame frame) :=
+    (SystemState.getFrame?_eq_some_iff st frameObjId frame).1 hFrame
+  obtain ⟨hLk, hR, hAs⟩ := Architecture.resolveAsidRoot_some_implies_obj st args.asid rid root hRA
+  have hVa := Architecture.resolveAsidRoot_some_ne_invalid hRA
+  have hH : st.asidHolds args.asid rid = true := SystemState.asidHolds_of_asidLookup hLk
+  have hNe : rid ≠ frameObjId := by
+    intro h; rw [h, hFr] at hR; cases hR
+  have hKR : st.objects.findsKey rid = true :=
+    RHTable.findsKey_of_get? (by rw [← RHTable_getElem?_eq_get?]; exact hR)
+  have hStep := vspaceMapPageCheckedWithShootdownFromStatePerCore_eq_stepAt ec args.asid args.vaddr
+    frame.base args.perms rid root st hR hAs hVa hH hFresh hWx hAl hCanon hBound hPg
+  let f := rootWithMapping args.vaddr frame.base args.perms
+  let st3 := vspaceMapStepAt ec args.asid args.vaddr frame.base args.perms rid st
+  obtain ⟨hO3, hA3⟩ := vspaceMapStepAt_objects ec args.asid args.vaddr frame.base args.perms rid st
+  let sR := st.storeVSpaceRootWith rid f
+  have hOR : sR.objects = st.objects.insert rid (.vspaceRoot (f root)) :=
+    SystemState.storeVSpaceRootWith_objects hR f
+  have hRR : sR.objects[rid]? = some (.vspaceRoot (f root)) := by
+    rw [hOR, RHTable_getElem?_eq_get?, RHTable.get?_insert_self_of_findsKey _ hKR]
+  have hKeep : ∀ x, (∀ t, sR.objects[x]? ≠ some (KernelObject.pageTable t)) →
+      st3.objects[x]? = sR.objects[x]? := fun x hX => by
+    rw [hO3]; exact Architecture.writeSlotEntryState_get?_of_not_table (by decide) hX
+  have hR3 : st3.objects[rid]? = some (.vspaceRoot (f root)) := by
+    rw [hKeep rid (fun t h => by rw [hRR] at h; cases h), hRR]
+  have hFrR : sR.objects[frameObjId]? = some (.frame frame) := by
+    rw [hOR, RHTable_getElem?_eq_get?, RHTable.get?_insert_ne_of_findsKey _ _ hKR hNe]
+    exact hFr
+  have hFr3 : st3.objects[frameObjId]? = some (.frame frame) := by
+    rw [hKeep frameObjId (fun t h => by rw [hFrR] at h; cases h), hFrR]
+  have hA3' : st3.asidPools = st.asidPools := by
+    rw [hA3, SystemState.storeVSpaceRootWith_asidPools]
+  have hP3 : ∀ oid, st3.asidPoolAt? oid = st.asidPoolAt? oid := fun oid => by
+    have hW : st3.asidPoolAt? oid = (Architecture.writeSlotEntryState rid 4
+        (Architecture.leafEntryIndex args.vaddr)
+        (Architecture.userPageDescriptorValue frame.base args.perms) 0 sR).asidPoolAt? oid := by
+      unfold SystemState.asidPoolAt?; rw [hO3]
+    rw [hW, Architecture.writeSlotEntryState_asidPoolAt? oid (by decide)]
+    unfold SystemState.asidPoolAt?
+    by_cases hk : rid = oid
+    · subst hk; rw [hRR, hR]
+    · rw [hOR, RHTable_getElem?_eq_get?, RHTable.get?_insert_ne_of_findsKey _ _ hKR hk,
+        ← RHTable_getElem?_eq_get?]
+  have hH3 : st3.asidHolds args.asid rid = true := by
+    refine SystemState.asidHolds_of_asidLookup ?_
+    rw [SystemState.asidLookup_congr (SystemState.asidPoolView_congr hA3' hP3)]
+    exact SystemState.asidLookup_of_asidHolds hH
+  have hRes3 := resolveAsidRoot_of_holds (root := f root) hVa hH3 hR3 hAs
+  have hTag : tagFrameMapping args.asid args.vaddr frameObjId args.perms st3 =
+      .error .resourceExhausted := by
+    unfold tagFrameMapping
+    rw [show st3.getFrame? frameObjId = some frame by simp only [SystemState.getFrame?, hFr3],
+      hRes3]
+    simp only [hRoom, Bool.not_false, ↓reduceIte]
+  unfold vspaceMapFromFrameCap
+  rw [hRes]
+  dsimp only
+  rw [hFA]
+  dsimp only
+  simp only [hWin, hLive, hReady, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+  rw [hV]
+  dsimp only
+  rw [hStep]
+  dsimp only
+  rw [hFid, hTag]
 
 -- ============================================================================
 -- The instruction-cache unify
