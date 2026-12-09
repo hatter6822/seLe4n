@@ -4059,7 +4059,7 @@ run_negative_check "INVARIANT" rg -n 'line := r0\.val|vaddr := SeLe4n\.VAddr\.of
 run_check "INVARIANT" rg -n -U 'def irqControlLineRefusal[^\n]*\n  if irqControlMaxLine st < line then some \(\.rangeError 0 \(irqControlMaxLine st\)\.toUInt64\)\n  else if !Architecture\.deviceInterruptLine st line then some \.invalidIrq$' SeLe4n/Kernel/Capability/IrqControl.lean
 run_check "INVARIANT" rg -n -U '      else if root\.tableBase\.isNone then \.error \(\.invalidArgument 0\)\n([ \t]*(--[^\n]*)?\n)*      else if !vaddr\.isCanonical then \.error \(\.invalidArgument 0\)\n([ \t]*(--[^\n]*)?\n)*      else if \(resolveAsidRoot st root\.asid\)\.isNone then \.error \.asidNotBound\n      else if !rootAsidLive st rootId root then \.error \(\.invalidCapability pageTableMapRootCapNumber\)\n      else if !pageTableAddressable vaddr then \.error \.addressOutOfBounds$' SeLe4n/Kernel/Architecture/PageTableInstall.lean
 # The arm answers that refusal in place, before the general form is reached.
-run_check "INVARIANT" rg -n -U '          \(fun _ rootId =>\n([ \t]*(--[^\n]*)?\n)*            if pageTableMapRecordedAt st objId rootId then\n              \.error \(\.invalidCapability 0, st\)\n([ \t]*(--[^\n]*)?\n)*            else if pageTableMapPastUserTopAt st objId rootId args\.vaddr then\n              \.error \(\.invalidArgument 0, st\)\n            else\n            RefusalCarrying\.ofChecked \(pageTableMapAdmittedAt st objId rootId args\.vaddr\)' SeLe4n/Kernel/RefusalCarryingInvocation.lean
+run_check "INVARIANT" rg -n -U '          \(fun _ rootId =>\n([ \t]*(--[^\n]*)?\n)*            if pageTableMapRecordedAt st objId rootId then\n              \.error \(\.invalidCapability 0, st\)\n([ \t]*(--[^\n]*)?\n)*            else if pageTableMapPastUserTopAt st objId rootId args\.vaddr then\n              \.error \(\.invalidArgument 0, st\)\n            else\n            RefusalCarrying\.ofCheckedRefusing \(pageTableMapAdmittedAt st objId rootId args\.vaddr\)' SeLe4n/Kernel/RefusalCarryingInvocation.lean
 run_check "INVARIANT" rg -n '^theorem pageTableMap_of_pastUserTopAt($|[ ({:\[\]])' SeLe4n/Kernel/VSpacePerform.lean
 run_check "INVARIANT" rg -n '^theorem pageTableMap_of_recordedAt($|[ ({:\[\]])' SeLe4n/Kernel/VSpacePerform.lean
 # WS-SX SX53.1 (D82): the retype names no object id; seL4's six words.
@@ -4184,7 +4184,7 @@ run_check "INVARIANT" rg -n -U '^theorem maskedPageMapRights_write [^\n]*\n    \
 run_check "INVARIANT" rg -n 'vspaceMapArgsOfWords words \(frameCap\.hasRight \.read\) \(frameCap\.hasRight \.write\) root\.asid frameCPtr' SeLe4n/Kernel/API.lean
 run_check "INVARIANT" rg -n '^  vspaceMapMaskedByFrameRights$' tests/DecodingSuite.lean
 run_check "INVARIANT" rg -n '^theorem vspaceMapOrRemapFromFrameCap_of_frameRefused($|[ ({:\[\]])' SeLe4n/Kernel/API.lean
-run_check "INVARIANT" rg -n -U '^                match frameMappingAdmissible frameCap frame args\.perms with\n                \| \.error e => \.error \(e, st\)\n                \| \.ok \(\) =>\n([ \t]*\n)*                  if args\.vaddr\.inUserWindow && !Architecture\.asidTranslationReady st args\.asid args\.vaddr then\n                    match \(Architecture\.asidWalkRefused st args\.asid args\.vaddr : Except KernelError Unit\) with\n                    \| \.error e => \.error \(e, st\)\n                    \| \.ok \(\) =>\n                      RefusalCarrying\.ofChecked false \(fun st => st\)\n                        \(dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap\) st\n                  else\n                  RefusalCarrying\.ofChecked \(vspaceMapAdmittedAt st args frameCap frame rootId\)$' SeLe4n/Kernel/RefusalCarryingInvocation.lean
+run_check "INVARIANT" rg -n -U '^                match frameMappingAdmissible frameCap frame args\.perms with\n                \| \.error e => \.error \(e, st\)\n                \| \.ok \(\) =>\n([ \t]*\n)*                  if args\.vaddr\.inUserWindow && !Architecture\.asidTranslationReady st args\.asid args\.vaddr then\n                    match \(Architecture\.asidWalkRefused st args\.asid args\.vaddr : Except KernelError Unit\) with\n                    \| \.error e => \.error \(e, st\)\n([ \t]*\n)*                    \| \.ok \(\) => \.error \(\.illegalState, st\)\n                  else\n                  RefusalCarrying\.ofCheckedRefusing \(vspaceMapAdmittedAt st args frameCap frame rootId\)$' SeLe4n/Kernel/RefusalCarryingInvocation.lean
 run_check "INVARIANT" rg -n -U 'def proofLayerInvariantBundle[^\n]*(\n([ \t][^\n]*)?)*    st\.liveMappingsRecorded ∧\n    st\.releaseQueueRefined ∧\n    st\.refillsSound ∧\n    st\.yieldLinksAgree ∧\n    st\.bookkeepingAgrees ∧\n    notificationLinksAgree st$' SeLe4n/Kernel/Architecture/Invariant.lean
 run_check "INVARIANT" rg -n 'SystemState\.liveMappingsRecorded_of_epochsVacant' SeLe4n/Platform/Boot.lean
 run_check "INVARIANT" rg -n '^theorem cspaceDeleteSlotFinalising_preserves_liveMappingsRecorded($|[ ({:\[\]])' SeLe4n/Kernel/Capability/Invariant/Preservation/MappingRecords.lean
@@ -5989,8 +5989,8 @@ run_check "INVARIANT" rg -n '^theorem startInitialThreads_untypedNamed ' SeLe4n/
 # performed in place, as seL4's first-child loop; since v0.36.110 so is every
 # delete, whatever its capability names; since v0.36.139 through the zombie
 # loop, which empties what the capability destroys first.
-run_check "INVARIANT" rg -n -U '        RefusalCarrying\.ofCheckedRun \(cnodeInvoked addr\.cnode st\)\n          \(fun st => zombieDeleteRunR executingCore cnodeId args\.targetSlot st\)' SeLe4n/Kernel/RefusalCarryingInvocation.lean
-run_check "INVARIANT" rg -n -U '        RefusalCarrying\.ofCheckedRun \(cspaceRevokeAdmitted addr st\)\n          \(fun st => cspaceRevokeRunR executingCore cnodeId args\.targetSlot st\)' SeLe4n/Kernel/RefusalCarryingInvocation.lean
+run_check "INVARIANT" rg -n -U '        RefusalCarrying\.ofCheckedRunRefusing \(cnodeInvoked cnodeId st\)\n          \(fun st => zombieDeleteRunR executingCore cnodeId args\.targetSlot st\)\n          \(fun _ => \.objectNotFound\) st' SeLe4n/Kernel/RefusalCarryingInvocation.lean
+run_check "INVARIANT" rg -n -U '        RefusalCarrying\.ofCheckedRunRefusing \(cspaceRevokeAdmitted ⟨cnodeId, args\.targetSlot⟩ st\)\n          \(fun st => cspaceRevokeRunR executingCore cnodeId args\.targetSlot st\)\n          \(fun st => cspaceLookupRefusalAt cnodeId st\) st' SeLe4n/Kernel/RefusalCarryingInvocation.lean
 # A CNode invocation is decoded only on a CNode capability, as seL4's
 # decodeCNodeInvocation is reached only through a cap_cnode_cap: the user delete
 # and revoke ask the one guard before they act, so neither reaches a thread's
@@ -8936,9 +8936,9 @@ run_check "INVARIANT" rg -n -U '^    \(\(Architecture\.withShootdownSparesSeeded
 run_check "INVARIANT" rg -n '^theorem irqHandlerSetNotification_inPlace_copy($|[ ({:\[\]])' SeLe4n/Kernel/Capability/IrqControl.lean
 run_check "INVARIANT" rg -n '^theorem irqHandlerSetNotification_inPlace_delete($|[ ({:\[\]])' SeLe4n/Kernel/Capability/IrqControl.lean
 run_check "INVARIANT" rg -n '^theorem irqHandlerSetNotification_ok_cases($|[ ({:\[\]])' SeLe4n/Kernel/Capability/IrqControl.lean
-run_check "INVARIANT" rg -n -U '^            RefusalCarrying\.ofChecked \(irqHandlerSetNotificationAdmitted st line srcCnode ncap\)\n              \(fun st => irqHandlerSetNotificationBindAt executingCore line srcCnode srcSlot ncap st\)$' SeLe4n/Kernel/RefusalCarryingInvocation.lean
+run_check "INVARIANT" rg -n -U '^            RefusalCarrying\.ofCheckedRefusing \(irqHandlerSetNotificationAdmitted st line srcCnode ncap\)\n              \(fun st => irqHandlerSetNotificationBindAt executingCore line srcCnode srcSlot ncap st\)$' SeLe4n/Kernel/RefusalCarryingInvocation.lean
 run_check "INVARIANT" rg -n '^theorem irqHandlerSetNotification_overFinal_copy($|[ ({:\[\]])' SeLe4n/Kernel/Capability/IrqControl.lean
-run_check "INVARIANT" rg -n -U '^              RefusalCarrying\.ofChecked \(irqControlGetAdmittedAt dstCnode dstSlot args\.line st\)\n                \(fun st => irqControlGetPerformAt srcCnode srcSlot dstCnode dstSlot args\.line st\)$' SeLe4n/Kernel/RefusalCarryingInvocation.lean
+run_check "INVARIANT" rg -n -U '^              RefusalCarrying\.ofCheckedExact \(irqControlGetAdmittedAt dstCnode dstSlot args\.line st\)\n                \(fun st => irqControlGetPerformAt srcCnode srcSlot dstCnode dstSlot args\.line st\)$' SeLe4n/Kernel/RefusalCarryingInvocation.lean
 run_check "INVARIANT" rg -n '^theorem cspaceCopyPerform_runQueueStage($|[ ({:\[\]])' SeLe4n/Kernel/IPC/Invariant/RunQueueAgreement/Capability.lean
 run_check "INVARIANT" rg -n '^theorem SystemState\.withFreshPerCoreSlots_eq($|[ ({:\[\]])' SeLe4n/Model/State.lean
 # Scoped to the PRODUCER surface (PR #870 round 6): the forbidden arm is a
@@ -15731,7 +15731,7 @@ run_check "INVARIANT" bash -lc 'rg -U -n "^def schedContextBindNotificationLabel
 run_check "INVARIANT" bash -lc 'rg -U -n "\| some _ =>\n[^\n]*\n *if !schedContextBindNotificationLabelAdmits ctx scObjId tcbObjId then\n *\.error \(\.flowDenied, st\)" SeLe4n/Kernel/RefusalCarryingInvocation.lean'
 run_negative_check "INVARIANT" rg -n '^theorem schedContextBindLabelAdmits_of_no_head($|[ ({:\[\]])' SeLe4n/Kernel/API.lean
 run_check "INVARIANT" bash -lc 'rg -U -n "\| \.ok vThreadId =>\s+if !schedContextBindLabelAdmits ctx scObjId vThreadId\.val then\s+\.error \(\.flowDenied, st\)" SeLe4n/Kernel/RefusalCarryingInvocation.lean'
-run_check "INVARIANT" bash -lc 'rg -U -n "^def dispatchInvocationBy \([^\n]*(\n([ \t][^\n]*)?)*\| \.object scId =>\s+schedContextBindLabelGate ctx xc tid scId \(fun st =>" SeLe4n/Kernel/RefusalCarryingInvocation.lean'
+run_check "INVARIANT" bash -lc 'rg -U -n "^noncomputable def dispatchInvocationBy \([^\n]*(\n([ \t][^\n]*)?)*\| \.object scId =>\s+schedContextBindLabelGate ctx xc tid scId \(fun st =>" SeLe4n/Kernel/RefusalCarryingInvocation.lean'
 run_check "INVARIANT" bash -lc 'rg -U -n "^def dispatchCapabilityOnlyChecked \([^\n]*(\n([ \t][^\n]*)?)*\| \.schedContextBind =>\n    match cap\.target with\n    \| \.object scId => schedContextBindLabelGate ctx xc tid scId k" SeLe4n/Kernel/API.lean'
 run_check "INVARIANT" rg -n '^theorem schedContextBindLabelGate_admits ' SeLe4n/Kernel/API.lean
 # WS-SX SX22.1 (D30 retired): the notification lends are seL4-MCS's, unchecked.
@@ -21106,7 +21106,7 @@ run_check "INVARIANT" rg -n '^  fun irq => objectObservable ctx observer \(irqNo
 # The last handler's delete retires the node (deletedIRQHandler), not an object.
 run_check "INVARIANT" rg -n '^  if retireTargetsIrqNode target then retireIrqNode st \(SeLe4n\.ObjId\.ofNat \(target - 1\)\)$' SeLe4n/Kernel/IPC/Operations/CancelAll.lean
 # The issue records the derivation edge from the control capability (cteInsert).
-run_check "INVARIANT" rg -n '^      \| \.ok \(\(\), st.\) => \.ok \(\(\), st.\.cdtAddChild control dst \.mint\)$' SeLe4n/Kernel/Capability/IrqControl.lean
+run_check "INVARIANT" rg -n -U '^  cspaceInstallPerform control dst \(Capability\.irqHandlerOf line\) \.mint\n    \(Architecture\.setIrqLineSignal st line true\)$' SeLe4n/Kernel/Capability/IrqControl.lean
 # The consumer: clear back-links mean no table names the object.  Without this
 # the fields would be recorded and never read.
 run_check "INVARIANT" rg -n '^theorem SystemState\.tableBackLinksClear\.namedByNone($|[ ({:\[\]])' SeLe4n/Model/TableReferences.lean
@@ -21284,7 +21284,7 @@ run_check "INVARIANT" rg -n 'unsafe \{ crate::lean_runtime::discharge_base_io\(r
 run_check "INVARIANT" rg -n '^  \| \.irqHandlerAck =>$' SeLe4n/Kernel/API.lean
 # The acknowledge's refusal-carrying arm writes the mask in place.
 run_check "INVARIANT" rg -n '^  \| \.irqHandlerAck =>$' SeLe4n/Kernel/RefusalCarryingInvocation.lean
-run_check "INVARIANT" rg -n '^        RefusalCarrying\.ofChecked \(Architecture\.deviceInterruptLine st line\)$' SeLe4n/Kernel/RefusalCarryingInvocation.lean
+run_check "INVARIANT" rg -n '^        RefusalCarrying\.ofCheckedExact \(Architecture\.deviceInterruptLine st line\)$' SeLe4n/Kernel/RefusalCarryingInvocation.lean
 # WS-SX SX39 (D51, D68) — the state-hold gate, sound by construction.  It runs
 # in Tier 2 over the IR call graph of the census's own committing exports,
 # fails on every closure application it cannot decide and on a declaration

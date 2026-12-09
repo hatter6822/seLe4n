@@ -3904,12 +3904,68 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
     &[
         root_copy("cspace-copy", NOTIFICATION_SLOT, COPY_SLOT, ROOT_IPC_BUFFER),
         root_move("cspace-move", COPY_SLOT, MOVE_SLOT, ROOT_IPC_BUFFER),
+        RoundTrip {
+            returns: refused_with(FAILED_LOOKUP, 3, [None; 4]),
+            ..root_move(
+                "cspace-move-source-empty",
+                COPY_SLOT,
+                MINT_SLOT,
+                ROOT_IPC_BUFFER,
+            )
+        },
+        RoundTrip {
+            returns: refused_with(FAILED_LOOKUP, 3, [None; 4]),
+            ..root_copy(
+                "cspace-copy-source-empty",
+                COPY_SLOT,
+                MINT_SLOT,
+                ROOT_IPC_BUFFER,
+            )
+        },
+        RoundTrip {
+            returns: refused_with(FAILED_LOOKUP, 3, [None; 4]),
+            ..mint(
+                "cspace-mint-source-empty",
+                COPY_SLOT,
+                MINT_SLOT,
+                READ_WRITE_RIGHTS,
+                5,
+                ROOT_IPC_BUFFER,
+            )
+        },
+        RoundTrip {
+            returns: refused(TARGET_SLOT_OCCUPIED),
+            ..root_move(
+                "cspace-move-occupied",
+                NOTIFICATION_SLOT,
+                MOVE_SLOT,
+                ROOT_IPC_BUFFER,
+            )
+        },
+        RoundTrip {
+            returns: refused(TARGET_SLOT_OCCUPIED),
+            ..root_copy(
+                "cspace-copy-occupied",
+                NOTIFICATION_SLOT,
+                MOVE_SLOT,
+                ROOT_IPC_BUFFER,
+            )
+        },
         invocation(
             "cspace-delete",
             CSPACE_DELETE,
             CNODE_CAP,
             [MOVE_SLOT, 0, 0, 0],
         ),
+        RoundTrip {
+            returns: refused(INVALID_CAPABILITY),
+            ..invocation(
+                "cspace-revoke-empty",
+                CSPACE_REVOKE,
+                CNODE_CAP,
+                [MOVE_SLOT, 0, 0, 0],
+            )
+        },
     ],
     &[
         mint(
@@ -3920,6 +3976,17 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
             5,
             ROOT_IPC_BUFFER,
         ),
+        RoundTrip {
+            returns: refused(TARGET_SLOT_OCCUPIED),
+            ..mint(
+                "cspace-mint-occupied",
+                NOTIFICATION_SLOT,
+                MINT_SLOT,
+                READ_WRITE_RIGHTS,
+                5,
+                ROOT_IPC_BUFFER,
+            )
+        },
         invocation(
             "cspace-revoke",
             CSPACE_REVOKE,
@@ -4049,6 +4116,15 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
             CNODE_CAP,
             [REPLY_OBJECT_SLOT, REPLY_CAP_SLOT, 0, 0],
         ),
+        RoundTrip {
+            returns: refused(TARGET_SLOT_OCCUPIED),
+            ..invocation(
+                "mint-reply-cap-occupied",
+                MINT_REPLY_CAP,
+                CNODE_CAP,
+                [REPLY_OBJECT_SLOT, REPLY_CAP_SLOT, 0, 0],
+            )
+        },
     ],
     &[
         set_priority(
@@ -4100,12 +4176,31 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
             NOTIFICATION_CAP,
             ROOT_IPC_BUFFER,
         ),
+        RoundTrip {
+            returns: refused(ILLEGAL_STATE),
+            ..cap_argument(
+                "tcb-bind-notification-already-bound",
+                TCB_BIND_NOTIFICATION,
+                PARTNER_TCB_CAP,
+                NOTIFICATION_CAP,
+                ROOT_IPC_BUFFER,
+            )
+        },
         invocation(
             "tcb-unbind-notification",
             TCB_UNBIND_NOTIFICATION,
             PARTNER_TCB_CAP,
             [0; 4],
         ),
+        RoundTrip {
+            returns: refused(ILLEGAL_STATE),
+            ..invocation(
+                "tcb-unbind-notification-unbound",
+                TCB_UNBIND_NOTIFICATION,
+                PARTNER_TCB_CAP,
+                [0; 4],
+            )
+        },
         set_space(
             "tcb-set-space",
             PARTNER_TCB_CAP,
@@ -4135,6 +4230,16 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
             )
         },
         invocation("tcb-resume", TCB_RESUME, PARTNER_TCB_CAP, [0; 4]),
+        RoundTrip {
+            returns: refused(ILLEGAL_STATE),
+            ..set_space(
+                "tcb-set-space-running",
+                PARTNER_TCB_CAP,
+                [ENDPOINT_CAP, CNODE_CAP, VSPACE_CAP],
+                0,
+                ROOT_IPC_BUFFER,
+            )
+        },
         invocation("tcb-suspend", TCB_SUSPEND, PARTNER_TCB_CAP, [0; 4]),
     ],
     // WS-ZA ZA5.4 part 24: a carved thread's last capability deleted while it
@@ -4459,6 +4564,30 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
             VSPACE_CAP,
             ROOT_IPC_BUFFER,
         ),
+        // A fourth table mapped where every level is already present: refused
+        // as seL4's `decodeARMPageTableInvocation` refuses it (the slot holds
+        // a table), read in place, allocating nothing; the table is deleted.
+        retype(
+            "untyped-retype-page-table-present",
+            UNTYPED_CAP,
+            [PAGE_TABLE_TYPE, CNODE_CAP, FRAME_SLOT],
+            ROOT_IPC_BUFFER,
+        ),
+        RoundTrip {
+            returns: refused(TARGET_SLOT_OCCUPIED),
+            ..page_table_map(
+                "page-table-map-levels-present",
+                FRAME_CAP,
+                VSPACE_CAP,
+                ROOT_IPC_BUFFER,
+            )
+        },
+        invocation(
+            "page-table-present-delete",
+            CSPACE_DELETE,
+            CNODE_CAP,
+            [FRAME_SLOT, 0, 0, 0],
+        ),
         retype(
             "untyped-retype-frame",
             UNTYPED_CAP,
@@ -4478,6 +4607,28 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
                 FRAME_CAP,
                 VSPACE_CAP,
                 FRAME_VADDR + (1 << 21),
+                FRAME_PERMS,
+                ROOT_IPC_BUFFER,
+            )
+        },
+        RoundTrip {
+            returns: refused(ALIGNMENT_ERROR),
+            ..page_map(
+                "vspace-map-unaligned",
+                FRAME_CAP,
+                VSPACE_CAP,
+                FRAME_VADDR + 0x800,
+                FRAME_PERMS,
+                ROOT_IPC_BUFFER,
+            )
+        },
+        RoundTrip {
+            returns: refused(ADDRESS_OUT_OF_BOUNDS),
+            ..page_map(
+                "vspace-map-below-window",
+                FRAME_CAP,
+                VSPACE_CAP,
+                0x1000,
                 FRAME_PERMS,
                 ROOT_IPC_BUFFER,
             )
@@ -4502,12 +4653,35 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
             FRAME_PERMS,
             ROOT_IPC_BUFFER,
         ),
+        // The mapped frame asked for another address: refused as seL4's
+        // `decodeARMFrameInvocation` refuses a remap to a new address
+        // (`InvalidArgument`, word 0), read in place, allocating nothing.
+        RoundTrip {
+            returns: refused_with(INVALID_ARGUMENT, 1, [Some(0), None, None, None]),
+            ..page_map(
+                "vspace-remap-other-address",
+                FRAME_CAP,
+                VSPACE_CAP,
+                FRAME_VADDR + PAGE_BYTES,
+                FRAME_PERMS,
+                ROOT_IPC_BUFFER,
+            )
+        },
         invocation(
             "vspace-unify-instruction",
             VSPACE_UNIFY_INSTRUCTION,
             VSPACE_CAP,
             [ROOT_ASID, FRAME_VADDR, 0, 0],
         ),
+        RoundTrip {
+            returns: refused(TRANSLATION_FAULT),
+            ..invocation(
+                "vspace-unify-instruction-unmapped",
+                VSPACE_UNIFY_INSTRUCTION,
+                VSPACE_CAP,
+                [ROOT_ASID, FRAME_VADDR + (1 << 21), 0, 0],
+            )
+        },
         // WS-SX SX44: Page_Map masks the mapping's rights by the frame
         // capability's, as seL4's `maskVMRights` does, and refuses none: a
         // read-only copy asked for a writable mapping maps the page read-only,
@@ -4756,6 +4930,15 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
             SERVICE_INTERFACE,
             FRAME_VADDR,
         ),
+        RoundTrip {
+            returns: refused(ILLEGAL_STATE),
+            ..service_register(
+                "service-register-duplicate",
+                ENDPOINT_CAP,
+                SERVICE_INTERFACE,
+                FRAME_VADDR,
+            )
+        },
         cap_argument(
             "service-query",
             SERVICE_QUERY,
@@ -4770,6 +4953,16 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
             ENDPOINT_CAP,
             FRAME_VADDR,
         ),
+        RoundTrip {
+            returns: refused(OBJECT_NOT_FOUND),
+            ..cap_argument(
+                "service-revoke-unregistered",
+                SERVICE_REVOKE,
+                SERVICE_REGISTRY_CAP,
+                ENDPOINT_CAP,
+                FRAME_VADDR,
+            )
+        },
         // A carved endpoint registered as the service, then its only
         // capability deleted: the final delete drops the registration
         // (`releaseFinalRegistration`, seL4's endpoint finalisation with the
@@ -5430,6 +5623,16 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
             PARTNER_TCB_CAP,
             FRAME_VADDR,
         ),
+        RoundTrip {
+            returns: refused(ILLEGAL_STATE),
+            ..cap_argument(
+                "sched-context-bind-already-bound",
+                SCHED_CONTEXT_BIND,
+                SCHED_CONTEXT_CAP,
+                PARTNER_TCB_CAP,
+                FRAME_VADDR,
+            )
+        },
         invocation(
             "sched-context-unbind",
             SCHED_CONTEXT_UNBIND,
@@ -5548,6 +5751,16 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
             NOTIFICATION_CAP,
             FRAME_VADDR,
         ),
+        RoundTrip {
+            returns: refused(ILLEGAL_STATE),
+            ..cap_argument(
+                "sched-context-unbind-object-notification-unbound",
+                SCHED_CONTEXT_UNBIND_OBJECT,
+                SCHED_CONTEXT_CAP,
+                NOTIFICATION_CAP,
+                FRAME_VADDR,
+            )
+        },
         cap_argument(
             "sched-context-rebind-notification",
             SCHED_CONTEXT_BIND,
@@ -5555,6 +5768,16 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
             NOTIFICATION_CAP,
             FRAME_VADDR,
         ),
+        RoundTrip {
+            returns: refused(ILLEGAL_STATE),
+            ..cap_argument(
+                "sched-context-bind-notification-already-bound",
+                SCHED_CONTEXT_BIND,
+                SCHED_CONTEXT_CAP,
+                NOTIFICATION_CAP,
+                FRAME_VADDR,
+            )
+        },
         invocation(
             "sched-context-unbind-notification",
             SCHED_CONTEXT_UNBIND,
@@ -17814,6 +18037,10 @@ const INVOCATION_SCENARIOS: [&[RoundTrip]; 12] = [
             CNODE_CAP,
             [FRAME_SLOT, 0, 0, 0],
         ),
+        RoundTrip {
+            returns: refused(INVALID_CAPABILITY),
+            ..asid_control_make_pool("asid-control-make-pool-empty-untyped", FRAME_CAP, MOVE_SLOT)
+        },
         // A two-page untyped is no pool's region: refused `InvalidCapability`
         // naming capability 1 (the untyped, extra capability 0), before the
         // derivation and the destination are read.
@@ -19142,6 +19369,12 @@ const WIDE_WORD: u64 = 1 << 63;
 const ADDRESS_OUT_OF_BOUNDS: u64 = 26;
 #[cfg(feature = "hw_target")]
 const INVALID_SYSCALL_ARGUMENT: u64 = 41;
+/// `KernelError.objectNotFound` and `.translationFault`'s discriminants
+/// (`sele4n-types`).
+#[cfg(feature = "hw_target")]
+const OBJECT_NOT_FOUND: u64 = 1;
+#[cfg(feature = "hw_target")]
+const TRANSLATION_FAULT: u64 = 12;
 /// `KernelError.invalidSyscallNumber`'s discriminant (`sele4n-types`): seL4's
 /// `IllegalOperation`, a label the invoked capability's type does not take.
 #[cfg(feature = "hw_target")]
@@ -20067,6 +20300,66 @@ const AUDIT_SCENARIO: [RoundTrip; 33] = [
     },
     invocation(
         "upper-notification-delete",
+        CSPACE_DELETE,
+        CNODE_CAP,
+        [FRAME_SLOT, 0, 0, 0],
+    ),
+];
+/// A CNode carved from the untrusted-domain untyped, and a copy and a mint of
+/// the root task's endpoint into it refused `flowDenied` (`cspaceCopyChecked`,
+/// `cspaceMintChecked`: the root task's CNode's label does not flow to the
+/// untrusted CNode's), each read in place and allocating nothing; the CNode
+/// is deleted after.
+#[cfg(feature = "hw_target")]
+const UPPER_CNODE_FLOW_REFUSALS: [RoundTrip; 4] = [
+    retype(
+        "untyped-retype-upper-cnode",
+        UPPER_UNTYPED_CAP,
+        [CNODE_TYPE, CNODE_CAP, FRAME_SLOT],
+        ROOT_IPC_BUFFER,
+    ),
+    RoundTrip {
+        returns: Some((
+            (crate::svc_dispatch::ERROR_LABEL_BASE + FLOW_DENIED) << 12,
+            [None; 4],
+        )),
+        ..cnode_copy(
+            "cspace-copy-flow-refused",
+            cap_address(FRAME_SLOT),
+            cap_address(CNODE_SLOT),
+            [
+                CARVED_CNODE_SLOT,
+                CARVED_CNODE_RADIX,
+                cap_address(ENDPOINT_SLOT),
+                ROOT_DEPTH,
+            ],
+            ALL_RIGHTS,
+            ROOT_IPC_BUFFER,
+        )
+    },
+    RoundTrip {
+        msg_len: ONE_EXTRA_CAP | 6,
+        overflow: Some((ROOT_IPC_BUFFER, [ALL_RIGHTS, 5, 0])),
+        returns: Some((
+            (crate::svc_dispatch::ERROR_LABEL_BASE + FLOW_DENIED) << 12,
+            [None; 4],
+        )),
+        ..cnode_trip(
+            "cspace-mint-flow-refused",
+            CSPACE_MINT,
+            cap_address(FRAME_SLOT),
+            cap_address(CNODE_SLOT),
+            [
+                CARVED_CNODE_SLOT,
+                CARVED_CNODE_RADIX,
+                cap_address(ENDPOINT_SLOT),
+                ROOT_DEPTH,
+            ],
+            ROOT_IPC_BUFFER,
+        )
+    },
+    invocation(
+        "upper-cnode-delete",
         CSPACE_DELETE,
         CNODE_CAP,
         [FRAME_SLOT, 0, 0, 0],
@@ -21123,6 +21416,11 @@ fn heap_allocations_per_syscall() -> Option<bool> {
                 return Some(false);
             }
         }
+        for step in UPPER_CNODE_FLOW_REFUSALS.iter() {
+            if heap_allocations_round_trip(step, which) != Some(true) {
+                return Some(false);
+            }
+        }
     }
     // The partner goes back to `.Inactive`: suspended from its own core's queue
     // when the root task is current, or suspending itself when it is.
@@ -21774,10 +22072,33 @@ fn interrupt_handlers_issued(which: &str) -> bool {
         cap_address(IRQ_BOUND_HANDLER_SLOT),
         0,
     );
+    // A capability to an endpoint, not a notification: refused
+    // `InvalidCapability` naming the extra capability (seL4's
+    // `decodeIRQHandlerInvocation`), read in place, allocating nothing.
+    let bind_endpoint = RoundTrip {
+        returns: refused_with(INVALID_CAPABILITY, 1, [Some(1), None, None, None]),
+        ..cap_argument(
+            "irq-handler-set-notification-endpoint",
+            IRQ_HANDLER_SET_NOTIFICATION,
+            cap_address(IRQ_BOUND_HANDLER_SLOT),
+            ENDPOINT_CAP,
+            ROOT_IPC_BUFFER,
+        )
+    };
+    let get_occupied = RoundTrip {
+        returns: refused(TARGET_SLOT_OCCUPIED),
+        ..irq_control_get(
+            "irq-control-get-occupied",
+            u64::from(IRQ_UNBOUND_LINE),
+            IRQ_BOUND_HANDLER_SLOT,
+        )
+    };
     heap_allocations_round_trip(&get_short, which) == Some(true)
         && heap_allocations_round_trip(&get_bound, which) == Some(true)
+        && heap_allocations_round_trip(&get_occupied, which) == Some(true)
         && heap_allocations_round_trip(&get_unbound, which) == Some(true)
         && heap_allocations_round_trip(&bind_short, which) == Some(true)
+        && heap_allocations_round_trip(&bind_endpoint, which) == Some(true)
         && heap_allocations_round_trip(&bind, which) == Some(true)
 }
 

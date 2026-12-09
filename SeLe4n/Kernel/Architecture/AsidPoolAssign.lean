@@ -257,12 +257,14 @@ WS-SX SX53.2 part 4: the binding is the pool entry's write (`withAsidBound`), as
 seL4's `performASIDPoolInvocation` writes `poolPtr->array[asid & mask]`, and the
 store binds nothing; the compiled form writes both in place
 (`asidPoolAssign_eq_impl`). -/
-def asidPoolAssign (pool : SeLe4n.ObjId) (rootId : SeLe4n.ObjId) : Kernel Unit := fun st =>
+noncomputable def asidPoolAssign (pool : SeLe4n.ObjId) (rootId : SeLe4n.ObjId) : Kernel Unit := fun st =>
   match asidPoolAssignChecks pool rootId st with
   | .error e => .error e
   | .ok (root, a) =>
     storeObject rootId (.vspaceRoot { root with asid := a }) (withAsidBound st a rootId)
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- **The assign as compiled**: the entry bound out of line over the state it is
 handed (`withAsidBound`), then the root's ASID written in its slot
 (`storeVSpaceRootWith`, a `modifyObject`), so neither the pool table, the pool's

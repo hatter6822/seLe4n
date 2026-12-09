@@ -281,7 +281,7 @@ theorem irqControlGet_preserves_projection {st st' : SystemState}
     (hObjInv : st.objects.invExt)
     (hStep : irqControlGet control dst line st = .ok ((), st')) :
     projectState ctx observer st' = projectState ctx observer st := by
-  unfold irqControlGet at hStep
+  rw [irqControlGet_eq_signalThenInsert] at hStep
   split at hStep
   · cases hStep
   · cases hI : cspaceInsertSlot dst (Capability.irqHandlerOf line)

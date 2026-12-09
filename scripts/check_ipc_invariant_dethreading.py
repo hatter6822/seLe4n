@@ -461,6 +461,11 @@ MACHINERY_PINS = {
     # reconciliation and the per-site discipline check; it mints no
     # declaration.
     ("SeLe4n/Testing/ReplyStackWriteCensus.lean", "run_cmd"): 1,
+    # WS-SX SX53.3 part 3.7.2: the specification-dispatch check, decided over
+    # the elaborated environment.  One `run_cmd` -- the witnesses and the walk
+    # from every export and initializer through the compiled bodies; it mints
+    # no declaration.
+    ("SeLe4n/Testing/SpecificationDispatchUnreached.lean", "run_cmd"): 1,
     # WS-RR RR8.12 Cut C5: the scheduler-footprint census, decided over the
     # elaborated environment.  TWO `run_cmd`s and no minting: the census itself
     # (it derives the `LockKey` footprint family, reduces each member

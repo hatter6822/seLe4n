@@ -10,6 +10,7 @@
 import SeLe4n.Kernel.RefusalCarryingDispatch
 import SeLe4n.Kernel.VSpaceRemapPerform
 import SeLe4n.Kernel.IPC.CrossCore.SuspendAdmission
+import SeLe4n.Kernel.RefusalReads.Service
 
 /-!
 # Capability invocations on the register file
@@ -115,6 +116,8 @@ theorem resolveCallerCNodeOpSlotsK_eq {α : Type} (st : SystemState) (tid : SeLe
   rw [callerExtraCapAddrK_eq]
   cases callerExtraCapAddr? st tid xc 0 <;> rfl
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- `resolveSetSpace` in continuation form: the fault endpoint, CSpace root and
 VSpace root addresses are extra capabilities 0, 1 and 2, read in continuation
 form (`callerExtraCapAddrK`), a missing one `.truncatedMessage`; then
@@ -147,8 +150,11 @@ theorem resolveSetSpaceK_eq {α : Type} (st : SystemState) (tid : SeLe4n.ThreadI
 from the register file `regs` through `layout` and its operand address given
 (`dispatchWithCapChecked_eq_invocationBy`).  Each decode reads the file at its
 own call (`msgRegOfFile`), so no reader closure is built.
-Any other syscall is `.illegalState`; the entry routes none here. -/
-def dispatchInvocationBy (ctx : LabelingContext) (sid : SyscallId) (capAddr : SeLe4n.CPtr)
+Any other syscall is `.illegalState`; the entry routes none here.  A
+specification only: the compiled arm is `dispatchInvocationByR`, and the
+dispatcher is noncomputable, so the compiler refuses any compiled code that
+names it. -/
+noncomputable def dispatchInvocationBy (ctx : LabelingContext) (sid : SyscallId) (capAddr : SeLe4n.CPtr)
     (xc : Nat) (layout : SyscallRegisterLayout) (regs : RegisterFile)
     (tid : SeLe4n.ThreadId) (executingCore : Concurrency.CoreId)
     (cap : Capability) (st : SystemState) : Except KernelError (Unit × SystemState) :=
@@ -590,6 +596,44 @@ theorem resumeAdmitted_retirePendingFault {st : SystemState}
         simp only [hClear, Bool.not_false, Bool.true_or, Bool.and_true]
         exact h.1
 
+/-- `vspaceMapFromFrameCap` on its arguments' fields, out of line: an arm that
+falls back to the operation passes the fields it already holds, so the record
+is built only on that fallback, not on every map (`vspaceMapFromFrameCapFields_eq`). -/
+@[noinline] def vspaceMapFromFrameCapFields (tid : SeLe4n.ThreadId)
+    (executingCore : Concurrency.CoreId) (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
+    (frame : SeLe4n.CPtr) (perms : PagePermissions) : Kernel Unit :=
+  vspaceMapFromFrameCap tid executingCore { asid, vaddr, frame, perms }
+
+theorem vspaceMapFromFrameCapFields_eq (tid : SeLe4n.ThreadId)
+    (executingCore : Concurrency.CoreId) (args : VSpaceMapArgs) :
+    vspaceMapFromFrameCapFields tid executingCore args.asid args.vaddr args.frame args.perms =
+      vspaceMapFromFrameCap tid executingCore args := rfl
+
+/-- `vspaceMapOrRemapFromFrameCap` on its arguments' fields, out of line, for the
+same reason (`vspaceMapOrRemapFromFrameCapFields_eq`). -/
+@[noinline] def vspaceMapOrRemapFromFrameCapFields (tid : SeLe4n.ThreadId)
+    (executingCore : Concurrency.CoreId) (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
+    (frame : SeLe4n.CPtr) (perms : PagePermissions) : Kernel Unit :=
+  vspaceMapOrRemapFromFrameCap tid executingCore { asid, vaddr, frame, perms }
+
+theorem vspaceMapOrRemapFromFrameCapFields_eq (tid : SeLe4n.ThreadId)
+    (executingCore : Concurrency.CoreId) (args : VSpaceMapArgs) :
+    vspaceMapOrRemapFromFrameCapFields tid executingCore args.asid args.vaddr args.frame
+      args.perms = vspaceMapOrRemapFromFrameCap tid executingCore args := rfl
+
+/-- `asidControlMakePoolFromCap` on the two capability addresses and the decoded
+arguments' fields, out of line: the MakePool arm's fallback builds neither the
+options, the decode's result nor its record unless it runs
+(`asidControlMakePoolFromCapFields_eq`). -/
+@[noinline] def asidControlMakePoolFromCapFields (tid : SeLe4n.ThreadId)
+    (utAddr rootAddr : SeLe4n.CPtr) (dstIndex : SeLe4n.CPtr) (dstDepth : Nat) : Kernel Unit :=
+  asidControlMakePoolFromCap tid (some utAddr) (some rootAddr) (.ok { dstIndex, dstDepth })
+
+theorem asidControlMakePoolFromCapFields_eq (tid : SeLe4n.ThreadId)
+    (utAddr rootAddr : SeLe4n.CPtr) (args : AsidControlMakePoolArgs) :
+    asidControlMakePoolFromCapFields tid utAddr rootAddr args.dstIndex args.dstDepth =
+      asidControlMakePoolFromCap tid (some utAddr) (some rootAddr) (.ok args) := rfl
+
 /-- WS-ZA ZA5.2: `dispatchInvocationBy`, refusal-carrying, with each arm whose
 write has been split into its checks and its in-slot write
 (`RefusalCarrying.ofChecked`) reading the checks first and handing the state to
@@ -745,12 +789,13 @@ refusal is read where it is, never rebuilt. -/
         | .error e => .error (e, st)
         | .ok vtid =>
           resolveSetSpaceK st tid xc args (fun e => .error (e, st)) (fun cnC cnS vrC vrS fhC fhS =>
-            RefusalCarrying.ofCheckedRun
+            RefusalCarrying.ofCheckedRunRefusing
               (copyThreadSpacesAdmitted st vtid { cnode := cnC, slot := cnS } { cnode := vrC, slot := vrS }
                 args.cspaceRootData { cnode := fhC, slot := fhS })
               (fun st => copyThreadSpacesZombieRunR executingCore st vtid cnC cnS vrC vrS
                 args.cspaceRootData fhC fhS)
-              (dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap) st)
+              (fun st => copyThreadSpacesRefusal st vtid { cnode := cnC, slot := cnS }
+                { cnode := vrC, slot := vrS } args.cspaceRootData) st)
     | _ => .error (.invalidCapability 0, st)
   | .schedContextBind =>
     match cap.target with
@@ -783,11 +828,11 @@ refusal is read where it is, never rebuilt. -/
                       match validateObjIdArg scObjId with
                       | .error e => .error (e, st)
                       | .ok vScId =>
-                        RefusalCarrying.ofChecked
+                        RefusalCarrying.ofCheckedExact
                           (schedContextBindNotificationAdmitted st vScId tcbObjId)
                           (fun st => bindNotificationSchedLink st
                             (SeLe4n.SchedContextId.ofObjId vScId.val) tcbObjId)
-                          (dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap) st
+                          (fun st => schedContextBindNotificationRefusal st vScId tcbObjId) st
                     | none =>
                     match st.getTcb? (SeLe4n.ThreadId.ofNat tcbObjId.toNat) with
                     | none => .error (.invalidCapability bindThreadCapNumber, st)
@@ -802,10 +847,10 @@ refusal is read where it is, never rebuilt. -/
                         match validateObjIdArg scObjId with
                         | .error e => .error (e, st)
                         | .ok vScId =>
-                          RefusalCarrying.ofChecked
+                          RefusalCarrying.ofCheckedExact
                             (SchedContextOps.schedContextDonateAdmitted st vScId vThreadId)
                             (fun st => SchedContextOps.schedContextBindPerform st vScId vThreadId)
-                            (dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap) st
+                            (fun st => schedContextBindRefusal st vScId vThreadId) st
                   | _ => .error (.invalidCapability bindThreadCapNumber, st))
         | none => .error (.objectNotFound, st)
     | _ => .error (.invalidCapability 0, st)
@@ -846,12 +891,12 @@ refusal is read where it is, never rebuilt. -/
                       match validateObjIdArg scObjId with
                       | .error e => .error (e, st)
                       | .ok vScId =>
-                        RefusalCarrying.ofChecked
+                        RefusalCarrying.ofCheckedExact
                           (SchedContextOps.schedContextUnbindNotificationObjectAdmitted st vScId
                             tcbObjId)
                           (fun st => unbindSchedContextNotification st
                             (SeLe4n.SchedContextId.ofObjId vScId.val))
-                          (dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap) st
+                          (fun st => schedContextUnbindNotificationObjectRefusal st vScId) st
                     | none =>
                     match st.getTcb? (SeLe4n.ThreadId.ofNat tcbObjId.toNat) with
                     | none => .error (.invalidCapability bindThreadCapNumber, st)
@@ -906,9 +951,9 @@ refusal is read where it is, never rebuilt. -/
   | .irqHandlerAck =>
     match cap.target with
     | .irqHandler line =>
-        RefusalCarrying.ofChecked (Architecture.deviceInterruptLine st line)
+        RefusalCarrying.ofCheckedExact (Architecture.deviceInterruptLine st line)
           (fun st => Architecture.setInterruptLineMask st line false)
-          (dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap) st
+          (fun _ => .invalidIrq) st
     | _ => .error (.invalidCapability 0, st)
   -- WS-ZA ZA6.32: the issue reads the decode, the line checks and the two
   -- slots, then the destination's emptiness, before it writes the line and
@@ -929,9 +974,9 @@ refusal is read where it is, never rebuilt. -/
           resolveIssuingSlotsAtK tid capAddr rootAddr args.dstIndex args.dstDepth st
             (fun e => .error (e, st))
             (fun srcCnode srcSlot dstCnode dstSlot =>
-              RefusalCarrying.ofChecked (irqControlGetAdmittedAt dstCnode dstSlot args.line st)
+              RefusalCarrying.ofCheckedExact (irqControlGetAdmittedAt dstCnode dstSlot args.line st)
                 (fun st => irqControlGetPerformAt srcCnode srcSlot dstCnode dstSlot args.line st)
-                (dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap) st)
+                (fun st => irqControlGetDstRefusalAt dstCnode dstSlot st) st)
     | _ => .error (.invalidCapability 0, st)
   -- WS-ZA ZA6.32: the bind reads the decode, the named capability's slot, its
   -- notification and send right, the line's node and the node slot's delete
@@ -947,18 +992,19 @@ refusal is read where it is, never rebuilt. -/
         resolveCallerCapSlotK tid ntfnCPtr (some .write) st
           (KernelError.argumentCapRefusal irqHandlerNotificationCapNumber (fun e => .error (e, st)))
           (fun srcCnode srcSlot ncap _ =>
-            RefusalCarrying.ofChecked (irqHandlerSetNotificationAdmitted st line srcCnode ncap)
+            RefusalCarrying.ofCheckedRefusing (irqHandlerSetNotificationAdmitted st line srcCnode ncap)
               (fun st => irqHandlerSetNotificationBindAt executingCore line srcCnode srcSlot ncap st)
-              (dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap) st)
+              (fun st => irqHandlerSetNotificationRefusalAt st line ncap)
+              (irqHandlerSetNotification executingCore line ⟨srcCnode, srcSlot⟩) st)
     | _ => .error (.invalidCapability 0, st)
   -- WS-ZA ZA6.32: the clear reads the line's node, then empties its slot by
   -- the zombie delete every slot delete is (`zombieDeleteRun`).
   | .irqHandlerClear =>
     match cap.target with
     | .irqHandler line =>
-        RefusalCarrying.ofCheckedRun (cnodeInvoked (irqNodeAddr line).cnode st)
+        RefusalCarrying.ofCheckedRunRefusing (cnodeInvoked (irqNodeAddr line).cnode st)
           (fun st => zombieDeleteRunR executingCore (irqNodeAddr line).cnode (irqNodeAddr line).slot st)
-          (dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap) st
+          (fun _ => .objectNotFound) st
     | _ => .error (.invalidCapability 0, st)
   | .tcbBindNotification =>
     match cap.target with
@@ -987,11 +1033,13 @@ refusal is read where it is, never rebuilt. -/
                         -- The two-way label check (`bindNotificationChecked`),
                         -- before any write.
                         if notificationFlowGate ctx notifId (SeLe4n.ThreadId.ofNat tcbObjId.toNat) then
-                          RefusalCarrying.ofChecked
+                          RefusalCarrying.ofCheckedRefusing
                             (bindNotificationInPlace st notifId (SeLe4n.ThreadId.ofNat tcbObjId.toNat))
                             (fun st => storeBindNotification st notifId
                               (SeLe4n.ThreadId.ofNat tcbObjId.toNat))
-                            (dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap) st
+                            (fun st => bindNotificationRefusalAt notifId
+                              (SeLe4n.ThreadId.ofNat tcbObjId.toNat) st)
+                            (bindNotification notifId (SeLe4n.ThreadId.ofNat tcbObjId.toNat)) st
                         else .error (.flowDenied, st)
                       else .error (.illegalState, st)
                   | _ => .error (.illegalState, st))
@@ -1002,11 +1050,12 @@ refusal is read where it is, never rebuilt. -/
     | .object tcbObjId =>
       let notificationId : SeLe4n.ObjId :=
         ⟨boundNotificationCodeOf st (SeLe4n.ThreadId.ofNat tcbObjId.toNat) - 1⟩
-      RefusalCarrying.ofChecked
+      RefusalCarrying.ofCheckedRefusing
         (unbindNotificationInPlace st (SeLe4n.ThreadId.ofNat tcbObjId.toNat))
         (fun st => storeUnbindNotification st (SeLe4n.ThreadId.ofNat tcbObjId.toNat)
           notificationId)
-        (dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap) st
+        (fun st => unbindNotificationRefusalAt (SeLe4n.ThreadId.ofNat tcbObjId.toNat) st)
+        (unbindNotification (SeLe4n.ThreadId.ofNat tcbObjId.toNat)) st
     | _ => .error (.invalidCapability 0, st)
   | .cspaceMove =>
     match cap.target with
@@ -1019,11 +1068,15 @@ refusal is read where it is, never rebuilt. -/
           args.srcIndex args.srcDepth
           (fun e => .error (e, st))
           (fun srcCNode srcSlot dstCNode dstSlot =>
-            RefusalCarrying.ofChecked
+            RefusalCarrying.ofCheckedRefusing
               (securityFlowsTo (ctx.objectLabelOf srcCNode) (ctx.objectLabelOf dstCNode) &&
                 cspaceMoveAdmittedAt srcCNode srcSlot dstCNode dstSlot st)
               (fun st => cspaceMovePerformAt srcCNode srcSlot dstCNode dstSlot st)
-              (dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap) st)
+              (fun st =>
+                if securityFlowsTo (ctx.objectLabelOf srcCNode) (ctx.objectLabelOf dstCNode) then
+                  cspaceMoveRefusalAt srcCNode srcSlot dstCNode dstSlot st
+                else some .flowDenied)
+              (cspaceMoveChecked ctx ⟨srcCNode, srcSlot⟩ ⟨dstCNode, dstSlot⟩) st)
     | _ => .error (.invalidCapability 0, st)
   | .cspaceDelete =>
     match cap.target with
@@ -1031,10 +1084,9 @@ refusal is read where it is, never rebuilt. -/
       match decodeCSpaceDeleteArgsBy (msgRegOfFile layout regs) with
       | .error e => .error (e, st)
       | .ok args =>
-        let addr : CSpaceAddr := { cnode := cnodeId, slot := args.targetSlot }
-        RefusalCarrying.ofCheckedRun (cnodeInvoked addr.cnode st)
+        RefusalCarrying.ofCheckedRunRefusing (cnodeInvoked cnodeId st)
           (fun st => zombieDeleteRunR executingCore cnodeId args.targetSlot st)
-          (dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap) st
+          (fun _ => .objectNotFound) st
     | _ => .error (.invalidCapability 0, st)
   | .cspaceRevoke =>
     match cap.target with
@@ -1042,10 +1094,9 @@ refusal is read where it is, never rebuilt. -/
       match decodeCSpaceDeleteArgsBy (msgRegOfFile layout regs) with
       | .error e => .error (e, st)
       | .ok args =>
-        let addr : CSpaceAddr := { cnode := cnodeId, slot := args.targetSlot }
-        RefusalCarrying.ofCheckedRun (cspaceRevokeAdmitted addr st)
+        RefusalCarrying.ofCheckedRunRefusing (cspaceRevokeAdmitted ⟨cnodeId, args.targetSlot⟩ st)
           (fun st => cspaceRevokeRunR executingCore cnodeId args.targetSlot st)
-          (dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap) st
+          (fun st => cspaceLookupRefusalAt cnodeId st) st
     | _ => .error (.invalidCapability 0, st)
   | .mintReplyCap =>
     match cap.target with
@@ -1059,9 +1110,11 @@ refusal is read where it is, never rebuilt. -/
         if mintReplyCapSourceAbsent cnodeId args.srcSlot st then
           .error (.invalidCapability 0, st)
         else
-        RefusalCarrying.ofChecked (mintReplyCapAdmittedAt cnodeId args.srcSlot args.dstSlot st)
+        RefusalCarrying.ofCheckedRefusing
+          (mintReplyCapAdmittedAt cnodeId args.srcSlot args.dstSlot st)
           (fun st => mintReplyCapPerformAt cnodeId args.srcSlot args.dstSlot st)
-          (dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap) st
+          (fun st => mintReplyCapRefusalAt cnodeId args.srcSlot args.dstSlot st)
+          (fun _ => .error .illegalState) st
     | _ => .error (.invalidCapability 0, st)
   | .vspaceMap =>
     match cap.target with
@@ -1091,8 +1144,16 @@ refusal is read where it is, never rebuilt. -/
                       args.perms rootId (frameCapObjId frameCap) frameCnode frameSlot
                       (vspaceUnmapPerformAt executingCore args.asid args.vaddr rootId st))
                   else
-                    RefusalCarrying.ofChecked false (fun st => st)
-                      (dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap) st
+                    -- The remap's writes would not land in place: the remap's
+                    -- own specification runs (no refusal is left to read).
+                    -- (Matched here, not through `RefusalCarrying.ofKernel`, so no
+                    -- partial application of the operation is built, and handed
+                    -- the arguments' fields, so no record is built on any other
+                    -- path.)
+                    match vspaceMapOrRemapFromFrameCapFields tid executingCore args.asid
+                        args.vaddr args.frame args.perms st with
+                    | .error e => .error (e, st)
+                    | .ok r => .ok r
               else
                 -- A fresh mapping: the frame's own refusals first, read before
                 -- any write and answered on the state the call was made in
@@ -1108,14 +1169,16 @@ refusal is read where it is, never rebuilt. -/
                   if args.vaddr.inUserWindow && !Architecture.asidTranslationReady st args.asid args.vaddr then
                     match (Architecture.asidWalkRefused st args.asid args.vaddr : Except KernelError Unit) with
                     | .error e => .error (e, st)
-                    | .ok () =>
-                      RefusalCarrying.ofChecked false (fun st => st)
-                        (dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap) st
+                    -- Never taken: the walk's refusal is an error on every state
+                    -- (`asidWalkRefused_eq`).
+                    | .ok () => .error (.illegalState, st)
                   else
-                  RefusalCarrying.ofChecked (vspaceMapAdmittedAt st args frameCap frame rootId)
+                  RefusalCarrying.ofCheckedRefusing (vspaceMapAdmittedAt st args frameCap frame rootId)
                     (fun st => vspaceMapPerformAt executingCore args.asid args.vaddr frame.base
                       args.perms rootId (frameCapObjId frameCap) frameCnode frameSlot st)
-                    (dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap) st)
+                    (fun st => vspaceMapFreshRefusalAt st args frame)
+                    (vspaceMapFromFrameCapFields tid executingCore args.asid args.vaddr
+                      args.frame args.perms) st)
     | _ => .error (.invalidCapability 0, st)
   | .vspaceUnmap =>
     match cap.target with
@@ -1145,9 +1208,9 @@ refusal is read where it is, never rebuilt. -/
       | .ok args =>
         if !vspaceCapAuthorizesAsid cap args.asid st then .error (.illegalAuthority, st)
         else
-          RefusalCarrying.ofChecked (vspaceUnifyAdmittedAt st args.asid args.vaddr)
+          RefusalCarrying.ofCheckedExact (vspaceUnifyAdmittedAt st args.asid args.vaddr)
             (fun st => vspaceUnifyPerformAt args.asid args.vaddr st)
-            (dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap) st
+            (fun st => vspaceUnifyRefusalAt st args.asid) st
     | _ => .error (.invalidCapability 0, st)
   | .pageTableMap =>
     match cap.target with
@@ -1170,18 +1233,20 @@ refusal is read where it is, never rebuilt. -/
             else if pageTableMapPastUserTopAt st objId rootId args.vaddr then
               .error (.invalidArgument 0, st)
             else
-            RefusalCarrying.ofChecked (pageTableMapAdmittedAt st objId rootId args.vaddr)
+            RefusalCarrying.ofCheckedRefusing (pageTableMapAdmittedAt st objId rootId args.vaddr)
               (fun st => pageTableMapPerformAt objId rootId args.vaddr st)
-              (dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap) st)
+              (fun st => pageTableMapRefusalAt st objId rootId args.vaddr)
+              (Architecture.pageTableMap objId rootId args.vaddr) st)
     | _ => .error (.invalidCapability 0, st)
   -- WS-SX SX42.1: a table something still translates through is unmapped
   -- with it, as seL4's `performPageTableInvocationUnmap` unmaps it.
   | .pageTableUnmap =>
     match cap.target with
     | .object objId =>
-      RefusalCarrying.ofChecked (pageTableUnmapAdmittedAt st objId)
+      RefusalCarrying.ofCheckedRefusing (pageTableUnmapAdmittedAt st objId)
         (fun st => pageTableUnmapPerformAt objId st)
-        (dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap) st
+        (fun st => pageTableUnmapRefusalAt st objId)
+        (Architecture.pageTableUnmap objId) st
     | _ => .error (.invalidCapability 0, st)
   -- WS-ZA ZA5.5: the revoke and the query through the endpoint read its
   -- recorded registration first and then write in place.  WS-SX SX6.7: the
@@ -1191,10 +1256,10 @@ refusal is read where it is, never rebuilt. -/
     match cap.target with
     | .serviceRegistry _ =>
       resolveServiceEndpointK .serviceRevoke tid xc st (fun e => .error (e, st)) fun _ epId =>
-      RefusalCarrying.ofChecked
+      RefusalCarrying.ofCheckedExact
         (serviceEndpointWriteAdmitted ctx tid epId && recordedRegistrationPresent st epId)
         (fun st => revokeServiceByRecordedRegistrationPerform st epId)
-        (dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap) st
+        (fun _ => revokeServiceRefusal ctx tid epId) st
     | _ => .error (.invalidCapability 0, st)
   | .serviceQuery =>
     match cap.target with
@@ -1248,8 +1313,16 @@ refusal is read where it is, never rebuilt. -/
         callerExtraCapAddrK st tid xc 0 (fun _ => .error (.truncatedMessage, st)) fun utAddr =>
         callerExtraCapAddrK st tid xc 1 (fun _ => .error (.truncatedMessage, st)) fun rootAddr =>
         resolveIssuingSlotsAtK tid utAddr rootAddr args.dstIndex args.dstDepth st
+          -- A slot the words do not resolve: the issue's own specification
+          -- answers, in seL4's order (the walk's refusal against the
+          -- untyped's and the root's).
+          -- (Matched here, not through `RefusalCarrying.ofKernel`, so no
+          -- partial application of the operation is built, and handed the
+          -- addresses and the arguments' fields, so nothing is built on any
+          -- other path.)
           (fun _ =>
-            match dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap st with
+            match asidControlMakePoolFromCapFields tid utAddr rootAddr args.dstIndex
+                args.dstDepth st with
             | .error e => .error (e, st)
             | .ok r => .ok r)
           (fun pCnode pSlot dCnode dSlot =>
@@ -1258,10 +1331,9 @@ refusal is read where it is, never rebuilt. -/
             else
               .error (Architecture.asidControlMakePoolRefusalAt pCnode pSlot dCnode dSlot st, st))
     | _ => .error (.invalidCapability 0, st)
-  | _ =>
-    match dispatchInvocationBy ctx sid capAddr xc layout regs tid executingCore cap st with
-    | .error e => .error (e, st)
-    | .ok r => .ok r
+  -- Every other syscall reaches no invocation arm: the specification's
+  -- catch-all refusal, a constant.
+  | _ => .error (.illegalState, st)
 
 /-- WS-SX SX53.3 part 2: **the invocations whose arm runs the delete loop**,
 and so may answer an internal code at a preemption point (D94): the delete, the
@@ -1559,12 +1631,17 @@ theorem dispatchInvocationByR_eq_of_ordinary (ctx : LabelingContext) (sid : Sysc
                           syscallResolveCap, hRes, hL, hIdle, hRight, hTg, hNt, hNLab, hS]
                       | ok vScId =>
                         simp only [hIdle, hNt, Bool.false_eq_true, ↓reduceIte]
-                        apply RefusalCarrying.ofChecked_eq
-                        intro hA
-                        simp only [dispatchInvocationBy, schedContextBindLabelGate, resolveSchedContextBindNotificationCode, hD, hC,
-                          syscallResolveCap, syscallLookupCap, SyscallGate.lookupSlot_mk, syscallLookupArgumentCap, hRes, hL, hIdle, hRight,
-                          hTg, hNt, hNLab, hS, Bool.false_eq_true, ↓reduceIte,
-                          schedContextBindNotification_of_admitted _ _ _ hA]
+                        apply RefusalCarrying.ofCheckedExact_eq
+                        · intro hA
+                          simp only [dispatchInvocationBy, schedContextBindLabelGate, resolveSchedContextBindNotificationCode, hD, hC,
+                            syscallResolveCap, syscallLookupCap, SyscallGate.lookupSlot_mk, syscallLookupArgumentCap, hRes, hL, hIdle, hRight,
+                            hTg, hNt, hNLab, hS, Bool.false_eq_true, ↓reduceIte,
+                            schedContextBindNotification_of_admitted _ _ _ hA]
+                        · intro hA
+                          simp only [dispatchInvocationBy, schedContextBindLabelGate, resolveSchedContextBindNotificationCode, hD, hC,
+                            syscallResolveCap, syscallLookupCap, SyscallGate.lookupSlot_mk, syscallLookupArgumentCap, hRes, hL, hIdle, hRight,
+                            hTg, hNt, hNLab, hS, Bool.false_eq_true, ↓reduceIte,
+                            schedContextBindNotification_of_refused hA]
                     | none =>
                       cases hT : st.getTcb? (SeLe4n.ThreadId.ofNat tcbObjId.toNat) with
                       | none =>
@@ -1591,12 +1668,17 @@ theorem dispatchInvocationByR_eq_of_ordinary (ctx : LabelingContext) (sid : Sysc
                           | ok vScId =>
                             simp only [hIdle, hNt, hT, hV, hLab, Bool.not_true, Bool.false_eq_true,
                               ↓reduceIte]
-                            apply RefusalCarrying.ofChecked_eq
-                            intro hA
-                            simp only [dispatchInvocationBy, schedContextBindLabelGate, resolveSchedContextBindNotificationCode, resolveSchedContextBindThread, hD, hC,
-                              syscallLookupCap, syscallResolveCap, SyscallGate.lookupSlot_mk, syscallLookupArgumentCap, hRes, hL, hIdle, hRight,
-                              hTg, hNt, hT, hV, hS, hLab, Bool.false_eq_true, ↓reduceIte,
-                              SchedContextOps.schedContextBind_of_admitted _ _ _ hA]
+                            apply RefusalCarrying.ofCheckedExact_eq
+                            · intro hA
+                              simp only [dispatchInvocationBy, schedContextBindLabelGate, resolveSchedContextBindNotificationCode, resolveSchedContextBindThread, hD, hC,
+                                syscallLookupCap, syscallResolveCap, SyscallGate.lookupSlot_mk, syscallLookupArgumentCap, hRes, hL, hIdle, hRight,
+                                hTg, hNt, hT, hV, hS, hLab, Bool.false_eq_true, ↓reduceIte,
+                                SchedContextOps.schedContextBind_of_admitted _ _ _ hA]
+                            · intro hA
+                              simp only [dispatchInvocationBy, schedContextBindLabelGate, resolveSchedContextBindNotificationCode, resolveSchedContextBindThread, hD, hC,
+                                syscallLookupCap, syscallResolveCap, SyscallGate.lookupSlot_mk, syscallLookupArgumentCap, hRes, hL, hIdle, hRight,
+                                hTg, hNt, hT, hV, hS, hLab, Bool.false_eq_true, ↓reduceIte,
+                                schedContextBind_of_refused hA]
                   | _ => simp [RefusalCarrying.ofKernel, dispatchInvocationBy, schedContextBindLabelGate,
                     resolveSchedContextBindNotificationCode, resolveSchedContextBindThread, hD, hC, syscallLookupCap, SyscallGate.lookupSlot_mk, syscallLookupArgumentCap, 
                     syscallResolveCap, hRes, hL, hIdle, hRight, hTg]
@@ -1650,12 +1732,17 @@ theorem dispatchInvocationByR_eq_of_ordinary (ctx : LabelingContext) (sid : Sysc
                           syscallResolveCap, hRes, hL, hIdle, hRight, hTg, hNt, hS]
                       | ok vScId =>
                         simp only [hIdle, hNt, Bool.false_eq_true, ↓reduceIte]
-                        apply RefusalCarrying.ofChecked_eq
-                        intro hA
-                        simp only [dispatchInvocationBy, resolveSchedContextBindNotificationCode, hD, hC,
-                          syscallResolveCap, syscallLookupCap, SyscallGate.lookupSlot_mk, syscallLookupArgumentCap, hRes, hL, hIdle, hRight,
-                          hTg, hNt, hS, Bool.false_eq_true, ↓reduceIte,
-                          SchedContextOps.schedContextUnbindNotificationObject_of_admitted _ _ _ hA]
+                        apply RefusalCarrying.ofCheckedExact_eq
+                        · intro hA
+                          simp only [dispatchInvocationBy, resolveSchedContextBindNotificationCode, hD, hC,
+                            syscallResolveCap, syscallLookupCap, SyscallGate.lookupSlot_mk, syscallLookupArgumentCap, hRes, hL, hIdle, hRight,
+                            hTg, hNt, hS, Bool.false_eq_true, ↓reduceIte,
+                            SchedContextOps.schedContextUnbindNotificationObject_of_admitted _ _ _ hA]
+                        · intro hA
+                          simp only [dispatchInvocationBy, resolveSchedContextBindNotificationCode, hD, hC,
+                            syscallResolveCap, syscallLookupCap, SyscallGate.lookupSlot_mk, syscallLookupArgumentCap, hRes, hL, hIdle, hRight,
+                            hTg, hNt, hS, Bool.false_eq_true, ↓reduceIte,
+                            schedContextUnbindNotificationObject_of_refused hA]
                     | none =>
                       cases hT : st.getTcb? (SeLe4n.ThreadId.ofNat tcbObjId.toNat) with
                       | none =>
@@ -1744,9 +1831,11 @@ theorem dispatchInvocationByR_eq_of_ordinary (ctx : LabelingContext) (sid : Sysc
     cases target
     case irqHandler line =>
       dsimp only
-      apply RefusalCarrying.ofChecked_eq
-      intro hA
-      simp only [dispatchInvocationBy, Architecture.irqHandlerAck, hA, ↓reduceIte]
+      apply RefusalCarrying.ofCheckedExact_eq
+      · intro hA
+        simp only [dispatchInvocationBy, Architecture.irqHandlerAck, hA, ↓reduceIte]
+      · intro hA
+        simp only [dispatchInvocationBy, irqHandlerAck_of_refused hA]
     all_goals rfl
   case irqControlGet =>
     cases target
@@ -1772,13 +1861,16 @@ theorem dispatchInvocationByR_eq_of_ordinary (ctx : LabelingContext) (sid : Sysc
             simp [RefusalCarrying.ofKernel, dispatchInvocationBy, irqControlGetFromCap, hD, hX, hL,
               hR]
           | ok pr =>
-            obtain ⟨src, dst⟩ := pr
+            obtain ⟨src, ⟨dc, ds⟩⟩ := pr
             dsimp only
-            apply RefusalCarrying.ofChecked_eq
-            intro hA
-            simp only [dispatchInvocationBy, irqControlGetFromCap, hD, hX, hL, hR,
-              irqControlGet_of_admitted hA]
-            all_goals rfl
+            apply RefusalCarrying.ofCheckedExact_eq
+            · intro hA
+              simp only [dispatchInvocationBy, irqControlGetFromCap, hD, hX, hL, hR,
+                irqControlGet_of_admitted hA]
+              rfl
+            · intro hA
+              simp only [dispatchInvocationBy, irqControlGetFromCap, hD, hX, hL, hR,
+                irqControlGet_of_refused (control := src) hL hA]
     all_goals rfl
   case irqHandlerSetNotification =>
     cases target
@@ -1803,11 +1895,15 @@ theorem dispatchInvocationByR_eq_of_ordinary (ctx : LabelingContext) (sid : Sysc
           obtain ⟨_, _, _, hLk, _, _⟩ :=
             resolveCallerCapSlot_ok tid ntfnCPtr (some .write) st src ncap oid hR
           dsimp only
-          apply RefusalCarrying.ofChecked_eq
-          intro hA
-          simp only [dispatchInvocationBy, irqHandlerSetNotificationFromCap, hD, hR,
-            irqHandlerSetNotification_of_admitted hLk hA]
-          all_goals rfl
+          apply RefusalCarrying.ofCheckedRefusing_eq
+          · intro hA
+            simp only [dispatchInvocationBy, irqHandlerSetNotificationFromCap, hD, hR,
+              irqHandlerSetNotification_of_admitted hLk hA]
+          · intro _ e hE
+            simp only [dispatchInvocationBy, irqHandlerSetNotificationFromCap, hD, hR,
+              irqHandlerSetNotification_of_refusalAt hLk hE]
+          · intro _ _
+            simp only [dispatchInvocationBy, irqHandlerSetNotificationFromCap, hD, hR]
     all_goals rfl
   case irqHandlerClear => simp [invocationPreemptible] at hO
   case tcbBindNotification =>
@@ -1853,12 +1949,21 @@ theorem dispatchInvocationByR_eq_of_ordinary (ctx : LabelingContext) (sid : Sysc
                     · by_cases hG : notificationFlowGate ctx notifId
                           (SeLe4n.ThreadId.ofNat objId.toNat) = true
                       · simp only [hIdle, hRight, hN, hG, Bool.false_eq_true, ↓reduceIte]
-                        apply RefusalCarrying.ofChecked_eq
-                        intro hA
-                        simp only [dispatchInvocationBy, hD, hC, resolveBindNotificationCap,
-                          SyscallGate.lookupSlot_mk, hRes, hL, hIdle, hRight, hTg, hN,
-                          Bool.false_eq_true, ↓reduceIte, bindNotificationChecked, hG,
-                          bindNotification_of_inPlace _ _ _ hA]
+                        apply RefusalCarrying.ofCheckedRefusing_eq
+                        · intro hA
+                          simp only [dispatchInvocationBy, hD, hC, resolveBindNotificationCap,
+                            SyscallGate.lookupSlot_mk, hRes, hL, hIdle, hRight, hTg, hN,
+                            Bool.false_eq_true, ↓reduceIte, bindNotificationChecked, hG,
+                            bindNotification_of_inPlace _ _ _ hA]
+                        · intro _ e hE
+                          simp only [dispatchInvocationBy, hD, hC, resolveBindNotificationCap,
+                            SyscallGate.lookupSlot_mk, hRes, hL, hIdle, hRight, hTg, hN,
+                            Bool.false_eq_true, ↓reduceIte, bindNotificationChecked, hG,
+                            bindNotification_of_refusalAt hE]
+                        · intro _ _
+                          simp only [dispatchInvocationBy, hD, hC, resolveBindNotificationCap,
+                            SyscallGate.lookupSlot_mk, hRes, hL, hIdle, hRight, hTg, hN,
+                            Bool.false_eq_true, ↓reduceIte, bindNotificationChecked, hG]
                       · simp [RefusalCarrying.ofKernel, dispatchInvocationBy, hD, hC,
                           resolveBindNotificationCap, SyscallGate.lookupSlot_mk, hRes, hL, hIdle,
                           hTg, hN, hRight, bindNotificationChecked, hG]
@@ -1871,9 +1976,14 @@ theorem dispatchInvocationByR_eq_of_ordinary (ctx : LabelingContext) (sid : Sysc
     cases target
     case object objId =>
       dsimp only
-      apply RefusalCarrying.ofChecked_eq
-      intro hA
-      simp only [dispatchInvocationBy, unbindNotification_of_inPlace _ _ hA]
+      apply RefusalCarrying.ofCheckedRefusing_eq
+      · intro hA
+        simp only [dispatchInvocationBy, unbindNotification_of_inPlace _ _ hA]
+      · intro _ e hE
+        simp only [dispatchInvocationBy, unbindNotification_of_refusalAt hE]
+      · intro _ _
+        simp only [dispatchInvocationBy]
+        rcases unbindNotification (SeLe4n.ThreadId.ofNat objId.toNat) st with _ | ⟨⟨⟩, _⟩ <;> rfl
     all_goals rfl
   case cspaceMove =>
     cases target
@@ -1897,12 +2007,26 @@ theorem dispatchInvocationByR_eq_of_ordinary (ctx : LabelingContext) (sid : Sysc
           rw [show cnodeInvoked cnodeId st = true from
             cnodeInvoked_of_resolveCNodeOpSlots_ok hR]
           simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte]
-          apply RefusalCarrying.ofChecked_eq
-          intro hA
-          simp only [Bool.and_eq_true] at hA
-          simp only [dispatchInvocationBy, hD, cspaceMoveChecked, hA.1, ↓reduceIte, cnodeInvoked,
-            cnodeInvoked_of_resolveCNodeOpSlots_ok hR, hR, Bool.not_true, Bool.false_eq_true,
-            cspaceMove_of_admitted hA.2]
+          have hK : dispatchInvocationBy ctx .cspaceMove capAddr xc layout regs tid executingCore
+              ⟨.object cnodeId, rights, badge, mapping, mAsid, mVaddr, mEpoch, mapped, freeIndex,
+                cnGuard, cnGuardSize⟩ st = cspaceMoveChecked ctx ⟨sc, ss⟩ ⟨dc, ds⟩ st := by
+            simp only [dispatchInvocationBy, hD, cnodeInvoked,
+              cnodeInvoked_of_resolveCNodeOpSlots_ok hR, hR, Bool.not_true, Bool.false_eq_true,
+              ↓reduceIte]
+          apply RefusalCarrying.ofCheckedRefusing_eq
+          · intro hA
+            simp only [Bool.and_eq_true] at hA
+            rw [hK]
+            simp only [cspaceMoveChecked, hA.1, ↓reduceIte, cspaceMove_of_admitted hA.2]
+          · intro _ e hE
+            rw [hK]
+            by_cases hF : securityFlowsTo (ctx.objectLabelOf sc) (ctx.objectLabelOf dc) = true
+            · simp only [hF, ↓reduceIte] at hE
+              simp only [cspaceMoveChecked, hF, ↓reduceIte]
+              exact cspaceMove_of_refusalAt hE
+            · simp only [hF, Bool.false_eq_true, ↓reduceIte, Option.some.injEq] at hE
+              simp only [cspaceMoveChecked, hF, Bool.false_eq_true, ↓reduceIte, hE]
+          · intro _ _; exact hK
     all_goals rfl
   case cspaceDelete => simp [invocationPreemptible] at hO
   case cspaceRevoke => simp [invocationPreemptible] at hO
@@ -1919,11 +2043,22 @@ theorem dispatchInvocationByR_eq_of_ordinary (ctx : LabelingContext) (sid : Sysc
             mintReplyCapWithCdt_of_sourceAbsent hAbs]
         simp only [Bool.not_eq_true] at hAbs
         simp only [hAbs, Bool.false_eq_true, ↓reduceIte]
-        dsimp only [mintReplyCapAdmittedAt, mintReplyCapPerformAt]
-        apply RefusalCarrying.ofChecked_eq
-        intro hA
-        simp only [dispatchInvocationBy, hD, cnodeInvoked_of_mintReplyCapAdmitted hA,
-          Bool.not_true, Bool.false_eq_true, ↓reduceIte, mintReplyCapWithCdt_of_admitted hA]
+        apply RefusalCarrying.ofCheckedRefusing_eq
+        · intro hA
+          dsimp only [mintReplyCapAdmittedAt, mintReplyCapPerformAt] at hA ⊢
+          simp only [dispatchInvocationBy, hD, cnodeInvoked_of_mintReplyCapAdmitted hA,
+            Bool.not_true, Bool.false_eq_true, ↓reduceIte, mintReplyCapWithCdt_of_admitted hA]
+        · intro _ e hE
+          cases hI : cnodeInvoked cnodeId st
+          · have hL := lookupSlotCap_none_of_not_cnodeInvoked (slot := args.srcSlot) hI
+            simp only [mintReplyCapRefusalAt, hL, cspaceLookupRefusalAt, hI, Bool.false_eq_true,
+              ↓reduceIte, Option.some.injEq] at hE
+            simp only [dispatchInvocationBy, hD, hI, Bool.not_false, ↓reduceIte, hE]
+          · simp only [dispatchInvocationBy, hD, hI, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+            exact mintReplyCapWithCdt_of_refusalAt hE
+        · intro hA hN
+          have := mintReplyCapRefusalAt_isSome hA
+          rw [hN] at this; cases this
     all_goals rfl
   case vspaceMap =>
     cases target
@@ -1969,9 +2104,9 @@ theorem dispatchInvocationByR_eq_of_ordinary (ctx : LabelingContext) (sid : Sysc
                   simp only [RefusalCarrying.ofKernel, dispatchInvocationBy, hD, hX, hO,
                     vspaceMapOrRemapFromFrameCap_of_remapAdmitted tid executingCore args st
                       frameSlot frameCap frame rootId hRs hLive hRf hIn]
-                · apply RefusalCarrying.ofChecked_eq
-                  intro h
-                  cases h
+                · simp only [RefusalCarrying.ofKernel, dispatchInvocationBy, hD, hX, hO,
+                    vspaceMapOrRemapFromFrameCapFields_eq]
+                  split <;> simp_all
             · next hLive =>
               have hLive' : capabilityMappingLive st frameCap = false := by simpa using hLive
               cases hFA : frameMappingAdmissible frameCap frame args.perms with
@@ -1989,11 +2124,22 @@ theorem dispatchInvocationByR_eq_of_ordinary (ctx : LabelingContext) (sid : Sysc
                     dispatchInvocationBy, hD, hX, hO,
                     vspaceMapOrRemapFromFrameCap_of_walkRefused tid executingCore args st
                       frameSlot frameCap frame hRs hLive' hFA hC.1 hC.2]
-                · apply RefusalCarrying.ofChecked_eq
-                  intro hA
-                  simp only [dispatchInvocationBy, hD, hX, hO,
-                    vspaceMapOrRemapFromFrameCap_of_admitted tid executingCore args st frameSlot
-                      frameCap frame rootId hRs hA]
+                · next hC =>
+                  have hC' : (args.vaddr.inUserWindow &&
+                      !Architecture.asidTranslationReady st args.asid args.vaddr) = false := by
+                    simpa using hC
+                  apply RefusalCarrying.ofCheckedRefusing_eq
+                  · intro hA
+                    simp only [dispatchInvocationBy, hD, hX, hO,
+                      vspaceMapOrRemapFromFrameCap_of_admitted tid executingCore args st frameSlot
+                        frameCap frame rootId hRs hA]
+                  · intro _ e hE
+                    simp only [dispatchInvocationBy, hD, hX, hO, vspaceMapOrRemapFromFrameCap, hRs,
+                      hLive', Bool.false_eq_true, ↓reduceIte,
+                      vspaceMapFromFrameCap_of_freshRefusalAt hRs hFA hLive' hC' hE]
+                  · intro _ _
+                    simp only [dispatchInvocationBy, hD, hX, hO, vspaceMapOrRemapFromFrameCap, hRs,
+                      hLive', Bool.false_eq_true, ↓reduceIte, vspaceMapFromFrameCapFields_eq]
     all_goals rfl
   case vspaceUnmap =>
     cases target
@@ -2022,10 +2168,13 @@ theorem dispatchInvocationByR_eq_of_ordinary (ctx : LabelingContext) (sid : Sysc
         split
         · next hAu => simp [RefusalCarrying.ofKernel, dispatchInvocationBy, hD, hAu]
         · next hAu =>
-          apply RefusalCarrying.ofChecked_eq
-          intro hA
-          simp only [dispatchInvocationBy, hD, hAu, Bool.false_eq_true, ↓reduceIte,
-            vspaceUnifyInstructionPage_of_admitted args.asid args.vaddr st hA]
+          apply RefusalCarrying.ofCheckedExact_eq
+          · intro hA
+            simp only [dispatchInvocationBy, hD, hAu, Bool.false_eq_true, ↓reduceIte,
+              vspaceUnifyInstructionPage_of_admitted args.asid args.vaddr st hA]
+          · intro hA
+            simp only [dispatchInvocationBy, hD, hAu, Bool.false_eq_true, ↓reduceIte,
+              vspaceUnifyInstructionPage_of_refused hA]
     all_goals rfl
   case pageTableMap =>
     cases target
@@ -2055,18 +2204,26 @@ theorem dispatchInvocationByR_eq_of_ordinary (ctx : LabelingContext) (sid : Sysc
           · next hP =>
             simp [RefusalCarrying.ofKernel, dispatchInvocationBy, hD, hX, hRs,
               pageTableMap_of_pastUserTopAt hP]
-          · apply RefusalCarrying.ofChecked_eq
-            intro hA
-            simp only [dispatchInvocationBy, hD, hX, hRs,
-              pageTableMap_of_admitted objId rootId args.vaddr st hA]
+          · apply RefusalCarrying.ofCheckedRefusing_eq
+            · intro hA
+              simp only [dispatchInvocationBy, hD, hX, hRs,
+                pageTableMap_of_admitted objId rootId args.vaddr st hA]
+            · intro _ e hE
+              simp only [dispatchInvocationBy, hD, hX, hRs, pageTableMap_of_refusalAt hE]
+            · intro _ _
+              simp only [dispatchInvocationBy, hD, hX, hRs]
     all_goals rfl
   case pageTableUnmap =>
     cases target
     case object objId =>
       dsimp only
-      apply RefusalCarrying.ofChecked_eq
-      intro hA
-      simp only [dispatchInvocationBy, pageTableUnmap_of_admitted objId st hA]
+      apply RefusalCarrying.ofCheckedRefusing_eq
+      · intro hA
+        simp only [dispatchInvocationBy, pageTableUnmap_of_admitted objId st hA]
+      · intro _ e hE
+        simp only [dispatchInvocationBy, pageTableUnmap_of_refusalAt hE]
+      · intro _ _
+        simp only [dispatchInvocationBy]
     all_goals rfl
   case serviceRevoke =>
     cases target
@@ -2078,10 +2235,13 @@ theorem dispatchInvocationByR_eq_of_ordinary (ctx : LabelingContext) (sid : Sysc
       | ok pr =>
         obtain ⟨epCap, epId⟩ := pr
         dsimp only
-        apply RefusalCarrying.ofChecked_eq
-        intro hA
-        simp only [dispatchInvocationBy, serviceEndpointArm, hR,
-          revokeServiceChecked_of_admitted ctx tid epId st hA]
+        apply RefusalCarrying.ofCheckedExact_eq
+        · intro hA
+          simp only [dispatchInvocationBy, serviceEndpointArm, hR,
+            revokeServiceChecked_of_admitted ctx tid epId st hA]
+        · intro hN
+          simp only [dispatchInvocationBy, serviceEndpointArm, hR,
+            revokeServiceChecked_of_refused hN]
     all_goals rfl
   case serviceQuery =>
     cases target
@@ -2168,8 +2328,9 @@ theorem dispatchInvocationByR_eq_of_ordinary (ctx : LabelingContext) (sid : Sysc
         rw [resolveIssuingSlotsAtK_eq]
         cases hR : resolveIssuingSlotsAt tid utAddr rootAddr args.dstIndex args.dstDepth st with
         | error e =>
-          dsimp only [RefusalCarrying.ofKernel]
-          split <;> next h => rw [h]
+          dsimp only [RefusalCarrying.ofKernel, dispatchInvocationBy]
+          simp only [hD, hX, hY, asidControlMakePoolFromCapFields_eq]
+          split <;> simp_all
         | ok pr =>
           obtain ⟨parent, dst⟩ := pr
           dsimp only
@@ -2187,9 +2348,7 @@ theorem dispatchInvocationByR_eq_of_ordinary (ctx : LabelingContext) (sid : Sysc
               dispatchInvocationBy, hD, hX, hY, asidControlMakePoolFromCap_of_refused hR hA]
             rfl
     all_goals rfl
-  all_goals
-    dsimp only [RefusalCarrying.ofKernel]
-    split <;> next h => rw [h]
+  all_goals rfl
 
 
 /-- WS-SX SX53.3 part 2 (D94): **every invocation arm agrees with its
@@ -2228,24 +2387,30 @@ theorem dispatchInvocationByR_agrees (ctx : LabelingContext) (sid : SyscallId)
           | ok ids =>
             obtain ⟨cnSrc, vrSrc, fhSrc⟩ := ids
             try dsimp only
-            apply RefusalCarrying.ofCheckedRun_agrees
-            intro hA
-            simp only [dispatchInvocationBy, hD, hT, hR, copyThreadSpacesZombie_of_admitted hA]
-            exact copyThreadSpacesZombieRunR_agrees _ _ _ _ _ _ _ _ _ _ _
+            apply RefusalCarrying.ofCheckedRunRefusing_agrees
+            · intro hA
+              simp only [dispatchInvocationBy, hD, hT, hR, copyThreadSpacesZombie_of_admitted hA]
+              exact copyThreadSpacesZombieRunR_agrees _ _ _ _ _ _ _ _ _ _ _
+            · intro hA
+              simp only [dispatchInvocationBy, hD, hT, hR, copyThreadSpacesZombie, hA,
+                Bool.false_eq_true, ↓reduceIte, copyThreadSpaces_of_refused hA]
     all_goals (left; rfl)
   case irqHandlerClear =>
     cases target
     case irqHandler line =>
       dsimp only
-      apply RefusalCarrying.ofCheckedRun_agrees
-      intro hA
-      have hF : cspaceDeleteFinalisingAdmitted (irqNodeAddr line) st = true :=
-        cspaceDeleteFinalisingAdmitted_of_cnodeInvoked hA
-      have hA' : cnodeInvoked (irqNodeId line) st = true := hA
-      simp only [dispatchInvocationBy, irqHandlerClear, hA', Bool.not_true, Bool.false_eq_true,
-        ↓reduceIte, cspaceDeleteSlotZombie_of_admitted hF]
-      unfold zombieDeleteRunR; rw [zombieDeleteRunK_eq]
-      exact RefusalCarrying.agrees_deleteRun _ _ rfl
+      apply RefusalCarrying.ofCheckedRunRefusing_agrees
+      · intro hA
+        have hF : cspaceDeleteFinalisingAdmitted (irqNodeAddr line) st = true :=
+          cspaceDeleteFinalisingAdmitted_of_cnodeInvoked hA
+        have hA' : cnodeInvoked (irqNodeId line) st = true := hA
+        simp only [dispatchInvocationBy, irqHandlerClear, hA', Bool.not_true, Bool.false_eq_true,
+          ↓reduceIte, cspaceDeleteSlotZombie_of_admitted hF]
+        unfold zombieDeleteRunR; rw [zombieDeleteRunK_eq]
+        exact RefusalCarrying.agrees_deleteRun _ _ rfl
+      · intro hA
+        have hA' : cnodeInvoked (irqNodeId line) st = false := hA
+        simp only [dispatchInvocationBy, irqHandlerClear, hA', Bool.not_false, ↓reduceIte]
     all_goals (left; rfl)
   case cspaceDelete =>
     cases target
@@ -2254,14 +2419,16 @@ theorem dispatchInvocationByR_agrees (ctx : LabelingContext) (sid : SyscallId)
       cases hD : decodeCSpaceDeleteArgsBy (msgRegOfFile layout regs) with
       | error e => left; simp [dispatchInvocationBy, hD]
       | ok args =>
-        apply RefusalCarrying.ofCheckedRun_agrees
-        intro hA
-        have hF : cspaceDeleteFinalisingAdmitted { cnode := cnodeId, slot := args.targetSlot } st =
-            true := cspaceDeleteFinalisingAdmitted_of_cnodeInvoked hA
-        simp only [dispatchInvocationBy, hD, hA, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
-          cspaceDeleteSlotZombie_of_admitted hF]
-        unfold zombieDeleteRunR; rw [zombieDeleteRunK_eq]
-        exact RefusalCarrying.agrees_deleteRun _ _ rfl
+        apply RefusalCarrying.ofCheckedRunRefusing_agrees
+        · intro hA
+          have hF : cspaceDeleteFinalisingAdmitted { cnode := cnodeId, slot := args.targetSlot } st =
+              true := cspaceDeleteFinalisingAdmitted_of_cnodeInvoked hA
+          simp only [dispatchInvocationBy, hD, hA, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
+            cspaceDeleteSlotZombie_of_admitted hF]
+          unfold zombieDeleteRunR; rw [zombieDeleteRunK_eq]
+          exact RefusalCarrying.agrees_deleteRun _ _ rfl
+        · intro hA
+          simp only [dispatchInvocationBy, hD, hA, Bool.not_false, ↓reduceIte]
     all_goals (left; rfl)
   case cspaceRevoke =>
     cases target
@@ -2270,12 +2437,24 @@ theorem dispatchInvocationByR_agrees (ctx : LabelingContext) (sid : SyscallId)
       cases hD : decodeCSpaceDeleteArgsBy (msgRegOfFile layout regs) with
       | error e => left; simp [dispatchInvocationBy, hD]
       | ok args =>
-        apply RefusalCarrying.ofCheckedRun_agrees
-        intro hA
-        simp only [dispatchInvocationBy, hD, cnodeInvoked_of_lookupSlotCap hA, Bool.not_true,
-          Bool.false_eq_true, ↓reduceIte, cspaceRevokeCdtFinalising_of_admitted hA]
-        rw [cspaceRevokeRunR_eq]
-        exact RefusalCarrying.agrees_deleteRun _ _ rfl
+        apply RefusalCarrying.ofCheckedRunRefusing_agrees
+        · intro hA
+          simp only [dispatchInvocationBy, hD, cnodeInvoked_of_lookupSlotCap hA, Bool.not_true,
+            Bool.false_eq_true, ↓reduceIte, cspaceRevokeCdtFinalising_of_admitted hA]
+          rw [cspaceRevokeRunR_eq]
+          exact RefusalCarrying.agrees_deleteRun _ _ rfl
+        · intro hA
+          have hL : SystemState.lookupSlotCap st ⟨cnodeId, args.targetSlot⟩ = none := by
+            unfold cspaceRevokeAdmitted at hA; simpa using hA
+          cases hI : cnodeInvoked cnodeId st
+          · simp only [dispatchInvocationBy, hD, hI, Bool.not_false, ↓reduceIte,
+              cspaceLookupRefusalAt, Bool.false_eq_true]
+          · simp only [dispatchInvocationBy, hD, hI, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
+              cspaceLookupRefusalAt, cspaceRevokeCdtFinalising, hL]
+            unfold cnodeInvoked at hI
+            cases hC : st.getCNode? cnodeId with
+            | none => rw [hC] at hI; cases hI
+            | some _ => rfl
     all_goals (left; rfl)
 
 /-- A routed invocation's arm behind the operand check: the gate's type and
@@ -2901,6 +3080,8 @@ capability 0, the address the caller's message names (`callerExtraCapAddr?`,
 the count `xc`).  Its taint step is the identity and its rights are checked in
 the classic order. -/
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- `dispatchWithCapChecked`'s CNode-copy arm, its arguments read from the
 register file `regs` through `layout` and then the overflow word `w`
 (`dispatchWithCapChecked_eq_copyBy`). -/
@@ -2956,11 +3137,15 @@ write alone (`cspaceCopyPerformAt`); a refusal is in the state handed in
         args.srcIndex args.srcDepth
         (fun e => .error (e, st))
         (fun srcCNode srcSlot dstCNode dstSlot =>
-          RefusalCarrying.ofChecked
+          RefusalCarrying.ofCheckedRefusing
             (securityFlowsTo (ctx.objectLabelOf srcCNode) (ctx.objectLabelOf dstCNode) &&
               cspaceCopyAdmittedAt srcCNode srcSlot dstCNode dstSlot args.rights st)
             (fun st => cspaceCopyPerformAt srcCNode srcSlot dstCNode dstSlot args.rights st)
-            (dispatchCopyBy ctx tid xc layout regs w cap) st)
+            (fun st =>
+              if securityFlowsTo (ctx.objectLabelOf srcCNode) (ctx.objectLabelOf dstCNode) then
+                cspaceCopyRefusalAt srcCNode srcSlot dstCNode dstSlot args.rights st
+              else some .flowDenied)
+            (fun _ => .error .illegalState) st)
   | _ => .error (.invalidCapability 0, st)
 
 theorem dispatchCopyByR_eq (ctx : LabelingContext) (tid : SeLe4n.ThreadId) (xc : Nat)
@@ -2988,12 +3173,33 @@ theorem dispatchCopyByR_eq (ctx : LabelingContext) (tid : SeLe4n.ThreadId) (xc :
         rw [show cnodeInvoked cnodeId st = true from
           cnodeInvoked_of_resolveCNodeOpSlots_ok hR hT]
         simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte]
-        apply RefusalCarrying.ofChecked_eq
-        intro hA
-        simp only [Bool.and_eq_true] at hA
-        simp only [dispatchCopyBy, hT, hD, cspaceCopyChecked, hA.1, ↓reduceIte, cnodeInvoked,
-          cnodeInvoked_of_resolveCNodeOpSlots_ok hR hT, hR, Bool.not_true, Bool.false_eq_true,
-          cspaceCopy_of_admitted hA.2]
+        have hK : dispatchCopyBy ctx tid xc layout regs w cap st =
+            cspaceCopyChecked ctx ⟨sc, ss⟩ ⟨dc, ds⟩ args.rights st := by
+          simp only [dispatchCopyBy, hT, hD, cnodeInvoked,
+            cnodeInvoked_of_resolveCNodeOpSlots_ok hR hT, hR, Bool.not_true, Bool.false_eq_true,
+            ↓reduceIte]
+        apply RefusalCarrying.ofCheckedRefusing_eq
+        · intro hA
+          simp only [Bool.and_eq_true] at hA
+          rw [hK]
+          simp only [cspaceCopyChecked, hA.1, ↓reduceIte, cspaceCopy_of_admitted hA.2]
+        · intro _ e hE
+          rw [hK]
+          by_cases hF : securityFlowsTo (ctx.objectLabelOf sc) (ctx.objectLabelOf dc) = true
+          · simp only [hF, ↓reduceIte] at hE
+            simp only [cspaceCopyChecked, hF, ↓reduceIte]
+            exact cspaceCopy_of_refusalAt hE
+          · simp only [hF, Bool.false_eq_true, ↓reduceIte, Option.some.injEq] at hE
+            simp only [cspaceCopyChecked, hF, Bool.false_eq_true, ↓reduceIte, hE]
+        · intro hA hN
+          exfalso
+          by_cases hF : securityFlowsTo (ctx.objectLabelOf sc) (ctx.objectLabelOf dc) = true
+          · simp only [hF, Bool.true_and] at hA
+            simp only [hF, ↓reduceIte] at hN
+            have hS := cspaceCopyRefusalAt_isSome (srcCNode := sc) (srcSlot := ss)
+              (dstCNode := dc) (dstSlot := ds) (mask := args.rights) (st := st) hA
+            rw [hN] at hS; cases hS
+          · simp [hF] at hN
   | _ => simp [RefusalCarrying.ofKernel, dispatchCopyBy, hT]
 
 /-- A CNode copy's taint step leaves the state as its arm left it. -/
@@ -3079,6 +3285,8 @@ taint step is the identity and its rights are checked in the classic order.
 The rights are the request masked by the source capability's
 (`mintMaskedRights`, seL4's `maskCapRights`), so a mint never refuses a mask. -/
 
+-- Else the module initializer holds its closed terms, though the image never runs it.
+set_option compiler.extract_closed false in
 /-- `dispatchWithCapChecked`'s CNode-mint arm, its arguments read from the
 register file `regs` through `layout` and then the overflow words `w0` and `w1`
 (`dispatchWithCapChecked_eq_mintBy`). -/
@@ -3141,13 +3349,18 @@ write alone (`cspaceMintPerformAt`); a refusal is in the state handed in
               cspaceMintDataRefused ⟨srcCNode, srcSlot⟩
                 (mintMaskedRights st ⟨srcCNode, srcSlot⟩ args.rights) args.badge.word st
           then .error (.illegalState, st) else
-          RefusalCarrying.ofChecked
+          RefusalCarrying.ofCheckedRefusing
             (securityFlowsTo (ctx.objectLabelOf srcCNode) (ctx.objectLabelOf dstCNode) &&
               cspaceMintAdmittedAt srcCNode srcSlot dstCNode dstSlot
                 (mintMaskedRights st ⟨srcCNode, srcSlot⟩ args.rights) args.badge st)
             (fun st' => cspaceMintPerformAt srcCNode srcSlot dstCNode dstSlot
                 (mintMaskedRights st ⟨srcCNode, srcSlot⟩ args.rights) args.badge st')
-            (dispatchMintBy ctx tid xc layout regs w0 w1 cap) st)
+            (fun st' =>
+              if securityFlowsTo (ctx.objectLabelOf srcCNode) (ctx.objectLabelOf dstCNode) then
+                cspaceMintRefusalAt srcCNode srcSlot dstCNode dstSlot
+                  (mintMaskedRights st ⟨srcCNode, srcSlot⟩ args.rights) args.badge.word st'
+              else some .flowDenied)
+            (fun _ => .error .illegalState) st)
   | _ => .error (.invalidCapability 0, st)
 
 theorem dispatchMintByR_eq (ctx : LabelingContext) (tid : SeLe4n.ThreadId) (xc : Nat)
@@ -3186,14 +3399,37 @@ theorem dispatchMintByR_eq (ctx : LabelingContext) (tid : SeLe4n.ThreadId) (xc :
             hRef.1, ↓reduceIte, cnodeInvoked, cnodeInvoked_of_resolveCNodeOpSlots_ok hR hT, hR,
             Bool.not_true, Bool.false_eq_true, cspaceMintWithCdt_of_dataRefused hR2]
         rw [if_neg hRef]
-        apply RefusalCarrying.ofChecked_eq
-        intro hA
-        simp only [Bool.and_eq_true] at hA
-        have hA2 := hA.2
-        rw [← mintDataWord_ofRegister] at hA2
-        simp only [dispatchMintBy, hT, hD, cspaceMintChecked, hA.1, ↓reduceIte, cnodeInvoked,
-          cnodeInvoked_of_resolveCNodeOpSlots_ok hR hT, hR, Bool.not_true, Bool.false_eq_true,
-          cspaceMintWithCdt_of_admitted hA2]
+        have hK : dispatchMintBy ctx tid xc layout regs w0 w1 cap st =
+            cspaceMintChecked ctx ⟨sc, ss⟩ ⟨dc, ds⟩ (mintMaskedRights st ⟨sc, ss⟩ args.rights)
+              (if args.badge.word = 0 then none else some args.badge) st := by
+          simp only [dispatchMintBy, hT, hD, cnodeInvoked,
+            cnodeInvoked_of_resolveCNodeOpSlots_ok hR hT, hR, Bool.not_true, Bool.false_eq_true,
+            ↓reduceIte]
+        apply RefusalCarrying.ofCheckedRefusing_eq
+        · intro hA
+          simp only [Bool.and_eq_true] at hA
+          have hA2 := hA.2
+          rw [← mintDataWord_ofRegister] at hA2
+          rw [hK]
+          simp only [cspaceMintChecked, hA.1, ↓reduceIte, cspaceMintWithCdt_of_admitted hA2]
+        · intro _ e hE
+          rw [hK]
+          by_cases hF : securityFlowsTo (ctx.objectLabelOf sc) (ctx.objectLabelOf dc) = true
+          · simp only [hF, ↓reduceIte] at hE
+            rw [← mintDataWord_ofRegister] at hE
+            simp only [cspaceMintChecked, hF, ↓reduceIte]
+            exact cspaceMintWithCdt_of_refusalAt hE
+          · simp only [hF, Bool.false_eq_true, ↓reduceIte, Option.some.injEq] at hE
+            simp only [cspaceMintChecked, hF, Bool.false_eq_true, ↓reduceIte, hE]
+        · intro hA hN
+          exfalso
+          by_cases hF : securityFlowsTo (ctx.objectLabelOf sc) (ctx.objectLabelOf dc) = true
+          · simp only [hF, Bool.true_and] at hA
+            simp only [hF, ↓reduceIte] at hN
+            have hS := cspaceMintRefusalAt_isSome (srcCNode := sc) (srcSlot := ss)
+              (dstCNode := dc) (dstSlot := ds) (badge := args.badge) (st := st) hA
+            rw [hN] at hS; cases hS
+          · simp [hF] at hN
   | _ => simp [RefusalCarrying.ofKernel, dispatchMintBy, hT]
 
 /-- A CNode mint's taint step leaves the state as its arm left it. -/
