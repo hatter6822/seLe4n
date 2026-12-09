@@ -21,6 +21,9 @@
   the node, proved equal by `CNode.remove_of_not_lt`, with
   `UniqueSlotMap.erase_of_get?_eq_none`, `RHTable.erase_of_get?_eq_none` and
   `findLoop_eq_none_of_getLoop` beneath it.
+  The state-hold pin `alias SeLe4n.Model.CNode.remove -> Array.set` is gone
+  with that fallback (`SeLe4n/Testing/StateHoldPins.lean`, 3886 holds in 1074
+  entries).
 - **Runtime exports compare words.** `coreIdOfUInt64?` tests the core id with
   `wordLtNat`; `perCoreStatsPlausible` and `perCoreStatsSelect` compare
   `UInt64`s before any `toNat` (`perCoreStatsPlausible_eq_toNat` states the Nat
