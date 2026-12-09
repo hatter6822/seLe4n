@@ -73,14 +73,14 @@ into a join point, and an in-place table update (`RHTable.modifyImpl`) then
 rebuilt the table record instead of reusing it. -/
 @[noinline, specialize] def idealIndexImpl [Hashable α] (k : α) (capacity : Nat)
     (_hCapPos : 0 < capacity) : Nat :=
-  if capacity < UInt64.size then (hash k % capacity.toUInt64).toNat
+  if capacity ≤ 2 ^ 63 then (hash k % capacity.toUInt64).toNat
   else (hash k).toNat % capacity
 
 @[csimp] theorem idealIndex_eq_impl : @idealIndex = @idealIndexImpl := by
   funext α _ k capacity h
   unfold idealIndex idealIndexImpl
   split
-  · next hc => rw [UInt64.toNat_mod, UInt64.toNat_ofNat_of_lt' hc]
+  · next hc => rw [UInt64.toNat_mod, UInt64.toNat_ofNat_of_lt' (Nat.lt_of_le_of_lt hc (by decide))]
   · rfl
 
 /-- Advance to the next slot index with wrap-around. -/
@@ -946,6 +946,40 @@ theorem findLoop_eq_findIdxLoop [BEq α] [Hashable α] (capacity : Nat) (hCapPos
       · split
         · simp
         · exact findLoop_eq_findIdxLoop capacity hCapPos fuel' _ k _ slots hLen
+
+/-- A key the lookup does not find is a key the erase's probe does not find:
+the two loops stop at the same slots, and `findLoop` names a slot only where
+`getLoop` answers its entry. -/
+theorem findLoop_eq_none_of_getLoop [BEq α] [Hashable α] (capacity : Nat)
+    (hCapPos : 0 < capacity) :
+    ∀ (fuel idx : Nat) (k : α) (d : Nat) (slots : Array (Option (RHEntry α β)))
+      (hLen : slots.size = capacity),
+      getLoop fuel idx k d slots capacity hLen hCapPos = none →
+        findLoop fuel idx k d slots capacity hLen hCapPos = none
+  | 0, _, _, _, _, _, _ => rfl
+  | fuel' + 1, idx, k, d, slots, hLen, h => by
+    unfold getLoop at h
+    unfold findLoop
+    dsimp only at h ⊢
+    split
+    · rfl
+    · next e hs =>
+      simp only [hs] at h
+      split
+      · next hk => simp [hk] at h
+      · next hk =>
+        simp only [hk, Bool.false_eq_true, if_false] at h
+        split
+        · rfl
+        · next hd =>
+          simp only [hd, if_false] at h
+          exact findLoop_eq_none_of_getLoop capacity hCapPos fuel' _ k _ slots hLen h
+
+/-- **An erase of an absent key leaves the table as it was.** -/
+theorem RHTable.erase_of_get?_eq_none [BEq α] [Hashable α] [LawfulBEq α]
+    (t : RHTable α β) (k : α) (h : t.get? k = none) : t.erase k = t := by
+  have hf := findLoop_eq_none_of_getLoop t.capacity t.hCapPos _ _ k 0 t.slots t.hSlotsLen h
+  simp only [RHTable.erase, hf]
 
 /-- WS-ZA ZA5.4: `erase` at the slot `i` the probe found: the slot cleared, the
 entries after it shifted back, one entry fewer. -/

@@ -10447,7 +10447,7 @@ run_check "INVARIANT" rg -n '^gate test_qemu_smp_shootdown_stress\.sh$' scripts/
 # every per-core entry does and reads nothing at a core the model lacks.
 run_check "INVARIANT" rg -n -U '@\[export lean_per_core_stats_component\]\ndef perCoreStatsComponentExport \(coreId selector : UInt64\) : BaseIO UInt64 :=' SeLe4n/Kernel/Concurrency/Runtime.lean
 run_check "INVARIANT" rg -n -U 'match coreIdOfUInt64\? coreId with\n\s+\| some core => perCoreStatsComponent core selector\n\s+\| none => pure perCoreStatsRefused' SeLe4n/Kernel/Concurrency/Runtime.lean
-run_check "INVARIANT" rg -n -U 'match selector\.toNat with\n\s+\| 0 => s\.irqs\n\s+\| 1 => s\.timerTicks\n\s+\| 2 => s\.sgis\n\s+\| 3 => s\.syscalls\n\s+\| 4 => if perCoreStatsPlausible s then 1 else 0\n\s+\| _ => perCoreStatsRefused' SeLe4n/Kernel/Concurrency/Runtime.lean
+run_check "INVARIANT" rg -n -U 'if selector < 5 then\n\s+match selector\.toNat with\n\s+\| 0 => s\.irqs\n\s+\| 1 => s\.timerTicks\n\s+\| 2 => s\.sgis\n\s+\| 3 => s\.syscalls\n\s+\| 4 => if perCoreStatsPlausible s then 1 else 0\n\s+\| _ => perCoreStatsRefused' SeLe4n/Kernel/Concurrency/Runtime.lean
 run_check "INVARIANT" rg -n '^def perCoreStatsRefused : UInt64 := 0xFFFFFFFFFFFFFFFF$' SeLe4n/Kernel/Concurrency/Runtime.lean
 run_check "INVARIANT" rg -n '^theorem perCoreStatsRefused_ne_zero($|[ ({:\[\]])' SeLe4n/Kernel/Concurrency/Runtime.lean
 run_check "INVARIANT" rg -n '^theorem perCoreStatsRefused_ne_one($|[ ({:\[\]])' SeLe4n/Kernel/Concurrency/Runtime.lean

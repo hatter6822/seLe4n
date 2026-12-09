@@ -143,6 +143,23 @@ def runWordFirst : IO Unit := do
     (match decodeServiceRegisterArgs (decodedOf #[⟨9⟩, ⟨1⟩, ⟨8⟩, ⟨8⟩, ⟨0⟩]) with
       | .ok a => a.interfaceId.toNat == 9
       | _ => false)
+  -- The interface id's bound is its own (`interfaceIdWordBound`, `2 ^ 62`), not
+  -- the slot window's: an id at the slot bound is still an id, the last word
+  -- below `2 ^ 62` is admitted and `2 ^ 62` refused.
+  for (w, admitted) in ([(windowWordBound.toUInt64, true), (((1 : UInt64) <<< 62) - 1, true),
+      ((1 : UInt64) <<< 62, false)] : List (UInt64 × Bool)) do
+    expect s!"serviceRegister interface id {w} admitted {admitted}"
+      (match decodeServiceRegisterArgs (decodedOf #[⟨w⟩, ⟨1⟩, ⟨8⟩, ⟨8⟩, ⟨0⟩]) with
+        | .ok a => admitted && a.interfaceId.toNat == w.toNat
+        | .error (.invalidArgument 0) => !admitted
+        | _ => false)
+  -- Delete's slot: every word at or past the slot bound reads as the bound, a
+  -- slot no CNode addresses, so they all take one answer.
+  for w in ([windowWordBound.toUInt64, ((1 : UInt64) <<< 62) - 1, (1 : UInt64) <<< 62, wideWord] : List UInt64) do
+    expect s!"cspaceDelete slot word {w} reads as the bound"
+      (match decodeCSpaceDeleteArgs (decodedOf #[⟨w⟩]) with
+        | .ok a => a.targetSlot.toNat == windowWordBound
+        | .error _ => false)
 
 /-! ### The behaviour rows
 

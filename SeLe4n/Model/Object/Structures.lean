@@ -2058,8 +2058,9 @@ def ofList (rw : Nat) (xs : List (SeLe4n.Slot × Capability)) : CNode :=
   xs.foldl (fun cn kv => cn.insert kv.1 kv.2) (mk' rw)
 
 /-- WS-G5/F-P03: O(1) amortized slot removal via `RHTable.erase`.  WS-ZA ZA5.3:
-the slot's array entry is cleared in place. -/
-def remove (node : CNode) (slot : SeLe4n.Slot) : CNode :=
+the slot's array entry is cleared in place.  Noncomputable: the compiler takes
+`removeImpl` in its place (`remove_eq_impl`). -/
+noncomputable def remove (node : CNode) (slot : SeLe4n.Slot) : CNode :=
   { node with
     slotsGhost := node.slotsGhost.map (·.erase slot)
     cells := node.cells.setIfInBounds slot.toNat none
@@ -2076,9 +2077,28 @@ def remove (node : CNode) (slot : SeLe4n.Slot) : CNode :=
     occHead := emptyHead node.cells node.occ node.occHead slot.toNat
     occ_agree := occ_agree_empty node slot.toNat }
 
+/-- **A removal past the slot array changes nothing**: such a slot holds no
+capability (`slots_agree`), so the map's erase, the array write and the
+occupancy unlink are each the identity. -/
+theorem remove_of_not_lt (node : CNode) (slot : SeLe4n.Slot)
+    (h : ¬ slot.toNat < node.cells.size) : node.remove slot = node := by
+  have hNone : node.slotsGhost.out.get? slot = none := by
+    rw [node.slots_agree slot]; simp [slotArrayGet, h]
+  have hOcc : SlotOccupancy.occupied node.cells slot.toNat = false := by
+    simp [SlotOccupancy.occupied, Array.getD, h]
+  refine ext_of_fields (a := node.remove slot) (b := node) rfl ?_ ?_ rfl ?_ ?_
+  · apply SeLe4n.Erased.ext
+    show (node.slotsGhost.map (·.erase slot)).out = node.slotsGhost.out
+    rw [SeLe4n.Erased.out_map]
+    exact SeLe4n.UniqueSlotMap.erase_of_get?_eq_none _ _ hNone
+  · simp [remove, Array.setIfInBounds, h]
+  · simp [remove, emptyOcc, hOcc]
+  · simp [remove, emptyHead, hOcc]
+
 /-- WS-ZA ZA5.3 part 6: **`remove` as compiled** — the slot's cell is kept as
 its spare record (`SpareCells.keep`), so the next capability written there
-reuses it. -/
+reuses it.  A slot past the array is the node itself (`remove_of_not_lt`), so a
+delete at a slot word no CNode addresses rebuilds nothing. -/
 def removeImpl (node : CNode) (slot : SeLe4n.Slot) : CNode :=
   if h : slot.toNat < node.cells.size then
     let o := node.cells[slot.toNat]
@@ -2096,7 +2116,7 @@ def removeImpl (node : CNode) (slot : SeLe4n.Slot) : CNode :=
       occHead := head
       occ_agree := by rw [hs]; exact occ_agree_empty node slot.toNat
       spare := node.spare.keep slot.toNat o }
-  else node.remove slot
+  else node
 
 @[csimp] theorem remove_eq_impl : @remove = @removeImpl := by
   funext node slot
@@ -2104,7 +2124,7 @@ def removeImpl (node : CNode) (slot : SeLe4n.Slot) : CNode :=
   split
   · next h =>
     exact ext_of_fields rfl rfl (by simp [remove, Array.setIfInBounds, h]) rfl rfl rfl
-  · rfl
+  · next h => exact remove_of_not_lt node slot h
 
 /-- WS-ZA ZA5.3: a removal erases the slot from the ghost map. -/
 @[simp] theorem slots_remove (node : CNode) (slot : SeLe4n.Slot) :

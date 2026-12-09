@@ -152,6 +152,14 @@ theorem get?_erase (u : UniqueSlotMap V) (k s : SeLe4n.Slot) :
   · simp only [h, if_false]
     exact RHTable.getElem?_erase_ne_K _ _ _ (by simpa using h) u.hWF
 
+/-- An erase of a slot the map does not hold leaves the map as it was. -/
+theorem erase_of_get?_eq_none (u : UniqueSlotMap V) (s : SeLe4n.Slot)
+    (h : u.get? s = none) : u.erase s = u := by
+  cases u with
+  | mk t hWF =>
+    simp only [erase, mk.injEq]
+    exact RHTable.erase_of_get?_eq_none t s h
+
 theorem get?_filter (u : UniqueSlotMap V) (f : SeLe4n.Slot → V → Bool)
     (s : SeLe4n.Slot) :
     (u.filter f).get? s = (u.get? s).filter (f s) := by

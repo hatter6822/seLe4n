@@ -222,9 +222,9 @@ that keeps a `Nat` is built only after that test; `.val` on a register is for
 specifications, joined to the word form by `@[csimp]` or an `_eq` proof. SX6.3 and
 SX6.6 (`v0.37.32`) read the retype's object id, IRQControl_Get's line and
 PageTable_Map's and SetIPCBuffer's addresses on the word (`windowWordOf`,
-`ipcBufferAddrOfWord`); the raw-slot and model-only decodes that SX8.1 and
-SX68.1 re-decode still convert, under the narrowed `docs/REGISTERED_DEBT.md`
-row.
+`ipcBufferAddrOfWord`); `v0.37.129` read CNode Delete and Revoke's target slot
+through `windowWordOf` (bound `2 ^ 52`, so a slot's link arithmetic stays a
+scalar), closing the last family of that registered row.
 
 SX2 (`v0.37.23`) moved the guard into the capability and made the lookup seL4's
 `resolveAddressBits` (guard before depth, a stop at a non-CNode slot); a

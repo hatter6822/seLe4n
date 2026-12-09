@@ -156,8 +156,8 @@ condition `perCoreTimerTickStep_invalid_core` reports on the step. -/
 theorem declaredLockSetForTimerTick_invalid_core (coreId : UInt64) (st : SystemState)
     (h : ¬ coreId.toNat < numCores) :
     declaredLockSetForTimerTick coreId st = none := by
-  unfold declaredLockSetForTimerTick coreIdOfUInt64?
-  rw [dif_neg h]
+  unfold declaredLockSetForTimerTick
+  rw [Concurrency.coreIdOfUInt64?_eq_none coreId h]
   rfl
 
 /-- **WS-RR RR7.39**: the reschedule footprint resolves for a valid core id. -/
@@ -175,8 +175,8 @@ theorem declaredLockSetForReschedule_resolves (coreId : UInt64) (st : SystemStat
 theorem declaredLockSetForReschedule_invalid_core (coreId : UInt64) (st : SystemState)
     (h : ¬ coreId.toNat < numCores) :
     declaredLockSetForReschedule coreId st = none := by
-  unfold declaredLockSetForReschedule coreIdOfUInt64?
-  rw [dif_neg h]
+  unfold declaredLockSetForReschedule
+  rw [Concurrency.coreIdOfUInt64?_eq_none coreId h]
   rfl
 
 /-- **WS-RR RR7.39 (the revalidation is trivial here, and that is a theorem)**:

@@ -1019,6 +1019,18 @@ for driver in drivers:
             "receive-queued-user-exception", "reply-queued-instruction-fault",
             "reply-queued-cap-fault", "reply-queued-unknown-syscall",
             "reply-queued-user-exception",
+            # Every fault kind queued and taken by a reply-receive's receive
+            # leg, then replied to.
+            "vm-fault-queued-for-reply-recv", "vm-fault-instruction-queued-for-reply-recv",
+            "cap-fault-queued-for-reply-recv", "unknown-syscall-queued-for-reply-recv",
+            "user-exception-queued-for-reply-recv", "reply-recv-queued-fault",
+            "reply-recv-queued-instruction-fault", "reply-recv-queued-cap-fault",
+            "reply-recv-queued-unknown-syscall", "reply-recv-queued-user-exception",
+            "reply-after-reply-recv-queued-fault",
+            "reply-after-reply-recv-queued-instruction-fault",
+            "reply-after-reply-recv-queued-cap-fault",
+            "reply-after-reply-recv-queued-unknown-syscall",
+            "reply-after-reply-recv-queued-user-exception",
             "configure-refused-fills", "configure-cap-fault-fills",
             "receive-configure-cap-fault", "reply-configure-cap-fault",
             "configure-fills-ipc-buffer", "configure-cap-fault-held",
@@ -1125,6 +1137,9 @@ for driver in drivers:
             # WS-SX SX8.1: the reply-capability mint's slot and the service
             # register's interface id read on the word, each refused.
             "mint-reply-cap-wide-slot", "service-register-wide-interface",
+            # The delete's and the revoke's slot read on its word.
+            "cspace-delete-empty-slot", "cspace-delete-wide-slot",
+            "cspace-revoke-wide-slot",
             # WS-SX SX7: a scheduling context bound to a notification and
             # unbound; a receive and a reply-receive completing on a bound
             # notification's signal; a non-Call's refusal resumed and an

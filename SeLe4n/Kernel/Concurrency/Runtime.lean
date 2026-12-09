@@ -246,14 +246,35 @@ caught mid-count (PR #892 review round 2).  `true` means only that nothing is
 provably wrong: the four loads are still independent, so a snapshot torn across
 a burst is plausible and still not a consistent instant. -/
 def perCoreStatsPlausible (s : PerCoreStatsSnapshot) : Bool :=
-  s.timerTicks.toNat + s.sgis.toNat ≤ s.irqs.toNat
+  s.timerTicks ≤ s.irqs && s.sgis ≤ s.irqs - s.timerTicks
+
+/-- The containment `perCoreStatsPlausible` decides, on the counters' numbers:
+the ticks and the SGIs together within the IRQs.  The predicate reads it on the
+words -- the ticks within the IRQs, the SGIs within what is left -- so no
+counter at or above `2 ^ 63` is made a heap number. -/
+theorem perCoreStatsPlausible_eq_toNat (s : PerCoreStatsSnapshot) :
+    perCoreStatsPlausible s = decide (s.timerTicks.toNat + s.sgis.toNat ≤ s.irqs.toNat) := by
+  unfold perCoreStatsPlausible
+  by_cases h : s.timerTicks ≤ s.irqs
+  · have hn : s.timerTicks.toNat ≤ s.irqs.toNat := UInt64.le_iff_toNat_le.mp h
+    have hs : (s.irqs - s.timerTicks).toNat = s.irqs.toNat - s.timerTicks.toNat :=
+      UInt64.toNat_sub_of_le _ _ h
+    simp only [h, decide_true, Bool.true_and, UInt64.le_iff_toNat_le, hs]
+    apply Bool.eq_iff_iff.mpr
+    simp only [decide_eq_true_eq]
+    omega
+  · have hn : ¬ s.timerTicks.toNat ≤ s.irqs.toNat := fun h' => h (UInt64.le_iff_toNat_le.mpr h')
+    simp only [h, decide_false, Bool.false_and]
+    symm
+    apply decide_eq_false
+    omega
 
 /-- The docstring's own sentence, as a decidable consequence: a core that
 recorded a timer tick recorded at least one IRQ. -/
 theorem perCoreStatsPlausible_tick_implies_irq (s : PerCoreStatsSnapshot)
     (hPlausible : perCoreStatsPlausible s = true) (hTick : 0 < s.timerTicks.toNat) :
     0 < s.irqs.toNat := by
-  unfold perCoreStatsPlausible at hPlausible
+  rw [perCoreStatsPlausible_eq_toNat] at hPlausible
   have h := of_decide_eq_true hPlausible
   omega
 
@@ -261,7 +282,7 @@ theorem perCoreStatsPlausible_tick_implies_irq (s : PerCoreStatsSnapshot)
 theorem perCoreStatsPlausible_sgi_implies_irq (s : PerCoreStatsSnapshot)
     (hPlausible : perCoreStatsPlausible s = true) (hSgi : 0 < s.sgis.toNat) :
     0 < s.irqs.toNat := by
-  unfold perCoreStatsPlausible at hPlausible
+  rw [perCoreStatsPlausible_eq_toNat] at hPlausible
   have h := of_decide_eq_true hPlausible
   omega
 
@@ -516,18 +537,19 @@ an entry called with an out-of-range id commits nothing, and must therefore
 record nothing on the HAL either.  Inlined (WS-ZA ZA6.1), so an entry that
 matches on it never builds the `some`. -/
 @[inline] def coreIdOfUInt64? (coreId : UInt64) : Option CoreId :=
-  if h : coreId.toNat < numCores then some ⟨coreId.toNat, h⟩ else none
+  if h : wordLtNat coreId numCores = true then some ⟨coreId.toNat, (wordLtNat_iff _ _).mp h⟩
+  else none
 
 /-- **WS-RR RR7.26**: `coreIdOfUInt64?` accepts exactly the ids the model has a
 core for, and the core it yields is the one the verified step used. -/
 @[simp] theorem coreIdOfUInt64?_eq_some (coreId : UInt64) (h : coreId.toNat < numCores) :
     coreIdOfUInt64? coreId = some ⟨coreId.toNat, h⟩ := by
-  unfold coreIdOfUInt64?; rw [dif_pos h]
+  unfold coreIdOfUInt64?; rw [dif_pos ((wordLtNat_iff _ _).mpr h)]
 
 /-- **WS-RR RR7.26**: and refuses the rest. -/
 @[simp] theorem coreIdOfUInt64?_eq_none (coreId : UInt64) (h : ¬ coreId.toNat < numCores) :
     coreIdOfUInt64? coreId = none := by
-  unfold coreIdOfUInt64?; rw [dif_neg h]
+  unfold coreIdOfUInt64?; rw [dif_neg (fun h' => h ((wordLtNat_iff _ _).mp h'))]
 
 /-- **WS-BP BP7.3**: save the frame a per-core entry captured into the core its
 raw id names — nothing when the id names no core, exactly as the verified steps
@@ -1231,15 +1253,19 @@ return (`ExportCommitDisciplineCensus`) and the four counters are each one.  So
 the seam takes a selector rather than being five seams: one symbol to declare,
 one call site to gate, one entry in every inventory that reads the export set.
 The selectors are literals here and mirrored as named constants on the Rust
-side (`STATS_IRQS` and siblings), pinned to each other by Tier 3. -/
+side (`STATS_IRQS` and siblings), pinned to each other by Tier 3.  The
+selector is tested on its word before it is made a number, so one at or above
+`2 ^ 63` is refused without building a heap number. -/
 def perCoreStatsSelect (s : PerCoreStatsSnapshot) (selector : UInt64) : UInt64 :=
-  match selector.toNat with
-  | 0 => s.irqs
-  | 1 => s.timerTicks
-  | 2 => s.sgis
-  | 3 => s.syscalls
-  | 4 => if perCoreStatsPlausible s then 1 else 0
-  | _ => perCoreStatsRefused
+  if selector < 5 then
+    match selector.toNat with
+    | 0 => s.irqs
+    | 1 => s.timerTicks
+    | 2 => s.sgis
+    | 3 => s.syscalls
+    | 4 => if perCoreStatsPlausible s then 1 else 0
+    | _ => perCoreStatsRefused
+  else perCoreStatsRefused
 
 theorem perCoreStatsSelect_irqs (s : PerCoreStatsSnapshot) :
     perCoreStatsSelect s 0 = s.irqs := rfl
@@ -1267,7 +1293,9 @@ theorem perCoreStatsSelect_plausible_iff (s : PerCoreStatsSnapshot) :
 theorem perCoreStatsSelect_refused (s : PerCoreStatsSnapshot) (selector : UInt64)
     (h : 4 < selector.toNat) : perCoreStatsSelect s selector = perCoreStatsRefused := by
   unfold perCoreStatsSelect
-  split <;> first | rfl | omega
+  split
+  · split <;> first | rfl | omega
+  · rfl
 
 theorem perCoreStatsRefused_ne_zero : perCoreStatsRefused ≠ 0 := by decide
 
