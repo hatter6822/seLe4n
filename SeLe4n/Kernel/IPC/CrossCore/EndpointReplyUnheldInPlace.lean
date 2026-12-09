@@ -593,9 +593,6 @@ as `replyWakesInPlace`, which reads no TCB. -/
    | some rp => rp.next.isNone && rp.prev.isNone
    | none => false)
 
-theorem replyUnlinkedInPlace_eq_wakes (st : SystemState) (c : SeLe4n.ThreadId) (ct : TCB)
-    (rid : SeLe4n.ReplyId) : replyUnlinkedInPlace st c rid = replyWakesInPlace st c ct rid := rfl
-
 /-- **The reply dispatch to a caller recording no server, its reply object
 linked to nothing**: under `replyUnlinkedInPlace`, the dispatch commits the
 reply leg's writes (`storeReplyLeg`) and pops nothing, as seL4's `reply_remove`

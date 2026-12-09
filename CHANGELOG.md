@@ -139,6 +139,7 @@ D76 rows:
 | `KeepsWordReads` | the IPC word reads kept, and no resize due | the IPC word reads kept |
 | `KeepsAnswerReads` | the answer reads kept, and no resize due | deleted: its lemmas are `answerReadsKept.*` |
 | `transferFrame_linkAddChild`, `_cdtAddChild`, `_storeCNodeWith`, `_transferInstallPerform`, `_capStepsApply_noUnwrap`, `receiveTransferCaps_reply_transferFrame` | the frame, and no resize due | the frame |
+| `overflowCopyStore_objects`, `replyUnlinkedInPlace_eq_wakes` | the overflow copy keeps the object table; the unlinked reply guard is the wake guard | deleted: helpers whose only uses were the deleted load lemmas |
 | `ipcBufferReadsAgree_popLinks`, `ipcBufferReadsAgree_storeEndpointEnqueue`, `faultReplyApplyOnCore_answerGuardFrame`, `replyRecvFaultFirst_answerGuardFrame`, `replyRecvFaultFirst_takeGuard`, `replyRecvFaultFirst_receiveGuard` | also no resize due | that conjunct dropped |
 | `replyRecvPostReceiveDonation_noResizeDue_answerReadsKept`, `replyRecvReceiveTail_noResizeDue_answerReadsKept` | no resize due, and the answer reads kept | renamed `replyRecvPostReceiveDonation_answerReadsKept`, `replyRecvReceiveTail_answerReadsKept`; the answer reads kept |
 | `schedContextReturnLinks_inPlace`, `schedContextReturnPerform_inPlace` | no resize due, and every key's slot kept | renamed `…_keepsFinds`; every key's slot kept |

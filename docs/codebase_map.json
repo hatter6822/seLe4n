@@ -5,9 +5,9 @@
     "url": "https://github.com/hatter6822/seLe4n",
     "head": {
       "branch": "static-no-allocation-check",
-      "commit_sha": "e8ad5dc03450f96e4c6d008c686022a41a416634",
-      "tree_sha": "f92b8a7170b0be7b63b9b10f5374dbb71a0d1e93",
-      "committed_at_utc": "2026-12-09T14:31:57+00:00"
+      "commit_sha": "22fc77e6f67678480f69019feba6560c34a0239a",
+      "tree_sha": "b392c667cfe9bb66d6d4262450f1efeec5078ead",
+      "committed_at_utc": "2026-12-09T15:21:33+00:00"
     }
   },
   "source_sync": {
@@ -17,20 +17,20 @@
       "tests/**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "057ae16521db0b653c37b59ecb0fb9612fa178509c84771aab1db4d6751a6737"
+    "source_digest": "6e212f5773ccb17d503b1cf80997462a52ecf2263cd472f612b05a6fae6f591c"
   },
   "summary": {
     "module_count": 845,
-    "declaration_count": 42287
+    "declaration_count": 42285
   },
   "readme_sync": {
     "version": "0.37.130",
     "lean_toolchain": "v4.28.0",
     "production_files": 771,
-    "production_loc": 749885,
+    "production_loc": 749875,
     "test_files": 74,
     "test_loc": 97110,
-    "proved_theorem_lemma_decls": 28093,
+    "proved_theorem_lemma_decls": 28091,
     "hardware_target": "Raspberry Pi 5 (BCM2712 / ARM Cortex-A76 / ARMv8-A)"
   },
   "modules": [
@@ -140075,7 +140075,7 @@
     {
       "module": "SeLe4n.Kernel.IPC.CrossCore.EndpointReplyUnheldInPlace",
       "path": "SeLe4n/Kernel/IPC/CrossCore/EndpointReplyUnheldInPlace.lean",
-      "declaration_count": 15,
+      "declaration_count": 14,
       "declarations": [
         {
           "kind": "theorem",
@@ -140416,23 +140416,9 @@
         },
         {
           "kind": "theorem",
-          "name": "replyUnlinkedInPlace_eq_wakes",
-          "full_name": "SeLe4n.Kernel.replyUnlinkedInPlace_eq_wakes",
-          "line": 596,
-          "called": [
-            "SeLe4n.Kernel.replyUnlinkedInPlace",
-            "SeLe4n.Kernel.replyWakesInPlace",
-            "SeLe4n.Model.SystemState",
-            "SeLe4n.Model.TCB",
-            "SeLe4n.ReplyId",
-            "SeLe4n.ThreadId"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "replyDispatch_unlinked_inPlace",
           "full_name": "SeLe4n.Kernel.replyDispatch_unlinked_inPlace",
-          "line": 604,
+          "line": 601,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.Reply",
@@ -140468,7 +140454,7 @@
           "kind": "def",
           "name": "performReplyUnlinkedDelivered",
           "full_name": "SeLe4n.Kernel.performReplyUnlinkedDelivered",
-          "line": 649,
+          "line": 646,
           "called": [
             "SeLe4n.Badge",
             "SeLe4n.Badge.opt",
@@ -140487,7 +140473,7 @@
           "kind": "theorem",
           "name": "replyTransferChecked_unlinked_inPlace",
           "full_name": "SeLe4n.Kernel.replyTransferChecked_unlinked_inPlace",
-          "line": 661,
+          "line": 658,
           "called": [
             "SeLe4n.Badge",
             "SeLe4n.Badge.opt",
@@ -168132,7 +168118,7 @@
     {
       "module": "SeLe4n.Kernel.IPC.CrossCore.ReplyRecvTakeFrame",
       "path": "SeLe4n/Kernel/IPC/CrossCore/ReplyRecvTakeFrame.lean",
-      "declaration_count": 41,
+      "declaration_count": 40,
       "declarations": [
         {
           "kind": "def",
@@ -168690,20 +168676,9 @@
         },
         {
           "kind": "theorem",
-          "name": "overflowCopyStore_objects",
-          "full_name": "SeLe4n.Kernel.overflowCopyStore_objects",
-          "line": 534,
-          "called": [
-            "SeLe4n.Kernel.overflowCopyStore",
-            "SeLe4n.Model.SystemState",
-            "SeLe4n.ThreadId"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "storeReplyLegReady_keepsSendCaps",
           "full_name": "SeLe4n.Kernel.storeReplyLegReady_keepsSendCaps",
-          "line": 559,
+          "line": 549,
           "called": [
             "SeLe4n.Kernel.enqueueRunnableOnCore_keepsSendCaps",
             "SeLe4n.Kernel.storeReplyLegReady",
@@ -168719,7 +168694,7 @@
           "kind": "theorem",
           "name": "storeReplyLeg_takeGuard",
           "full_name": "SeLe4n.Kernel.storeReplyLeg_takeGuard",
-          "line": 574,
+          "line": 564,
           "called": [
             "SeLe4n.Kernel.Reply",
             "SeLe4n.Kernel.Reply.consumed",
@@ -168764,7 +168739,7 @@
           "kind": "theorem",
           "name": "takeGuard_of_popFrame",
           "full_name": "SeLe4n.Kernel.takeGuard_of_popFrame",
-          "line": 656,
+          "line": 646,
           "called": [
             "SeLe4n.Kernel.getObjectType?_of_popAgree",
             "SeLe4n.Kernel.getTcb?_isSome_of_popAgree",
@@ -168783,7 +168758,7 @@
           "kind": "theorem",
           "name": "popUnheldSettled_takeGuard",
           "full_name": "SeLe4n.Kernel.popUnheldSettled_takeGuard",
-          "line": 671,
+          "line": 661,
           "called": [
             "SeLe4n.Kernel.Concurrency.CoreId",
             "SeLe4n.Kernel.Reply",

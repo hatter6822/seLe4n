@@ -530,16 +530,6 @@ theorem deliverLongReplyRecvFrame_mapTcbInPlace (X : SystemState) (r s t : SeLe4
       rw [hA.overflowRegsFrom s 0 (len - 4),
         SystemState.mapTcbInPlace_swap _ g _ (fun e => absurd e hNe)]
 
-/-- The overflow copy records machine writes only. -/
-theorem overflowCopyStore_objects (r s : SeLe4n.ThreadId) :
-    ∀ (n i : Nat) (S : SystemState), (overflowCopyStore S r s i n).objects = S.objects
-  | 0, _, _ => rfl
-  | n + 1, i, S => by
-    simp only [overflowCopyStore]
-    split
-    · exact overflowCopyStore_objects r s n (i + 1) _
-    · rfl
-
 end SeLe4n.Kernel
 
 namespace SeLe4n.Kernel
