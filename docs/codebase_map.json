@@ -4,10 +4,10 @@
     "name": "hatter6822/seLe4n",
     "url": "https://github.com/hatter6822/seLe4n",
     "head": {
-      "branch": "words-bounded-before-nat",
-      "commit_sha": "299132eb1168f69f03a0be3c0aea55e2c63f43e5",
-      "tree_sha": "55ee79270414e225a41919317b807a076d23254e",
-      "committed_at_utc": "2026-12-09T00:34:02+00:00"
+      "branch": "main",
+      "commit_sha": "8afa66a53aab309da6d8ce6f181b8c34473f3698",
+      "tree_sha": "c450a954d07efb13dfeb2f93b0934648f6367de9",
+      "committed_at_utc": "2026-12-09T05:17:02-05:00"
     }
   },
   "source_sync": {
@@ -17,7 +17,7 @@
       "tests/**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "a2770c93ecc896e69a91bb491d13aec4df2678f86091d475d025d62ab9bddb77"
+    "source_digest": "f633ce7e98dc40d6ba80cd6df64c052fc4955ce3835c53aa53f029deede2111d"
   },
   "summary": {
     "module_count": 845,
