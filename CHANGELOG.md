@@ -59,8 +59,10 @@ WS-SX SX53.3 part 3.7.3 (exactness).
   behind an object-store interface every caller and proof is first ported
   onto; the run queue's links become intrusive TCB fields, the interface
   registry a fixed array filled at boot, and the ghost tables plain
-  functional maps, so `SeLe4n/Kernel/RobinHood/` and every `RHTable` and
-  `RHSet` use are deleted; every kernel-guarantee theorem over a table is
+  functional maps, so every `RHTable` and `RHSet` use but the per-root
+  `mappings` and `mappingEpochs` is deleted; those flat maps are the table's
+  last use, and `SeLe4n/Kernel/RobinHood/` dies with them at 3.8 (no double
+  port); every kernel-guarantee theorem over a table is
   restated with a D76 row, none deleted; it is measured before it starts.
   Then 3.7.5 the static no-allocation check, 3.7.6 the in-place fault take,
   3.7.7 `irqNodesWellFormed` preservation, 3.7.8 the uniqueness analysis
