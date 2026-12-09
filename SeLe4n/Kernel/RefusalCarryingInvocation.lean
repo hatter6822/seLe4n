@@ -1234,7 +1234,7 @@ refusal is read where it is, never rebuilt. -/
             RefusalCarrying.ofCheckedRefusing (pageTableMapAdmittedAt st objId rootId args.vaddr)
               (fun st => pageTableMapPerformAt objId rootId args.vaddr st)
               (fun st => pageTableMapRefusalAt st objId rootId args.vaddr)
-              (Architecture.pageTableMap objId rootId args.vaddr) st)
+              (fun _ => .error .illegalState) st)
     | _ => .error (.invalidCapability 0, st)
   -- WS-SX SX42.1: a table something still translates through is unmapped
   -- with it, as seL4's `performPageTableInvocationUnmap` unmaps it.
@@ -1244,7 +1244,7 @@ refusal is read where it is, never rebuilt. -/
       RefusalCarrying.ofCheckedRefusing (pageTableUnmapAdmittedAt st objId)
         (fun st => pageTableUnmapPerformAt objId st)
         (fun st => pageTableUnmapRefusalAt st objId)
-        (Architecture.pageTableUnmap objId) st
+        (fun _ => .error .illegalState) st
     | _ => .error (.invalidCapability 0, st)
   -- WS-ZA ZA5.5: the revoke and the query through the endpoint read its
   -- recorded registration first and then write in place.  WS-SX SX6.7: the
@@ -2212,8 +2212,9 @@ theorem dispatchInvocationByR_eq_of_ordinary (ctx : LabelingContext) (sid : Sysc
                 pageTableMap_of_admitted objId rootId args.vaddr st hA]
             · intro _ e hE
               simp only [dispatchInvocationBy, hD, hX, hRs, pageTableMap_of_refusalAt hE]
-            · intro _ _
-              simp only [dispatchInvocationBy, hD, hX, hRs]
+            · intro hA hNo
+              rw [pageTableMapAdmitted_of_refusalAt_none hNo] at hA
+              cases hA
     all_goals rfl
   case pageTableUnmap =>
     cases target
@@ -2224,8 +2225,10 @@ theorem dispatchInvocationByR_eq_of_ordinary (ctx : LabelingContext) (sid : Sysc
         simp only [dispatchInvocationBy, pageTableUnmap_of_admitted objId st hA]
       · intro _ e hE
         simp only [dispatchInvocationBy, pageTableUnmap_of_refusalAt hE]
-      · intro _ _
-        simp only [dispatchInvocationBy]
+      · intro hA hNo
+        unfold pageTableUnmapAdmittedAt at hA
+        unfold pageTableUnmapRefusalAt at hNo
+        cases hT : st.getPageTable? objId <;> simp [hT] at hA hNo
     all_goals rfl
   case serviceRevoke =>
     cases target

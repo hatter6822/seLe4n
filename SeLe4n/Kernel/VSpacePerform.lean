@@ -388,7 +388,7 @@ theorem vspaceMapPageCheckedWithShootdownFromStatePerCore_eq_stepAt
     rw [show st1.getVSpaceRoot? rootId = some (f root) by
       simp only [SystemState.getVSpaceRoot?, hObj1]]
     dsimp only
-    rw [mappingStore?_congr (storeVSpaceRootWith_getPageTable? hR hIn f)]
+    rw [mappingStore?_congr (storeVSpaceRootWith_getPageTable? hR f)]
   have hStore : storeObject rootId (.vspaceRoot (f root))
       (Architecture.recordPhysicalWrites st (Architecture.mappingStore? st (f root) vaddr).toList)
       = .ok ((), Architecture.recordPhysicalWrites st1 (mappedRootLedger st1 rootId vaddr)) := by
@@ -903,8 +903,9 @@ a table (seL4's `capPTIsMapped`). -/
   | none => false
 
 /-- WS-ZA ZA5.4: **the table install's checks**, read before any write:
-`pageTableMap`'s refusals, and the object table finding the table and the root
-where they stand (`RHTable.findsInPlace`). -/
+`pageTableMap`'s refusals, exactly (`pageTableMapAdmitted_of_refusalAt_none`).
+The table and the root are held, so the object table rewrites each where it
+stands at any load. -/
 def pageTableMapAdmittedAt (st : SystemState) (tableId rootId : SeLe4n.ObjId)
     (vaddr : SeLe4n.VAddr) : Bool :=
   (match st.getPageTable? tableId with
@@ -915,9 +916,7 @@ def pageTableMapAdmittedAt (st : SystemState) (tableId rootId : SeLe4n.ObjId)
        Architecture.rootAsidLive st rootId root && (root.missingLevel? vaddr).isSome
    | none => false) &&
   !pageTableRecordedAt st tableId &&
-  Architecture.pageTableAddressable vaddr &&
-  st.objects.findsInPlace tableId &&
-  st.objects.findsInPlace rootId
+  Architecture.pageTableAddressable vaddr
 
 open SeLe4n.Kernel.RobinHood in
 /-- A root slot written in place after a table store: the specification's store
@@ -925,7 +924,7 @@ of the root over the recorded parent entry is the in-slot write followed by the
 entry read back from the stored root. -/
 theorem storeObject_root_slot_eq_inSlot {st1 : SystemState} {rootId : SeLe4n.ObjId}
     {root : VSpaceRoot} (hR1 : st1.objects[rootId]? = some (.vspaceRoot root))
-    (hInAfterTable : st1.objects.findsInPlace rootId = true) (f : VSpaceRoot → VSpaceRoot)
+    (f : VSpaceRoot → VSpaceRoot)
     (level index : Nat) (extra : VSpaceRoot → List Architecture.PhysicalWrite) :
     storeObject rootId (.vspaceRoot (f root))
       (Architecture.recordPhysicalWrites st1
@@ -935,13 +934,14 @@ theorem storeObject_root_slot_eq_inSlot {st1 : SystemState} {rootId : SeLe4n.Obj
          | some r => (Architecture.slotStore? (st1.storeVSpaceRootWith rootId f) r level index).toList
              ++ extra r
          | none => [])) := by
+  have hInAfterTable := RHTable.findsKey_of_get? (show st1.objects.get? rootId = _ from hR1)
   have hObj2 : (st1.storeVSpaceRootWith rootId f).objects[rootId]? = some (.vspaceRoot (f root)) := by
     rw [SystemState.storeVSpaceRootWith_objects hR1 f, RHTable_getElem?_eq_get?,
-      RHTable.get?_insert_self_of_findsInPlace _ hInAfterTable]
+      RHTable.get?_insert_self_of_findsKey _ hInAfterTable]
   rw [show (st1.storeVSpaceRootWith rootId f).getVSpaceRoot? rootId = some (f root) by
     simp only [SystemState.getVSpaceRoot?, hObj2]]
   dsimp only
-  rw [← slotStore?_congr (storeVSpaceRootWith_getPageTable? hR1 hInAfterTable f),
+  rw [← slotStore?_congr (storeVSpaceRootWith_getPageTable? hR1 f),
     ← storeVSpaceRootWith_recordPhysicalWrites]
   exact SystemState.storeObject_vspaceRoot_eq_storeVSpaceRootWith
     (st := Architecture.recordPhysicalWrites st1 _) hR1 f
@@ -1028,7 +1028,8 @@ theorem pageTableMap_of_admitted (tableId rootId : SeLe4n.ObjId) (vaddr : SeLe4n
     (SystemState.getVSpaceRoot?_eq_some_iff st rootId root).1 hGR
   simp only [pageTableRecordedAt, hGT, hGR, Bool.true_and, Bool.and_eq_true, Bool.not_eq_true',
     Option.isSome_iff_exists, decide_eq_true_eq] at hA
-  obtain ⟨⟨⟨⟨⟨⟨⟨hV, hTB⟩, hRL⟩, level, hM⟩, hLive⟩, hAddr⟩, hInT⟩, hInR⟩ := hA
+  obtain ⟨⟨⟨⟨⟨hV, hTB⟩, hRL⟩, level, hM⟩, hLive⟩, hAddr⟩ := hA
+  have hInT := RHTable.findsKey_of_get? (show st.objects.get? tableId = _ from hT)
   have hRes : (Architecture.resolveAsidRoot st root.asid).isNone = false := by
     rw [Architecture.resolveAsidRoot_of_asidLookup st root.asid rootId root hV
       (Architecture.asidLookup_of_rootAsidLive hRL) hR rfl]; rfl
@@ -1044,11 +1045,9 @@ theorem pageTableMap_of_admitted (tableId rootId : SeLe4n.ObjId) (vaddr : SeLe4n
   have hO1 : st1.objects = st.objects.insert tableId (.pageTable (table.installedAt rootId level index)) :=
     SystemState.storePageTableWith_objects hT (fun t => t.installedAt rootId level index)
   have hR1 : st1.objects[rootId]? = some (.vspaceRoot root) := by
-    rw [hO1, RHTable_getElem?_eq_get?, RHTable.get?_insert_ne_of_findsInPlace _ _ hInT hNe]
+    rw [hO1, RHTable_getElem?_eq_get?, RHTable.get?_insert_ne_of_findsKey _ _ hInT hNe]
     exact hR
-  have hInAfterTable : st1.objects.findsInPlace rootId = true := by
-    rw [hO1, RHTable.findsInPlace_insert_of_findsInPlace _ _ hInT]; exact hInR
-  have hS2 := storeObject_root_slot_eq_inSlot hR1 hInAfterTable
+  have hS2 := storeObject_root_slot_eq_inSlot hR1
     (fun r => r.withTableSlot level index tableId) level index (fun _ => [])
   simp only [List.append_nil] at hS2
   have hTB' : root.tableBase.isNone = false := by
@@ -1101,24 +1100,13 @@ noncomputable def pageTableUnmapPerformAt (tableId : SeLe4n.ObjId) (st : SystemS
   | none => st
 
 /-- WS-ZA ZA5.4: **the table removal's checks**, read before any write:
-`pageTableUnmap`'s refusal (no table), and the object table finding the table,
-and the root it is removed from, where they stand.  WS-SX SX42.1: a table
-something still translates through is unmapped, as seL4's
-`performPageTableInvocationUnmap` unmaps it, so nothing here asks whether it is
-in use. -/
+`pageTableUnmap`'s refusal (no table), exactly (`pageTableUnmapRefusalAt`).  The
+table and the root it is removed from are held, so the object table rewrites
+each where it stands at any load.  WS-SX SX42.1: a table something still
+translates through is unmapped, as seL4's `performPageTableInvocationUnmap`
+unmaps it, so nothing here asks whether it is in use. -/
 def pageTableUnmapAdmittedAt (st : SystemState) (tableId : SeLe4n.ObjId) : Bool :=
-  match st.getPageTable? tableId with
-  | some table =>
-    st.objects.findsInPlace tableId &&
-    (match table.installedIn with
-     | some inst =>
-       match st.getVSpaceRoot? inst.root with
-       | some root =>
-         !VSpaceRoot.slotHeldIn inst.level inst.index tableId root.tables ||
-           st.objects.findsInPlace inst.root
-       | none => true
-     | none => true)
-  | none => false
+  (st.getPageTable? tableId).isSome
 
 open SeLe4n.Kernel.RobinHood in
 /-- **WS-ZA ZA5.4: an admitted table removal is its writes.** -/
@@ -1142,8 +1130,7 @@ theorem pageTableUnmap_of_admitted (tableId : SeLe4n.ObjId) (st : SystemState)
     rw [hGT]
     exact SystemState.storeObject_pageTable_eq_storePageTableWith
       (by rw [Architecture.recordPhysicalWrites_objects]; exact hT) tableUninstalled
-  simp only [hGT, Bool.and_eq_true] at hA
-  obtain ⟨hInT, -⟩ := hA
+  have hInT := RHTable.findsKey_of_get? (show st.objects.get? tableId = _ from hT)
   unfold Architecture.pageTableUnmap pageTableUnmapPerformAt
   rw [hGT]
   dsimp only
@@ -1168,7 +1155,7 @@ theorem pageTableUnmap_of_admitted (tableId : SeLe4n.ObjId) (st : SystemState)
       SystemState.storePageTableWith_objects hT tableUninstalled
     have hR1 : st1.getVSpaceRoot? inst.root = some root := by
       rw [SystemState.getVSpaceRoot?_eq_some_iff, hO1, RHTable_getElem?_eq_get?,
-        RHTable.get?_insert_ne_of_findsInPlace _ _ hInT hNe]
+        RHTable.get?_insert_ne_of_findsKey _ _ hInT hNe]
       exact hR
     simp only [hC, ↓reduceIte]
     rw [hS1]

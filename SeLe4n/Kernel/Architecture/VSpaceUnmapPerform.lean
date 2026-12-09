@@ -58,15 +58,15 @@ open SeLe4n.Kernel.RobinHood in
 /-- A root written in its slot leaves every page table where it was. -/
 theorem storeVSpaceRootWith_getPageTable? {st : SystemState} {rootId : SeLe4n.ObjId}
     {root : VSpaceRoot} (hR : st.objects[rootId]? = some (.vspaceRoot root))
-    (hIn : st.objects.findsInPlace rootId = true) (f : VSpaceRoot → VSpaceRoot)
-    (id : SeLe4n.ObjId) :
+    (f : VSpaceRoot → VSpaceRoot) (id : SeLe4n.ObjId) :
     (st.storeVSpaceRootWith rootId f).getPageTable? id = st.getPageTable? id := by
+  have hIn := RHTable.findsKey_of_get? (show st.objects.get? rootId = _ from hR)
   unfold SystemState.getPageTable?
   rw [SystemState.storeVSpaceRootWith_objects hR f]
   by_cases hEq : rootId = id
   · subst hEq
-    rw [RHTable_getElem?_eq_get?, RHTable.get?_insert_self_of_findsInPlace _ hIn, hR]
-  · rw [RHTable_getElem?_eq_get?, RHTable.get?_insert_ne_of_findsInPlace _ _ hIn hEq]
+    rw [RHTable_getElem?_eq_get?, RHTable.get?_insert_self_of_findsKey _ hIn, hR]
+  · rw [RHTable_getElem?_eq_get?, RHTable.get?_insert_ne_of_findsKey _ _ hIn hEq]
     rfl
 
 /-- Recording physical writes touches only the ledger, so it commutes with a
@@ -239,7 +239,7 @@ theorem vspaceUnmapPageWithShootdownAndIcacheBroadcast_of_admitted (ec : Concurr
     rw [show st1.getVSpaceRoot? rootId = some (f root) by
       simp only [SystemState.getVSpaceRoot?, hObj1]]
     dsimp only
-    rw [mappingStore?_congr (storeVSpaceRootWith_getPageTable? hR hIn f)]
+    rw [mappingStore?_congr (storeVSpaceRootWith_getPageTable? hR f)]
   have hStore : storeObject rootId (.vspaceRoot (f root))
       (Architecture.recordPhysicalWrites st (Architecture.mappingStore? st (f root) vaddr).toList)
       = .ok ((), Architecture.recordPhysicalWrites st1 (mappedRootLedger st1 rootId vaddr)) := by

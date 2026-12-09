@@ -78,6 +78,48 @@ theorem vspaceUnifyInstructionPage_of_refused {asid : SeLe4n.ASID} {vaddr : SeLe
     else if (root.missingLevel? vaddr).isNone then some .targetSlotOccupied
     else none
 
+/-- **The install's reader is exact**: where it finds no refusal, the install
+is admitted. -/
+theorem pageTableMapAdmitted_of_refusalAt_none {tableId rootId : SeLe4n.ObjId}
+    {vaddr : SeLe4n.VAddr} {st : SystemState}
+    (h : pageTableMapRefusalAt st tableId rootId vaddr = none) :
+    pageTableMapAdmittedAt st tableId rootId vaddr = true := by
+  unfold pageTableMapRefusalAt at h
+  cases hT : st.getPageTable? tableId with
+  | none => simp [hT] at h
+  | some table =>
+  cases hR : st.getVSpaceRoot? rootId with
+  | none => simp [hT, hR] at h
+  | some root =>
+  simp only [hT, hR] at h
+  unfold pageTableMapAdmittedAt pageTableRecordedAt
+  simp only [hT, hR]
+  split at h
+  · cases h
+  rename_i hI
+  split at h
+  · cases h
+  rename_i hV
+  split at h
+  · cases h
+  rename_i hB
+  split at h
+  · cases h
+  split at h
+  · cases h
+  split at h
+  · cases h
+  rename_i hL
+  split at h
+  · cases h
+  rename_i hA
+  split at h
+  · cases h
+  rename_i hM
+  simp only [hI, Bool.not_false, Bool.true_and, Bool.and_eq_true]
+  refine ⟨⟨⟨⟨⟨decide_eq_true hV, by revert hB; cases root.tableBase <;> simp⟩, by simpa using hL⟩, by revert hM; cases root.missingLevel? vaddr <;> simp⟩,
+    trivial⟩, by simpa using hA⟩
+
 theorem pageTableMap_of_refusalAt {tableId rootId : SeLe4n.ObjId} {vaddr : SeLe4n.VAddr}
     {st : SystemState} {e : KernelError} (h : pageTableMapRefusalAt st tableId rootId vaddr = some e) :
     Architecture.pageTableMap tableId rootId vaddr st = .error e := by
