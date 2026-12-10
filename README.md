@@ -165,7 +165,7 @@ pointers into it.
 | **Proved declarations** | 28,055 theorem/lemma declarations (zero sorry/axiom) |
 | **Rust crates** | `sele4n-types`, `sele4n-abi`, `sele4n-sys` (user-space wrappers), `sele4n-hal` (the kernel's hardware layer), and the host test `sele4n-lean-boundary` |
 | **Target hardware** | Raspberry Pi 5 (BCM2712 / ARM Cortex-A76 / ARMv8-A) |
-| **Boot lanes** | Every QEMU lane boots the Raspberry Pi 5 image on [rpi5_machine](https://github.com/hatter6822/rpi5_machine)'s `raspi5b` machine first, then the `virt` image on QEMU's `virt` |
+| **Boot lanes** | Every QEMU lane boots the Raspberry Pi 5 image on [rpi5_machine](https://github.com/swva-technologies/rpi5_machine)'s `raspi5b` machine first, then the `virt` image on QEMU's `virt` |
 | **Workstreams** | Status of every open workstream: [`docs/agent_guide/WORKSTREAM_CONTEXT.md`](docs/agent_guide/WORKSTREAM_CONTEXT.md); index and debt register: [`docs/REGISTERED_DEBT.md`](docs/REGISTERED_DEBT.md) |
 | **Audits** | [`docs/audits/`](docs/audits/README.md) — the active audit's artefacts; earlier audits are archived |
 | **Codebase map** | [`docs/codebase_map.json`](docs/codebase_map.json) — machine-readable declaration inventory |

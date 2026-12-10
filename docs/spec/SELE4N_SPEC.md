@@ -1327,7 +1327,7 @@ verdict.  The verdict on a core is pure and host-tested.
 ### 6.2.18a The kernel on the emulated Raspberry Pi 5 (WS-RB, v0.37.25–v0.37.30)
 
 Every QEMU boot runs first on rpi5_machine's `raspi5b`
-(github.com/hatter6822/rpi5_machine), an out-of-tree QEMU machine that models
+(github.com/swva-technologies/rpi5_machine), an out-of-tree QEMU machine that models
 the BCM2712, booting the Raspberry Pi 5 image the kernel ships for (no board
 feature), and then on QEMU's `virt`, kept as the second lane.
 `scripts/setup_rpi5_machine.sh` builds the machine at the commit it pins, with

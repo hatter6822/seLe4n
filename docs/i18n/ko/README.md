@@ -148,7 +148,7 @@ Rust 하드웨어 계층과 함께 대상 기기에서 부팅되는 커널 이�
 | **증명된 선언** | 28,055개 theorem/lemma 선언 (sorry/axiom 제로) |
 | **Rust 크레이트** | `sele4n-types`, `sele4n-abi`, `sele4n-sys`(사용자 공간 래퍼), `sele4n-hal`(커널의 하드웨어 계층), 호스트 테스트 `sele4n-lean-boundary` |
 | **대상 하드웨어** | Raspberry Pi 5 (BCM2712 / ARM Cortex-A76 / ARMv8-A) |
-| **부팅 레인** | 모든 QEMU 레인은 먼저 [rpi5_machine](https://github.com/hatter6822/rpi5_machine)의 `raspi5b` 머신에서 Raspberry Pi 5 이미지를 부팅하고, 그다음 QEMU의 `virt`에서 `virt` 이미지를 부팅합니다 |
+| **부팅 레인** | 모든 QEMU 레인은 먼저 [rpi5_machine](https://github.com/swva-technologies/rpi5_machine)의 `raspi5b` 머신에서 Raspberry Pi 5 이미지를 부팅하고, 그다음 QEMU의 `virt`에서 `virt` 이미지를 부팅합니다 |
 | **워크스트림** | 열린 각 워크스트림의 상태: [`docs/agent_guide/WORKSTREAM_CONTEXT.md`](../../../docs/agent_guide/WORKSTREAM_CONTEXT.md); 색인과 부채 대장: [`docs/REGISTERED_DEBT.md`](../../../docs/REGISTERED_DEBT.md) |
 | **감사** | [`docs/audits/`](../../../docs/audits/README.md) — 현재 감사의 산출물. 이전 감사는 보관됨 |
 | **코드베이스 맵** | [`docs/codebase_map.json`](../../../docs/codebase_map.json) — 기계가 읽을 수 있는 선언 목록 |

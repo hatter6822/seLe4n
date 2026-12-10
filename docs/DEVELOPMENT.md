@@ -461,7 +461,7 @@ under `rust/target/qemu-rpi5*` and `rust/target/qemu-virt*` so the Raspberry Pi 
 image in `rust/target/<target>/release` is never overwritten.  On `raspi5b` every
 lane boots the packaged `kernel8.img` at the addresses its `config.txt` gives the
 firmware (`scripts/rpi5_boot_files.py package`, then `machine-options`).  `raspi5b` is an
-out-of-tree QEMU: `scripts/setup_rpi5_machine.sh` builds hatter6822/rpi5_machine
+out-of-tree QEMU: `scripts/setup_rpi5_machine.sh` builds swva-technologies/rpi5_machine
 at the commit it pins, once, into `.lake/rpi5-machine/<commit>/` (about fifteen
 minutes on four cores; it needs QEMU's build dependencies: ninja, python3-venv,
 GLib, pixman, libfdt), with `rpi5-boot`, `dtmerge`, TF-A's `rpi5` BL31 and the

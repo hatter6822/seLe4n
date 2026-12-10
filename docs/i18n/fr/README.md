@@ -173,7 +173,7 @@ points ci-dessous y renvoient.
 | **Déclarations prouvées** | 28 055 déclarations theorem/lemma (zéro sorry/axiom) |
 | **Crates Rust** | `sele4n-types`, `sele4n-abi`, `sele4n-sys` (enveloppes en espace utilisateur), `sele4n-hal` (la couche matérielle du noyau), et le test hôte `sele4n-lean-boundary` |
 | **Matériel cible** | Raspberry Pi 5 (BCM2712 / ARM Cortex-A76 / ARMv8-A) |
-| **Voies de démarrage** | Chaque voie QEMU démarre d'abord l'image Raspberry Pi 5 sur la machine `raspi5b` de [rpi5_machine](https://github.com/hatter6822/rpi5_machine), puis l'image `virt` sur la machine `virt` de QEMU |
+| **Voies de démarrage** | Chaque voie QEMU démarre d'abord l'image Raspberry Pi 5 sur la machine `raspi5b` de [rpi5_machine](https://github.com/swva-technologies/rpi5_machine), puis l'image `virt` sur la machine `virt` de QEMU |
 | **Flux de travail** | État de chaque flux de travail ouvert : [`docs/agent_guide/WORKSTREAM_CONTEXT.md`](../../../docs/agent_guide/WORKSTREAM_CONTEXT.md) ; index et registre de dette : [`docs/REGISTERED_DEBT.md`](../../../docs/REGISTERED_DEBT.md) |
 | **Audits** | [`docs/audits/`](../../../docs/audits/README.md) — les artefacts de l'audit actif ; les audits antérieurs sont archivés |
 | **Carte de la base de code** | [`docs/codebase_map.json`](../../../docs/codebase_map.json) — inventaire lisible par machine des déclarations |

@@ -146,7 +146,7 @@ seLe4n Lean 4 में शुरू से बनाया गया एक म
 | **प्रमाणित घोषणाएँ** | 28,055 प्रमेय/लेम्मा घोषणाएँ (शून्य sorry/axiom) |
 | **Rust क्रेट** | `sele4n-types`, `sele4n-abi`, `sele4n-sys` (उपयोगकर्ता-स्थान रैपर), `sele4n-hal` (कर्नेल की हार्डवेयर परत), और होस्ट परीक्षण `sele4n-lean-boundary` |
 | **लक्ष्य हार्डवेयर** | Raspberry Pi 5 (BCM2712 / ARM Cortex-A76 / ARMv8-A) |
-| **बूट लेन** | हर QEMU लेन पहले [rpi5_machine](https://github.com/hatter6822/rpi5_machine) की `raspi5b` मशीन पर Raspberry Pi 5 इमेज बूट करती है, फिर QEMU की `virt` पर `virt` इमेज |
+| **बूट लेन** | हर QEMU लेन पहले [rpi5_machine](https://github.com/swva-technologies/rpi5_machine) की `raspi5b` मशीन पर Raspberry Pi 5 इमेज बूट करती है, फिर QEMU की `virt` पर `virt` इमेज |
 | **वर्कस्ट्रीम** | हर खुले वर्कस्ट्रीम की स्थिति: [`docs/agent_guide/WORKSTREAM_CONTEXT.md`](../../../docs/agent_guide/WORKSTREAM_CONTEXT.md); सूचकांक और ऋण रजिस्टर: [`docs/REGISTERED_DEBT.md`](../../../docs/REGISTERED_DEBT.md) |
 | **ऑडिट** | [`docs/audits/`](../../../docs/audits/README.md) — सक्रिय ऑडिट की सामग्री; पिछले ऑडिट संग्रहीत हैं |
 | **कोडबेस मानचित्र** | [`docs/codebase_map.json`](../../../docs/codebase_map.json) — मशीन-पठनीय घोषणा सूची |

@@ -30,6 +30,13 @@ table under it in 3.7.4.13.
   spellings. A future operation added to the interface is therefore a named
   Tier 0 failure, and a keyed access through an `ObjectStore` binder is counted.
   Two Tier 3 anchors on the census's patterns are respelled.
+- **rpi5_machine has moved** to github.com/swva-technologies/rpi5_machine.
+  `scripts/setup_rpi5_machine.sh` fetches from there, at the same pinned
+  commit. It also repoints `origin` on an existing checkout, so a checkout
+  left by an unfinished build no longer fetches from the old home. The root
+  README, the eleven translated READMEs, `docs/DEVELOPMENT.md` and the
+  specification now link the new home. The CI caches key on the script's
+  hash, so they rebuild the machine once.
 
 No theorem statement changes and nothing is deleted, so there are no D76 rows
 and no deletion audit. Pins: unchanged. The new type and lemmas compile to

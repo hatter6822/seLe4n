@@ -167,7 +167,7 @@ seLe4n — мікроядро, побудоване з нуля на Lean 4. К�
 | **Доведені декларації** | 28 055 декларацій theorem/lemma (нуль sorry/axiom) |
 | **Крейти Rust** | `sele4n-types`, `sele4n-abi`, `sele4n-sys` (обгортки простору користувача), `sele4n-hal` (апаратний шар ядра) і хостовий тест `sele4n-lean-boundary` |
 | **Цільове обладнання** | Raspberry Pi 5 (BCM2712 / ARM Cortex-A76 / ARMv8-A) |
-| **Лінії завантаження** | Кожна лінія QEMU спершу завантажує образ Raspberry Pi 5 на машині `raspi5b` з [rpi5_machine](https://github.com/hatter6822/rpi5_machine), потім образ `virt` на машині `virt` QEMU |
+| **Лінії завантаження** | Кожна лінія QEMU спершу завантажує образ Raspberry Pi 5 на машині `raspi5b` з [rpi5_machine](https://github.com/swva-technologies/rpi5_machine), потім образ `virt` на машині `virt` QEMU |
 | **Потоки робіт** | Стан кожного відкритого потоку: [`docs/agent_guide/WORKSTREAM_CONTEXT.md`](../../../docs/agent_guide/WORKSTREAM_CONTEXT.md); індекс і реєстр боргу: [`docs/REGISTERED_DEBT.md`](../../../docs/REGISTERED_DEBT.md) |
 | **Аудити** | [`docs/audits/`](../../../docs/audits/README.md) — артефакти активного аудиту; попередні аудити в архіві |
 | **Карта кодової бази** | [`docs/codebase_map.json`](../../../docs/codebase_map.json) — машинозчитуваний перелік декларацій |
