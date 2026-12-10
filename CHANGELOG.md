@@ -1,9 +1,10 @@
 ## v0.37.133 — the proof-only object-index set and object-type map are functions
 
-WS-SX SX53.3 part 3.7.4.3a (the proof-only ghost tables; the third part of the
-direct-indexed object store). Part 3.7.4.3 is cut in two: this PR moves the
-object-index set and the lifecycle's object-type map; the CNode slot map's
-table (`UniqueSlotMap.table`) follows as 3.7.4.3b.
+WS-SX SX53.3 part 3.7.4.3 (the proof-only object-index set and object-type
+map; the third part of the direct-indexed object store). The proof-only ghosts
+are cut in two parts: this PR moves the object-index set and the lifecycle's
+object-type map; the CNode slot map's table (`UniqueSlotMap.table`) follows as
+3.7.4.4, and the parts after it shift by one (3.7.4.5 to 3.7.4.12).
 
 - **The ghost set and map are functions.** `SystemState.objectIndexSetGhost`
   held a Robin Hood set (`RHSet ObjId`) and `LifecycleMetadata.objectTypesGhost`
