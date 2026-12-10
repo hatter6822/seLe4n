@@ -5,9 +5,9 @@
     "url": "https://github.com/hatter6822/seLe4n",
     "head": {
       "branch": "interface-registry-array",
-      "commit_sha": "5aefbd995084cc6fe84137396164481cc59da7b3",
-      "tree_sha": "6b44a2329555216b22ec1d0540dbb67517519f26",
-      "committed_at_utc": "2026-12-09T23:39:50+00:00"
+      "commit_sha": "e9dfb83be1af132b4b14f81377c0905513c67de4",
+      "tree_sha": "edcd5574c8dc92144b8eea3aa30fcac3bf3156ae",
+      "committed_at_utc": "2026-12-10T01:14:07+00:00"
     }
   },
   "source_sync": {
@@ -17,7 +17,7 @@
       "tests/**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "667d649e8e1206c75d165eed530de000776e0d97b77cc19b244cd8c4517b8844"
+    "source_digest": "05609709c6573752705dc608ec16c6be6658c816b85e1202aa34f26174eaef8e"
   },
   "summary": {
     "module_count": 846,
@@ -27,7 +27,7 @@
     "version": "0.37.132",
     "lean_toolchain": "v4.28.0",
     "production_files": 772,
-    "production_loc": 750074,
+    "production_loc": 750076,
     "test_files": 74,
     "test_loc": 97135,
     "proved_theorem_lemma_decls": 28103,
@@ -613053,6 +613053,7 @@
             "SeLe4n.Kernel.clearServiceRecord_objects_none_iff",
             "SeLe4n.Kernel.clearServiceRecord_scheduler",
             "SeLe4n.Kernel.registerInterface_error_duplicate",
+            "SeLe4n.Kernel.registerInterface_error_full",
             "SeLe4n.Kernel.registerInterface_preserves_objects",
             "SeLe4n.Kernel.registerInterface_preserves_registryInterfaceValid",
             "SeLe4n.Kernel.registerInterface_preserves_registryInvariant",
@@ -613075,7 +613076,7 @@
           "kind": "def",
           "name": "dispatchGuarantees",
           "full_name": "SeLe4n.Testing.KernelGuaranteeCensus.dispatchGuarantees",
-          "line": 2853,
+          "line": 2854,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable_BEq_requires_lawfulBEq_of_value",
             "SeLe4n.Kernel.SecurityDomain.ext",
@@ -613205,7 +613206,7 @@
           "kind": "def",
           "name": "recordsGuarantees",
           "full_name": "SeLe4n.Testing.KernelGuaranteeCensus.recordsGuarantees",
-          "line": 2978,
+          "line": 2979,
           "called": [
             "SeLe4n.Kernel.NoFaultAt.frame",
             "SeLe4n.Kernel.RecordsEndpointFrame.of_frame",
@@ -613254,7 +613255,7 @@
           "kind": "def",
           "name": "platformGuarantees",
           "full_name": "SeLe4n.Testing.KernelGuaranteeCensus.platformGuarantees",
-          "line": 3032,
+          "line": 3033,
           "called": [
             "SeLe4n.Platform.Boot.PlatformConfig.fromDeviceTree_deployment",
             "SeLe4n.Platform.Boot.PlatformConfig.wellFormed_bootInterfacesWellFormed",
@@ -613310,6 +613311,7 @@
             "SeLe4n.Platform.Boot.bootFromPlatformWithInterrupts_objects_eq",
             "SeLe4n.Platform.Boot.bootFromPlatformWithWarnings_wellFormed_no_warnings",
             "SeLe4n.Platform.Boot.bootFromPlatform_interfaceRegistry_eq",
+            "SeLe4n.Platform.Boot.bootFromPlatform_interfaceRegistry_get?",
             "SeLe4n.Platform.Boot.bootFromPlatform_irqSignalLines",
             "SeLe4n.Platform.Boot.bootSafeObjectCheck_refuses_rpi5BootVSpaceRoot",
             "SeLe4n.Platform.Boot.bootToRuntime_invariantBridge_empty",
@@ -613515,7 +613517,7 @@
           "kind": "def",
           "name": "modelGuarantees",
           "full_name": "SeLe4n.Testing.KernelGuaranteeCensus.modelGuarantees",
-          "line": 3318,
+          "line": 3320,
           "called": [
             "SeLe4n.ASID.ext",
             "SeLe4n.ASID.ofNat_injective",
@@ -614132,7 +614134,7 @@
           "kind": "def",
           "name": "otherGuarantees",
           "full_name": "SeLe4n.Testing.KernelGuaranteeCensus.otherGuarantees",
-          "line": 3930,
+          "line": 3932,
           "called": [
             "SeLe4n.Kernel.footprintCoversWrites_of_table",
             "SeLe4n.Kernel.interruptBracket_run",
@@ -614144,7 +614146,7 @@
           "kind": "def",
           "name": "refusalGuarantees",
           "full_name": "SeLe4n.Testing.KernelGuaranteeCensus.refusalGuarantees",
-          "line": 3938,
+          "line": 3940,
           "called": [
             "SeLe4n.Kernel.bindNotification_of_refusalAt",
             "SeLe4n.Kernel.copyThreadSpaces_of_refused",
@@ -614174,7 +614176,7 @@
           "kind": "def",
           "name": "guaranteeTheorems",
           "full_name": "SeLe4n.Testing.KernelGuaranteeCensus.guaranteeTheorems",
-          "line": 3963,
+          "line": 3965,
           "called": [
             "SeLe4n.Testing.KernelGuaranteeCensus.architectureGuarantees",
             "SeLe4n.Testing.KernelGuaranteeCensus.capabilityGuarantees",
@@ -614195,7 +614197,7 @@
           "kind": "def",
           "name": "permittedAxioms",
           "full_name": "SeLe4n.Testing.KernelGuaranteeCensus.permittedAxioms",
-          "line": 3979,
+          "line": 3981,
           "called": [
             "SeLe4n.Testing.KernelGuaranteeCensus.guaranteeTheorems",
             "SeLe4n.Testing.TheoremLiveness.isTheoremInfo"
