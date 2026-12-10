@@ -32,7 +32,9 @@ direct-indexed object store).
   empty registry is `SystemState`'s field default, and compiled readers ask
   `get?` (compiled as `search`) or `contains`. The redundant hand-written
   `BEq InterfaceSpec` instance is deleted, because the derived `DecidableEq`
-  gives the same one.
+  gives the same one. The linked image's survivors drop from 2177 to 2173 on
+  rpi5 and on virt: `registerServiceAdmitted`, `InterfaceSpec`'s two equality
+  instances and `InterfaceId`'s no longer survive.
 - **The frozen state copies the registry as it is**, so
   `lookup_freeze_interfaceRegistry` is `rfl`.
 - **Seven state-hold pins on the table's insert paths are stale and are
