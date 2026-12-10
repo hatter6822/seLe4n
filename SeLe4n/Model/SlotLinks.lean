@@ -403,8 +403,8 @@ theorem setSlotLinkWords_of_object {st : SystemState} {o : SeLe4n.ObjId} {ob : K
   unfold setSlotLinkWords getObject? modifyObject
   rw [h]
   cases ob
-  case cnode cn => left; simp only; rw [RHTable.modify_of_get? h]
-  case tcb t => left; simp only; rw [RHTable.modify_of_get? h]
+  case cnode cn => left; simp only; rw [ObjectStore.modify_of_getElem? h]
+  case tcb t => left; simp only; rw [ObjectStore.modify_of_getElem? h]
   all_goals exact .inr ⟨rfl, rfl⟩
 
 theorem setSlotLinkWords_of_cnode {st : SystemState} {o : SeLe4n.ObjId} {cn : CNode}
@@ -457,10 +457,8 @@ theorem setSlotLinkWords_objects {st : SystemState} (hInv : st.objects.invExt)
   · rw [e]
     simp only
     split
-    · next hx => subst hx; exact RHTable.get_after_insert_eq _ _ _ hInv
-    · next hx =>
-      have hNe : ¬((o == x) = true) := by intro heq; exact hx (eq_of_beq heq).symm
-      exact RHTable.get_after_insert_ne _ _ _ _ hNe hInv
+    · next hx => subst hx; exact ObjectStore.getElem?_insert_self _ _ _ hInv
+    · next hx => exact ObjectStore.getElem?_insert_ne _ _ hx hInv
   · rw [e, KernelObject.setLinkWords_of_not_holdsSlots hn]
     split
     · next hx => subst hx; exact h
@@ -474,7 +472,7 @@ theorem setSlotLinkWords_invExt {st : SystemState} (hInv : st.objects.invExt)
     rw [setSlotLinkWords_of_not_slots (fun ob h => by rw [hob] at h; cases h)]; exact hInv
   | some ob =>
     rcases setSlotLinkWords_of_object hob s f c w with e | ⟨_, e⟩
-    · rw [e]; exact RHTable.insert_preserves_invExt _ _ _ hInv
+    · rw [e]; exact ObjectStore.invExt_insert _ _ _ hInv
     · rw [e]; exact hInv
 
 theorem setSlotLinkWords_linksOnlyWrite {st : SystemState} (hInv : st.objects.invExt)
@@ -1509,7 +1507,7 @@ theorem setSlotLinkWords_invExtK {st : SystemState} (hK : st.objects.invExtK)
       rw [e]; exact hK
   | some ob =>
       rcases setSlotLinkWords_of_object h s f c w with e | ⟨-, e⟩
-      · rw [e]; exact RHTable.insert_preserves_invExtK _ _ _ hK
+      · rw [e]; exact ObjectStore.invExtK_insert _ _ _ hK
       · rw [e]; exact hK
 
 theorem linkReach.invExtK {st₀ st : SystemState} (h : linkReach st₀ st)

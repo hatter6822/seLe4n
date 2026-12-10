@@ -9,6 +9,7 @@
 
 import SeLe4n.Model.Object
 import SeLe4n.Kernel.RobinHood.Bridge
+import SeLe4n.Kernel.RobinHood.Invariant.MapValueAt
 
 /-!
 # The object store's interface
@@ -16,8 +17,11 @@ import SeLe4n.Kernel.RobinHood.Bridge
 `SystemState.objects` has the type `ObjectStore`, and its readers and writers
 use this interface: a lookup `s[id]?`, a write `s.insert id obj`, the store's
 well-formedness `s.invExt`, and what a lookup reads after a write
-(`getElem?_insert_self`, `getElem?_insert_ne`) and that a write keeps the
-store well-formed (`invExt_insert`).
+(`getElem?_insert_self`, `getElem?_insert_ne`), that a write keeps the
+store well-formed (`invExt_insert`, and `invExtK_insert` while the table's
+load bound is part of it), that an update in place of a present object is the
+write of its new value (`modify_of_getElem?`) and keeps the store well-formed
+(`invExt_mapValueAt`).
 
 The store is still the Robin Hood table (WS-SX SX53.3 part 3.7.4.7).  The
 proofs move onto this interface one directory at a time, and then an array
@@ -52,5 +56,22 @@ theorem ObjectStore.getElem?_insert_ne (s : ObjectStore) {id id' : SeLe4n.ObjId}
 theorem ObjectStore.invExt_insert (s : ObjectStore) (id : SeLe4n.ObjId) (obj : KernelObject)
     (hExt : s.invExt) : (s.insert id obj).invExt :=
   RHTable.insert_preserves_invExt s id obj hExt
+
+/-- A write keeps the store well-formed with room to spare (`invExtK`: the
+table's form of well-formedness that also carries its load bound). -/
+theorem ObjectStore.invExtK_insert (s : ObjectStore) (id : SeLe4n.ObjId) (obj : KernelObject)
+    (hK : s.invExtK) : (s.insert id obj).invExtK :=
+  RHTable.insert_preserves_invExtK s id obj hK
+
+/-- An update of a present object in place is the write of its new value. -/
+theorem ObjectStore.modify_of_getElem? {s : ObjectStore} {id : SeLe4n.ObjId} {obj : KernelObject}
+    (h : s[id]? = some obj) (f : KernelObject → KernelObject) :
+    s.modify id f = s.insert id (f obj) :=
+  RHTable.modify_of_get? h f
+
+/-- An in-place update keeps the store well-formed. -/
+theorem ObjectStore.invExt_mapValueAt (s : ObjectStore) (id : SeLe4n.ObjId)
+    (f : KernelObject → KernelObject) (hExt : s.invExt) : (s.mapValueAt id f).invExt :=
+  RHTable.mapValueAt_invExt s id f hExt
 
 end SeLe4n.Model

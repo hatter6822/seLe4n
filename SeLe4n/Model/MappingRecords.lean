@@ -627,10 +627,10 @@ theorem SystemState.liveMappingsRecorded_of_epochsVacant {st : SystemState}
 theorem SystemState.default_liveMappingsRecorded : (default : SystemState).liveMappingsRecorded :=
   SystemState.liveMappingsRecorded_of_epochsVacant
     (fun rid root h => by
-      rw [show (default : SystemState).objects[rid]? = none from RHTable.getElem?_empty _ _ _] at h
+      rw [SystemState.default_objects_getElem? rid] at h
       cases h)
     fun tid t s cap h => by
-      rw [show (default : SystemState).objects[tid]? = none from RHTable.getElem?_empty _ _ _] at h
+      rw [SystemState.default_objects_getElem? tid] at h
       cases h
 
 /-- **WS-SX SX43 (D72): distinct frames own distinct pages** — no two frame

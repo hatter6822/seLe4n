@@ -184,40 +184,36 @@ def SystemState.TableReferenceFrame (st st' : SystemState) : Prop :=
 /-- WS-ZA ZA5.11: **two stores whose every slot holds the same taint words** —
 the part of `TableReferenceFrame`'s back-link clause a thread write owes, since a
 thread's taint words are its only back-link. -/
-def SameTaintWords (a b : RHTable SeLe4n.ObjId KernelObject) : Prop :=
+def SameTaintWords (a b : ObjectStore) : Prop :=
   ∀ k : SeLe4n.ObjId, (objTableBackLinks b[k]?).2 = (objTableBackLinks a[k]?).2
 
 namespace SameTaintWords
 
-theorem refl (a : RHTable SeLe4n.ObjId KernelObject) : SameTaintWords a a := fun _ => rfl
+theorem refl (a : ObjectStore) : SameTaintWords a a := fun _ => rfl
 
-theorem trans {a b c : RHTable SeLe4n.ObjId KernelObject} (h1 : SameTaintWords a b)
+theorem trans {a b c : ObjectStore} (h1 : SameTaintWords a b)
     (h2 : SameTaintWords b c) : SameTaintWords a c := fun k => (h2 k).trans (h1 k)
 
 /-- A thread written over a thread with the same taint words. -/
-theorem insert_tcb {a : RHTable SeLe4n.ObjId KernelObject} {k : SeLe4n.ObjId} {t t' : TCB}
+theorem insert_tcb {a : ObjectStore} {k : SeLe4n.ObjId} {t t' : TCB}
     (hInv : a.invExt) (hAt : a[k]? = some (.tcb t))
     (hW : t'.taintWords = t.taintWords := by taint_words_kept) :
     SameTaintWords a (a.insert k (.tcb t')) := fun j => by
   by_cases hj : k = j
   · subst hj
-    simp only [RHTable_getElem?_eq_get?] at hAt ⊢
-    rw [RHTable.get_after_insert_eq a _ _ hInv, hAt]
+    rw [ObjectStore.getElem?_insert_self a _ _ hInv, hAt]
     simp only [objTableBackLinks_some, KernelObject.tableBackLinks, hW]
-  · simp only [RHTable_getElem?_eq_get?]
-    rw [RHTable.get_after_insert_ne a _ _ _ (fun hb => hj (eq_of_beq hb)) hInv]
+  · rw [ObjectStore.getElem?_insert_ne a _ (Ne.symm hj) hInv]
 
 /-- An object written over one holding the same taint words. -/
-theorem insert {a : RHTable SeLe4n.ObjId KernelObject} {k : SeLe4n.ObjId} {o : KernelObject}
+theorem insert {a : ObjectStore} {k : SeLe4n.ObjId} {o : KernelObject}
     (hInv : a.invExt) (hW : o.tableBackLinks.2 = (objTableBackLinks a[k]?).2) :
     SameTaintWords a (a.insert k o) := fun j => by
   by_cases hj : k = j
   · subst hj
-    simp only [RHTable_getElem?_eq_get?] at hW ⊢
-    rw [RHTable.get_after_insert_eq a _ _ hInv]
+    rw [ObjectStore.getElem?_insert_self a _ _ hInv]
     exact hW
-  · simp only [RHTable_getElem?_eq_get?]
-    rw [RHTable.get_after_insert_ne a _ _ _ (fun hb => hj (eq_of_beq hb)) hInv]
+  · rw [ObjectStore.getElem?_insert_ne a _ (Ne.symm hj) hInv]
 
 end SameTaintWords
 
@@ -273,11 +269,9 @@ theorem insert {st st' : SystemState} {k : SeLe4n.ObjId} {obj : KernelObject}
     rw [hO]
     by_cases hj : k = j
     · subst hj
-      simp only [RHTable_getElem?_eq_get?] at hB ⊢
-      rw [RHTable.get_after_insert_eq st.objects _ obj hInv]
+      rw [ObjectStore.getElem?_insert_self st.objects _ obj hInv]
       exact hB
-    · simp only [RHTable_getElem?_eq_get?]
-      rw [RHTable.get_after_insert_ne st.objects _ _ obj (fun hb => hj (eq_of_beq hb)) hInv]
+    · rw [ObjectStore.getElem?_insert_ne st.objects obj (Ne.symm hj) hInv]
 
 /-- **Stores that agree up to a view keeping the back-links**: a step whose
 every slot maps, under `g`, to what the old slot maps to, where `g` keeps every
