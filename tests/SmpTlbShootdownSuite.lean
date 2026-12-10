@@ -1619,8 +1619,7 @@ private def rtMultiState : SeLe4n.Model.SystemState :=
     |>.withObject rtVsp (.vspaceRoot { asid := asid5, mappings := {} })
     |>.withObject rtEp (.endpoint {})
     |>.withObject rtCn (.cnode
-        (SeLe4n.Model.CNode.ofSlots 4 (SeLe4n.UniqueSlotMap.ofListWF
-            [(SeLe4n.Slot.ofNat 0, capVsp), (SeLe4n.Slot.ofNat 1, capEp)])))
+        (SeLe4n.Model.CNode.ofSlots 4 ([(SeLe4n.Slot.ofNat 0, capVsp), (SeLe4n.Slot.ofNat 1, capEp)])))
     |>.withLifecycleObjectType rtVsp .vspaceRoot
     |>.withLifecycleObjectType rtEp .endpoint
     |>.withLifecycleObjectType rtCn .cnode

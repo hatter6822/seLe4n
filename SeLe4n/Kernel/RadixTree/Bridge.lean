@@ -53,6 +53,6 @@ theorem freezeCNodeSlots_wf (cn : CNode) :
 theorem freezeCNodeSlots_empty_lookup (rw : Nat) (slot : SeLe4n.Slot) :
     (freezeCNodeSlots (CNode.mk' rw)).lookup slot = none := by
   simp [freezeCNodeSlots, CNodeRadix.ofCNodeCells, CNodeRadix.lookup, CNode.mk',
-    CNode.ofSlots, slotArrayOf, SeLe4n.UniqueSlotMap.get?_empty]
+    CNode.ofSlots, slotArrayOf, slotListGet_nil]
 
 end SeLe4n.Kernel.RadixTree

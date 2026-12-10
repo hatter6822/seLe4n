@@ -1039,8 +1039,7 @@ private def dispatcherRefusesCallerNotCurrentOnCore : IO Unit := do
       (caller.toObjId, .tcb ((mkTcb 1).withCSpaceRoot cnId)),
       (other.toObjId, .tcb ((mkTcb 70).withCSpaceRoot cnId)),
       (ntfnId, .notification { state := .idle, hasPendingBadge := false, pendingWord := SeLe4n.Badge.zero }),
-      (cnId, .cnode (SeLe4n.Model.CNode.ofSlots 4 (SeLe4n.UniqueSlotMap.ofListWF
-            [(SeLe4n.Slot.ofNat 0, tcbCap), (SeLe4n.Slot.ofNat 1, ntfnCap)])))
+      (cnId, .cnode (SeLe4n.Model.CNode.ofSlots 4 ([(SeLe4n.Slot.ofNat 0, tcbCap), (SeLe4n.Slot.ofNat 1, ntfnCap)])))
     ]) caller #[SeLe4n.CPtr.ofNat 1]
   let decoded : SyscallDecodeResult :=
     { capAddr := SeLe4n.CPtr.ofNat 0,
@@ -1092,8 +1091,7 @@ private def sd054_idleTargetCapabilityUnresolvable : IO Unit := do
     mkState [
       (caller.toObjId, .tcb ((mkTcb 1).withCSpaceRoot cnId)),
       (tgtTcb, .tcb ((mkTcb 70).withCSpaceRoot cnId)),
-      (cnId, .cnode (SeLe4n.Model.CNode.ofSlots 4 (SeLe4n.UniqueSlotMap.ofListWF
-            [(SeLe4n.Slot.ofNat 0, idleCap), (SeLe4n.Slot.ofNat 1, tcbCap)])))
+      (cnId, .cnode (SeLe4n.Model.CNode.ofSlots 4 ([(SeLe4n.Slot.ofNat 0, idleCap), (SeLe4n.Slot.ofNat 1, tcbCap)])))
     ]
   let gate (slot : Nat) : SyscallGate :=
     { callerId := caller, cspaceRootCap := some (cnodeCapOf cnId 0 60), capAddr := SeLe4n.CPtr.ofNat slot,
@@ -2506,8 +2504,7 @@ private def sd061_every_kind_is_carved : IO Unit := do
       (caller.toObjId, .tcb ((mkTcb 1).withCSpaceRoot cnId)),
       (utObj, .untyped { regionBase := SeLe4n.PAddr.ofNat 0x100000, regionSize := 0x10000 }),
       (frObj, .frame { base := SeLe4n.PAddr.ofNat 0x20000 }),
-      (cnId, .cnode (SeLe4n.Model.CNode.ofSlots 4 (SeLe4n.UniqueSlotMap.ofListWF
-            [(SeLe4n.Slot.ofNat 0, capTo utObj [.read, .write, .retype]),
+      (cnId, .cnode (SeLe4n.Model.CNode.ofSlots 4 ([(SeLe4n.Slot.ofNat 0, capTo utObj [.read, .write, .retype]),
              (SeLe4n.Slot.ofNat 1, capTo cnId [.read, .write]),
              (SeLe4n.Slot.ofNat 2, capTo frObj [.read, .retype]),
              (SeLe4n.Slot.ofNat 3, capTo utObj [.read, .write])]))) ] }
@@ -2584,8 +2581,7 @@ private def carveAnswerIgnoresUntypedRights : IO Unit := do
       (caller.toObjId, .tcb ((mkTcb 1).withCSpaceRoot cnId)),
       (utObj, .untyped { regionBase := SeLe4n.PAddr.ofNat 0x100000, regionSize := 0x10000 }),
       (epObj, .endpoint {}),
-      (cnId, .cnode (SeLe4n.Model.CNode.ofSlots 4 (SeLe4n.UniqueSlotMap.ofListWF
-            [(SeLe4n.Slot.ofNat 0, capTo utObj [.read, .write, .retype]),
+      (cnId, .cnode (SeLe4n.Model.CNode.ofSlots 4 ([(SeLe4n.Slot.ofNat 0, capTo utObj [.read, .write, .retype]),
              (SeLe4n.Slot.ofNat 1, capTo cnId [.read, .write]),
              (SeLe4n.Slot.ofNat 3, capTo utObj [.read, .write])]))) ] }
   let st0 : SystemState := withSenderCapAddrs builder.buildChecked caller #[SeLe4n.CPtr.ofNat 1]

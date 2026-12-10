@@ -150,7 +150,7 @@ private def setIpcBufferFromSlot (st : SystemState) (slot addr : Nat) :
 /-- An empty CNode with radix sized for ABI-decoded slot indices: a
 `radixWidth = 16` is large enough for every test's chosen slots. -/
 private def mkEmptyCNode : CNode :=
-  (SeLe4n.Model.CNode.ofSlots 16 SeLe4n.UniqueSlotMap.empty)
+  (SeLe4n.Model.CNode.ofSlots 16 [])
 
 /-- Build a `SyscallDecodeResult` directly so decode-helper rows (rights >
 0x1F, etc.) do not need a register file.  `inlineCount = msgRegs.size` keeps

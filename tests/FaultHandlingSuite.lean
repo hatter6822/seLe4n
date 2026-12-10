@@ -283,7 +283,7 @@ send-and-grant reading refused it. -/
 private def grantReplyCPtr : SeLe4n.CPtr := SeLe4n.CPtr.ofNat 2
 
 private def rootCnode : CNode :=
-  (SeLe4n.Model.CNode.ofSlots 2 (SeLe4n.UniqueSlotMap.ofListWF [
+  (SeLe4n.Model.CNode.ofSlots 2 ([
       (SeLe4n.Slot.ofNat 0,
         { target := .object epHandler
           rights := AccessRightSet.ofList [.read, .write, .grant]

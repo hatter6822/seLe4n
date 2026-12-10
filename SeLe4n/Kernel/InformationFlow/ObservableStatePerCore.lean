@@ -1193,7 +1193,7 @@ theorem projectCNode_lookup_monotone (ctx : LabelingContext) {L₁ L₂ : Securi
     (h : (projectCNode ctx (IfObserver.ofLabel L₁) cn).lookup slot = some cap) :
     (projectCNode ctx (IfObserver.ofLabel L₂) cn).lookup slot = some cap := by
   simp only [projectCNode, CNode.lookup, CNode.slots_withoutLinks, CNode.slots_filterSlots,
-    SeLe4n.UniqueSlotMap.get?_filter, Option.filter_eq_some_iff] at h ⊢
+    SeLe4n.GhostMap.get?_filter, Option.filter_eq_some_iff] at h ⊢
   obtain ⟨hOrig, hPred⟩ := h
   exact ⟨hOrig, capTargetObservable_monotone ctx hFlow _ hPred⟩
 
@@ -1271,19 +1271,17 @@ theorem eq_of_cnodeVisibilityLe_of_slots_eq {cn₁ cn₂ : CNode}
     (h : cnodeVisibilityLe cn₁ cn₂) (hSlots : cn₁.slots = cn₂.slots)
     (hOcc : cn₁.occ = cn₂.occ) (hHead : cn₁.occHead = cn₂.occHead) : cn₁ = cn₂ := by
   -- The slot array is pinned by the map: equal radix widths give equal sizes,
-  -- and `slots_agree` reads every entry back from the (equal) map.
+  -- and the map reads every entry of the slot array (`CNode.slots_agree`).
   have hCells : cn₁.cells = cn₂.cells := by
     apply Array.ext
     · rw [cn₁.cells_size, cn₂.cells_size, h.radixWidth]
     · intro i hi₁ hi₂
-      have e₁ := cn₁.slots_agree (SeLe4n.Slot.ofNat i)
-      have e₂ := cn₂.slots_agree (SeLe4n.Slot.ofNat i)
-      simp only [slotArrayGet, SeLe4n.Slot.toNat_ofNat, hi₁, hi₂, dif_pos] at e₁ e₂
-      have hS : cn₁.slotsGhost.out = cn₂.slotsGhost.out := hSlots
-      rw [← e₁, ← e₂, hS]
-  have hGhost : cn₁.slotsGhost = cn₂.slotsGhost := SeLe4n.Erased.ext hSlots
+      have e : cn₁.slots.get? (SeLe4n.Slot.ofNat i) = cn₂.slots.get? (SeLe4n.Slot.ofNat i) := by
+        rw [hSlots]
+      simpa only [CNode.slots_agree, slotArrayGet, SeLe4n.Slot.toNat_ofNat, hi₁, hi₂,
+        dif_pos] using e
   -- The spare records are no slot's capability (`SpareCells`: logically one value).
-  exact CNode.ext_of_fields h.radixWidth hGhost hCells h.links
+  exact CNode.ext_of_fields h.radixWidth hCells h.links
     hOcc hHead
 
 /-- SM8.A.5: the visibility order on a **projected kernel object**.
@@ -1535,8 +1533,8 @@ dominate each other and agree on `objects` are **equal**.
 
 `objects` is a hypothesis rather than a conclusion because it is the one
 component the order deliberately lets widen, and mutual domination on it yields
-equal *lookups* rather than equal slot maps — a `UniqueSlotMap` is a hash table,
-and two tables with the same contents may differ in probe order.
+equal *lookups* rather than equal objects — two CNodes with the same slots may
+still differ in their spare records and occupancy links.
 
 Every other component is a conclusion, and that is the point.  The proof
 discharges one goal per `ObservableState` field, so a thirteenth component with

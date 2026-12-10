@@ -265,8 +265,7 @@ theorem installIrqNodes_slotCapAt {n : Nat} {ist : IntermediateState}
   exact installIrqNodes_reader (·.bind (·.slotCap r.slot)) (by
     show irqNodeCNode.lookup r.slot = none
     simp only [irqNodeCNode, CNode.ofList, List.foldl_nil, CNode.mk', CNode.lookup,
-      CNode.slots_ofSlots, SeLe4n.UniqueSlotMap.get?_filter, SeLe4n.UniqueSlotMap.get?_empty,
-      Option.filter_none]) hFresh r.cnode
+      CNode.slots_ofSlots, slotListGet_nil, ite_self]) hFresh r.cnode
 
 /-- The install keeps every untyped record: a node is no untyped. -/
 theorem installIrqNodes_getUntyped? {n : Nat} {ist : IntermediateState}

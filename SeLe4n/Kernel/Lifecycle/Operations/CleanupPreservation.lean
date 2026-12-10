@@ -1948,7 +1948,7 @@ def lifecyclePreRetypeCleanup (st : SystemState) (target : SeLe4n.ObjId)
     -- Both target shapes then detach, which is why this arm no longer reads
     -- `newObj`.  CNode → CNode used to skip the detach on the grounds that no
     -- CDT cleanup was needed; that is wrong, because retype replaces the object
-    -- wholesale and the replacement CNode had `slots := UniqueSlotMap.empty`.
+    -- wholesale and the replacement CNode had no slot filled.
     -- No slot survives, so
     -- skipping left every mapping pointing into a CNode that no longer holds
     -- the capability it was minted for: a capability later placed at such a

@@ -110,8 +110,8 @@ theorem cspaceInsertSlot_preserves_capTargetKindBacked
     exact hKind _ (hRCPV oid cn slot cap' hObj hLook)
 
 /-- WS-E2 / H-01: Compositional preservation of `cspaceInsertSlot`.
-WS-RC R4.A close-out: slot-uniqueness is now carried structurally on
-`CNode.slots : UniqueSlotMap` (`UniqueSlotMap.hWF`), so per-CNode
+WS-RC R4.A close-out: slot-uniqueness is carried structurally (the slot
+map is read from the CNode's slot array, one cell per slot), so per-CNode
 discharge via `slotsUnique_holds` is direct; the historical state-level
 `cspaceSlotUnique` predicate is no longer threaded as a precondition.
 

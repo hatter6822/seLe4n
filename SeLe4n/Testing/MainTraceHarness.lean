@@ -79,8 +79,7 @@ def bootstrapState : SystemState :=
     -- 7.  It declared `radixWidth := 0` — one slot — so the slot-count bound
     -- was false of the harness's own root CSpace and every capability but slot
     -- 0's was unreachable by any CPtr.
-    |>.withObject ⟨10⟩ (.cnode (SeLe4n.Model.CNode.ofSlots 3 (SeLe4n.UniqueSlotMap.ofListWF
-        [ (SeLe4n.Slot.ofNat 0, {
+    |>.withObject ⟨10⟩ (.cnode (SeLe4n.Model.CNode.ofSlots 3 ([ (SeLe4n.Slot.ofNat 0, {
             target := .object ⟨1⟩
             rights := AccessRightSet.ofList [.read, .write, .grant]
           }),
@@ -321,7 +320,7 @@ private def runServiceAndStressTrace (counter : IO.Ref Nat) (st1 : SystemState) 
 
   checkInvariants counter "post-SRG-tests" st1
 
-  let deepRadixCNode : CNode := (SeLe4n.Model.CNode.ofSlots 12 (SeLe4n.UniqueSlotMap.ofListWF [
+  let deepRadixCNode : CNode := (SeLe4n.Model.CNode.ofSlots 12 ([
       (SeLe4n.Slot.ofNat 1, { target := .object ⟨1⟩, rights := AccessRightSet.ofList [.read] }),
       (SeLe4n.Slot.ofNat 1024, { target := .object ⟨12⟩, rights := AccessRightSet.ofList [.read, .write] })
     ]))
@@ -915,7 +914,7 @@ private def runUntypedMemoryTrace (counter : IO.Ref Nat) (st0 : SystemState) : I
           children := [], isDevice := true })
         -- WS-RR RR8.16 (`v0.35.201`): eight addressable slots — this variant
         -- holds capabilities at 0, 5, 6 and 7.
-        |>.withObjectStored ⟨10⟩ (.cnode (SeLe4n.Model.CNode.ofSlots 3 (SeLe4n.UniqueSlotMap.ofListWF [
+        |>.withObjectStored ⟨10⟩ (.cnode (SeLe4n.Model.CNode.ofSlots 3 ([
             (SeLe4n.Slot.ofNat 0, { target := .object ⟨1⟩, rights := AccessRightSet.ofList [.read, .write, .grant] }),
             (SeLe4n.Slot.ofNat 5, { target := .object ⟨12⟩, rights := AccessRightSet.ofList [.read, .write, .retype] }),
             (SeLe4n.Slot.ofNat 6, { target := .object demoUntyped, rights := AccessRightSet.ofList [.read, .write, .retype] }),
@@ -1260,7 +1259,7 @@ private def runRegisterDecodeTrace (counter : IO.Ref Nat) (st1 : SystemState) : 
         spaceCells := SeLe4n.Model.TCB.spaceCellsOf rdtCn ⟨20⟩, ipcBuffer := (SeLe4n.VAddr.ofNat 4096),
         registerContext := validRegs })
       |>.withObject rdtEp (.endpoint {})
-      |>.withObject rdtCn (.cnode (SeLe4n.Model.CNode.ofSlots 4 (SeLe4n.UniqueSlotMap.ofListWF [
+      |>.withObject rdtCn (.cnode (SeLe4n.Model.CNode.ofSlots 4 ([
           (SeLe4n.Slot.ofNat 0, ({ target := .object rdtEp, rights := AccessRightSet.ofList [.read, .write] } : Capability))
         ])))
       |>.withObject ⟨20⟩ (.vspaceRoot { asid := ⟨1⟩, mappings := {} })
@@ -1295,7 +1294,7 @@ private def runRegisterDecodeTrace (counter : IO.Ref Nat) (st1 : SystemState) : 
         spaceCells := SeLe4n.Model.TCB.spaceCellsOf rdtCn ⟨20⟩, ipcBuffer := (SeLe4n.VAddr.ofNat 4096),
         registerContext := invalidSyscallRegs })
       |>.withObject rdtEp (.endpoint {})
-      |>.withObject rdtCn (.cnode (SeLe4n.Model.CNode.ofSlots 4 (SeLe4n.UniqueSlotMap.ofListWF [
+      |>.withObject rdtCn (.cnode (SeLe4n.Model.CNode.ofSlots 4 ([
           (SeLe4n.Slot.ofNat 0, ({ target := .object rdtEp, rights := AccessRightSet.ofList [.read, .write] } : Capability))
         ])))
       |>.withObject ⟨20⟩ (.vspaceRoot { asid := ⟨1⟩, mappings := {} })
@@ -1328,7 +1327,7 @@ private def runRegisterDecodeTrace (counter : IO.Ref Nat) (st1 : SystemState) : 
         spaceCells := SeLe4n.Model.TCB.spaceCellsOf rdtCn ⟨20⟩, ipcBuffer := (SeLe4n.VAddr.ofNat 4096),
         registerContext := malformedMsgInfoRegs })
       |>.withObject rdtEp (.endpoint {})
-      |>.withObject rdtCn (.cnode (SeLe4n.Model.CNode.ofSlots 4 (SeLe4n.UniqueSlotMap.ofListWF [
+      |>.withObject rdtCn (.cnode (SeLe4n.Model.CNode.ofSlots 4 ([
           (SeLe4n.Slot.ofNat 0, ({ target := .object rdtEp, rights := AccessRightSet.ofList [.read, .write] } : Capability))
         ])))
       |>.withObject ⟨20⟩ (.vspaceRoot { asid := ⟨1⟩, mappings := {} })
@@ -1377,7 +1376,7 @@ private def runSyscallDispatchTrace (counter : IO.Ref Nat) (st1 : SystemState) :
       |>.withObject ksdEpId (.endpoint {})
       -- WS-RR RR8.16 (`v0.35.201`): two addressable slots — the decoded
       -- register arguments below name destination slot 1.
-      |>.withObject ksdCnodeId (.cnode (SeLe4n.Model.CNode.ofSlots 1 (SeLe4n.UniqueSlotMap.ofListWF [
+      |>.withObject ksdCnodeId (.cnode (SeLe4n.Model.CNode.ofSlots 1 ([
           (SeLe4n.Slot.ofNat 0, { target := .object ksdEpId, rights := AccessRightSet.ofList [.read, .write, .grant] })
         ])))
       |>.withLifecycleObjectType ksdEpId .endpoint
@@ -1509,7 +1508,7 @@ private def runSyscallDispatchTrace (counter : IO.Ref Nat) (st1 : SystemState) :
           spaceCells := SeLe4n.Model.TCB.spaceCellsOf ksdMapCnode ksdVspaceId,
           ipcBuffer := (SeLe4n.VAddr.ofNat 4096) })
       |>.withLifecycleObjectType ksdMapCaller.toObjId .tcb
-      |>.withObject ksdMapCnode (.cnode (SeLe4n.Model.CNode.ofSlots 4 (SeLe4n.UniqueSlotMap.ofListWF [(SeLe4n.Slot.ofNat 0, ksdFrameCap)])))
+      |>.withObject ksdMapCnode (.cnode (SeLe4n.Model.CNode.ofSlots 4 ([(SeLe4n.Slot.ofNat 0, ksdFrameCap)])))
       |>.withLifecycleObjectType ksdMapCnode .cnode
       |>.withObject ksdFrameId (.frame { base := SeLe4n.PAddr.ofNat 8192 })
       |>.withLifecycleObjectType ksdFrameId .frame
@@ -1676,7 +1675,7 @@ private def runCspaceMoveTrace (counter : IO.Ref Nat) (_st1 : SystemState) : IO 
       |>.withObject moveEpId (.endpoint {})
       -- WS-RR RR8.16 (`v0.35.201`): four addressable slots — the decoded move
       -- arguments below name destination slot 2.
-      |>.withObject moveCnId (.cnode (SeLe4n.Model.CNode.ofSlots 2 (SeLe4n.UniqueSlotMap.ofListWF [
+      |>.withObject moveCnId (.cnode (SeLe4n.Model.CNode.ofSlots 2 ([
           (SeLe4n.Slot.ofNat 0, ({ target := .object moveEpId, rights := AccessRightSet.ofList [.read, .write] } : Capability))
         ])))
       |>.withLifecycleObjectType moveEpId .endpoint
@@ -1822,7 +1821,7 @@ private def runEndpointLifecycleTrace (counter : IO.Ref Nat) (st1 : SystemState)
   let lcSender2 : SeLe4n.ThreadId := ⟨12⟩
   -- Fresh endpoint and a CNode holding a capability to it
   let lcEp : KernelObject := .endpoint (Endpoint.ofQueues {} {})
-  let lcCnode : KernelObject := .cnode (SeLe4n.Model.CNode.ofSlots 0 (SeLe4n.UniqueSlotMap.ofListWF [
+  let lcCnode : KernelObject := .cnode (SeLe4n.Model.CNode.ofSlots 0 ([
       (SeLe4n.Slot.ofNat 0, ({ target := .object lcEpId, rights := AccessRightSet.ofList [.read, .write, .retype] } : Capability))
     ]))
   -- Build state with lifecycle metadata

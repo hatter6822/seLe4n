@@ -697,7 +697,7 @@ private def buildIpcDecodeState
         ipcBuffer := ipcBufferVA,
         registerContext := SeLe4n.RegisterFile.withGprs 0x1000 0x8000 (fun i => (regFile ⟨i⟩).val.toUInt64)
     })
-    |>.withObject cnodeId (.cnode (SeLe4n.Model.CNode.ofSlots 4 (SeLe4n.UniqueSlotMap.ofListWF [])))
+    |>.withObject cnodeId (.cnode (SeLe4n.Model.CNode.ofSlots 4 ([])))
     |>.withObject vsId (.vspaceRoot vsRoot)
     |>.withObject frameId (.frame { base := ipcBufferPA, isDevice := deviceFrame })
     |>.withLifecycleObjectType tid.toObjId .tcb

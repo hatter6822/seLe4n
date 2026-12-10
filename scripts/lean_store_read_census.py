@@ -127,7 +127,6 @@ _TABLE_OPS = {
     "set": "write",
     "fold": "sweep",
     "toList": "sweep",
-    "filter": "sweep",
     "contains": "other",
     # Whether the key is present (the insert then writes its slot in place and
     # never resizes), and whether an insert of an absent key is due a resize:

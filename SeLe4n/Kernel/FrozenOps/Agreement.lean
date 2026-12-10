@@ -104,15 +104,15 @@ def frozenObjectAgrees (f : FrozenKernelObject) (l : KernelObject) : Bool :=
   -- compared, which the unused-variable linter reports; adding a field to
   -- either structure breaks this pattern until someone decides about it.
   | .cnode (fc@⟨frw, _fslots, flinks⟩),
-    -- The live slot array is not compared: `slots_agree` makes it the slot map's.
+    -- The live slot array is compared slot by slot (`frozenCNodeSlotsAgree`
+    -- reads it whole, the CNode's slot map is read from it).
     -- The derivation links are compared word for word (PR #956 review): the
     -- frozen CNode carries them, and `frozenStateAgrees` compares the tree's
     -- edges they index.  The spare records are not compared: they are no
     -- slot's capability (`SpareCells`: logically one value).  The occupancy
     -- links are not compared: the frozen CNode keeps no order of its slots,
     -- and the links list exactly the slots the slot map fills (`occ_agree`).
-    .cnode (lc@⟨lrw, _lslots, _lcells, _, _, llinks, _, _locc, _, _lhead, _,
-      _lspare⟩) =>
+    .cnode (lc@⟨lrw, _lcells, _, llinks, _, _locc, _, _lhead, _, _lspare⟩) =>
       frw == lrw
         && frozenCNodeSlotsAgree fc lc && flinks == llinks
   -- The spare mapping cells are not compared: they are no mapping

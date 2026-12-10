@@ -56,14 +56,14 @@ private def baseState : SystemState :=
     -- declared `radixWidth := 0` — one slot — while the checks below move,
     -- mint and map CDT nodes at slot indices up to 12, none of which any CPtr
     -- could have named.
-    |>.withObject cnodeId (.cnode (SeLe4n.Model.CNode.ofSlots 4 (SeLe4n.UniqueSlotMap.ofListWF [
+    |>.withObject cnodeId (.cnode (SeLe4n.Model.CNode.ofSlots 4 ([
         (SeLe4n.Slot.ofNat 0, {
           target := .object endpointId
           rights := AccessRightSet.ofList [.read, .write]
         })
       ])))
     |>.withObject wrongTypeId (.endpoint {})
-    |>.withObject guardedCnodeId (.cnode (SeLe4n.Model.CNode.ofSlots 2 (SeLe4n.UniqueSlotMap.ofListWF [
+    |>.withObject guardedCnodeId (.cnode (SeLe4n.Model.CNode.ofSlots 2 ([
         (SeLe4n.Slot.ofNat 1, {
           target := .object endpointId
           rights := AccessRightSet.ofList [.read]
@@ -211,7 +211,7 @@ private def f2UntypedState : SystemState :=
       children := []
       isDevice := false
     })
-    |>.withObject f2UntypedAuthCnode (.cnode (SeLe4n.Model.CNode.ofSlots 2 (SeLe4n.UniqueSlotMap.ofListWF [
+    |>.withObject f2UntypedAuthCnode (.cnode (SeLe4n.Model.CNode.ofSlots 2 ([
         (SeLe4n.Slot.ofNat 0, {
           target := .object f2UntypedObjId
           rights := AccessRightSet.ofList [.read, .write, .grant, .retype]
@@ -239,7 +239,7 @@ private def f2DeviceState : SystemState :=
       children := []
       isDevice := true
     })
-    |>.withObject f2UntypedAuthCnode (.cnode (SeLe4n.Model.CNode.ofSlots 2 (SeLe4n.UniqueSlotMap.ofListWF [
+    |>.withObject f2UntypedAuthCnode (.cnode (SeLe4n.Model.CNode.ofSlots 2 ([
         (SeLe4n.Slot.ofNat 0, {
           target := .object f2DeviceUntypedId
           rights := AccessRightSet.ofList [.read, .write, .grant, .retype]
@@ -961,7 +961,7 @@ private def runUntypedF2NegativeChecks : IO Unit := do
         children := []
         isDevice := false
       })
-      |>.withObject f2UntypedAuthCnode (.cnode (SeLe4n.Model.CNode.ofSlots 2 (SeLe4n.UniqueSlotMap.ofListWF [
+      |>.withObject f2UntypedAuthCnode (.cnode (SeLe4n.Model.CNode.ofSlots 2 ([
           (SeLe4n.Slot.ofNat 0, {
             target := .object f2UntypedObjId
             rights := AccessRightSet.ofList [.read, .write, .grant, .retype]
@@ -1830,8 +1830,7 @@ private def runAuditCoverageChecks : IO Unit := do
   -- runtime-test surface. Constructs a small CNode with `Capability.null`
   -- in slot 0 and asserts the rejection path returns the explicit
   -- `.nullCapability` error code.
-  let nullSrcCnode : CNode := (SeLe4n.Model.CNode.ofSlots 0 (SeLe4n.UniqueSlotMap.ofListWF
-      [(SeLe4n.Slot.ofNat 0, Capability.null)]))
+  let nullSrcCnode : CNode := (SeLe4n.Model.CNode.ofSlots 0 ([(SeLe4n.Slot.ofNat 0, Capability.null)]))
   let nullCnodeId : SeLe4n.ObjId := ⟨200⟩
   let nullSlot : SeLe4n.Kernel.CSpaceAddr :=
     { cnode := nullCnodeId, slot := SeLe4n.Slot.ofNat 0 }
@@ -1859,15 +1858,15 @@ private def runWSH7Checks : IO Unit := do
   let capA : Capability := { target := .object endpointId, rights := AccessRightSet.ofList [.read] }
   let capB : Capability := { target := .object notificationId, rights := AccessRightSet.ofList [.read, .write] }
   let cn1 : CNode :=
-    (SeLe4n.Model.CNode.ofSlots 2 (SeLe4n.UniqueSlotMap.ofListWF [(SeLe4n.Slot.ofNat 1, capA), (SeLe4n.Slot.ofNat 2, capB)]))
+    (SeLe4n.Model.CNode.ofSlots 2 ([(SeLe4n.Slot.ofNat 1, capA), (SeLe4n.Slot.ofNat 2, capB)]))
   let cn2 : CNode :=
-    (SeLe4n.Model.CNode.ofSlots 2 (SeLe4n.UniqueSlotMap.ofListWF [(SeLe4n.Slot.ofNat 2, capB), (SeLe4n.Slot.ofNat 1, capA)]))
+    (SeLe4n.Model.CNode.ofSlots 2 ([(SeLe4n.Slot.ofNat 2, capB), (SeLe4n.Slot.ofNat 1, capA)]))
   if cn1 == cn2 then
     IO.println "positive check passed [WS-H7 CNode BEq ignores insertion order]"
   else
     throw <| IO.userError "CNode BEq ignores insertion order: expected true"
 
-  let lifecycleCnode : KernelObject := .cnode (SeLe4n.Model.CNode.ofSlots 1 (SeLe4n.UniqueSlotMap.ofListWF [(SeLe4n.Slot.ofNat 0, capA)]))
+  let lifecycleCnode : KernelObject := .cnode (SeLe4n.Model.CNode.ofSlots 1 ([(SeLe4n.Slot.ofNat 0, capA)]))
   let lifecycleEndpoint : KernelObject := .endpoint {}
 
   let stAfterCnode :=
@@ -2110,7 +2109,7 @@ private def runWSH15Checks : IO Unit := do
   let callerId : SeLe4n.ThreadId := ⟨1⟩
   let writeCap : Capability := { target := .object epId, rights := AccessRightSet.ofList [.write] }
   let readOnlyCap : Capability := { target := .object epId, rights := AccessRightSet.ofList [.read] }
-  let cn : CNode := (SeLe4n.Model.CNode.ofSlots 4 (SeLe4n.UniqueSlotMap.ofListWF [
+  let cn : CNode := (SeLe4n.Model.CNode.ofSlots 4 ([
       (SeLe4n.Slot.ofNat 0, writeCap),
       (SeLe4n.Slot.ofNat 1, readOnlyCap)
     ]))
@@ -2636,7 +2635,7 @@ def runWSH16LifecycleChecks : IO Unit := do
         children := []
         isDevice := true     -- device untyped
       })
-      |>.withObject deviceCnodeId (.cnode (SeLe4n.Model.CNode.ofSlots 2 (SeLe4n.UniqueSlotMap.ofListWF [
+      |>.withObject deviceCnodeId (.cnode (SeLe4n.Model.CNode.ofSlots 2 ([
           (SeLe4n.Slot.ofNat 0, {
             target := .object deviceUntypedId
             rights := AccessRightSet.ofList [.read, .write, .grant, .retype]
@@ -2901,7 +2900,7 @@ private def runWSKGCSpaceChecks : IO Unit := do
   -- K-G-NEG-06: cspaceCopy fails — source slot empty (invalidCapability)
   let emptyCnodeState : SystemState :=
     (BootstrapBuilder.empty
-      |>.withObject ⟨200⟩ (.cnode (SeLe4n.Model.CNode.ofSlots 0 SeLe4n.UniqueSlotMap.empty))  -- no slots occupied
+      |>.withObject ⟨200⟩ (.cnode (SeLe4n.Model.CNode.ofSlots 0 []))  -- no slots occupied
       |>.withLifecycleObjectType ⟨200⟩ .cnode
       |>.buildChecked)
   let emptySlot : SeLe4n.Kernel.CSpaceAddr := { cnode := ⟨200⟩, slot := SeLe4n.Slot.ofNat 0 }
@@ -3379,7 +3378,7 @@ private def runWSM4GuardOnlyChecks : IO Unit := do
   let guardOnlyTarget : SeLe4n.ObjId := ⟨6001⟩
   let stGuardOnly :=
     (BootstrapBuilder.empty
-      |>.withObject guardOnlyRoot (.cnode (SeLe4n.Model.CNode.ofSlots 0 (SeLe4n.UniqueSlotMap.ofListWF [
+      |>.withObject guardOnlyRoot (.cnode (SeLe4n.Model.CNode.ofSlots 0 ([
             (SeLe4n.Slot.ofNat 0, { target := .object guardOnlyTarget, rights := AccessRightSet.ofList [.read] })
           ])))
       |>.withObject guardOnlyTarget (.endpoint {})
@@ -3399,7 +3398,7 @@ private def runWSM4SmallBitsChecks : IO Unit := do
   let leafTarget : SeLe4n.ObjId := ⟨6011⟩
   let stLeaf :=
     (BootstrapBuilder.empty
-      |>.withObject leafRoot (.cnode (SeLe4n.Model.CNode.ofSlots 4 (SeLe4n.UniqueSlotMap.ofListWF [
+      |>.withObject leafRoot (.cnode (SeLe4n.Model.CNode.ofSlots 4 ([
             (SeLe4n.Slot.ofNat 5, { target := .object leafTarget, rights := AccessRightSet.ofList [.read, .write] })
           ])))
       |>.withObject leafTarget (.endpoint {})
@@ -3411,7 +3410,7 @@ private def runWSM4SmallBitsChecks : IO Unit := do
   let partialRoot : SeLe4n.ObjId := ⟨6020⟩
   let stPartial :=
     (BootstrapBuilder.empty
-      |>.withObject partialRoot (.cnode (SeLe4n.Model.CNode.ofSlots 4 SeLe4n.UniqueSlotMap.empty))
+      |>.withObject partialRoot (.cnode (SeLe4n.Model.CNode.ofSlots 4 []))
       |>.buildChecked)
   let partialCap := cnodeCapOf partialRoot 0 2
   expectResolve "partial bits is seL4's depth mismatch"
@@ -3435,13 +3434,13 @@ private def runWSM4GuardMismatchChecks : IO Unit := do
   let lvl2Target : SeLe4n.ObjId := ⟨6033⟩
   let stMidGuard :=
     (BootstrapBuilder.empty
-      |>.withObject lvl0 (.cnode (SeLe4n.Model.CNode.ofSlots 2 (SeLe4n.UniqueSlotMap.ofListWF [
+      |>.withObject lvl0 (.cnode (SeLe4n.Model.CNode.ofSlots 2 ([
             (SeLe4n.Slot.ofNat 0, cnodeCapOf lvl1 1 2)
           ])))
-      |>.withObject lvl1 (.cnode (SeLe4n.Model.CNode.ofSlots 2 (SeLe4n.UniqueSlotMap.ofListWF [
+      |>.withObject lvl1 (.cnode (SeLe4n.Model.CNode.ofSlots 2 ([
             (SeLe4n.Slot.ofNat 0, cnodeCapOf lvl2)
           ])))
-      |>.withObject lvl2 (.cnode (SeLe4n.Model.CNode.ofSlots 4 (SeLe4n.UniqueSlotMap.ofListWF [
+      |>.withObject lvl2 (.cnode (SeLe4n.Model.CNode.ofSlots 4 ([
             (SeLe4n.Slot.ofNat 7, { target := .object lvl2Target, rights := AccessRightSet.ofList [.read] })
           ])))
       |>.withObject lvl2Target (.endpoint {})
@@ -3468,7 +3467,7 @@ private def runWSM4MaxDepthLoopChecks : IO Unit := do
     builder := builder.withObject cnodeId (.cnode (CNode.ofList 8 [
         (SeLe4n.Slot.ofNat 1, cnodeCapOf nextId)
       ]))
-  builder := builder.withObject maxDepthIds[7]! (.cnode (SeLe4n.Model.CNode.ofSlots 8 (SeLe4n.UniqueSlotMap.ofListWF [
+  builder := builder.withObject maxDepthIds[7]! (.cnode (SeLe4n.Model.CNode.ofSlots 8 ([
       (SeLe4n.Slot.ofNat 1, { target := .object maxDepthLeafTarget, rights := AccessRightSet.ofList [.read] })
     ])))
   builder := builder.withObject maxDepthLeafTarget (.endpoint {})
@@ -3492,10 +3491,10 @@ private def runWSM4SlotEdgeChecks : IO Unit := do
   let emptyMidChild : SeLe4n.ObjId := ⟨6041⟩
   let stEmptyMid :=
     (BootstrapBuilder.empty
-      |>.withObject emptyMidRoot (.cnode (SeLe4n.Model.CNode.ofSlots 4 (SeLe4n.UniqueSlotMap.ofListWF [
+      |>.withObject emptyMidRoot (.cnode (SeLe4n.Model.CNode.ofSlots 4 ([
             (SeLe4n.Slot.ofNat 3, cnodeCapOf emptyMidChild)
           ])))
-      |>.withObject emptyMidChild (.cnode (SeLe4n.Model.CNode.ofSlots 4 SeLe4n.UniqueSlotMap.empty))
+      |>.withObject emptyMidChild (.cnode (SeLe4n.Model.CNode.ofSlots 4 []))
       |>.buildChecked)
   expectResolve "empty slot at intermediate level stops the walk"
     (SeLe4n.Kernel.resolveAddressBits (cnodeCapOf emptyMidRoot) (SeLe4n.CPtr.ofNat 0xC0) 10 stEmptyMid)
@@ -3509,7 +3508,7 @@ private def runWSM4SlotEdgeChecks : IO Unit := do
   let nonCnodeMidEp : SeLe4n.ObjId := ⟨6051⟩
   let stNonCnodeMid :=
     (BootstrapBuilder.empty
-      |>.withObject nonCnodeMidRoot (.cnode (SeLe4n.Model.CNode.ofSlots 4 (SeLe4n.UniqueSlotMap.ofListWF [
+      |>.withObject nonCnodeMidRoot (.cnode (SeLe4n.Model.CNode.ofSlots 4 ([
             (SeLe4n.Slot.ofNat 1, { target := .object nonCnodeMidEp, rights := AccessRightSet.ofList [.read] })
           ])))
       |>.withObject nonCnodeMidEp (.endpoint {})
@@ -3524,7 +3523,7 @@ private def runWSM4WrapperIntegrationChecks : IO Unit := do
   let leafTarget : SeLe4n.ObjId := ⟨6011⟩
   let stLeaf :=
     (BootstrapBuilder.empty
-      |>.withObject leafRoot (.cnode (SeLe4n.Model.CNode.ofSlots 4 (SeLe4n.UniqueSlotMap.ofListWF [
+      |>.withObject leafRoot (.cnode (SeLe4n.Model.CNode.ofSlots 4 ([
             (SeLe4n.Slot.ofNat 5, { target := .object leafTarget, rights := AccessRightSet.ofList [.read, .write] })
           ])))
       |>.withObject leafTarget (.endpoint {})
@@ -3777,7 +3776,7 @@ private def runS2GCapabilityErrorTests : IO Unit := do
   let mintSrc : SeLe4n.Kernel.CSpaceAddr := { cnode := cnodeId, slot := SeLe4n.Slot.ofNat 0 }
   let mintDst : SeLe4n.Kernel.CSpaceAddr := { cnode := cnodeId, slot := SeLe4n.Slot.ofNat 3 }
   -- slot0 in baseState has rights [read, write]; create a read-only source
-  let readOnlyCnode : KernelObject := .cnode (SeLe4n.Model.CNode.ofSlots 2 (SeLe4n.UniqueSlotMap.ofListWF [
+  let readOnlyCnode : KernelObject := .cnode (SeLe4n.Model.CNode.ofSlots 2 ([
       (SeLe4n.Slot.ofNat 0, {
         target := .object endpointId
         rights := AccessRightSet.ofList [.read]
@@ -3819,7 +3818,7 @@ private def runS2GCapabilityErrorTests : IO Unit := do
   -- against a comment that has always said 2, so "full" named a CNode holding
   -- three capabilities no CPtr could reach.  At radix 2 it is genuinely full.
   let fullCnodeId : SeLe4n.ObjId := ⟨70⟩
-  let fullCnode : KernelObject := .cnode (SeLe4n.Model.CNode.ofSlots 2 (SeLe4n.UniqueSlotMap.ofListWF [
+  let fullCnode : KernelObject := .cnode (SeLe4n.Model.CNode.ofSlots 2 ([
       (SeLe4n.Slot.ofNat 0, { target := .object endpointId, rights := AccessRightSet.ofList [.read, .write] }),
       (SeLe4n.Slot.ofNat 1, { target := .object endpointId, rights := AccessRightSet.ofList [.read] }),
       (SeLe4n.Slot.ofNat 2, { target := .object endpointId, rights := AccessRightSet.ofList [.write] }),
@@ -4286,7 +4285,7 @@ def runAC1CdtTrackingChecks : IO Unit := do
 
   -- Create CNodes with proper structure
   let srcCnode : CNode := CNode.ofList 4 [(srcSlot, cap)]
-  let dstCnode : CNode := (SeLe4n.Model.CNode.ofSlots 4 SeLe4n.UniqueSlotMap.empty)
+  let dstCnode : CNode := (SeLe4n.Model.CNode.ofSlots 4 [])
 
   let st1 := { st0 with
     objects := st0.objects
@@ -4349,9 +4348,9 @@ private def r1BaseState : SystemState :=
     |>.withObject r1EpId (.endpoint {})
     |>.withObject r1TargetObj (.notification { state := .idle, hasPendingBadge := false, pendingWord := SeLe4n.Badge.zero })
     |>.withObject r1CallerCNode (.cnode
-        (SeLe4n.Model.CNode.ofSlots 4 (SeLe4n.UniqueSlotMap.ofListWF [((SeLe4n.Slot.ofNat 0), r1Cap)])))
+        (SeLe4n.Model.CNode.ofSlots 4 ([((SeLe4n.Slot.ofNat 0), r1Cap)])))
     |>.withObject r1ReceiverCNode (.cnode
-        (SeLe4n.Model.CNode.ofSlots 4 (SeLe4n.UniqueSlotMap.ofListWF [])))
+        (SeLe4n.Model.CNode.ofSlots 4 ([])))
     |>.withObject r1CallerTid.toObjId (.tcb
         { tid := r1CallerTid, priority := ⟨1⟩, domain := ⟨0⟩,
           spaceCells := SeLe4n.Model.TCB.spaceCellsOf r1CallerCNode ⟨0⟩,
@@ -4517,7 +4516,7 @@ private def runWSRR8CSpaceSlotRangeChecks : IO Unit := do
   IO.println "=== WS-RR RR8.16: CSpace destination slots are radix-bounded ==="
   -- A four-slot CNode (indices 0..3) holding one capability at slot 0.
   let rangeCnodeId : SeLe4n.ObjId := ⟨71⟩
-  let rangeCnode : CNode := (SeLe4n.Model.CNode.ofSlots 2 (SeLe4n.UniqueSlotMap.ofListWF [
+  let rangeCnode : CNode := (SeLe4n.Model.CNode.ofSlots 2 ([
       (SeLe4n.Slot.ofNat 0, ({ target := .object endpointId, rights := AccessRightSet.ofList [.read, .write] } : Capability))
     ]))
   let rangeState : SystemState :=

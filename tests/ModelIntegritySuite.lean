@@ -336,8 +336,8 @@ def capability_toNonNull_roundtrip : IO Unit := do
 /-- Build a SystemState with `Capability.null` in slot 0 of a CNode for the
 NonNullCap end-to-end tests. -/
 private def al1bStateWithNullCapSlot : SystemState :=
-  let srcCnode : CNode := (SeLe4n.Model.CNode.ofSlots 0 (SeLe4n.UniqueSlotMap.ofListWF [((SeLe4n.Slot.ofNat 0), Capability.null)]))
-  let dstCnode : CNode := (SeLe4n.Model.CNode.ofSlots 0 (SeLe4n.UniqueSlotMap.ofListWF ([] : List (Slot × Capability))))
+  let srcCnode : CNode := (SeLe4n.Model.CNode.ofSlots 0 ([((SeLe4n.Slot.ofNat 0), Capability.null)]))
+  let dstCnode : CNode := (SeLe4n.Model.CNode.ofSlots 0 (([] : List (Slot × Capability))))
   let base : SystemState := default
   let st1 : SystemState :=
     { base with objects := base.objects.insert ⟨10⟩ (.cnode srcCnode) }
@@ -366,11 +366,10 @@ under Mint. -/
 private def mintDataState : SystemState :=
   let ep : Capability := { target := .object ⟨20⟩, rights := AccessRightSet.ofList [.read, .write, .grant] }
   let cn : Capability := { target := .object ⟨12⟩, rights := AccessRightSet.ofList [.read, .write, .grant] }
-  let src : CNode := SeLe4n.Model.CNode.ofSlots 2 (SeLe4n.UniqueSlotMap.ofListWF
-    [((SeLe4n.Slot.ofNat 0), { ep with badgeWord := SeLe4n.Badge.ofNatMasked 7, badged := true }),
+  let src : CNode := SeLe4n.Model.CNode.ofSlots 2 ([((SeLe4n.Slot.ofNat 0), { ep with badgeWord := SeLe4n.Badge.ofNatMasked 7, badged := true }),
      ((SeLe4n.Slot.ofNat 1), ep), ((SeLe4n.Slot.ofNat 2), cn)])
-  let dst : CNode := SeLe4n.Model.CNode.ofSlots 2 (SeLe4n.UniqueSlotMap.ofListWF ([] : List (Slot × Capability)))
-  let walked : CNode := SeLe4n.Model.CNode.ofSlots 4 (SeLe4n.UniqueSlotMap.ofListWF ([] : List (Slot × Capability)))
+  let dst : CNode := SeLe4n.Model.CNode.ofSlots 2 (([] : List (Slot × Capability)))
+  let walked : CNode := SeLe4n.Model.CNode.ofSlots 4 (([] : List (Slot × Capability)))
   let base : SystemState := default
   { base with objects := ((base.objects.insert ⟨10⟩ (.cnode src)).insert ⟨11⟩ (.cnode dst)
       |>.insert ⟨12⟩ (.cnode walked)).insert ⟨20⟩ (.endpoint {}) }
@@ -467,63 +466,50 @@ def nullCapability_distinct_from_invalidCapability : IO Unit := do
   expect ".nullCapability ≠ .invalidCapability" true
 
 -- ============================================================================
--- WS-RC R4.A (DEEP-MODEL-01) — UniqueSlotMap structural API coverage
+-- CNode slot map read from the slot array (SX53.3 part 3.7.4.5)
 -- ============================================================================
 
-/-- WS-RC R4.A: `UniqueSlotMap.empty` produces an empty map. -/
-def uniqueSlotMap_empty_size_zero : IO Unit := do
-  let u : SeLe4n.UniqueSlotMap Capability := SeLe4n.UniqueSlotMap.empty
-  expect "UniqueSlotMap.empty.get? returns none" (u.get? (SeLe4n.Slot.ofNat 0) = none)
+/-- An empty CNode holds no capability. -/
+def cnodeSlots_empty_lookup_none : IO Unit := do
+  let cn : CNode := CNode.mk' 4
+  expect "empty CNode: lookup returns none" (cn.lookup (SeLe4n.Slot.ofNat 0) = none)
 
-/-- WS-RC R4.A: `UniqueSlotMap.insert` then `.get?` round-trips. -/
-def uniqueSlotMap_insert_then_get : IO Unit := do
+/-- `CNode.insert` then `lookup` round-trips; other slots stay empty. -/
+def cnodeSlots_insert_then_lookup : IO Unit := do
   let cap : Capability :=
     { target := .object ⟨1⟩, rights := AccessRightSet.empty }
-  let u : SeLe4n.UniqueSlotMap Capability :=
-    SeLe4n.UniqueSlotMap.empty.insert (SeLe4n.Slot.ofNat 5) cap
-  expect "UniqueSlotMap.insert: get? returns inserted cap"
-    (u.get? (SeLe4n.Slot.ofNat 5) = some cap)
-  expect "UniqueSlotMap.insert: other slots return none"
-    (u.get? (SeLe4n.Slot.ofNat 6) = none)
+  let cn := (CNode.mk' 4).insert (SeLe4n.Slot.ofNat 5) cap
+  expect "CNode.insert: lookup returns inserted cap"
+    (cn.lookup (SeLe4n.Slot.ofNat 5) = some cap)
+  expect "CNode.insert: other slots return none"
+    (cn.lookup (SeLe4n.Slot.ofNat 6) = none)
 
-/-- WS-RC R4.A: `UniqueSlotMap.erase` removes the slot. -/
-def uniqueSlotMap_erase_removes : IO Unit := do
+/-- `CNode.remove` clears the slot. -/
+def cnodeSlots_remove_clears : IO Unit := do
   let cap : Capability :=
     { target := .object ⟨1⟩, rights := AccessRightSet.empty }
-  let u := (SeLe4n.UniqueSlotMap.empty.insert (SeLe4n.Slot.ofNat 3) cap).erase
-    (SeLe4n.Slot.ofNat 3)
-  expect "UniqueSlotMap.erase: removed slot returns none"
-    (u.get? (SeLe4n.Slot.ofNat 3) = none)
+  let cn := ((CNode.mk' 4).insert (SeLe4n.Slot.ofNat 3) cap).remove (SeLe4n.Slot.ofNat 3)
+  expect "CNode.remove: removed slot returns none"
+    (cn.lookup (SeLe4n.Slot.ofNat 3) = none)
 
-/-- WS-RC R4.A: `UniqueSlotMap.ofListWF` builds from a list of (slot, cap)
-    pairs and exposes every entry via `get?`. -/
-def uniqueSlotMap_ofListWF_roundtrip : IO Unit := do
+/-- `CNode.ofSlots` builds the slot array from a list of (slot, cap) pairs;
+    a later pair for a slot wins, and a slot past the radix width is dropped. -/
+def cnodeSlots_ofSlots_roundtrip : IO Unit := do
   let cap1 : Capability :=
     { target := .object ⟨10⟩, rights := AccessRightSet.empty }
   let cap2 : Capability :=
     { target := .object ⟨11⟩, rights := AccessRightSet.empty }
-  let u : SeLe4n.UniqueSlotMap Capability :=
-    SeLe4n.UniqueSlotMap.ofListWF
-      [(SeLe4n.Slot.ofNat 0, cap1), (SeLe4n.Slot.ofNat 1, cap2)]
-  expect "ofListWF roundtrip: slot 0 returns cap1" (u.get? (SeLe4n.Slot.ofNat 0) = some cap1)
-  expect "ofListWF roundtrip: slot 1 returns cap2" (u.get? (SeLe4n.Slot.ofNat 1) = some cap2)
-  expect "ofListWF roundtrip: slot 2 returns none" (u.get? (SeLe4n.Slot.ofNat 2) = none)
-
-/-- WS-RC R4.A: `UniqueSlotMap.keys_unique` is the structural discharge for
-    `cspaceSlotUnique`; verifies that every `UniqueSlotMap` satisfies
-    `invExtK` by construction. -/
-def uniqueSlotMap_keys_unique_witness : IO Unit := do
-  let cap : Capability :=
-    { target := .object ⟨1⟩, rights := AccessRightSet.empty }
-  let u : SeLe4n.UniqueSlotMap Capability :=
-    SeLe4n.UniqueSlotMap.empty.insert (SeLe4n.Slot.ofNat 0) cap
-  -- The hWF field is propositional; if the structure is inhabited, the
-  -- invariant is satisfied. Verify by extracting the witness.
-  let _hWF : u.table.invExtK := SeLe4n.UniqueSlotMap.keys_unique u
-  expect "UniqueSlotMap.keys_unique is reachable" true
+  let cn : CNode := CNode.ofSlots 1
+    [(SeLe4n.Slot.ofNat 0, cap2), (SeLe4n.Slot.ofNat 0, cap1), (SeLe4n.Slot.ofNat 1, cap2),
+     (SeLe4n.Slot.ofNat 2, cap1)]
+  expect "ofSlots roundtrip: slot 0 returns the later cap" (cn.lookup (SeLe4n.Slot.ofNat 0) = some cap1)
+  expect "ofSlots roundtrip: slot 1 returns cap2" (cn.lookup (SeLe4n.Slot.ofNat 1) = some cap2)
+  expect "ofSlots roundtrip: slot 2 is past the width" (cn.lookup (SeLe4n.Slot.ofNat 2) = none)
+  expect "ofSlots roundtrip: two occupied slots" (cn.occupiedCount = 2)
 
 /-- WS-RC R4.A: `CNode.slotsUnique_holds` discharges the state-level
-    `cspaceSlotUnique` invariant trivially via `.slots.hWF`. -/
+    `cspaceSlotUnique` invariant: every occupied slot lies within the slot
+    array. -/
 def cnode_slotsUnique_holds_witness : IO Unit := do
   let cap : Capability :=
     { target := .object ⟨1⟩, rights := AccessRightSet.empty }
@@ -540,7 +526,7 @@ def cnode_slotsUnique_holds_witness : IO Unit := do
     discharge witnesses for the structural promotion:
 
     1. `SeLe4n.Model.CNode.cnode_slots_unique` — per-CNode slot-uniqueness
-       discharge via `UniqueSlotMap.hWF`.
+       discharge: the slot map is read from the slot array.
     2. `SeLe4n.Kernel.cspaceSlotUnique_promoted_to_structural` — R4.A.7
        marker theorem (companion of the umbrella
        `r4_structural_fix_discharge_index_documented`).
@@ -839,8 +825,7 @@ def mintReplyCap_derives_backed_reply_cap : IO Unit := do
   let plain : SeLe4n.ObjId := ⟨201⟩   -- a non-Reply object (endpoint)
   let cnId : SeLe4n.ObjId := ⟨100⟩
   let mkCn : KernelObject := .cnode
-    (SeLe4n.Model.CNode.ofSlots 8 (SeLe4n.UniqueSlotMap.ofListWF
-        [ ((SeLe4n.Slot.ofNat 0),
+    (SeLe4n.Model.CNode.ofSlots 8 ([ ((SeLe4n.Slot.ofNat 0),
             { target := .object target, rights := AccessRightSet.ofList [.read, .write] })
         , ((SeLe4n.Slot.ofNat 2),
             { target := .object plain, rights := AccessRightSet.ofList [.read, .write] })
@@ -1016,8 +1001,7 @@ def replyCapPointsToValidReply_distinguishes_backed_and_dangling : IO Unit := do
   let danglingRid : SeLe4n.ReplyId := SeLe4n.ReplyId.ofObjId ⟨301⟩
   let cnId : SeLe4n.ObjId := ⟨110⟩
   let mkCn : KernelObject := .cnode
-    (SeLe4n.Model.CNode.ofSlots 8 (SeLe4n.UniqueSlotMap.ofListWF
-        [ ((SeLe4n.Slot.ofNat 0),
+    (SeLe4n.Model.CNode.ofSlots 8 ([ ((SeLe4n.Slot.ofNat 0),
             { target := .replyCap liveRid, rights := AccessRightSet.ofList [.read, .write] })
         , ((SeLe4n.Slot.ofNat 1),
             { target := .replyCap danglingRid, rights := AccessRightSet.ofList [.read, .write] }) ]))
@@ -1060,7 +1044,7 @@ def reply_cap_end_to_end_carve_mint_link : IO Unit := do
     { target := .object utId,
       rights := AccessRightSet.ofList [.read, .write, .retype] }
   let mkCn : KernelObject := .cnode
-    (SeLe4n.Model.CNode.ofSlots 8 (SeLe4n.UniqueSlotMap.ofListWF [ ((SeLe4n.Slot.ofNat 2), utCap) ]))
+    (SeLe4n.Model.CNode.ofSlots 8 ([ ((SeLe4n.Slot.ofNat 2), utCap) ]))
   let callerTcb : TCB :=
     { tid := caller, priority := ⟨0⟩, domain := ⟨0⟩, spaceCells := SeLe4n.Model.TCB.spaceCellsOf ⟨0⟩ ⟨0⟩, ipcBuffer := SeLe4n.VAddr.ofNat 0 }
   let st0 : SystemState :=
@@ -2355,12 +2339,11 @@ def main : IO Unit := do
   cspaceMove_from_null_rejected
   cspaceMutate_from_null_rejected
   nullCapability_distinct_from_invalidCapability
-  -- WS-RC R4.A (DEEP-MODEL-01) — UniqueSlotMap structural API coverage
-  uniqueSlotMap_empty_size_zero
-  uniqueSlotMap_insert_then_get
-  uniqueSlotMap_erase_removes
-  uniqueSlotMap_ofListWF_roundtrip
-  uniqueSlotMap_keys_unique_witness
+  -- CNode slot map read from the slot array
+  cnodeSlots_empty_lookup_none
+  cnodeSlots_insert_then_lookup
+  cnodeSlots_remove_clears
+  cnodeSlots_ofSlots_roundtrip
   cnode_slotsUnique_holds_witness
   -- WS-RC R4 close-out P1: plan-named theorem reachability gate
   r4_close_out_named_theorems_reachable

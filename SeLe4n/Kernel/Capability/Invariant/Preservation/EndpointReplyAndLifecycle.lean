@@ -258,8 +258,8 @@ def ipcSchedulerCouplingInvariantBundle (st : SystemState) : Prop :=
 -- `cspaceSlotUnique_through_blocking_path`, and
 -- `cspaceSlotUnique_through_handshake_path` were deleted along with the
 -- `cspaceSlotUnique` predicate they discharged.  Per the CLAUDE.md
--- structural-promotion convention, every `CNode.slots : UniqueSlotMap`
--- value satisfies the slot-uniqueness invariant by construction; no
+-- structural-promotion convention, every CNode's slot map (read from its
+-- slot array, one cell per slot) satisfies the slot-uniqueness invariant by construction; no
 -- transfer theorems are needed.
 
 end SeLe4n.Kernel

@@ -144,7 +144,7 @@ def an10_b_getUntyped_populated : IO Bool := do
 def an10_b_getCNode_populated : IO Bool := do
   let id : ObjId := ObjId.ofNat 600
   let cn : CNode :=
-    (SeLe4n.Model.CNode.ofSlots 8 SeLe4n.UniqueSlotMap.empty)
+    (SeLe4n.Model.CNode.ofSlots 8 [])
   let st : SystemState := { (default : SystemState) with
     objects := (default : SystemState).objects.insert id (.cnode cn) }
   return st.getCNode? id |>.isSome

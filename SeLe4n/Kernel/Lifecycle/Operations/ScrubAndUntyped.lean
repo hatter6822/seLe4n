@@ -740,7 +740,7 @@ slots, no guard, resolving exactly its radix bits: the CNode seL4's
 `createObject` makes for `seL4_CapTableObject`, whose capability carries guard
 size 0. -/
 def carvedCNode (radixBits : Nat) : CNode :=
-  CNode.ofSlots radixBits SeLe4n.UniqueSlotMap.empty
+  CNode.ofSlots radixBits []
 
 /-- **WS-BP BP7.1 slice 4 (`v0.36.8`), every kind since WS-ZA ZA5.4 part 14:
 what a carve can make.**
