@@ -286,8 +286,8 @@ def build_map() -> dict:
     return {
         "schema_version": SCHEMA_VERSION,
         "repository": {
-            "name": "hatter6822/seLe4n",
-            "url": "https://github.com/hatter6822/seLe4n",
+            "name": "swva-technologies/sele4n",
+            "url": "https://github.com/swva-technologies/sele4n",
             "head": git_head_metadata(),
         },
         "source_sync": {

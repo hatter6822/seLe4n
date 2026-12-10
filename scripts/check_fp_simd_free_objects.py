@@ -3,7 +3,7 @@
 # Copyright (C) 2026  Adam Hall
 # This program comes with ABSOLUTELY NO WARRANTY.
 # This is free software, and you are welcome to redistribute it
-# under certain conditions. See: https://github.com/hatter6822/seLe4n/blob/main/LICENSE
+# under certain conditions. See: https://github.com/swva-technologies/sele4n/blob/main/LICENSE
 """The kernel's AArch64 object code uses no FP/SIMD register.
 
 `boot.S` traps every FP/SIMD access at EL0 and EL1 (`CPACR_EL1 := 0`), and

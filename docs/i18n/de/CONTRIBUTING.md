@@ -40,8 +40,8 @@ Vollständiges Handbuch: [`docs/gitbook/README.md`](../../../docs/gitbook/README
 
 ```bash
 # Repository klonen
-git clone https://github.com/hatter6822/seLe4n.git
-cd seLe4n
+git clone https://github.com/swva-technologies/sele4n.git
+cd sele4n
 
 # Lean-Toolchain installieren (elan + Lean 4.28.0)
 ./scripts/setup_lean_env.sh
@@ -169,7 +169,7 @@ könnte, melden Sie diese bitte umgehend. Dies gilt für Schwachstellen in:
 
 ## Hilfe erhalten
 
-- Erstellen Sie ein [Issue](https://github.com/hatter6822/seLe4n/issues) für Fragen oder Fehlerberichte
+- Erstellen Sie ein [Issue](https://github.com/swva-technologies/sele4n/issues) für Fragen oder Fehlerberichte
 - Lesen Sie das vollständige Handbuch unter [`docs/gitbook/README.md`](../../../docs/gitbook/README.md)
 - Konsultieren Sie die [Workstream-Geschichte](../../../docs/REGISTERED_DEBT.md) für den aktuellen Projektstatus
 

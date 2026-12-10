@@ -32,8 +32,8 @@ seLe4n распространяется по лицензии [GNU General Publi
 
 ```bash
 # Клонирование репозитория
-git clone https://github.com/hatter6822/seLe4n.git
-cd seLe4n
+git clone https://github.com/swva-technologies/sele4n.git
+cd sele4n
 
 # Установка тулчейна Lean (elan + Lean 4 + Lake)
 ./scripts/setup_lean_env.sh
@@ -163,7 +163,7 @@ lake build SeLe4n.Kernel.RobinHood.Bridge
 
 ## Вопросы и обсуждения
 
-Используйте [GitHub Issues](https://github.com/hatter6822/seLe4n/issues) для
+Используйте [GitHub Issues](https://github.com/swva-technologies/sele4n/issues) для
 отчётов об ошибках и предложений по улучшению. Для обсуждений архитектурных
 решений создавайте issue с меткой `discussion`.
 

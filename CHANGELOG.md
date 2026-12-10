@@ -1,3 +1,26 @@
+## v0.37.138 — the repository links name swva-technologies/sele4n
+
+The kernel repository moved from `hatter6822/seLe4n` to
+`swva-technologies/sele4n`. Every live reference now names the new home:
+
+- **License headers.** The `See: …/LICENSE` line in every Lean, Rust, C,
+  assembly, shell, Python, TOML and YAML source.
+- **Badges and links.** The CI and security badges in the root README and
+  all eleven translated READMEs, the issue links, and the GitBook links into
+  `docs/`.
+- **Clone commands.** The translated QUICKSTART and CONTRIBUTING guides clone
+  `swva-technologies/sele4n.git` and `cd sele4n`, the directory that clone
+  makes.
+- **Metadata.** `repository` in `rust/Cargo.toml` and the `repository` block
+  `scripts/generate_codebase_map.py` writes into `docs/codebase_map.json`
+  (regenerated), with its unit test.
+
+The rpi5_machine links (moved to `swva-technologies/rpi5_machine`) change
+with v0.37.137. The website (`hatter6822/hatter6822.github.io`) and Odo
+(`hatter6822/Odo`) have not moved, and their links stay. Historical CHANGELOG
+entries and `docs/dev_history/` keep the names they were written with; GitHub
+redirects the old URLs.
+
 ## v0.37.136 — a frozen map is a sorted key array
 
 WS-SX SX53.3 part 3.7.4.6 (`FrozenMap`'s executable index; the sixth part of

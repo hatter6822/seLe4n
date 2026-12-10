@@ -4,9 +4,9 @@ Where the kernel's invariants live, how they compose, and how to find the
 theorem that covers a transition you care about.
 
 This chapter is a **map**, not a history. What each version added is in
-[`CHANGELOG.md`](https://github.com/hatter6822/seLe4n/blob/main/CHANGELOG.md);
+[`CHANGELOG.md`](https://github.com/swva-technologies/sele4n/blob/main/CHANGELOG.md);
 what a claim rests on is in
-[`CLAIM_EVIDENCE_INDEX.md`](https://github.com/hatter6822/seLe4n/blob/main/docs/CLAIM_EVIDENCE_INDEX.md);
+[`CLAIM_EVIDENCE_INDEX.md`](https://github.com/swva-technologies/sele4n/blob/main/docs/CLAIM_EVIDENCE_INDEX.md);
 what new code must assume about the tree today is in the *Standing
 constraints and registered debt* of
 [`docs/agent_guide/WORKSTREAM_CONTEXT.md`](../agent_guide/WORKSTREAM_CONTEXT.md).
@@ -660,7 +660,7 @@ provenance trail, and the per-core (SMP) lift of all of it.
 Accepted covert channels are **enumerated rather than assumed away**:
 `acceptedCovertChannel_perCoreCount` pins the count, and each has a named
 justification. Lock contention is one of them.
-[`INFORMATION_FLOW_ROADMAP.md`](https://github.com/hatter6822/seLe4n/blob/main/docs/INFORMATION_FLOW_ROADMAP.md)
+[`INFORMATION_FLOW_ROADMAP.md`](https://github.com/swva-technologies/sele4n/blob/main/docs/INFORMATION_FLOW_ROADMAP.md)
 is the canonical text.
 
 ### 3.9 Concurrency — `SeLe4n/Kernel/Concurrency/`
@@ -934,8 +934,8 @@ in a docstring cannot satisfy one.
 
 | For | Read |
 |-----|------|
-| The specification these invariants formalize | [`SELE4N_SPEC.md`](https://github.com/hatter6822/seLe4n/blob/main/docs/spec/SELE4N_SPEC.md) |
-| What seL4 does, for comparison | [`SEL4_SPEC.md`](https://github.com/hatter6822/seLe4n/blob/main/docs/spec/SEL4_SPEC.md) |
-| Every claim and its evidence | [`CLAIM_EVIDENCE_INDEX.md`](https://github.com/hatter6822/seLe4n/blob/main/docs/CLAIM_EVIDENCE_INDEX.md) |
-| The security model and its boundaries | [`THREAT_MODEL.md`](https://github.com/hatter6822/seLe4n/blob/main/docs/THREAT_MODEL.md) |
-| How to build and run any of this | [`DEVELOPMENT.md`](https://github.com/hatter6822/seLe4n/blob/main/docs/DEVELOPMENT.md) |
+| The specification these invariants formalize | [`SELE4N_SPEC.md`](https://github.com/swva-technologies/sele4n/blob/main/docs/spec/SELE4N_SPEC.md) |
+| What seL4 does, for comparison | [`SEL4_SPEC.md`](https://github.com/swva-technologies/sele4n/blob/main/docs/spec/SEL4_SPEC.md) |
+| Every claim and its evidence | [`CLAIM_EVIDENCE_INDEX.md`](https://github.com/swva-technologies/sele4n/blob/main/docs/CLAIM_EVIDENCE_INDEX.md) |
+| The security model and its boundaries | [`THREAT_MODEL.md`](https://github.com/swva-technologies/sele4n/blob/main/docs/THREAT_MODEL.md) |
+| How to build and run any of this | [`DEVELOPMENT.md`](https://github.com/swva-technologies/sele4n/blob/main/docs/DEVELOPMENT.md) |

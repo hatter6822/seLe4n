@@ -259,8 +259,8 @@ class GenerateCodebaseMapTests(unittest.TestCase):
         base = {
             "schema_version": m.SCHEMA_VERSION,
             "repository": {
-                "name": "hatter6822/seLe4n",
-                "url": "https://github.com/hatter6822/seLe4n",
+                "name": "swva-technologies/sele4n",
+                "url": "https://github.com/swva-technologies/sele4n",
                 "head": {
                     "branch": "feature/x",
                     "commit_sha": "111",
@@ -300,7 +300,7 @@ class GenerateCodebaseMapTests(unittest.TestCase):
         }
         base = {
             "schema_version": m.SCHEMA_VERSION,
-            "repository": {"name": "hatter6822/seLe4n", "url": "https://github.com/hatter6822/seLe4n"},
+            "repository": {"name": "swva-technologies/sele4n", "url": "https://github.com/swva-technologies/sele4n"},
             "source_sync": {"source_digest": "abc"},
             "summary": {"module_count": 1, "declaration_count": 2},
             "readme_sync": readme_sync,

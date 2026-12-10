@@ -6,9 +6,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/hatter6822/seLe4n/actions/workflows/lean_action_ci.yml"><img src="https://github.com/hatter6822/seLe4n/actions/workflows/lean_action_ci.yml/badge.svg?branch=main" alt="CI" /></a>
-  <a href="https://github.com/hatter6822/seLe4n/actions/workflows/platform_security_baseline.yml"><img src="https://github.com/hatter6822/seLe4n/actions/workflows/platform_security_baseline.yml/badge.svg" alt="Segurança" /></a>
-  <img src="https://img.shields.io/badge/version-0.37.136-blue" alt="Versão" />
+  <a href="https://github.com/swva-technologies/sele4n/actions/workflows/lean_action_ci.yml"><img src="https://github.com/swva-technologies/sele4n/actions/workflows/lean_action_ci.yml/badge.svg?branch=main" alt="CI" /></a>
+  <a href="https://github.com/swva-technologies/sele4n/actions/workflows/platform_security_baseline.yml"><img src="https://github.com/swva-technologies/sele4n/actions/workflows/platform_security_baseline.yml/badge.svg" alt="Segurança" /></a>
+  <img src="https://img.shields.io/badge/version-0.37.138-blue" alt="Versão" />
   <img src="https://img.shields.io/badge/Lean-v4.28.0-blueviolet" alt="Lean 4" />
   <a href="../../../LICENSE"><img src="https://img.shields.io/badge/license-GPLv3-blue" alt="Licença" /></a>
 </p>
@@ -163,9 +163,9 @@ apontam para ela.
 
 | Atributo | Valor |
 |----------|-------|
-| **Versão** | `0.37.136` |
+| **Versão** | `0.37.138` |
 | **Toolchain Lean** | `v4.28.0` |
-| **LoC Lean de produção** | 747.718 em 772 arquivos |
+| **LoC Lean de produção** | 747.723 em 772 arquivos |
 | **LoC Lean de testes** | 97.106 em 74 suítes de testes |
 | **Declarações provadas** | 28.051 declarações de teorema/lema (zero sorry/axiom) |
 | **Crates Rust** | `sele4n-types`, `sele4n-abi`, `sele4n-sys` (wrappers em espaço de usuário), `sele4n-hal` (a camada de hardware do núcleo) e o teste de host `sele4n-lean-boundary` |

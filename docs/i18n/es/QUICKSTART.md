@@ -23,8 +23,8 @@ todo mediante `elan` (el gestor de versiones de Lean).
 ## Paso 1: Clonar el repositorio
 
 ```bash
-git clone https://github.com/hatter6822/seLe4n.git
-cd seLe4n
+git clone https://github.com/swva-technologies/sele4n.git
+cd sele4n
 ```
 
 ## Paso 2: Configurar el entorno

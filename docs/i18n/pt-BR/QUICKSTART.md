@@ -30,8 +30,8 @@ O script de configuração instalará automaticamente:
 ### 1. Clonar o repositório
 
 ```bash
-git clone https://github.com/hatter6822/seLe4n.git
-cd seLe4n
+git clone https://github.com/swva-technologies/sele4n.git
+cd sele4n
 ```
 
 ### 2. Configurar o ambiente
@@ -222,5 +222,5 @@ existentes. O type-checker do Lean indicará exatamente onde a prova falha.
 ## Próximos passos
 
 - Consulte o [guia de contribuição em português](CONTRIBUTING.md) para abrir PRs
-- Explore as [issues abertas](https://github.com/hatter6822/seLe4n/issues) para encontrar tarefas
+- Explore as [issues abertas](https://github.com/swva-technologies/sele4n/issues) para encontrar tarefas
 - Leia o [histórico de workstreams](../../../docs/REGISTERED_DEBT.md) para entender o roadmap

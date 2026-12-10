@@ -3,7 +3,7 @@
 # Copyright (C) 2026  Adam Hall
 # This program comes with ABSOLUTELY NO WARRANTY.
 # This is free software, and you are welcome to redistribute it
-# under certain conditions. See: https://github.com/hatter6822/seLe4n/blob/main/LICENSE
+# under certain conditions. See: https://github.com/swva-technologies/sele4n/blob/main/LICENSE
 """Build `libsele4n.a`: the kernel's Lean object code for the bare-metal target.
 
 WS-BP BP1.  The archive holds the C Lean emits for exactly the modules the

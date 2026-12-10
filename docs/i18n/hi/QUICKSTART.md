@@ -19,8 +19,8 @@ Lean 4 टूलचेन (`elan` और `lake`) स्वचालित रू
 ## चरण 1: रिपॉजिटरी क्लोन करें (Clone the Repository)
 
 ```bash
-git clone https://github.com/hatter6822/seLe4n.git
-cd seLe4n
+git clone https://github.com/swva-technologies/sele4n.git
+cd sele4n
 ```
 
 ## चरण 2: परिवेश स्थापना (Environment Setup)

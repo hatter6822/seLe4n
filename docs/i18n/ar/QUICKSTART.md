@@ -27,8 +27,8 @@ seLe4n مكتوب بلغة Lean 4 ويستخدم نظام البناء Lake.
 ## الخطوة 1: استنساخ المستودع
 
 ```bash
-git clone https://github.com/hatter6822/seLe4n.git
-cd seLe4n
+git clone https://github.com/swva-technologies/sele4n.git
+cd sele4n
 ```
 
 ## الخطوة 2: إعداد البيئة
