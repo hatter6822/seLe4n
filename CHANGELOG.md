@@ -36,9 +36,11 @@ an injective word, beside the values, and a key is found by binary search.
   initializer would link a builder into the kernel image.
 - **Frozen selection takes the highest priority first.** `frozenChooseThread`
   took the first bucket `FrozenMap.fold` reached, so which priority it
-  preferred was the hash table's slot order at freeze time. It now folds the
-  sorted key/bucket pairs from the right, so it visits the highest priority
-  first, as the live `chooseThreadOnCore` does. Under the ascending fold the
+  preferred was the hash table's slot order at freeze time. It now lets each
+  bucket holding an eligible thread replace the choice the lower buckets made,
+  so over the ascending keys the highest such priority decides, as in the live
+  `chooseThreadOnCore`. (A right fold would also order it, but links
+  `List.foldrTR` into the image as new class-(2) code.) Under the ascending fold the
   suite's `frozenSchedule selects highest priority` check failed (it picked
   priority 10 over 50); it passes now and is the witness.
 - **The frozen sweeps read the keys.** `frozenRemoveRunnable`,

@@ -124,21 +124,17 @@ The frozen scheduler uses a different representation than the builder-phase
 Mirrors `chooseThread` — scans `byPriority` buckets for an eligible thread
 in the active domain, skipping the current thread (dequeue-on-dispatch).
 
-The buckets are visited from the highest priority down, as the live
-`chooseThreadOnCore` does: `byPriority` holds its keys in ascending priority
-order, so a right fold over its key/bucket pairs reaches the highest bucket
-first, and the first bucket holding an eligible thread decides. -/
+The highest priority with an eligible thread decides, as in the live
+`chooseThreadOnCore`: `byPriority` holds its keys in ascending priority order,
+so the fold meets the buckets lowest first and each bucket holding an eligible
+thread replaces the choice the lower ones made.  The last replacement is the
+highest such bucket's first eligible thread. -/
 def frozenChooseThread (st : FrozenSystemState)
     : Except KernelError (Option SeLe4n.ThreadId × FrozenSystemState) :=
   let currentTid := (st.scheduler.current)
-  let buckets := st.scheduler.byPriority
-  let result := (buckets.keys.toList.zip buckets.data.toList).foldr (init := none)
-    fun prioThreads acc =>
-      let threads := prioThreads.2
-      match acc with
-      | some _ => acc
-      | none =>
-          threads.find? (fun tid =>
+  let result := st.scheduler.byPriority.fold (init := none)
+    fun acc _prio threads =>
+      match threads.find? (fun tid =>
             -- Skip current thread (dequeue-on-dispatch semantics)
             if currentTid == some tid then false
             else
@@ -146,7 +142,9 @@ def frozenChooseThread (st : FrozenSystemState)
               | some tcb =>
                   tcb.domain == (st.scheduler.activeDomain) &&
                   decide (tcb.ipcState = .ready)
-              | _ => false)
+              | _ => false) with
+      | some tid => some tid
+      | none => acc
   .ok (result, st)
 
 /-- Q7-C1: Frozen schedule — select and dispatch a thread from frozen state.
