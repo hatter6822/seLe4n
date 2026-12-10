@@ -295,7 +295,7 @@ def _qualified_branch(kinds: tuple[str, ...]) -> str:
     `_DECL_GAP`, which reaches a wrapped call's continuation line and stops at
     the next column-0 line.
     """
-    return (rf"\b(?:RHTable|FrozenMap)\.{_op_alternation(kinds)}{_NAME_END}"
+    return (rf"\b(?:RHTable|FrozenMap|ObjectStore)\.{_op_alternation(kinds)}{_NAME_END}"
             rf"{_DECL_GAP}\.objects\b")
 
 
@@ -392,7 +392,7 @@ def _indirect_access(kinds: tuple[str, ...], receiver: str,
     method = rf"(?<![\w'.]){r}{_RECV_CLOSE}\.{alt}"
     if extra_method:
         method = rf"(?:{method}|{extra_method})"
-    qualified = (rf"\b(?:RHTable|FrozenMap)\.{alt}\s+{_RECV_OPEN}{r}"
+    qualified = (rf"\b(?:RHTable|FrozenMap|ObjectStore)\.{alt}\s+{_RECV_OPEN}{r}"
                  rf"{_RECV_CLOSE}(?![\w'.])")
     return rf"{method}|{qualified}"
 
@@ -419,6 +419,11 @@ def indirect_patterns(receiver: str) -> dict:
 _TABLE_SOURCES = {
     "RHTable": ("SeLe4n/Kernel/RobinHood/Core.lean",
                 "SeLe4n/Kernel/RobinHood/Bridge.lean"),
+    # The kernel object store's interface (`SystemState.objects : ObjectStore`).
+    # It declares no operation of its own while it is the table, so an
+    # operation added to it is a named failure here, as one added to either
+    # table is.
+    "ObjectStore": ("SeLe4n/Model/ObjectStore.lean",),
     "FrozenMap": ("SeLe4n/Model/FrozenState.lean",),
 }
 
@@ -445,7 +450,7 @@ _TABLE_DECL = re.compile(
     r"^(?:@\[[^\]]*\]\s*)?"
     r"(?:(?:private|protected|partial|unsafe|noncomputable|scoped|local)\s+)*"
     r"(?P<kw>[A-Za-z_][A-Za-z_0-9]*)\s+"
-    r"(?P<ns>RHTable|FrozenMap)\.(?P<op>[A-Za-z0-9_?'!]+)", re.MULTILINE)
+    r"(?P<ns>RHTable|FrozenMap|ObjectStore)\.(?P<op>[A-Za-z0-9_?'!]+)", re.MULTILINE)
 
 #: A declaration of one of these kinds, named for a table in the table's own
 #: source, DEFINES an operation a call site can key a table access through.
@@ -474,7 +479,7 @@ _TABLE_NON_OP_KINDS = frozenset({
 #: site is concerned: `RHTable.size` is a FIELD and `FrozenMap.size` is a `def`,
 #: which is exactly the asymmetry a field-blind derivation would hide.
 _TABLE_STRUCT = re.compile(
-    r"^structure\s+(?P<ns>RHTable|FrozenMap)(?![.\w])[^\n]*\bwhere\s*$", re.MULTILINE)
+    r"^structure\s+(?P<ns>RHTable|FrozenMap|ObjectStore)(?![.\w])[^\n]*\bwhere\s*$", re.MULTILINE)
 _STRUCT_FIELD = re.compile(r"^\s{2}(?P<name>[A-Za-z0-9_?'!]+)\s*:")
 
 
@@ -645,6 +650,8 @@ _TABLE_TYPE_SPELLINGS = (
     ("QUALIFIED VALUE", "(objs : RHTable ObjId SeLe4n.Model.KernelObject)"),
     ("FROZEN SHORT", "(fm : FrozenMap)"),
     ("FROZEN QUALIFIED", "(fm : SeLe4n.Model.FrozenMap)"),
+    ("STORE SHORT", "(objs : ObjectStore)"),
+    ("STORE QUALIFIED", "(objs : SeLe4n.Model.ObjectStore)"),
 )
 
 #: ...and the spellings that must NOT be a table type, so the qualifier does not
@@ -1681,7 +1688,7 @@ WRITE_PRIMITIVE_BODIES = {
 #: Derived once and pinned; `objects_owner_violations` reconciles both ways.
 OBJECTS_FIELD_OWNERS = {
     # The two kernel-state tables this census is actually about.
-    "SystemState": ("RHTable", True),
+    "SystemState": ("ObjectStore", True),
     "FrozenSystemState": ("FrozenMap", True),
     # Function-valued: `v.objects oid` is application, so no `[…]?` or `.get?`
     # spelling reaches them.  Registered anyway, because recording them is what
@@ -1835,7 +1842,7 @@ _QUALIFIER = r"(?:[A-Za-z_][\w']*\.)*"
 #: The trailing lookahead is what keeps `FrozenMapWellFormed` from reading as a
 #: qualified `FrozenMap`, and it does that job for every qualification too.
 _TABLE_TYPE = (rf"(?:{_QUALIFIER}RHTable\s+{_QUALIFIER}ObjId\s+"
-               rf"{_QUALIFIER}KernelObject|{_QUALIFIER}FrozenMap)"
+               rf"{_QUALIFIER}KernelObject|{_QUALIFIER}FrozenMap|{_QUALIFIER}ObjectStore)"
                r"(?![\w'.])")
 
 #: A BRACKETED binder of object-table type: `(objs : RHTable ObjId KernelObject)`,
@@ -1890,8 +1897,9 @@ def table_receivers(signature: str, body: str) -> dict:
     """
     names: dict = {}
     text = signature + "\n" + body
-    if "RHTable" not in text and "FrozenMap" not in text and ".objects" not in text:
-        # Every pattern below spells one of these three literally (`_TABLE_TYPE`
+    if ("RHTable" not in text and "FrozenMap" not in text and "ObjectStore" not in text
+            and ".objects" not in text):
+        # Every pattern below spells one of these four literally (`_TABLE_TYPE`
         # names the table types, and a binding aliases a table only from the
         # `.objects` projection or from a name one of them bound), so a
         # declaration holding none binds nothing and the answer is known before

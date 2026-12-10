@@ -13,6 +13,7 @@ import SeLe4n.Model.GhostMap
 import SeLe4n.Model.ObjIdPool
 import SeLe4n.Model.AsidPoolTable
 import SeLe4n.Model.TableToList
+import SeLe4n.Model.ObjectStore
 import SeLe4n.Model.Object
 import SeLe4n.Model.Object.Unshare
 import SeLe4n.Kernel.Scheduler.RunQueue
@@ -1336,6 +1337,12 @@ structure SystemState where
   /-- Q2-C: Object store backed by `RHTable` (verified Robin Hood hash table)
       for O(1) amortized lookup with machine-checked invariants.
 
+      WS-SX SX53.3 part 3.7.4.7: its type is `ObjectStore`, the store's
+      interface (`Model/ObjectStore.lean`): a lookup `objects[oid]?`, a write
+      `objects.insert`, the well-formedness `objects.invExt`, and the lookup
+      after a write to the same id and to a different one.  It is still the
+      table underneath.
+
       S4-J: All `objects` uses in production kernel code are lookup-only
       (`objects[oid]?`, `objects.get?`). No operation iterates over the
       object store in an order-dependent manner. This is critical because
@@ -1350,7 +1357,7 @@ structure SystemState where
       to snapshot the object store, but the resulting `FrozenMap` is keyed
       by `ObjId` with O(1) lookup, so insertion order does not affect
       semantics. No order-dependent iteration patterns exist. -/
-  objects : RHTable SeLe4n.ObjId KernelObject
+  objects : ObjectStore
   /-- L-05/WS-E6: Index of the object IDs in the store, as ghost state
       (`SystemState.objectIndex`).  `storeObject` prepends a new ID and never
       removes one (`storeObject_objectIndex_monotone`), and the retire of an
@@ -3361,7 +3368,7 @@ theorem storeObject_objects_eq'
     (hStore : storeObject id obj st = .ok pair) :
     pair.2.objects[id]? = some obj := by
   unfold storeObject at hStore; cases hStore
-  exact RHTable.get_after_insert_eq _ _ _ hObjInv
+  exact ObjectStore.getElem?_insert_self _ _ _ hObjInv
 
 /-- WS-SM SM7.B: `storeObject` only touches the object store and lifecycle
 metadata — the TLB-shootdown state is framed.  Leaf lemma of the
@@ -3508,8 +3515,7 @@ theorem storeObject_objects_ne'
     (hStore : storeObject id obj st = .ok pair) :
     pair.2.objects[oid]? = st.objects[oid]? := by
   unfold storeObject at hStore; cases hStore
-  have hNeBeq : ¬((id == oid) = true) := by intro heq; exact hNe (eq_of_beq heq).symm
-  exact RHTable.get_after_insert_ne _ _ _ _ hNeBeq hObjInv
+  exact ObjectStore.getElem?_insert_ne _ _ hNe hObjInv
 
 theorem storeObject_objects_ne
     (st st' : SystemState)
