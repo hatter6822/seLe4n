@@ -3,7 +3,7 @@
 # Copyright (C) 2026  Adam Hall
 # This program comes with ABSOLUTELY NO WARRANTY.
 # This is free software, and you are welcome to redistribute it
-# under certain conditions. See: https://github.com/swva-technologies/sele4n/blob/main/LICENSE
+# under certain conditions. See: https://github.com/swva-technologies/seLe4n/blob/main/LICENSE
 """A structural *view* of Rust source, so gates read programs and not lines.
 
 WS-RR RR1.12 (PR #883 review round 3).

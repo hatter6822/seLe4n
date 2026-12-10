@@ -49,8 +49,8 @@ lake --version    # fourni avec Lean
 
 ```bash
 # Cloner le dépôt
-git clone https://github.com/swva-technologies/sele4n.git
-cd sele4n
+git clone https://github.com/swva-technologies/seLe4n.git
+cd seLe4n
 
 # Configurer l'environnement Lean
 ./scripts/setup_lean_env.sh

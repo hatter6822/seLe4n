@@ -30,8 +30,8 @@ orienté production écrit en Lean 4 avec des preuves vérifiées par machine.
 ### Étape 1 : Cloner le dépôt
 
 ```bash
-git clone https://github.com/swva-technologies/sele4n.git
-cd sele4n
+git clone https://github.com/swva-technologies/seLe4n.git
+cd seLe4n
 ```
 
 ### Étape 2 : Configurer la chaîne d'outils Lean

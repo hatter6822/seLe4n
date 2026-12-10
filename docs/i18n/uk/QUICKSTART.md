@@ -24,8 +24,8 @@
 ## Крок 1. Клонування репозиторію
 
 ```bash
-git clone https://github.com/swva-technologies/sele4n.git
-cd sele4n
+git clone https://github.com/swva-technologies/seLe4n.git
+cd seLe4n
 ```
 
 ## Крок 2. Встановлення тулчейна Lean

@@ -32,8 +32,8 @@
 ### 1단계: 저장소 클론
 
 ```bash
-git clone https://github.com/swva-technologies/sele4n.git
-cd sele4n
+git clone https://github.com/swva-technologies/seLe4n.git
+cd seLe4n
 ```
 
 ### 2단계: Lean 툴체인 설치

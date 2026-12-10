@@ -3,7 +3,7 @@
 # Copyright (C) 2026  Adam Hall
 # This program comes with ABSOLUTELY NO WARRANTY.
 # This is free software, and you are welcome to redistribute it
-# under certain conditions. See: https://github.com/swva-technologies/sele4n/blob/main/LICENSE
+# under certain conditions. See: https://github.com/swva-technologies/seLe4n/blob/main/LICENSE
 #
 # AG9-A: QEMU Integration Testing for seLe4n on Raspberry Pi 5
 #

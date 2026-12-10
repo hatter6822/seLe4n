@@ -3,7 +3,7 @@
 # Copyright (C) 2026  Adam Hall
 # This program comes with ABSOLUTELY NO WARRANTY.
 # This is free software, and you are welcome to redistribute it
-# under certain conditions. See: https://github.com/swva-technologies/sele4n/blob/main/LICENSE
+# under certain conditions. See: https://github.com/swva-technologies/seLe4n/blob/main/LICENSE
 """The Raspberry Pi 5 boot files: `kernel8.img` and `config.txt` (WS-BP BP5.3).
 
 The firmware loads a flat binary, not an ELF, and it loads it where

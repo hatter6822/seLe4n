@@ -1,7 +1,7 @@
-## v0.37.138 — the repository links name swva-technologies/sele4n
+## v0.37.138 — the repository links name swva-technologies/seLe4n
 
 The kernel repository moved from `hatter6822/seLe4n` to
-`swva-technologies/sele4n`. Every live reference now names the new home:
+`swva-technologies/seLe4n`. Every live reference now names the new home:
 
 - **License headers.** The `See: …/LICENSE` line in every Lean, Rust, C,
   assembly, shell, Python, TOML and YAML source.
@@ -9,8 +9,7 @@ The kernel repository moved from `hatter6822/seLe4n` to
   all eleven translated READMEs, the issue links, and the GitBook links into
   `docs/`.
 - **Clone commands.** The translated QUICKSTART and CONTRIBUTING guides clone
-  `swva-technologies/sele4n.git` and `cd sele4n`, the directory that clone
-  makes.
+  `swva-technologies/seLe4n.git`.
 - **Metadata.** `repository` in `rust/Cargo.toml` and the `repository` block
   `scripts/generate_codebase_map.py` writes into `docs/codebase_map.json`
   (regenerated), with its unit test.

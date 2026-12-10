@@ -3,7 +3,7 @@
 # Copyright (C) 2026  Adam Hall
 # This program comes with ABSOLUTELY NO WARRANTY.
 # This is free software, and you are welcome to redistribute it
-# under certain conditions. See: https://github.com/swva-technologies/sele4n/blob/main/LICENSE
+# under certain conditions. See: https://github.com/swva-technologies/seLe4n/blob/main/LICENSE
 #
 # WS-BP BP8.2: the one way this tree builds a kernel image for an emulated
 # board, cuts the raw image QEMU boots, and runs it -- the Raspberry Pi 5 image

@@ -20,8 +20,8 @@ Lean 4 で記述され、機械検証済み証明を備えた本番志向のマ�
 ### 手順 1: リポジトリのクローン
 
 ```bash
-git clone https://github.com/swva-technologies/sele4n.git
-cd sele4n
+git clone https://github.com/swva-technologies/seLe4n.git
+cd seLe4n
 ```
 
 ### 手順 2: Lean ツールチェーンのインストール

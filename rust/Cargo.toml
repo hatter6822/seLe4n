@@ -17,7 +17,7 @@ members = [
 version = "0.37.138"
 edition = "2021"
 license = "GPL-3.0-or-later"
-repository = "https://github.com/swva-technologies/sele4n"
+repository = "https://github.com/swva-technologies/seLe4n"
 # MSRV — minimum supported Rust version.  Must be kept in lockstep with:
 #   - `rust/rust-toolchain.toml` (`channel`)
 #   - `.github/workflows/lean_action_ci.yml` (`toolchain:` field of the
