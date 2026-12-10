@@ -57,13 +57,14 @@ Deletion audit:
 | `RHTable.filter`, `size_filter_le_capacity`, `size_filter_le_size`, `filter_preserves_invExt`, `filter_preserves_invExtK`, `filter_size_lt_capacity`, `filter_preserves_key`, `filter_get_subset`, `filter_get_pred`, `filter_getElem?_of_pred`, `filter_getElem?_iff`, `filter_filter_getElem?`, and the private fold helpers (`list_fold_filter_size_le`, `filter_fold_absent`, `filter_fold_present_step`, `filter_fold_present`, `filter_fold_absent_by_pred`, `filter_capacity_eq`) | the table's filter and its lemmas | the slot map's filter was its only user; the CNode guarantees they served (`revokeTargetLocal_slots_sub`, `projectKernelObject_idempotent`, `projectCNode_lookup_monotone`, the revoke authority lemma) are kept, proved over `GhostMap.get?_filter` |
 | `findLoop_eq_none_of_getLoop`, `RHTable.erase_of_get?_eq_none` | helpers of the slot map's erase-of-absent-key lemma | no user |
 | `RHTable.insertNoResize_get_eq`, `RHTable.insertNoResize_get_ne` | helpers of the filter's lookup lemmas | no user once the filter is gone |
+| `Erased`'s `Repr` instance, and the derived `Repr` of `CapDerivationTree` and `SchedulerState` | instances | the CNode's printer was the last compiled reader of `Erased`'s; the two derived printers, compiled but reached by nothing (each pinned so), were its only other users |
 
 The table's `filter` leaves the store-read census's table operations
 (`scripts/lean_store_read_census.py`, which refuses an operation that no longer
 exists), the two Tier 3 anchors and suite `#check`s that pinned its lookup
 characterisation, and the census rows of the deleted theorems; the compiled-reach
-and survivor pins of `UniqueSlotMap`'s instances and operations are removed
-(nothing pins anything new).
+and survivor pins of `UniqueSlotMap`'s instances and operations, and of the
+printers above, are removed (nothing pins anything new).
 
 ## v0.37.134 — a CNode is read whole from its slot array
 

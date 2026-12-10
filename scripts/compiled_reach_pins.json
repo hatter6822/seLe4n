@@ -1,6 +1,5 @@
 {
  "unreached": [
-  "Prod.reprTuple",
   "SeLe4n.ASID.instToString",
   "SeLe4n.Badge.instToString",
   "SeLe4n.Badge.ofNat._auto_1",
@@ -2171,8 +2170,6 @@
   "SeLe4n.Model.instReprAccessRight",
   "SeLe4n.Model.instReprCapDerivationEdge",
   "SeLe4n.Model.instReprCapDerivationEdge.repr",
-  "SeLe4n.Model.instReprCapDerivationTree",
-  "SeLe4n.Model.instReprCapDerivationTree.repr",
   "SeLe4n.Model.instReprCapTransferResult",
   "SeLe4n.Model.instReprCapTransferSummary",
   "SeLe4n.Model.instReprCapTransferSummary.repr",
@@ -2211,8 +2208,6 @@
   "SeLe4n.Model.instReprPerCoreFlags.repr",
   "SeLe4n.Model.instReprReplyView",
   "SeLe4n.Model.instReprReplyView.repr",
-  "SeLe4n.Model.instReprSchedulerState",
-  "SeLe4n.Model.instReprSchedulerState.repr",
   "SeLe4n.Model.instReprServiceRegistration",
   "SeLe4n.Model.instReprServiceRegistration.repr",
   "SeLe4n.Model.instReprSyscall",

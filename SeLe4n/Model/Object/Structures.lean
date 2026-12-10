@@ -2436,7 +2436,6 @@ structure CapDerivationTree where
   derivation state, so it is kept with the tree: every edge write leaves it, and
   a step that leaves the tree leaves it. -/
   issuedIrqLines : InterruptLineSet
-  deriving Repr
 
 namespace CapDerivationTree
 
