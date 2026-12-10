@@ -67,7 +67,7 @@ theorem endpointCallOnCore_preserves_projection {epId : SeLe4n.ObjId}
     (hG : ctx.threadLabelOf caller = ctx.endpointLabelOf epId)
     (hQ : endpointQueueLabelsAgree ctx st)
     (hObjInv : st.objects.invExt)
-    (hIdx : objectIndexSetComplete st) (hSet : st.objectIndexSet.table.invExt)
+    (hIdx : objectIndexSetComplete st)
     (h : endpointCallOnCore epId caller payload ec st = (st', .ok sgi)) :
     projectState ctx observer st' = projectState ctx observer st := by
   have hCO := hValid.coherenceImpliesObjectHigh observer caller hCallerHigh
@@ -137,7 +137,7 @@ theorem endpointCallOnCore_preserves_projection {epId : SeLe4n.ObjId}
           endpointCallOnCore_ok_rendezvous_decompose epId caller payload ec st ep r hEp hHead hL
             sgi (by rw [h])
         have hP := endpointCallOnCore_call_path_NI ctx observer epId caller payload ec st ep r
-          recvTcb0 s1 s2 s4 s5 hObj hHead hPop hStore hCS hLink hL hObjInv hSet hIdx hEpHigh hRH
+          recvTcb0 s1 s2 s4 s5 hObj hHead hPop hStore hCS hLink hL hObjInv hIdx hEpHigh hRH
           hRO hCallerHigh hCO ((hNext recvTcb0 s1 r hPop).2)
         rw [h] at hP
         exact hP
@@ -195,7 +195,7 @@ theorem endpointCallWithCapsOnCore_preserves_projection {epId : SeLe4n.ObjId}
       (sendCapRequest st epId caller payload)
       (((st.getEndpoint? epId).bind (·.receiveQ.head)).bind (receiverCapTarget? st)) s)
     (hObjInv : st.objects.invExt)
-    (hIdx : objectIndexSetComplete st) (hSet : st.objectIndexSet.table.invExt)
+    (hIdx : objectIndexSetComplete st)
     (h : endpointCallWithCapsOnCore epId caller payload ec st = (st', .ok r)) :
     projectState ctx observer st' = projectState ctx observer st := by
   unfold endpointCallWithCapsOnCore at h
@@ -209,7 +209,7 @@ theorem endpointCallWithCapsOnCore_preserves_projection {epId : SeLe4n.ObjId}
   | error e => cases h
   | ok sgi =>
     have hP1 := endpointCallOnCore_preserves_projection hValid hCallerHigh hG hQ hObjInv hIdx
-      hSet hC
+      hC
     dsimp only at h hK hInv1
     split at h
     · cases h; exact hP1
@@ -241,7 +241,7 @@ theorem endpointCallCrossCoreDispatch_preserves_projection {epId : SeLe4n.ObjId}
       (sendCapRequest st epId caller payload)
       (((st.getEndpoint? epId).bind (·.receiveQ.head)).bind (receiverCapTarget? st)) s)
     (hObjInv : st.objects.invExt)
-    (hIdx : objectIndexSetComplete st) (hSet : st.objectIndexSet.table.invExt)
+    (hIdx : objectIndexSetComplete st)
     (hBind : bindingLabelsEqual ctx st)
     (h : endpointCallCrossCoreDispatch epId caller payload ec st = (st', .ok r)) :
     projectState ctx observer st' = projectState ctx observer st := by
@@ -259,7 +259,7 @@ theorem endpointCallCrossCoreDispatch_preserves_projection {epId : SeLe4n.ObjId}
   | ok v =>
     obtain ⟨summary, sgi⟩ := v
     have hP1 := endpointCallWithCapsOnCore_preserves_projection hValid hCallerHigh hG hQ
-      hTransfer hObjInv hIdx hSet hW
+      hTransfer hObjInv hIdx hW
     dsimp only at h hSame hInv1
     split at h
     · rename_i rcv hRcv
@@ -314,7 +314,7 @@ theorem endpointCallCrossCoreDispatchChecked_preserves_projection {epId : SeLe4n
       (sendCapRequest st epId caller payload)
       (((st.getEndpoint? epId).bind (·.receiveQ.head)).bind (receiverCapTarget? st)) s)
     (hObjInv : st.objects.invExt)
-    (hIdx : objectIndexSetComplete st) (hSet : st.objectIndexSet.table.invExt)
+    (hIdx : objectIndexSetComplete st)
     (hBind : bindingLabelsEqual ctx st)
     (h : endpointCallCrossCoreDispatchChecked ctx epId caller payload ec st = (st', .ok r)) :
     projectState ctx observer st' = projectState ctx observer st := by
@@ -324,7 +324,7 @@ theorem endpointCallCrossCoreDispatchChecked_preserves_projection {epId : SeLe4n
     have hG : ctx.threadLabelOf caller = ctx.endpointLabelOf epId :=
       (twoWayLabelGate_iff_eq _ _).mp (endpointFlowGate_implies_twoWay ctx epId _ _ hGate)
     exact endpointCallCrossCoreDispatch_preserves_projection hValid hBlockingChainHigh
-      hCallerHigh hG hQ hTransfer hObjInv hIdx hSet hBind h
+      hCallerHigh hG hQ hTransfer hObjInv hIdx hBind h
   · cases h
 
 /-- **The `.call` arm's operation is invisible** at a hidden caller: the checked
@@ -344,7 +344,7 @@ theorem endpointCallCrossCoreDispatchChecked_staged_preserves_projection
       (sendCapRequest st epId caller payload)
       (((st.getEndpoint? epId).bind (·.receiveQ.head)).bind (receiverCapTarget? st)) s)
     (hObjInv : st.objects.invExt)
-    (hIdx : objectIndexSetComplete st) (hSet : st.objectIndexSet.table.invExt)
+    (hIdx : objectIndexSetComplete st)
     (hBind : bindingLabelsEqual ctx st)
     (h : endpointCallCrossCoreDispatchChecked ctx epId caller payload ec st =
       (st', .ok (summary, sgi))) :
@@ -361,7 +361,7 @@ theorem endpointCallCrossCoreDispatchChecked_staged_preserves_projection
     · cases h
   exact (stageWokenDelivery_preserves_projection ctx observer st' _ _ hInv').trans
     (endpointCallCrossCoreDispatchChecked_preserves_projection hValid hBlockingChainHigh
-      hCallerHigh hQ hTransfer hObjInv hIdx hSet hBind h)
+      hCallerHigh hQ hTransfer hObjInv hIdx hBind h)
 
 end CallProjection
 

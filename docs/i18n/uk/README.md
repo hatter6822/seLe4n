@@ -8,7 +8,7 @@
 <p align="center">
   <a href="https://github.com/hatter6822/seLe4n/actions/workflows/lean_action_ci.yml"><img src="https://github.com/hatter6822/seLe4n/actions/workflows/lean_action_ci.yml/badge.svg?branch=main" alt="CI" /></a>
   <a href="https://github.com/hatter6822/seLe4n/actions/workflows/platform_security_baseline.yml"><img src="https://github.com/hatter6822/seLe4n/actions/workflows/platform_security_baseline.yml/badge.svg" alt="Безпека" /></a>
-  <img src="https://img.shields.io/badge/version-0.37.132-blue" alt="Версія" />
+  <img src="https://img.shields.io/badge/version-0.37.133-blue" alt="Версія" />
   <img src="https://img.shields.io/badge/Lean-v4.28.0-blueviolet" alt="Lean 4" />
   <a href="../../../LICENSE"><img src="https://img.shields.io/badge/license-GPLv3-blue" alt="Ліцензія" /></a>
 </p>
@@ -160,7 +160,7 @@ seLe4n — мікроядро, побудоване з нуля на Lean 4. К�
 
 | Атрибут | Значення |
 |---------|----------|
-| **Версія** | `0.37.132` |
+| **Версія** | `0.37.133` |
 | **Тулчейн Lean** | `v4.28.0` |
 | **Продуктовий код (Lean LoC)** | 749 717 рядків у 766 файлах |
 | **Тестовий код (Lean LoC)** | 97 093 рядки у 74 тест-сьютах |
@@ -284,7 +284,7 @@ SeLe4n/
 │   ├── Architecture/            VSpace (W^X), page tables, TLB/cache models, decode, trap frame
 │   ├── InformationFlow/         N-domain policy, projection, enforcement, NI proofs
 │   ├── Concurrency/             Lock model, memory model, per-core runtime
-│   ├── RobinHood/               Verified Robin Hood hash table (RHTable/RHSet)
+│   ├── RobinHood/               Verified Robin Hood hash table (RHTable)
 │   ├── RadixTree/               CNode radix view and its bridge to the slot array
 │   ├── FrozenOps/               Frozen-state operations + commutativity proofs
 │   └── CrossSubsystem.lean      Cross-subsystem invariant composition
@@ -318,7 +318,7 @@ rust/                            sele4n-types, sele4n-abi, sele4n-sys, sele4n-ha
 | **Інформаційні потоки** | Бінарний поділ high/low | Налаштовувана політика з N доменами, межа застосування, закріплена `enforcementBoundaryExtended_count`, теорема невтручання для кожного кроку та журнал аудиту під керуванням capability для кожної дозволеної декласифікації |
 | **Успадкування пріоритетів** | Немає в ядрі | Машинно перевірене транзитивне PIP без циклів блокування, з теоремою про обмежену інверсію |
 | **Обмежена затримка** | Немає формальної межі WCRT | `wcrtBound D L_max N B P = D × L_max + N × (B + P)`, доведено над модулями живості |
-| **Сховище об'єктів** | Об'єкти за фізичними адресами | Перевірені хеш-таблиці Robin Hood (`RHTable`/`RHSet`); CNode — пласкі масиви слотів, як у seL4 |
+| **Сховище об'єктів** | Об'єкти за фізичними адресами | Перевірені хеш-таблиці Robin Hood (`RHTable`); CNode — пласкі масиви слотів, як у seL4 |
 | **Відображення пам'яті** | W^X ядро не забезпечує | W^X для кожного кадру як інваріант; перевірки типу пам'яті відхиляють некешований псевдонім ОЗП |
 | **Керування сервісами** | Поза ядром | Реєстр сервісів під керуванням capability на endpoint; політика залежностей у просторі користувача |
 | **Доведення** | Isabelle/HOL, над кодом на C через уточнення | Lean 4, поряд із виконуваними переходами; нуль sorry/axiom (кількість у таблиці вище) |

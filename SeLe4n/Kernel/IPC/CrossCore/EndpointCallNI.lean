@@ -181,7 +181,6 @@ theorem endpointCallOnCore_call_path_NI
     (hObjInv : st.objects.invExt)
     -- WS-SM SM6.D (#7.3b): structural completeness for the link's `.reply` re-store
     -- projection-invisibility (mirrors single-core `endpointCall_preserves_projection`).
-    (hObjSetInv : st.objectIndexSet.table.invExt)
     (hIdxComplete : objectIndexSetComplete st)
     (hEndpointHigh : objectObservable ctx observer endpointId = false)
     (hReceiverHigh : threadObservable ctx observer receiver = false)
@@ -198,15 +197,13 @@ theorem endpointCallOnCore_call_path_NI
     storeTcbIpcStateAndMessage_preserves_objects_invExt st' st'' receiver .ready (some (sendPayloadMessage st caller payload)) hInv' hStore
   have hInvW : (wakeThread st'' receiver executingCore).1.objects.invExt :=
     wakeThread_preserves_objects_invExt st'' receiver executingCore hInv''
-  -- WS-SM SM6.D (#7.3b): propagate `objectIndexSet` completeness/invExt to `st4`
+  -- WS-SM SM6.D (#7.3b): propagate `objectIndexSet` completeness to `st4`
   -- (pop → store-receiver → wake-of-ready-receiver → store-caller; all monotone).
-  obtain ⟨hIdxPop, hObjSetPop⟩ :=
-    endpointQueuePopHead_preserves_objectIndexSetComplete_and_invExt endpointId true st st'
-      receiver recvTcb0 hObjInv hObjSetInv hIdxComplete hPop
+  have hIdxPop :=
+    endpointQueuePopHead_preserves_objectIndexSetComplete endpointId true st st'
+      receiver recvTcb0 hObjInv hIdxComplete hPop
   have hIdxSt'' := storeTcbIpcStateAndMessage_preserves_objectIndexSetComplete st' st'' receiver
-    .ready (some (sendPayloadMessage st caller payload)) hInv' hObjSetPop hIdxPop hStore
-  have hObjSetSt'' := storeTcbIpcStateAndMessage_preserves_objectIndexSet_invExt st' st'' receiver
-    .ready (some (sendPayloadMessage st caller payload)) hObjSetPop hStore
+    .ready (some (sendPayloadMessage st caller payload)) hInv' hIdxPop hStore
   obtain ⟨recvTcb'', hRecvGet, hRecvReady⟩ :=
     storeTcbIpcStateAndMessage_getTcb?_ipcState st' st'' receiver .ready (some (sendPayloadMessage st caller payload)) hInv' hStore
   have hObjInv4 := storeTcbIpcStateAndMessage_preserves_objects_invExt

@@ -1868,7 +1868,6 @@ theorem returnDonatedSchedContext_preserves_projection
     (hReturn : returnDonatedSchedContext st serverTid scId originalOwner newOwner? = .ok st')
     (hIdxComplete : ∀ oid, st.objects[oid]? ≠ none →
         st.objectIndexSet.contains oid = true)
-    (hObjSetInv : st.objectIndexSet.table.invExt)
     (hServerHidden : objectObservable ctx observer serverTid.toObjId = false ∨
       ∀ t, st.objects[serverTid.toObjId]? = some (.tcb t) →
         scWordShown ctx observer t.scBindingScCode = false)
@@ -1885,9 +1884,8 @@ theorem returnDonatedSchedContext_preserves_projection
   have hInv1 := SeLe4n.Model.storeObject_preserves_objects_invExt st s1 _ _ hObjInv hS1
   have hInv2 := storeDonationHeadPop_preserves_objects_invExt hInv1 hClear
   have hInv3 := SeLe4n.Model.storeObject_preserves_objects_invExt s2 s3 _ _ hInv2 hS3
-  have hSet1 := SeLe4n.Model.storeObject_preserves_objectIndexSet_invExt st s1 _ _ hObjSetInv hS1
   have hC1 := SeLe4n.Model.storeObject_preserves_objectIndexSetComplete st s1 _ _ hObjInv
-    hObjSetInv hIdxComplete hS1
+    hIdxComplete hS1
   have hNewWord : scWordShown ctx observer
       (SeLe4n.Kernel.SchedContextBinding.scCode (donationReturnBinding scId newOwner?))
         = objectObservable ctx observer scId.toObjId := by
@@ -1902,7 +1900,7 @@ theorem returnDonatedSchedContext_preserves_projection
       have hCode : sc.boundThreadCode = SeLe4n.ThreadId.optCode (some serverTid) := by
         rw [← hBound]; simp [SchedContext.boundThread]
       rw [hCode]; simp [hST]
-  have hP2 := storeDonationHeadPop_preserves_projection ctx observer hC1 hSet1 hInv1 hClear
+  have hP2 := storeDonationHeadPop_preserves_projection ctx observer hC1 hInv1 hClear
   have hClientSt : st.objects[originalOwner.toObjId]? = some (.tcb clientTcb) := by
     have hk := storeDonationHeadPop_tcb_backward hInv1 hClear _ clientTcb
       (lookupTcb_some_objects s2 originalOwner clientTcb hL1)
@@ -1964,7 +1962,6 @@ theorem keepDonatedSchedContext_preserves_projection
     (hKeep : keepDonatedSchedContext st holder scId newOwner? = .ok st')
     (hIdxComplete : ∀ oid, st.objects[oid]? ≠ none →
         st.objectIndexSet.contains oid = true)
-    (hObjSetInv : st.objectIndexSet.table.invExt)
     (hHidden : objectObservable ctx observer holder.toObjId = false ∨
       objectObservable ctx observer scId.toObjId = false) :
     projectState ctx observer st' = projectState ctx observer st := by
@@ -1972,14 +1969,13 @@ theorem keepDonatedSchedContext_preserves_projection
     keepDonatedSchedContext_ok_storeChainGuarded hKeep
   have hInv1 := SeLe4n.Model.storeObject_preserves_objects_invExt st s1 _ _ hObjInv hS1
   have hInv2 := storeDonationHeadPop_preserves_objects_invExt hInv1 hS2
-  have hSet1 := SeLe4n.Model.storeObject_preserves_objectIndexSet_invExt st s1 _ _ hObjSetInv hS1
   have hC1 := SeLe4n.Model.storeObject_preserves_objectIndexSetComplete st s1 _ _ hObjInv
-    hObjSetInv hIdxComplete hS1
+    hIdxComplete hS1
   have hP1 := storeObject_projectionStable_preserves_projection ctx observer st s1
     scId.toObjId _ (.schedContext sc) hSc
     (by simp [projectKernelObject, donationSeverSchedContext])
     hObjInv hS1
-  have hP2 := storeDonationHeadPop_preserves_projection ctx observer hC1 hSet1 hInv1 hS2
+  have hP2 := storeDonationHeadPop_preserves_projection ctx observer hC1 hInv1 hS2
   have hP3 := storeObject_tcbBindingWords_preserves_projection ctx observer
     (lookupTcb_some_objects s2 holder ht hL) (by
       rcases hHidden with hH | hS
@@ -2003,7 +1999,6 @@ theorem storeTcbQueueLinks_preserves_objectIndexSetComplete
     (st st' : SystemState) (tid : SeLe4n.ThreadId)
     (prev : Option SeLe4n.ThreadId) (pprev : Option QueuePPrev) (next : Option SeLe4n.ThreadId)
     (hObjInv : st.objects.invExt)
-    (hObjSetInv : st.objectIndexSet.table.invExt)
     (hComplete : objectIndexSetComplete st)
     (hStep : storeTcbQueueLinks st tid prev pprev next = .ok st') :
     objectIndexSetComplete st' := by
@@ -2021,45 +2016,19 @@ theorem storeTcbQueueLinks_preserves_objectIndexSetComplete
           = .ok ((), pair.snd) := by
         rw [hStore]
       exact storeObject_preserves_objectIndexSetComplete st pair.snd tid.toObjId _
-        hObjInv hObjSetInv hComplete hStore'
-
-/-- WS-SM SM6.D (#7.1 fold): `storeTcbQueueLinks` preserves
-`objectIndexSet.table.invExt` — a single `objectIndexSet.insert`. -/
-theorem storeTcbQueueLinks_preserves_objectIndexSet_invExt
-    (st st' : SystemState) (tid : SeLe4n.ThreadId)
-    (prev : Option SeLe4n.ThreadId) (pprev : Option QueuePPrev) (next : Option SeLe4n.ThreadId)
-    (hObjSetInv : st.objectIndexSet.table.invExt)
-    (hStep : storeTcbQueueLinks st tid prev pprev next = .ok st') :
-    st'.objectIndexSet.table.invExt := by
-  unfold storeTcbQueueLinks modifyTcb at hStep
-  cases hTcb : lookupTcb st tid with
-  | none => simp [hTcb] at hStep
-  | some tcb =>
-    simp only [hTcb] at hStep
-    cases hStore : storeObject tid.toObjId (.tcb (tcbWithQueueLinks tcb prev pprev next)) st with
-    | error e => simp [hStore] at hStep
-    | ok pair =>
-      simp only [hStore] at hStep
-      have hEq : pair.snd = st' := Except.ok.inj hStep; subst hEq
-      have hStore' : storeObject tid.toObjId (.tcb (tcbWithQueueLinks tcb prev pprev next)) st
-          = .ok ((), pair.snd) := by
-        rw [hStore]
-      exact storeObject_preserves_objectIndexSet_invExt st pair.snd tid.toObjId _
-        hObjSetInv hStore'
+        hObjInv hComplete hStore'
 
 /-- WS-SM SM6.D (#7.1 fold): `endpointQueuePopHead` preserves
-`objectIndexSetComplete` together with `objectIndexSet.table.invExt`. Carried
-as a conjunction so each interior `storeObject`/`storeTcbQueueLinks` has the
-`invExt` its completeness step needs. Structure mirrors
+`objectIndexSetComplete`: each interior `storeObject`/`storeTcbQueueLinks`
+registers the key it writes. Structure mirrors
 `endpointQueuePopHead_preserves_objects_invExt`. -/
-theorem endpointQueuePopHead_preserves_objectIndexSetComplete_and_invExt
+theorem endpointQueuePopHead_preserves_objectIndexSetComplete
     (endpointId : SeLe4n.ObjId) (isReceiveQ : Bool)
     (st st' : SystemState) (tid : SeLe4n.ThreadId) (headTcb : TCB)
     (hObjInv : st.objects.invExt)
-    (hObjSetInv : st.objectIndexSet.table.invExt)
     (hComplete : objectIndexSetComplete st)
     (hStep : endpointQueuePopHead endpointId isReceiveQ st = .ok (tid, headTcb, st')) :
-    objectIndexSetComplete st' ∧ st'.objectIndexSet.table.invExt := by
+    objectIndexSetComplete st' := by
   unfold endpointQueuePopHead SystemState.getObject? at hStep
   cases hObj : st.objects[endpointId]? with
   | none => simp [hObj] at hStep
@@ -2083,9 +2052,7 @@ theorem endpointQueuePopHead_preserves_objectIndexSetComplete_and_invExt
             obtain ⟨punit, stp⟩ := pair
             cases punit
             have hC1 := storeObject_preserves_objectIndexSetComplete st stp endpointId _
-              hObjInv hObjSetInv hComplete hStore
-            have hS1 := storeObject_preserves_objectIndexSet_invExt st stp endpointId _
-              hObjSetInv hStore
+              hObjInv hComplete hStore
             have hInv1 := storeObject_preserves_objects_invExt' st endpointId _ ((), stp) hObjInv hStore
             cases hNext : tcb.queueNext with
             | none =>
@@ -2095,9 +2062,8 @@ theorem endpointQueuePopHead_preserves_objectIndexSetComplete_and_invExt
               | ok st3 =>
                 simp only [Except.ok.injEq, Prod.mk.injEq]
                 intro ⟨_, _, rfl⟩
-                exact ⟨storeTcbQueueLinks_preserves_objectIndexSetComplete _ _ headTid _ _ _
-                    hInv1 hS1 hC1 hFinal,
-                  storeTcbQueueLinks_preserves_objectIndexSet_invExt _ _ headTid _ _ _ hS1 hFinal⟩
+                exact storeTcbQueueLinks_preserves_objectIndexSetComplete _ _ headTid _ _ _
+                    hInv1 hC1 hFinal
             | some nextTid =>
               simp only
               cases hLookupNext : lookupTcb stp nextTid with
@@ -2109,18 +2075,15 @@ theorem endpointQueuePopHead_preserves_objectIndexSetComplete_and_invExt
                 | ok st2 =>
                   simp only
                   have hC2 := storeTcbQueueLinks_preserves_objectIndexSetComplete _ _ nextTid _ _ _
-                    hInv1 hS1 hC1 hLink
-                  have hS2 := storeTcbQueueLinks_preserves_objectIndexSet_invExt _ _ nextTid _ _ _
-                    hS1 hLink
+                    hInv1 hC1 hLink
                   have hInv2 := storeTcbQueueLinks_preserves_objects_invExt _ _ nextTid _ _ _ hInv1 hLink
                   cases hFinal : storeTcbQueueLinks st2 headTid none none none with
                   | error e => simp
                   | ok st3 =>
                     simp only [Except.ok.injEq, Prod.mk.injEq]
                     intro ⟨_, _, rfl⟩
-                    exact ⟨storeTcbQueueLinks_preserves_objectIndexSetComplete _ _ headTid _ _ _
-                        hInv2 hS2 hC2 hFinal,
-                      storeTcbQueueLinks_preserves_objectIndexSet_invExt _ _ headTid _ _ _ hS2 hFinal⟩
+                    exact storeTcbQueueLinks_preserves_objectIndexSetComplete _ _ headTid _ _ _
+                        hInv2 hC2 hFinal
 
 /-- A rewrite of one non-observable thread's TCB is invisible to the
 observer: only that thread's object changes. -/
@@ -2213,7 +2176,6 @@ theorem endpointReceiveDual_preserves_projection
     -- AI4-A/TPI-D-NI-2: objectIndexSet completeness for donation cleanup path.
     (hIdxComplete : ∀ oid, st.objects[oid]? ≠ none →
         st.objectIndexSet.contains oid = true)
-    (hObjSetInv : st.objectIndexSet.table.invExt)
     (hLoan : receiveLoanReturnHidden ctx observer st receiver)
     (hStep : endpointReceiveDual endpointId receiver replyId st = .ok (senderId, st')) :
     projectState ctx observer st' = projectState ctx observer st := by
@@ -2293,9 +2255,9 @@ theorem endpointReceiveDual_preserves_projection
                   st1 st2 sender _ _ hSenderObjHigh hObjInv1 hIpc
               -- WS-SM SM6.D (#7.1 fold): thread objectIndexSet-completeness to st2.
               -- PopHead then storeTcbIpcStateAndMessage only mutate existing keys.
-              obtain ⟨hIdxPop, hObjSetPop⟩ :=
-                endpointQueuePopHead_preserves_objectIndexSetComplete_and_invExt
-                  endpointId false st st1 sender senderTcb hObjInv hObjSetInv hIdxComplete hPop
+              have hIdxPop :=
+                endpointQueuePopHead_preserves_objectIndexSetComplete
+                  endpointId false st st1 sender senderTcb hObjInv hIdxComplete hPop
               -- #7.1 fold: replyId match (none fails closed) + linkCallerReply.
               cases hReplyId : replyId with
               | none => simp [hReplyId] at hStep
@@ -2421,12 +2383,12 @@ theorem endpointReceiveDual_preserves_projection
                         (P := fun s => projectState ctx observer s = projectState ctx observer st)
                         hReturn
                         (fun n s hPop => returnDonatedSchedContext_preserves_projection ctx observer
-                          st s receiver scId originalOwner hObjInv n hPop hIdxComplete hObjSetInv
+                          st s receiver scId originalOwner hObjInv n hPop hIdxComplete
                           (.inl hReceiverObjHigh)
                           ((hLoan recvTcb scId originalOwner hLookup hB).imp id
                             (fun hOT => ⟨hOT, hCoherent _ hOT, hReceiverHigh⟩)))
                         (fun n s hK => keepDonatedSchedContext_preserves_projection ctx observer
-                          st s receiver scId n hObjInv hK hIdxComplete hObjSetInv
+                          st s receiver scId n hObjInv hK hIdxComplete
                           (.inl hReceiverObjHigh))
               -- Common tail: from st2 back to st (storeTcbIpcState → enqueue → cleanup).
               have hProjTail : projectState ctx observer st2 = projectState ctx observer st := by
@@ -2498,7 +2460,6 @@ theorem endpointReceiveDual_preserves_projection_of_unlink
     (hObjInv : st.objects.invExt)
     (hIdxComplete : ∀ oid, st.objects[oid]? ≠ none →
         st.objectIndexSet.contains oid = true)
-    (hObjSetInv : st.objectIndexSet.table.invExt)
     (hLoan : receiveLoanReturnHidden ctx observer (st.unlinkReplyWaiterOpt w s?) receiver)
     (hStep : endpointReceiveDual endpointId receiver replyId (st.unlinkReplyWaiterOpt w s?) =
       .ok (senderId, st')) :
@@ -2515,7 +2476,7 @@ theorem endpointReceiveDual_preserves_projection_of_unlink
     (SystemState.unlinkReplyWaiterOpt_objects_invExt _ _ _ hObjInv)
     (fun oid hNe => by
       rw [hIdx]; exact hIdxComplete oid (fun h => hNe (hA.get_none_iff.mpr h)))
-    (by rw [hIdx]; exact hObjSetInv) hLoan hStep
+    hLoan hStep
   run_links_back hA at senderTcb hTcb
   exact hSendQueueNextHigh ep sender senderTcb nextTid (hA.get_endpoint_iff.mp hEp) hHead hTcb hNext
 
@@ -2533,7 +2494,6 @@ theorem endpointReply_preserves_projection
     (hObjInv : st.objects.invExt)
     (hIdxComplete : ∀ oid, st.objects[oid]? ≠ none →
         st.objectIndexSet.contains oid = true)
-    (hObjSetInv : st.objectIndexSet.table.invExt)
     (hStep : endpointReply replier target msg st = .ok ((), st')) :
     projectState ctx observer st' = projectState ctx observer st := by
   unfold endpointReply at hStep
@@ -2578,14 +2538,10 @@ theorem endpointReply_preserves_projection
                 (ensureRunnable stMid target).objectIndexSet.contains oid = true :=
               ensureRunnable_preserves_objectIndexSetComplete stMid target
                 (storeTcbIpcStateAndMessage_preserves_objectIndexSetComplete st stMid target _ _
-                  hObjInv hObjSetInv hIdxComplete hStore)
-            have hObjSetInvMid : (ensureRunnable stMid target).objectIndexSet.table.invExt :=
-              ensureRunnable_preserves_objectIndexSet_invExt stMid target
-                (storeTcbIpcStateAndMessage_preserves_objectIndexSet_invExt st stMid target _ _
-                  hObjSetInv hStore)
+                  hObjInv hIdxComplete hStore)
             rw [removeCallerReplyFrame_preserves_projection ctx observer
                   (ensureRunnable stMid target) st2 target rid hTargetObjHigh hIdxMid
-                  hObjInvMid hObjSetInvMid hRm,
+                  hObjInvMid hRm,
                 hProjMid]
       · -- authorized = false
         simp at hStep
@@ -2605,16 +2561,14 @@ theorem endpointReply_preserves_lowEquivalent
         s₁.objectIndexSet.contains oid = true)
     (hIdxComplete₂ : ∀ oid, s₂.objects[oid]? ≠ none →
         s₂.objectIndexSet.contains oid = true)
-    (hObjSetInv₁ : s₁.objectIndexSet.table.invExt)
-    (hObjSetInv₂ : s₂.objectIndexSet.table.invExt)
     (hStep₁ : endpointReply replier target msg s₁ = .ok ((), s₁'))
     (hStep₂ : endpointReply replier target msg s₂ = .ok ((), s₂')) :
     lowEquivalent ctx observer s₁' s₂' := by
   unfold lowEquivalent; rw [
     endpointReply_preserves_projection ctx observer replier target msg s₁ s₁' hTargetHigh
-      hTargetObjHigh hObjInv₁ hIdxComplete₁ hObjSetInv₁ hStep₁,
+      hTargetObjHigh hObjInv₁ hIdxComplete₁ hStep₁,
     endpointReply_preserves_projection ctx observer replier target msg s₂ s₂' hTargetHigh
-      hTargetObjHigh hObjInv₂ hIdxComplete₂ hObjSetInv₂ hStep₂]
+      hTargetObjHigh hObjInv₂ hIdxComplete₂ hStep₂]
   exact hLow
 
 -- ============================================================================
@@ -2653,7 +2607,6 @@ theorem endpointCall_preserves_projection
     -- reply-link's `.reply` re-store (mirrors the `endpointReplyRecv` projection theorem).
     (hIdxComplete : ∀ oid, st.objects[oid]? ≠ none →
         st.objectIndexSet.contains oid = true)
-    (hObjSetInv : st.objectIndexSet.table.invExt)
     (hStep : endpointCall endpointId caller payload st = .ok ((), st')) :
     projectState ctx observer st' = projectState ctx observer st := by
   unfold endpointCall SystemState.getObject? at hStep
@@ -2742,9 +2695,9 @@ theorem endpointCall_preserves_projection
               exact ensureRunnable_objects_invExt _ _ hObjInv2
             -- WS-SM SM6.D (#7.3 fold): thread objectIndexSet-completeness/invExt to st3.
             -- PopHead / storeTcbIpcStateAndMessage / ensureRunnable only mutate existing keys.
-            obtain ⟨hIdxPop, hObjSetPop⟩ :=
-              endpointQueuePopHead_preserves_objectIndexSetComplete_and_invExt
-                endpointId true st st1 receiver _recvTcb hObjInv hObjSetInv hIdxComplete hPop
+            have hIdxPop :=
+              endpointQueuePopHead_preserves_objectIndexSetComplete
+                endpointId true st st1 receiver _recvTcb hObjInv hIdxComplete hPop
             -- AK1-C (I-M01): storeTcbIpcStateAndMessage atomically clears caller's pendingMessage
             cases hIpc : storeTcbIpcStateAndMessage (ensureRunnable st2 receiver) caller
                 (.blockedOnReply endpointId (some receiver)) none with
@@ -2798,20 +2751,18 @@ theorem endpointCall_preserves_projection
                 caller _ _ hCallerObjHigh hObjInv1 hTcbStore,
                 hProjEnq]
 
-/-- PR #827 #3 fold: `consumeCallerReply` preserves `objectIndexSetComplete`
-together with `objectIndexSet.table.invExt` — both legs are `storeObject`s at
-existing keys (the consumed Reply's slot, the answered caller's TCB slot), so
-`objectIndexSet.contains` is monotone across the consume. Carries the
-completeness/invExt pair through the reply leg's in-transition consume to the
-downstream receive leg (mirrors the `linkCallerReply`-era transport idiom in
+/-- PR #827 #3 fold: `consumeCallerReply` preserves `objectIndexSetComplete` —
+both legs are `storeObject`s at existing keys (the consumed Reply's slot, the
+answered caller's TCB slot), so `objectIndexSet.contains` is monotone across the
+consume. Carries completeness through the reply leg's in-transition consume to
+the downstream receive leg (mirrors the `linkCallerReply`-era transport idiom in
 `endpointReceiveDual_preserves_projection`). -/
-theorem consumeCallerReply_preserves_objectIndexSetComplete_and_invExt
+theorem consumeCallerReply_preserves_objectIndexSetComplete
     (st st' : SystemState) (caller : SeLe4n.ThreadId) (rid : SeLe4n.ReplyId)
     (hObjInv : st.objects.invExt)
-    (hObjSetInv : st.objectIndexSet.table.invExt)
     (hComplete : objectIndexSetComplete st)
     (hStep : SystemState.consumeCallerReply caller rid st = .ok ((), st')) :
-    objectIndexSetComplete st' ∧ st'.objectIndexSet.table.invExt := by
+    objectIndexSetComplete st' := by
   unfold SystemState.consumeCallerReply at hStep
   cases hCons : SystemState.consumeReply rid st with
   | error e => simp [hCons] at hStep
@@ -2819,54 +2770,39 @@ theorem consumeCallerReply_preserves_objectIndexSetComplete_and_invExt
     obtain ⟨_, st1⟩ := p1
     simp only [hCons] at hStep
     have hObjInv1 := SystemState.consumeReply_preserves_objects_invExt st st1 rid hObjInv hCons
-    have hMid : objectIndexSetComplete st1 ∧ st1.objectIndexSet.table.invExt := by
+    have hMid : objectIndexSetComplete st1 := by
       unfold SystemState.consumeReply at hCons
       cases hGet : st.getReply? rid with
-      | none => rw [hGet] at hCons; cases hCons; exact ⟨hComplete, hObjSetInv⟩
+      | none => rw [hGet] at hCons; cases hCons; exact hComplete
       | some r =>
         rw [hGet] at hCons
-        exact ⟨storeObject_preserves_objectIndexSetComplete st st1 rid.toObjId _
-            hObjInv hObjSetInv hComplete hCons,
-          storeObject_preserves_objectIndexSet_invExt st st1 rid.toObjId _ hObjSetInv hCons⟩
+        exact storeObject_preserves_objectIndexSetComplete st st1 rid.toObjId _
+            hObjInv hComplete hCons
     cases hT : st1.getTcb? caller with
     | none =>
       simp only [hT, Except.ok.injEq, Prod.mk.injEq, true_and] at hStep
       rw [← hStep]; exact hMid
     | some tcb =>
       simp only [hT] at hStep
-      exact ⟨storeObject_preserves_objectIndexSetComplete st1 st' caller.toObjId _
-          hObjInv1 hMid.2 hMid.1 hStep,
-        storeObject_preserves_objectIndexSet_invExt st1 st' caller.toObjId _ hMid.2 hStep⟩
+      exact storeObject_preserves_objectIndexSetComplete st1 st' caller.toObjId _
+          hObjInv1 hMid hStep
 
 /-- **WS-RM (`v0.35.6`)**, restated for the splice at **WS-HP HP6.4**: the
-*removal* preserves the pair.  Its extra leg is at most three `.reply` stores, each
+*removal* preserves completeness.  Its extra leg is at most three `.reply` stores, each
 at a key that already held a Reply, so `objectIndexSet.contains` is monotone across
 every one of them for the same reason the consume's two legs are — the removal
 gaining a write costs this an iteration and no new argument. -/
-theorem removeCallerReplyFrame_preserves_objectIndexSetComplete_and_invExt
+theorem removeCallerReplyFrame_preserves_objectIndexSetComplete
     (st st' : SystemState) (caller : SeLe4n.ThreadId) (rid : SeLe4n.ReplyId)
     (hObjInv : st.objects.invExt)
-    (hObjSetInv : st.objectIndexSet.table.invExt)
     (hComplete : objectIndexSetComplete st)
     (hStep : removeCallerReplyFrame caller rid st = .ok ((), st')) :
-    objectIndexSetComplete st' ∧ st'.objectIndexSet.table.invExt := by
+    objectIndexSetComplete st' := by
   rw [removeCallerReplyFrame_eq] at hStep
-  refine consumeCallerReply_preserves_objectIndexSetComplete_and_invExt _ st' caller rid
-    (cutReplyFrameOutOrSelf_preserves_objects_invExt st rid hObjInv) ?_
-    (cutReplyFrameOutOrSelf_preserves_objectIndexSetComplete st rid hObjInv hObjSetInv
+  exact consumeCallerReply_preserves_objectIndexSetComplete _ st' caller rid
+    (cutReplyFrameOutOrSelf_preserves_objects_invExt st rid hObjInv)
+    (cutReplyFrameOutOrSelf_preserves_objectIndexSetComplete st rid hObjInv
       hComplete) hStep
-  obtain ⟨m1, m2, h1, h2, h3⟩ := cutReplyFrameOutOrSelf_store_cases st rid hObjInv
-  have hM1 : m1.objectIndexSet.table.invExt := by
-    rcases h1 with rfl | ⟨k, _, _, _, hS⟩
-    · exact hObjSetInv
-    · exact storeObject_preserves_objectIndexSet_invExt st _ k.toObjId _ hObjSetInv hS
-  have hM2 : m2.objectIndexSet.table.invExt := by
-    rcases h2 with rfl | ⟨k, _, _, _, hS⟩
-    · exact hM1
-    · exact storeObject_preserves_objectIndexSet_invExt m1 _ k.toObjId _ hM1 hS
-  rcases h3 with h | ⟨k, _, _, _, hS⟩
-  · rw [h]; exact hM2
-  · exact storeObject_preserves_objectIndexSet_invExt m2 _ k.toObjId _ hM2 hS
 
 /-- U4-C: endpointReplyRecv at non-observable targets preserves projection.
 
@@ -2901,7 +2837,6 @@ theorem endpointReplyRecv_preserves_projection
     -- AI4-A/TPI-D-NI-2: objectIndexSet completeness for donation cleanup path.
     (hIdxComplete : ∀ oid, st.objects[oid]? ≠ none →
         st.objectIndexSet.contains oid = true)
-    (hObjSetInv : st.objectIndexSet.table.invExt)
     (hLoan : receiveLoanReturnHidden ctx observer st replierReceiver)
     (hStep : endpointReplyRecv endpointId replierReceiver replyTarget replyMsg replyId st = .ok ((), st')) :
     projectState ctx observer st' = projectState ctx observer st := by
@@ -2995,15 +2930,11 @@ theorem endpointReplyRecv_preserves_projection
             exact hRecvQueueTailHigh ep' tailTid (hEpBackMid ep' hEp') hTail
           -- AI4-A/TPI-D-NI-2: objectIndexSet completeness for intermediate state.
           have hIdxReply := storeTcbIpcStateAndMessage_preserves_objectIndexSetComplete
-              st stReply replyTarget _ _ hObjInv hObjSetInv hIdxComplete hStore
+              st stReply replyTarget _ _ hObjInv hIdxComplete hStore
           have hIdxMid : ∀ oid,
               (ensureRunnable stReply replyTarget).objects[oid]? ≠ none →
               (ensureRunnable stReply replyTarget).objectIndexSet.contains oid = true :=
             ensureRunnable_preserves_objectIndexSetComplete stReply replyTarget hIdxReply
-          have hObjSetInvReply := storeTcbIpcStateAndMessage_preserves_objectIndexSet_invExt
-              st stReply replyTarget _ _ hObjSetInv hStore
-          have hObjSetInvMid :=
-            ensureRunnable_preserves_objectIndexSet_invExt stReply replyTarget hObjSetInvReply
           -- PR #827 #3 fold: peel the reply leg's atomic caller↔Reply consume, then
           -- run the receive leg from the post-consume state.
           cases hRO : tcb.replyObject with
@@ -3020,7 +2951,7 @@ theorem endpointReplyRecv_preserves_projection
                     replierReceiver replyId (ensureRunnable stReply replyTarget) stFinal senderId
                     replyTarget expectedReplier hEndpointHigh
                     hReceiverHigh hReceiverObjHigh hCoherent hSQHH_mid hSQNH_mid hRQTH_mid
-                    hObjInvEns hIdxMid hObjSetInvMid
+                    hObjInvEns hIdxMid
                     (receiveLoanReturnHidden_of_sameSchedContextBindings
                       ((storeTcbIpcStateAndMessage_sameSchedContextBindings st stReply replyTarget _ _
                           hObjInv hStore).trans
@@ -3038,15 +2969,15 @@ theorem endpointReplyRecv_preserves_projection
             simp only [hCons] at hStep
             have hObjInv3 := removeCallerReplyFrame_preserves_objects_invExt
               (ensureRunnable stReply replyTarget) st3 replyTarget rid hObjInvEns hCons
-            obtain ⟨hIdx3, hObjSet3⟩ :=
-              removeCallerReplyFrame_preserves_objectIndexSetComplete_and_invExt
+            have hIdx3 :=
+              removeCallerReplyFrame_preserves_objectIndexSetComplete
                 (ensureRunnable stReply replyTarget) st3 replyTarget rid
-                hObjInvEns hObjSetInvMid hIdxMid hCons
+                hObjInvEns hIdxMid hCons
             have hProjCons : projectState ctx observer st3 =
                 projectState ctx observer (ensureRunnable stReply replyTarget) :=
               removeCallerReplyFrame_preserves_projection ctx observer
                 (ensureRunnable stReply replyTarget) st3 replyTarget rid
-                hReplyTargetObjHigh hIdxMid hObjInvEns hObjSetInvMid hCons
+                hReplyTargetObjHigh hIdxMid hObjInvEns hCons
             -- Transport the endpoint/queue hypotheses across the consume: its two
             -- writes land on the consumed Reply's slot and the caller's `.tcb` slot.
             have hNT := removeCallerReplyFrame_nonTcbNonReply_agree
@@ -3090,7 +3021,7 @@ theorem endpointReplyRecv_preserves_projection
                   endpointReceiveDual_preserves_projection_of_unlink ctx observer endpointId
                     replierReceiver replyId st3 stFinal senderId replyTarget expectedReplier
                     hEndpointHigh hReceiverHigh hReceiverObjHigh
-                    hCoherent hSQHH_3 hSQNH_3 hRQTH_3 hObjInv3 hIdx3 hObjSet3
+                    hCoherent hSQHH_3 hSQNH_3 hRQTH_3 hObjInv3 hIdx3
                     (receiveLoanReturnHidden_of_sameSchedContextBindings
                       ((storeTcbIpcStateAndMessage_sameSchedContextBindings st stReply replyTarget _ _
                           hObjInv hStore).trans

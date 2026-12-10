@@ -59,8 +59,8 @@ def perObjectMappingsInvariant (st : SystemState) : Prop :=
 /-- Q3-A: Builder-phase state: all maps verified, all invariants carried.
 
 The four proof fields guarantee:
-1. **`hAllTables`** — every RHTable/RHSet in `SystemState` satisfies `invExtK`
-   (invExt ∧ size < capacity ∧ 4 ≤ capacity).
+1. **`hAllTables`** — the object table satisfies `invExtK`
+   (invExt ∧ size < capacity ∧ 4 ≤ capacity; `allTablesInvExtK`).
 2. **`hPerObjectSlots`** — for every CNode in the object store, its `slots`
    RHTable satisfies `slotsUnique` (invExt ∧ size < capacity ∧ 4 ≤ capacity).
 3. **`hPerObjectMappings`** — for every VSpaceRoot in the object store, its

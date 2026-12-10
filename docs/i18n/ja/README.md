@@ -8,7 +8,7 @@
 <p align="center">
   <a href="https://github.com/hatter6822/seLe4n/actions/workflows/lean_action_ci.yml"><img src="https://github.com/hatter6822/seLe4n/actions/workflows/lean_action_ci.yml/badge.svg?branch=main" alt="CI" /></a>
   <a href="https://github.com/hatter6822/seLe4n/actions/workflows/platform_security_baseline.yml"><img src="https://github.com/hatter6822/seLe4n/actions/workflows/platform_security_baseline.yml/badge.svg" alt="Security" /></a>
-  <img src="https://img.shields.io/badge/version-0.37.132-blue" alt="Version" />
+  <img src="https://img.shields.io/badge/version-0.37.133-blue" alt="Version" />
   <img src="https://img.shields.io/badge/Lean-v4.28.0-blueviolet" alt="Lean 4" />
   <a href="../../../LICENSE"><img src="https://img.shields.io/badge/license-GPLv3-blue" alt="License" /></a>
 </p>
@@ -154,7 +154,7 @@ seL4 のユーザーから見える ABI そのものを保ちながら、Lean �
 
 | 項目 | 値 |
 |------|-----|
-| **バージョン** | `0.37.132` |
+| **バージョン** | `0.37.133` |
 | **Lean ツールチェーン** | `v4.28.0` |
 | **本番 Lean コード行数** | 766 ファイルにわたる 749,717 行 |
 | **テスト Lean コード行数** | 74 テストスイートにわたる 97,093 行 |
@@ -276,7 +276,7 @@ SeLe4n/
 │   ├── Architecture/            VSpace (W^X), page tables, TLB/cache models, decode, trap frame
 │   ├── InformationFlow/         N-domain policy, projection, enforcement, NI proofs
 │   ├── Concurrency/             Lock model, memory model, per-core runtime
-│   ├── RobinHood/               Verified Robin Hood hash table (RHTable/RHSet)
+│   ├── RobinHood/               Verified Robin Hood hash table (RHTable)
 │   ├── RadixTree/               CNode radix view and its bridge to the slot array
 │   ├── FrozenOps/               Frozen-state operations + commutativity proofs
 │   └── CrossSubsystem.lean      Cross-subsystem invariant composition
@@ -311,7 +311,7 @@ rust/                            sele4n-types, sele4n-abi, sele4n-sys, sele4n-ha
 | **情報フロー** | 二値の high/low 分割 | 設定可能な N ドメインポリシー、`enforcementBoundaryExtended_count` で固定される強制境界、ステップごとの非干渉定理、承認された各機密解除に対するケイパビリティ制御の監査証跡 |
 | **優先度継承** | カーネルにはない | ブロッキング循環のない、機械検査された推移的 PIP と有界な逆転の定理 |
 | **有界な遅延** | 形式的な WCRT 上界はない | `wcrtBound D L_max N B P = D × L_max + N × (B + P)`。活性モジュール上で証明 |
-| **オブジェクトストア** | 物理アドレス上のオブジェクト | 検証済みの Robin Hood ハッシュテーブル（`RHTable`/`RHSet`）。CNode は seL4 と同じく平坦なスロット配列 |
+| **オブジェクトストア** | 物理アドレス上のオブジェクト | 検証済みの Robin Hood ハッシュテーブル（`RHTable`）。CNode は seL4 と同じく平坦なスロット配列 |
 | **メモリマッピング** | カーネルは W^X を強制しない | フレームごとの W^X を不変条件として強制。メモリタイプ検査が RAM の非キャッシュエイリアスを拒否 |
 | **サービス管理** | カーネル外 | エンドポイント上のケイパビリティ制御のサービスレジストリ。依存関係ポリシーはユーザー空間 |
 | **証明** | Isabelle/HOL、C に対する詳細化 | Lean 4、実行可能な遷移と同じ場所。sorry/axiom ゼロ（件数は上の表） |

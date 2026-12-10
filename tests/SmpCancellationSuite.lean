@@ -371,7 +371,6 @@ open SeLe4n.Testing
 #check @abortPendingIpcOnEndpoint_schedContext_forward
 #check @abortPendingIpcOnEndpoint_unwritten_kind_forward
 #check @abortPendingIpcOnEndpoint_preserves_objectIndexSetComplete
-#check @abortPendingIpcOnEndpoint_preserves_objectIndexSet_invExt
 #check @endpointQueueRemove_objects_present_backward
 #check @endpointQueueRemove_objectIndexSet_eq
 #check @endpointQueueRemove_preserves_objectIndexSetComplete

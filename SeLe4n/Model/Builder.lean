@@ -93,19 +93,7 @@ def createObject (ist : IntermediateState)
         else { objectTypesGhost :=
           SeLe4n.Erased.mk (ist.state.lifecycle.objectTypes.insert id obj.objectType) }
   }
-  hAllTables := by
-    have h := ist.hAllTables
-    refine ⟨RHTable.insert_preserves_invExtK _ _ _ h.objects, ?_, ?_⟩
-    · show (if storeKeepsKind ist.state id obj.objectType then ist.state.lifecycle
-        else _).objectTypes.invExtK
-      split
-      · exact h.objectTypes
-      · simpa using RHTable.insert_preserves_invExtK _ id obj.objectType h.objectTypes
-    · show (if (ist.state.getObject? id).isSome then ist.state.objectIndexSetGhost
-        else _).out.table.invExtK
-      split
-      · exact h.objectIndexSet
-      · simpa using RHSet.insert_preserves_invExtK ist.state.objectIndexSet id h.objectIndexSet
+  hAllTables := RHTable.insert_preserves_invExtK _ _ _ ist.hAllTables.objects
   hPerObjectSlots := perObjectSlotsInvariant_holds _
   hPerObjectMappings := by
     unfold perObjectMappingsInvariant
@@ -124,8 +112,7 @@ def createObject (ist : IntermediateState)
     have h := storeObject_preserves_bookkeepingAgreesUnbounded _ _ _ _ ist.hLifecycleConsistent
       ist.hAllTables.objects.1 hS
     unfold storeObject at hS; cases hS
-    exact ⟨h.index, h.nodup, h.indexSet, h.types, h.indexSetInv, h.typesInv,
-      ⟨h.presized.objectsBootSized⟩⟩
+    exact ⟨h.index, h.nodup, h.indexSet, h.types, ⟨h.presized.objectsBootSized⟩⟩
 
 -- ============================================================================
 -- Q3-B.6: insertCap — insert a capability into a CNode's slots
@@ -155,8 +142,7 @@ def markRunnable (ist : IntermediateState) (tid : SeLe4n.ThreadId)
     (prio : SeLe4n.Priority) : IntermediateState where
   state := ist.state.runEnqueueOnCore bootCoreId tid prio
   hAllTables :=
-    (SystemState.runEnqueueOnCore_onlyObjectsSchedulerDiffer _ _ _ _).allTablesInvExtK
-      (SystemState.runEnqueueOnCore_objects_invExtK _ _ _ _ ist.hAllTables.objects) ist.hAllTables
+    SystemState.runEnqueueOnCore_objects_invExtK _ _ _ _ ist.hAllTables.objects
   hPerObjectSlots := perObjectSlotsInvariant_holds _
   hPerObjectMappings := fun id vs h => ist.hPerObjectMappings id vs
     ((SystemState.runEnqueueOnCore_objectsAgreeOffRunLinks _ _ _ _).get_vspaceRoot_iff.mp h)
@@ -165,7 +151,7 @@ def markRunnable (ist : IntermediateState) (tid : SeLe4n.ThreadId)
     have hA := SystemState.runEnqueueOnCore_objectsAgreeOffRunLinks ist.state bootCoreId tid prio
     ist.hLifecycleConsistent.of_frame (by rw [hD.eq]) (by rw [hD.eq])
       (fun x => SystemState.objects_isSome_of_getObjectType? (hA.getObjectType? x))
-      (hD.objectTypeMetadataConsistent hA ist.hLifecycleConsistent.types) (by rw [hD.eq])
+      (hD.objectTypeMetadataConsistent hA ist.hLifecycleConsistent.types)
 
 /-- **Seed an object's declassification provenance.**
 
@@ -182,14 +168,9 @@ def withTaint (ist : IntermediateState) (oid : SeLe4n.ObjId)
     (t : SeLe4n.Kernel.DeclassificationTaint) : IntermediateState where
   state := ist.state.mapObjectAt oid (·.withTaintWords t.toWords)
   hAllTables :=
-    SystemState.onlyObjectsSchedulerDiffer.allTablesInvExtK
-      ⟨rfl, fun h => ⟨SystemState.mapObjectAt_invExt h _ _,
-        (SystemState.mapObjectAt_objectsAgreeOffTaint ist.state oid _
-          (KernelObject.eraseTaint_withTaintWords · _)).asidPoolAt?⟩⟩
-      ⟨SeLe4n.Kernel.RobinHood.RHTable.mapValueAt_invExt _ _ _ ist.hAllTables.objects.1,
-       by simpa [SystemState.mapObjectAt] using ist.hAllTables.objects.2.1,
-       by simpa [SystemState.mapObjectAt] using ist.hAllTables.objects.2.2⟩
-      ist.hAllTables
+    ⟨SeLe4n.Kernel.RobinHood.RHTable.mapValueAt_invExt _ _ _ ist.hAllTables.objects.1,
+     by simpa [SystemState.mapObjectAt] using ist.hAllTables.objects.2.1,
+     by simpa [SystemState.mapObjectAt] using ist.hAllTables.objects.2.2⟩
   hPerObjectSlots := perObjectSlotsInvariant_holds _
   hPerObjectMappings := fun id vs h => ist.hPerObjectMappings id vs
     (((SystemState.mapObjectAt_objectsAgreeOffTaint ist.state oid _

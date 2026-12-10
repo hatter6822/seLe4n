@@ -360,12 +360,11 @@ theorem startInitialThreadOnCore_preserves_allTablesInvExtK (st : SystemState)
     (startInitialThreadOnCore st tid).allTablesInvExtK := by
   have hK1 : (st.updateTcb tid fun t => { t with threadState := .Ready }).objects.invExtK := by
     cases hT : st.getTcb? tid with
-    | none => rw [SystemState.updateTcb_eq_self_of_none hT]; exact h.1
+    | none => rw [SystemState.updateTcb_eq_self_of_none hT]; exact h
     | some tcb =>
       rw [SystemState.updateTcb_eq_of_some hT]
-      exact RHTable.insert_preserves_invExtK _ _ _ h.1
-  exact (startInitialThreadOnCore_onlyObjectsSchedulerDiffer st tid).allTablesInvExtK
-    (enqueueRunnableOnCore_objects_invExtK _ _ tid hK1) h
+      exact RHTable.insert_preserves_invExtK _ _ _ h
+  exact enqueueRunnableOnCore_objects_invExtK _ _ tid hK1
 
 /-- **WS-BP BP7.11**: **what the start can leave at a key** — the pre-state's
 object, or, where the pre-state held a TCB, that TCB off its run-queue fields:
@@ -584,7 +583,6 @@ theorem startInitialThreadOnCore_preserves_bookkeepingAgreesUnbounded (st : Syst
           rcases startInitialThreadOnCore_objects_cases st tid hInv x o' h' with
             e | ⟨_, _, e, _⟩ <;> rw [h] at e <;> cases e)
     (startInitialThreadOnCore_preserves_objectTypeMetadataConsistent st tid hInv hA.types)
-    (by rw [startInitialThreadOnCore_frame st tid])
 
 -- ============================================================================
 -- §4  Placement, classification, and the run-queue facts the boot reads

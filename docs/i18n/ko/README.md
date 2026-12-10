@@ -8,7 +8,7 @@
 <p align="center">
   <a href="https://github.com/hatter6822/seLe4n/actions/workflows/lean_action_ci.yml"><img src="https://github.com/hatter6822/seLe4n/actions/workflows/lean_action_ci.yml/badge.svg?branch=main" alt="CI" /></a>
   <a href="https://github.com/hatter6822/seLe4n/actions/workflows/platform_security_baseline.yml"><img src="https://github.com/hatter6822/seLe4n/actions/workflows/platform_security_baseline.yml/badge.svg" alt="Security" /></a>
-  <img src="https://img.shields.io/badge/version-0.37.132-blue" alt="Version" />
+  <img src="https://img.shields.io/badge/version-0.37.133-blue" alt="Version" />
   <img src="https://img.shields.io/badge/Lean-v4.28.0-blueviolet" alt="Lean 4" />
   <a href="../../../LICENSE"><img src="https://img.shields.io/badge/license-GPLv3-blue" alt="License" /></a>
 </p>
@@ -141,7 +141,7 @@ Rust 하드웨어 계층과 함께 대상 기기에서 부팅되는 커널 이�
 
 | 항목 | 값 |
 |------|-----|
-| **버전** | `0.37.132` |
+| **버전** | `0.37.133` |
 | **Lean 툴체인** | `v4.28.0` |
 | **프로덕션 Lean LoC** | 766개 파일, 749,717줄 |
 | **테스트 Lean LoC** | 74개 테스트 스위트, 97,093줄 |
@@ -262,7 +262,7 @@ SeLe4n/
 │   ├── Architecture/            VSpace (W^X), page tables, TLB/cache models, decode, trap frame
 │   ├── InformationFlow/         N-domain policy, projection, enforcement, NI proofs
 │   ├── Concurrency/             Lock model, memory model, per-core runtime
-│   ├── RobinHood/               Verified Robin Hood hash table (RHTable/RHSet)
+│   ├── RobinHood/               Verified Robin Hood hash table (RHTable)
 │   ├── RadixTree/               CNode radix view and its bridge to the slot array
 │   ├── FrozenOps/               Frozen-state operations + commutativity proofs
 │   └── CrossSubsystem.lean      Cross-subsystem invariant composition
@@ -296,7 +296,7 @@ rust/                            sele4n-types, sele4n-abi, sele4n-sys, sele4n-ha
 | **정보 흐름** | 이진 high/low 분할 | 설정 가능한 N 도메인 정책, `enforcementBoundaryExtended_count`로 고정된 강제 경계, 단계별 비간섭 정리, 승인된 모든 기밀 해제에 대한 capability 제어 감사 기록 |
 | **우선순위 상속** | 커널에 없음 | 차단 순환이 없는 기계 검사된 전이적 PIP와 유계 역전 정리 |
 | **유계 지연** | 형식적 WCRT 상한 없음 | `wcrtBound D L_max N B P = D × L_max + N × (B + P)`, 활성 모듈에서 증명 |
-| **객체 저장소** | 물리 주소의 객체 | 검증된 Robin Hood 해시 테이블(`RHTable`/`RHSet`). CNode는 seL4와 같이 평면 슬롯 배열 |
+| **객체 저장소** | 물리 주소의 객체 | 검증된 Robin Hood 해시 테이블(`RHTable`). CNode는 seL4와 같이 평면 슬롯 배열 |
 | **메모리 매핑** | 커널이 W^X를 강제하지 않음 | 프레임별 W^X를 불변식으로 강제. 메모리 타입 검사가 RAM의 비캐시 별칭을 거부 |
 | **서비스 관리** | 커널 밖 | 엔드포인트의 capability 제어 서비스 레지스트리. 의존성 정책은 사용자 공간 |
 | **증명** | Isabelle/HOL, 정제를 통해 C 코드 대상 | Lean 4, 실행 가능한 전이와 같은 곳. sorry/axiom 0(개수는 위 표) |

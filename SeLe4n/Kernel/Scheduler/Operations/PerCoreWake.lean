@@ -631,13 +631,6 @@ theorem wakeThread_preserves_objectIndexSetComplete_of_ready (st : SystemState)
   exact hComplete oid fun h => hoid
     ((wakeThread_objectsAgreeOffRunLinks_of_ready st tid ec tcb hTcb hReady hInv).get_none_iff.mpr h)
 
-/-- WS-SM SM6.D (#7.3b): a wake preserves `objectIndexSet.table.invExt` (the index is
-untouched). -/
-theorem wakeThread_preserves_objectIndexSet_invExt (st : SystemState)
-    (tid : SeLe4n.ThreadId) (ec : CoreId) (hInv : st.objectIndexSet.table.invExt) :
-    (wakeThread st tid ec).1.objectIndexSet.table.invExt := by
-  rw [wakeThread_objectIndexSet_eq]; exact hInv
-
 
 -- ============================================================================
 -- §5  SM5.C.6 — `wakeThread_lossless` (plan §3.3, Theorem 3.3.2)

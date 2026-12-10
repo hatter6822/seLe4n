@@ -373,7 +373,6 @@ theorem step_preserves_projection
     (st st' : SystemState)
     (hObjInv : st.objects.invExt)
     (hIdxComplete : objectIndexSetComplete st)
-    (hObjSetInv : st.objectIndexSet.table.invExt)
     (hBind : bindingLabelsEqual ctx st)
     (hStep : NonInterferenceStep ctx observer st st') :
     projectState ctx observer st' = projectState ctx observer st := by
@@ -469,18 +468,18 @@ theorem step_preserves_projection
     exact cspaceDeleteSlot_preserves_projection ctx observer addr st st' hAH hObjInv hOp
   | endpointReply replier target msg hTH hTOH hOp =>
     exact endpointReply_preserves_projection ctx observer replier target msg st st' hTH hTOH hObjInv
-      hIdxComplete hObjSetInv hOp
+      hIdxComplete hOp
   | endpointReceiveDualHigh eid recv send replyId hEH hRH hROH hCo hOp hSQHH hSQNH hRQTH =>
     exact endpointReceiveDual_preserves_projection ctx observer eid recv replyId st st' send
       hEH hRH hROH hCo hSQHH hSQNH hRQTH hObjInv
-      hIdxComplete hObjSetInv (receiveLoanReturnHidden_of_bindingLabelsEqual hBind hRH) hOp
+      hIdxComplete (receiveLoanReturnHidden_of_bindingLabelsEqual hBind hRH) hOp
   | endpointCallHigh eid caller payload hEH hCH hCOH hCo hOp hRQHH hRQNH hSQTH =>
     exact endpointCall_preserves_projection ctx observer eid caller payload st st'
-      hEH hCH hCOH hCo hRQHH hRQNH hSQTH hObjInv hIdxComplete hObjSetInv hOp
+      hEH hCH hCOH hCo hRQHH hRQNH hSQTH hObjInv hIdxComplete hOp
   | endpointReplyRecvHigh eid recv target rmsg replyId hEH hRH hROH hRTH hRTOH hCo hOp hSQHH hSQNH hRQTH =>
     exact endpointReplyRecv_preserves_projection ctx observer eid recv target rmsg replyId st st'
       hEH hRH hROH hRTH hRTOH hCo hSQHH hSQNH hRQTH hObjInv
-      hIdxComplete hObjSetInv (receiveLoanReturnHidden_of_bindingLabelsEqual hBind hRH) hOp
+      hIdxComplete (receiveLoanReturnHidden_of_bindingLabelsEqual hBind hRH) hOp
   | storeObjectHigh oid obj hOH hOp =>
     exact storeObject_preserves_projection ctx observer st st' oid obj hOH hObjInv hOp
   | setCurrentThread tid hTidH hCurH hOp =>
@@ -544,15 +543,13 @@ theorem composedNonInterference_step
     (hObjInv₂ : s₂.objects.invExt)
     (hIdxComplete₁ : objectIndexSetComplete s₁)
     (hIdxComplete₂ : objectIndexSetComplete s₂)
-    (hObjSetInv₁ : s₁.objectIndexSet.table.invExt)
-    (hObjSetInv₂ : s₂.objectIndexSet.table.invExt)
     (hBind₁ : bindingLabelsEqual ctx s₁) (hBind₂ : bindingLabelsEqual ctx s₂)
     (hStep₁ : NonInterferenceStep ctx observer s₁ s₁')
     (hStep₂ : NonInterferenceStep ctx observer s₂ s₂') :
     lowEquivalent ctx observer s₁' s₂' := by
-  have h₁ := step_preserves_projection ctx observer s₁ s₁' hObjInv₁ hIdxComplete₁ hObjSetInv₁
+  have h₁ := step_preserves_projection ctx observer s₁ s₁' hObjInv₁ hIdxComplete₁
     hBind₁ hStep₁
-  have h₂ := step_preserves_projection ctx observer s₂ s₂' hObjInv₂ hIdxComplete₂ hObjSetInv₂
+  have h₂ := step_preserves_projection ctx observer s₂ s₂' hObjInv₂ hIdxComplete₂
     hBind₂ hStep₂
   unfold lowEquivalent; rw [h₁, h₂]; exact hLow
 
@@ -564,7 +561,6 @@ inductive NonInterferenceTrace
   | cons (st₁ st₂ st₃ : SystemState)
       (hObjInv : st₁.objects.invExt)
       (hIdxComplete : objectIndexSetComplete st₁)
-      (hObjSetInv : st₁.objectIndexSet.table.invExt)
       (hBind : bindingLabelsEqual ctx st₁)
       (hStep : NonInterferenceStep ctx observer st₁ st₂)
       (hTail : NonInterferenceTrace ctx observer st₂ st₃)
@@ -578,8 +574,8 @@ theorem trace_preserves_projection
     projectState ctx observer st' = projectState ctx observer st := by
   induction hTrace with
   | nil _ => rfl
-  | cons _ st₂ _ hObjInv hIdxComplete hObjSetInv hBind hStep _ ih =>
-    rw [ih, step_preserves_projection ctx observer _ st₂ hObjInv hIdxComplete hObjSetInv hBind hStep]
+  | cons _ st₂ _ hObjInv hIdxComplete hBind hStep _ ih =>
+    rw [ih, step_preserves_projection ctx observer _ st₂ hObjInv hIdxComplete hBind hStep]
 
 /-- WS-F3/H-05: Trace-level IF-M4 composition theorem. -/
 theorem composedNonInterference_trace
@@ -647,15 +643,13 @@ theorem composedNI_withSwitchDomain
     (hObjInv₂ : s₂.objects.invExt)
     (hIdxComplete₁ : objectIndexSetComplete s₁)
     (hIdxComplete₂ : objectIndexSetComplete s₂)
-    (hObjSetInv₁ : s₁.objectIndexSet.table.invExt)
-    (hObjSetInv₂ : s₂.objectIndexSet.table.invExt)
     (hBind₁ : bindingLabelsEqual ctx s₁) (hBind₂ : bindingLabelsEqual ctx s₂)
     (hStep : ComposedNonInterferenceStep ctx observer s₁ s₂ s₁' s₂') :
     lowEquivalent ctx observer s₁' s₂' := by
   cases hStep with
   | projectionPreserving h₁ h₂ =>
     exact composedNonInterference_step ctx observer s₁ s₂ s₁' s₂'
-      hLow hObjInv₁ hObjInv₂ hIdxComplete₁ hIdxComplete₂ hObjSetInv₁ hObjSetInv₂ hBind₁ hBind₂
+      hLow hObjInv₁ hObjInv₂ hIdxComplete₁ hIdxComplete₂ hBind₁ hBind₂
       h₁ h₂
   | switchDomain hCH₁ hCH₂ hS₁ hS₂ =>
     exact switchDomain_preserves_lowEquivalent ctx observer s₁ s₂ s₁' s₂'
@@ -669,19 +663,19 @@ theorem composedNI_two_steps
     (hLow : lowEquivalent ctx observer s₁ s₂)
     (hObjInv₁ : s₁.objects.invExt) (hObjInv₂ : s₂.objects.invExt)
     (hIdxComplete₁ : objectIndexSetComplete s₁) (hIdxComplete₂ : objectIndexSetComplete s₂)
-    (hObjSetInv₁ : s₁.objectIndexSet.table.invExt) (hObjSetInv₂ : s₂.objectIndexSet.table.invExt)
+
     (hBind₁ : bindingLabelsEqual ctx s₁) (hBind₂ : bindingLabelsEqual ctx s₂)
     (hObjInvMid₁ : s₁_mid.objects.invExt) (hObjInvMid₂ : s₂_mid.objects.invExt)
     (hIdxCompleteMid₁ : objectIndexSetComplete s₁_mid) (hIdxCompleteMid₂ : objectIndexSetComplete s₂_mid)
-    (hObjSetInvMid₁ : s₁_mid.objectIndexSet.table.invExt) (hObjSetInvMid₂ : s₂_mid.objectIndexSet.table.invExt)
+
     (hBindMid₁ : bindingLabelsEqual ctx s₁_mid) (hBindMid₂ : bindingLabelsEqual ctx s₂_mid)
     (hStep₁ : ComposedNonInterferenceStep ctx observer s₁ s₂ s₁_mid s₂_mid)
     (hStep₂ : ComposedNonInterferenceStep ctx observer s₁_mid s₂_mid s₁' s₂') :
     lowEquivalent ctx observer s₁' s₂' :=
   composedNI_withSwitchDomain ctx observer s₁_mid s₂_mid s₁' s₂'
     (composedNI_withSwitchDomain ctx observer s₁ s₂ s₁_mid s₂_mid hLow hObjInv₁ hObjInv₂
-      hIdxComplete₁ hIdxComplete₂ hObjSetInv₁ hObjSetInv₂ hBind₁ hBind₂ hStep₁)
-    hObjInvMid₁ hObjInvMid₂ hIdxCompleteMid₁ hIdxCompleteMid₂ hObjSetInvMid₁ hObjSetInvMid₂
+      hIdxComplete₁ hIdxComplete₂ hBind₁ hBind₂ hStep₁)
+    hObjInvMid₁ hObjInvMid₂ hIdxCompleteMid₁ hIdxCompleteMid₂
     hBindMid₁ hBindMid₂ hStep₂
 
 -- ============================================================================
@@ -1385,7 +1379,6 @@ theorem syscallNI_coverage_witness
     (st : SystemState)
     (hObjInv : st.objects.invExt)
     (hIdxComplete : objectIndexSetComplete st)
-    (hObjSetInv : st.objectIndexSet.table.invExt)
     (hBind : bindingLabelsEqual ctx st) :
     -- Decode error path is always a valid NI step (state unchanged)
     NonInterferenceStep ctx observer st st ∧
@@ -1396,8 +1389,8 @@ theorem syscallNI_coverage_witness
     (∀ st' (_ : NonInterferenceStep ctx observer st st'),
       projectState ctx observer st' = projectState ctx observer st) :=
   ⟨.syscallDecodeError rfl,
-   fun st' hStep => .cons st st' st' hObjInv hIdxComplete hObjSetInv hBind hStep (.nil st'),
-   fun st' hStep => step_preserves_projection ctx observer st st' hObjInv hIdxComplete hObjSetInv
+   fun st' hStep => .cons st st' st' hObjInv hIdxComplete hBind hStep (.nil st'),
+   fun st' hStep => step_preserves_projection ctx observer st st' hObjInv hIdxComplete
      hBind hStep⟩
 
 -- ============================================================================

@@ -400,21 +400,15 @@ as it is. -/
 theorem lookup_freeze_interfaceRegistry (ist : IntermediateState) (k : SeLe4n.InterfaceId) :
     ist.state.interfaceRegistry.get? k = (freeze ist).interfaceRegistry.get? k := rfl
 
-/-- Q6-A: objectTypes lookup preserved by freeze. -/
+/-- Q6-A: objectTypes lookup preserved by freeze: the ghost map is copied as
+it is. -/
 theorem lookup_freeze_objectTypes (ist : IntermediateState) (k : SeLe4n.ObjId) :
-    ist.state.lifecycle.objectTypes.get? k = (freeze ist).objectTypes.get? k := by
-  simp only [FrozenSystemState.objectTypes, freeze, SeLe4n.Erased.out_map,
-    LifecycleMetadata.objectTypes]
-  exact freezeMap_get?_eq ist.state.lifecycle.objectTypes k ist.hAllTables.objectTypes.1
+    ist.state.lifecycle.objectTypes.get? k = (freeze ist).objectTypes.get? k := rfl
 
-/-- Q6-A: objectIndexSet membership preserved by freeze. -/
+/-- Q6-A: objectIndexSet membership preserved by freeze: the ghost set is
+copied as it is. -/
 theorem lookup_freeze_objectIndexSet (ist : IntermediateState) (k : SeLe4n.ObjId) :
-    ist.state.objectIndexSet.table.get? k =
-      (freeze ist).objectIndexSet.get? k := by
-  simp only [FrozenSystemState.objectIndexSet, freeze, SeLe4n.Erased.out_map,
-    SystemState.objectIndexSet]
-  exact freezeMap_get?_eq ist.state.objectIndexSet.table k
-    ist.hAllTables.objectIndexSet.1
+    ist.state.objectIndexSet.contains k = (freeze ist).objectIndexSet.contains k := rfl
 
 -- ============================================================================
 -- AK7-B (F-H02 / HIGH): Lookup-equivalence for scheduler runQueue sub-maps
@@ -1043,7 +1037,7 @@ def apiInvariantBundle_frozenDirectFull (fst : FrozenSystemState) : Prop :=
         sst.lifecycle.objectTypes.get? oid = fst.objectTypes.get? oid) ∧
     -- Shadow indices
     (∀ (oid : ObjId),
-        sst.objectIndexSet.table.get? oid = fst.objectIndexSet.get? oid) ∧
+        sst.objectIndexSet.contains oid = fst.objectIndexSet.contains oid) ∧
     -- Scheduler sub-maps
     (∀ (p : SeLe4n.Priority),
         (sst.scheduler.runQueueOnCore bootCoreId).byPriorityTable.get? p = fst.scheduler.byPriority.get? p) ∧

@@ -57,8 +57,7 @@ theorem endpointReplyOnCore_preserves_projection {replier target : SeLe4n.Thread
     {msg : IpcMessage} {c : CoreId} {st : SystemState}
     (hTH : threadObservable ctx observer target = false)
     (hTO : objectObservable ctx observer target.toObjId = false)
-    (hObjInv : st.objects.invExt) (hIdx : objectIndexSetComplete st)
-    (hSet : st.objectIndexSet.table.invExt) :
+    (hObjInv : st.objects.invExt) (hIdx : objectIndexSetComplete st) :
     projectState ctx observer (endpointReplyOnCore replier target msg c st).1 =
       projectState ctx observer st := by
   unfold endpointReplyOnCore
@@ -99,44 +98,36 @@ theorem endpointReplyOnCore_preserves_projection {replier target : SeLe4n.Thread
               target .ready (some msg) hObjInv hStore'
             have hC' : objectIndexSetComplete st' :=
               storeTcbIpcStateAndMessage_preserves_objectIndexSetComplete st st' target .ready
-                (some msg) hObjInv hSet hIdx hStore'
+                (some msg) hObjInv hIdx hStore'
             rw [removeCallerReplyFrame_preserves_projection ctx observer _ stC target rid hTO
               (wakeThread_preserves_objectIndexSetComplete_of_ready st' target c tr hGet hReady
                 hInv' hC')
-              (wakeThread_preserves_objects_invExt st' target c hInv')
-              (wakeThread_preserves_objectIndexSet_invExt st' target c
-                (storeTcbIpcStateAndMessage_preserves_objectIndexSet_invExt st st' target _ _
-                  hSet hStore')) hR]
+              (wakeThread_preserves_objects_invExt st' target c hInv') hR]
             exact hChain
     · rfl
 
-/-- The reply leg keeps the object index complete and well formed: every slot
-it writes held an object before, and it inserts no key. -/
+/-- The reply leg keeps the object index complete: every slot it writes held an
+object before, and it inserts no key. -/
 theorem endpointReplyOnCore_objectIndex {replier target : SeLe4n.ThreadId}
     {msg : IpcMessage} {c : CoreId} {st : SystemState}
-    (hObjInv : st.objects.invExt) (hIdx : objectIndexSetComplete st)
-    (hSet : st.objectIndexSet.table.invExt) :
-    objectIndexSetComplete (endpointReplyOnCore replier target msg c st).1 ∧
-      (endpointReplyOnCore replier target msg c st).1.objectIndexSet.table.invExt := by
+    (hObjInv : st.objects.invExt) (hIdx : objectIndexSetComplete st) :
+    objectIndexSetComplete (endpointReplyOnCore replier target msg c st).1 := by
   have hUnlink : ∀ (s : SystemState) (s? : Option SeLe4n.ThreadId), objectIndexSetComplete s →
-      s.objectIndexSet.table.invExt →
-      objectIndexSetComplete (s.unlinkReplyWaiterOpt target s?) ∧
-        (s.unlinkReplyWaiterOpt target s?).objectIndexSet.table.invExt := by
-    intro s s? hC hT
-    refine ⟨fun oid hoid => ?_, by rw [SystemState.unlinkReplyWaiterOpt_objectIndexSet]; exact hT⟩
+      objectIndexSetComplete (s.unlinkReplyWaiterOpt target s?) := by
+    intro s s? hC oid hoid
     rw [SystemState.unlinkReplyWaiterOpt_objectIndexSet]
     exact hC oid fun h => hoid
       ((SystemState.unlinkReplyWaiterOpt_objectsAgreeOffRunLinks s target s?).get_none_iff.mpr h)
   unfold endpointReplyOnCore
   split
-  · exact ⟨hIdx, hSet⟩
+  · exact hIdx
   cases hLk : lookupTcb st target with
-  | none => exact ⟨hIdx, hSet⟩
+  | none => exact hIdx
   | some tcb =>
     dsimp only
     split
     · cases hS : storeTcbIpcStateAndMessage_fromTcb st target tcb .ready (some msg) with
-      | error e => exact ⟨hIdx, hSet⟩
+      | error e => exact hIdx
       | ok st' =>
         dsimp only
         have hStore' : storeTcbIpcStateAndMessage st target .ready (some msg) = .ok st' := by
@@ -147,24 +138,21 @@ theorem endpointReplyOnCore_objectIndex {replier target : SeLe4n.ThreadId}
           target .ready (some msg) hObjInv hStore'
         have hC' : objectIndexSetComplete st' :=
           storeTcbIpcStateAndMessage_preserves_objectIndexSetComplete st st' target .ready
-            (some msg) hObjInv hSet hIdx hStore'
+            (some msg) hObjInv hIdx hStore'
         have hCW := wakeThread_preserves_objectIndexSetComplete_of_ready st' target c tr hGet
           hReady hInv' hC'
-        have hTW := wakeThread_preserves_objectIndexSet_invExt st' target c
-          (storeTcbIpcStateAndMessage_preserves_objectIndexSet_invExt st st' target _ _ hSet hStore')
         cases hRO : tcb.replyObject with
-        | none => exact hUnlink _ _ hCW hTW
+        | none => exact hUnlink _ _ hCW
         | some rid =>
           dsimp only
           cases hR : removeCallerReplyFrame target rid (wakeThread st' target c).1 with
-          | error e => exact ⟨hIdx, hSet⟩
+          | error e => exact hIdx
           | ok p =>
             obtain ⟨⟨⟩, stC⟩ := p
             dsimp only
-            obtain ⟨hCC, hTC⟩ := removeCallerReplyFrame_preserves_objectIndexSetComplete_and_invExt
-              _ stC target rid (wakeThread_preserves_objects_invExt st' target c hInv') hTW hCW hR
-            exact hUnlink _ _ hCC hTC
-    · exact ⟨hIdx, hSet⟩
+            exact hUnlink _ _ (removeCallerReplyFrame_preserves_objectIndexSetComplete
+              _ stC target rid (wakeThread_preserves_objects_invExt st' target c hInv') hCW hR)
+    · exact hIdx
 
 /-- **The thread holding a context a reply frame heads** carries the context's
 label under equal binding labels, so it is hidden with the context. -/
@@ -201,7 +189,7 @@ theorem applyReplyDonationOnCore_preserves_projection {st st' : SystemState}
     (hCtx : ∀ s, replyFrameHeadContext? st rid = some s →
       objectObservable ctx observer s.toObjId = false)
     (hBind : bindingLabelsEqual ctx st) (hObjInv : st.objects.invExt)
-    (hIdx : objectIndexSetComplete st) (hSet : st.objectIndexSet.table.invExt)
+    (hIdx : objectIndexSetComplete st)
     (h : applyReplyDonationOnCore st rid targetVtid ownerHome keep ec = .ok st') :
     projectState ctx observer st' = projectState ctx observer st := by
   unfold applyReplyDonationOnCore at h
@@ -214,10 +202,10 @@ theorem applyReplyDonationOnCore_preserves_projection {st st' : SystemState}
       split at hR
       · cases hR
       · rw [settleReturnedContext_preserves_projection ctx observer _ _ _ (hCtx scId hH)]
-        exact (returnUnheldSchedContext_preserves_projection ctx observer hObjInv hIdx hSet hR
+        exact (returnUnheldSchedContext_preserves_projection ctx observer hObjInv hIdx hR
           (hCtx scId hH)).1
     · obtain ⟨_, _, hP⟩ := severUnheldSchedContextResolved_ok_decompose hS
-      exact (severUnheldSchedContext_preserves_projection ctx observer hObjInv hIdx hSet hP).1
+      exact (severUnheldSchedContext_preserves_projection ctx observer hObjInv hIdx hP).1
   · rename_i scId holder hHH
     have hScH := hCtx scId (replyFrameHeadHolder?_eq_some hHH).1
     have hHolderT := replyFrameHeadHolder?_holderHidden hBind hHH hScH
@@ -232,7 +220,7 @@ theorem applyReplyDonationOnCore_preserves_projection {st st' : SystemState}
           cases h
           obtain ⟨n, -, hRet'⟩ := returnDonatedSchedContextResolved_ok_decompose hRet
           have hP1 := returnDonatedSchedContext_preserves_projection ctx observer st st1 _ scId _
-            hObjInv n hRet' hIdx hSet (.inl (by rw [hVal]; exact hHolderO)) (.inl hScH)
+            hObjInv n hRet' hIdx (.inl (by rw [hVal]; exact hHolderO)) (.inl hScH)
           refine (descheduleReturnedHolder_induct
             (fun a b => projectState ctx observer b = projectState ctx observer a) keep ec _ holder
             rfl (descheduleAtPlacement_preserves_projection ctx observer _ holder hHolderT)).trans ?_
@@ -240,7 +228,7 @@ theorem applyReplyDonationOnCore_preserves_projection {st st' : SystemState}
           exact hP1
       · obtain ⟨n, -, hK⟩ := keepDonatedSchedContextResolved_ok_decompose h
         exact keepDonatedSchedContext_preserves_projection ctx observer st st' _ scId n hObjInv hK
-          hIdx hSet (.inr hScH)
+          hIdx (.inr hScH)
     · cases h
 
 /-- The server a caller blocked on reply records is the caller's blocking
@@ -279,7 +267,7 @@ theorem endpointReplyCrossCoreDispatch_preserves_projection {replier target : Se
       threadObservable ctx observer server = false)
     (hTH : threadObservable ctx observer target = false)
     (hObjInv : st.objects.invExt) (hIdx : objectIndexSetComplete st)
-    (hSet : st.objectIndexSet.table.invExt) (hLend : lendingLabelsEqual ctx st)
+    (hLend : lendingLabelsEqual ctx st)
     (hLink : replyCallerLinkageReciprocal st) :
     projectState ctx observer (endpointReplyCrossCoreDispatch replier target msg c st keep).1 =
       projectState ctx observer st := by
@@ -290,9 +278,9 @@ theorem endpointReplyCrossCoreDispatch_preserves_projection {replier target : Se
   have A := LendersFrame.endpointReplyOnCore (replier := replier) (target := target) (msg := msg)
     (c := c) hObjInv
   have hP1 := endpointReplyOnCore_preserves_projection (replier := replier) (msg := msg) (c := c)
-    hTH hTO hObjInv hIdx hSet
+    hTH hTO hObjInv hIdx
   have hI1 := endpointReplyOnCore_objectIndex (replier := replier) (target := target) (msg := msg)
-    (c := c) hObjInv hIdx hSet
+    (c := c) hObjInv hIdx
   have hLend1 : lendingLabelsEqual ctx (endpointReplyOnCore replier target msg c st).1 :=
     A.stage hLend
   have hCtx1 : ∀ rid, answeredReplyObject? st target = some rid → ∀ s,
@@ -318,7 +306,7 @@ theorem endpointReplyCrossCoreDispatch_preserves_projection {replier target : Se
         projectState ctx observer st2 = projectState ctx observer st ∧ st2.objects.invExt :=
       fun rid tv st2 hA hD =>
         ⟨(applyReplyDonationOnCore_preserves_projection hValid (hCtx1 rid hA) hLend1.2 hInv1
-          hI1.1 hI1.2 hD).trans hP1,
+          hI1 hD).trans hP1,
          applyReplyDonationOnCore_preserves_objects_invExt _ _ _ _ _ hInv1 hD⟩
     cases hS : recordedReplyServer? st target with
     | some expected =>
@@ -394,14 +382,14 @@ theorem faultReplyOnCore_preserves_projection {replier faulted : SeLe4n.ThreadId
       threadObservable ctx observer server = false)
     (hTH : threadObservable ctx observer faulted = false)
     (hObjInv : st.objects.invExt) (hIdx : objectIndexSetComplete st)
-    (hSet : st.objectIndexSet.table.invExt) (hLend : lendingLabelsEqual ctx st)
+    (hLend : lendingLabelsEqual ctx st)
     (hLink : replyCallerLinkageReciprocal st) :
     projectState ctx observer (faultReplyOnCore replier faulted mi regs c st keep).1 =
       projectState ctx observer st := by
   have hTO := hValid.coherenceImpliesObjectHigh observer faulted hTH
   have hP := endpointReplyCrossCoreDispatch_preserves_projection (replier := replier)
     (msg := IpcMessage.empty) (c := c) (keep := keep) hValid hBlockingChainHigh hTH hObjInv hIdx
-    hSet hLend hLink
+    hLend hLink
   have hI := endpointReplyCrossCoreDispatch_preserves_objects_invExt replier faulted
     IpcMessage.empty c st hObjInv keep
   unfold faultReplyOnCore
@@ -442,7 +430,7 @@ theorem replyTransferOnCoreChecked_preserves_projection {replier callerTid : SeL
     (hTransfer : ∀ s, CNodeSlotsKept st s → capTransferHidden ctx observer
       (replyCapRequest st replier grant) (receiverCapTarget? st callerTid) s)
     (hObjInv : st.objects.invExt) (hIdx : objectIndexSetComplete st)
-    (hSet : st.objectIndexSet.table.invExt) (hLend : lendingLabelsEqual ctx st)
+    (hLend : lendingLabelsEqual ctx st)
     (hLink : replyCallerLinkageReciprocal st)
     (h : replyTransferOnCoreChecked ctx replier callerTid mi regs msg grant c st keep =
       .ok ((), st')) :
@@ -451,7 +439,7 @@ theorem replyTransferOnCoreChecked_preserves_projection {replier callerTid : SeL
   unfold replyTransferOnCoreChecked at h
   split at h
   · have hP := faultReplyOnCore_preserves_projection (replier := replier) (mi := mi)
-      (regs := regs) (c := c) (keep := keep) hValid hBlockingChainHigh hCH hObjInv hIdx hSet
+      (regs := regs) (c := c) (keep := keep) hValid hBlockingChainHigh hCH hObjInv hIdx
       hLend hLink
     generalize faultReplyOnCore replier callerTid mi regs c st keep = r at h hP
     obtain ⟨st1, res⟩ := r
@@ -464,7 +452,7 @@ theorem replyTransferOnCoreChecked_preserves_projection {replier callerTid : SeL
   · unfold endpointReplyCrossCoreDispatchChecked at h
     rw [if_pos hFlow] at h
     have hP := endpointReplyCrossCoreDispatch_preserves_projection (replier := replier)
-      (msg := msg) (c := c) (keep := keep) hValid hBlockingChainHigh hCH hObjInv hIdx hSet hLend
+      (msg := msg) (c := c) (keep := keep) hValid hBlockingChainHigh hCH hObjInv hIdx hLend
       hLink
     have hK := endpointReplyCrossCoreDispatch_cnodeSlotsKept (replier := replier)
       (target := callerTid) (msg := msg) (executingCore := c) hObjInv keep

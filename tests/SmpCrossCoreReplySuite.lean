@@ -181,13 +181,12 @@ example (ctx : LabelingContext) (observer : IfObserver)
     (hIpc : tcb.ipcState = .blockedOnReply ep (some expected))
     (hStore : storeTcbIpcStateAndMessage_fromTcb st target tcb .ready (some msg) = .ok st')
     (hObjInv : st.objects.invExt)
-    (hObjSetInv : st.objectIndexSet.table.invExt)
     (hIdxComplete : objectIndexSetComplete st)
     (hTargetHigh : threadObservable ctx observer target = false)
     (hTargetObjHigh : objectObservable ctx observer target.toObjId = false) :
     lowEquivalent_smp ctx observer (endpointReplyOnCore replier target msg executingCore st).1 st :=
   endpointReplyOnCore_reply_path_NI_smp ctx observer replier target msg executingCore st st' tcb ep
-    expected hSz1 hLk hIpc hStore hObjInv hObjSetInv hIdxComplete hTargetHigh hTargetObjHigh
+    expected hSz1 hLk hIpc hStore hObjInv hIdxComplete hTargetHigh hTargetObjHigh
 
 -- ============================================================================
 -- §3  Runtime assertions (Tier-2): the SM6.C cross-core reply scenarios

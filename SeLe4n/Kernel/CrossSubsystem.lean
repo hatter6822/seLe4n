@@ -417,7 +417,6 @@ theorem storeObject_preserves_lifecycleObjectTypeLockstep
     (st st' : SystemState) (oid : SeLe4n.ObjId) (obj : KernelObject)
     (hLockstep : lifecycleObjectTypeLockstep st)
     (hObjInv : st.objects.invExt)
-    (hObjTypesInv : st.lifecycle.objectTypes.invExt)
     (hStep : storeObject oid obj st = .ok ((), st')) :
     lifecycleObjectTypeLockstep st' := by
   intro oid' obj' hObj'
@@ -441,13 +440,14 @@ theorem storeObject_preserves_lifecycleObjectTypeLockstep
       | some o =>
         rw [hP] at hK
         rw [hPre oid' o hP, eq_of_beq hK]
-    · rw [SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq _ _ _ hObjTypesInv]
+    · rw [SeLe4n.GhostMap.getElem?_eq_get?, SeLe4n.GhostMap.get?_insert_self]
   · have h1 : ¬((oid == oid') = true) := by
       intro heq; exact hEq (eq_of_beq heq).symm
     rw [SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_ne _ _ _ _ h1 hObjInv] at hObj'
     split
     · exact hPre oid' obj' hObj'
-    · rw [SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_ne _ _ _ _ h1 hObjTypesInv]
+    · rw [SeLe4n.GhostMap.getElem?_eq_get?,
+        SeLe4n.GhostMap.get?_insert_ne _ _ (Ne.symm hEq), ← SeLe4n.GhostMap.getElem?_eq_get?]
       exact hPre oid' obj' hObj'
 
 /-- WS-AM AM1-C (AL6-C hygiene): `storeObjectKindChecked` preserves
@@ -462,18 +462,17 @@ theorem storeObjectKindChecked_preserves_lifecycleObjectTypeLockstep
     (st st' : SystemState) (oid : SeLe4n.ObjId) (obj : KernelObject)
     (hLockstep : lifecycleObjectTypeLockstep st)
     (hObjInv : st.objects.invExt)
-    (hObjTypesInv : st.lifecycle.objectTypes.invExt)
     (hStep : storeObjectKindChecked oid obj st = .ok ((), st')) :
     lifecycleObjectTypeLockstep st' := by
   unfold storeObjectKindChecked at hStep
   split at hStep
   · -- none branch: wrapper = storeObject
     exact storeObject_preserves_lifecycleObjectTypeLockstep
-      st st' oid obj hLockstep hObjInv hObjTypesInv hStep
+      st st' oid obj hLockstep hObjInv hStep
   · -- some branch: split on the kind guard
     split at hStep
     · exact storeObject_preserves_lifecycleObjectTypeLockstep
-        st st' oid obj hLockstep hObjInv hObjTypesInv hStep
+        st st' oid obj hLockstep hObjInv hStep
     · cases hStep
 
 -- ============================================================================

@@ -216,8 +216,11 @@ execution phase (future Q5) freezes the state into dense arrays.
 `IntermediateState` (defined in `Model/IntermediateState.lean`) is a
 dependently-typed wrapper around `SystemState` carrying four invariant witnesses:
 
-1. **`hAllTables`** — all 14 `RHTable` and 2 `RHSet` fields (the 16 conjuncts of `allTablesInvExtK`) satisfy `invExt`
-   (WF + distCorrect + noDupKeys + probeChainDominant).
+1. **`hAllTables`** — the object table satisfies `invExtK` (`allTablesInvExtK`:
+   WF + distCorrect + noDupKeys + probeChainDominant, with its capacity bound);
+   the run queue carries its tables' invariants itself, and the proof-only
+   object index set and object-type map are plain ghost functions
+   (`GhostSet`/`GhostMap`), which need none.
 2. **`hPerObjectSlots`** — every CNode in the object store has `slotsUnique`
    (invExt + size < capacity + 4 ≤ capacity).
 3. **`hPerObjectMappings`** — every VSpaceRoot's `mappings` satisfies `invExt`.

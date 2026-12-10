@@ -351,14 +351,13 @@ theorem removeCallerReplyFrame_preserves_projectionOnCore (ctx : LabelingContext
     (hCallerObjHigh : objectObservable ctx observer caller.toObjId = false)
     (hIdxComplete : SeLe4n.Model.objectIndexSetComplete st)
     (hObjInv : st.objects.invExt)
-    (hObjSetInv : st.objectIndexSet.table.invExt)
     (hStep : removeCallerReplyFrame caller rid st = .ok ((), st')) :
     projectStateOnCore ctx observer st' c = projectStateOnCore ctx observer st c := by
   have hSched := removeCallerReplyFrame_scheduler_eq st st' caller rid hStep
   have hMach := removeCallerReplyFrame_machine_eq st st' caller rid hStep
   exact projectStateOnCore_congr ctx observer
     (removeCallerReplyFrame_preserves_projection ctx observer st st' caller rid
-      hCallerObjHigh hIdxComplete hObjInv hObjSetInv hStep)
+      hCallerObjHigh hIdxComplete hObjInv hStep)
     (by rw [hSched]) (by rw [hSched]) (by rw [hSched]) (by rw [hSched]) (by rw [hSched]) (by rw [hMach])
 
 /-- WS-SM SM6.A.7 (per-core / ∀-core non-interference): a cross-core endpoint
@@ -391,7 +390,6 @@ theorem endpointCallOnCore_call_path_NI_smp
     (hObjInv : st.objects.invExt)
     -- WS-SM SM6.D (#7.3b): structural completeness for the link's `.reply` re-store
     -- projection-invisibility (mirrors the boot-core `endpointCallOnCore_call_path_NI`).
-    (hObjSetInv : st.objectIndexSet.table.invExt)
     (hIdxComplete : objectIndexSetComplete st)
     (hEndpointHigh : objectObservable ctx observer endpointId = false)
     (hReceiverHigh : threadObservable ctx observer receiver = false)
@@ -409,15 +407,13 @@ theorem endpointCallOnCore_call_path_NI_smp
     storeTcbIpcStateAndMessage_preserves_objects_invExt st' st'' receiver .ready (some (sendPayloadMessage st caller payload)) hInv' hStore
   have hInvW : (wakeThread st'' receiver executingCore).1.objects.invExt :=
     wakeThread_preserves_objects_invExt st'' receiver executingCore hInv''
-  -- WS-SM SM6.D (#7.3b): propagate `objectIndexSet` completeness/invExt to `st4`
+  -- WS-SM SM6.D (#7.3b): propagate `objectIndexSet` completeness to `st4`
   -- (pop → store-receiver → wake-of-ready-receiver → store-caller; all monotone).
-  obtain ⟨hIdxPop, hObjSetPop⟩ :=
-    endpointQueuePopHead_preserves_objectIndexSetComplete_and_invExt endpointId true st st'
-      receiver recvTcb0 hObjInv hObjSetInv hIdxComplete hPop
+  have hIdxPop :=
+    endpointQueuePopHead_preserves_objectIndexSetComplete endpointId true st st'
+      receiver recvTcb0 hObjInv hIdxComplete hPop
   have hIdxSt'' := storeTcbIpcStateAndMessage_preserves_objectIndexSetComplete st' st'' receiver
-    .ready (some (sendPayloadMessage st caller payload)) hInv' hObjSetPop hIdxPop hStore
-  have hObjSetSt'' := storeTcbIpcStateAndMessage_preserves_objectIndexSet_invExt st' st'' receiver
-    .ready (some (sendPayloadMessage st caller payload)) hObjSetPop hStore
+    .ready (some (sendPayloadMessage st caller payload)) hInv' hIdxPop hStore
   obtain ⟨recvTcb'', hRecvGet, hRecvReady⟩ :=
     storeTcbIpcStateAndMessage_getTcb?_ipcState st' st'' receiver .ready (some (sendPayloadMessage st caller payload)) hInv' hStore
   have hObjInv4 := storeTcbIpcStateAndMessage_preserves_objects_invExt

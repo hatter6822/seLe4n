@@ -115,29 +115,17 @@ theorem returnDonationToCancelledCaller_preserves_objects_invExt (st : SystemSta
     (returnDonationToCancelledCaller st tid tcb).objects.invExt := by
   exact returnDonationToCancelledCaller_elimFrame hInv hInv fun _ hF => hF.objInv
 
-/-- `v0.35.4`: the donation return preserves the identity registry's
-well-formedness — the pop's stores each do. -/
-theorem returnDonationToCancelledCaller_preserves_objectIndexSet_invExt (st : SystemState)
-    (tid : SeLe4n.ThreadId) (tcb : TCB) (hSetInv : st.objectIndexSet.table.invExt) :
-    (returnDonationToCancelledCaller st tid tcb).objectIndexSet.table.invExt := by
-  exact returnDonationToCancelledCaller_elimPops hSetInv
-    (fun scId holder n st' _ hPop =>
-      returnDonatedSchedContext_preserves_objectIndexSet_invExt _ st' holder scId tid n
-        hSetInv hPop)
-    (fun _ _ _ _ _ hK => keepDonatedSchedContext_preserves_objectIndexSet_invExt hSetInv hK)
-
 /-- `v0.35.4`: ...and its completeness. -/
 theorem returnDonationToCancelledCaller_preserves_objectIndexSetComplete (st : SystemState)
     (tid : SeLe4n.ThreadId) (tcb : TCB) (hInv : st.objects.invExt)
-    (hSetInv : st.objectIndexSet.table.invExt)
     (hComplete : SeLe4n.Model.objectIndexSetComplete st) :
     SeLe4n.Model.objectIndexSetComplete (returnDonationToCancelledCaller st tid tcb) := by
   exact returnDonationToCancelledCaller_elimPops hComplete
     (fun scId holder n st' _ hPop =>
       returnDonatedSchedContext_preserves_objectIndexSetComplete _ st' holder scId tid n
-        hInv hSetInv hComplete hPop)
+        hInv hComplete hPop)
     (fun _ _ _ _ _ hK =>
-      keepDonatedSchedContext_preserves_objectIndexSetComplete hInv hSetInv hComplete hK)
+      keepDonatedSchedContext_preserves_objectIndexSetComplete hInv hComplete hK)
 
 /-- **WS-RR RR7.22 (residual, remediation)**: the donation return is the identity
 when there is nothing to return — no recorded reply target, no such thread, or a

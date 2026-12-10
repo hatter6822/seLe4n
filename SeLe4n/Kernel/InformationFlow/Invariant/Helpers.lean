@@ -946,14 +946,13 @@ theorem storeDonationHeadPop_preserves_projection
     {scId : SeLe4n.SchedContextId} {head? : Option (SeLe4n.ReplyId × Reply)}
     {st st' : SystemState}
     (hIdxComplete : ∀ oid, st.objects[oid]? ≠ none → st.objectIndexSet.contains oid = true)
-    (hSetInv : st.objectIndexSet.table.invExt)
     (hObjInv : st.objects.invExt)
     (h : storeDonationHeadPop scId head? st = .ok st') :
     projectState ctx observer st' = projectState ctx observer st := by
   rcases storeDonationHeadPop_cases h with ⟨_, rfl⟩ | ⟨rid, r, s1, _, hClear, hReHead⟩
   · rfl
   · have hInv1 := storeDonationHeadClear_preserves_objects_invExt hObjInv hClear
-    have hC1 := storeDonationHeadClear_preserves_objectIndexSetComplete hObjInv hSetInv
+    have hC1 := storeDonationHeadClear_preserves_objectIndexSetComplete hObjInv
       hIdxComplete hClear
     rw [storeReplyReHead_preserves_projection ctx observer hC1 hInv1 hReHead,
       storeDonationHeadClear_preserves_projection ctx observer hIdxComplete hObjInv hClear]
@@ -995,12 +994,11 @@ both, so the removal is unobservable through a low-visible Reply.
 The frame below the cut is written at the *intermediate* state, so its index
 membership is read there and carried forward by the first store — the shape
 `storeDonationFramePush_preserves_projection` already uses for its own second
-write, and the reason this gained `hSetInv` when the sever became a splice. -/
+write. -/
 theorem cutReplyFrameOut_preserves_projection
     (ctx : LabelingContext) (observer : IfObserver)
     {st st' : SystemState} {rid : SeLe4n.ReplyId}
     (hIdxComplete : ∀ oid, st.objects[oid]? ≠ none → st.objectIndexSet.contains oid = true)
-    (hSetInv : st.objectIndexSet.table.invExt)
     (hObjInv : st.objects.invExt)
     (h : cutReplyFrameOut st rid = .ok st') :
     projectState ctx observer st' = projectState ctx observer st := by
@@ -1189,20 +1187,18 @@ theorem cutReplyFrameOutOrSelf_preserves_projection
     (ctx : LabelingContext) (observer : IfObserver)
     (st : SystemState) (rid : SeLe4n.ReplyId)
     (hIdxComplete : ∀ oid, st.objects[oid]? ≠ none → st.objectIndexSet.contains oid = true)
-    (hSetInv : st.objectIndexSet.table.invExt)
     (hObjInv : st.objects.invExt) :
     projectState ctx observer (cutReplyFrameOutOrSelf st rid)
       = projectState ctx observer st := by
   rcases cutReplyFrameOutOrSelf_cases st rid with h | h
   · rw [h]
-  · exact cutReplyFrameOut_preserves_projection ctx observer hIdxComplete hSetInv hObjInv h
+  · exact cutReplyFrameOut_preserves_projection ctx observer hIdxComplete hObjInv h
 
 /-- WS-RM (`v0.35.6`): the fold preserves index-set completeness — it stores at a
 key that already resolves, so the set it would have to name already names it. -/
 theorem cutReplyFrameOutOrSelf_preserves_objectIndexSetComplete
     (st : SystemState) (rid : SeLe4n.ReplyId)
     (hObjInv : st.objects.invExt)
-    (hObjSetInv : st.objectIndexSet.table.invExt)
     (hIdxComplete : SeLe4n.Model.objectIndexSetComplete st) :
     SeLe4n.Model.objectIndexSetComplete (cutReplyFrameOutOrSelf st rid) := by
   rcases cutReplyFrameOutOrSelf_cases st rid with h | h
@@ -1213,28 +1209,22 @@ theorem cutReplyFrameOutOrSelf_preserves_objectIndexSetComplete
     rotate_left
     · obtain ⟨s1, hS1, hS2⟩ := severReplyFrameBelowStores_cases hS
       have hInv1 := SeLe4n.Model.storeObject_preserves_objects_invExt st s1 _ _ hObjInv hS1
-      have hSetInv1 := SeLe4n.Model.storeObject_preserves_objectIndexSet_invExt st s1 _ _
-        hObjSetInv hS1
-      exact storeObject_preserves_objectIndexSetComplete s1 _ rid.toObjId _ hInv1 hSetInv1
+      exact storeObject_preserves_objectIndexSetComplete s1 _ rid.toObjId _ hInv1
         (storeObject_preserves_objectIndexSetComplete st s1 below.toObjId _ hObjInv
-          hObjSetInv hIdxComplete hS1) hS2
+          hIdxComplete hS1) hS2
     · rcases cutReplyFrameStores_cases hS with ⟨s1, _, hS1, hS2⟩ |
         ⟨below, b, s1, s2, hBelow, hS1, hS2, hS3⟩
       · exact storeObject_preserves_objectIndexSetComplete s1 _ rid.toObjId _
           (SeLe4n.Model.storeObject_preserves_objects_invExt st s1 _ _ hObjInv hS1)
-          (SeLe4n.Model.storeObject_preserves_objectIndexSet_invExt st s1 _ _ hObjSetInv hS1)
           (storeObject_preserves_objectIndexSetComplete st s1 above.toObjId _ hObjInv
-            hObjSetInv hIdxComplete hS1) hS2
+            hIdxComplete hS1) hS2
       · have hInv1 := SeLe4n.Model.storeObject_preserves_objects_invExt st s1 _ _ hObjInv hS1
-        have hSetInv1 := SeLe4n.Model.storeObject_preserves_objectIndexSet_invExt st s1 _ _
-          hObjSetInv hS1
         have hC1 := storeObject_preserves_objectIndexSetComplete st s1 above.toObjId _ hObjInv
-          hObjSetInv hIdxComplete hS1
+          hIdxComplete hS1
         exact storeObject_preserves_objectIndexSetComplete s2 _ rid.toObjId _
           (SeLe4n.Model.storeObject_preserves_objects_invExt s1 s2 _ _ hInv1 hS2)
-          (SeLe4n.Model.storeObject_preserves_objectIndexSet_invExt s1 s2 _ _ hSetInv1 hS2)
           (storeObject_preserves_objectIndexSetComplete s1 s2 below.toObjId _ hInv1
-            hSetInv1 hC1 hS2) hS3
+            hC1 hS2) hS3
 
 /-- WS-RR RR8.5: the thread-keyed fold preserves index-set completeness — the
 `OrSelf` lemma under the victim's own `replyObject`.  The reply arm's projection
@@ -1243,7 +1233,6 @@ consume writes through `storeObject`. -/
 theorem cutThreadReplyFrameOut_preserves_objectIndexSetComplete
     (st : SystemState) (tcb : TCB)
     (hObjInv : st.objects.invExt)
-    (hObjSetInv : st.objectIndexSet.table.invExt)
     (hIdxComplete : SeLe4n.Model.objectIndexSetComplete st) :
     SeLe4n.Model.objectIndexSetComplete (cutThreadReplyFrameOut st tcb) := by
   unfold cutThreadReplyFrameOut
@@ -1251,7 +1240,7 @@ theorem cutThreadReplyFrameOut_preserves_objectIndexSetComplete
   | none => exact hIdxComplete
   | some rid =>
     exact cutReplyFrameOutOrSelf_preserves_objectIndexSetComplete st rid hObjInv
-      hObjSetInv hIdxComplete
+      hIdxComplete
 
 /-- **WS-RM (`v0.35.6`): `removeCallerReplyFrame` preserves the projection** under
 exactly the hypothesis the consume alone needed.  The splice half is
@@ -1264,14 +1253,13 @@ theorem removeCallerReplyFrame_preserves_projection
     (hCallerObjHigh : objectObservable ctx observer caller.toObjId = false)
     (hIdxComplete : SeLe4n.Model.objectIndexSetComplete st)
     (hObjInv : st.objects.invExt)
-    (hObjSetInv : st.objectIndexSet.table.invExt)
     (hStep : removeCallerReplyFrame caller rid st = .ok ((), st')) :
     projectState ctx observer st' = projectState ctx observer st := by
   rw [removeCallerReplyFrame_eq] at hStep
   rw [consumeCallerReply_preserves_projection ctx observer _ st' caller rid hCallerObjHigh
       (cutReplyFrameOutOrSelf_preserves_objects_invExt st rid hObjInv) hStep]
   exact cutReplyFrameOutOrSelf_preserves_projection ctx observer st rid hIdxComplete
-    hObjSetInv hObjInv
+    hObjInv
 
 /-- WS-SM SM6.D (#7.3 fold): `linkServerStashedReply` preserves the low-observer
 projection when both the caller and server objects are non-observable (high).  It

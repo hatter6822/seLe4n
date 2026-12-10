@@ -150,10 +150,10 @@ private def emptyFrozenState : FrozenSystemState :=
         domainScheduleIndex := 0
         configDefaultTimeSlice := 5
         replenishQueue := { entries := [], size := 0 } }
-    objectTypesGhost := SeLe4n.Erased.mk (freezeMap (SeLe4n.Kernel.RobinHood.RHTable.empty 16))
+    objectTypesGhost := SeLe4n.Erased.mk ∅
     machine := default
     objectIndexGhost := SeLe4n.Erased.mk []
-    objectIndexSetGhost := SeLe4n.Erased.mk (freezeMap (SeLe4n.Kernel.RobinHood.RHTable.empty 16))
+    objectIndexSetGhost := SeLe4n.Erased.mk ∅
     tlb := TlbState.empty
     perCoreTlb := _root_.Vector.replicate SeLe4n.Kernel.Concurrency.numCores TlbState.empty
     declassificationAuditLog := []

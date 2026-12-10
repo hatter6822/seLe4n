@@ -9,6 +9,7 @@
 
 import SeLe4n.Machine
 import SeLe4n.Model.Erased
+import SeLe4n.Model.GhostMap
 import SeLe4n.Model.ObjIdPool
 import SeLe4n.Model.AsidPoolTable
 import SeLe4n.Model.TableToList
@@ -18,7 +19,6 @@ import SeLe4n.Kernel.Scheduler.RunQueue
 import SeLe4n.Kernel.SchedContext.ReplenishQueue
 import SeLe4n.Kernel.Service.Interface
 import SeLe4n.Kernel.Service.InterfaceRegistry
-import SeLe4n.Kernel.RobinHood.Set
 import SeLe4n.Kernel.Architecture.TlbShootdown
 -- WS-SM SM7.D.1: the pure instruction-cache maintenance operand — the payload
 -- of the `pendingIcacheMaintenance` emission ledger mounted below.  Extracted
@@ -1186,14 +1186,14 @@ structure LifecycleMetadata where
   with the object table on every reachable state
   (`SystemState.bookkeepingAgrees`), so a compiled type read asks the object
   table (`SystemState.getObjectType?`). -/
-  objectTypesGhost : SeLe4n.Erased (RHTable SeLe4n.ObjId KernelObjectType)
+  objectTypesGhost : SeLe4n.Erased (SeLe4n.GhostMap SeLe4n.ObjId KernelObjectType)
 
 /-- **The type table** (WS-UC UC2: a ghost).  Only proofs read it. -/
 @[reducible] noncomputable def LifecycleMetadata.objectTypes (m : LifecycleMetadata) :
-    RHTable SeLe4n.ObjId KernelObjectType :=
+    SeLe4n.GhostMap SeLe4n.ObjId KernelObjectType :=
   m.objectTypesGhost.out
 
-@[simp] theorem LifecycleMetadata.objectTypes_mk (g : SeLe4n.Erased (RHTable SeLe4n.ObjId KernelObjectType)) :
+@[simp] theorem LifecycleMetadata.objectTypes_mk (g : SeLe4n.Erased (SeLe4n.GhostMap SeLe4n.ObjId KernelObjectType)) :
     (LifecycleMetadata.mk g).objectTypes = g.out := rfl
 
 @[simp] theorem LifecycleMetadata.objectTypesGhost_out (m : LifecycleMetadata) :
@@ -1363,11 +1363,12 @@ structure SystemState where
       IDs, each once), so its length is `objects.size` and every walk the
       kernel makes walks the object table. -/
   objectIndexGhost : SeLe4n.Erased (List SeLe4n.ObjId)
-  /-- WS-G2/F-P10: the index as a hash set, as ghost state
+  /-- WS-G2/F-P10: the index as a set, as ghost state (a membership function,
+      `GhostSet`, since WS-SX SX53.3 part 3.7.4.3)
       (`SystemState.objectIndexSet`, WS-UC UC2).  It agrees with the object
       table on every reachable state (`SystemState.bookkeepingAgrees`), so a
       compiled membership read asks the object table. -/
-  objectIndexSetGhost : SeLe4n.Erased (RHSet SeLe4n.ObjId) := SeLe4n.Erased.mk default
+  objectIndexSetGhost : SeLe4n.Erased (SeLe4n.GhostSet SeLe4n.ObjId) := SeLe4n.Erased.mk default
   scheduler : SchedulerState
   lifecycle : LifecycleMetadata
   /-- WS-Q1-B: Registry of concrete interface specifications keyed by InterfaceId.
@@ -1790,9 +1791,9 @@ every reachable state (`SystemState.bookkeepingAgrees`). -/
 @[reducible] noncomputable def SystemState.objectIndex (st : SystemState) : List SeLe4n.ObjId :=
   st.objectIndexGhost.out
 
-/-- **The object index as a hash set** (WS-UC UC2: a ghost).  Only proofs read
+/-- **The object index as a set** (WS-UC UC2: a ghost).  Only proofs read
 it; the kernel asks the object table. -/
-@[reducible] noncomputable def SystemState.objectIndexSet (st : SystemState) : RHSet SeLe4n.ObjId :=
+@[reducible] noncomputable def SystemState.objectIndexSet (st : SystemState) : SeLe4n.GhostSet SeLe4n.ObjId :=
   st.objectIndexSetGhost.out
 
 /-! The ghost readers reduce on a built record and fold back on a state's own
@@ -2239,7 +2240,7 @@ instance : Inhabited SystemState where
   SeLe4n.Erased.out_mk _
 
 @[simp] theorem default_objectTypes :
-    (default : SystemState).lifecycle.objectTypes = ({} : RHTable SeLe4n.ObjId KernelObjectType) :=
+    (default : SystemState).lifecycle.objectTypes = ({} : SeLe4n.GhostMap SeLe4n.ObjId KernelObjectType) :=
   SeLe4n.Erased.out_mk _
 
 /-- X2-B/H-2: Checked domain schedule setter — validates that all entries have
@@ -2253,38 +2254,24 @@ def setDomainScheduleChecked (st : SystemState) (schedule : List DomainScheduleE
   else
     .error "setDomainScheduleChecked: domain schedule contains zero-length entry"
 
-/-- Q2-J: Predicate asserting that every RHTable and RHSet in the system state
-satisfies the Robin Hood invariant extension (WF ∧ distCorrect ∧ noDupKeys ∧
-probeChainDominant). This is the global well-formedness condition for the
-builder-phase state representation.
+/-- Q2-J: Predicate asserting that every Robin Hood table in the system state
+satisfies the kernel-level invariant extension (WF ∧ distCorrect ∧ noDupKeys ∧
+probeChainDominant, with the capacity bounds). This is the global
+well-formedness condition for the builder-phase state representation.
 
-AI6-D (L-02): This predicate uses a 3-conjunct chain (∧-chain) over the
-RHTable/RHSet instances in the state.  The run queue's two tables are not in
-it: `RunQueue` carries their invariants as its own fields (WS-ZA ZA4.5). Tuple projection (e.g., `h.2.2.1`) is
-structurally fragile — adding a new table field shifts all subsequent
-projection indices. Named extractors (Builder.lean:30-116) provide
-maintainable access to individual conjuncts without positional dependence.
-See AF-26 for design rationale on the projection vs. named-extractor
-tradeoff. The conjunction depth is stable under the current invariant
-bundle and only changes when new RHTable/RHSet fields are added to
-SystemState or its sub-structures. -/
+AI6-D (L-02): the object table is the state's one Robin Hood table, so the
+predicate is its `invExtK` (the ghost type map and index set are functions,
+`GhostMap`/`GhostSet`, since WS-SX SX53.3 part 3.7.4.3; the run queue carries
+its tables' invariants as its own fields, WS-ZA ZA4.5).  Consumers read it
+through the named projection `SystemState.allTablesInvExtK.objects`, so a
+table added later shifts no reader. -/
 def SystemState.allTablesInvExtK (st : SystemState) : Prop :=
-  -- SystemState direct fields
-  st.objects.invExtK ∧
-  -- LifecycleMetadata
-  st.lifecycle.objectTypes.invExtK ∧
-  -- RHSet invExtK (via table field)
-  st.objectIndexSet.table.invExtK
+  st.objects.invExtK
 
 /-- The default SystemState satisfies `allTablesInvExtK` because all tables are
 empty, and empty RHTables with capacity 16 trivially satisfy `invExtK`. -/
-theorem default_allTablesInvExtK : (default : SystemState).allTablesInvExtK := by
-  constructor; exact SeLe4n.Kernel.RobinHood.RHTable.empty_invExtK 16 (by omega)
-  constructor
-  · show (SeLe4n.Erased.mk ({} : RHTable SeLe4n.ObjId KernelObjectType)).out.invExtK
-    rw [SeLe4n.Erased.out_mk]; exact SeLe4n.Kernel.RobinHood.RHTable.empty_invExtK 16 (by omega)
-  show (SeLe4n.Erased.mk (default : RHSet SeLe4n.ObjId)).out.table.invExtK
-  rw [SeLe4n.Erased.out_mk]; exact SeLe4n.Kernel.RobinHood.RHSet.empty_invExtK
+theorem default_allTablesInvExtK : (default : SystemState).allTablesInvExtK :=
+  SeLe4n.Kernel.RobinHood.RHTable.empty_invExtK 16 (by omega)
 
 /-- WS-UC UC3: **the boot's empty state**: the default state with its object and
 ASID tables built at `bootTableCapacity`, the state the boot builder starts from
@@ -2316,8 +2303,7 @@ theorem SystemState.bootEmpty_eq :
 are empty, the two boot-sized ones as much as the default's. -/
 theorem SystemState.bootEmpty_allTablesInvExtK :
     (SystemState.bootEmpty ()).allTablesInvExtK := by
-  have h := default_allTablesInvExtK
-  exact ⟨SeLe4n.Kernel.RobinHood.RHTable.empty_invExtK _ four_le_bootTableCapacity, h.2⟩
+  exact SeLe4n.Kernel.RobinHood.RHTable.empty_invExtK _ four_le_bootTableCapacity
 
 /-- The default state's object store has an empty `toList`. -/
 theorem default_objects_toList_empty :
@@ -2508,25 +2494,12 @@ theorem default_auditLogBounded :
     SeLe4n.Kernel.auditLogBounded (default : SystemState).declassificationAuditLog :=
   SeLe4n.Kernel.auditLogBounded_nil
 
-/-- U2-M: Compile-time completeness witness for `allTablesInvExtK`.
-    This theorem destructures `allTablesInvExtK` into exactly 3 named conjuncts.
-    If a new RHTable field is added to `SystemState` and included in
-    `allTablesInvExtK` without updating this witness, the proof fails. -/
-theorem allTablesInvExtK_witness (st : SystemState) (h : st.allTablesInvExtK) :
-    st.objects.invExtK ∧
-    st.lifecycle.objectTypes.invExtK ∧
-    st.objectIndexSet.table.invExtK := h
-
 namespace SystemState.allTablesInvExtK
 
 /-! Named projections of `allTablesInvExtK`, so no consumer counts conjuncts:
 a table added or removed shifts no reader. -/
 
-theorem objects {st : SystemState} (h : st.allTablesInvExtK) : st.objects.invExtK := h.1
-theorem objectTypes {st : SystemState} (h : st.allTablesInvExtK) :
-    st.lifecycle.objectTypes.invExtK := h.2.1
-theorem objectIndexSet {st : SystemState} (h : st.allTablesInvExtK) :
-    st.objectIndexSet.table.invExtK := h.2.2
+theorem objects {st : SystemState} (h : st.allTablesInvExtK) : st.objects.invExtK := h
 
 end SystemState.allTablesInvExtK
 
@@ -4197,7 +4170,6 @@ def objectIndexSetComplete (st : SystemState) : Prop :=
 theorem storeObject_preserves_objectIndexSetComplete
     (st st' : SystemState) (id : SeLe4n.ObjId) (obj : KernelObject)
     (hObjInv : st.objects.invExt)
-    (hObjSetInv : st.objectIndexSet.table.invExt)
     (hComplete : objectIndexSetComplete st)
     (hStore : storeObject id obj st = .ok ((), st')) :
     objectIndexSetComplete st' := by
@@ -4211,25 +4183,14 @@ theorem storeObject_preserves_objectIndexSetComplete
     subst hIdEq
     split
     · next hS => exact hComplete id (by simpa [Option.isSome_iff_ne_none] using hS)
-    · exact RHSet.contains_insert_self st.objectIndexSet id hObjSetInv
+    · exact SeLe4n.GhostSet.contains_insert_self st.objectIndexSet id
   · have hO : st.objects[oid]? ≠ none := by
       rwa [show (st.objects.insert id obj)[oid]? = st.objects[oid]? from
         RHTable.get_after_insert_ne st.objects id oid obj hEq hObjInv] at hNe
     split
     · exact hComplete oid hO
-    · rw [RHSet.contains_insert_ne st.objectIndexSet id oid hEq hObjSetInv]
+    · rw [SeLe4n.GhostSet.contains_insert_ne st.objectIndexSet (fun h => hEq (by simp [h]))]
       exact hComplete oid hO
-
-/-- TPI-D1: storeObject preserves objectIndexSet.table.invExt. -/
-theorem storeObject_preserves_objectIndexSet_invExt
-    (st st' : SystemState) (id : SeLe4n.ObjId) (obj : KernelObject)
-    (hObjSetInv : st.objectIndexSet.table.invExt)
-    (hStore : storeObject id obj st = .ok ((), st')) :
-    st'.objectIndexSet.table.invExt := by
-  rw [storeObject_objectIndexSet hStore]
-  split
-  · exact hObjSetInv
-  · exact RHSet.insert_preserves_invExt st.objectIndexSet id hObjSetInv
 
 /-- The type ghost records the stored object's type at its ID.  WS-UC UC2: a
 store over an object of the same kind leaves the ghost, so the claim reads the
@@ -4238,7 +4199,6 @@ theorem storeObject_updates_objectTypeMeta
     (st st' : SystemState)
     (oid : SeLe4n.ObjId)
     (obj : KernelObject)
-    (hObjTypesInv : st.lifecycle.objectTypes.invExt)
     (hKind : ∀ o, st.objects[oid]? = some o → st.lifecycle.objectTypes[oid]? = some o.objectType)
     (hStep : storeObject oid obj st = .ok ((), st')) :
     st'.lifecycle.objectTypes[oid]? = some obj.objectType := by
@@ -4251,7 +4211,7 @@ theorem storeObject_updates_objectTypeMeta
     | some o =>
       rw [hO] at hK
       rw [hKind o hO]; simpa using hK
-  · simp only [RHTable_getElem?_eq_get?]; rw [RHTable.get_after_insert_eq _ _ _ hObjTypesInv]
+  · simp
 
 namespace SystemState
 
@@ -6889,7 +6849,6 @@ theorem storeObject_preserves_objectTypeMetadataConsistent
     (obj : KernelObject)
     (hConsistent : SystemState.objectTypeMetadataConsistent st)
     (hObjInv : st.objects.invExt)
-    (hObjTypesInv : st.lifecycle.objectTypes.invExt)
     (hStep : storeObject oid obj st = .ok ((), st')) :
     SystemState.objectTypeMetadataConsistent st' := by
   intro oid'
@@ -6898,7 +6857,7 @@ theorem storeObject_preserves_objectTypeMetadataConsistent
       st.lifecycle.objectTypes[oid]? = some o.objectType := by
     intro o hO; have := hConsistent oid; simp only [SystemState.lookupObjectTypeMeta] at this
     rw [this, hO]; rfl
-  have hU := storeObject_updates_objectTypeMeta st st' oid obj hObjTypesInv hKind hStep
+  have hU := storeObject_updates_objectTypeMeta st st' oid obj hKind hStep
   unfold storeObject at hStep; cases hStep
   simp only [SystemState.lookupObjectTypeMeta] at *
   by_cases hEq : oid' = oid
@@ -6912,7 +6871,7 @@ theorem storeObject_preserves_objectTypeMetadataConsistent
     rw [RHTable.get_after_insert_ne _ _ _ _ h1 hObjInv]
     split
     · simpa [RHTable_getElem?_eq_get?] using hConsistent oid'
-    · rw [RHTable.get_after_insert_ne _ _ _ _ h1 hObjTypesInv]
+    · rw [SeLe4n.GhostMap.getElem?_eq_get?, SeLe4n.GhostMap.get?_insert_ne _ _ (Ne.symm hEq)]
       simpa [RHTable_getElem?_eq_get?] using hConsistent oid'
 
 -- ============================================================================
@@ -6921,15 +6880,8 @@ theorem storeObject_preserves_objectTypeMetadataConsistent
 
 /-- T2-G (M-NEW-2): Bundled preservation theorem for `storeObject`.
 
-    Composes the component preservation proofs (objects, objectIndex,
-    objectIndexSet, lifecycle.objectTypes, etc.) into
-    a single theorem. Callers can invoke this instead
-    of manually composing each component.
-
-    The proof works by showing that `storeObject` only modifies fields via
-    `insert`, `filter`, or `erase` — all of which preserve `invExt` — and
-    leaves unchanged fields (scheduler, CDT maps, registries) structurally equal
-    to the pre-state. -/
+    The object table is the state's one Robin Hood table, and `storeObject`
+    writes it by `insert`, which preserves `invExtK`. -/
 theorem storeObject_preserves_allTablesInvExtK
     (st st' : SystemState)
     (id : SeLe4n.ObjId)
@@ -6937,33 +6889,8 @@ theorem storeObject_preserves_allTablesInvExtK
     (hAll : st.allTablesInvExtK)
     (hStore : storeObject id obj st = .ok ((), st')) :
     st'.allTablesInvExtK := by
-  have hSetEq := storeObject_objectIndexSet hStore
-  have hTyEq := storeObject_objectTypes hStore
   unfold storeObject at hStore; cases hStore
-  -- Extract components from pre-state invariant
-  have hObj := hAll.objects
-  have hObjTypes := hAll.objectTypes
-  have hObjIdxSet := hAll.objectIndexSet
-  unfold SystemState.allTablesInvExtK
-  simp only
-  -- Prove the index-set ghost keeps invExtK
-  have hObjIdxSet' : (if (st.objects[id]?).isSome then st.objectIndexSet
-      else st.objectIndexSet.insert id).table.invExtK := by
-    split
-    · exact hObjIdxSet
-    · exact RHSet.insert_preserves_invExtK st.objectIndexSet id hObjIdxSet
-  -- Prove objects insert preserves invExtK
-  have hObj' := RHTable.insert_preserves_invExtK st.objects id obj hObj
-  -- Prove the type ghost keeps invExtK
-  have hObjTypes' : (if storeKeepsKind st id obj.objectType then st.lifecycle.objectTypes
-      else st.lifecycle.objectTypes.insert id obj.objectType).invExtK := by
-    split
-    · exact hObjTypes
-    · exact RHTable.insert_preserves_invExtK st.lifecycle.objectTypes id obj.objectType hObjTypes
-  -- Compose the components
-  refine ⟨hObj', ?_, ?_⟩
-  · rw [hTyEq]; exact hObjTypes'
-  · rw [hSetEq]; exact hObjIdxSet'
+  exact RHTable.insert_preserves_invExtK st.objects id obj hAll.objects
 
 -- ============================================================================
 -- L-06/WS-E3: Default SystemState initialization proof
@@ -6979,7 +6906,7 @@ theorem default_systemState_objectTypeMetadataConsistent :
   intro oid
   simp only [SystemState.lookupObjectTypeMeta]
   have h₁ : (default : SystemState).lifecycle.objectTypes[oid]? = none := by
-    rw [default_objectTypes]; exact RHTable.getElem?_empty _ _ _
+    rw [default_objectTypes]; rfl
   have h₂ : (default : SystemState).objects[oid]? = none :=
     RHTable.getElem?_empty _ _ _
   rw [h₁, h₂]; rfl
@@ -6997,11 +6924,10 @@ theorem storeObject_metadata_sync_type_change
     (st st' : SystemState)
     (oid : SeLe4n.ObjId)
     (obj : KernelObject)
-    (hObjTypesInv : st.lifecycle.objectTypes.invExt)
     (hConsistent : SystemState.objectTypeMetadataConsistent st)
     (hStep : storeObject oid obj st = .ok ((), st')) :
     st'.lifecycle.objectTypes[oid]? = some obj.objectType :=
-  storeObject_updates_objectTypeMeta st st' oid obj hObjTypesInv (fun o hO => by
+  storeObject_updates_objectTypeMeta st st' oid obj (fun o hO => by
     have := hConsistent oid; simp only [SystemState.lookupObjectTypeMeta] at this
     rw [this, hO]; rfl) hStep
 
@@ -7105,16 +7031,13 @@ structure SystemState.bookkeepingAgreesUnbounded (st : SystemState) : Prop where
   nodup : st.objectIndex.Nodup
   indexSet : ∀ id, st.objectIndexSet.contains id = true ↔ st.objects[id]? ≠ none
   types : SystemState.objectTypeMetadataConsistent st
-  indexSetInv : st.objectIndexSet.table.invExtK
-  typesInv : st.lifecycle.objectTypes.invExtK
   presized : st.tablesPresized
 
 /-- The agreement reads no id pool. -/
 theorem SystemState.bookkeepingAgreesUnbounded.withIdPools {st : SystemState}
     (h : st.bookkeepingAgreesUnbounded) (pools : Array ObjIdPool) :
     ({ st with idPools := pools } : SystemState).bookkeepingAgreesUnbounded :=
-  ⟨h.index, h.nodup, h.indexSet, h.types, h.indexSetInv, h.typesInv,
-    ⟨h.presized.objectsBootSized⟩⟩
+  ⟨h.index, h.nodup, h.indexSet, h.types, ⟨h.presized.objectsBootSized⟩⟩
 
 /-- **WS-SX SX53.1 (D87): the id pools' ranges are placed** — no two meet, and
 none holds the sentinel or an interrupt node's reserved id.  It reads the
@@ -7207,17 +7130,15 @@ theorem SystemState.bootEmpty_bookkeepingAgrees :
       rw [SystemState.bootEmpty_objects]; exact RHTable.getElem?_empty _ _ _
     have hS : (SystemState.bootEmpty ()).objectIndexSet = default := default_objectIndexSet
     simp only [this, ne_eq, not_true_eq_false, iff_false, hS]
-    exact Bool.eq_false_iff.mp (RHSet.contains_empty id)
+    exact Bool.eq_false_iff.mp (SeLe4n.GhostSet.contains_default id)
   types oid := by
     simp only [SystemState.lookupObjectTypeMeta]
     have h₁ : (SystemState.bootEmpty ()).lifecycle.objectTypes[oid]? = none := by
       show (default : SystemState).lifecycle.objectTypes[oid]? = none
-      rw [default_objectTypes]; exact RHTable.getElem?_empty _ _ _
+      rw [default_objectTypes]; rfl
     have h₂ : (SystemState.bootEmpty ()).objects[oid]? = none := by
       rw [SystemState.bootEmpty_objects]; exact RHTable.getElem?_empty _ _ _
     rw [h₁, h₂]; rfl
-  indexSetInv := default_allTablesInvExtK.objectIndexSet
-  typesInv := default_allTablesInvExtK.objectTypes
   presized := SystemState.bootEmpty_tablesPresized
   poolsFresh _ _ hp := by
     have : (SystemState.bootEmpty ()).idPools = #[] := rfl
@@ -7261,7 +7182,6 @@ theorem SystemState.bookkeepingAgreesUnbounded.of_frame {st st' : SystemState}
     (hI : st'.objectIndex = st.objectIndex) (hS : st'.objectIndexSet = st.objectIndexSet)
     (hP : ∀ x : SeLe4n.ObjId, (st'.objects[x]?).isSome = (st.objects[x]?).isSome)
     (hT : SystemState.objectTypeMetadataConsistent st')
-    (hTI : st'.lifecycle.objectTypes = st.lifecycle.objectTypes := by first | rfl | assumption)
     (hOC : st.objects.capacity ≤ st'.objects.capacity := by capacity_kept) :
     SystemState.bookkeepingAgreesUnbounded st' where
   index id := by
@@ -7270,8 +7190,6 @@ theorem SystemState.bookkeepingAgreesUnbounded.of_frame {st st' : SystemState}
   indexSet id := by
     rw [hS, h.indexSet id, ← Option.isSome_iff_ne_none, ← Option.isSome_iff_ne_none, hP]
   types := hT
-  indexSetInv := hS ▸ h.indexSetInv
-  typesInv := hTI ▸ h.typesInv
   presized := ⟨Nat.le_trans h.presized.objectsBootSized hOC⟩
 
 /-- The agreement and its count bound after a step that keeps the ghosts and
@@ -7281,12 +7199,11 @@ theorem SystemState.bookkeepingAgrees.of_frame {st st' : SystemState}
     (hI : st'.objectIndex = st.objectIndex) (hS : st'.objectIndexSet = st.objectIndexSet)
     (hP : ∀ x : SeLe4n.ObjId, (st'.objects[x]?).isSome = (st.objects[x]?).isSome)
     (hT : SystemState.objectTypeMetadataConsistent st')
-    (hTI : st'.lifecycle.objectTypes = st.lifecycle.objectTypes := by first | rfl | assumption)
     (hOC : st.objects.capacity ≤ st'.objects.capacity := by capacity_kept)
     (hPl : st'.idPools = st.idPools := by first | rfl | assumption) :
     SystemState.bookkeepingAgrees st' :=
   { toUnbounded :=
-      h.toUnbounded.of_frame hI hS hP hT hTI hOC
+      h.toUnbounded.of_frame hI hS hP hT hOC
     poolsFresh := h.poolsFresh.of_absent hPl fun x hx => by
       have e := hP x; rw [hx] at e; simpa using e
     poolsPlaced := hPl ▸ h.poolsPlaced
@@ -7421,8 +7338,6 @@ theorem SystemState.bookkeepingAgreesUnbounded.of_kept {st st' : SystemState}
     types := fun oid => by
       simp only [SystemState.lookupObjectTypeMeta] at *
       rw [k.types, k.kinds oid]; exact h.types oid
-    indexSetInv := k.indexSet ▸ h.indexSetInv
-    typesInv := k.types ▸ h.typesInv
     presized := ⟨Nat.le_trans h.presized.objectsBootSized k.objectsCapacity⟩ }
 
 /-- WS-UC UC2: **the bookkeeping still agrees after a step that moves none of
@@ -7449,11 +7364,10 @@ theorem storeObject_preserves_bookkeepingAgreesUnbounded
     (hObjInv : st.objects.invExt)
     (hStore : storeObject id obj st = .ok ((), st')) :
     SystemState.bookkeepingAgreesUnbounded st' := by
-  have hSetInv := h.indexSetInv.1
   have hIdx := storeObject_objectIndex hStore
   have hSet := storeObject_objectIndexSet hStore
   have hTypes := storeObject_preserves_objectTypeMetadataConsistent st st' id obj h.types
-    hObjInv h.typesInv.1 hStore
+    hObjInv hStore
   have hObjs : ∀ k : SeLe4n.ObjId, st'.objects[k]? = (st.objects.insert id obj)[k]? := by
     unfold storeObject at hStore; cases hStore; intro k; rfl
   have hAt : ∀ k, st'.objects[k]? ≠ none ↔ (k = id ∨ st.objects[k]? ≠ none) := by
@@ -7466,7 +7380,7 @@ theorem storeObject_preserves_bookkeepingAgreesUnbounded
     · rw [RHTable.get_after_insert_ne _ _ _ _ hk hObjInv]
       have : k ≠ id := fun e => hk (by rw [e]; exact beq_self_eq_true _)
       simp [this]
-  refine ⟨fun k => ?_, ?_, fun k => ?_, hTypes, ?_, ?_,
+  refine ⟨fun k => ?_, ?_, fun k => ?_, hTypes,
     ⟨Nat.le_trans h.presized.objectsBootSized (storeObject_capacity_le hStore)⟩⟩
   · rw [hIdx, hAt k]
     split
@@ -7497,16 +7411,10 @@ theorem storeObject_preserves_bookkeepingAgreesUnbounded
         · exact hk
     · by_cases hk : (id == k) = true
       · have := eq_of_beq hk; subst this
-        simp [RHSet.contains_insert_self _ _ hSetInv]
-      · rw [RHSet.contains_insert_ne _ _ _ hk hSetInv, h.indexSet k]
-        have : k ≠ id := fun e => hk (by rw [e]; exact beq_self_eq_true _)
+        simp
+      · have : k ≠ id := fun e => hk (by rw [e]; exact beq_self_eq_true _)
+        rw [SeLe4n.GhostSet.contains_insert_ne _ (Ne.symm this), h.indexSet k]
         simp [this]
-  · rw [hSet]; split
-    · exact h.indexSetInv
-    · exact RHSet.insert_preserves_invExtK _ _ h.indexSetInv
-  · rw [storeObject_objectTypes hStore]; split
-    · exact h.typesInv
-    · exact RHTable.insert_preserves_invExtK _ _ _ h.typesInv
 
 /-- **A store over a stored key keeps every empty key empty.** -/
 theorem storeObject_absent_of_some {st st' : SystemState} {id x : SeLe4n.ObjId}
@@ -8969,11 +8877,6 @@ theorem updateSchedContext_objectIndex (st : SystemState) (scId : SeLe4n.SchedCo
     (st.updateSchedContext scId f).objectIndex = st.objectIndex := by
   unfold updateSchedContext; split <;> rfl
 
-theorem updateSchedContext_objectIndexSet (st : SystemState) (scId : SeLe4n.SchedContextId)
-    (f : SeLe4n.Kernel.SchedContext → SeLe4n.Kernel.SchedContext) :
-    (st.updateSchedContext scId f).objectIndexSet = st.objectIndexSet := by
-  unfold updateSchedContext; split <;> rfl
-
 theorem updateSchedContext_asidPools (st : SystemState) (scId : SeLe4n.SchedContextId)
     (f : SeLe4n.Kernel.SchedContext → SeLe4n.Kernel.SchedContext) :
     (st.updateSchedContext scId f).asidPools = st.asidPools := by
@@ -9376,17 +9279,11 @@ theorem withObjectStored_scheduler (st : SystemState) (id : SeLe4n.ObjId)
     (st.withObjectStored id obj).scheduler = st.scheduler :=
   storeObject_scheduler_eq st _ id obj (storeObject_eq_withObjectStored st id obj)
 
-theorem withObjectStored_preserves_objectIndexSet_invExt (st : SystemState) (id : SeLe4n.ObjId)
-    (obj : KernelObject) (hSetInv : st.objectIndexSet.table.invExt) :
-    (st.withObjectStored id obj).objectIndexSet.table.invExt :=
-  storeObject_preserves_objectIndexSet_invExt st _ id obj hSetInv
-    (storeObject_eq_withObjectStored st id obj)
-
 theorem withObjectStored_preserves_objectIndexSetComplete (st : SystemState) (id : SeLe4n.ObjId)
-    (obj : KernelObject) (hInv : st.objects.invExt) (hSetInv : st.objectIndexSet.table.invExt)
+    (obj : KernelObject) (hInv : st.objects.invExt)
     (hC : objectIndexSetComplete st) :
     objectIndexSetComplete (st.withObjectStored id obj) :=
-  storeObject_preserves_objectIndexSetComplete st _ id obj hInv hSetInv hC
+  storeObject_preserves_objectIndexSetComplete st _ id obj hInv hC
     (storeObject_eq_withObjectStored st id obj)
 
 theorem withObjectStored_preserves_objectIndexLive (st : SystemState) (id : SeLe4n.ObjId)
@@ -9397,9 +9294,9 @@ theorem withObjectStored_preserves_objectIndexLive (st : SystemState) (id : SeLe
 
 theorem withObjectStored_preserves_objectTypeMetadataConsistent (st : SystemState)
     (id : SeLe4n.ObjId) (obj : KernelObject) (hInv : st.objects.invExt)
-    (hObjTypesInv : st.lifecycle.objectTypes.invExt) (hC : objectTypeMetadataConsistent st) :
+    (hC : objectTypeMetadataConsistent st) :
     objectTypeMetadataConsistent (st.withObjectStored id obj) :=
-  storeObject_preserves_objectTypeMetadataConsistent st _ id obj hC hInv hObjTypesInv
+  storeObject_preserves_objectTypeMetadataConsistent st _ id obj hC hInv
     (storeObject_eq_withObjectStored st id obj)
 
 /-- WS-UC UC2: the pure store keeps the bookkeeping in agreement. -/

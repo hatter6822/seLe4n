@@ -490,7 +490,6 @@ theorem returnDonationToCancelledCaller_preserves_projection
     (victim : SeLe4n.ThreadId) (tcb : TCB)
     (hObjInv : st.objects.invExt)
     (hIdxComplete : SeLe4n.Model.objectIndexSetComplete st)
-    (hObjSetInv : st.objectIndexSet.table.invExt)
     (hCtxHigh : cancelledDonationContextHigh ctx observer st victim tcb)
     (hOwed : ∀ rid, tcb.replyObject = some rid → replyFrameHeadHolderDonation st rid victim) :
     projectState ctx observer (Lifecycle.Suspend.returnDonationToCancelledCaller st victim tcb)
@@ -505,7 +504,7 @@ theorem returnDonationToCancelledCaller_preserves_projection
     -- coherence, `replyFrameHeadHolderDonation`).
     intro n s' hRet
     refine returnDonatedSchedContext_preserves_projection ctx observer st s' holder scId victim
-      hObjInv n hRet hIdxComplete hObjSetInv (.inr fun t hT => ?_) (.inl hS)
+      hObjInv n hRet hIdxComplete (.inr fun t hT => ?_) (.inl hS)
     have hR := cancelledCallerDonation?_holder_holds_victim_donation st victim tcb scId holder
       hOwed hRes
     unfold replyDonationReturn? at hR
@@ -522,25 +521,22 @@ theorem returnDonationToCancelledCaller_preserves_projection
     · cases hR
   · intro n _ hK
     exact keepDonatedSchedContext_preserves_projection ctx observer _ _ holder scId n hObjInv
-      hK hIdxComplete hObjSetInv (.inr hS)
+      hK hIdxComplete (.inr hS)
 
 /-- `v0.35.4`, restated for the splice at **WS-HP HP6.4**: the cancelled caller's
 frame removal preserves the projection — the identity where there is nothing to
-remove, one `cutReplyFrameOut` otherwise.
-
-The splice writes the frame *below* the cut at the intermediate state, so the index
-set's well-formedness has to reach that state; `hSetInv` is what carries it, and it
-is the one hypothesis this gained when the sever became a splice. -/
+remove, one `cutReplyFrameOut` otherwise.  The index set is a ghost function
+(WS-SX SX53.3 part 3.7.4.3), so no well-formedness of it reaches the
+intermediate state the splice writes below the cut. -/
 theorem cutThreadReplyFrameOut_preserves_projection
     (ctx : LabelingContext) (observer : IfObserver) (st : SystemState) (tcb : TCB)
     (hIdxComplete : SeLe4n.Model.objectIndexSetComplete st)
-    (hSetInv : st.objectIndexSet.table.invExt)
     (hObjInv : st.objects.invExt) :
     projectState ctx observer (cutThreadReplyFrameOut st tcb)
       = projectState ctx observer st := by
   rcases cutThreadReplyFrameOut_cases st tcb with h | ⟨_, _, h⟩
   · rw [h]
-  · exact cutReplyFrameOut_preserves_projection ctx observer hIdxComplete hSetInv hObjInv h
+  · exact cutReplyFrameOut_preserves_projection ctx observer hIdxComplete hObjInv h
 
 /-- **WS-RR RR2.18: the teardown projection, discharged on the reply arm.**
 
@@ -564,7 +560,6 @@ theorem cancelIpcBlocking_blockedOnReply_preserves_projection
     (hVictimHigh : threadObservable ctx observer victim = false)
     (hObjInv : st.objects.invExt)
     (hIdxComplete : SeLe4n.Model.objectIndexSetComplete st)
-    (hObjSetInv : st.objectIndexSet.table.invExt)
     (hCtxHigh : cancelledDonationContextHigh ctx observer st victim tcb)
     (hOwed : ∀ rid, tcb.replyObject = some rid → replyFrameHeadHolderDonation st rid victim) :
     projectState ctx observer (Lifecycle.Suspend.cancelIpcBlocking st victim tcb)
@@ -583,9 +578,7 @@ theorem cancelIpcBlocking_blockedOnReply_preserves_projection
   -- observer — it writes Reply stack links only, which the projection strips.  It reads the index completeness the return
   -- carries forward.
   have hCompR := Lifecycle.Suspend.returnDonationToCancelledCaller_preserves_objectIndexSetComplete
-    st victim tcb hObjInv hObjSetInv hIdxComplete
-  have hSetInvR := Lifecycle.Suspend.returnDonationToCancelledCaller_preserves_objectIndexSet_invExt
-    st victim tcb hObjSetInv
+    st victim tcb hObjInv hIdxComplete
   have hInvD : (cutThreadReplyFrameOut
       (Lifecycle.Suspend.returnDonationToCancelledCaller st victim tcb) tcb).objects.invExt :=
     cutThreadReplyFrameOut_preserves_objects_invExt _ tcb hInvR
@@ -610,10 +603,10 @@ theorem cancelIpcBlocking_blockedOnReply_preserves_projection
   exact h1.trans
     ((restoreToReadyCancelled_preserves_projection_high ctx observer _ victim hObjHigh
       hInvD).trans
-      ((cutThreadReplyFrameOut_preserves_projection ctx observer _ tcb hCompR hSetInvR
+      ((cutThreadReplyFrameOut_preserves_projection ctx observer _ tcb hCompR
         hInvR).trans
         (returnDonationToCancelledCaller_preserves_projection ctx observer st victim tcb hObjInv
-          hIdxComplete hObjSetInv hCtxHigh hOwed)))
+          hIdxComplete hCtxHigh hOwed)))
 
 -- ============================================================================
 -- §5b  WS-SX SX24 — the queue arms' teardown projection, discharged
@@ -772,7 +765,6 @@ theorem cancelIpcBlocking_preserves_projection_high (ctx : LabelingContext)
     (hObjInv : st.objects.invExt)
     (hQ : endpointQueueLabelsAgree ctx st) (hN : notificationLabelsAgree ctx st)
     (hIdxComplete : SeLe4n.Model.objectIndexSetComplete st)
-    (hObjSetInv : st.objectIndexSet.table.invExt)
     (hCtxHigh : cancelledDonationContextHigh ctx observer st victim tcb)
     (hOwed : ∀ ep rt, tcb.ipcState = .blockedOnReply ep rt →
       ∀ rid, tcb.replyObject = some rid → replyFrameHeadHolderDonation st rid victim) :
@@ -789,7 +781,7 @@ theorem cancelIpcBlocking_preserves_projection_high (ctx : LabelingContext)
         hVictimHigh hQ hObjInv)
   | blockedOnReply ep rt =>
     exact cancelIpcBlocking_blockedOnReply_preserves_projection ctx observer st victim tcb ep rt
-      hB hValid hVictimHigh hObjInv hIdxComplete hObjSetInv hCtxHigh (hOwed ep rt hB)
+      hB hValid hVictimHigh hObjInv hIdxComplete hCtxHigh (hOwed ep rt hB)
   | blockedOnNotification n =>
     have hEq : Lifecycle.Suspend.cancelIpcBlocking st victim tcb =
         Lifecycle.Suspend.restoreToReadyCancelled
@@ -811,7 +803,6 @@ theorem cancelIpcBlocking_preserves_projectionOnCore_high (ctx : LabelingContext
     (hObjInv : st.objects.invExt)
     (hQ : endpointQueueLabelsAgree ctx st) (hN : notificationLabelsAgree ctx st)
     (hIdxComplete : SeLe4n.Model.objectIndexSetComplete st)
-    (hObjSetInv : st.objectIndexSet.table.invExt)
     (hCtxHigh : cancelledDonationContextHigh ctx observer st victim tcb)
     (hOwed : ∀ ep rt, tcb.ipcState = .blockedOnReply ep rt →
       ∀ rid, tcb.replyObject = some rid → replyFrameHeadHolderDonation st rid victim)
@@ -822,7 +813,7 @@ theorem cancelIpcBlocking_preserves_projectionOnCore_high (ctx : LabelingContext
   have hM := cancelIpcBlocking_machine_eq st victim tcb
   exact projectStateOnCore_congr ctx observer
     (cancelIpcBlocking_preserves_projection_high ctx observer st victim tcb hValid hVictimHigh
-      hObjInv hQ hN hIdxComplete hObjSetInv hCtxHigh hOwed)
+      hObjInv hQ hN hIdxComplete hCtxHigh hOwed)
     (by rw [hS]; rfl) (by rw [hS]; rfl) (by rw [hS]; rfl) (by rw [hS]; rfl) (by rw [hS]; rfl)
     (by rw [hM])
 
@@ -851,7 +842,6 @@ theorem cancelIpcBlockingOnCore_cancellation_NI
     (hObjInv : st.objects.invExt)
     (hQ : endpointQueueLabelsAgree ctx st) (hN : notificationLabelsAgree ctx st)
     (hIdxComplete : SeLe4n.Model.objectIndexSetComplete st)
-    (hObjSetInv : st.objectIndexSet.table.invExt)
     (hHolderHigh : descheduledHolderHigh ctx observer st victim tcb)
     (hCtxHigh : cancelledDonationContextHigh ctx observer st victim tcb)
     (hOwed : ∀ ep rt, tcb.ipcState = .blockedOnReply ep rt →
@@ -865,7 +855,7 @@ theorem cancelIpcBlockingOnCore_cancellation_NI
   rw [descheduleUnboundHolder_preserves_projection ctx observer st victim tcb hHolderHigh,
       cancelIpcBlockingMigrated_preserves_projection ctx observer victim tcb st hCtxHigh]
   exact cancelIpcBlocking_preserves_projection_high ctx observer st victim tcb hValid hVictimHigh
-    hObjInv hQ hN hIdxComplete hObjSetInv hCtxHigh hOwed
+    hObjInv hQ hN hIdxComplete hCtxHigh hOwed
 
 /-- **WS-SM SM6.E (∀-core form): the cross-core cancellation of a hidden victim
 is invisible on every core**, on every arm — the per-core teardown is
@@ -879,7 +869,6 @@ theorem cancelIpcBlockingOnCore_cancellation_NI_smp
     (hObjInv : st.objects.invExt)
     (hQ : endpointQueueLabelsAgree ctx st) (hN : notificationLabelsAgree ctx st)
     (hIdxComplete : SeLe4n.Model.objectIndexSetComplete st)
-    (hObjSetInv : st.objectIndexSet.table.invExt)
     (hHolderHigh : descheduledHolderHigh ctx observer st victim tcb)
     (hCtxHigh : cancelledDonationContextHigh ctx observer st victim tcb)
     (hOwed : ∀ ep rt, tcb.ipcState = .blockedOnReply ep rt →
@@ -898,7 +887,7 @@ theorem cancelIpcBlockingOnCore_cancellation_NI_smp
         hHolderHigh,
       cancelIpcBlockingMigrated_preserves_projectionOnCore ctx observer victim tcb st c hCtxHigh]
   exact cancelIpcBlocking_preserves_projectionOnCore_high ctx observer st victim tcb hValid
-    hVictimHigh hObjInv hQ hN hIdxComplete hObjSetInv hCtxHigh hOwed c
+    hVictimHigh hObjInv hQ hN hIdxComplete hCtxHigh hOwed c
 
 -- ============================================================================
 -- §6  WS-RR RR8.9 — the deschedule obligation, discharged from the labelling
