@@ -1207,7 +1207,8 @@ theorem installRootServer_liveMappingsRecorded {config : PlatformConfig} {ist : 
         cases hM; cases hE
         refine ⟨⟨t.cspaceRoot, r.cnodeSlot 0⟩, rootServerFrameCap r vs.asid, r.objId 0,
           rootServerFrame r, ?_, rfl, ?_, rfl, ⟨fun _ => ⟨rfl, rfl⟩, fun h => nomatch h⟩, rfl⟩
-        · rw [SystemState.slotCapAt_eq_bind, hO, rootServerObjects_cnode hT hC hV hI]
+        · rw [SystemState.slotCapAt_eq_bind, hO, rootServerObjects_cnode hT hC hV hI,
+            Option.bind_some, KernelObject.slotCap]
           exact rootServerCNode_lookup_frame r vs.asid cn hIn
         · rw [hO, rootServerObjects_frame]
       · rw [RHTable.get_after_insert_ne _ _ _ _ (fun h => hv (eq_of_beq h)) hvs] at hM

@@ -1,3 +1,73 @@
+## v0.37.135 — a CNode's slot map is read from its slot array
+
+WS-SX SX53.3 part 3.7.4.5 (the CNode slot map's ghost table; the fifth part of
+the direct-indexed object store). The CNode slot map was a Robin Hood table
+under `Erased` (`UniqueSlotMap`), kept equal to the slot array by a field
+(`slots_agree`) every CNode write re-proved. Since 3.7.4.4 nothing reads the
+map whole, so the table is gone: the map is read from the slot array.
+
+- **The slot map is the slot array's reading.** `CNode` loses its
+  `slotsGhost` and `slots_agree` fields; `CNode.slots` is the function
+  `fun s => slotArrayGet cn.cells s` (a `GhostMap Slot Capability`), and
+  `CNode.slots_agree` is a theorem proved by `rfl`. No CNode write carries a
+  map proof any more, so `insert`, `remove`, `filterSlots`, the derivation-link
+  and occupancy writes and `unshare` build only the cells; the in-place
+  insert's `fill` and `build` agreement premises stay in its specification
+  theorem (`insertCellWith_eq`) and no longer appear in its body.
+- **A CNode is built from a list.** `CNode.ofSlots rw xs` takes the
+  `(slot, capability)` list (the last pair for a slot wins, slots past
+  `2 ^ rw` are dropped) and builds the slot array with `slotArrayOf`; the
+  list's reading is `slotListGet`. Boot, the untyped carve
+  (`carvedCNode`), the trace harness and the suites pass lists or `[]`.
+- **`UniqueSlotMap` is deleted**, with `SeLe4n/Model/Object/UniqueSlotMap.lean`.
+  With it goes the Robin Hood table's `filter` (its only user), the table's
+  filter lemmas, and the two erase-of-absent-key lemmas it alone used.
+- **`slotsUnique` names what the slot array gives.** It was the table's
+  `invExtK`; it is now "every occupied slot lies within the slot array"
+  (`∀ s, cn.slots.get? s ≠ none → s.toNat < 2 ^ cn.radixWidth`), and
+  `slotsUnique_holds` proves it for every CNode from the array's size. The
+  theorems that take it as a premise keep it.
+
+D76 rows:
+
+| Theorem or definition | Old statement | New statement |
+|---|---|---|
+| `CNode` (structure) | fields `slotsGhost : Erased (UniqueSlotMap Capability)` and `slots_agree : ∀ s, slotsGhost.out.get? s = slotArrayGet cells s` | no such fields; the map is read from `cells` |
+| `CNode.slots` | `cn.slotsGhost.out : UniqueSlotMap Capability` | `fun s => slotArrayGet cn.cells s : GhostMap Slot Capability` |
+| `CNode.slots_agree` | a structure field | a theorem: `cn.slots.get? s = slotArrayGet cn.cells s` (`rfl`) |
+| `CNode.ofSlots`, `CNode.ofSlots_radixWidth` | over `m : UniqueSlotMap Capability` | over `xs : List (Slot × Capability)` |
+| `CNode.slots_ofSlots` | `(ofSlots rw m).slots = m.filter (fun s _ => s.toNat < 2 ^ rw)` | `(ofSlots rw xs).slots.get? s = if s.toNat < 2 ^ rw then slotListGet xs s else none` |
+| `slotArrayOf`, `slotArrayOf_size` | over `m : UniqueSlotMap Capability` | over `xs : List (Slot × Capability)` |
+| `slotArrayOf_agree` | `(∀ s, 2 ^ rw ≤ s.toNat → m.get? s = none) → ∀ s, m.get? s = slotArrayGet (slotArrayOf rw m) s` | `slotArrayGet_slotArrayOf`: `slotArrayGet (slotArrayOf rw xs) s = if s.toNat < 2 ^ rw then slotListGet xs s else none` |
+| `UniqueSlotMap.get?_ofListWF_of_bounded` | a list bounded below `2 ^ rw` gives `(ofListWF xs).get? s = none` at or past `2 ^ rw` | `slotListGet_of_bounded`: the same over `slotListGet xs s` |
+| `CNode.slotsUnique` (`slotsUnique_holds`) | `cn.slots.table.invExtK` | `∀ s, cn.slots.get? s ≠ none → s.toNat < 2 ^ cn.radixWidth` |
+| `CNode.lookup_mem_of_some` | `lookup slot = some cap → slot ∈ node.slots.table` | `lookup slot = some cap → (node.slots.get? slot).isSome = true` |
+| `CNode.mem_lookup_of_slotsUnique` | premise `slot ∈ node.slots.table` | premise `(node.slots.get? slot).isSome = true` |
+| `CNode.ext_of_fields` | premise `a.slotsGhost = b.slotsGhost` among the field equalities | no such premise |
+| `CNode.slots_remove`, `slots_filterSlots`, `insert_slots_of_addressable` | over `UniqueSlotMap.erase` / `filter` / `insert` | over `GhostMap.erase` / `filter` / `insert` |
+| `CNode.slots_ofSlots` simp attribute | `@[simp]` | not a simp lemma (it states one slot's reading) |
+
+Deletion audit:
+
+| Deleted | Kind | Why |
+|---|---|---|
+| `UniqueSlotMap` and its operations (`empty`, `insert`, `erase`, `filter`, `ofListWF`, `get?`), instances (`CoeHead`, `Repr`, `Inhabited`, `GetElem?`) and lemmas (`table_*`, `get?_empty`, `get?_insert`, `get?_erase`, `get?_filter`, `erase_of_get?_eq_none`, `keys_unique`) | the slot map's table type | the slot map is read from the slot array; `get?_ofListWF_of_bounded` is restated above, the rest are the `GhostMap` lemmas or definitional |
+| `CNode.insert_slots_agree`, `slotArrayGet_modify` | helpers: the agreement proof each CNode write carried | no field to prove |
+| `CNode.slotsWithMapping`, `slotsWithoutMapping`, `slotsWithFreeIndex` | the slot map after a derivation-link write | the map is read from the cells, which those writes change only in place |
+| `RHTable.filter`, `size_filter_le_capacity`, `size_filter_le_size`, `filter_preserves_invExt`, `filter_preserves_invExtK`, `filter_size_lt_capacity`, `filter_preserves_key`, `filter_get_subset`, `filter_get_pred`, `filter_getElem?_of_pred`, `filter_getElem?_iff`, `filter_filter_getElem?`, and the private fold helpers (`list_fold_filter_size_le`, `filter_fold_absent`, `filter_fold_present_step`, `filter_fold_present`, `filter_fold_absent_by_pred`, `filter_capacity_eq`) | the table's filter and its lemmas | the slot map's filter was its only user; the CNode guarantees they served (`revokeTargetLocal_slots_sub`, `projectKernelObject_idempotent`, `projectCNode_lookup_monotone`, the revoke authority lemma) are kept, proved over `GhostMap.get?_filter` |
+| `findLoop_eq_none_of_getLoop`, `RHTable.erase_of_get?_eq_none` | helpers of the slot map's erase-of-absent-key lemma | no user |
+| `RHTable.insertNoResize_get_eq`, `RHTable.insertNoResize_get_ne` | helpers of the filter's lookup lemmas | no user once the filter is gone |
+| `Erased`'s `Repr` instance, and the derived `Repr` of `CapDerivationTree` and `SchedulerState` | instances | the CNode's printer was the last compiled reader of `Erased`'s; the two derived printers, compiled but reached by nothing (each pinned so), were its only other users |
+
+The table's `filter` leaves the store-read census's table operations
+(`scripts/lean_store_read_census.py`, which refuses an operation that no longer
+exists), the two Tier 3 anchors and suite `#check`s that pinned its lookup
+characterisation, and the census rows of the deleted theorems; the compiled-reach
+and survivor pins of `UniqueSlotMap`'s instances and operations, and of the
+printers above, are removed, as are the survivor pins of the Robin Hood insert
+path and `Slot`'s decidable equality that the slot table's inserts kept in the
+linked image (survivors 2163 to 2143 per platform; nothing pins anything new).
+
 ## v0.37.134 — a CNode is read whole from its slot array
 
 WS-SX SX53.3 part 3.7.4.4 (the CNode's whole-map reads; the fourth part of the

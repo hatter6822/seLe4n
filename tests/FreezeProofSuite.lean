@@ -147,7 +147,7 @@ private def fp011_cnodeRadixMulti : IO Unit := do
 /-- FP-012: CNode radix — empty CNode slots all none -/
 private def fp012_cnodeRadixEmpty : IO Unit := do
   let cn : CNode :=
-    (SeLe4n.Model.CNode.ofSlots 4 SeLe4n.UniqueSlotMap.empty)
+    (SeLe4n.Model.CNode.ofSlots 4 [])
   let frozen := freezeObject (.cnode cn)
   match frozen with
   | .cnode fc =>

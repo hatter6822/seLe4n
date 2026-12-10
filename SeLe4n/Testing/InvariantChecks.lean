@@ -366,7 +366,7 @@ entry in an object whose memory was accounted, at retype time, by
 `2 ^ radixWidth` slots.
 
 The check is the **structural** property rather than the cardinality: slot keys
-are unique (`UniqueSlotMap`), so "every occupied index is below `slotCount`"
+are unique (one slot-array cell per slot), so "every occupied index is below `slotCount`"
 entails the count bound, and unlike the count it names the offending slot —
 which is the whole content of such a failure. -/
 private def cspaceSlotAddressableChecks (objectIds : List SeLe4n.ObjId) (st : SystemState) :

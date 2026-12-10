@@ -481,15 +481,14 @@ theorem projectKernelObject_withTaintWords (ctx : LabelingContext) (observer : I
 /-- WS-F3/F-22: `projectKernelObject` is idempotent — filtering twice yields
 observationally equivalent results to filtering once.
 
-WS-G5: With RHTable-backed CNode slots, idempotency is stated at the slot
-lookup level rather than structural equality, because `RHTable.filter`
-may reorder internal entries, making
-`(m.filter f).filter f ≠ m.filter f` structurally despite identical entries.
-For all non-CNode variants, structural equality holds directly. -/
+For a CNode, idempotency is stated at the slot lookup level: the slot map is
+read from the slot array (`CNode.slots_agree`), and filtering a slot's entry
+twice keeps what filtering it once keeps.  For all non-CNode variants,
+structural equality holds directly. -/
 theorem projectKernelObject_idempotent
     (ctx : LabelingContext) (observer : IfObserver) (obj : KernelObject)
     (slot : SeLe4n.Slot)
-    (hUniq : ∀ cn, obj = .cnode cn → cn.slotsUnique) :
+    (_hUniq : ∀ cn, obj = .cnode cn → cn.slotsUnique) :
     match projectKernelObject ctx observer (projectKernelObject ctx observer obj),
           projectKernelObject ctx observer obj with
     | .cnode cn1, .cnode cn2 => cn1.lookup slot = cn2.lookup slot
@@ -497,9 +496,10 @@ theorem projectKernelObject_idempotent
   cases obj with
   | cnode cn =>
     simp only [projectKernelObject, CNode.lookup, CNode.slots_withoutLinks, CNode.slots_filterSlots,
-      SeLe4n.UniqueSlotMap.get?, SeLe4n.UniqueSlotMap.filter]
-    -- WS-RC R4.A: project to `.table` for the underlying RHTable lemma.
-    exact SeLe4n.Kernel.RobinHood.RHTable.filter_filter_getElem? cn.slots.table _ slot (hUniq cn rfl).1
+      SeLe4n.GhostMap.get?_filter]
+    cases cn.slots.get? slot with
+    | none => rfl
+    | some c => simp only [Option.filter]; split <;> simp_all
   | _ => trivial
 
 /-- WS-F3/F-22: `projectKernelObject` preserves object type. -/

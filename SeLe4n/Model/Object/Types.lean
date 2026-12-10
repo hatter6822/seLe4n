@@ -14,7 +14,7 @@ import SeLe4n.Kernel.RobinHood
 -- (`Kernel.SchedContext` also re-exports the budget operations and their
 -- invariants, which would sit on the model layer's critical path).
 import SeLe4n.Kernel.SchedContext.Types
-import SeLe4n.Model.Object.UniqueSlotMap
+import SeLe4n.Model.GhostMap
 import SeLe4n.Model.Erased
 import SeLe4n.Model.Object.SlotOccupancy
 import SeLe4n.Kernel.InformationFlow.Taint
@@ -419,9 +419,8 @@ inductive CapTarget where
   | asidPool (pool : SeLe4n.ObjId)
   deriving Repr
 
-/-- WS-RC R4.A: `Inhabited CapTarget` for the `Capability` Inhabited
-    derivation needed by the `UniqueSlotMap` `GetElem?` `[s]` total-access
-    fallback. The chosen default is `.object SeLe4n.ObjId.sentinel`, matching
+/-- WS-RC R4.A: `Inhabited CapTarget`, for the `Capability` Inhabited
+    derivation. The chosen default is `.object SeLe4n.ObjId.sentinel`, matching
     the H-06/WS-E3 sentinel convention. -/
 instance : Inhabited CapTarget := ⟨.object SeLe4n.ObjId.sentinel⟩
 
@@ -4554,26 +4553,55 @@ its end. -/
     Option Capability :=
   if h : s.toNat < cells.size then cells[s.toNat] else none
 
-/-- WS-ZA ZA5.3: the `2 ^ rw`-entry slot array holding `m`'s capability at
-each slot below `2 ^ rw`. -/
-def slotArrayOf (rw : Nat) (m : SeLe4n.UniqueSlotMap Capability) :
-    Array (Option Capability) :=
-  Array.ofFn (n := 2 ^ rw) fun i => m.get? (SeLe4n.Slot.ofNat i.val)
+/-- The capability a list of `(slot, capability)` pairs gives `s`: the last
+pair at `s`, as inserting the pairs in order leaves it; `none` if no pair
+names `s`. -/
+def slotListGet (xs : List (SeLe4n.Slot × Capability)) (s : SeLe4n.Slot) :
+    Option Capability :=
+  xs.foldl (fun acc kv => if kv.1 = s then some kv.2 else acc) none
 
-theorem slotArrayOf_size (rw : Nat) (m : SeLe4n.UniqueSlotMap Capability) :
-    (slotArrayOf rw m).size = 2 ^ rw := by
+@[simp] theorem slotListGet_nil (s : SeLe4n.Slot) : slotListGet [] s = none := rfl
+
+/-- A list whose slots all lie below `2 ^ rw` gives nothing at or past
+`2 ^ rw`. -/
+theorem slotListGet_of_bounded (rw : Nat) (xs : List (SeLe4n.Slot × Capability))
+    (h : xs.all (fun p => decide (p.1.toNat < 2 ^ rw)) = true) :
+    ∀ s : SeLe4n.Slot, 2 ^ rw ≤ s.toNat → slotListGet xs s = none := by
+  intro s hs
+  unfold slotListGet
+  suffices ∀ acc : Option Capability, acc = none →
+      xs.foldl (fun acc kv => if kv.1 = s then some kv.2 else acc) acc = none from
+    this none rfl
+  induction xs with
+  | nil => intro acc hAcc; simpa using hAcc
+  | cons x xs ih =>
+    intro acc hAcc
+    simp only [List.all_cons, Bool.and_eq_true, decide_eq_true_eq] at h
+    simp only [List.foldl_cons]
+    apply ih h.2
+    have hNe : x.1 ≠ s := by intro e; subst e; omega
+    simp [hNe, hAcc]
+
+/-- WS-ZA ZA5.3: the `2 ^ rw`-entry slot array holding the capability `xs`
+gives each slot below `2 ^ rw`. -/
+def slotArrayOf (rw : Nat) (xs : List (SeLe4n.Slot × Capability)) :
+    Array (Option Capability) :=
+  Array.ofFn (n := 2 ^ rw) fun i => slotListGet xs (SeLe4n.Slot.ofNat i.val)
+
+theorem slotArrayOf_size (rw : Nat) (xs : List (SeLe4n.Slot × Capability)) :
+    (slotArrayOf rw xs).size = 2 ^ rw := by
   simp [slotArrayOf]
 
-/-- WS-ZA ZA5.3: a map holding nothing at or past `2 ^ rw` agrees with the
-slot array built from it. -/
-theorem slotArrayOf_agree (rw : Nat) (m : SeLe4n.UniqueSlotMap Capability)
-    (hb : ∀ s : SeLe4n.Slot, 2 ^ rw ≤ s.toNat → m.get? s = none) :
-    ∀ s, m.get? s = slotArrayGet (slotArrayOf rw m) s := by
-  intro s
+/-- WS-ZA ZA5.3: the slot array built from `xs` gives each slot below
+`2 ^ rw` what `xs` gives it, and nothing past. -/
+theorem slotArrayGet_slotArrayOf (rw : Nat) (xs : List (SeLe4n.Slot × Capability))
+    (s : SeLe4n.Slot) :
+    slotArrayGet (slotArrayOf rw xs) s =
+      if s.toNat < 2 ^ rw then slotListGet xs s else none := by
   unfold slotArrayGet
   by_cases h : s.toNat < 2 ^ rw
-  · simp [slotArrayOf, h]; rfl
-  · simp [slotArrayOf, h]; exact hb s (by omega)
+  · simp [slotArrayOf, h, SeLe4n.Slot.ofNat_toNat]
+  · simp [slotArrayOf, h]
 
 theorem slotArrayGet_set (cells : Array (Option Capability)) (i : Nat) (v : Option Capability)
     (h : i < cells.size) (s : SeLe4n.Slot) :
@@ -4609,29 +4637,17 @@ WS-SX SX2: the guard a resolution checks at a CNode is the **capability's**
 resolution step consumes the capability's guard width plus the CNode's
 `radixWidth` bits (`resolveAddressBits`).
 
-`slots` is backed by `SeLe4n.UniqueSlotMap Capability` — a smart-constructor
-wrapper around `RHTable Slot Capability` (the formally verified Robin Hood
-hash table providing O(1) amortized lookup, insert, and delete with
-machine-checked proofs).  The wrapper carries `RHTable.invExtK`
-(no-duplicate-keys ∧ `size < capacity` ∧ `4 ≤ capacity`) structurally at
-construction time.  The historical state-level `cspaceSlotUnique`
-predicate was deleted in the WS-RC R4.A close-out; per-CNode discharge
-is now via `SeLe4n.Model.CNode.slotsUnique_holds`.  Defined in
-`SeLe4n/Model/Object/UniqueSlotMap.lean`.
-
 WS-ZA ZA5.3: the slots the kernel reads and writes are `cells`, a fixed array
 of `2 ^ radixWidth` entries made with the CNode (seL4's `cte_t` array), so an
-insert or a removal writes one entry in place.  The map the theorems state
-their claims over is ghost state (`slotsGhost`, read as `CNode.slots`): the
-compiled kernel never builds it, and `slots_agree` says it holds the array's
-capability at every slot, so a slot at or past `2 ^ radixWidth` holds nothing.
-A CNode is built with `CNode.ofSlots`. -/
+insert or a removal writes one entry in place.  The slot map the theorems state
+their claims over (`CNode.slots`) is read from the array: a plain function of
+the slot, so a slot at or past `2 ^ radixWidth` holds nothing, and no
+uniqueness or well-formedness predicate rides along.  A CNode is built with
+`CNode.ofSlots`. -/
 structure CNode where
   radixWidth : Nat          -- width of slot index in bits (2^radixWidth slots)
-  slotsGhost : SeLe4n.Erased (SeLe4n.UniqueSlotMap Capability)
   cells      : Array (Option Capability)
   cells_size : cells.size = 2 ^ radixWidth
-  slots_agree : ∀ s, slotsGhost.out.get? s = slotArrayGet cells s
   /-- WS-ZA ZA5.3 part 4: each slot's derivation links (seL4's mapping-database
   words in `cte_t`), `slotLinkWords` words per slot: parent, first child, next
   and previous sibling, each a CNode word and a slot word, a word of 0 meaning
@@ -4656,10 +4672,14 @@ structure CNode where
   spare      : SpareCells
   deriving Repr
 
-/-- WS-ZA ZA5.3: the slot map the theorems read; ghost state, equal to the slot
-array at every slot (`CNode.slots_agree`). -/
-noncomputable def CNode.slots (cn : CNode) : SeLe4n.UniqueSlotMap Capability :=
-  cn.slotsGhost.out
+/-- WS-ZA ZA5.3: the slot map the theorems read: the slot array's capability at
+each slot (`slotArrayGet`), so nothing at or past `2 ^ radixWidth`. -/
+noncomputable def CNode.slots (cn : CNode) : SeLe4n.GhostMap SeLe4n.Slot Capability :=
+  fun s => slotArrayGet cn.cells s
+
+/-- The slot map answers every lookup as the slot array does. -/
+theorem CNode.slots_agree (cn : CNode) (s : SeLe4n.Slot) :
+    cn.slots.get? s = slotArrayGet cn.cells s := rfl
 
 /-- WS-ZA ZA5.3 part 6: a record of its own for each of a radix-`rw` CNode's
 slots, made with the CNode.  Each record targets an object named by its slot
@@ -4668,38 +4688,33 @@ def spareCellsFor (rw : Nat) : Array (Option Capability) :=
   Array.ofFn (n := 2 ^ rw) fun i =>
     some { target := .object ⟨i.val⟩, rights := AccessRightSet.empty }
 
-/-- WS-ZA ZA5.3: the CNode of the given geometry holding `m`'s capability at
-each slot below `2 ^ rw`; a slot at or past it holds nothing. -/
+/-- WS-ZA ZA5.3: the CNode of the given geometry holding, at each slot below
+`2 ^ rw`, the capability `xs` gives it (the last pair at a repeated slot); a
+slot at or past it holds nothing. -/
 def CNode.ofSlots (radixWidth : Nat)
-    (m : SeLe4n.UniqueSlotMap Capability) : CNode where
+    (xs : List (SeLe4n.Slot × Capability)) : CNode where
   radixWidth := radixWidth
-  slotsGhost := .mk (m.filter fun s _ => decide (s.toNat < 2 ^ radixWidth))
-  cells := slotArrayOf radixWidth m
+  cells := slotArrayOf radixWidth xs
   cells_size := slotArrayOf_size _ _
   links := Array.replicate (slotLinkWords * 2 ^ radixWidth) 0
   links_size := Array.size_replicate
-  occ := SlotOccupancy.buildWords (slotArrayOf radixWidth m) (slotArrayOf radixWidth m).size
+  occ := SlotOccupancy.buildWords (slotArrayOf radixWidth xs) (slotArrayOf radixWidth xs).size
     (Array.replicate (2 * 2 ^ radixWidth) 0) 0
   occ_size := by rw [SlotOccupancy.size_buildWords, Array.size_replicate]
-  occHead := SlotOccupancy.buildHead (slotArrayOf radixWidth m) (slotArrayOf radixWidth m).size 0
+  occHead := SlotOccupancy.buildHead (slotArrayOf radixWidth xs) (slotArrayOf radixWidth xs).size 0
   occ_agree := SlotOccupancy.build_encodes _ _
     (by rw [Array.size_replicate, slotArrayOf_size])
   spare := Squash.mk (spareCellsFor radixWidth)
-  slots_agree := fun s => by
-    rw [SeLe4n.Erased.out_mk, SeLe4n.UniqueSlotMap.get?_filter]
-    unfold slotArrayGet
-    by_cases h : s.toNat < 2 ^ radixWidth
-    · simp only [slotArrayOf, Array.size_ofFn, h, dite_true, Array.getElem_ofFn,
-        SeLe4n.Slot.ofNat_toNat]
-      cases m.get? s <;> simp [Option.filter]
-    · simp only [slotArrayOf, Array.size_ofFn, h, dite_false]
-      cases m.get? s <;> simp [Option.filter]
 
-@[simp] theorem CNode.ofSlots_radixWidth (rw : Nat) (m : SeLe4n.UniqueSlotMap Capability) :
-    (CNode.ofSlots rw m).radixWidth = rw := rfl
-@[simp] theorem CNode.slots_ofSlots (rw : Nat) (m : SeLe4n.UniqueSlotMap Capability) :
-    (CNode.ofSlots rw m).slots = m.filter fun s _ => decide (s.toNat < 2 ^ rw) := by
-  simp [CNode.ofSlots, CNode.slots]
+@[simp] theorem CNode.ofSlots_radixWidth (rw : Nat) (xs : List (SeLe4n.Slot × Capability)) :
+    (CNode.ofSlots rw xs).radixWidth = rw := rfl
+
+/-- The built CNode's slot map: what `xs` gives each slot below `2 ^ rw`, and
+nothing past. -/
+theorem CNode.slots_ofSlots (rw : Nat) (xs : List (SeLe4n.Slot × Capability)) (s : SeLe4n.Slot) :
+    (CNode.ofSlots rw xs).slots.get? s =
+      if s.toNat < 2 ^ rw then slotListGet xs s else none :=
+  slotArrayGet_slotArrayOf rw xs s
 
 /-- Maximum CSpace address width (matching ARM64 word size). -/
 def maxCSpaceDepth : Nat := 64

@@ -247,11 +247,6 @@ set_option maxRecDepth 8192
 #check @onCore_schedulingTransparency_label_invariant
 #check @onCore_label_monotone_strict
 
--- §1.6  The RobinHood filter characterisation SM8.A.5 completed
-#check @SeLe4n.Kernel.RobinHood.RHTable.filter_getElem?_of_pred
-#check @SeLe4n.Kernel.RobinHood.RHTable.filter_getElem?_iff
-
-
 -- §1.6  SM8.B — per-core non-interference (NonInterferencePerCore.lean).
 -- Every public symbol of the module, so a rename or removal fails the build.
 #check observableSlotsConfinedToCore
@@ -3046,7 +3041,7 @@ private def highSlotCap : Capability :=
   { target := .object highEndpoint, rights := AccessRightSet.ofList [.read] }
 /-- The raw CNode the fixture stores (both slots present, unredacted). -/
 private def probeCNodeValue : CNode :=
-  (SeLe4n.Model.CNode.ofSlots 4 (SeLe4n.UniqueSlotMap.ofListWF [(lowSlot, lowSlotCap), (highSlot, highSlotCap)]))
+  (SeLe4n.Model.CNode.ofSlots 4 ([(lowSlot, lowSlotCap), (highSlot, highSlotCap)]))
 
 /-- The CSpace root every fixture TCB names.
 
@@ -3057,7 +3052,7 @@ invariants exclude.  Both roots are therefore real objects, and §3.0 checks
 the well-formedness that makes them necessary.  Empty slots: this root exists to
 be *referenced*, and the redaction probe is `probeCNode`. -/
 private def rootCNodeValue : CNode :=
-  (SeLe4n.Model.CNode.ofSlots 8 (SeLe4n.UniqueSlotMap.ofListWF []))
+  (SeLe4n.Model.CNode.ofSlots 8 ([]))
 
 /-- The VSpace root every fixture TCB names.  Its ASID is distinct from any
 other in the fixture (it is the only VSpaceRoot), so the builder's ASID
@@ -5830,8 +5825,7 @@ carries read+write on `declassTargetA` (the wait and the signal). -/
 private def declassChainCNode : SeLe4n.ObjId := ⟨1033⟩
 
 private def declassChainCNodeValue : CNode :=
-  (SeLe4n.Model.CNode.ofSlots 4 (SeLe4n.UniqueSlotMap.ofListWF
-      [(SeLe4n.Slot.ofNat 2,
+  (SeLe4n.Model.CNode.ofSlots 4 ([(SeLe4n.Slot.ofNat 2,
         { target := .object declassTargetA,
           rights := AccessRightSet.ofList [.read, .write] })]))
 
@@ -7676,7 +7670,7 @@ private def suspendSlotCap : Capability :=
 resolution consumes every bit in one step and the leaf **is** this root — the
 single-level resolution `entryCapTarget` requires. -/
 private def suspendCNodeValue : CNode :=
-  (SeLe4n.Model.CNode.ofSlots 4 (SeLe4n.UniqueSlotMap.ofListWF [(suspendSlot, suspendSlotCap)]))
+  (SeLe4n.Model.CNode.ofSlots 4 ([(suspendSlot, suspendSlotCap)]))
 
 private def suspendCallerTcb : TCB :=
   { (TCB.withGuardedCSpaceRoot (mkTcb 1011 50 (some c1)) suspendCNode 60) with registerContext := SeLe4n.RegisterFile.withGprs 0x1000 0x8000 (fun r => if r == 0 then 1 else if r == 1 then SyscallId.tcbSuspend.msgInfoWithLabel 0 else if r == 7 then SyscallId.tcbSuspend.syscall.word else 0) }
@@ -7742,7 +7736,7 @@ private def ipcFootprintState : SystemState :=
   { niState with
       objects :=
         (((((niState.objects.insert ipcReceiverRoot
-              (.cnode (SeLe4n.Model.CNode.ofSlots 4 (SeLe4n.UniqueSlotMap.ofListWF [])))).insert
+              (.cnode (SeLe4n.Model.CNode.ofSlots 4 ([])))).insert
               ipcReplyId.toObjId
               (.reply { replyId := ipcReplyId, callerCode := SeLe4n.ThreadId.optCode (some lowQueued) })).insert
             ipcReceiver.toObjId (.tcb ipcReceiverTcb)).insert
@@ -8795,7 +8789,7 @@ private def withRefusalSeamAuditCap (st : SystemState) : SystemState :=
       { st with
           objects :=
             (st.objects.insert refusalSeamCNode (.cnode (SeLe4n.Model.CNode.ofSlots 4
-                (SeLe4n.UniqueSlotMap.ofListWF [(SeLe4n.Slot.ofNat 5,
+                ([(SeLe4n.Slot.ofNat 5,
                   { target := .auditTrail CapTarget.authorityCode,
                     rights := AccessRightSet.ofList [.read, .write] })])))).insert
               highCurrent.toObjId
@@ -10300,8 +10294,7 @@ private def declassNotifSlot : SeLe4n.Slot := SeLe4n.Slot.ofNat 5
 private def declassNotifCap : Capability :=
   { target := .object highNotification, rights := AccessRightSet.ofList [.write] }
 private def declassCapCNodeValue : CNode :=
-  (SeLe4n.Model.CNode.ofSlots 4 (SeLe4n.UniqueSlotMap.ofListWF
-    [(declassAuditSlot, declassAuditCap), (declassNotifSlot, declassNotifCap)]))
+  (SeLe4n.Model.CNode.ofSlots 4 ([(declassAuditSlot, declassAuditCap), (declassNotifSlot, declassNotifCap)]))
 private def declassSeamState : SystemState :=
   SeLe4n.Testing.withSenderCapAddrs
     { declassSignalState with

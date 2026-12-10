@@ -42,9 +42,9 @@ Machine-readable mirror: [`docs/codebase_map.json`](../../docs/codebase_map.json
   - `Object/Types.lean` — core data types: capability rights/targets, TCB,
     Endpoint, Notification, intrusive queue link fields, `IpcMessage` with
     bounded `Array` registers/caps (`maxMessageRegisters`=120, `maxExtraCaps`=3, WS-H12d).
-  - `Object/Structures.lean` — VSpaceRoot, CNode `UniqueSlotMap Capability`
-    slot store with O(1) operations (WS-G5 HashMap → WS-N4 `RHTable` →
-    WS-RC R4.A `UniqueSlotMap` structural promotion), KernelObject union, CDT helpers.
+  - `Object/Structures.lean` — VSpaceRoot, CNode slot array (`cells`, one
+    cell per slot index, written in place; the proof-side slot map is read
+    from it since SX53.3 part 3.7.4.5), KernelObject union, CDT helpers.
 - `SeLe4n/Model/State.lean`
   - global system-state composition and update helpers (including
     `SchedulerState.runQueue : RunQueue` priority-bucketed run queue, WS-G4, and the service/IRQ/CDT state stores — HashMap-backed at WS-H7, `RHTable`-backed since WS-Q2).

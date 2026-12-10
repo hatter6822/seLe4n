@@ -1256,9 +1256,9 @@ private def stCapBase : SystemState :=
   (BootstrapBuilder.empty
     |>.withObject capEp (.endpoint {})
     |>.withObject capCallerCn (.cnode
-        (SeLe4n.Model.CNode.ofSlots 4 (SeLe4n.UniqueSlotMap.ofListWF [(payloadSrcSlot, payloadCap)])))
+        (SeLe4n.Model.CNode.ofSlots 4 ([(payloadSrcSlot, payloadCap)])))
     |>.withObject capServerCn (.cnode
-        (SeLe4n.Model.CNode.ofSlots 4 (SeLe4n.UniqueSlotMap.ofListWF [])))
+        (SeLe4n.Model.CNode.ofSlots 4 ([])))
     |>.withObject capCaller.toObjId (.tcb ((mkTcb 852 40 none).withCSpaceRoot capCallerCn))
     |>.withObject capServer.toObjId (.tcb ((mkTcb 853 50 (some c1)).withCSpaceRoot capServerCn))
     |>.withObject capReply.toObjId (.reply { replyId := capReply })
@@ -3712,7 +3712,7 @@ no-op. -/
 private def stOrphanHeadReplyRecv : SystemState :=
   (BootstrapBuilder.empty
     |>.withObject cnRoot (.cnode
-        (SeLe4n.Model.CNode.ofSlots 4 (SeLe4n.UniqueSlotMap.ofListWF [])))
+        (SeLe4n.Model.CNode.ofSlots 4 ([])))
     |>.withObject orphanEp (.endpoint
         (Endpoint.ofQueues ({ head := some orphanSender, tail := some orphanSender } : IntrusiveQueue) {}))
     |>.withObject orphanReply.toObjId (.reply

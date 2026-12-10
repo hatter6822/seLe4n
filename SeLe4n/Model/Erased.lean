@@ -58,8 +58,6 @@ theorem ext {α : Sort u} {a b : Erased α} (h : a.out = b.out) : a = b := by
 
 instance {α : Sort u} [Inhabited α] : Inhabited (Erased α) := ⟨mk default⟩
 
-instance {α : Type u} : Repr (Erased α) := ⟨fun _ _ => "<ghost>"⟩
-
 end Erased
 
 end SeLe4n

@@ -18,9 +18,9 @@ open SeLe4n.Kernel.Concurrency (bootCoreId)
 
 -- WS-RC R4.A close-out (Phase A2.c4): the historical state-level
 -- `cspaceSlotUnique` predicate and its `cspaceSlotUnique_trivial`
--- discharge helper have been deleted.  Per-CNode slot uniqueness is now
--- carried structurally by `CNode.slots : UniqueSlotMap Capability` via
--- the `UniqueSlotMap.hWF` field; the canonical discharge is
+-- discharge helper have been deleted.  Per-CNode slot uniqueness holds by
+-- construction: a CNode's slot map is read from its slot array, one cell per
+-- slot index (`CNode.slots`, `CNode.slots_agree`); the canonical discharge is
 -- `SeLe4n.Model.CNode.slotsUnique_holds` (or its plan-named alias
 -- `SeLe4n.Model.CNode.cnode_slots_unique`).
 
@@ -505,8 +505,8 @@ standalone operation-correctness lemmas in `Authority.lean`.
   Builder.lean AF5-F annotation for the rationale.
 
 WS-RC R4.A.6: The historical `cspaceSlotUnique` conjunct was removed when
-`CNode.slots : SeLe4n.UniqueSlotMap Capability` carried the slot-uniqueness
-witness structurally at construction time (via `UniqueSlotMap.hWF`).  The
+the CNode's slot map carried slot uniqueness structurally; since SX53.3 part
+3.7.4.5 the slot map is read from the slot array, one cell per slot index.  The
 bundle now has **7** conjuncts: the R4.A.6 close-out retired `cspaceSlotUnique`
 (7 → 6), PR #822 Phase H #1.a added `replyCapPointsToValidReply` (the 7th,
 6 → 7) so the step-preserved bundle rules out dangling `.replyCap` slots (since
@@ -1152,25 +1152,14 @@ theorem CNode.remove_radixWidth_eq (cn : CNode) (slot : SeLe4n.Slot) :
 -- this project retires; the survivor is the one at the transition.
 
 theorem CNode.remove_slots_sub (cn : CNode) (slot : SeLe4n.Slot)
-    (hUniq : cn.slotsUnique) :
+    (_hUniq : cn.slotsUnique) :
     ∀ (s : SeLe4n.Slot) (cap : Capability),
       (cn.remove slot).slots.get? s = some cap → cn.slots.get? s = some cap := by
   intro s cap hLookup
-  simp only [CNode.slots_remove, SeLe4n.UniqueSlotMap.get?,
-    SeLe4n.UniqueSlotMap.erase] at hLookup
-  by_cases h : (slot == s) = true
-  · -- s = slot: erase returns none, contradicting some cap
-    have hEq : slot = s := eq_of_beq h
-    rw [← hEq] at hLookup
-    have := SeLe4n.Kernel.RobinHood.RHTable.get_after_erase_eq cn.slots.table slot hUniq.1
-    rw [this] at hLookup; exact absurd hLookup (by simp)
-  · -- s ≠ slot: erase preserves lookup
-    have hNe : slot ≠ s := fun heq => h (beq_iff_eq.mpr heq)
-    have := SeLe4n.Kernel.RobinHood.RHTable.getElem?_erase_ne_K cn.slots.table slot s
-      (fun hb => hNe (eq_of_beq hb)) hUniq
-    rw [this] at hLookup
-    show cn.slots.table.get? s = some cap
-    exact hLookup
+  rw [CNode.slots_remove] at hLookup
+  by_cases h : slot = s
+  · subst h; rw [SeLe4n.GhostMap.get?_erase_self] at hLookup; cases hLookup
+  · rwa [SeLe4n.GhostMap.get?_erase_ne _ h] at hLookup
 
 /-- WS-H13: CNode.revokeTargetLocal preserves radixWidth and has slot subset. -/
 theorem CNode.revokeTargetLocal_radixWidth_eq (cn : CNode) (slot : SeLe4n.Slot) (target : CapTarget) :
@@ -1208,11 +1197,10 @@ theorem cdtPredicates_through_reply_path
     cdtAcyclicity_of_cdt_eq st _ hAcyclic hEnsCdt⟩
 
 theorem CNode.revokeTargetLocal_slots_sub (cn : CNode) (sourceSlot : SeLe4n.Slot) (target : CapTarget)
-    (hUniq : cn.slotsUnique) :
+    (_hUniq : cn.slotsUnique) :
     ∀ (s : SeLe4n.Slot) (cap : Capability),
       (cn.revokeTargetLocal sourceSlot target).slots.get? s = some cap →
       cn.slots.get? s = some cap := by
   intro s cap hLookup
-  simp only [CNode.revokeTargetLocal, CNode.slots_filterSlots, SeLe4n.UniqueSlotMap.get?,
-    SeLe4n.UniqueSlotMap.filter] at hLookup
-  exact SeLe4n.Kernel.RobinHood.RHTable.filter_get_subset cn.slots.table _ s cap hUniq.1 hLookup
+  rw [CNode.revokeTargetLocal, CNode.slots_filterSlots, SeLe4n.GhostMap.get?_filter] at hLookup
+  exact (Option.filter_eq_some_iff.1 hLookup).1

@@ -10,13 +10,13 @@
 /-!
 # Ghost sets and ghost maps
 
-The proof-only sets and maps the state carries inside `Erased` (the object
-index set, the lifecycle's object-type map, a CNode's slot map).  Each is a
-plain function: a set answers membership, a map answers a lookup, and a write
-is the function rewritten at one key.  No well-formedness predicate rides
-along, so no proof carries one.  Every operation is `noncomputable`: ghost
-state is erased by the compiler (`Erased`), so none of them is ever run, and
-none puts a constant in the kernel image.
+The proof-only sets and maps the theorems read: the ones the state carries
+inside `Erased` (the object index set, the lifecycle's object-type map) and a
+CNode's slot map, read from its slot array (`CNode.slots`).  Each is a plain
+function: a set answers membership, a map answers a lookup, and a write is the
+function rewritten at one key.  No well-formedness predicate rides along, so no
+proof carries one.  Every operation is `noncomputable`, so none of them is ever
+run, and none puts a constant in the kernel image.
 -/
 
 namespace SeLe4n
@@ -102,6 +102,13 @@ noncomputable instance : GetElem? (GhostMap α β) α β (fun m a => (m a).isSom
 @[simp] theorem get?_emptyCollection (a : α) : ({} : GhostMap α β).get? a = none := rfl
 
 @[simp] theorem get?_default (a : α) : (default : GhostMap α β).get? a = none := rfl
+
+/-- `m` keeping only the entries `f` keeps. -/
+noncomputable def filter (m : GhostMap α β) (f : α → β → Bool) : GhostMap α β :=
+  fun x => (m x).filter (f x)
+
+theorem get?_filter (m : GhostMap α β) (f : α → β → Bool) (a : α) :
+    (m.filter f).get? a = (m.get? a).filter (f a) := rfl
 
 variable [DecidableEq α]
 

@@ -196,7 +196,7 @@ theorem FinalisingDeleteChain.slotsShrink {ec : Concurrency.CoreId} {st st' : Sy
 theorem cnode_slotCap_ne_none_iff (cn : CNode) (i : Nat) :
     (KernelObject.cnode cn).slotCap (SeLe4n.Slot.ofNat i) ≠ none ↔
       SlotOccupancy.occupied cn.cells i = true := by
-  simp only [KernelObject.slotCap, CNode.lookup, CNode.slots, cn.slots_agree, slotArrayGet,
+  simp only [KernelObject.slotCap, CNode.lookup, cn.slots_agree, slotArrayGet,
     SlotOccupancy.occupied, SeLe4n.Slot.ofNat, SeLe4n.Slot.toNat]
   by_cases h : i < cn.cells.size
   · simp [h, Array.getD_eq_getD_getElem?, Option.isSome_iff_ne_none]

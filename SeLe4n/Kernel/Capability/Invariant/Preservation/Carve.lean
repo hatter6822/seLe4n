@@ -558,7 +558,7 @@ theorem CarveRequest.object_slotCap (untypedId childId : SeLe4n.ObjId) (ut : Unt
     · rfl
   all_goals
     simp [CarveRequest.object, KernelObject.slotCap, carvedCNode,
-      CNode.lookup, CNode.slots_ofSlots, UniqueSlotMap.get?_filter, UniqueSlotMap.get?_empty]
+      CNode.lookup, CNode.slots_ofSlots, slotListGet_nil]
 
 /-- A carved object holds no derivation link: every link word of a carved CNode
 and of a carved thread's space slots is 0. -/

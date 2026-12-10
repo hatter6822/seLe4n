@@ -8076,11 +8076,6 @@ run_check "INVARIANT" rg -n '^theorem onCore_schedulingTransparency($|[ ({:\[\]]
 run_check "INVARIANT" rg -n 'activeDomainOnCore c' SeLe4n/Kernel/InformationFlow/ObservableStatePerCore.lean
 run_check "INVARIANT" rg -n '^theorem onCore_schedulingTransparency_label_invariant($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/ObservableStatePerCore.lean
 run_check "INVARIANT" rg -n '^theorem onCore_label_monotone_strict($|[ ({:\[\]])' SeLe4n/Kernel/InformationFlow/ObservableStatePerCore.lean
-# SM8.A.5 substrate: the RobinHood filter-lookup characterisation completed.
-# `filter_get_subset` + `filter_get_pred` gave only one direction, so a monotone
-# predicate change could not be transported through a CNode's slot filter.
-run_check "INVARIANT" rg -n '^theorem RHTable.filter_getElem\?_of_pred' SeLe4n/Kernel/RobinHood/Bridge.lean
-run_check "INVARIANT" rg -n '^theorem RHTable.filter_getElem\?_iff' SeLe4n/Kernel/RobinHood/Bridge.lean
 # SM8.A.6 suite + module registrations (Tier-2 runner, lakefile, staged anchor).
 run_check "INVARIANT" rg -n '^def runSmpInformationFlowChecks($|[ ({:\[\]])' tests/SmpInformationFlowSuite.lean
 run_check "INVARIANT" rg -n '^  runObjectContentOrderChecks' tests/SmpInformationFlowSuite.lean

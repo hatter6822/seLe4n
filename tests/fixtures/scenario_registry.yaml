@@ -782,7 +782,7 @@ scenarios:
     source: tests/RobinHoodSuite.lean
     function: rhInt002_revokeTargetLocal
     subsystem: Capability
-    description: "CNode.revokeTargetLocal with RHTable filter"
+    description: "CNode.revokeTargetLocal filters the slot array"
   RH-INT-004:
     source: tests/RobinHoodSuite.lean
     function: rhInt004_slotCountBounded

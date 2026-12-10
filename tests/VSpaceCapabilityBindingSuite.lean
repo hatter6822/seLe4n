@@ -736,8 +736,7 @@ private def carveScenario : SystemState :=
           { regionBase := SeLe4n.PAddr.ofNat carveDevBase, regionSize := 0x1000,
             isDevice := true })
       |>.withObject carveCn (.cnode
-          (SeLe4n.Model.CNode.ofSlots 4 (SeLe4n.UniqueSlotMap.ofListWF
-              [(SeLe4n.Slot.ofNat slotUtRetype, frameCapTo carveUt [.read, .write, .retype]),
+          (SeLe4n.Model.CNode.ofSlots 4 ([(SeLe4n.Slot.ofNat slotUtRetype, frameCapTo carveUt [.read, .write, .retype]),
                (SeLe4n.Slot.ofNat slotOwnCnRW, frameCapTo carveCn [.read, .write]),
                (SeLe4n.Slot.ofNat slotOwnVsp, frameCapTo carveVsp [.read, .write]),
                (SeLe4n.Slot.ofNat slotUtNoRetype, frameCapTo carveUt [.read, .write]),

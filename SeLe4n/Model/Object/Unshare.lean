@@ -183,9 +183,6 @@ def KernelObject.unshareImpl : KernelObject → KernelObject
   | .cnode c => .cnode { c with
       cells := c.cells.map unshareSlotCell
       cells_size := by rw [Array.size_map]; exact c.cells_size
-      slots_agree := by
-        have h : unshareSlotCell = id := funext unshareSlotCell_eq
-        rw [h, Array.map_id]; exact c.slots_agree
       links := c.links.map opaqueId
       links_size := by rw [Array.size_map]; exact c.links_size
       occ := c.occ.map opaqueId
@@ -231,7 +228,7 @@ def KernelObject.unshareImpl : KernelObject → KernelObject
     have hC : unshareSlotCell = id := funext unshareSlotCell_eq
     simp only [KernelObject.unshare, KernelObject.unshareImpl, hC, hIdN, Array.map_id, 
       KernelObject.cnode.injEq]
-    exact CNode.ext_of_fields rfl rfl rfl rfl rfl rfl
+    exact CNode.ext_of_fields rfl rfl rfl rfl rfl
   case vspaceRoot v =>
     simp only [KernelObject.unshare, KernelObject.unshareImpl, opaqueId, RHTable.unshare,
       TableEntries.unshare, KernelObject.vspaceRoot.injEq]

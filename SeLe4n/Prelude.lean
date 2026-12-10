@@ -1707,7 +1707,6 @@ theorem RHTable_getElem?_eq_get? {α β : Type} [BEq α] [Hashable α] [LawfulBE
    - `RHTable_erase_preserves_invExtK`: erase preserves kernel invariant
    - `RHTable_get?_erase_ne_K` / `RHTable_getElem?_erase_K`: lookup after erase
    - `RHTable_insert_preserves_invExtK`: insert preserves kernel invariant
-   - `RHTable_filter_preserves_invExtK` / `_key` / `_filter_getElem?`: filter properties
    - `RHTable_size_insert_bound` / `_erase_bound`: size bounds
    - `RHTable_fold_preserves`: fold induction principle
    See `SeLe4n/Kernel/RobinHood/Invariant/` for the actively-used proof

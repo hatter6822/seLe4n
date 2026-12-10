@@ -92,7 +92,6 @@ theorem cspaceRevoke_local_target_reduction
                 (SystemState.lookupSlotCap_eq_of_objects_eq stMid storedState
                   { cnode := addr.cnode, slot := slot } hMidEq)
               simpa [hEq] using hLookup
-            have hUniq := SeLe4n.Model.CNode.slotsUnique_holds cn
             -- Extract that the filtered table lookup succeeds at `slot`
             have hFilterLookup : (cn.revokeTargetLocal addr.slot parent.target).lookup slot = some cap := by
               simp only [storedState, revokedObj, SystemState.lookupSlotCap, SystemState.lookupCNode,
@@ -100,15 +99,11 @@ theorem cspaceRevoke_local_target_reduction
               rw [RHTable_getElem?_insert st.objects _ _ hObjInv] at hLookupStored
               simp [CNode.lookup] at hLookupStored
               exact hLookupStored
-            -- Convert to get? form for RHTable bridge lemmas
-            -- WS-RC R4.A: project to `.table` for the underlying RHTable bridge.
-            have hFilterGet : (cn.slots.filter (fun s c => s == addr.slot || !(c.target == parent.target))).table.get? slot = some cap := by
-              rw [CNode.revokeTargetLocal, CNode.lookup, CNode.slots_filterSlots] at hFilterLookup
-              simp only [SeLe4n.UniqueSlotMap.get?] at hFilterLookup
-              exact hFilterLookup
-            -- By filter_get_pred, the predicate holds for (slot, cap)
-            have hPredTrue := SeLe4n.Kernel.RobinHood.RHTable.filter_get_pred cn.slots.table
-              (fun s c => s == addr.slot || !(c.target == parent.target)) slot cap hUniq.1 hFilterGet
+            -- The filter kept `(slot, cap)`, so its predicate holds there.
+            have hPredTrue : (slot == addr.slot || !(cap.target == parent.target)) = true := by
+              rw [CNode.revokeTargetLocal, CNode.lookup, CNode.slots_filterSlots,
+                SeLe4n.GhostMap.get?_filter, Option.filter_eq_some_iff] at hFilterLookup
+              exact hFilterLookup.2
             -- hPredTrue : (slot == addr.slot || !(cap.target == parent.target)) = true
             by_cases hSlot : slot = addr.slot
             · exact hSlot
@@ -518,9 +513,9 @@ theorem badge_merge_idempotent
 -- ============================================================================
 
 /-- WS-RC R4.A close-out: Lookup soundness holds unconditionally for
-every system state.  `CNode.lookup` delegates directly to
-`HashMap.getElem?` via the `UniqueSlotMap` backing, so the equation
-`CNode.lookup slot = cn.slots[slot]?` is definitional and
+every system state.  `CNode.lookup` reads the slot map, which is read from
+the slot array, so the equation `CNode.lookup slot = cn.slots[slot]?` is
+definitional and
 `SystemState.lookupSlotCap` simply forwards the witness.  No
 preconditions are needed; this theorem replaces the historical bridge
 `cspaceLookupSound_of_cspaceSlotUnique` from `cspaceSlotUnique` to
@@ -557,8 +552,8 @@ theorem lifecycleAuthorityMonotonicity_holds (st : SystemState)
 from the 5 remaining state-level proof obligations.
 
 The slot-uniqueness witness is no longer a state-level conjunct — it
-lives structurally on `CNode.slots : UniqueSlotMap` (every `CNode` value
-carries `UniqueSlotMap.hWF` by construction).  Callers that need to
+holds structurally (every `CNode`'s slot map is read from its slot array,
+one cell per slot).  Callers that need to
 build a bundle from primitive ingredients use this helper. -/
 theorem capabilityInvariantBundle_of_components
     (st : SystemState)

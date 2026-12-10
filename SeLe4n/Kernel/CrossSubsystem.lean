@@ -3001,16 +3001,14 @@ under the structural-fix policy (`§1.5 false-positive structural
 closures`).  **All four sub-tasks are LANDED with full type-level
 structural promotion.**
 
-* **R4.A (DEEP-MODEL-01)** — `CNode.slots : SeLe4n.UniqueSlotMap
-  Capability` carries `RHTable.invExtK` structurally at construction
-  time via the smart constructors `empty`, `insert`, `erase`,
-  `filter`, `ofListWF` (in `SeLe4n/Model/Object/UniqueSlotMap.lean`).
-  The historical state-level `cspaceSlotUnique` predicate (and its
+* **R4.A (DEEP-MODEL-01)** — a CNode's slot map holds one entry per
+  slot index by construction: since SX53.3 part 3.7.4.5 it is read from
+  the CNode's slot array (`CNode.slots`, `CNode.slots_agree`), one cell
+  per slot, so no slot is held twice.  The historical state-level `cspaceSlotUnique` predicate (and its
   trivial discharge helper) were deleted in the WS-RC R4.A close-out;
   per-CNode discharge is now directly via
   `SeLe4n.Model.CNode.slotsUnique_holds` (or its plan-named alias
-  `SeLe4n.Model.CNode.cnode_slots_unique`).  Structural witness:
-  `SeLe4n.UniqueSlotMap.keys_unique`.
+  `SeLe4n.Model.CNode.cnode_slots_unique`).
 * **R4.B (DEEP-CAP-04)** — `RetypeTarget` carries a `ScrubToken`
   witness derivable only from `lifecyclePreRetypeCleanup_ok`.  The
   no-bypass property is codified by

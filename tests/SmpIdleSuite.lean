@@ -1020,7 +1020,7 @@ private def runBootUntypedCapabilityChecks : IO Unit := do
       hMappings := fun _ h => nomatch h }
   let cnEntry (slots : List (SeLe4n.Slot × Capability)) : SeLe4n.Platform.Boot.ObjectEntry :=
     { id := ⟨111⟩
-      obj := .cnode (SeLe4n.Model.CNode.ofSlots 4 (SeLe4n.UniqueSlotMap.ofListWF slots))
+      obj := .cnode (SeLe4n.Model.CNode.ofSlots 4 (slots))
       hSlots := fun _ h => by cases h; exact SeLe4n.Model.CNode.slotsUnique_holds _
       hMappings := fun _ h => nomatch h }
   let withSlots (slots : List (SeLe4n.Slot × Capability)) : SeLe4n.Platform.Boot.PlatformConfig :=
@@ -1060,7 +1060,7 @@ private def runBootCapabilityLiveChecks : IO Unit := do
       hMappings := fun _ h => nomatch h }
   let cnEntry (slots : List (SeLe4n.Slot × Capability)) : SeLe4n.Platform.Boot.ObjectEntry :=
     { id := cnId
-      obj := .cnode (SeLe4n.Model.CNode.ofSlots 4 (SeLe4n.UniqueSlotMap.ofListWF slots))
+      obj := .cnode (SeLe4n.Model.CNode.ofSlots 4 (slots))
       hSlots := fun _ h => by cases h; exact SeLe4n.Model.CNode.slotsUnique_holds _
       hMappings := fun _ h => nomatch h }
   let withSlots (slots : List (SeLe4n.Slot × Capability)) : SeLe4n.Platform.Boot.PlatformConfig :=
@@ -1119,7 +1119,7 @@ private def runBootInterruptHandlerChecks : IO Unit := do
   let cnId : SeLe4n.ObjId := ⟨131⟩
   let cnEntry (slots : List (SeLe4n.Slot × Capability)) : SeLe4n.Platform.Boot.ObjectEntry :=
     { id := cnId
-      obj := .cnode (SeLe4n.Model.CNode.ofSlots 4 (SeLe4n.UniqueSlotMap.ofListWF slots))
+      obj := .cnode (SeLe4n.Model.CNode.ofSlots 4 (slots))
       hSlots := fun _ h => by cases h; exact SeLe4n.Model.CNode.slotsUnique_holds _
       hMappings := fun _ h => nomatch h }
   let withSlots (slots : List (SeLe4n.Slot × Capability)) : SeLe4n.Platform.Boot.PlatformConfig :=

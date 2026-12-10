@@ -11,7 +11,7 @@
 # Robin Hood Hash Table — Core Types and Operations
 
 V7-C: All public `RHTable` operations (`get?`, `contains`, `insert`, `erase`,
-`filter`, `resize`, `ofList`, `toList`) require `[LawfulBEq α]` as an explicit
+`resize`, `ofList`, `toList`) require `[LawfulBEq α]` as an explicit
 API-level constraint. This ensures that key equality is propositionally sound
 (i.e., `a == b = true → a = b`), which is necessary for the correctness proofs
 in `Invariant/` and `Bridge.lean`. All kernel identifier types (`ObjId`,
@@ -946,40 +946,6 @@ theorem findLoop_eq_findIdxLoop [BEq α] [Hashable α] (capacity : Nat) (hCapPos
       · split
         · simp
         · exact findLoop_eq_findIdxLoop capacity hCapPos fuel' _ k _ slots hLen
-
-/-- A key the lookup does not find is a key the erase's probe does not find:
-the two loops stop at the same slots, and `findLoop` names a slot only where
-`getLoop` answers its entry. -/
-theorem findLoop_eq_none_of_getLoop [BEq α] [Hashable α] (capacity : Nat)
-    (hCapPos : 0 < capacity) :
-    ∀ (fuel idx : Nat) (k : α) (d : Nat) (slots : Array (Option (RHEntry α β)))
-      (hLen : slots.size = capacity),
-      getLoop fuel idx k d slots capacity hLen hCapPos = none →
-        findLoop fuel idx k d slots capacity hLen hCapPos = none
-  | 0, _, _, _, _, _, _ => rfl
-  | fuel' + 1, idx, k, d, slots, hLen, h => by
-    unfold getLoop at h
-    unfold findLoop
-    dsimp only at h ⊢
-    split
-    · rfl
-    · next e hs =>
-      simp only [hs] at h
-      split
-      · next hk => simp [hk] at h
-      · next hk =>
-        simp only [hk, Bool.false_eq_true, if_false] at h
-        split
-        · rfl
-        · next hd =>
-          simp only [hd, if_false] at h
-          exact findLoop_eq_none_of_getLoop capacity hCapPos fuel' _ k _ slots hLen h
-
-/-- **An erase of an absent key leaves the table as it was.** -/
-theorem RHTable.erase_of_get?_eq_none [BEq α] [Hashable α] [LawfulBEq α]
-    (t : RHTable α β) (k : α) (h : t.get? k = none) : t.erase k = t := by
-  have hf := findLoop_eq_none_of_getLoop t.capacity t.hCapPos _ _ k 0 t.slots t.hSlotsLen h
-  simp only [RHTable.erase, hf]
 
 /-- WS-ZA ZA5.4: `erase` at the slot `i` the probe found: the slot cleared, the
 entries after it shifted back, one entry fewer. -/

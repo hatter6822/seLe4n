@@ -219,7 +219,7 @@ private def rhInt001_cnodeLookupInsertRemove : IO Unit := do
   expect "RH-INT-001e other slot preserved" (cn.lookup (SeLe4n.Slot.ofNat 1) == some cap2)
 
 open CNode in
-/-- RH-INT-002: CNode.revokeTargetLocal with RHTable filter -/
+/-- RH-INT-002: CNode.revokeTargetLocal filters the slot array -/
 private def rhInt002_revokeTargetLocal : IO Unit := do
   let target := CapTarget.object ⟨50⟩
   let otherTarget := CapTarget.object ⟨99⟩

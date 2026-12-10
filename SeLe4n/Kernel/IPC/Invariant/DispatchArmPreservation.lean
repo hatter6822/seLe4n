@@ -4199,7 +4199,7 @@ theorem CarveRequest.object_replacementFresh (untypedId childId : SeLe4n.ObjId)
     retypeReplacementFresh (req.object untypedId childId ut idx) := by
   cases req <;>
     simp [CarveRequest.object, retypeReplacementFresh, carvedTcb, carvedCNode, CNode.lookup,
-      CNode.slots_ofSlots, UniqueSlotMap.get?_filter, UniqueSlotMap.get?_empty, Reply.empty,
+      CNode.slots_ofSlots, slotListGet_nil, Reply.empty,
       TCB.spaceSlotCaps, Endpoint.ofQueues]
 
 /-- **WS-BP BP7.1, every kind since WS-ZA ZA5.4 part 14**: a carve out of an

@@ -201,7 +201,6 @@ structure SchedulerState where
       outside the per-core lock-footprint obligations and outside the
       information-flow projection (`reschedulePending_write_preserves_projection`). -/
   reschedulePending : PerCoreFlags := PerCoreFlags.none
-  deriving Repr
 
 /-! ### WS-SM SM4.B.8: per-core scheduler-state accessors (path-a)
 

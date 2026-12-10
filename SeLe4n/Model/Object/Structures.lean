@@ -1098,23 +1098,18 @@ namespace CNode
 open SeLe4n.Kernel.RobinHood
 
 def empty : CNode :=
-  ofSlots 0 SeLe4n.UniqueSlotMap.empty
+  ofSlots 0 []
 
-/-- Construct an empty CNode of radix `rw` (`2 ^ rw` slots).
-    WS-RC R4.A: `s` is now `UniqueSlotMap Capability` carrying `invExtK`
-    structurally. Callers that previously passed `RHTable.empty 16` should
-    pass `SeLe4n.UniqueSlotMap.empty`; callers that built tables from
-    literals via `RHTable.ofList` should use `SeLe4n.UniqueSlotMap.ofListWF`. -/
-
+/-- Construct an empty CNode of radix `rw` (`2 ^ rw` slots). -/
 def mk' (rw : Nat) : CNode :=
-  ofSlots rw SeLe4n.UniqueSlotMap.empty
+  ofSlots rw []
 
 /-- Number of addressable slots represented by this CNode radix width. -/
 def slotCount (node : CNode) : Nat :=
   2 ^ node.radixWidth
 
-/-- WS-G5/F-P03: O(1) amortized slot lookup via `RHTable.get?`.  WS-ZA ZA5.3:
-compiled code reads the slot array instead (`lookup_eq_lookupCells`). -/
+/-- The slot's capability, read through the slot map.  WS-ZA ZA5.3: compiled
+code reads the slot array (`lookup_eq_lookupCells`). -/
 noncomputable def lookup (node : CNode) (slot : SeLe4n.Slot) : Option Capability :=
   node.slots.get? slot
 
@@ -1123,8 +1118,8 @@ a caller that matches the result builds no `some` (WS-ZA ZA2.5). -/
 @[inline] def lookupCells (node : CNode) (slot : SeLe4n.Slot) : Option Capability :=
   slotArrayGet node.cells slot
 
-/-- WS-ZA ZA5.3: the map and the slot array answer every lookup alike
-(`slots_agree`), so compiled code reads the array. -/
+/-- WS-ZA ZA5.3: the slot map is the slot array's (`slots_agree`), so compiled
+code reads the array. -/
 @[csimp] theorem lookup_eq_lookupCells : @lookup = @lookupCells := by
   funext node slot; exact node.slots_agree slot
 
@@ -1479,8 +1474,7 @@ theorem occ_agree_empty (node : CNode) (i : Nat) :
       · next e => obtain ⟨rfl, -⟩ := e; simpa using ho
       · rfl)⟩
 
-/-- WS-G5/F-P03: O(1) amortized slot insert via `RHTable.insert`.
-RHTable key uniqueness (noDupKeys invariant) ensures the old entry for `slot` is replaced.
+/-- WS-G5/F-P03: O(1) slot insert; the old entry for `slot` is replaced.
 
 WS-ZA ZA5.3: the capability is written into the slot's array entry in place.
 A slot at or past `2 ^ radixWidth` has no entry, so inserting there leaves the
@@ -1489,16 +1483,8 @@ CNode unchanged; `cspaceInsertSlot` refuses such a slot before it gets here
 noncomputable def insert (node : CNode) (slot : SeLe4n.Slot) (cap : Capability) : CNode :=
   if h : slot.toNat < node.cells.size then
     { node with
-      slotsGhost := node.slotsGhost.map (·.insert slot cap)
       cells := node.cells.set slot.toNat (some cap) h
       cells_size := by rw [Array.size_set]; exact node.cells_size
-      slots_agree := fun s => by
-        rw [SeLe4n.Erased.out_map, SeLe4n.UniqueSlotMap.get?_insert, slotArrayGet_set, node.slots_agree s]
-        by_cases e : slot = s
-        · subst e; simp
-        · have : s.toNat ≠ slot.toNat := fun h' => e (by
-            cases slot; cases s; simp_all [SeLe4n.Slot.toNat])
-          simp [e, this]
       occ := fillOcc node.cells node.occ node.occHead slot.toNat
       occ_size := by rw [size_fillOcc]; exact node.occ_size
       occHead := fillHead node.cells node.occHead slot.toNat
@@ -1508,24 +1494,11 @@ noncomputable def insert (node : CNode) (slot : SeLe4n.Slot) (cap : Capability) 
 /-- WS-ZA ZA5.3 part 6: two CNodes that agree on every field but their spare
 records are equal; the spares are logically one value. -/
 theorem ext_of_fields {a b : CNode} (h4 : a.radixWidth = b.radixWidth)
-    (h5 : a.slotsGhost = b.slotsGhost) (h6 : a.cells = b.cells) (h7 : a.links = b.links)
+    (h6 : a.cells = b.cells) (h7 : a.links = b.links)
     (h8 : a.occ = b.occ) (h9 : a.occHead = b.occHead) :
     a = b := by
-  cases a; cases b; simp only at h4 h5 h6 h7 h8 h9; subst h4 h5 h6 h7 h8 h9
+  cases a; cases b; simp only at h4 h6 h7 h8 h9; subst h4 h6 h7 h8 h9
   congr; exact Subsingleton.elim _ _
-
-/-- The slot map with `cap` at `slot` agrees with the slot array holding it
-there (`insert`'s agreement). -/
-theorem insert_slots_agree (node : CNode) (slot : SeLe4n.Slot) (cap : Capability)
-    (h : slot.toNat < node.cells.size) :
-    ∀ s, (node.slotsGhost.map (fun m : SeLe4n.UniqueSlotMap Capability => m.insert slot cap)).out.get? s =
-      slotArrayGet (node.cells.set slot.toNat (some cap) h) s := fun s => by
-  rw [SeLe4n.Erased.out_map, SeLe4n.UniqueSlotMap.get?_insert, slotArrayGet_set, node.slots_agree s]
-  by_cases e : slot = s
-  · subst e; simp
-  · have : s.toNat ≠ slot.toNat := fun h' => e (by
-      cases slot; cases s; simp_all [SeLe4n.Slot.toNat])
-    simp [e, this]
 
 /-- `insert` of `cap` given the spare records `a`, its capability written over
 slot `slot`'s record by `fill`, which leaves the spares.  The record is taken
@@ -1534,8 +1507,8 @@ out of the spares before it is matched, so nothing else holds it and `fill`
 so the CNode is written in place too.  With no record, `cap` itself is stored:
 a caller passes it as a literal, so it is built only there. -/
 @[inline] def insertCellWith (node : CNode) (slot : SeLe4n.Slot) (cap : Capability)
-    (fill : Capability → Capability) (hfill : ∀ r, fill r = cap)
-    (build : Unit → Capability) (hbuild : build () = cap)
+    (fill : Capability → Capability) (_hfill : ∀ r, fill r = cap)
+    (build : Unit → Capability) (_hbuild : build () = cap)
     (h : slot.toNat < node.cells.size) (a : Array (Option Capability)) : CNode :=
   let i := slot.toNat
   let w := occupiedAt node.cells i
@@ -1545,12 +1518,9 @@ a caller passes it as a literal, so it is built only there. -/
     match o with
     | some r =>
       let cell := fill r
-      have hc : cell = cap := hfill r
       { node with
-        slotsGhost := node.slotsGhost.map (·.insert slot cap)
         cells := node.cells.set i (some cell) h
         cells_size := by rw [Array.size_set]; exact node.cells_size
-        slots_agree := by rw [hc]; exact insert_slots_agree node slot cap h
         occ := fillOccOf w node.occ node.occHead i
         occ_size := (size_fillOcc node.cells node.occ node.occHead i).trans node.occ_size
         occHead := fillHeadOf w node.occHead i
@@ -1558,10 +1528,8 @@ a caller passes it as a literal, so it is built only there. -/
         spare := Squash.mk a' }
     | none =>
       { node with
-        slotsGhost := node.slotsGhost.map (·.insert slot cap)
         cells := node.cells.set i (some (build ())) h
         cells_size := by rw [Array.size_set]; exact node.cells_size
-        slots_agree := by rw [hbuild]; exact insert_slots_agree node slot cap h
         occ := fillOccOf w node.occ node.occHead i
         occ_size := (size_fillOcc node.cells node.occ node.occHead i).trans node.occ_size
         occHead := fillHeadOf w node.occHead i
@@ -1569,10 +1537,8 @@ a caller passes it as a literal, so it is built only there. -/
         spare := Squash.mk a' }
   else
     { node with
-      slotsGhost := node.slotsGhost.map (·.insert slot cap)
       cells := node.cells.set i (some (build ())) h
       cells_size := by rw [Array.size_set]; exact node.cells_size
-      slots_agree := by rw [hbuild]; exact insert_slots_agree node slot cap h
       occ := fillOccOf w node.occ node.occHead i
       occ_size := (size_fillOcc node.cells node.occ node.occHead i).trans node.occ_size
       occHead := fillHeadOf w node.occHead i
@@ -1588,9 +1554,9 @@ theorem insertCellWith_eq (node : CNode) (slot : SeLe4n.Slot) (cap : Capability)
   simp only [h, dite_true]
   split
   · split
-    · next r _ => exact ext_of_fields rfl rfl (by simp only [hfill r]) rfl rfl rfl
-    · exact ext_of_fields rfl rfl (by simp only [hbuild]) rfl rfl rfl
-  · exact ext_of_fields rfl rfl (by simp only [hbuild]) rfl rfl rfl
+    · next r _ => exact ext_of_fields rfl (by simp only [hfill r]) rfl rfl rfl
+    · exact ext_of_fields rfl (by simp only [hbuild]) rfl rfl rfl
+  · exact ext_of_fields rfl (by simp only [hbuild]) rfl rfl rfl
 
 /-- `insertCellWith` writing `cap`'s fields over the record
 (`Capability.overwrite`); the stored capability is `cap`'s fields, so a caller
@@ -1742,17 +1708,6 @@ theorem insertFields_eq_insert (node : CNode) (slot : SeLe4n.Slot) (target : Cap
         freeIndex).withCNodeGuard guard guardSize) :=
   insertCell_eq_insert _ _ _
 
-/-- A slot array with entry `i` rewritten by `f` (which keeps an empty entry
-empty) answers slot `s` as `f` of its old answer at `i`, and as before elsewhere. -/
-theorem slotArrayGet_modify (cells : Array (Option Capability)) (i : Nat)
-    (f : Option Capability → Option Capability) (hf : f none = none) (s : SeLe4n.Slot) :
-    slotArrayGet (cells.modify i f) s =
-      if s.toNat = i then f (slotArrayGet cells s) else slotArrayGet cells s := by
-  unfold slotArrayGet
-  by_cases hs : s.toNat = i
-  · subst hs; by_cases h : s.toNat < cells.size <;> simp [h, Array.getElem_modify, hf]
-  · by_cases h : s.toNat < cells.size <;> simp [h, hs, Array.getElem_modify, Ne.symm hs]
-
 /-- WS-ZA ZA5.4 part 26: a rewrite of one entry that keeps it occupied or empty
 keeps every slot's occupancy. -/
 theorem occupied_modify (cells : Array (Option Capability)) (i : Nat)
@@ -1778,37 +1733,14 @@ def recordMapping (node : CNode) (slot : SeLe4n.Slot) (m : FrameMapping) : CNode
   | some c => some (c.setMapped asid vaddr epoch)
   | none => none
 
-/-- The slot map with slot `slot`'s capability recording `(asid, vaddr, epoch)`. -/
-noncomputable def slotsWithMapping (slot : SeLe4n.Slot) (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
-    (epoch : Nat) (m : SeLe4n.UniqueSlotMap Capability) : SeLe4n.UniqueSlotMap Capability :=
-  match m.get? slot with
-  | some c => m.insert slot (c.setMapped asid vaddr epoch)
-  | none => m
-
 /-- WS-ZA ZA5.4: **`recordMapping` as compiled** — the slot's entry rewritten
 where it stands (`Array.modify`), so a capability the CNode alone holds takes
 the record's words in its own cell and nothing is built. -/
 def recordMappingCells (node : CNode) (slot : SeLe4n.Slot) (asid : SeLe4n.ASID)
     (vaddr : SeLe4n.VAddr) (epoch : Nat) : CNode :=
   { node with
-    slotsGhost := node.slotsGhost.map (slotsWithMapping slot asid vaddr epoch)
     cells := node.cells.modify slot.toNat (cellWithMapping asid vaddr epoch)
     cells_size := by rw [Array.size_modify]; exact node.cells_size
-    slots_agree := fun s => by
-      rw [SeLe4n.Erased.out_map, slotArrayGet_modify _ _ _ rfl, ← node.slots_agree s]
-      unfold slotsWithMapping
-      have hst : (s.toNat = slot.toNat) ↔ s = slot := ⟨fun h' => by
-          cases slot; cases s; simp_all [SeLe4n.Slot.toNat], fun h' => by rw [h']⟩
-      cases hg : node.slotsGhost.out.get? slot with
-      | none =>
-        by_cases hs : s = slot
-        · subst hs; simp [hg, cellWithMapping]
-        · simp [hs, hst]
-      | some c =>
-        rw [SeLe4n.UniqueSlotMap.get?_insert]
-        by_cases hs : s = slot
-        · subst hs; simp [hg, cellWithMapping]
-        · simp [hs, hst, Ne.symm hs]
     occ_agree := by
       obtain ⟨L, hL⟩ := node.occ_agree
       exact ⟨L, hL.congr (occupied_modify _ _ _ (fun o => by cases o <;> rfl))⟩ }
@@ -1819,16 +1751,12 @@ theorem recordMappingCells_eq (node : CNode) (slot : SeLe4n.Slot) (asid : SeLe4n
   unfold recordMapping
   have hA := node.slots_agree slot
   unfold slotArrayGet at hA
-  have hL' : node.lookup slot = node.slotsGhost.out.get? slot := rfl
+  have hL' : node.lookup slot = node.slots.get? slot := rfl
   cases hL : node.lookup slot with
   | none =>
     dsimp only
     rw [hL', hA] at hL
-    refine ext_of_fields rfl ?_ ?_ rfl rfl rfl
-    · apply SeLe4n.Erased.ext
-      show (node.slotsGhost.map _).out = _
-      rw [SeLe4n.Erased.out_map]; unfold slotsWithMapping
-      rw [hA, hL]
+    refine ext_of_fields rfl ?_ rfl rfl rfl
     · show node.cells.modify slot.toNat (cellWithMapping asid vaddr epoch) = node.cells
       apply Array.ext (by simp)
       intro i h1 h2
@@ -1848,13 +1776,9 @@ theorem recordMappingCells_eq (node : CNode) (slot : SeLe4n.Slot) (asid : SeLe4n
       · assumption
       · exact absurd hL (by simp)
     simp only [hB, dite_true] at hL ⊢
-    refine ext_of_fields rfl ?_ ?_ rfl
+    refine ext_of_fields rfl ?_ rfl
       (by show node.occ = fillOcc _ _ _ _; unfold fillOcc; rw [if_pos (by simp [SlotOccupancy.occupied, Array.getD_eq_getD_getElem?, hB, hL])])
       (by show node.occHead = fillHead _ _ _; unfold fillHead; rw [if_pos (by simp [SlotOccupancy.occupied, Array.getD_eq_getD_getElem?, hB, hL])])
-    · apply SeLe4n.Erased.ext
-      show (node.slotsGhost.map _).out = (node.slotsGhost.map _).out
-      rw [SeLe4n.Erased.out_map, SeLe4n.Erased.out_map]; unfold slotsWithMapping
-      rw [hA]; simp only [hB, dite_true, hL]; rfl
     · show node.cells.modify slot.toNat (cellWithMapping asid vaddr epoch) = _
       apply Array.ext (by simp)
       intro i h1 h2
@@ -1877,36 +1801,13 @@ def clearMapping (node : CNode) (slot : SeLe4n.Slot) : CNode :=
   | some c => some (c.withMapping none)
   | none => none
 
-/-- The slot map with slot `slot`'s capability recording no mapping. -/
-noncomputable def slotsWithoutMapping (slot : SeLe4n.Slot)
-    (m : SeLe4n.UniqueSlotMap Capability) : SeLe4n.UniqueSlotMap Capability :=
-  match m.get? slot with
-  | some c => m.insert slot (c.withMapping none)
-  | none => m
-
 /-- **`clearMapping` as compiled** — the slot's entry rewritten where it stands
 (`Array.modify`), so a capability the CNode alone holds drops its record in its
 own cell and nothing is built. -/
 def clearMappingCells (node : CNode) (slot : SeLe4n.Slot) : CNode :=
   { node with
-    slotsGhost := node.slotsGhost.map (slotsWithoutMapping slot)
     cells := node.cells.modify slot.toNat cellWithoutMapping
     cells_size := by rw [Array.size_modify]; exact node.cells_size
-    slots_agree := fun s => by
-      rw [SeLe4n.Erased.out_map, slotArrayGet_modify _ _ _ rfl, ← node.slots_agree s]
-      unfold slotsWithoutMapping
-      have hst : (s.toNat = slot.toNat) ↔ s = slot := ⟨fun h' => by
-          cases slot; cases s; simp_all [SeLe4n.Slot.toNat], fun h' => by rw [h']⟩
-      cases hg : node.slotsGhost.out.get? slot with
-      | none =>
-        by_cases hs : s = slot
-        · subst hs; simp [hg, cellWithoutMapping]
-        · simp [hs, hst]
-      | some c =>
-        rw [SeLe4n.UniqueSlotMap.get?_insert]
-        by_cases hs : s = slot
-        · subst hs; simp [hg, cellWithoutMapping]
-        · simp [hs, hst, Ne.symm hs]
     occ_agree := by
       obtain ⟨L, hL⟩ := node.occ_agree
       exact ⟨L, hL.congr (occupied_modify _ _ _ (fun o => by cases o <;> rfl))⟩ }
@@ -1916,16 +1817,12 @@ theorem clearMappingCells_eq (node : CNode) (slot : SeLe4n.Slot) :
   unfold clearMapping
   have hA := node.slots_agree slot
   unfold slotArrayGet at hA
-  have hL' : node.lookup slot = node.slotsGhost.out.get? slot := rfl
+  have hL' : node.lookup slot = node.slots.get? slot := rfl
   cases hL : node.lookup slot with
   | none =>
     dsimp only
     rw [hL', hA] at hL
-    refine ext_of_fields rfl ?_ ?_ rfl rfl rfl
-    · apply SeLe4n.Erased.ext
-      show (node.slotsGhost.map _).out = _
-      rw [SeLe4n.Erased.out_map]; unfold slotsWithoutMapping
-      rw [hA, hL]
+    refine ext_of_fields rfl ?_ rfl rfl rfl
     · show node.cells.modify slot.toNat cellWithoutMapping = node.cells
       apply Array.ext (by simp)
       intro i h1 h2
@@ -1945,13 +1842,9 @@ theorem clearMappingCells_eq (node : CNode) (slot : SeLe4n.Slot) :
       · assumption
       · exact absurd hL (by simp)
     simp only [hB, dite_true] at hL ⊢
-    refine ext_of_fields rfl ?_ ?_ rfl
+    refine ext_of_fields rfl ?_ rfl
       (by show node.occ = fillOcc _ _ _ _; unfold fillOcc; rw [if_pos (by simp [SlotOccupancy.occupied, Array.getD_eq_getD_getElem?, hB, hL])])
       (by show node.occHead = fillHead _ _ _; unfold fillHead; rw [if_pos (by simp [SlotOccupancy.occupied, Array.getD_eq_getD_getElem?, hB, hL])])
-    · apply SeLe4n.Erased.ext
-      show (node.slotsGhost.map _).out = (node.slotsGhost.map _).out
-      rw [SeLe4n.Erased.out_map, SeLe4n.Erased.out_map]; unfold slotsWithoutMapping
-      rw [hA]; simp only [hB, dite_true, hL]
     · show node.cells.modify slot.toNat cellWithoutMapping = _
       apply Array.ext (by simp)
       intro i h1 h2
@@ -1974,36 +1867,13 @@ def setFreeIndex (node : CNode) (slot : SeLe4n.Slot) (idx : Nat) : CNode :=
   | some c => some (c.withFreeIndex idx)
   | none => none
 
-/-- The slot map with slot `slot`'s capability holding free index `idx`. -/
-noncomputable def slotsWithFreeIndex (slot : SeLe4n.Slot) (idx : Nat)
-    (m : SeLe4n.UniqueSlotMap Capability) : SeLe4n.UniqueSlotMap Capability :=
-  match m.get? slot with
-  | some c => m.insert slot (c.withFreeIndex idx)
-  | none => m
-
 /-- WS-ZA ZA5.4 part 13: **`setFreeIndex` as compiled** — the slot's entry
 rewritten where it stands (`Array.modify`), so a capability the CNode alone
 holds takes the word in its own cell and nothing is built. -/
 def setFreeIndexCells (node : CNode) (slot : SeLe4n.Slot) (idx : Nat) : CNode :=
   { node with
-    slotsGhost := node.slotsGhost.map (slotsWithFreeIndex slot idx)
     cells := node.cells.modify slot.toNat (cellWithFreeIndex idx)
     cells_size := by rw [Array.size_modify]; exact node.cells_size
-    slots_agree := fun s => by
-      rw [SeLe4n.Erased.out_map, slotArrayGet_modify _ _ _ rfl, ← node.slots_agree s]
-      unfold slotsWithFreeIndex
-      have hst : (s.toNat = slot.toNat) ↔ s = slot := ⟨fun h' => by
-          cases slot; cases s; simp_all [SeLe4n.Slot.toNat], fun h' => by rw [h']⟩
-      cases hg : node.slotsGhost.out.get? slot with
-      | none =>
-        by_cases hs : s = slot
-        · subst hs; simp [hg, cellWithFreeIndex]
-        · simp [hs, hst]
-      | some c =>
-        rw [SeLe4n.UniqueSlotMap.get?_insert]
-        by_cases hs : s = slot
-        · subst hs; simp [hg, cellWithFreeIndex]
-        · simp [hs, hst, Ne.symm hs]
     occ_agree := by
       obtain ⟨L, hL⟩ := node.occ_agree
       exact ⟨L, hL.congr (occupied_modify _ _ _ (fun o => by cases o <;> rfl))⟩ }
@@ -2013,16 +1883,12 @@ theorem setFreeIndexCells_eq (node : CNode) (slot : SeLe4n.Slot) (idx : Nat) :
   unfold setFreeIndex
   have hA := node.slots_agree slot
   unfold slotArrayGet at hA
-  have hL' : node.lookup slot = node.slotsGhost.out.get? slot := rfl
+  have hL' : node.lookup slot = node.slots.get? slot := rfl
   cases hL : node.lookup slot with
   | none =>
     dsimp only
     rw [hL', hA] at hL
-    refine ext_of_fields rfl ?_ ?_ rfl rfl rfl
-    · apply SeLe4n.Erased.ext
-      show (node.slotsGhost.map _).out = _
-      rw [SeLe4n.Erased.out_map]; unfold slotsWithFreeIndex
-      rw [hA, hL]
+    refine ext_of_fields rfl ?_ rfl rfl rfl
     · show node.cells.modify slot.toNat (cellWithFreeIndex idx) = node.cells
       apply Array.ext (by simp)
       intro i h1 h2
@@ -2042,13 +1908,9 @@ theorem setFreeIndexCells_eq (node : CNode) (slot : SeLe4n.Slot) (idx : Nat) :
       · assumption
       · exact absurd hL (by simp)
     simp only [hB, dite_true] at hL ⊢
-    refine ext_of_fields rfl ?_ ?_ rfl
+    refine ext_of_fields rfl ?_ rfl
       (by show node.occ = fillOcc _ _ _ _; unfold fillOcc; rw [if_pos (by simp [SlotOccupancy.occupied, Array.getD_eq_getD_getElem?, hB, hL])])
       (by show node.occHead = fillHead _ _ _; unfold fillHead; rw [if_pos (by simp [SlotOccupancy.occupied, Array.getD_eq_getD_getElem?, hB, hL])])
-    · apply SeLe4n.Erased.ext
-      show (node.slotsGhost.map _).out = (node.slotsGhost.map _).out
-      rw [SeLe4n.Erased.out_map, SeLe4n.Erased.out_map]; unfold slotsWithFreeIndex
-      rw [hA]; simp only [hB, dite_true, hL]
     · show node.cells.modify slot.toNat (cellWithFreeIndex idx) = _
       apply Array.ext (by simp)
       intro i h1 h2
@@ -2063,40 +1925,25 @@ theorem setFreeIndexCells_eq (node : CNode) (slot : SeLe4n.Slot) (idx : Nat) :
 def ofList (rw : Nat) (xs : List (SeLe4n.Slot × Capability)) : CNode :=
   xs.foldl (fun cn kv => cn.insert kv.1 kv.2) (mk' rw)
 
-/-- WS-G5/F-P03: O(1) amortized slot removal via `RHTable.erase`.  WS-ZA ZA5.3:
+/-- WS-G5/F-P03: O(1) slot removal.  WS-ZA ZA5.3:
 the slot's array entry is cleared in place.  Noncomputable: the compiler takes
 `removeImpl` in its place (`remove_eq_impl`). -/
 noncomputable def remove (node : CNode) (slot : SeLe4n.Slot) : CNode :=
   { node with
-    slotsGhost := node.slotsGhost.map (·.erase slot)
     cells := node.cells.setIfInBounds slot.toNat none
     cells_size := by rw [Array.size_setIfInBounds]; exact node.cells_size
-    slots_agree := fun s => by
-      rw [SeLe4n.Erased.out_map, SeLe4n.UniqueSlotMap.get?_erase, slotArrayGet_setIfInBounds, node.slots_agree s]
-      by_cases e : slot = s
-      · subst e; simp
-      · have : s.toNat ≠ slot.toNat := fun h' => e (by
-          cases slot; cases s; simp_all [SeLe4n.Slot.toNat])
-        simp [e, this]
     occ := emptyOcc node.cells node.occ slot.toNat
     occ_size := by rw [size_emptyOcc]; exact node.occ_size
     occHead := emptyHead node.cells node.occ node.occHead slot.toNat
     occ_agree := occ_agree_empty node slot.toNat }
 
-/-- **A removal past the slot array changes nothing**: such a slot holds no
-capability (`slots_agree`), so the map's erase, the array write and the
-occupancy unlink are each the identity. -/
+/-- **A removal past the slot array changes nothing**: such a slot has no
+entry, so the array write and the occupancy unlink are each the identity. -/
 theorem remove_of_not_lt (node : CNode) (slot : SeLe4n.Slot)
     (h : ¬ slot.toNat < node.cells.size) : node.remove slot = node := by
-  have hNone : node.slotsGhost.out.get? slot = none := by
-    rw [node.slots_agree slot]; simp [slotArrayGet, h]
   have hOcc : SlotOccupancy.occupied node.cells slot.toNat = false := by
     simp [SlotOccupancy.occupied, Array.getD, h]
-  refine ext_of_fields (a := node.remove slot) (b := node) rfl ?_ ?_ rfl ?_ ?_
-  · apply SeLe4n.Erased.ext
-    show (node.slotsGhost.map (·.erase slot)).out = node.slotsGhost.out
-    rw [SeLe4n.Erased.out_map]
-    exact SeLe4n.UniqueSlotMap.erase_of_get?_eq_none _ _ hNone
+  refine ext_of_fields (a := node.remove slot) (b := node) rfl ?_ rfl ?_ ?_
   · simp [remove, Array.setIfInBounds, h]
   · simp [remove, emptyOcc, hOcc]
   · simp [remove, emptyHead, hOcc]
@@ -2113,10 +1960,8 @@ def removeImpl (node : CNode) (slot : SeLe4n.Slot) : CNode :=
     let w := occupiedAt node.cells slot.toNat
     let head := emptyHeadOf w node.occ node.occHead slot.toNat
     { node with
-      slotsGhost := node.slotsGhost.map (·.erase slot)
       cells := node.cells.set slot.toNat none h
       cells_size := by rw [hs]; exact (node.remove slot).cells_size
-      slots_agree := by rw [hs]; exact (node.remove slot).slots_agree
       occ := emptyOccOf w node.occ slot.toNat
       occ_size := (size_emptyOcc node.cells node.occ slot.toNat).trans node.occ_size
       occHead := head
@@ -2129,13 +1974,20 @@ def removeImpl (node : CNode) (slot : SeLe4n.Slot) : CNode :=
   unfold removeImpl
   split
   · next h =>
-    exact ext_of_fields rfl rfl (by simp [remove, Array.setIfInBounds, h]) rfl rfl rfl
+    exact ext_of_fields rfl (by simp [remove, Array.setIfInBounds, h]) rfl rfl rfl
   · next h => exact remove_of_not_lt node slot h
 
-/-- WS-ZA ZA5.3: a removal erases the slot from the ghost map. -/
+/-- WS-ZA ZA5.3: a removal erases the slot from the slot map. -/
 @[simp] theorem slots_remove (node : CNode) (slot : SeLe4n.Slot) :
     (node.remove slot).slots = node.slots.erase slot := by
-  simp [remove, slots, SeLe4n.Erased.out_map]
+  funext s
+  show slotArrayGet (node.cells.setIfInBounds slot.toNat none) s =
+    (if s = slot then none else slotArrayGet node.cells s)
+  rw [slotArrayGet_setIfInBounds]
+  by_cases e : s = slot
+  · subst e; simp
+  · have : s.toNat ≠ slot.toNat := fun h => e (SeLe4n.Slot.ext h)
+    simp [e, this]
 
 /-- **WS-BP BP7.1 (`v0.36.7`): does any slot hold a capability that records a
 frame mapping?**  Destroying such a capability owes the unmapping of what it
@@ -2152,19 +2004,12 @@ abbrev revokeTargetLocalKeeps (sourceSlot : SeLe4n.Slot) (target : CapTarget)
     (s : SeLe4n.Slot) (c : Capability) : Bool :=
   s == sourceSlot || !(c.target == target)
 
-/-- WS-ZA ZA5.3: keep the slots whose capability satisfies `f`, in the map and
-in the slot array alike.  Each slot cleared keeps the capability it held as its
+/-- WS-ZA ZA5.3: keep the slots whose capability satisfies `f`.  Each slot cleared keeps the capability it held as its
 record (`SpareCells.keepFiltered`), as a single removal does (`removeImpl`). -/
 def filterSlots (node : CNode) (f : SeLe4n.Slot → Capability → Bool) : CNode :=
   { node with
-    slotsGhost := node.slotsGhost.map (·.filter f)
     cells := node.cells.mapIdx fun i e => e.filter (f (SeLe4n.Slot.ofNat i))
     cells_size := by rw [Array.size_mapIdx]; exact node.cells_size
-    slots_agree := fun s => by
-      rw [SeLe4n.Erased.out_map, SeLe4n.UniqueSlotMap.get?_filter, slotArrayGet_mapIdx, node.slots_agree s]
-      by_cases h : s.toNat < node.cells.size
-      · simp only [h, if_true]; rfl
-      · simp [slotArrayGet, h]
     occ := SlotOccupancy.buildWords (node.cells.mapIdx fun i e => e.filter (f (SeLe4n.Slot.ofNat i)))
       node.cells.size (Array.replicate (2 * 2 ^ node.radixWidth) 0) 0
     occ_size := by rw [SlotOccupancy.size_buildWords, Array.size_replicate]
@@ -2205,10 +2050,16 @@ slots leaves every derivation link where it was. -/
 @[simp] theorem lookup_withoutLinks (node : CNode) (s : SeLe4n.Slot) :
     node.withoutLinks.lookup s = node.lookup s := rfl
 
-/-- WS-ZA ZA5.3: the filter on the ghost map. -/
+/-- WS-ZA ZA5.3: the filter on the slot map. -/
 @[simp] theorem slots_filterSlots (node : CNode) (f : SeLe4n.Slot → Capability → Bool) :
     (node.filterSlots f).slots = node.slots.filter f := by
-  simp [filterSlots, slots, SeLe4n.Erased.out_map]
+  funext s
+  show slotArrayGet (node.cells.mapIdx fun i e => e.filter (f (SeLe4n.Slot.ofNat i))) s =
+    (slotArrayGet node.cells s).filter (f s)
+  rw [slotArrayGet_mapIdx]
+  by_cases h : s.toNat < node.cells.size
+  · simp [h, SeLe4n.Slot.ofNat_toNat, slotArrayGet]
+  · simp [h, slotArrayGet]
 
 /-- The local same-TARGET sweep: keep the source slot, delete every other slot in
 this CNode that names the same capability target.
@@ -2223,128 +2074,130 @@ derivation tree the old docstring deferred exists (`SystemState.cdt`), and
 seL4's `cteRevoke` (read at `13.0.0`).  What still calls this is the local
 `cspaceRevoke`, an internal operation.
 
-WS-G5/F-P03: Inherently O(m) (filter-by-target), uses `RHTable.filter`. -/
+WS-G5/F-P03: Inherently O(m) (filter-by-target), over the slot array (`filterSlots`). -/
 def revokeTargetLocal (node : CNode) (sourceSlot : SeLe4n.Slot) (target : CapTarget) : CNode :=
   node.filterSlots (revokeTargetLocalKeeps sourceSlot target)
 
 -- ============================================================================
--- WS-G5/WS-E2/C-01: CNode slot-index uniqueness infrastructure
+-- WS-G5/WS-E2/C-01: CNode slot well-formedness
 -- ============================================================================
 
-/-- CNode slot well-formedness: the RHTable-backed slots satisfy the extended
-invariant (`invExt`) and are not full (`size < capacity`).
+/-- CNode slot well-formedness: **every slot holding a capability is one of the
+CNode's `2 ^ radixWidth` slot indices**, so no two capabilities share a slot
+and none sits where no capability address reaches.
 
-WS-N4: With RHTable-backed slots, key uniqueness is enforced by the `noDupKeys`
-component of `invExt`. The `size < capacity` condition is maintained by the
-resize-at-75%-load policy and is required for erase correctness.
+WS-SX SX53.3 part 3.7.4.5: the slot map is read from the slot array
+(`CNode.slots`), a function of the slot index with one entry per addressable
+slot, so the property holds of every CNode by construction
+(`slotsUnique_holds`). -/
+def slotsUnique (cn : CNode) : Prop :=
+  ∀ s : SeLe4n.Slot, cn.slots.get? s ≠ none → s.toNat < 2 ^ cn.radixWidth
 
-WS-RC R4.A: now a trivial projection of `UniqueSlotMap.hWF`, which carries
-`RHTable.invExtK` structurally at construction time. Every reachable
-`CNode` satisfies this property by construction; the named predicate is
-retained for caller compatibility (existing preservation theorems still
-take it as a hypothesis). -/
-def slotsUnique (cn : CNode) : Prop := cn.slots.table.invExtK
+/-- Every CNode's slots are well formed: the slot array has no cell past
+`2 ^ radixWidth`. -/
+theorem slotsUnique_holds (cn : CNode) : cn.slotsUnique := by
+  intro s hs
+  replace hs : slotArrayGet cn.cells s ≠ none := hs
+  unfold slotArrayGet at hs
+  by_cases hl : s.toNat < cn.cells.size
+  · rw [cn.cells_size] at hl; exact hl
+  · simp [hl] at hs
 
-/-- WS-RC R4.A: `slotsUnique` is trivially derivable from the structural
-    `UniqueSlotMap.hWF`. -/
-theorem slotsUnique_holds (cn : CNode) : cn.slotsUnique := cn.slots.hWF
-
-/-- WS-G5: After removing a slot, lookup returns `none`.
-Maps directly to `RHTable.getElem?_erase_self`. Requires slot invariant
-(invExt) to guarantee erase+lookup correctness. -/
-
+/-- WS-G5: After removing a slot, lookup returns `none`. -/
 theorem lookup_remove_eq_none (node : CNode) (slot : SeLe4n.Slot)
-    (hUniq : node.slotsUnique) :
+    (_hUniq : node.slotsUnique) :
     (node.remove slot).lookup slot = none := by
-  simp only [lookup, slots_remove, SeLe4n.UniqueSlotMap.get?, SeLe4n.UniqueSlotMap.erase]
-  exact RHTable.get_after_erase_eq node.slots.table slot hUniq.1
+  show (node.remove slot).slots.get? slot = none
+  rw [slots_remove]; exact SeLe4n.GhostMap.get?_erase_self _ _
 
+/-- A slot holding a capability is present in the slot map. -/
 theorem lookup_mem_of_some (node : CNode) (slot : SeLe4n.Slot) (cap : Capability)
-    (h : node.lookup slot = some cap) : slot ∈ node.slots.table := by
-  simp [lookup, SeLe4n.UniqueSlotMap.get?] at h
-  exact (RHTable.mem_iff_isSome_getElem? node.slots.table slot).mpr (by simp [h])
+    (h : node.lookup slot = some cap) : (node.slots.get? slot).isSome = true := by
+  show (node.lookup slot).isSome = true
+  rw [h]; rfl
+
+/-- The local revoke reads each slot through its keep predicate. -/
+private theorem lookup_revokeTargetLocal (node : CNode) (sourceSlot : SeLe4n.Slot)
+    (target : CapTarget) (slot : SeLe4n.Slot) :
+    (node.revokeTargetLocal sourceSlot target).lookup slot =
+      (node.lookup slot).filter (revokeTargetLocalKeeps sourceSlot target slot) := by
+  show ((node.filterSlots _).slots).get? slot = _
+  rw [slots_filterSlots]; rfl
 
 theorem lookup_revokeTargetLocal_source_eq_lookup
     (node : CNode)
     (sourceSlot : SeLe4n.Slot)
     (target : CapTarget)
-    (hUniq : node.slotsUnique) :
+    (_hUniq : node.slotsUnique) :
     (node.revokeTargetLocal sourceSlot target).lookup sourceSlot = node.lookup sourceSlot := by
-  simp only [revokeTargetLocal, lookup, slots_filterSlots, SeLe4n.UniqueSlotMap.get?,
-    SeLe4n.UniqueSlotMap.filter]
-  exact RHTable.filter_preserves_key node.slots.table _ sourceSlot
-    (fun k' _ hBeq => by simp [eq_of_beq hBeq]) hUniq.1
+  rw [lookup_revokeTargetLocal]
+  cases node.lookup sourceSlot <;> simp [Option.filter, revokeTargetLocalKeeps]
 
 /-- WS-SM SM6.D / PR #822 Phase H (#1.a): `revokeTargetLocal` only *removes* slots (it filters
 the slot map), so any capability present after a revoke was already present before — the post-revoke
-lookups are a sub-relation of the pre-revoke ones.  Mirrors the private `revokeTargetLocal_slots_sub`
-at `lookup` level; used by reply-cap backing preservation across `cspaceRevoke`. -/
+lookups are a sub-relation of the pre-revoke ones.  Used by reply-cap backing preservation across
+`cspaceRevoke`. -/
 theorem lookup_revokeTargetLocal_sub
     (node : CNode)
     (sourceSlot : SeLe4n.Slot)
     (target : CapTarget)
     (slot : SeLe4n.Slot)
     (cap : Capability)
-    (hUniq : node.slotsUnique)
+    (_hUniq : node.slotsUnique)
     (hLookup : (node.revokeTargetLocal sourceSlot target).lookup slot = some cap) :
     node.lookup slot = some cap := by
-  simp only [revokeTargetLocal, lookup, slots_filterSlots, SeLe4n.UniqueSlotMap.get?,
-    SeLe4n.UniqueSlotMap.filter] at hLookup ⊢
-  exact RHTable.filter_get_subset node.slots.table _ slot cap hUniq.1 hLookup
+  rw [lookup_revokeTargetLocal] at hLookup
+  cases h : node.lookup slot with
+  | none => rw [h] at hLookup; cases hLookup
+  | some v =>
+    rw [h] at hLookup
+    simp only [Option.filter] at hLookup
+    split at hLookup
+    · exact hLookup
+    · cases hLookup
 
 /-- ...a slot the revoke does not keep is emptied... -/
 theorem lookup_revokeTargetLocal_of_not_keeps
     (node : CNode) (sourceSlot : SeLe4n.Slot) (target : CapTarget)
-    (slot : SeLe4n.Slot) (cap : Capability) (hUniq : node.slotsUnique)
+    (slot : SeLe4n.Slot) (cap : Capability) (_hUniq : node.slotsUnique)
     (hLookup : node.lookup slot = some cap)
     (hKeeps : revokeTargetLocalKeeps sourceSlot target slot cap = false) :
     (node.revokeTargetLocal sourceSlot target).lookup slot = none := by
-  cases h : (node.revokeTargetLocal sourceSlot target).lookup slot with
-  | none => rfl
-  | some v =>
-    have h1 := lookup_revokeTargetLocal_sub node sourceSlot target slot v hUniq h
-    rw [hLookup] at h1; cases h1
-    simp only [revokeTargetLocal, lookup, slots_filterSlots, SeLe4n.UniqueSlotMap.get?,
-      SeLe4n.UniqueSlotMap.filter] at h
-    have h2 := (RHTable.filter_getElem?_iff _ _ _ _ hUniq.1).mp h
-    rw [hKeeps] at h2; cases h2.2
+  rw [lookup_revokeTargetLocal, hLookup]
+  simp only [Option.filter, hKeeps]; rfl
 
 /-- ...and a slot the revoke keeps keeps its capability. -/
 theorem lookup_revokeTargetLocal_of_keeps
     (node : CNode) (sourceSlot : SeLe4n.Slot) (target : CapTarget)
-    (slot : SeLe4n.Slot) (cap : Capability) (hUniq : node.slotsUnique)
+    (slot : SeLe4n.Slot) (cap : Capability) (_hUniq : node.slotsUnique)
     (hLookup : node.lookup slot = some cap)
     (hKeeps : revokeTargetLocalKeeps sourceSlot target slot cap = true) :
     (node.revokeTargetLocal sourceSlot target).lookup slot = some cap := by
-  simp only [revokeTargetLocal, lookup, slots_filterSlots, SeLe4n.UniqueSlotMap.get?,
-    SeLe4n.UniqueSlotMap.filter] at hLookup ⊢
-  exact RHTable.filter_getElem?_of_pred node.slots.table _ slot cap hUniq.1 hLookup hKeeps
+  rw [lookup_revokeTargetLocal, hLookup]
+  simp only [Option.filter, hKeeps]; rfl
 
-/-- WS-N4/WS-RC R4.A: The empty CNode's slots satisfy the slot invariant.
-    Now trivial via `UniqueSlotMap.hWF`. -/
+/-- WS-N4: The empty CNode's slots are well formed. -/
 theorem empty_slotsUnique : CNode.empty.slotsUnique :=
-  CNode.empty.slots.hWF
+  slotsUnique_holds _
 
-/-- WS-N4/WS-RC R4.A: Insert preserves the slot invariant.
-    Now trivial via `UniqueSlotMap.insert`'s structural discharge. -/
-
+/-- WS-N4: Insert keeps the slots well formed. -/
 theorem insert_slotsUnique
     (cn : CNode) (slot : SeLe4n.Slot) (cap : Capability)
     (_hUniq : cn.slotsUnique) :
     (cn.insert slot cap).slotsUnique :=
-  (cn.insert slot cap).slots.hWF
+  slotsUnique_holds _
 
 theorem remove_slotsUnique
     (cn : CNode) (slot : SeLe4n.Slot)
     (_hUniq : cn.slotsUnique) :
     (cn.remove slot).slotsUnique :=
-  (cn.remove slot).slots.hWF
+  slotsUnique_holds _
 
 theorem revokeTargetLocal_slotsUnique
     (cn : CNode) (sourceSlot : SeLe4n.Slot) (target : CapTarget)
     (_hUniq : cn.slotsUnique) :
     (cn.revokeTargetLocal sourceSlot target).slotsUnique :=
-  (cn.revokeTargetLocal sourceSlot target).slots.hWF
+  slotsUnique_holds _
 
 -- ============================================================================
 -- WS-H4: Meaningful CNode slot-count bound predicate
@@ -2392,16 +2245,15 @@ theorem slotAddressable_iff_lt_cells (cn : CNode) (slot : SeLe4n.Slot) :
   unfold slotAddressable slotCount; rw [cn.cells_size]; simp
 
 /-- WS-ZA ZA5.3: an occupied slot is addressable, since the slot array has no
-entry past `2 ^ radixWidth` (`slots_agree`). -/
+entry past `2 ^ radixWidth`. -/
 theorem slotAddressable_of_lookup (cn : CNode) (slot : SeLe4n.Slot) (cap : Capability)
     (h : cn.lookup slot = some cap) : cn.slotAddressable slot := by
   rw [slotAddressable_iff_lt_cells]
-  have := cn.slots_agree slot
-  unfold lookup slots at h; rw [h] at this
-  unfold slotArrayGet at this
+  replace h : slotArrayGet cn.cells slot = some cap := h
+  unfold slotArrayGet at h
   by_cases hl : slot.toNat < cn.cells.size
   · exact hl
-  · simp [hl] at this
+  · simp [hl] at h
 
 /-- WS-ZA ZA5.3: a slot occupied after an insert was addressable before it. -/
 theorem slotAddressable_of_lookup_insert (cn : CNode) (slot t : SeLe4n.Slot)
@@ -2414,8 +2266,16 @@ theorem slotAddressable_of_lookup_insert (cn : CNode) (slot t : SeLe4n.Slot)
 theorem insert_slots_of_addressable (cn : CNode) (slot : SeLe4n.Slot) (cap : Capability)
     (h : cn.slotAddressable slot) :
     (cn.insert slot cap).slots = cn.slots.insert slot cap := by
-  unfold insert; rw [dif_pos ((slotAddressable_iff_lt_cells cn slot).1 h)]
-  simp [slots, SeLe4n.Erased.out_map]
+  have hl := (slotAddressable_iff_lt_cells cn slot).1 h
+  unfold insert; rw [dif_pos hl]
+  funext s
+  show slotArrayGet (cn.cells.set slot.toNat (some cap) hl) s =
+    (if s = slot then some cap else slotArrayGet cn.cells s)
+  rw [slotArrayGet_set]
+  by_cases e : s = slot
+  · subst e; simp
+  · have : s.toNat ≠ slot.toNat := fun h' => e (SeLe4n.Slot.ext h')
+    simp [e, this]
 
 theorem insert_eq_self_of_not_addressable (cn : CNode) (slot : SeLe4n.Slot) (cap : Capability)
     (h : ¬ cn.slotAddressable slot) : cn.insert slot cap = cn := by
@@ -2426,48 +2286,41 @@ theorem insert_eq_self_of_not_addressable (cn : CNode) (slot : SeLe4n.Slot) (cap
   unfold insert; split <;> rfl
 
 theorem mem_lookup_of_slotsUnique (node : CNode) (_hUniq : node.slotsUnique)
-    (slot : SeLe4n.Slot) (hMem : slot ∈ node.slots.table) :
-    ∃ v, node.lookup slot = some v := by
-  have := (RHTable.mem_iff_isSome_getElem? node.slots.table slot).mp hMem
-  simp [lookup, Option.isSome_iff_exists] at this ⊢
-  exact this
+    (slot : SeLe4n.Slot) (hMem : (node.slots.get? slot).isSome = true) :
+    ∃ v, node.lookup slot = some v :=
+  Option.isSome_iff_exists.mp hMem
 
 /-- WS-G5: Lookup roundtrip after insert — inserting at `slot` makes lookup
-return the inserted capability. Maps directly to `RHTable.getElem?_insert_self`. -/
-
+return the inserted capability. -/
 theorem lookup_insert_eq
     (cn : CNode) (slot : SeLe4n.Slot) (cap : Capability)
-    (hUniq : cn.slotsUnique) (hAddr : cn.slotAddressable slot) :
+    (_hUniq : cn.slotsUnique) (hAddr : cn.slotAddressable slot) :
     (cn.insert slot cap).lookup slot = some cap := by
-  simp only [lookup, insert_slots_of_addressable cn slot cap hAddr]
-  exact RHTable.get_after_insert_eq _ _ _ hUniq.1
+  show (cn.insert slot cap).slots.get? slot = some cap
+  rw [insert_slots_of_addressable cn slot cap hAddr]
+  exact SeLe4n.GhostMap.get?_insert_self _ _ _
 
-/-- WS-G5: Insert at a different slot does not affect lookup.
-Maps directly to `RHTable.getElem?_insert_ne`. -/
-
+/-- WS-G5: Insert at a different slot does not affect lookup. -/
 theorem lookup_insert_ne
     (cn : CNode) (slot slot' : SeLe4n.Slot) (cap : Capability)
     (hNe : slot ≠ slot')
-    (hUniq : cn.slotsUnique) :
+    (_hUniq : cn.slotsUnique) :
     (cn.insert slot cap).lookup slot' = cn.lookup slot' := by
   by_cases hAddr : cn.slotAddressable slot
-  · simp only [lookup, insert_slots_of_addressable cn slot cap hAddr]
-    exact RHTable.get_after_insert_ne _ _ _ _ (fun h => hNe (eq_of_beq h)) hUniq.1
+  · show (cn.insert slot cap).slots.get? slot' = cn.slots.get? slot'
+    rw [insert_slots_of_addressable cn slot cap hAddr]
+    exact SeLe4n.GhostMap.get?_insert_ne _ _ hNe
   · rw [insert_eq_self_of_not_addressable cn slot cap hAddr]
 
-/-- WS-G5: Remove at a different slot does not affect lookup.
-Maps directly to `RHTable.getElem?_erase_ne`. -/
-
+/-- WS-G5: Remove at a different slot does not affect lookup. -/
 theorem lookup_remove_ne
     (cn : CNode) (slot slot' : SeLe4n.Slot)
     (hNe : slot ≠ slot')
-    (hUniq : cn.slotsUnique) :
+    (_hUniq : cn.slotsUnique) :
     (cn.remove slot).lookup slot' = cn.lookup slot' := by
-  simp only [lookup, slots_remove]
-  -- WS-RC R4.A: cn.slots is `UniqueSlotMap`; project to `.table` for the
-  -- underlying `RHTable` lemma.
-  exact RHTable.getElem?_erase_ne_K cn.slots.table slot slot'
-    (fun h => hNe (eq_of_beq h)) hUniq
+  show (cn.remove slot).slots.get? slot' = cn.slots.get? slot'
+  rw [slots_remove]
+  exact SeLe4n.GhostMap.get?_erase_ne _ hNe
 
 /-- An insert keeps every occupied slot occupied. -/
 theorem lookup_insert_ne_none (cn : CNode) (slot s : SeLe4n.Slot) (cap : Capability)
@@ -2482,7 +2335,7 @@ theorem lookup_insert_ne_none (cn : CNode) (slot s : SeLe4n.Slot) (cap : Capabil
 end CNode
 
 /-- WS-H13/WS-N4: `BEq` instance for `CNode` using entry-wise comparison on the
-RHTable-backed slots. Two CNodes are equal iff their radixWidth, all slot entries and (WS-ZA ZA5.3 part 4) all derivation
+slot array. Two CNodes are equal iff their radixWidth, all slot entries and (WS-ZA ZA5.3 part 4) all derivation
 link words agree: a comparison that ignored the links would pass a CNode whose
 links a step wrote wrongly. -/
 
@@ -2583,7 +2436,6 @@ structure CapDerivationTree where
   derivation state, so it is kept with the tree: every edge write leaves it, and
   a step that leaves the tree leaves it. -/
   issuedIrqLines : InterruptLineSet
-  deriving Repr
 
 namespace CapDerivationTree
 
