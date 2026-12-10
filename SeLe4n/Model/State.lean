@@ -3601,7 +3601,7 @@ theorem storeObject_preserves_objects_invExt'
     (hStore : storeObject id obj st = .ok pair) :
     pair.2.objects.invExt := by
   unfold storeObject at hStore; cases hStore
-  exact RHTable.insert_preserves_invExt st.objects id obj hObjInv
+  exact ObjectStore.invExt_insert st.objects id obj hObjInv
 
 theorem storeObject_scheduler_eq
     (st st' : SystemState)

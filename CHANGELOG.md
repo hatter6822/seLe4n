@@ -14,10 +14,9 @@ table under it in 3.7.4.13.
     reads the written object;
   - `ObjectStore.getElem?_insert_ne`: a lookup after a write to another id reads
     what it read before;
-  - `ObjectStore.getElem?_insert`, which combines the two;
   - `ObjectStore.invExt_insert`: a write keeps the store well-formed.
-  `storeObject_objects_eq'` and `storeObject_objects_ne'` are proved through
-  these lemmas.
+  `storeObject_objects_eq'`, `storeObject_objects_ne'` and
+  `storeObject_preserves_objects_invExt'` are proved through these lemmas.
 - **No operation of its own yet.** Until the swap, `ObjectStore` is reducible
   and declares no operation, so `insert` and `invExt` are still the table's,
   and a proof not yet moved still rewrites with the table's lemmas. A reducible

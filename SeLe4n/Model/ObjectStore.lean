@@ -48,14 +48,6 @@ theorem ObjectStore.getElem?_insert_ne (s : ObjectStore) {id id' : SeLe4n.ObjId}
     (hNe : id' ≠ id) (hExt : s.invExt) : (s.insert id obj)[id']? = s[id']? :=
   RHTable.get_after_insert_ne s id id' obj (fun h => hNe (eq_of_beq h).symm) hExt
 
-/-- A lookup after a write: the written object at its id, the old one elsewhere. -/
-theorem ObjectStore.getElem?_insert (s : ObjectStore) (id id' : SeLe4n.ObjId) (obj : KernelObject)
-    (hExt : s.invExt) :
-    (s.insert id obj)[id']? = if id' = id then some obj else s[id']? := by
-  by_cases h : id' = id
-  · subst h; simp [ObjectStore.getElem?_insert_self s id' obj hExt]
-  · simp [h, ObjectStore.getElem?_insert_ne s obj h hExt]
-
 /-- A write keeps the store well-formed. -/
 theorem ObjectStore.invExt_insert (s : ObjectStore) (id : SeLe4n.ObjId) (obj : KernelObject)
     (hExt : s.invExt) : (s.insert id obj).invExt :=
