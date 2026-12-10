@@ -173,25 +173,16 @@ theorem cspaceLookupSlot_ok_lookupSlotCap {st st' : SystemState} {addr : CSpaceA
 /-- A free-index write preserves the object-type metadata. -/
 theorem setCapFreeIndex_preserves_objectTypeMetadataConsistent {st : SystemState}
     {addr : CSpaceAddr} {idx : Nat} (h : SystemState.objectTypeMetadataConsistent st)
-    (hInv : st.objects.invExt) (hT : st.lifecycle.objectTypes.invExt) :
+    (hInv : st.objects.invExt) :
     SystemState.objectTypeMetadataConsistent (setCapFreeIndex st addr idx) := by
   cases hO : st.objects[addr.cnode]? with
   | some o =>
     cases o with
     | cnode cn =>
-      exact storeObject_preserves_objectTypeMetadataConsistent _ _ _ _ h hInv hT
+      exact storeObject_preserves_objectTypeMetadataConsistent _ _ _ _ h hInv
         (setCapFreeIndex_eq_storeObject hO)
     | _ => unfold setCapFreeIndex SystemState.storeCNodeWith; rw [hO]; exact h
   | none => unfold setCapFreeIndex SystemState.storeCNodeWith; rw [hO]; exact h
-
-/-- A store keeps the object-type table's invariant. -/
-theorem storeObject_preserves_objectTypes_invExt {st st' : SystemState} {id : SeLe4n.ObjId}
-    {obj : KernelObject} (hT : st.lifecycle.objectTypes.invExt)
-    (h : storeObject id obj st = .ok ((), st')) : st'.lifecycle.objectTypes.invExt := by
-  rw [storeObject_objectTypes h]
-  split
-  · exact hT
-  · exact RobinHood.RHTable.insert_preserves_invExt st.lifecycle.objectTypes _ _ hT
 
 /-- WS-F2: The carve's untyped stage (`UntypedStage`) preserves lifecycle metadata consistency.
 Both `storeObject` calls and the free-index write maintain metadata. -/
@@ -203,7 +194,6 @@ theorem untypedStage_preserves_objectTypeMetadataConsistent
     (allocSize : Nat)
     (hMeta : SystemState.objectTypeMetadataConsistent st)
     (hObjInv : st.objects.invExt)
-    (hObjTypesInv : st.lifecycle.objectTypes.invExt)
     (hStep : UntypedStage authority untypedId childId newObj allocSize st st') :
     SystemState.objectTypeMetadataConsistent st' := by
   rcases untypedStage_ok_decompose st st' authority untypedId childId newObj allocSize hStep with
@@ -213,14 +203,12 @@ theorem untypedStage_preserves_objectTypeMetadataConsistent
     cspaceLookupSlot_ok_state_eq st authority _ stLookup hLookup
   rw [hLookupSt] at hStoreUt
   have hObjInvUt := storeObject_preserves_objects_invExt st stUt untypedId (.untyped ut') hObjInv hStoreUt
-  have hObjTypesInvUt := storeObject_preserves_objectTypes_invExt hObjTypesInv hStoreUt
   have hMetaUt : SystemState.objectTypeMetadataConsistent stUt :=
-    storeObject_preserves_objectTypeMetadataConsistent st stUt untypedId (.untyped ut') hMeta hObjInv hObjTypesInv hStoreUt
+    storeObject_preserves_objectTypeMetadataConsistent st stUt untypedId (.untyped ut') hMeta hObjInv hStoreUt
   have hMetaCh := storeObject_preserves_objectTypeMetadataConsistent stUt stCh childId newObj
-    hMetaUt hObjInvUt hObjTypesInvUt hStoreChild
+    hMetaUt hObjInvUt hStoreChild
   exact setCapFreeIndex_preserves_objectTypeMetadataConsistent hMetaCh
     (storeObject_preserves_objects_invExt _ _ _ _ hObjInvUt hStoreChild)
-    (storeObject_preserves_objectTypes_invExt hObjTypesInvUt hStoreChild)
 
 /-- WS-F2: The carve's untyped stage (`UntypedStage`) preserves the full lifecycle invariant bundle. -/
 theorem untypedStage_preserves_lifecycleInvariantBundle
@@ -231,11 +219,10 @@ theorem untypedStage_preserves_lifecycleInvariantBundle
     (allocSize : Nat)
     (hInv : lifecycleInvariantBundle st)
     (hObjInv : st.objects.invExt)
-    (hObjTypesInv : st.lifecycle.objectTypes.invExt)
     (hStep : UntypedStage authority untypedId childId newObj allocSize st st') :
     lifecycleInvariantBundle st' :=
   untypedStage_preserves_objectTypeMetadataConsistent
-    st st' authority untypedId childId newObj allocSize hInv hObjInv hObjTypesInv hStep
+    st st' authority untypedId childId newObj allocSize hInv hObjInv hStep
 
 /-- WS-ZA ZA5.4 parts 36 and 41: **a capability to an untyped whose slot has no
 derivation child is its untyped's sole carver** — every *other* capability to

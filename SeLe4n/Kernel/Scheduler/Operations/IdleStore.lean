@@ -196,7 +196,7 @@ theorem storeIdleThreadOnCore_preserves_objectTypeMetadataConsistent (st : Syste
     (hC : SystemState.objectTypeMetadataConsistent st) :
     SystemState.objectTypeMetadataConsistent (storeIdleThreadOnCore st c) :=
   SystemState.withObjectStored_preserves_objectTypeMetadataConsistent _ _ _
-    hAll.objects.1 hAll.objectTypes.1 hC
+    hAll.objects.1 hC
 
 /-- WS-UC UC2: the store keeps the bookkeeping in agreement. -/
 theorem storeIdleThreadOnCore_preserves_bookkeepingAgreesUnbounded (st : SystemState) (c : CoreId)

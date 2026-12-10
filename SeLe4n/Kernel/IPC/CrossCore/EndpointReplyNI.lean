@@ -61,7 +61,6 @@ theorem endpointReplyOnCore_reply_path_NI
     -- PR #827 review #3 (reply-fold): structural completeness for the folded
     -- consume's `.reply` re-store projection-invisibility (mirrors the SM6.A
     -- `endpointCallOnCore_call_path_NI` hypotheses).
-    (hObjSetInv : st.objectIndexSet.table.invExt)
     (hIdxComplete : objectIndexSetComplete st)
     (hTargetHigh : threadObservable ctx observer target = false)
     (hTargetObjHigh : objectObservable ctx observer target.toObjId = false) :
@@ -93,18 +92,14 @@ theorem endpointReplyOnCore_reply_path_NI
       wakeThread_preserves_objects_invExt st' target executingCore hInv'
     have hComplete' : objectIndexSetComplete st' :=
       storeTcbIpcStateAndMessage_preserves_objectIndexSetComplete st st' target .ready (some msg)
-        hObjInv hObjSetInv hIdxComplete hStore'
+        hObjInv hIdxComplete hStore'
     obtain ⟨tr, hGet, hReady⟩ :=
       storeTcbIpcStateAndMessage_getTcb?_ipcState st st' target .ready (some msg) hObjInv hStore'
     have hCompleteWake : objectIndexSetComplete (wakeThread st' target executingCore).1 :=
       wakeThread_preserves_objectIndexSetComplete_of_ready st' target executingCore tr hGet hReady
         hInv' hComplete'
-    have hObjSetWake : (wakeThread st' target executingCore).1.objectIndexSet.table.invExt :=
-      wakeThread_preserves_objectIndexSet_invExt st' target executingCore
-        (storeTcbIpcStateAndMessage_preserves_objectIndexSet_invExt st st' target _ _
-          hObjSetInv hStore')
     rw [removeCallerReplyFrame_preserves_projection ctx observer _ stC target rid
-          hTargetObjHigh hCompleteWake hInvWake hObjSetWake hCons]
+          hTargetObjHigh hCompleteWake hInvWake hCons]
     exact hChain
 
 -- ============================================================================
@@ -132,7 +127,6 @@ theorem endpointReplyOnCore_reply_path_NI_smp
     -- PR #827 review #3 (reply-fold): structural completeness for the folded
     -- consume's `.reply` re-store projection-invisibility (mirrors the SM6.A
     -- `endpointCallOnCore_call_path_NI_smp` hypotheses).
-    (hObjSetInv : st.objectIndexSet.table.invExt)
     (hIdxComplete : objectIndexSetComplete st)
     (hTargetHigh : threadObservable ctx observer target = false)
     (hTargetObjHigh : objectObservable ctx observer target.toObjId = false) :
@@ -168,18 +162,14 @@ theorem endpointReplyOnCore_reply_path_NI_smp
       wakeThread_preserves_objects_invExt st' target executingCore hInv'
     have hComplete' : objectIndexSetComplete st' :=
       storeTcbIpcStateAndMessage_preserves_objectIndexSetComplete st st' target .ready (some msg)
-        hObjInv hObjSetInv hIdxComplete hStore'
+        hObjInv hIdxComplete hStore'
     obtain ⟨tr, hGet, hReady⟩ :=
       storeTcbIpcStateAndMessage_getTcb?_ipcState st st' target .ready (some msg) hObjInv hStore'
     have hCompleteWake : objectIndexSetComplete (wakeThread st' target executingCore).1 :=
       wakeThread_preserves_objectIndexSetComplete_of_ready st' target executingCore tr hGet hReady
         hInv' hComplete'
-    have hObjSetWake : (wakeThread st' target executingCore).1.objectIndexSet.table.invExt :=
-      wakeThread_preserves_objectIndexSet_invExt st' target executingCore
-        (storeTcbIpcStateAndMessage_preserves_objectIndexSet_invExt st st' target _ _
-          hObjSetInv hStore')
     rw [removeCallerReplyFrame_preserves_projectionOnCore ctx observer _ stC target rid c
-          hTargetObjHigh hCompleteWake hInvWake hObjSetWake hCons]
+          hTargetObjHigh hCompleteWake hInvWake hCons]
     exact hChain
 
 end SeLe4n.Kernel

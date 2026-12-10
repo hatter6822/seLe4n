@@ -384,7 +384,7 @@ run_check "INVARIANT" rg -n '^@\[inline\] def Endpoint\.receiveQ \(e : Endpoint\
 # metadata is the object-type table alone and its invariant is
 # `objectTypeMetadataConsistent`; the bundle-of-two `lifecycleMetadataConsistent`
 # and the table it bundled are retired (see the v0.35.78 block below).
-run_check "INVARIANT" rg -U -n '^structure LifecycleMetadata where\n( *\n)*  objectTypesGhost : SeLe4n\.Erased \(RHTable SeLe4n\.ObjId KernelObjectType\)\n$' SeLe4n/Model/State.lean
+run_check "INVARIANT" rg -U -n '^structure LifecycleMetadata where\n( *\n)*  objectTypesGhost : SeLe4n\.Erased \(SeLe4n\.GhostMap SeLe4n\.ObjId KernelObjectType\)\n$' SeLe4n/Model/State.lean
 run_check "INVARIANT" rg -n '^def objectTypeMetadataConsistent($|[ ({:\[\]])' SeLe4n/Model/State.lean
 run_check "INVARIANT" rg -n '^def cspaceRevoke($|[ ({:\[\]])' SeLe4n/Kernel/Capability/Operations.lean
 run_check "INVARIANT" rg -n '^theorem cspaceRevoke_local_target_reduction($|[ ({:\[\]])' SeLe4n/Kernel/Capability/Invariant/Authority.lean
@@ -1515,7 +1515,7 @@ run_negative_check "INVARIANT" rg -n 'abortHolderPendingIpc|abortHolderProjectio
 # per-core slice and frames, and the dispatch-time current-thread admission it
 # needed are gone from the code view.
 run_negative_check "INVARIANT" rg -n 'passiveServerIdle|ipcCodesIdleAllowed|currentRequeueAdmitted|CurrentPlacementFrame|scheduledNowhere' --glob '*.lean' SeLe4n tests
-run_check "INVARIANT" bash -lc 'rg -U -n "\(hObjSetInv : st.objectIndexSet.table.invExt\)\n    \(hCtxHigh : cancelledDonationContextHigh ctx observer st victim tcb\)\n    \(hOwed : ∀ rid, tcb.replyObject = some rid → replyFrameHeadHolderDonation st rid victim\) :\n    projectState ctx observer \(Lifecycle\.Suspend\.returnDonationToCancelledCaller st victim tcb\)" SeLe4n/Kernel/IPC/CrossCore/CancellationNI.lean'
+run_check "INVARIANT" bash -lc 'rg -U -n "\(hIdxComplete : SeLe4n\.Model\.objectIndexSetComplete st\)\n    \(hCtxHigh : cancelledDonationContextHigh ctx observer st victim tcb\)\n    \(hOwed : ∀ rid, tcb.replyObject = some rid → replyFrameHeadHolderDonation st rid victim\) :\n    projectState ctx observer \(Lifecycle\.Suspend\.returnDonationToCancelledCaller st victim tcb\)" SeLe4n/Kernel/IPC/CrossCore/CancellationNI.lean'
 # The splice creates no key, which is what carries the identity registry across
 # an operation that writes `objects` directly rather than through `storeObject`.
 run_check "INVARIANT" rg -n '^theorem endpointQueueRemove_objects_present_backward($|[ ({:\[\]])' SeLe4n/Kernel/IPC/DualQueue/Core.lean
@@ -2583,10 +2583,10 @@ run_check "INVARIANT" rg -n '^theorem receiveLoanReturnHidden_of_bindingLabelsEq
 # carries them, and the one-sided theorem, the trace's cons, the per-core
 # headline and its per-core step take them of each state.
 run_negative_check "INVARIANT" bash -lc 'rg -U -n "^inductive NonInterferenceStep[^\n]*(\n([ \t][^\n]*)?)*bindingLabelsEqual" SeLe4n/Kernel/InformationFlow/Invariant/Composition.lean'
-run_check "INVARIANT" bash -lc 'rg -U -n "^theorem step_preserves_projection\n(    [^\n]*\n)*?    \(hObjSetInv : st\.objectIndexSet\.table\.invExt\)\n    \(hBind : bindingLabelsEqual ctx st\)\n    \(hStep : NonInterferenceStep ctx observer st st'"'"'\) :" SeLe4n/Kernel/InformationFlow/Invariant/Composition.lean'
+run_check "INVARIANT" bash -lc 'rg -U -n "^theorem step_preserves_projection\n(    [^\n]*\n)*?    \(hIdxComplete : objectIndexSetComplete st\)\n    \(hBind : bindingLabelsEqual ctx st\)\n    \(hStep : NonInterferenceStep ctx observer st st'"'"'\) :" SeLe4n/Kernel/InformationFlow/Invariant/Composition.lean'
 run_check "INVARIANT" bash -lc 'rg -U -n "  \| cons \(st₁ st₂ st₃ : SystemState\)\n(      [^\n]*\n)*?      \(hBind : bindingLabelsEqual ctx st₁\)\n      \(hStep : NonInterferenceStep ctx observer st₁ st₂\)" SeLe4n/Kernel/InformationFlow/Invariant/Composition.lean'
 run_check "INVARIANT" bash -lc 'rg -U -n "^theorem nonInterference_perCore \(ctx : LabelingContext\)[^\n]*\n(    [^\n]*\n)*?    \(hBind : bindingLabelsEqual ctx st\)\n    \(hStep : NonInterferenceStep ctx observer st st'"'"'\)" SeLe4n/Kernel/InformationFlow/NonInterferencePerCore.lean'
-run_check "INVARIANT" bash -lc 'rg -U -n "  \| kernel \{st st'"'"' : SystemState\}[^\n]*\n(      [^\n]*\n)*?      \(hSet : st\.objectIndexSet\.table\.invExt\) \(hBind : bindingLabelsEqual ctx st\)\n      \(hStep : NonInterferenceStep ctx observer st st'"'"'\)" SeLe4n/Kernel/InformationFlow/PerCoreSchedulerNonInterference.lean'
+run_check "INVARIANT" bash -lc 'rg -U -n "  \| kernel \{st st'"'"' : SystemState\}[^\n]*\n(      [^\n]*\n)*?      \(hBind : bindingLabelsEqual ctx st\)\n      \(hStep : NonInterferenceStep ctx observer st st'"'"'\)" SeLe4n/Kernel/InformationFlow/PerCoreSchedulerNonInterference.lean'
 run_negative_check "INVARIANT" rg -n ': receiveLoanReturnHidden ctx observer st (receiver|replierReceiver)\)' SeLe4n/Kernel/InformationFlow/Invariant/Composition.lean SeLe4n/Kernel/InformationFlow/NonInterferencePerCore.lean
 # The pack field the resolution added: every capability-gated arm that pops now
 # states the obligation its resolver carries.

@@ -8,7 +8,7 @@
 <p align="center">
   <a href="https://github.com/hatter6822/seLe4n/actions/workflows/lean_action_ci.yml"><img src="https://github.com/hatter6822/seLe4n/actions/workflows/lean_action_ci.yml/badge.svg?branch=main" alt="CI" /></a>
   <a href="https://github.com/hatter6822/seLe4n/actions/workflows/platform_security_baseline.yml"><img src="https://github.com/hatter6822/seLe4n/actions/workflows/platform_security_baseline.yml/badge.svg" alt="Security" /></a>
-  <img src="https://img.shields.io/badge/version-0.37.132-blue" alt="Version" />
+  <img src="https://img.shields.io/badge/version-0.37.133-blue" alt="Version" />
   <img src="https://img.shields.io/badge/Lean-v4.28.0-blueviolet" alt="Lean 4" />
   <a href="../../../LICENSE"><img src="https://img.shields.io/badge/license-GPLv3-blue" alt="License" /></a>
 </p>
@@ -168,7 +168,7 @@ los puntos siguientes remiten a ella.
 
 | Atributo | Valor |
 |----------|-------|
-| **Versión** | `0.37.132` |
+| **Versión** | `0.37.133` |
 | **Toolchain de Lean** | `v4.28.0` |
 | **LoC de producción en Lean** | 749.717 en 766 archivos |
 | **LoC de pruebas en Lean** | 97.093 en 74 suites de pruebas |
@@ -292,7 +292,7 @@ SeLe4n/
 │   ├── Architecture/            VSpace (W^X), page tables, TLB/cache models, decode, trap frame
 │   ├── InformationFlow/         N-domain policy, projection, enforcement, NI proofs
 │   ├── Concurrency/             Lock model, memory model, per-core runtime
-│   ├── RobinHood/               Verified Robin Hood hash table (RHTable/RHSet)
+│   ├── RobinHood/               Verified Robin Hood hash table (RHTable)
 │   ├── RadixTree/               CNode radix view and its bridge to the slot array
 │   ├── FrozenOps/               Frozen-state operations + commutativity proofs
 │   └── CrossSubsystem.lean      Cross-subsystem invariant composition
@@ -327,7 +327,7 @@ por archivo, véase [`docs/codebase_map.json`](../../../docs/codebase_map.json).
 | **Flujo de información** | Partición binaria alto/bajo | Política configurable de N dominios, una frontera de aplicación fijada por `enforcementBoundaryExtended_count`, un teorema de no interferencia por paso, y una pista de auditoría controlada por capacidad para cada desclasificación autorizada |
 | **Herencia de prioridad** | No está en el núcleo | PIP transitivo verificado por máquina, sin ciclos de bloqueo, con un teorema de inversión acotada |
 | **Latencia acotada** | Sin cota WCRT formal | `wcrtBound D L_max N B P = D × L_max + N × (B + P)`, demostrada sobre los módulos de vivacidad |
-| **Almacén de objetos** | Objetos en direcciones físicas | Tablas hash Robin Hood verificadas (`RHTable`/`RHSet`); los CNodes son arreglos planos de ranuras como en seL4 |
+| **Almacén de objetos** | Objetos en direcciones físicas | Tablas hash Robin Hood verificadas (`RHTable`); los CNodes son arreglos planos de ranuras como en seL4 |
 | **Mapeo de memoria** | W^X no impuesto por el núcleo | W^X impuesto por marco como invariante; las comprobaciones del tipo de memoria rechazan un alias sin caché de la RAM |
 | **Gestión de servicios** | Fuera del núcleo | Registro de servicios controlado por capacidad sobre el endpoint; política de dependencias en espacio de usuario |
 | **Pruebas** | Isabelle/HOL, sobre el C por refinamiento | Lean 4, junto a las transiciones ejecutables; cero sorry/axiom (recuento en la tabla anterior) |

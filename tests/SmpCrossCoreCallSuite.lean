@@ -203,7 +203,6 @@ example (ctx : LabelingContext) (observer : IfObserver)
     (hLink : SystemState.linkServerStashedReply caller receiver st4 = .ok ((), st5))
     (hLinks : callRendezvousLinks st receiver payload = true)
     (hObjInv : st.objects.invExt)
-    (hObjSetInv : st.objectIndexSet.table.invExt)
     (hIdxComplete : objectIndexSetComplete st)
     (hEndpointHigh : objectObservable ctx observer endpointId = false)
     (hReceiverHigh : threadObservable ctx observer receiver = false)
@@ -216,7 +215,7 @@ example (ctx : LabelingContext) (observer : IfObserver)
       = projectState ctx observer st :=
   endpointCallOnCore_call_path_NI ctx observer endpointId caller payload executingCore st ep receiver
     recvTcb0 st' st'' st4 st5 hObj hHead hPop hStore hCallerStore hLink hLinks hObjInv
-    hObjSetInv hIdxComplete hEndpointHigh
+    hIdxComplete hEndpointHigh
     hReceiverHigh hReceiverObjHigh hCallerHigh hCallerObjHigh hNextHigh
 
 -- ============================================================================

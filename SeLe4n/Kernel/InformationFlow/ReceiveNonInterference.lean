@@ -53,7 +53,7 @@ theorem cleanupPreReceiveDonation_preserves_projection {st : SystemState}
     {receiver : SeLe4n.ThreadId} (hValid : LabelingContextValid ctx)
     (hReceiverHigh : threadObservable ctx observer receiver = false)
     (hObjInv : st.objects.invExt)
-    (hIdxComplete : objectIndexSetComplete st) (hObjSetInv : st.objectIndexSet.table.invExt)
+    (hIdxComplete : objectIndexSetComplete st)
     (hBind : bindingLabelsEqual ctx st) :
     projectState ctx observer (cleanupPreReceiveDonation st receiver) =
       projectState ctx observer st := by
@@ -76,13 +76,13 @@ theorem cleanupPreReceiveDonation_preserves_projection {st : SystemState}
           (P := fun s => projectState ctx observer s = projectState ctx observer st)
           hReturn
           (fun n s hPop => returnDonatedSchedContext_preserves_projection ctx observer
-            st s receiver scId originalOwner hObjInv n hPop hIdxComplete hObjSetInv
+            st s receiver scId originalOwner hObjInv n hPop hIdxComplete
             (.inl hReceiverObjHigh)
             ((hLoan recvTcb scId originalOwner hLookup hB).imp id
               (fun hOT => ⟨hOT, hValid.coherenceImpliesObjectHigh observer _ hOT,
                 hReceiverHigh⟩)))
           (fun n s hK => keepDonatedSchedContext_preserves_projection ctx observer
-            st s receiver scId n hObjInv hK hIdxComplete hObjSetInv
+            st s receiver scId n hObjInv hK hIdxComplete
             (.inl hReceiverObjHigh))
 
 /-- **The migrated loan return is invisible**: the return
@@ -93,14 +93,14 @@ theorem cleanupPreReceiveDonationMigrated_preserves_projection {st st' : SystemS
     {receiver : SeLe4n.ThreadId} (hValid : LabelingContextValid ctx)
     (hReceiverHigh : threadObservable ctx observer receiver = false)
     (hObjInv : st.objects.invExt)
-    (hIdxComplete : objectIndexSetComplete st) (hObjSetInv : st.objectIndexSet.table.invExt)
+    (hIdxComplete : objectIndexSetComplete st)
     (hBind : bindingLabelsEqual ctx st)
     (hStep : cleanupPreReceiveDonationMigrated st receiver = .ok st') :
     projectState ctx observer st' = projectState ctx observer st := by
   obtain ⟨stClean, hC, rfl⟩ := cleanupPreReceiveDonationMigrated_ok_decompose hStep
   obtain rfl := (cleanupPreReceiveDonationChecked_ok_eq_cleanup st stClean receiver hC).symm
   have hP := cleanupPreReceiveDonation_preserves_projection (ctx := ctx) (observer := observer)
-    hValid hReceiverHigh hObjInv hIdxComplete hObjSetInv hBind
+    hValid hReceiverHigh hObjInv hIdxComplete hBind
   unfold preReceiveReturnMigration
   cases hD : preReceiveDonation? st receiver with
   | none => exact hP
@@ -164,7 +164,7 @@ theorem endpointReceiveDualOnCore_preserves_projection {endpointId : SeLe4n.ObjI
     (hRecvQueueTailHigh : ∀ ep tailTid, st.objects[endpointId]? = some (.endpoint ep) →
         ep.receiveQ.tail = some tailTid → objectObservable ctx observer tailTid.toObjId = false)
     (hObjInv : st.objects.invExt)
-    (hIdxComplete : objectIndexSetComplete st) (hObjSetInv : st.objectIndexSet.table.invExt)
+    (hIdxComplete : objectIndexSetComplete st)
     (hBind : bindingLabelsEqual ctx st)
     (hStep : endpointReceiveDualOnCore endpointId receiver replyId executingCore st =
       (st', .ok r)) :
@@ -294,7 +294,7 @@ theorem endpointReceiveDualOnCore_preserves_projection {endpointId : SeLe4n.ObjI
         dsimp only at hStep
         have hProjClean := cleanupPreReceiveDonationMigrated_preserves_projection
           (ctx := ctx) (observer := observer) hValid hReceiverHigh hObjInv hIdxComplete
-          hObjSetInv hBind hClean
+          hBind hClean
         have hObjInvClean := cleanupPreReceiveDonationMigrated_preserves_objects_invExt st stClean
           receiver hObjInv hClean
         have hBack : ∀ ep', stClean.objects[endpointId]? = some (.endpoint ep') →
@@ -455,7 +455,7 @@ theorem endpointReceiveDualWithCapsOnCore_preserves_projection {endpointId : SeL
     (hTransfer : ∀ s, CNodeSlotsKept st s → capTransferHidden ctx observer
         (receiveCapRequest st endpointId) (receiverCapTarget? st receiver) s)
     (hObjInv : st.objects.invExt)
-    (hIdxComplete : objectIndexSetComplete st) (hObjSetInv : st.objectIndexSet.table.invExt)
+    (hIdxComplete : objectIndexSetComplete st)
     (hBind : bindingLabelsEqual ctx st)
     (hStep : endpointReceiveDualWithCapsOnCore endpointId receiver replyId executingCore st =
       (st', .ok r)) :
@@ -475,7 +475,7 @@ theorem endpointReceiveDualWithCapsOnCore_preserves_projection {endpointId : SeL
       obtain ⟨senderId, sgi⟩ := p
       have hP1 := endpointReceiveDualOnCore_preserves_projection (ctx := ctx) (observer := observer)
         hValid hEndpointHigh hReceiverHigh hSendQueueHeadHigh hSendQueueNextHigh
-        hRecvQueueTailHigh hObjInv hIdxComplete hObjSetInv hBind hLeg
+        hRecvQueueTailHigh hObjInv hIdxComplete hBind hLeg
       dsimp only at hStep
       split at hStep
       · cases hStep; exact hP1
@@ -858,13 +858,6 @@ theorem schedContextReturnPerform_objectIndexSet (st : SystemState) (vS : SeLe4n
         rw [SystemState.updateTcb_objectIndexSet]; rfl
       · rw [SystemState.updateTcb_objectIndexSet]; rfl
 
-/-- The receive's return keeps the object index. -/
-theorem receiveReturnSchedContext_objectIndexSet (blocks : Bool) (st : SystemState)
-    (tid : SeLe4n.ThreadId) :
-    (receiveReturnSchedContext blocks st tid).objectIndexSet = st.objectIndexSet :=
-  receiveReturnSchedContext_induct (fun a b => b.objectIndexSet = a.objectIndexSet) blocks st tid
-    rfl (fun vS _ _ _ => schedContextReturnPerform_objectIndexSet st vS tid)
-
 /-- The receive's return keeps the object index complete: every slot it writes
 held an object before. -/
 theorem receiveReturnSchedContext_objectIndexSetComplete (blocks : Bool) (st : SystemState)
@@ -923,13 +916,13 @@ theorem cancelReplyHolder_preserves_projection {st : SystemState} {holder : SeLe
     (hHolderHigh : threadObservable ctx observer holder = false)
     (hRh : ∀ tcb, st.getTcb? holder = some tcb → replyHeadContextHidden ctx observer st tcb)
     (hQ : endpointQueueLabelsAgree ctx st) (hN : notificationLabelsAgree ctx st)
-    (hIdx : objectIndexSetComplete st) (hSet : st.objectIndexSet.table.invExt)
+    (hIdx : objectIndexSetComplete st)
     (hInv : st.objects.invExt) :
     projectState ctx observer (cancelReplyHolder st holder ec) = projectState ctx observer st := by
   rcases cancelReplyHolder_cases st holder ec with e | ⟨tcb, hL, -, e⟩ <;> rw [e]
   have hT := getTcb?_of_lookupTcb st holder tcb hL
   have hP1 := cancelIpcKeepingContexts_preserves_projection_of_hidden (t := holder) hValid
-    hHolderHigh hInv hQ hN hIdx hSet (hRh tcb hT)
+    hHolderHigh hInv hQ hN hIdx (hRh tcb hT)
   have hInv1 := (LendersStep.cancelIpcKeepingContexts (ctx := ctx) st holder tcb hInv).invExt
   have hP2 : projectState ctx observer (Lifecycle.Suspend.suspendCancelRevert st holder tcb ec) =
       projectState ctx observer st := by
@@ -964,7 +957,7 @@ theorem cancelRecvBusyReply_preserves_projection {tid : SeLe4n.ThreadId} {gate :
     (hRh : ∀ k tcb, recvBusyReplyHolderCode ctx tid gate decoded st = k + 1 →
       st.getTcb? ⟨k⟩ = some tcb → replyHeadContextHidden ctx observer st tcb)
     (hQ : endpointQueueLabelsAgree ctx st) (hN : notificationLabelsAgree ctx st)
-    (hIdx : objectIndexSetComplete st) (hSet : st.objectIndexSet.table.invExt)
+    (hIdx : objectIndexSetComplete st)
     (hInv : st.objects.invExt) :
     projectState ctx observer (cancelRecvBusyReply ctx tid gate decoded ec st) =
       projectState ctx observer st := by
@@ -974,7 +967,7 @@ theorem cancelRecvBusyReply_preserves_projection {tid : SeLe4n.ThreadId} {gate :
   | succ k =>
     exact cancelReplyHolder_preserves_projection hValid hBlockingChainHigh
       (threadHigh_of_flowsTo (recvBusyReplyHolderCode_flows hC) hReceiverHigh)
-      (hRh k · hC) hQ hN hIdx hSet hInv
+      (hRh k · hC) hQ hN hIdx hInv
 
 /-- **The thread a call donation lends from is the caller's context**, so a
 hidden caller's donated context is hidden under equal binding labels. -/
@@ -1056,7 +1049,7 @@ theorem receiveResolvedArm_preserves_projection {decoded : SyscallDecodeResult}
       (receiveReturnSchedContext (Syscall.wordReceiveBlocks (callerSyscallWord st tid)) st tid)
       epId tid)
     (hObjInv : st.objects.invExt)
-    (hIdx : objectIndexSetComplete st) (hSet : st.objectIndexSet.table.invExt)
+    (hIdx : objectIndexSetComplete st)
     (hLend : lendingLabelsEqual ctx st)
     (h : receiveResolvedArm ctx decoded gate tid epId ec st = .ok ((), st')) :
     projectState ctx observer st' = projectState ctx observer st := by
@@ -1093,8 +1086,6 @@ theorem receiveResolvedArm_preserves_projection {decoded : SyscallDecodeResult}
     exact ((LendersStep.receiveReturnSchedContext (ctx := ctx) _ st tid hObjInv).stage hLend).2
   have hIdxR : objectIndexSetComplete stR := by
     rw [← hR]; exact receiveReturnSchedContext_objectIndexSetComplete _ st tid hObjInv hIdx
-  have hSetR : stR.objectIndexSet.table.invExt := by
-    rw [← hR, receiveReturnSchedContext_objectIndexSet]; exact hSet
   have hEpHigh : objectObservable ctx observer epId = false :=
     endpointObjectHigh_of_admittedThreadHigh ctx observer epId tid hValid
       (by rw [hG]; exact securityFlowsTo_refl _) hReceiverHigh
@@ -1106,7 +1097,7 @@ theorem receiveResolvedArm_preserves_projection {decoded : SyscallDecodeResult}
     simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at h
     subst h
     have hP1 := endpointReceiveDualWithCapsOnCore_preserves_projection hValid hEpHigh
-      hReceiverHigh hLeg.1 hLeg.2.1 hLeg.2.2.1 hLeg.2.2.2 hInvR hIdxR hSetR hBindR hRecv
+      hReceiverHigh hLeg.1 hLeg.2.1 hLeg.2.2.1 hLeg.2.2.2 hInvR hIdxR hBindR hRecv
     have hInv1 : st1.objects.invExt := by
       have := endpointReceiveDualWithCapsOnCore_preserves_objects_invExt epId tid r ec stR hInvR
       rw [hRecv] at this; exact this
@@ -1151,10 +1142,9 @@ theorem receiveResolvedArm_afterBusyReplyCancel_preserves_projection {decoded : 
       st.getTcb? ⟨k⟩ = some tcb → replyHeadContextHidden ctx observer st tcb)
     (hQ : endpointQueueLabelsAgree ctx st) (hN : notificationLabelsAgree ctx st)
     (hObjInv : st.objects.invExt)
-    (hIdx : objectIndexSetComplete st) (hSet : st.objectIndexSet.table.invExt)
+    (hIdx : objectIndexSetComplete st)
     (hLend : lendingLabelsEqual ctx st)
     (hIdxC : objectIndexSetComplete (cancelRecvBusyReply ctx tid gate decoded ec st))
-    (hSetC : (cancelRecvBusyReply ctx tid gate decoded ec st).objectIndexSet.table.invExt)
     (hLeg : receiveLegHidden ctx observer
       (receiveReturnSchedContext
         (Syscall.wordReceiveBlocks
@@ -1169,10 +1159,10 @@ theorem receiveResolvedArm_afterBusyReplyCancel_preserves_projection {decoded : 
     · exact hLend
     · exact (LendersStep.cancelReplyHolder (ctx := ctx) st hd ec hObjInv).stage hLend
   exact (receiveResolvedArm_preserves_projection hValid hBlockingChainHigh hReceiverHigh hG hLeg
-    (cancelRecvBusyReply_objects_invExt ctx tid gate decoded ec st hObjInv) hIdxC hSetC hLendC
+    (cancelRecvBusyReply_objects_invExt ctx tid gate decoded ec st hObjInv) hIdxC hLendC
     h).trans
     (cancelRecvBusyReply_preserves_projection hValid hBlockingChainHigh hReceiverHigh hRh hQ hN
-      hIdx hSet hObjInv)
+      hIdx hObjInv)
 
 /-- A signal completion that succeeded ran at a notification carrying the
 receiver's label: the checked wait admitted it. -/

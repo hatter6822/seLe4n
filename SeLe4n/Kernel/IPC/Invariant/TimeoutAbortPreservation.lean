@@ -280,22 +280,6 @@ theorem abortPendingIpcOnEndpoint_preserves_allTimeoutBudgetsNone
     (storeObject_modifiedTcb_timeoutBudgetFrame st1 st' tid.toObjId tcb1 _ hAt1
       (by rw [hB1]; rfl) hI1 hStore) hAll1
 
-/-- WS-OD OD1.4: the abort preserves the identity registry's well-formedness.
-
-Its splice half leaves the registry literally unchanged
-(`endpointQueueRemove_objectIndexSet_eq`) and its store half extends it through
-`storeObject`, which preserves it.  An information-flow argument whose store
-chain runs on the *aborted* state reads it. -/
-theorem abortPendingIpcOnEndpoint_preserves_objectIndexSet_invExt
-    (epId : SeLe4n.ObjId) (isReceiveQ : Bool) (tid : SeLe4n.ThreadId)
-    (st st' : SystemState) (hObjSetInv : st.objectIndexSet.table.invExt)
-    (h : abortPendingIpcOnEndpoint epId isReceiveQ tid st = .ok st') :
-    st'.objectIndexSet.table.invExt := by
-  obtain ⟨st1, _, hRem, _, hStore⟩ := abortPendingIpcOnEndpoint_shape h
-  have hSet1 : st1.objectIndexSet.table.invExt := by
-    rw [endpointQueueRemove_objectIndexSet_eq epId isReceiveQ tid st st1 hRem]; exact hObjSetInv
-  exact SeLe4n.Model.storeObject_preserves_objectIndexSet_invExt st1 st' _ _ hSet1 hStore
-
 /-- WS-OD OD1.4: the abort preserves the identity registry's completeness.
 
 The splice half creates no key and leaves the registry unchanged; the store half
@@ -303,18 +287,15 @@ registers the one key it writes. -/
 theorem abortPendingIpcOnEndpoint_preserves_objectIndexSetComplete
     (epId : SeLe4n.ObjId) (isReceiveQ : Bool) (tid : SeLe4n.ThreadId)
     (st st' : SystemState) (hInv : st.objects.invExt)
-    (hObjSetInv : st.objectIndexSet.table.invExt)
     (hComplete : SeLe4n.Model.objectIndexSetComplete st)
     (h : abortPendingIpcOnEndpoint epId isReceiveQ tid st = .ok st') :
     SeLe4n.Model.objectIndexSetComplete st' := by
   obtain ⟨st1, _, hRem, _, hStore⟩ := abortPendingIpcOnEndpoint_shape h
   have hInv1 := endpointQueueRemove_preserves_objects_invExt _ _ _ _ _ hInv hRem
-  have hSet1 : st1.objectIndexSet.table.invExt := by
-    rw [endpointQueueRemove_objectIndexSet_eq epId isReceiveQ tid st st1 hRem]; exact hObjSetInv
   have hC1 : SeLe4n.Model.objectIndexSetComplete st1 :=
     endpointQueueRemove_preserves_objectIndexSetComplete epId isReceiveQ tid st st1 hInv
       hComplete hRem
-  exact SeLe4n.Model.storeObject_preserves_objectIndexSetComplete st1 st' _ _ hInv1 hSet1
+  exact SeLe4n.Model.storeObject_preserves_objectIndexSetComplete st1 st' _ _ hInv1
     hC1 hStore
 
 /-- WS-OD OD1.5: the aborted thread ends `.ready`.

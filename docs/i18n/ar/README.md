@@ -8,7 +8,7 @@
 <p align="center">
   <a href="https://github.com/hatter6822/seLe4n/actions/workflows/lean_action_ci.yml"><img src="https://github.com/hatter6822/seLe4n/actions/workflows/lean_action_ci.yml/badge.svg?branch=main" alt="CI" /></a>
   <a href="https://github.com/hatter6822/seLe4n/actions/workflows/platform_security_baseline.yml"><img src="https://github.com/hatter6822/seLe4n/actions/workflows/platform_security_baseline.yml/badge.svg" alt="Security" /></a>
-  <img src="https://img.shields.io/badge/version-0.37.132-blue" alt="Version" />
+  <img src="https://img.shields.io/badge/version-0.37.133-blue" alt="Version" />
   <img src="https://img.shields.io/badge/Lean-v4.28.0-blueviolet" alt="Lean 4" />
   <a href="../../../LICENSE"><img src="https://img.shields.io/badge/license-GPLv3-blue" alt="License" /></a>
 </p>
@@ -134,7 +134,7 @@ seLe4n نواة مصغّرة (microkernel) مبنية من الصفر بلغة L
 
 | السمة | القيمة |
 |-------|--------|
-| **الإصدار** | `0.37.132` |
+| **الإصدار** | `0.37.133` |
 | **سلسلة أدوات Lean** | `v4.28.0` |
 | **أسطر Lean الإنتاجية** | 749,717 عبر 766 ملفًا |
 | **أسطر Lean للاختبارات** | 97,093 عبر 74 مجموعة اختبار |
@@ -253,7 +253,7 @@ SeLe4n/
 │   ├── Architecture/            VSpace (W^X), page tables, TLB/cache models, decode, trap frame
 │   ├── InformationFlow/         N-domain policy, projection, enforcement, NI proofs
 │   ├── Concurrency/             Lock model, memory model, per-core runtime
-│   ├── RobinHood/               Verified Robin Hood hash table (RHTable/RHSet)
+│   ├── RobinHood/               Verified Robin Hood hash table (RHTable)
 │   ├── RadixTree/               CNode radix view and its bridge to the slot array
 │   ├── FrozenOps/               Frozen-state operations + commutativity proofs
 │   └── CrossSubsystem.lean      Cross-subsystem invariant composition
@@ -287,7 +287,7 @@ rust/                            sele4n-types, sele4n-abi, sele4n-sys, sele4n-ha
 | **تدفق المعلومات** | تقسيم ثنائي مرتفع/منخفض | سياسة قابلة للضبط بعدد N من النطاقات، وحدّ إنفاذ يثبّته `enforcementBoundaryExtended_count`، ومبرهنة عدم تداخل لكل خطوة، وسجل تدقيق تتحكم فيه القدرات لكل رفع سرية مصرّح به |
 | **وراثة الأولوية** | ليست في النواة | PIP متعدٍّ مُتحقَّق منه آليًا بلا دورات حجب، مع مبرهنة انعكاس محدود |
 | **زمن استجابة محدود** | لا حدّ WCRT رسمي | `wcrtBound D L_max N B P = D × L_max + N × (B + P)`، مُبرهَن على وحدات الحيوية |
-| **مخزن الكائنات** | كائنات في عناوين فيزيائية | جداول تجزئة Robin Hood مُتحقَّق منها (`RHTable`/`RHSet`)؛ وعُقد CNode مصفوفات خانات مسطّحة كما في seL4 |
+| **مخزن الكائنات** | كائنات في عناوين فيزيائية | جداول تجزئة Robin Hood مُتحقَّق منها (`RHTable`)؛ وعُقد CNode مصفوفات خانات مسطّحة كما في seL4 |
 | **تعيين الذاكرة** | لا تفرض النواة W^X | فرض W^X لكل إطار لامتغيّرًا؛ وفحوص نوع الذاكرة ترفض الاسم المستعار غير المخزَّن مؤقتًا لذاكرة RAM |
 | **إدارة الخدمات** | خارج النواة | سجل خدمات تتحكم فيه القدرات على نقطة النهاية؛ وسياسة الاعتماديات في فضاء المستخدم |
 | **البراهين** | Isabelle/HOL، على شيفرة C عبر التنقيح | Lean 4، بجوار الانتقالات القابلة للتنفيذ؛ صفر sorry/axiom (العدد في الجدول أعلاه) |

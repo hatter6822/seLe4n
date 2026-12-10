@@ -155,7 +155,7 @@ theorem withObjectErased_preserves_bookkeepingAgrees (st : SystemState) (id : Se
     simp [withObjectErased]
   have hT : (withObjectErased st id).lifecycle.objectTypes = st.lifecycle.objectTypes.erase id := by
     simp [withObjectErased]
-  refine ⟨⟨fun k => ?_, ?_, fun k => ?_, fun k => ?_, ?_, ?_, ?_⟩, ?_, ?_, ?_⟩
+  refine ⟨⟨fun k => ?_, ?_, fun k => ?_, fun k => ?_, ?_⟩, ?_, ?_, ?_⟩
   · rw [hI, hObj k, List.mem_filter, h.index k]
     by_cases e : id = k
     · subst e; simp
@@ -163,22 +163,16 @@ theorem withObjectErased_preserves_bookkeepingAgrees (st : SystemState) (id : Se
   · rw [hI]; exact h.nodup.filter _
   · rw [hS, hObj k]
     by_cases e : id = k
-    · subst e; simp [RHSet.contains_erase_self _ _ h.indexSetInv.1]
-    · rw [RHSet.contains_erase_ne_K _ _ _ (fun hb => e (eq_of_beq hb)) h.indexSetInv, h.indexSet k,
-        if_neg e]
+    · subst e; simp
+    · rw [SeLe4n.GhostSet.contains_erase_ne _ e, h.indexSet k, if_neg e]
   · unfold SystemState.lookupObjectTypeMeta
-    rw [hT, hObj k]
-    simp only [RHTable_getElem?_eq_get?]
-    rw [RHTable_getElem?_erase_K _ _ h.typesInv k]
+    rw [hT, hObj k, SeLe4n.GhostMap.getElem?_eq_get?]
     by_cases e : id = k
     · subst e; simp
-    · have hb : (id == k) = false := by simpa using e
-      rw [hb, if_neg e]
+    · rw [SeLe4n.GhostMap.get?_erase_ne _ e, if_neg e]
       have := h.types k
       unfold SystemState.lookupObjectTypeMeta at this
-      simpa only [RHTable_getElem?_eq_get?] using this
-  · rw [hS]; exact RHSet.erase_preserves_invExtK _ _ h.indexSetInv
-  · rw [hT]; exact RobinHood.RHTable.erase_preserves_invExtK _ _ h.typesInv
+      rwa [SeLe4n.GhostMap.getElem?_eq_get?] at this
   · exact ⟨by simpa [withObjectErased] using h.presized.objectsBootSized⟩
   · intro j q hq x hx
     have hP : (withObjectErased st id).idPools = returnObjId st.idPools id := rfl

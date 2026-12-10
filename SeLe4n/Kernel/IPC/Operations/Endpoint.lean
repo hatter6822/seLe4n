@@ -4108,27 +4108,17 @@ theorem storeDonationHeadClear_preserves_objects_invExt
   · exact hObjInv
   · exact storeObject_preserves_objects_invExt st st' _ _ hObjInv hS
 
-/-- WS-OD OD3.1: the head clear preserves the object-index set's own invariant. -/
-theorem storeDonationHeadClear_preserves_objectIndexSet_invExt
-    {head? : Option SeLe4n.ReplyId} {st st' : SystemState}
-    (hSetInv : st.objectIndexSet.table.invExt)
-    (h : storeDonationHeadClear head? st = .ok st') :
-    st'.objectIndexSet.table.invExt := by
-  rcases storeDonationHeadClear_cases h with rfl | ⟨rid, r, _, _, hS⟩
-  · exact hSetInv
-  · exact SeLe4n.Model.storeObject_preserves_objectIndexSet_invExt st st' _ _ hSetInv hS
-
 /-- WS-OD OD3.1: the head clear preserves object-index completeness — the fact a
 projection hop needs, since a key already in the store stays registered. -/
 theorem storeDonationHeadClear_preserves_objectIndexSetComplete
     {head? : Option SeLe4n.ReplyId} {st st' : SystemState}
-    (hObjInv : st.objects.invExt) (hSetInv : st.objectIndexSet.table.invExt)
+    (hObjInv : st.objects.invExt)
     (hComplete : ∀ oid, st.objects[oid]? ≠ none → st.objectIndexSet.contains oid = true)
     (h : storeDonationHeadClear head? st = .ok st') :
     ∀ oid, st'.objects[oid]? ≠ none → st'.objectIndexSet.contains oid = true := by
   rcases storeDonationHeadClear_cases h with rfl | ⟨rid, r, _, _, hS⟩
   · exact hComplete
-  · exact SeLe4n.Model.storeObject_preserves_objectIndexSetComplete st st' _ _ hObjInv hSetInv
+  · exact SeLe4n.Model.storeObject_preserves_objectIndexSetComplete st st' _ _ hObjInv
       hComplete hS
 
 /-- WS-OD OD3.1: **the head clear is invisible to every TCB.**
@@ -4414,27 +4404,17 @@ theorem storeReplyReHead_preserves_objects_invExt
   · exact hObjInv
   · exact storeObject_preserves_objects_invExt st st' _ _ hObjInv hS
 
-/-- WS-OD OD3.1: the head clear preserves the object-index set's own invariant. -/
-theorem storeReplyReHead_preserves_objectIndexSet_invExt
-    {scId : SeLe4n.SchedContextId} {head? : Option SeLe4n.ReplyId} {st st' : SystemState}
-    (hSetInv : st.objectIndexSet.table.invExt)
-    (h : storeReplyReHead scId head? st = .ok st') :
-    st'.objectIndexSet.table.invExt := by
-  rcases storeReplyReHead_cases h with rfl | ⟨rid, r, _, _, hS⟩
-  · exact hSetInv
-  · exact SeLe4n.Model.storeObject_preserves_objectIndexSet_invExt st st' _ _ hSetInv hS
-
 /-- WS-OD OD3.1: the head clear preserves object-index completeness — the fact a
 projection hop needs, since a key already in the store stays registered. -/
 theorem storeReplyReHead_preserves_objectIndexSetComplete
     {scId : SeLe4n.SchedContextId} {head? : Option SeLe4n.ReplyId} {st st' : SystemState}
-    (hObjInv : st.objects.invExt) (hSetInv : st.objectIndexSet.table.invExt)
+    (hObjInv : st.objects.invExt)
     (hComplete : ∀ oid, st.objects[oid]? ≠ none → st.objectIndexSet.contains oid = true)
     (h : storeReplyReHead scId head? st = .ok st') :
     ∀ oid, st'.objects[oid]? ≠ none → st'.objectIndexSet.contains oid = true := by
   rcases storeReplyReHead_cases h with rfl | ⟨rid, r, _, _, hS⟩
   · exact hComplete
-  · exact SeLe4n.Model.storeObject_preserves_objectIndexSetComplete st st' _ _ hObjInv hSetInv
+  · exact SeLe4n.Model.storeObject_preserves_objectIndexSetComplete st st' _ _ hObjInv
       hComplete hS
 
 /-- WS-OD OD3.1: **the head clear is invisible to every TCB.**
@@ -4646,21 +4626,10 @@ theorem storeDonationHeadPop_preserves_objects_invExt
   · exact storeReplyReHead_preserves_objects_invExt
       (storeDonationHeadClear_preserves_objects_invExt hObjInv hClear) hReHead
 
-theorem storeDonationHeadPop_preserves_objectIndexSet_invExt
-    {scId : SeLe4n.SchedContextId} {head? : Option (SeLe4n.ReplyId × Reply)}
-    {st st' : SystemState}
-    (hSetInv : st.objectIndexSet.table.invExt)
-    (h : storeDonationHeadPop scId head? st = .ok st') :
-    st'.objectIndexSet.table.invExt := by
-  rcases storeDonationHeadPop_cases h with ⟨_, rfl⟩ | ⟨rid, r, s1, _, hClear, hReHead⟩
-  · exact hSetInv
-  · exact storeReplyReHead_preserves_objectIndexSet_invExt
-      (storeDonationHeadClear_preserves_objectIndexSet_invExt hSetInv hClear) hReHead
-
 theorem storeDonationHeadPop_preserves_objectIndexSetComplete
     {scId : SeLe4n.SchedContextId} {head? : Option (SeLe4n.ReplyId × Reply)}
     {st st' : SystemState}
-    (hObjInv : st.objects.invExt) (hSetInv : st.objectIndexSet.table.invExt)
+    (hObjInv : st.objects.invExt)
     (hComplete : ∀ oid, st.objects[oid]? ≠ none → st.objectIndexSet.contains oid = true)
     (h : storeDonationHeadPop scId head? st = .ok st') :
     ∀ oid, st'.objects[oid]? ≠ none → st'.objectIndexSet.contains oid = true := by
@@ -4668,8 +4637,7 @@ theorem storeDonationHeadPop_preserves_objectIndexSetComplete
   · exact hComplete
   · exact storeReplyReHead_preserves_objectIndexSetComplete
       (storeDonationHeadClear_preserves_objects_invExt hObjInv hClear)
-      (storeDonationHeadClear_preserves_objectIndexSet_invExt hSetInv hClear)
-      (storeDonationHeadClear_preserves_objectIndexSetComplete hObjInv hSetInv hComplete hClear)
+      (storeDonationHeadClear_preserves_objectIndexSetComplete hObjInv hComplete hClear)
       hReHead
 
 theorem storeDonationHeadPop_scheduler_eq
@@ -8043,31 +8011,18 @@ theorem keepDonatedSchedContext_cdt_eq
   rw [SeLe4n.Model.storeObject_cdt_eq s2 st' _ _ h3, storeDonationHeadPop_cdt_eq h2,
     SeLe4n.Model.storeObject_cdt_eq st s1 _ _ h1]
 
-/-- The held pop preserves the identity registry's well-formedness: its three
-stores each do. -/
-theorem keepDonatedSchedContext_preserves_objectIndexSet_invExt
-    (hSetInv : st.objectIndexSet.table.invExt)
-    (h : keepDonatedSchedContext st holder scId newOwner? = .ok st') :
-    st'.objectIndexSet.table.invExt := by
-  obtain ⟨_, _, _, s1, s2, _, _, _, _, h1, h2, _, h3⟩ := keepDonatedSchedContext_ok_storeChain h
-  exact storeObject_preserves_objectIndexSet_invExt s2 st' _ _
-    (storeDonationHeadPop_preserves_objectIndexSet_invExt
-      (storeObject_preserves_objectIndexSet_invExt st s1 _ _ hSetInv h1) h2) h3
-
 /-- ...and its completeness. -/
 theorem keepDonatedSchedContext_preserves_objectIndexSetComplete
-    (hObjInv : st.objects.invExt) (hSetInv : st.objectIndexSet.table.invExt)
+    (hObjInv : st.objects.invExt)
     (hComplete : objectIndexSetComplete st)
     (h : keepDonatedSchedContext st holder scId newOwner? = .ok st') :
     objectIndexSetComplete st' := by
   obtain ⟨_, _, _, s1, s2, _, _, _, _, h1, h2, _, h3⟩ := keepDonatedSchedContext_ok_storeChain h
   have hInv1 := storeObject_preserves_objects_invExt st s1 _ _ hObjInv h1
   have hInv2 := storeDonationHeadPop_preserves_objects_invExt hInv1 h2
-  have hSet1 := storeObject_preserves_objectIndexSet_invExt st s1 _ _ hSetInv h1
-  have hSet2 := storeDonationHeadPop_preserves_objectIndexSet_invExt hSet1 h2
-  have c1 := storeObject_preserves_objectIndexSetComplete st s1 _ _ hObjInv hSetInv hComplete h1
-  have c2 := storeDonationHeadPop_preserves_objectIndexSetComplete hInv1 hSet1 c1 h2
-  exact storeObject_preserves_objectIndexSetComplete s2 st' _ _ hInv2 hSet2 c2 h3
+  have c1 := storeObject_preserves_objectIndexSetComplete st s1 _ _ hObjInv hComplete h1
+  have c2 := storeDonationHeadPop_preserves_objectIndexSetComplete hInv1 c1 h2
+  exact storeObject_preserves_objectIndexSetComplete s2 st' _ _ hInv2 c2 h3
 
 /-- The held pop is a kind-preserving write: a context for a context, a reply
 for a reply, a thread for a thread. -/
@@ -10026,30 +9981,12 @@ theorem cleanupPreReceiveDonation_elimFrame {P : SystemState → Prop} {st : Sys
     (hF : ∀ s, donationPopFrame st s → P s) : P (cleanupPreReceiveDonation st receiver) :=
   cleanupPreReceiveDonation_elim hSt fun _ _ s h => hF s (popHeldReplyHead_donationPopFrame hObjInv h)
 
-/-- `v0.35.4`: the pop preserves the identity registry's well-formedness — five
-`storeObject`s (the pop's own two included), each of which does. -/
-theorem returnDonatedSchedContext_preserves_objectIndexSet_invExt
-    (st st' : SystemState) (serverTid : SeLe4n.ThreadId)
-    (scId : SeLe4n.SchedContextId) (originalOwner : SeLe4n.ThreadId)
-    (newOwner? : Option SeLe4n.ThreadId)
-    (hSetInv : st.objectIndexSet.table.invExt)
-    (h : returnDonatedSchedContext st serverTid scId originalOwner newOwner? = .ok st') :
-    st'.objectIndexSet.table.invExt := by
-  obtain ⟨_, _, _, _, s1, s2, s3, s4, _, _, _, _, hS1, hClear, _, hS3, _, hS4, hEq⟩ :=
-    returnDonatedSchedContext_ok_storeChain st st' serverTid scId originalOwner newOwner? h
-  have h1 := storeObject_preserves_objectIndexSet_invExt st s1 _ _ hSetInv hS1
-  have h2 := storeDonationHeadPop_preserves_objectIndexSet_invExt h1 hClear
-  have h3 := storeObject_preserves_objectIndexSet_invExt s2 s3 _ _ h2 hS3
-  have h4 := storeObject_preserves_objectIndexSet_invExt s3 s4 _ _ h3 hS4
-  rw [hEq]; exact h4
-
 /-- `v0.35.4`: ...and its completeness. -/
 theorem returnDonatedSchedContext_preserves_objectIndexSetComplete
     (st st' : SystemState) (serverTid : SeLe4n.ThreadId)
     (scId : SeLe4n.SchedContextId) (originalOwner : SeLe4n.ThreadId)
     (newOwner? : Option SeLe4n.ThreadId)
     (hObjInv : st.objects.invExt)
-    (hSetInv : st.objectIndexSet.table.invExt)
     (hComplete : objectIndexSetComplete st)
     (h : returnDonatedSchedContext st serverTid scId originalOwner newOwner? = .ok st') :
     objectIndexSetComplete st' := by
@@ -10058,13 +9995,10 @@ theorem returnDonatedSchedContext_preserves_objectIndexSetComplete
   have hInv1 := storeObject_preserves_objects_invExt st s1 _ _ hObjInv hS1
   have hInv2 := storeDonationHeadPop_preserves_objects_invExt hInv1 hClear
   have hInv3 := storeObject_preserves_objects_invExt s2 s3 _ _ hInv2 hS3
-  have hSet1 := storeObject_preserves_objectIndexSet_invExt st s1 _ _ hSetInv hS1
-  have hSet2 := storeDonationHeadPop_preserves_objectIndexSet_invExt hSet1 hClear
-  have hSet3 := storeObject_preserves_objectIndexSet_invExt s2 s3 _ _ hSet2 hS3
-  have c1 := storeObject_preserves_objectIndexSetComplete st s1 _ _ hObjInv hSetInv hComplete hS1
-  have c2 := storeDonationHeadPop_preserves_objectIndexSetComplete hInv1 hSet1 c1 hClear
-  have c3 := storeObject_preserves_objectIndexSetComplete s2 s3 _ _ hInv2 hSet2 c2 hS3
-  have c4 := storeObject_preserves_objectIndexSetComplete s3 s4 _ _ hInv3 hSet3 c3 hS4
+  have c1 := storeObject_preserves_objectIndexSetComplete st s1 _ _ hObjInv hComplete hS1
+  have c2 := storeDonationHeadPop_preserves_objectIndexSetComplete hInv1 c1 hClear
+  have c3 := storeObject_preserves_objectIndexSetComplete s2 s3 _ _ hInv2 c2 hS3
+  have c4 := storeObject_preserves_objectIndexSetComplete s3 s4 _ _ hInv3 c3 hS4
   intro oid hOid
   rw [hEq] at hOid ⊢
   exact c4 oid hOid
@@ -10835,13 +10769,6 @@ theorem ensureRunnable_preserves_objectIndexSetComplete
   rw [ensureRunnable_preserves_objectIndexSet st tid]
   apply hComplete
   exact fun e => hNe ((ensureRunnable_objectsAgreeOffRunLinks st tid).get_none_iff.mpr e)
-
-/-- TPI-D1: ensureRunnable preserves objectIndexSet.table.invExt. -/
-theorem ensureRunnable_preserves_objectIndexSet_invExt
-    (st : SystemState) (tid : SeLe4n.ThreadId)
-    (hInv : st.objectIndexSet.table.invExt) :
-    (ensureRunnable st tid).objectIndexSet.table.invExt := by
-  rw [ensureRunnable_preserves_objectIndexSet st tid]; exact hInv
 
 /-- WS-E3/H-09: `storeTcbIpcState` does not modify the scheduler. -/
 theorem storeTcbIpcState_scheduler_eq

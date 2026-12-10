@@ -189,7 +189,7 @@ private def buildUnqueued (builder : BootstrapBuilder) : SystemState :=
     objects := SeLe4n.Kernel.RobinHood.RHTable.ofList builder.objects
     objectIndexGhost := SeLe4n.Erased.mk (builder.objects.map Prod.fst)
     objectIndexSetGhost := SeLe4n.Erased.mk
-      (SeLe4n.Kernel.RobinHood.RHSet.ofList (builder.objects.map Prod.fst))
+      (SeLe4n.GhostSet.ofList (builder.objects.map Prod.fst))
     -- SM4.B: per-core scheduler fields; the test builder populates only the boot core.
     scheduler := (default : SchedulerState).setCurrentOnCore
           SeLe4n.Kernel.Concurrency.bootCoreId builder.current
@@ -197,7 +197,8 @@ private def buildUnqueued (builder : BootstrapBuilder) : SystemState :=
       (fun c l => c.withIrqLineIssued l.toNat true) CapDerivationTree.empty
     lifecycle := {
       objectTypesGhost :=
-        SeLe4n.Erased.mk (SeLe4n.Kernel.RobinHood.RHTable.ofList builder.lifecycleObjectTypes)
+        SeLe4n.Erased.mk (builder.lifecycleObjectTypes.foldl
+          (fun m (oid, ty) => m.insert oid ty) (∅ : SeLe4n.GhostMap SeLe4n.ObjId KernelObjectType))
     }
     -- WS-G3/F-P06: bind every VSpaceRoot's ASID, each in a pool made for its
     -- slot (WS-SX SX53.2 part 4)
@@ -384,10 +385,10 @@ def emptyFrozenSystemState : FrozenSystemState :=
         domainScheduleIndex := 0
         configDefaultTimeSlice := 5
         replenishQueue := { entries := [], size := 0 } }
-    objectTypesGhost := SeLe4n.Erased.mk (freezeMap (SeLe4n.Kernel.RobinHood.RHTable.empty 16))
+    objectTypesGhost := SeLe4n.Erased.mk ∅
     machine := default
     objectIndexGhost := SeLe4n.Erased.mk []
-    objectIndexSetGhost := SeLe4n.Erased.mk (freezeMap (SeLe4n.Kernel.RobinHood.RHTable.empty 16))
+    objectIndexSetGhost := SeLe4n.Erased.mk ∅
     tlb := TlbState.empty
     perCoreTlb := _root_.Vector.replicate SeLe4n.Kernel.Concurrency.numCores TlbState.empty
     declassificationAuditLog := []

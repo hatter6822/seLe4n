@@ -1522,7 +1522,7 @@ theorem linkReach.allTablesInvExtK {st₀ st : SystemState} (h : linkReach st₀
     (hAll : st₀.allTablesInvExtK) : st.allTablesInvExtK := by
   have hK := h.invExtK hAll.objects.1 hAll.objects
   rw [h.fields]
-  exact ⟨hK, hAll.objectTypes, hAll.objectIndexSet⟩
+  exact hK
 
 /-- Link writes keep every object's kind at every key. -/
 theorem objectsAgreeOffDerivationLinks.objectType {st st' : SystemState}
@@ -1564,7 +1564,7 @@ theorem linkReach.bookkeepingAgreesUnbounded {st₀ st : SystemState} (h : linkR
   hA.of_frame (by rw [h.fields]) (by rw [h.fields]) (fun x => by
       have e := congrArg Option.isSome ((h.agree hInv).objectType x)
       simpa only [Option.isSome_map] using e)
-    (h.objectTypeMetadataConsistent hInv hA.types) (by rw [h.fields]) h.capacity_le
+    (h.objectTypeMetadataConsistent hInv hA.types) h.capacity_le
 
 /-- Link writes keep the agreement, its count bound and the pools: they keep
 the index, the pools and every object's kind. -/
@@ -1573,7 +1573,7 @@ theorem linkReach.bookkeepingAgrees {st₀ st : SystemState} (h : linkReach st�
   hA.of_frame (by rw [h.fields]) (by rw [h.fields]) (fun x => by
       have e := congrArg Option.isSome ((h.agree hInv).objectType x)
       simpa only [Option.isSome_map] using e)
-    (h.objectTypeMetadataConsistent hInv hA.types) (by rw [h.fields]) h.capacity_le
+    (h.objectTypeMetadataConsistent hInv hA.types) h.capacity_le
     (by rw [h.fields])
 
 theorem linkAddChild_reach {st₀ st : SystemState} (h : linkReach st₀ st) (p c : SlotRef) :

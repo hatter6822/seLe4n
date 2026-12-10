@@ -8,7 +8,7 @@
 -/
 
 import SeLe4n.Prelude
-import SeLe4n.Kernel.RobinHood.Set
+import SeLe4n.Kernel.RobinHood.Bridge
 import SeLe4n.Kernel.RobinHood.Invariant.MapValueAt
 import SeLe4n.Kernel.Scheduler.LinkedQueue
 namespace SeLe4n.Kernel

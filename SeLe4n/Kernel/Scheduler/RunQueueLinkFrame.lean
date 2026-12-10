@@ -734,14 +734,6 @@ theorem ghostsKept {a b : SystemState} (h : onlyObjectsSchedulerDiffer b a)
     SystemState.ghostsKept b a :=
   ⟨by rw [h.eq], by rw [h.eq], by rw [h.eq], hC, by rw [h.eq], by rw [h.eq], h.asidPoolObjects⟩
 
-/-- Every table but the object store is `st`'s, so the kernel-level table
-invariant needs only the object store's. -/
-theorem allTablesInvExtK {a b : SystemState} (h : onlyObjectsSchedulerDiffer b a)
-    (hK : b.objects.invExtK) (hA : a.allTablesInvExtK) : b.allTablesInvExtK := by
-  replace h := h.eq
-  rw [h]
-  exact ⟨hK, hA.2⟩
-
 end onlyObjectsSchedulerDiffer
 
 theorem runAppendLinks_onlyObjectsSchedulerDiffer (st : SystemState) (c : CoreId)

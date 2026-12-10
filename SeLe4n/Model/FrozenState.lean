@@ -381,7 +381,7 @@ structure FrozenReplenishQueue where
 
 /-- Q5-B: Frozen scheduler state — mirrors `SchedulerState` with frozen
 backing stores. `byPriority`, `threadPriority`, and `membership` are
-converted from `RHTable`/`RHSet` to `FrozenMap`/`FrozenSet`. -/
+converted from `RHTable` to `FrozenMap`. -/
 structure FrozenSchedulerState where
   byPriority          : FrozenMap SeLe4n.Priority (List SeLe4n.ThreadId)
   threadPriority      : FrozenMap SeLe4n.ThreadId SeLe4n.Priority
@@ -410,8 +410,8 @@ structure FrozenSchedulerState where
 
 /-- Q5-B: Frozen system state — the execution-phase state representation.
 
-Mirrors `SystemState` field-by-field with all `RHTable`/`RHSet` maps replaced
-by `FrozenMap`/`FrozenSet`. Per-object embedded maps (CNode slots, VSpaceRoot
+Mirrors `SystemState` field-by-field with every `RHTable` replaced by a
+`FrozenMap`; the ghost index set and type map are copied as they are. Per-object embedded maps (CNode slots, VSpaceRoot
 mappings) are individually frozen in `FrozenKernelObject`.
 
 This is the target of the `freeze` function and the substrate for all
@@ -433,19 +433,18 @@ structure FrozenSystemState where
   -- Scheduler
   scheduler         : FrozenSchedulerState
 
-  -- Lifecycle metadata (FrozenMap).  WS-UC UC2: a ghost, like the live table
-  -- it mirrors (`objectTypes` reads it).
-  objectTypesGhost  : SeLe4n.Erased (FrozenMap SeLe4n.ObjId KernelObjectType)
+  -- Lifecycle metadata.  WS-UC UC2: a ghost, the live one copied as it is
+  -- (`objectTypes` reads it).
+  objectTypesGhost  : SeLe4n.Erased (SeLe4n.GhostMap SeLe4n.ObjId KernelObjectType)
 
   -- Non-map fields (retained as-is)
   machine           : SeLe4n.MachineState
   /-- WS-UC UC2: the object index, a ghost like the live one it mirrors
   (`objectIndex` reads it). -/
   objectIndexGhost  : SeLe4n.Erased (List SeLe4n.ObjId)
-  /-- WS-G2/F-P10: Frozen shadow set of the object index.  Mirrors
-  `SystemState.objectIndexSet` (RHSet → FrozenSet).  WS-UC UC2: a ghost
-  (`objectIndexSet` reads it). -/
-  objectIndexSetGhost : SeLe4n.Erased (FrozenSet SeLe4n.ObjId)
+  /-- WS-G2/F-P10: the object index as a set, `SystemState.objectIndexSet`
+  copied as it is.  WS-UC UC2: a ghost (`objectIndexSet` reads it). -/
+  objectIndexSetGhost : SeLe4n.Erased (SeLe4n.GhostSet SeLe4n.ObjId)
   /-- T2-D (M-NEW-1): Abstract TLB state, transferred from `SystemState.tlb`
   during freeze. The TLB is immutable in the frozen phase (no frozen TLB
   operations), so this is a direct field copy for completeness. -/
@@ -520,7 +519,7 @@ structure FrozenSystemState where
 
 /-- WS-UC UC2: the frozen lifecycle metadata (a ghost). -/
 @[reducible] noncomputable def FrozenSystemState.objectTypes (st : FrozenSystemState) :
-    FrozenMap SeLe4n.ObjId KernelObjectType :=
+    SeLe4n.GhostMap SeLe4n.ObjId KernelObjectType :=
   st.objectTypesGhost.out
 
 /-- WS-UC UC2: the frozen object index (a ghost). -/
@@ -530,7 +529,7 @@ structure FrozenSystemState where
 
 /-- WS-UC UC2: the frozen object-index set (a ghost). -/
 @[reducible] noncomputable def FrozenSystemState.objectIndexSet (st : FrozenSystemState) :
-    FrozenSet SeLe4n.ObjId :=
+    SeLe4n.GhostSet SeLe4n.ObjId :=
   st.objectIndexSetGhost.out
 
 /-- WS-ZA ZA6.32: each interrupt line's state (IRQSignal or IRQInactive), read
@@ -708,10 +707,10 @@ def freeze (ist : IntermediateState) : FrozenSystemState :=
     interfaceRegistry := st.interfaceRegistry
     cdt := st.cdt
     scheduler := freezeScheduler st
-    objectTypesGhost := st.lifecycle.objectTypesGhost.map freezeMap
+    objectTypesGhost := st.lifecycle.objectTypesGhost
     machine := st.machine
     objectIndexGhost := st.objectIndexGhost
-    objectIndexSetGhost := st.objectIndexSetGhost.map (freezeMap ·.table)
+    objectIndexSetGhost := st.objectIndexSetGhost
     tlb := st.tlb
     -- WS-SM SM7.C.1: forward every core's TLB view unchanged (the SMP
     -- generalisation of `tlb := st.tlb`; no silent per-core drop).
@@ -954,8 +953,7 @@ theorem frozenMap_set_preserves_size [BEq κ] [Hashable κ] [LawfulBEq κ]
 
 /-- Q5-C: `freeze` preserves the objectIndexSet (frozen version). -/
 theorem freeze_preserves_objectIndexSet (ist : IntermediateState) :
-    (freeze ist).objectIndexSet = freezeMap ist.state.objectIndexSet.table :=
-  SeLe4n.Erased.out_map _ _
+    (freeze ist).objectIndexSet = ist.state.objectIndexSet := rfl
 
 /-! ## The frozen object-store accessors
 

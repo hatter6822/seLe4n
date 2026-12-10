@@ -72,7 +72,7 @@ def probeBaseState (threadCount : Nat) : SystemState :=
     objects := SeLe4n.Kernel.RobinHood.RHTable.ofList allEntries
     objectIndexGhost := SeLe4n.Erased.mk (allEntries.map Prod.fst)
     objectIndexSetGhost := SeLe4n.Erased.mk
-      (SeLe4n.Kernel.RobinHood.RHSet.ofList (allEntries.map Prod.fst)) }
+      (SeLe4n.GhostSet.ofList (allEntries.map Prod.fst)) }
   SeLe4n.Testing.enqueueAllOnCore base SeLe4n.Kernel.Concurrency.bootCoreId
     (runnableThreads.map (fun tid => (tid, ⟨0⟩)))
 

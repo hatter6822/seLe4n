@@ -1,3 +1,59 @@
+## v0.37.133 — the proof-only object-index set and object-type map are functions
+
+WS-SX SX53.3 part 3.7.4.3 (the proof-only object-index set and object-type
+map; the third part of the direct-indexed object store). The proof-only ghosts
+are cut in two parts: this PR moves the object-index set and the lifecycle's
+object-type map; the CNode slot map's table (`UniqueSlotMap.table`) follows as
+3.7.4.4, and the parts after it shift by one (3.7.4.5 to 3.7.4.12).
+
+- **The ghost set and map are functions.** `SystemState.objectIndexSetGhost`
+  held a Robin Hood set (`RHSet ObjId`) and `LifecycleMetadata.objectTypesGhost`
+  a Robin Hood table (`RHTable ObjId KernelObjectType`), each inside `Erased`
+  but each with a well-formedness predicate every store had to carry. They are
+  now `GhostSet ObjId` (`ObjId → Bool`) and `GhostMap ObjId KernelObjectType`
+  (`ObjId → Option KernelObjectType`), defined in the new
+  `SeLe4n/Model/GhostMap.lean`: membership and lookup are application, and an
+  insert or erase rewrites the function at one key. Every operation is
+  `noncomputable` and lives only under `Erased`, so none is compiled and none
+  adds a constant to the image.
+- **Their well-formedness obligations are deleted.** `allTablesInvExtK` is now
+  the object table's `invExtK` alone (its `objectTypes` and `objectIndexSet`
+  projections are gone); `bookkeepingAgreesUnbounded` loses its `indexSetInv`
+  and `typesInv` fields and its `of_frame` lemmas their table-invariant
+  premise. Every theorem that took `st.objectIndexSet.table.invExt` or
+  `st.lifecycle.objectTypes.invExt` as a hypothesis no longer does, and the
+  thirteen lemmas whose only conclusion was that invariant
+  (`*_preserves_objectIndexSet_invExt`, `storeObject_preserves_objectTypes_invExt`)
+  are deleted with it. Statements that paired the index set's completeness with
+  its well-formedness now state the completeness alone.
+- **`RHSet` is deleted.** With the index set moved it had no user, so
+  `SeLe4n/Kernel/RobinHood/Set.lean`, its census rows and its compiled-reach
+  and survivor rows go with it.
+- **The frozen state copies both as they are**, so
+  `lookup_freeze_objectTypes` and `lookup_freeze_objectIndexSet` are `rfl`.
+
+D76 rows:
+
+| Theorem or definition | Old statement | New statement |
+|---|---|---|
+| `LifecycleMetadata.objectTypesGhost`, `LifecycleMetadata.objectTypes`, `FrozenSystemState.objectTypesGhost`/`objectTypes` | `RHTable ObjId KernelObjectType` (frozen: `FrozenMap`) | `GhostMap ObjId KernelObjectType`, copied by `freeze` as it is |
+| `SystemState.objectIndexSetGhost`, `SystemState.objectIndexSet`, `FrozenSystemState.objectIndexSetGhost`/`objectIndexSet` | `RHSet ObjId` (frozen: `FrozenMap ObjId Unit`) | `GhostSet ObjId`, copied by `freeze` as it is |
+| `SystemState.allTablesInvExtK` (`default_allTablesInvExtK`, `bootEmpty_allTablesInvExtK`, `allTablesInvExtK_witness`) | 3 conjuncts: the objects', the type table's and the index set's `invExtK` | the objects' `invExtK` alone; projections `objectTypes`, `objectIndexSet` deleted |
+| `SystemState.bookkeepingAgreesUnbounded` (and `bookkeepingAgrees`) | fields `index`, `nodup`, `indexSet`, `types`, `indexSetInv`, `typesInv`, `presized` | `indexSetInv`, `typesInv` deleted |
+| `bookkeepingAgreesUnbounded.of_frame`, `bookkeepingAgrees.of_frame` | took the type table's `invExtK` | no such premise |
+| `storeObject_preserves_objectIndexSetComplete`, `withObjectStored_preserves_objectIndexSetComplete` and every completeness lemma above them | took `objectIndexSet.table.invExt` | no such hypothesis |
+| `storeObject_updates_objectTypeMeta`, `storeObject_preserves_objectTypeMetadataConsistent`, `storeObject_metadata_sync_type_change`, `withObjectStored_preserves_objectTypeMetadataConsistent`, `untypedStage_preserves_objectTypeMetadataConsistent`, `untypedStage_preserves_lifecycleInvariantBundle`, `setCapFreeIndex_preserves_objectTypeMetadataConsistent` | took `lifecycle.objectTypes.invExt` | no such hypothesis |
+| the information-flow theorems (`step_preserves_projection`, `nonInterference_perCore`, `NonInterferenceTrace.cons`, the cancellation, call, reply, receive, reply-receive, suspend/resume, finalising-delete and per-core arms) | took `st.objectIndexSet.table.invExt` | no such hypothesis |
+| `endpointQueuePopHead_preserves_objectIndexSetComplete_and_invExt`, `consumeCallerReply_…_and_invExt`, `removeCallerReplyFrame_…_and_invExt` | completeness ∧ the set's `invExt` | renamed `…_preserves_objectIndexSetComplete`; completeness alone |
+| `objectIndexFacts_of_writeAny`, `cancelIpcBlocking_replyArm_objectIndexFacts`, `cutCancelledCallerHead_objectIndexFacts`, `finaliseReplyCallerCancel_objectIndexFacts`, `finaliseThreadCancel_objectIndexFacts`, `spaceRootWrite.objectIndexFacts`, `endpointReplyOnCore_objectIndex`, `returnUnheldSchedContext_preserves_projection`, `severUnheldSchedContext_preserves_projection`, `finaliseReplyUnheldPop_hidden`, `waiterEndKeeps`, `replyRecvReceiveLegHidden` | each carried the set's `invExt` as a conjunct | the conjunct is deleted |
+| `ReplyRecvArmHidden.cancelledIndexSet` | the set's `invExt` at the cancelled state | deleted |
+| `lookup_freeze_objectTypes` | proved from the table's `invExt` | `rfl` |
+| `lookup_freeze_objectIndexSet` | `objectIndexSet.table.get? k = (freeze ist).objectIndexSet.get? k` | `objectIndexSet.contains k = (freeze ist).objectIndexSet.contains k`, `rfl` |
+| `apiInvariantBundle_frozenDirectFull` (shadow-index conjunct) | `table.get?` agreement | `contains` agreement |
+| `storeObject_preserves_objectIndexSet_invExt`, `withObjectStored_preserves_objectIndexSet_invExt`, `storeObject_preserves_objectTypes_invExt`, `SystemState.onlyObjectsSchedulerDiffer.allTablesInvExtK`, and the `*_preserves_objectIndexSet_invExt` lemmas of `abortPendingIpcOnEndpoint`, `storeDonationHeadClear`, `storeReplyReHead`, `storeDonationHeadPop`, `keepDonatedSchedContext`, `returnDonatedSchedContext`, `ensureRunnable`, `storeTcbIpcStateAndMessage`, `cutReplyFrameOutOrSelf`, `storeTcbQueueLinks`, `wakeThread`, `returnDonationToCancelledCaller` | the invariant carried | deleted |
+| `RHSet` and its lemmas (`SeLe4n/Kernel/RobinHood/Set.lean`) | the verified hash set | deleted (no user) |
+| `GhostSet`, `GhostMap` and their lemmas | (new) | noncomputable, proof-only |
+
 ## v0.37.132 — the interface registry is a sorted array of at most 64 entries
 
 WS-SX SX53.3 part 3.7.4.2 (the interface registry; the second part of the
