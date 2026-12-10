@@ -797,10 +797,11 @@ theorem slots_eq_of_tcbSlots {o o' : KernelObject} (hT : o'.objectType = o.objec
 @[simp] theorem tcbSlots_tcb (t : TCB) : (KernelObject.tcb t).tcbSlots = some (t.spaceCells, t.spaceLinks) := rfl
 
 /-- The capabilities the object's slots hold, with their slots: a CNode's
-occupied slots, a thread's occupied space slots; none for any other object. -/
+occupied slots, read from its slot array, a thread's occupied space slots;
+none for any other object. -/
 noncomputable def slotCaps (o : KernelObject) : List (SeLe4n.Slot × Capability) :=
   match o with
-  | .cnode cn => cn.slots.toList
+  | .cnode cn => cn.occupiedSlots
   | .tcb t => t.spaceSlotCaps
   | _ => []
 

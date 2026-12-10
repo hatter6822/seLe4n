@@ -20,5 +20,5 @@ statements bring in core types, operations, invariants, and the builder bridge.
 Submodules:
 - `Core.lean`: `CNodeRadix` type, `extractBits`, lookup/insert/erase/fold/toList
 - `Invariant.lean`: 12 correctness proofs (lookup roundtrip, WF preservation, etc.)
-- `Bridge.lean`: `buildCNodeRadix` (RHTable → CNodeRadix), equivalence bridge
+- `Bridge.lean`: `freezeCNodeSlots` (a CNode's slot array, read as the frozen radix tree)
 -/

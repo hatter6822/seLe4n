@@ -473,7 +473,6 @@ def nullCapability_distinct_from_invalidCapability : IO Unit := do
 /-- WS-RC R4.A: `UniqueSlotMap.empty` produces an empty map. -/
 def uniqueSlotMap_empty_size_zero : IO Unit := do
   let u : SeLe4n.UniqueSlotMap Capability := SeLe4n.UniqueSlotMap.empty
-  expect "UniqueSlotMap.empty.size = 0" (u.size = 0)
   expect "UniqueSlotMap.empty.get? returns none" (u.get? (SeLe4n.Slot.ofNat 0) = none)
 
 /-- WS-RC R4.A: `UniqueSlotMap.insert` then `.get?` round-trips. -/

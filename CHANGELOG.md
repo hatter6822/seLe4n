@@ -1,3 +1,61 @@
+## v0.37.134 — a CNode is read whole from its slot array
+
+WS-SX SX53.3 part 3.7.4.4 (the CNode's whole-map reads; the fourth part of the
+direct-indexed object store). The CNode slot map (`UniqueSlotMap`, a Robin Hood
+table under `Erased`) is moved off the table in two parts: this PR moves every
+read of the whole map to the CNode's slot array (`CNode.cells`, seL4's `cte_t`
+array) and takes the frozen CNode's radix tree as that array; the slot map's
+ghost table itself follows as 3.7.4.5, and the parts after it shift by one
+(3.7.4.6 to 3.7.4.13).
+
+- **Whole-CNode reads walk the slot array.** The capability list of a CNode's
+  slots (`KernelObject.slotCaps`, read by `SystemState.ownedSlots`) is
+  `CNode.occupiedSlots`; the slot conjunction `CNode.allSlots` is the fold over
+  the cells itself (it was a fold over the slot map compiled through
+  `@[csimp] allSlots_eq_allCells`), so `allCells` is deleted and its two boot
+  callers read `allSlots`; the boot CNode check (`bootSafeCnodeCheck_def`,
+  `bootSafeCnodeCheck_caps`) states its capability conjunct over `allSlots`;
+  and the slot-count bound `CNode.slotCountBounded` is
+  `occupiedCount ≤ slotCount`, proved from the array's size
+  (`occupiedCount_le_slotCount`) instead of the table's pigeonhole lemma.
+  `UniqueSlotMap.fold`, `size` and `toList` are deleted: nothing reads the map
+  whole.
+- **The frozen CNode is its slot array.** `freezeCNodeSlots` is
+  `CNodeRadix.ofCNodeCells`: the array, with its radix width, as it stands.
+  `buildCNodeRadix` (the fold that rebuilt the radix array from the hash
+  table), `CNodeConfig`, the noncomputable `CNodeRadix.ofCNode` and the bridge
+  that equated the two are deleted, and `lookup_freeze_cnode_slots_some` and
+  `lookup_freeze_cnode_slots_none` are proved from the cells, with no
+  uniqueness or radix-index premise. The radix-tree suite's bridge scenarios
+  freeze CNodes.
+
+D76 rows:
+
+| Theorem or definition | Old statement | New statement |
+|---|---|---|
+| `KernelObject.slotCaps` (`.cnode`) | `cn.slots.toList` | `cn.occupiedSlots` |
+| `CNode.allSlots` | noncomputable fold over `cn.slots`, compiled as `allCells` | `@[inline]` fold over `cn.cells` |
+| `CNode.slots_fold_and_eq_true_iff` | `cn.slots.fold true (· && p ·) = true ↔ ∀ s c, lookup s = some c → p s c` | `CNode.allSlots_eq_true_iff`: `cn.allSlots p = true ↔ ∀ s c, lookup s = some c → p s c` |
+| `bootSafeCnodeCheck_def`, `bootSafeCnodeCheck_caps` | the capability conjunct a fold over `cn.slots` | the conjunct `cn.allSlots (fun _ cap => bootSafeCapCheck cap)` |
+| `CNode.slotCountBounded` (`slotCountBounded_holds`) | `cn.slots.size ≤ cn.slotCount` | `cn.occupiedCount ≤ cn.slotCount` |
+| `CNode.slots_get?_bounded` | `cn.slots.table.get? s ≠ none → s.toNat < 2 ^ radixWidth` (from the table) | `cn.slots.get? s ≠ none → s.toNat < 2 ^ radixWidth`, from the slot array's size |
+| `freezeCNodeSlots` (`freezeCNodeSlots_radixWidth`, `freezeCNodeSlots_wf`) | `buildCNodeRadix cn.slots`, compiled as the cells | `CNodeRadix.ofCNodeCells cn`; the radix-width theorem is `rfl` |
+| `lookup_freeze_cnode_slots_some` | premises `cn.slotsUnique`, `UniqueRadixIndices cn.slots.table cn.radixWidth` | no such premise |
+| `lookup_freeze_cnode_slots_none` | premise `cn.slotsUnique` | no such premise |
+| `buildCNodeRadix_lookup_equiv` | `(buildCNodeRadix rt config).lookup slot = rt.get? slot` under `invExt`, `UniqueRadixIndices` and no phantom collision | restated over the structure that replaces it as `lookup_freeze_cnode_slots_some` and `lookup_freeze_cnode_slots_none` (above) |
+| `buildCNodeRadix_radixWidth`, `buildCNodeRadix_wf` | the built radix tree keeps the configured width; is well formed | `freezeCNodeSlots_radixWidth`, `freezeCNodeSlots_wf` |
+| `buildCNodeRadix_empty_lookup` | building from an empty table answers `none` everywhere | `freezeCNodeSlots_empty_lookup`: the freeze of an empty CNode (`CNode.mk' rw`) answers `none` everywhere |
+
+Deletion audit:
+
+| Deleted | Kind | Why |
+|---|---|---|
+| `CNode.allCells`, `CNode.allSlots_eq_allCells` | definition, `@[csimp]` bridge | `allSlots` is the fold over the cells; the bridge is `rfl` |
+| `CNodeRadix.ofCNode`, `CNodeRadix.ofCNode_eq_ofCNodeCells`, `CNodeRadix.ofCNode_eq_impl` | noncomputable specification and its `@[csimp]` bridge | the freeze is `ofCNodeCells`; the bridge's claim is definitional |
+| `buildCNodeRadix`, `CNodeConfig`, `CNodeConfig.ofCNode` | the hash table → radix fold and its configuration | no caller: the freeze reads the cells |
+| `buildCNodeRadix_hNoPhantom_auto_discharge`, `uniqueRadixIndices_sufficient`, `UniqueRadixIndices`, and the private fold helpers of `RadixTree/Bridge.lean` and `FreezeProofs.lean` (`rhFold_preserves_field`, `get_ne_none_of_slot_occupied`, `foldl_preserves_none`/`_some`, `foldl_establishes_some`, `foldl_generic_*`) | helpers: premises of the deleted fold's equivalence and its inductions | retired with their subject; the guarantees they served are restated above |
+| `UniqueSlotMap.fold`, `UniqueSlotMap.size`, `UniqueSlotMap.toList` | accessors | no reader: a CNode is read whole from its cells |
+
 ## v0.37.133 — the proof-only object-index set and object-type map are functions
 
 WS-SX SX53.3 part 3.7.4.3 (the proof-only object-index set and object-type
