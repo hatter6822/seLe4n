@@ -395,10 +395,10 @@ theorem lookup_freeze_asidPools (ist : IntermediateState) (k : SeLe4n.ASID) :
       | none => rfl
       | some p => by_cases h : p.slot = k.poolSlot <;> simp [h]
 
-/-- Q6-A: interfaceRegistry lookup preserved by freeze. -/
+/-- Q6-A: interfaceRegistry lookup preserved by freeze: the registry is copied
+as it is. -/
 theorem lookup_freeze_interfaceRegistry (ist : IntermediateState) (k : SeLe4n.InterfaceId) :
-    ist.state.interfaceRegistry.get? k = (freeze ist).interfaceRegistry.get? k := by
-  exact freezeMap_get?_eq ist.state.interfaceRegistry k ist.hAllTables.interfaceRegistry.1
+    ist.state.interfaceRegistry.get? k = (freeze ist).interfaceRegistry.get? k := rfl
 
 /-- Q6-A: objectTypes lookup preserved by freeze. -/
 theorem lookup_freeze_objectTypes (ist : IntermediateState) (k : SeLe4n.ObjId) :

@@ -1423,11 +1423,13 @@ theorem registerInterface_preservesFieldsOutside
   unfold registerInterface at hStep
   split at hStep
   · cases hStep
-  · cases hStep
-    intro f hf
-    cases f <;> first
-      | rfl
-      | exact (hf (by decide)).elim
+  · split at hStep
+    · cases hStep
+    · cases hStep
+      intro f hf
+      cases f <;> first
+        | rfl
+        | exact (hf (by decide)).elim
 
 -- ============================================================================
 -- WS-RR RR7 audit round (v0.34.109) — the other four write-sets, proved honest

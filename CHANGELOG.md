@@ -1,3 +1,61 @@
+## v0.37.132 — the interface registry is a sorted array of at most 64 entries
+
+WS-SX SX53.3 part 3.7.4.2 (the interface registry; the second part of the
+direct-indexed object store).
+
+- **The interface registry is a sorted array.** `SystemState.interfaceRegistry`
+  was a Robin Hood table (`RHTable InterfaceId InterfaceSpec`) whose
+  well-formedness was a conjunct of `allTablesInvExtK`. It is now
+  `InterfaceRegistry` (`SeLe4n/Kernel/Service/InterfaceRegistry.lean`): an
+  array whose type carries its ids in ascending order and its size bound
+  (`maxInterfaces` = 64). The lookup (`get?`) is the first entry with the id,
+  and the compiled lookup is a binary search (`search`, `@[csimp]
+  get?_eq_search`). `contains` answers the presence check from the search's
+  index, so it builds no `Option`; the service register's admission
+  (`registerServiceAdmitted`), its refusal code
+  (`registerServiceRefusalCode`), and `registerInterface`'s and
+  `registerService`'s interface checks read it (`contains_eq_isSome`); every
+  theorem about them keeps its statement over the lookup.
+- **The boot checks the bound.** The boot is the registry's only writer. The
+  twelfth `wellFormed` conjunct (`bootInterfacesWellFormed`) now also refuses
+  more than `maxInterfaces` configured interfaces, under its own diagnostic.
+  A configuration that passes has every interface installed under its own id,
+  and every other id reads as absent (`bootFromPlatform_interfaceRegistry_get?`,
+  from `InterfaceRegistry.get?_foldl_insert`). `registerInterface` refuses a
+  new id into a full registry with `resourceExhausted`
+  (`registerInterface_error_full`), after the duplicate check.
+- **The registry adds no constant to the kernel image.** `maxInterfaces`,
+  `InterfaceRegistry.empty`, its `{}` notation and its lookup notation
+  (`r[k]?`) are proof-only (`noncomputable`). The compiled checks (`insert`,
+  `registerInterface`, `bootInterfacesWellFormed`) compare with the literal 64,
+  which `maxInterfaces_eq` (`rfl`) ties to the name the proofs use. The compiled
+  empty registry is `SystemState`'s field default, and compiled readers ask
+  `get?` (compiled as `search`) or `contains`. The redundant hand-written
+  `BEq InterfaceSpec` instance is deleted, because the derived `DecidableEq`
+  gives the same one. The linked image's survivors drop from 2177 to 2173 on
+  rpi5 and on virt: `registerServiceAdmitted`, `InterfaceSpec`'s two equality
+  instances and `InterfaceId`'s no longer survive.
+- **The frozen state copies the registry as it is**, so
+  `lookup_freeze_interfaceRegistry` is `rfl`.
+- **Seven state-hold pins on the table's insert paths are stale and are
+  removed** (3794 holds in 1019 entries).
+
+D76 rows:
+
+| Theorem or definition | Old statement | New statement |
+|---|---|---|
+| `SystemState.interfaceRegistry` | `RHTable InterfaceId InterfaceSpec` | `InterfaceRegistry` |
+| `FrozenSystemState.interfaceRegistry` | `FrozenMap InterfaceId InterfaceSpec` (`freezeMap`) | `InterfaceRegistry`, copied as it is |
+| `SystemState.allTablesInvExtK` (`default_allTablesInvExtK`, `allTablesInvExtK_witness`) | 4 conjuncts, one the registry's `invExtK` | 3 conjuncts; the registry carries its own well-formedness in its type |
+| `registerInterface` | refuses a duplicate | refuses a duplicate, then a full registry (`resourceExhausted`) |
+| `registerInterface_st'_eq` | took no room hypothesis | takes `entries.size < maxInterfaces` |
+| `registerInterface_success_stores`, `registerInterface_preserves_registryInterfaceValid`, `registerInterface_preserves_registryInvariant` | took `st.interfaceRegistry.invExt` | no such hypothesis |
+| `foldInterfaces_interfaceRegistry`, `bootFromPlatform_interfaceRegistry_eq` | a fold of `r.insert spec.ifaceId spec` | a fold of `r.insert spec` |
+| `bootInterfacesWellFormed` | distinct, non-sentinel ids | also at most `maxInterfaces` of them |
+| `lookup_freeze_interfaceRegistry` | proved from the table's `invExt` | `rfl` |
+| `maxInterfaces`, `InterfaceRegistry.empty`, its `EmptyCollection` and `GetElem?` instances | (new) | noncomputable, proof-only; `maxInterfaces_eq : maxInterfaces = 64` |
+| `InterfaceSpec`'s `BEq` instance | hand-written over `DecidableEq` | deleted; `instBEqOfDecidableEq` |
+
 ## v0.37.131 — the ghost run queue's links are a function, not a table
 
 WS-SX SX53.3 part 3.7.4.1 (the run queue's links; the first part of the

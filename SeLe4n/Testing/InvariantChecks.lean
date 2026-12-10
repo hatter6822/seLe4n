@@ -1060,7 +1060,7 @@ private def checkRegistryEndpointValid (st : SystemState) : Bool :=
 a known interface specification. -/
 private def checkRegistryInterfaceValid (st : SystemState) : Bool :=
   (recordedRegistrations st).all fun reg =>
-    st.interfaceRegistry[reg.iface.ifaceId]? != none
+    st.interfaceRegistry.contains reg.iface.ifaceId
 
 /-- AM4 audit remediation: Runtime check for the AL6-C
 `lifecycleObjectTypeLockstep` conjunct of `crossSubsystemInvariant`.

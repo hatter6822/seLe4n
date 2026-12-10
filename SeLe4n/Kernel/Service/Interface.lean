@@ -44,8 +44,6 @@ structure InterfaceSpec where
 
 namespace InterfaceSpec
 
-instance : BEq InterfaceSpec := ⟨fun a b => a == b⟩
-
 instance : Inhabited InterfaceSpec where
   default := {
     ifaceId := SeLe4n.InterfaceId.sentinel

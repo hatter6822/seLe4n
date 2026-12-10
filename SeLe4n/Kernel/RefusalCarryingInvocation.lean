@@ -2769,7 +2769,7 @@ the decoded words and the capability, so no registration is built
   if !serviceEndpointWriteAdmitted ctx tid epId then 1
   else if recordedRegistrationPresent st
       (SeLe4n.ObjId.ofNat (ServiceId.ofNat epId.toNat).toNat) then 2
-  else if (st.interfaceRegistry[ifaceId]?).isNone then 3
+  else if !st.interfaceRegistry.contains ifaceId then 3
   else
     match st.getObject? epId with
     | some (.endpoint ep) =>
@@ -2798,16 +2798,16 @@ theorem registerServiceChecked_refused (ctx : LabelingContext) (tid : SeLe4n.Thr
     simp only [ServiceRegistration.sid, hT]
   unfold registerServiceChecked registerService registerServiceRefusalCode registrationWriteAdmitted
   unfold registrationWriteAdmitted registerServiceAdmitted at hA
-  simp only [hT, hSid] at hA ⊢
+  simp only [hT, hSid, InterfaceRegistry.contains_eq_getElem?_isSome] at hA ⊢
   cases hF : serviceEndpointWriteAdmitted ctx tid epId
   · simp only [Bool.not_false, ↓reduceIte, Bool.false_eq_true, registerServiceRefusalError]
   simp only [hF, Bool.true_and, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hA ⊢
   cases hR : recordedRegistrationPresent st (SeLe4n.ObjId.ofNat (ServiceId.ofNat epId.toNat).toNat)
   · simp only [hR, Bool.not_false, Bool.true_and, Bool.false_eq_true, ↓reduceIte] at hA ⊢
     cases hI : st.interfaceRegistry[reg.iface.ifaceId]?
-    · simp only [Option.isNone_none, ↓reduceIte, registerServiceRefusalError]; rfl
-    simp only [hI, Option.isSome_some, Option.isNone_some, Bool.true_and, Bool.false_eq_true,
-      ↓reduceIte, reduceCtorEq] at hA ⊢
+    · simp only [registerServiceRefusalError]; rfl
+    simp only [hI, Option.isSome_some, Bool.not_true, Bool.true_and, Bool.false_eq_true,
+      ↓reduceIte] at hA ⊢
     split
     · next hO => simp only [hO, registerServiceRefusalError]; rfl
     · next ep hO =>
@@ -2901,7 +2901,7 @@ to `dispatchServiceRegisterByR` (`dispatchServiceRegisterByR_eq_impl`). -/
       if serviceEndpointWriteAdmitted ctx tid epId &&
           (!recordedRegistrationPresent st
               (SeLe4n.ObjId.ofNat (ServiceId.ofNat epId.toNat).toNat) &&
-            (st.interfaceRegistry[args.interfaceId]?).isSome &&
+            st.interfaceRegistry.contains args.interfaceId &&
             match st.getObject? epId with
             | some (.endpoint ep) => Capability.hasRight epCap .write && !ep.serviceRegistered
             | _ => false) then
@@ -2948,7 +2948,7 @@ to `dispatchServiceRegisterByR` (`dispatchServiceRegisterByR_eq_impl`). -/
           (serviceEndpointWriteAdmitted ctx tid epId &&
             (!recordedRegistrationPresent st
                 (SeLe4n.ObjId.ofNat (ServiceId.ofNat epId.toNat).toNat) &&
-              (st.interfaceRegistry[args.interfaceId]?).isSome &&
+              st.interfaceRegistry.contains args.interfaceId &&
               match st.getObject? epId with
               | some (.endpoint ep) => Capability.hasRight cap .write && !ep.serviceRegistered
               | _ => false)) := rfl
@@ -2958,7 +2958,7 @@ to `dispatchServiceRegisterByR` (`dispatchServiceRegisterByR_eq_impl`). -/
       by_cases hA : (serviceEndpointWriteAdmitted ctx tid epId &&
             (!recordedRegistrationPresent st
                 (SeLe4n.ObjId.ofNat (ServiceId.ofNat epId.toNat).toNat) &&
-              (st.interfaceRegistry[args.interfaceId]?).isSome &&
+              st.interfaceRegistry.contains args.interfaceId &&
               match st.getObject? epId with
               | some (.endpoint ep) => Capability.hasRight cap .write && !ep.serviceRegistered
               | _ => false)) = true

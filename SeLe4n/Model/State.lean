@@ -17,6 +17,7 @@ import SeLe4n.Model.Object.Unshare
 import SeLe4n.Kernel.Scheduler.RunQueue
 import SeLe4n.Kernel.SchedContext.ReplenishQueue
 import SeLe4n.Kernel.Service.Interface
+import SeLe4n.Kernel.Service.InterfaceRegistry
 import SeLe4n.Kernel.RobinHood.Set
 import SeLe4n.Kernel.Architecture.TlbShootdown
 -- WS-SM SM7.D.1: the pure instruction-cache maintenance operand — the payload
@@ -1369,8 +1370,11 @@ structure SystemState where
   objectIndexSetGhost : SeLe4n.Erased (RHSet SeLe4n.ObjId) := SeLe4n.Erased.mk default
   scheduler : SchedulerState
   lifecycle : LifecycleMetadata
-  /-- WS-Q1-B: Registry of concrete interface specifications keyed by InterfaceId. -/
-  interfaceRegistry : RHTable SeLe4n.InterfaceId InterfaceSpec := {}
+  /-- WS-Q1-B: Registry of concrete interface specifications keyed by InterfaceId.
+      WS-SX SX53.3 part 3.7.4.2: an array sorted by id, at most
+      `maxInterfaces` entries, filled at boot and read by binary search
+      (`InterfaceRegistry`). -/
+  interfaceRegistry : InterfaceRegistry := ⟨#[], List.Pairwise.nil, Nat.zero_le _⟩
   /-- WS-SX SX53.1 (D87): **the labels' object-id ranges and their free ids**,
       one pool per range, set at boot.  A retype draws its new objects' ids
       from the pool whose range holds its untyped's id (`drawnObjId?`), never
@@ -2179,7 +2183,6 @@ instance : Inhabited SystemState where
     lifecycle := {
       objectTypesGhost := SeLe4n.Erased.mk {}
     }
-    interfaceRegistry := {}
     cdt := .empty
     tlb := TlbState.empty
     -- WS-SM SM7.A: TLB-shootdown coordination state starts quiescent
@@ -2255,7 +2258,7 @@ satisfies the Robin Hood invariant extension (WF ∧ distCorrect ∧ noDupKeys �
 probeChainDominant). This is the global well-formedness condition for the
 builder-phase state representation.
 
-AI6-D (L-02): This predicate uses a 4-conjunct chain (∧-chain) over the
+AI6-D (L-02): This predicate uses a 3-conjunct chain (∧-chain) over the
 RHTable/RHSet instances in the state.  The run queue's two tables are not in
 it: `RunQueue` carries their invariants as its own fields (WS-ZA ZA4.5). Tuple projection (e.g., `h.2.2.1`) is
 structurally fragile — adding a new table field shifts all subsequent
@@ -2270,9 +2273,6 @@ def SystemState.allTablesInvExtK (st : SystemState) : Prop :=
   st.objects.invExtK ∧
   -- LifecycleMetadata
   st.lifecycle.objectTypes.invExtK ∧
-  -- Interface registry (the service registry is the endpoints' records,
-  -- `SystemState.serviceRegistry`, and holds no table)
-  st.interfaceRegistry.invExtK ∧
   -- RHSet invExtK (via table field)
   st.objectIndexSet.table.invExtK
 
@@ -2283,7 +2283,6 @@ theorem default_allTablesInvExtK : (default : SystemState).allTablesInvExtK := b
   constructor
   · show (SeLe4n.Erased.mk ({} : RHTable SeLe4n.ObjId KernelObjectType)).out.invExtK
     rw [SeLe4n.Erased.out_mk]; exact SeLe4n.Kernel.RobinHood.RHTable.empty_invExtK 16 (by omega)
-  constructor; exact SeLe4n.Kernel.RobinHood.RHTable.empty_invExtK 16 (by omega)
   show (SeLe4n.Erased.mk (default : RHSet SeLe4n.ObjId)).out.table.invExtK
   rw [SeLe4n.Erased.out_mk]; exact SeLe4n.Kernel.RobinHood.RHSet.empty_invExtK
 
@@ -2510,13 +2509,12 @@ theorem default_auditLogBounded :
   SeLe4n.Kernel.auditLogBounded_nil
 
 /-- U2-M: Compile-time completeness witness for `allTablesInvExtK`.
-    This theorem destructures `allTablesInvExtK` into exactly 4 named conjuncts.
+    This theorem destructures `allTablesInvExtK` into exactly 3 named conjuncts.
     If a new RHTable field is added to `SystemState` and included in
     `allTablesInvExtK` without updating this witness, the proof fails. -/
 theorem allTablesInvExtK_witness (st : SystemState) (h : st.allTablesInvExtK) :
     st.objects.invExtK ∧
     st.lifecycle.objectTypes.invExtK ∧
-    st.interfaceRegistry.invExtK ∧
     st.objectIndexSet.table.invExtK := h
 
 namespace SystemState.allTablesInvExtK
@@ -2527,10 +2525,8 @@ a table added or removed shifts no reader. -/
 theorem objects {st : SystemState} (h : st.allTablesInvExtK) : st.objects.invExtK := h.1
 theorem objectTypes {st : SystemState} (h : st.allTablesInvExtK) :
     st.lifecycle.objectTypes.invExtK := h.2.1
-theorem interfaceRegistry {st : SystemState} (h : st.allTablesInvExtK) :
-    st.interfaceRegistry.invExtK := h.2.2.1
 theorem objectIndexSet {st : SystemState} (h : st.allTablesInvExtK) :
-    st.objectIndexSet.table.invExtK := h.2.2.2
+    st.objectIndexSet.table.invExtK := h.2.2
 
 end SystemState.allTablesInvExtK
 
@@ -6947,7 +6943,6 @@ theorem storeObject_preserves_allTablesInvExtK
   -- Extract components from pre-state invariant
   have hObj := hAll.objects
   have hObjTypes := hAll.objectTypes
-  have hIfaceReg := hAll.interfaceRegistry
   have hObjIdxSet := hAll.objectIndexSet
   unfold SystemState.allTablesInvExtK
   simp only
@@ -6966,7 +6961,7 @@ theorem storeObject_preserves_allTablesInvExtK
     · exact hObjTypes
     · exact RHTable.insert_preserves_invExtK st.lifecycle.objectTypes id obj.objectType hObjTypes
   -- Compose the components
-  refine ⟨hObj', ?_, hIfaceReg, ?_⟩
+  refine ⟨hObj', ?_, ?_⟩
   · rw [hTyEq]; exact hObjTypes'
   · rw [hSetEq]; exact hObjIdxSet'
 
@@ -7221,8 +7216,8 @@ theorem SystemState.bootEmpty_bookkeepingAgrees :
     have h₂ : (SystemState.bootEmpty ()).objects[oid]? = none := by
       rw [SystemState.bootEmpty_objects]; exact RHTable.getElem?_empty _ _ _
     rw [h₁, h₂]; rfl
-  indexSetInv := default_allTablesInvExtK.2.2.2
-  typesInv := default_allTablesInvExtK.2.1
+  indexSetInv := default_allTablesInvExtK.objectIndexSet
+  typesInv := default_allTablesInvExtK.objectTypes
   presized := SystemState.bootEmpty_tablesPresized
   poolsFresh _ _ hp := by
     have : (SystemState.bootEmpty ()).idPools = #[] := rfl
