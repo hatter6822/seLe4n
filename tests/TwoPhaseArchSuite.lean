@@ -258,9 +258,10 @@ private def tph006b_timerTickExpiry : IO Unit := do
     |>.insert ⟨1⟩ ()
   let fst := { mkFrozenState [(⟨1⟩, .tcb tcb1)] with
     scheduler := {
-      byPriority := freezeMap byPrioRt
-      threadPriority := freezeMap (RHTable.empty 16)
-      membership := freezeMap memberRt
+      byPriority := freezeMap SeLe4n.Priority.val (fun _ _ => SeLe4n.Priority.ext) byPrioRt
+      threadPriority := freezeMap SeLe4n.ThreadId.val (fun _ _ => SeLe4n.ThreadId.ext)
+        (RHTable.empty 16)
+      membership := freezeMap SeLe4n.ThreadId.val (fun _ _ => SeLe4n.ThreadId.ext) memberRt
       current := some ⟨1⟩
       activeDomain := ⟨0⟩
       domainTimeRemaining := 5
@@ -295,9 +296,10 @@ private def tph006c_timerTickExpiryCustomConfig : IO Unit := do
   -- Use configDefaultTimeSlice := 12, deliberately different from default (5)
   let fst := { mkFrozenState [(⟨1⟩, .tcb tcb1)] with
     scheduler := {
-      byPriority := freezeMap byPrioRt
-      threadPriority := freezeMap (RHTable.empty 16)
-      membership := freezeMap memberRt
+      byPriority := freezeMap SeLe4n.Priority.val (fun _ _ => SeLe4n.Priority.ext) byPrioRt
+      threadPriority := freezeMap SeLe4n.ThreadId.val (fun _ _ => SeLe4n.ThreadId.ext)
+        (RHTable.empty 16)
+      membership := freezeMap SeLe4n.ThreadId.val (fun _ _ => SeLe4n.ThreadId.ext) memberRt
       current := some ⟨1⟩
       activeDomain := ⟨0⟩
       domainTimeRemaining := 5
@@ -408,9 +410,10 @@ private def tph014a_frozenSchedule : IO Unit := do
     |>.insert ⟨2⟩ ()
   let fst := { mkFrozenState [(⟨1⟩, .tcb tcb1), (⟨2⟩, .tcb tcb2)] with
     scheduler := {
-      byPriority := freezeMap byPrioRt
-      threadPriority := freezeMap (RHTable.empty 16)
-      membership := freezeMap memberRt
+      byPriority := freezeMap SeLe4n.Priority.val (fun _ _ => SeLe4n.Priority.ext) byPrioRt
+      threadPriority := freezeMap SeLe4n.ThreadId.val (fun _ _ => SeLe4n.ThreadId.ext)
+        (RHTable.empty 16)
+      membership := freezeMap SeLe4n.ThreadId.val (fun _ _ => SeLe4n.ThreadId.ext) memberRt
       current := none
       activeDomain := ⟨0⟩
       domainTimeRemaining := 5
@@ -434,9 +437,10 @@ private def tph014b_frozenYield : IO Unit := do
     |>.insert ⟨1⟩ ()
   let fst := { mkFrozenState [(⟨1⟩, .tcb tcb1)] with
     scheduler := {
-      byPriority := freezeMap byPrioRt
-      threadPriority := freezeMap (RHTable.empty 16)
-      membership := freezeMap memberRt
+      byPriority := freezeMap SeLe4n.Priority.val (fun _ _ => SeLe4n.Priority.ext) byPrioRt
+      threadPriority := freezeMap SeLe4n.ThreadId.val (fun _ _ => SeLe4n.ThreadId.ext)
+        (RHTable.empty 16)
+      membership := freezeMap SeLe4n.ThreadId.val (fun _ _ => SeLe4n.ThreadId.ext) memberRt
       current := some ⟨1⟩
       activeDomain := ⟨0⟩
       domainTimeRemaining := 5
@@ -462,9 +466,10 @@ private def tph014c_scheduleNoEligible : IO Unit := do
     |>.insert ⟨1⟩ ()
   let fst := { mkFrozenState [(⟨1⟩, .tcb tcb1)] with
     scheduler := {
-      byPriority := freezeMap byPrioRt
-      threadPriority := freezeMap (RHTable.empty 16)
-      membership := freezeMap memberRt
+      byPriority := freezeMap SeLe4n.Priority.val (fun _ _ => SeLe4n.Priority.ext) byPrioRt
+      threadPriority := freezeMap SeLe4n.ThreadId.val (fun _ _ => SeLe4n.ThreadId.ext)
+        (RHTable.empty 16)
+      membership := freezeMap SeLe4n.ThreadId.val (fun _ _ => SeLe4n.ThreadId.ext) memberRt
       current := none
       activeDomain := ⟨0⟩
       domainTimeRemaining := 5

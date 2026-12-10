@@ -28,7 +28,7 @@ import SeLe4n.Kernel.Architecture.Assumptions
 Runtime regression checks for the kernel model's type, kind, null,
 and invariant discipline:
 
-- `freezeMap` invExtK preservation: `freezeMap_indexMap_invExtK` witness across multiple
+- `freezeMap` key order: `freezeMap_keys_ascending` witness across multiple
   source-table shapes.
 - `apiInvariantBundle` full coverage: `apiInvariantBundle_frozenDirectFull` covers all
   30 conjuncts at freeze time (smoke test on default state).
@@ -62,28 +62,28 @@ private def expect (label : String) (cond : Bool) : IO Unit :=
   expectCond tag label cond
 
 -- ============================================================================
--- freezeMap invExtK preservation
+-- freezeMap key order
 -- ============================================================================
 
-/-- freezeMap of an empty RHTable yields an indexMap with
-`invExtK` (size 0 < 16, capacity ≥ 4). -/
-def freezeMap_empty_invExtK : IO Unit := do
+/-- freezeMap of an empty RHTable yields a map with no entries whose keys
+ascend by word. -/
+def freezeMap_empty_keys_ascending : IO Unit := do
   let rt : SeLe4n.Kernel.RobinHood.RHTable ObjId Nat :=
     SeLe4n.Kernel.RobinHood.RHTable.empty 16 (by omega)
-  let fm := Model.freezeMap rt
-  let wf := Model.freezeMap_indexMap_invExtK rt
+  let fm := Model.freezeMap SeLe4n.ObjId.val (fun _ _ => SeLe4n.ObjId.ext) rt
+  let wf := Model.freezeMap_keys_ascending SeLe4n.ObjId.val (fun _ _ => SeLe4n.ObjId.ext) rt
   -- The witness is a Prop — presence at compile-time is the check
-  let _ : fm.indexMap.invExtK := wf
-  expect "freezeMap empty invExtK" (fm.data.size = 0)
+  let _ : SeLe4n.KeyWordsAscending fm.word fm.keys.toList := wf
+  expect "freezeMap empty keys ascending" (fm.data.size = 0)
 
-/-- freezeMap of a singleton table still satisfies invExtK. -/
-def freezeMap_singleton_invExtK : IO Unit := do
+/-- freezeMap of a singleton table still has ascending keys. -/
+def freezeMap_singleton_keys_ascending : IO Unit := do
   let rt : SeLe4n.Kernel.RobinHood.RHTable ObjId Nat :=
     (SeLe4n.Kernel.RobinHood.RHTable.empty 16 (by omega)).insert ⟨42⟩ 7
-  let fm := Model.freezeMap rt
-  let wf := Model.freezeMap_indexMap_invExtK rt
-  let _ : fm.indexMap.invExtK := wf
-  expect "freezeMap singleton invExtK" (fm.data.size ≥ 0)
+  let fm := Model.freezeMap SeLe4n.ObjId.val (fun _ _ => SeLe4n.ObjId.ext) rt
+  let wf := Model.freezeMap_keys_ascending SeLe4n.ObjId.val (fun _ _ => SeLe4n.ObjId.ext) rt
+  let _ : SeLe4n.KeyWordsAscending fm.word fm.keys.toList := wf
+  expect "freezeMap singleton keys ascending" (fm.data.size == 1)
 
 -- ============================================================================
 -- apiInvariantBundle full coverage
@@ -243,16 +243,18 @@ def tcb_ext_reflexive : IO Unit := do
 def frozenMap_empty_wellFormed : IO Unit := do
   let rt : SeLe4n.Kernel.RobinHood.RHTable ObjId Nat :=
     SeLe4n.Kernel.RobinHood.RHTable.empty 16 (by omega)
-  let fm := Model.freezeMap rt
-  let _ : fm.wellFormed := Model.freezeMap_wellFormed rt
+  let fm := Model.freezeMap SeLe4n.ObjId.val (fun _ _ => SeLe4n.ObjId.ext) rt
+  let _ : fm.wellFormed :=
+    Model.freezeMap_wellFormed SeLe4n.ObjId.val (fun _ _ => SeLe4n.ObjId.ext) rt
   expect "freezeMap_wellFormed empty" true
 
 /-- `freezeMap_wellFormed` holds for a non-empty RHTable. -/
 def frozenMap_nonempty_wellFormed : IO Unit := do
   let rt : SeLe4n.Kernel.RobinHood.RHTable ObjId Nat :=
     ((SeLe4n.Kernel.RobinHood.RHTable.empty 16 (by omega)).insert ⟨1⟩ 0).insert ⟨2⟩ 1
-  let fm := Model.freezeMap rt
-  let _ : fm.wellFormed := Model.freezeMap_wellFormed rt
+  let fm := Model.freezeMap SeLe4n.ObjId.val (fun _ _ => SeLe4n.ObjId.ext) rt
+  let _ : fm.wellFormed :=
+    Model.freezeMap_wellFormed SeLe4n.ObjId.val (fun _ _ => SeLe4n.ObjId.ext) rt
   expect "freezeMap_wellFormed nonempty" true
 
 -- ============================================================================
@@ -2290,9 +2292,9 @@ end SeLe4n.Testing.ModelIntegritySuite
 
 open SeLe4n.Testing.ModelIntegritySuite in
 def main : IO Unit := do
-  -- freezeMap invExtK
-  freezeMap_empty_invExtK
-  freezeMap_singleton_invExtK
+  -- freezeMap key order
+  freezeMap_empty_keys_ascending
+  freezeMap_singleton_keys_ascending
   -- apiInvariantBundle full coverage
   apiInvariantBundle_full_implies_objectsOnly
   freeze_preserves_full_invariants_default

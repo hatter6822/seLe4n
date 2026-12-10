@@ -1,3 +1,85 @@
+## v0.37.136 — a frozen map is a sorted key array
+
+WS-SX SX53.3 part 3.7.4.6 (`FrozenMap`'s executable index; the sixth part of
+the direct-indexed object store). A frozen map held its values in an array
+and found them through a Robin Hood table from key to index (`indexMap`),
+built at freeze time. The table is gone: the keys sit in an array sorted by
+an injective word, beside the values, and a key is found by binary search.
+
+- **One binary search for the model's sorted stores.** The interface
+  registry's search moves to `SeLe4n/Model/SortedSearch.lean` as
+  `SeLe4n.lowerBoundIndex`, the first index whose key word is at least the
+  one sought, with its window and whole-array specifications
+  (`lowerBoundIndex_spec`, `lowerBoundIndex_full`), its hit and miss readings
+  (`lowerBoundIndex_hit`, `lowerBoundIndex_miss`) and the insertion that keeps
+  the words ascending (`keyWordsAscending_insertAt`). The key word is an
+  argument, not a class, so the registry and every frozen map run the same
+  compiled search and no instance is compiled. The registry's
+  `searchIndex r k` is that search over its ids, one compiled function its
+  inlined `search` and `contains` call.
+- **`FrozenMap` is two arrays.** Its fields are the key word (`word`, with
+  `word_inj`), the sorted keys (`keys`, `ascending`), the values (`data`) and
+  their equal length (`size_eq`); the `BEq`/`Hashable` parameters are gone.
+  `get?`, `set` and `contains` search the keys (`set` and `insert` are now
+  inlined at their frozen callers); `insert` sets a held key and
+  places an absent one where the search stops (`ascending_insertAt`); `fold`
+  walks the keys in word order. Every frozen map is well-formed
+  (`wellFormed_holds`), since the search for a stored key stops at it.
+- **`freezeMap` inserts the table's entries.** `freezeMap word word_inj rt`
+  folds `FrozenMap.insert` over `rt.toList` from the empty map, and the
+  object store's freeze does the same with each object frozen; the lookup
+  lemmas read the fold (`foldl_insert_get?_of_mem`,
+  `foldl_insert_get?_of_absent`, `foldl_insert_size`). The builders pass
+  `ObjId.val`, `Priority.val`, `ThreadId.val` and `VAddr.val`, built where
+  they are passed (`compiler.extract_closed false` on `freezeVSpaceRoot`,
+  `freezeScheduler` and `freeze`), so no closure is a module constant whose
+  initializer would link a builder into the kernel image.
+- **The frozen sweeps read the keys.** `frozenRemoveRunnable`,
+  `frozenQueuedAnywhere`, `frozenRebucketRunnable` and the agreement checks
+  (`frozenVSpaceMappingsAgree`, `frozenStateAgrees`) iterate `keys.toList`
+  where they iterated `indexMap.toList`. The frozen VSpace root's pattern in
+  `frozenObjectAgrees` binds its five fields; its sixth binder had been
+  reaching into the epoch map's index.
+
+D76 rows:
+
+| Theorem or definition | Old statement | New statement |
+|---|---|---|
+| `FrozenMap` (structure) | `data : Array ν`, `indexMap : RHTable κ Nat`, over `[BEq κ] [Hashable κ] [LawfulBEq κ]` | `word`, `word_inj`, `keys : Array κ`, `data : Array ν`, `size_eq`, `ascending`; no class parameters |
+| `FrozenMap.get?_none` | premise `fm.indexMap.get? k = none` | premise `∀ i hi, fm.word fm.keys[i] ≠ fm.word k` |
+| `FrozenMap.wellFormed` | `∀ k idx, fm.indexMap.get? k = some idx → idx < fm.data.size` | `∀ i h, fm.get? fm.keys[i] = some fm.data[i]` (holds for every map, `wellFormed_holds`) |
+| `FrozenMap.get?_some_of_wellFormed` | for `indexMap.get? k = some idx`, `∃ v, fm.get? k = some v` | for `i < fm.keys.size`, `∃ v, fm.get? fm.keys[i] = some v` |
+| `FrozenMap.set_none` | premise `fm.indexMap.get? k = none` | premise `∀ i hi, fm.keys[i] ≠ k` |
+| `FrozenMap.insert_get?_self` | premise `fm.indexMap.invExt` | no premise |
+| `FrozenMap.insert_preserves_wellFormed` | premises `fm.indexMap.invExt`, `fm.wellFormed` | premise `fm.wellFormed` only |
+| `FrozenMap.set_indexMap_eq` | `fm.set k v = some fm' → fm'.indexMap = fm.indexMap` | `FrozenMap.set_keys_eq`: `… → fm'.keys = fm.keys ∧ fm'.word = fm.word` |
+| `freezeMap` | `freezeMap rt` | `freezeMap word word_inj rt` |
+| `freezeMap_data_size`, `freezeMap_preserves_size` | `(freezeMap rt).data.size = rt.toList.length` | the same of `freezeMap word word_inj rt`, for a table with `invExt` (each key listed once) |
+| `freezeMap_indexMap_invExtK` | `(freezeMap rt).indexMap.invExtK` | `freezeMap_keys_ascending`: the frozen keys ascend by word |
+| `freezeMap_capacity_sufficient` | data size `∧ indexMap.invExtK` | data size (given `invExt`) `∧` keys ascending |
+| `freezeMap_total_coverage` | `∃ idx, indexMap.get? k = some idx ∧ idx < data.size` | `∃ i hi, keys[i] = k ∧ data[i] = v` |
+| `freezeMap_get?_eq`, `freezeMap_preserves_membership`, `freezeMap_empty`, `freezeMap_wellFormed`, `frozen_lookup_transfer`, `freezeMap_lookup_commutes`, `freezeMap_store_commutes_at_key`, `freezeMap_frozenSet_at_key`, `freezeMap_store_commutes_other_key`, `freezeMap_store_commutes_all`, `freezeMap_sequential_stores_commute`, `freezeMap_insert_step` | over `freezeMap rt` | over `freezeMap word word_inj rt`, otherwise unchanged |
+| `thread_store_commutes_at_key` | over the private `freezeMapWith (rt.insert …) freezeObject`, with a vacuous premise on the pre-insert freeze | over the object freeze's fold from any map holding no key |
+| `InterfaceRegistry.searchIndex` | `searchIndex (a : Array InterfaceSpec) (k lo hi : Nat) : Nat`, the search itself | `searchIndex (r : InterfaceRegistry) (k : InterfaceId) : Nat`, `SeLe4n.lowerBoundIndex` over the ids |
+| `InterfaceRegistry.searchIndex_spec`, `searchIndex_full`, `id_lt_of_lt` | over `searchIndex` and `InterfaceSpec` ids | `SeLe4n.lowerBoundIndex_spec`, `lowerBoundIndex_full`, `keyWord_lt_of_lt`, over any array and key word |
+
+Deletion audit:
+
+| Deleted | Kind | Why |
+|---|---|---|
+| `FrozenMap.indexMap` | field | the keys are found by binary search |
+| `freezeMapWith`, `freezeMapWith_get?_eq` | private definition and its lemma | the object freeze's lookup is `freezeObjects_get?` |
+| `freezeMap_indexMap_absent`, `freezeMap_indexMap_head`, `freezeMap_indexMap_at_pos`, `foldl_indexMap_map_values`, `map_snd_map_pair`, `freezeMap_foldl_counter`, `freezeMap_foldl_values_bounded` | private helpers of the index fold | no index fold |
+
+The store-read census's table operations lose `indexMap` and classify the
+new fields; `FrozenMap.contains` searches the keys itself rather than keying
+through `get?`, so no indirect access is recorded for it. The Tier 3 negative
+on an inlined bucket fold in `FrozenOps/Operations.lean` is respelled for the
+key array. Pins only shrink: `freezeMapWith`'s compiled-reach and survivor
+pins go, `FrozenMap.set`'s and `insert`'s class-(2) pins go (both inlined),
+and `FrozenMap.fold` no longer survives in the linked image (survivors 2143
+to 2141 per platform); nothing pins anything new.
+
 ## v0.37.135 — a CNode's slot map is read from its slot array
 
 WS-SX SX53.3 part 3.7.4.5 (the CNode slot map's ghost table; the fifth part of

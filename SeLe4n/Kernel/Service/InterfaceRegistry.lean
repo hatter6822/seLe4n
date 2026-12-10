@@ -72,11 +72,17 @@ The specification; the compiled lookup is the binary search (`search`,
 @[simp] theorem get?_emptyCollection (k : SeLe4n.InterfaceId) :
     ({} : InterfaceRegistry).get? k = none := rfl
 
-/-- The compiled lookup: the shared binary search (`lowerBoundIndex`) lands on
-the first entry whose id is at least `k`, and the entry is `k`'s when its id is
-`k`. -/
+/-- **Where `k` is or would be**: the shared binary search (`lowerBoundIndex`)
+over the entries' ids, the first index whose id is at least `k`.  One compiled
+function, so the lookup and the presence check inlined at their callers each
+call it rather than each building the id projection it passes. -/
+def searchIndex (r : InterfaceRegistry) (k : SeLe4n.InterfaceId) : Nat :=
+  SeLe4n.lowerBoundIndex r.entries (fun e => e.ifaceId.val) k.val 0 r.entries.size
+
+/-- The compiled lookup: the search lands on the first entry whose id is at
+least `k`, and the entry is `k`'s when its id is `k`. -/
 @[inline] def search (r : InterfaceRegistry) (k : SeLe4n.InterfaceId) : Option InterfaceSpec :=
-  let i := SeLe4n.lowerBoundIndex r.entries (fun e => e.ifaceId.val) k.val 0 r.entries.size
+  let i := r.searchIndex k
   if h : i < r.entries.size then
     if r.entries[i].ifaceId.val = k.val then some r.entries[i] else none
   else none
@@ -84,7 +90,7 @@ the first entry whose id is at least `k`, and the entry is `k`'s when its id is
 /-- **Whether `k` is registered**, read off the search's index: no entry and
 no `Option` is built. -/
 @[inline] def contains (r : InterfaceRegistry) (k : SeLe4n.InterfaceId) : Bool :=
-  let i := SeLe4n.lowerBoundIndex r.entries (fun e => e.ifaceId.val) k.val 0 r.entries.size
+  let i := r.searchIndex k
   if h : i < r.entries.size then decide (r.entries[i].ifaceId.val = k.val) else false
 
 /-- An index holding `k` is the first entry with `k`. -/
@@ -113,7 +119,7 @@ theorem get?_of_none (r : InterfaceRegistry) (k : SeLe4n.InterfaceId)
 /-- **The compiled lookup is the specification's.** -/
 @[csimp] theorem get?_eq_search : @get? = @search := by
   funext r k
-  unfold search
+  unfold search searchIndex
   dsimp only
   split
   · next h =>
@@ -129,7 +135,7 @@ theorem get?_of_none (r : InterfaceRegistry) (k : SeLe4n.InterfaceId)
 theorem contains_eq_isSome (r : InterfaceRegistry) (k : SeLe4n.InterfaceId) :
     r.contains k = (r.get? k).isSome := by
   rw [get?_eq_search]
-  unfold contains search
+  unfold contains search searchIndex
   dsimp only
   split
   · split <;> simp_all

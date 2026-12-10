@@ -8,6 +8,7 @@
 -/
 
 import SeLe4n.Model.IntermediateState
+import SeLe4n.Model.SortedSearch
 import SeLe4n.Kernel.RadixTree.Bridge
 import SeLe4n.Kernel.Scheduler.RunQueueThreadLinks
 import SeLe4n.Kernel.SchedContext.ReleaseLinks
@@ -28,8 +29,8 @@ runtime execution (frozen phase):
    invariant witnesses. Builder operations (`Builder.*`) preserve proofs.
 
 2. **Freeze phase** (Q5, this file): `freeze` converts `IntermediateState`
-   to `FrozenSystemState`. Each `RHTable` becomes a `FrozenMap` (dense
-   array + pre-computed index). CNode slots become `CNodeRadix` (flat
+   to `FrozenSystemState`. Each `RHTable` becomes a `FrozenMap` (a sorted
+   key array beside a value array). CNode slots become `CNodeRadix` (flat
    radix array from Q4). The freeze is a one-time, pure transformation.
 
 3. **Execution phase** (Q7, future): Kernel transitions operate on
@@ -37,9 +38,10 @@ runtime execution (frozen phase):
 
 ## Architecture
 
-- `FrozenMap κ ν`: dense value array + RHTable index mapping keys to
-  array positions. Runtime lookup = one hash (in indexMap) + one array
-  access. The index is built once at freeze time.
+- `FrozenMap κ ν`: the keys in an array sorted by their words, the values
+  beside them. Runtime lookup = one binary search (`SeLe4n.lowerBoundIndex`,
+  shared with the interface registry) + one array access, no hash and no
+  table. The arrays are built once at freeze time.
 
 - `FrozenSet κ`: unit-valued `FrozenMap` for membership-only checks.
 
@@ -67,46 +69,79 @@ open SeLe4n.Kernel.RadixTree
 -- Q5-A: FrozenMap and FrozenSet Types
 -- ============================================================================
 
-/-- Q5-A: A frozen key-value store: dense value array + pre-computed key-to-index
-mapping. Built once at freeze time from an `RHTable`.
+/-- **A frozen key-value store**: the keys in an array sorted by their words,
+the values beside them in a second array of the same length.  Built once at
+freeze time from an `RHTable` (`freezeMap`).
 
-- `data`: contiguous array of values, indexed by position
-- `indexMap`: maps each key to its position in `data`
+WS-SX SX53.3 part 3.7.4.6: a key is found by binary search over the sorted
+key array (`SeLe4n.lowerBoundIndex`, the search the interface registry
+compiles), so a lookup computes no hash and the map carries no table.  The key
+word is the map's own field `word`, an injective projection to `Nat` passed by
+the builder (`ObjId.val`, `Priority.val`, ...), rather than a class, so no
+instance is compiled.
 
-Safety: `get?` performs a bounds check on the retrieved index, ensuring
-memory safety without carrying proof fields in the structure. Structural
-properties (all indices in-bounds, injection) are proven as separate
-theorems about the `freezeMap` constructor. -/
-structure FrozenMap (κ : Type) (ν : Type) [BEq κ] [Hashable κ] [LawfulBEq κ] where
-  data     : Array ν
-  indexMap  : RHTable κ Nat
+- `keys`: the keys, their words strictly ascending (`ascending`)
+- `data`: the value of `keys[i]` at `data[i]` (`size_eq`) -/
+structure FrozenMap (κ : Type) (ν : Type) where
+  /-- The number a key is sorted and searched by. -/
+  word      : κ → Nat
+  /-- Two keys with one word are one key. -/
+  word_inj  : ∀ a b, word a = word b → a = b
+  /-- The keys, sorted by word. -/
+  keys      : Array κ
+  /-- `data[i]` is the value of `keys[i]`. -/
+  data      : Array ν
+  size_eq   : keys.size = data.size
+  ascending : SeLe4n.KeyWordsAscending word keys.toList
 
-/-- Q5-A: Runtime lookup in a frozen map: index lookup + bounds-checked array
-access. One hash computation (in `indexMap.get?`) + one O(1) array access.
-Returns `none` if the key is not in the map or if the index is out of
-bounds (the latter cannot happen for well-constructed frozen maps). -/
-@[inline] def FrozenMap.get? [BEq κ] [Hashable κ] [LawfulBEq κ] (fm : FrozenMap κ ν) (k : κ) : Option ν :=
-  match fm.indexMap.get? k with
-  | none => none
-  | some idx =>
-    if h : idx < fm.data.size then some fm.data[idx]
-    else none
+/-- Q5-A: Runtime lookup in a frozen map: a binary search over the sorted keys
+for the first word at least `k`'s, then one comparison and one array read.
+Returns `none` when no key has `k`'s word. -/
+@[inline] def FrozenMap.get? (fm : FrozenMap κ ν) (k : κ) : Option ν :=
+  let i := SeLe4n.lowerBoundIndex fm.keys fm.word (fm.word k) 0 fm.keys.size
+  if h : i < fm.keys.size then
+    if fm.word fm.keys[i] = fm.word k then some (fm.data[i]'(fm.size_eq ▸ h)) else none
+  else none
 
-/-- Q5-A: Runtime mutation: in-place array update at an existing index.
-Returns `none` if the key has no index (key not in frozen map).
+/-- Q5-A: Runtime mutation: in-place array update at an existing key.
+Returns `none` if the key is not in the frozen map.
 Does NOT add new keys — use `FrozenMap.insert` when the caller must be able to
 create one, as a run-queue enqueue must. -/
-def FrozenMap.set [BEq κ] [Hashable κ] [LawfulBEq κ] (fm : FrozenMap κ ν) (k : κ) (v : ν)
-    : Option (FrozenMap κ ν) :=
-  match fm.indexMap.get? k with
-  | none => none
-  | some idx =>
-    if h : idx < fm.data.size then
-      some { data := fm.data.set (⟨idx, h⟩ : Fin fm.data.size) v, indexMap := fm.indexMap }
+@[inline] def FrozenMap.set (fm : FrozenMap κ ν) (k : κ) (v : ν) : Option (FrozenMap κ ν) :=
+  let i := SeLe4n.lowerBoundIndex fm.keys fm.word (fm.word k) 0 fm.keys.size
+  if h : i < fm.keys.size then
+    if fm.word fm.keys[i] = fm.word k then
+      some { fm with data := fm.data.set i v (fm.size_eq ▸ h),
+                     size_eq := by simp [fm.size_eq] }
     else none
+  else none
 
-/-- **Runtime insertion** (PR #873 round 17): set the key, appending it when it
-is absent.
+/-- A refused `set` means no key has `k`'s word. -/
+theorem FrozenMap.absent_of_set_none (fm : FrozenMap κ ν) (k : κ) (v : ν)
+    (h : fm.set k v = none) :
+    ∀ i (hi : i < fm.keys.size), fm.word fm.keys[i] ≠ fm.word k := by
+  apply SeLe4n.lowerBoundIndex_miss fm.ascending
+  intro hlt heq
+  unfold FrozenMap.set at h
+  simp only [dif_pos hlt, if_pos heq] at h
+  cases h
+
+/-- The insertion `insert` builds keeps the key words ascending: the new key
+goes where the search stopped, every word before it below `k`'s and, `k` being
+absent, every word from it on above. -/
+theorem FrozenMap.ascending_insertAt (fm : FrozenMap κ ν) (k : κ) (v : ν)
+    (h : fm.set k v = none) :
+    SeLe4n.KeyWordsAscending fm.word
+      ((fm.keys.extract 0 (SeLe4n.lowerBoundIndex fm.keys fm.word (fm.word k) 0 fm.keys.size)).push k
+        ++ fm.keys.extract (SeLe4n.lowerBoundIndex fm.keys fm.word (fm.word k) 0 fm.keys.size)
+            fm.keys.size).toList := by
+  have hF := SeLe4n.lowerBoundIndex_full fm.ascending (fm.word k)
+  have hAbs := fm.absent_of_set_none k v h
+  exact SeLe4n.keyWordsAscending_insertAt fm.ascending k _ hF.2.1
+    (fun j hj hle => Nat.lt_of_le_of_ne (hF.2.2 j hj hle) (Ne.symm (hAbs j hj)))
+
+/-- **Runtime insertion** (PR #873 round 17): set the key, adding it when it is
+absent.
 
 `set` refuses an absent key, and a frozen operation that needed a new key had no
 choice but to fail: `frozenEnsureRunnable` answered `.illegalState` when the
@@ -114,79 +149,230 @@ snapshot held no bucket at the woken thread's priority, while the live
 `ensureRunnable` creates one through `RunQueue.insert`.  A model that refuses a
 transition the kernel performs is not a conservative model, it is a wrong one.
 
-The fixed key set was a property of `set`, not of the representation: `data` is
-an `Array` and `indexMap` an `RHTable`, both of which grow.  Appending preserves
-well-formedness because every index already stored stays below the old size,
-which is below the new one — see `insert_preserves_wellFormed`.
-
-The append branch also covers a key whose stored index is out of range (which
-`wellFormed` excludes, and which `get?` would answer `none` for): re-pointing it
-at a fresh valid slot repairs the map rather than propagating the stale index. -/
-def FrozenMap.insert [BEq κ] [Hashable κ] [LawfulBEq κ] (fm : FrozenMap κ ν) (k : κ) (v : ν)
-    : FrozenMap κ ν :=
-  match fm.set k v with
+An absent key goes where the search stopped, its value at the same index, so
+the key words stay ascending (`ascending_insertAt`). -/
+@[inline] def FrozenMap.insert (fm : FrozenMap κ ν) (k : κ) (v : ν) : FrozenMap κ ν :=
+  match h : fm.set k v with
   | some fm' => fm'
-  | none => { data := fm.data.push v, indexMap := fm.indexMap.insert k fm.data.size }
+  | none =>
+    let i := SeLe4n.lowerBoundIndex fm.keys fm.word (fm.word k) 0 fm.keys.size
+    { word := fm.word
+      word_inj := fm.word_inj
+      keys := (fm.keys.extract 0 i).push k ++ fm.keys.extract i fm.keys.size
+      data := (fm.data.extract 0 i).push v ++ fm.data.extract i fm.data.size
+      size_eq := by simp [fm.size_eq]
+      ascending := fm.ascending_insertAt k v h }
 
 /-- Q5-A: Number of entries in a frozen map. -/
-@[inline] def FrozenMap.size [BEq κ] [Hashable κ] [LawfulBEq κ] (fm : FrozenMap κ ν) : Nat :=
+@[inline] def FrozenMap.size (fm : FrozenMap κ ν) : Nat :=
   fm.data.size
 
-/-- Q5-A: Check if a key exists in a frozen map. -/
-@[inline] def FrozenMap.contains [BEq κ] [Hashable κ] [LawfulBEq κ] (fm : FrozenMap κ ν) (k : κ) : Bool :=
-  (fm.indexMap.get? k).isSome
+/-- Q5-A: Check if a key exists in a frozen map: the search `get?` makes, and
+its one comparison. -/
+@[inline] def FrozenMap.contains (fm : FrozenMap κ ν) (k : κ) : Bool :=
+  let i := SeLe4n.lowerBoundIndex fm.keys fm.word (fm.word k) 0 fm.keys.size
+  if h : i < fm.keys.size then decide (fm.word fm.keys[i] = fm.word k) else false
 
-/-- Q5-A: Fold over all key-value pairs in a frozen map. Uses the index map
-to iterate keys and resolves each to its data array slot. -/
-def FrozenMap.fold [BEq κ] [Hashable κ] [LawfulBEq κ] (fm : FrozenMap κ ν) (init : γ)
-    (f : γ → κ → ν → γ) : γ :=
-  fm.indexMap.fold init (fun acc k idx =>
-    if h : idx < fm.data.size then f acc k fm.data[idx]
-    else acc)
+/-- Q5-A: Fold over all key-value pairs in a frozen map, in key-word order. -/
+def FrozenMap.fold (fm : FrozenMap κ ν) (init : γ) (f : γ → κ → ν → γ) : γ :=
+  (fm.keys.toList.zip fm.data.toList).foldl (fun acc kv => f acc kv.1 kv.2) init
 
-/-- Q5-A: A frozen set: membership-only via FrozenMap's index.
+/-- Q5-A: A frozen set: membership-only via FrozenMap's keys.
 Defined as a unit-valued FrozenMap. -/
-def FrozenSet (κ : Type) [BEq κ] [Hashable κ] [LawfulBEq κ] := FrozenMap κ Unit
+def FrozenSet (κ : Type) := FrozenMap κ Unit
 
 -- ============================================================================
 -- Q5-A Proofs
 -- ============================================================================
 
-/-- Q5-A: `get?` returns `none` for keys not in the index map. -/
-theorem FrozenMap.get?_none [BEq κ] [Hashable κ] [LawfulBEq κ]
-    (fm : FrozenMap κ ν) (k : κ) (h : fm.indexMap.get? k = none) :
+/-- **A held key reads back its value**: when `keys[i]` has `k`'s word, the
+search stops at `i` and `get? k` reads `data[i]`. -/
+theorem FrozenMap.get?_of_index (fm : FrozenMap κ ν) {k : κ} (i : Nat)
+    (hi : i < fm.keys.size) (hk : fm.word fm.keys[i] = fm.word k) :
+    fm.get? k = some (fm.data[i]'(fm.size_eq ▸ hi)) := by
+  have e := SeLe4n.lowerBoundIndex_hit fm.ascending (fm.word k) i hi hk
+  unfold FrozenMap.get?
+  simp only [e, dif_pos hi, if_pos hk]
+
+/-- Q5-A: `get?` returns `none` for a key no stored key has the word of. -/
+theorem FrozenMap.get?_none (fm : FrozenMap κ ν) (k : κ)
+    (h : ∀ i (hi : i < fm.keys.size), fm.word fm.keys[i] ≠ fm.word k) :
     fm.get? k = none := by
   unfold FrozenMap.get?
+  dsimp only
   split
+  · rename_i hi
+    rw [if_neg (h _ hi)]
   · rfl
-  · rename_i idx hGet; rw [h] at hGet; cases hGet
 
-/-- AK7-H (F-M06 / MEDIUM): A `FrozenMap` is well-formed when every index
-stored in `indexMap` is within the bounds of `data`.
+/-- `get?` answers a value exactly for a stored key, and it is that key's. -/
+theorem FrozenMap.get?_eq_some_iff (fm : FrozenMap κ ν) (k : κ) (v : ν) :
+    fm.get? k = some v ↔
+      ∃ i, ∃ hi : i < fm.keys.size, fm.keys[i] = k ∧ fm.data[i]'(fm.size_eq ▸ hi) = v := by
+  constructor
+  · intro h
+    unfold FrozenMap.get? at h
+    dsimp only at h
+    split at h
+    · rename_i hi
+      split at h
+      · rename_i hk
+        exact ⟨_, hi, fm.word_inj _ _ hk, Option.some.inj h⟩
+      · cases h
+    · cases h
+  · rintro ⟨i, hi, rfl, rfl⟩
+    exact fm.get?_of_index i hi rfl
 
-`FrozenMap.get?` already performs a dynamic bounds check, so
-well-formedness is a liveness/observational property rather than a memory
-safety property — its purpose is to certify that `get?` never silently
-returns `none` for a key that the caller believes is present. -/
-def FrozenMap.wellFormed [BEq κ] [Hashable κ] [LawfulBEq κ] (fm : FrozenMap κ ν) : Prop :=
-  ∀ k idx, fm.indexMap.get? k = some idx → idx < fm.data.size
+/-- `get?` answers `none` exactly for a key not stored. -/
+theorem FrozenMap.get?_eq_none_iff (fm : FrozenMap κ ν) (k : κ) :
+    fm.get? k = none ↔ ∀ i (hi : i < fm.keys.size), fm.keys[i] ≠ k := by
+  constructor
+  · intro h i hi hk
+    rw [fm.get?_of_index i hi (congrArg fm.word hk)] at h
+    cases h
+  · intro h
+    exact fm.get?_none k (fun i hi hw => h i hi (fm.word_inj _ _ hw))
 
-/-- AK7-H: Well-formedness implies that a resolved index witnesses an
-in-range array slot, so `get?` necessarily succeeds. -/
-theorem FrozenMap.get?_some_of_wellFormed [BEq κ] [Hashable κ] [LawfulBEq κ]
-    (fm : FrozenMap κ ν) (hWF : fm.wellFormed)
-    (k : κ) (idx : Nat) (hIdx : fm.indexMap.get? k = some idx) :
-    ∃ v, fm.get? k = some v := by
-  have hBound : idx < fm.data.size := hWF k idx hIdx
-  refine ⟨fm.data[idx], ?_⟩
-  unfold FrozenMap.get?
-  rw [hIdx]; simp [hBound]
+/-- **Reading after a `set`**: the key set reads the new value, every other key
+reads what it read before. -/
+theorem FrozenMap.set_get? (fm fm' : FrozenMap κ ν) (k : κ) (v : ν) (k' : κ)
+    (hSet : fm.set k v = some fm') :
+    fm'.get? k' = if fm.word k = fm.word k' then some v else fm.get? k' := by
+  unfold FrozenMap.set at hSet
+  dsimp only at hSet
+  split at hSet
+  · rename_i hi
+    split at hSet
+    · rename_i hk
+      cases hSet
+      split
+      · rename_i hkk
+        have e := SeLe4n.lowerBoundIndex_hit fm.ascending (fm.word k') _ hi (hk.trans hkk)
+        unfold FrozenMap.get?
+        dsimp only
+        simp only [e, dif_pos hi, if_pos (hk.trans hkk), Array.getElem_set_self]
+      · rename_i hkk
+        unfold FrozenMap.get?
+        dsimp only
+        simp only [Array.getElem_set]
+        split
+        · rename_i hj
+          split
+          · rename_i hw
+            rw [if_neg]
+            intro he
+            apply hkk
+            rw [← hk, ← hw]
+            simp only [he]
+          · rfl
+        · rfl
+    · cases hSet
+  · cases hSet
+
+/-- **`get?` read as a list search**: the first stored pair with `k`'s word. -/
+theorem FrozenMap.get?_eq_find? (fm : FrozenMap κ ν) (k : κ) :
+    fm.get? k = ((fm.keys.toList.zip fm.data.toList).find?
+      (fun p => fm.word p.1 == fm.word k)).map Prod.snd := by
+  by_cases hex : ∃ i, ∃ hi : i < fm.keys.size, fm.word fm.keys[i] = fm.word k
+  · obtain ⟨i, hi, hk⟩ := hex
+    rw [fm.get?_of_index i hi hk]
+    have hiz : i < (fm.keys.toList.zip fm.data.toList).length := by
+      simp [List.length_zip, ← fm.size_eq, hi]
+    have hf : (fm.keys.toList.zip fm.data.toList).find? (fun p => fm.word p.1 == fm.word k) =
+        some (fm.keys[i], fm.data[i]'(fm.size_eq ▸ hi)) := by
+      rw [List.find?_eq_some_iff_getElem]
+      refine ⟨by simp [hk], i, hiz, by simp, fun j hj => ?_⟩
+      have hjk : j < fm.keys.size := Nat.lt_trans hj hi
+      have := SeLe4n.keyWord_lt_of_lt fm.ascending hjk hi hj
+      have hne : fm.word fm.keys[j] ≠ fm.word k := by omega
+      simpa [List.getElem_zip] using hne
+    rw [hf]; rfl
+  · rw [fm.get?_none k (fun i hi hw => hex ⟨i, hi, hw⟩)]
+    rw [List.find?_eq_none.2]; · rfl
+    intro p hp hw
+    obtain ⟨hKey, _⟩ := List.of_mem_zip hp
+    obtain ⟨i, hi, he⟩ := List.getElem_of_mem hKey
+    simp only [Array.getElem_toList, Array.length_toList] at he hi
+    exact hex ⟨i, hi, by rw [he]; exact beq_iff_eq.1 hw⟩
+
+/-- **Reading after an `insert`**: the key inserted reads the new value, every
+other key reads what it read before. -/
+theorem FrozenMap.insert_get? (fm : FrozenMap κ ν) (k : κ) (v : ν) (k' : κ) :
+    (fm.insert k v).get? k' = if fm.word k = fm.word k' then some v else fm.get? k' := by
+  unfold FrozenMap.insert
+  split
+  · rename_i fm' hS
+    exact fm.set_get? fm' k v k' hS
+  · rename_i hS
+    have hF := SeLe4n.lowerBoundIndex_full fm.ascending (fm.word k)
+    have hAbs := fm.absent_of_set_none k v hS
+    rw [FrozenMap.get?_eq_find?, FrozenMap.get?_eq_find?]
+    dsimp only
+    rw [SeLe4n.toList_insertAt, SeLe4n.toList_insertAt]
+    generalize SeLe4n.lowerBoundIndex fm.keys fm.word (fm.word k) 0 fm.keys.size = i at hF ⊢
+    have hlen : (fm.keys.toList.take i).length = (fm.data.toList.take i).length := by
+      simp [fm.size_eq]
+    rw [List.zip_append hlen, List.zip_cons_cons, List.find?_append, List.find?_cons]
+    have hSplit : fm.keys.toList.zip fm.data.toList =
+        (fm.keys.toList.take i).zip (fm.data.toList.take i) ++
+          (fm.keys.toList.drop i).zip (fm.data.toList.drop i) := by
+      rw [← List.zip_append hlen, List.take_append_drop, List.take_append_drop]
+    rw [hSplit, List.find?_append]
+    by_cases hw : fm.word k = fm.word k'
+    · have hNone : (fm.keys.toList.take i |>.zip (fm.data.toList.take i)).find?
+          (fun p => fm.word p.1 == fm.word k') = none := by
+        rw [List.find?_eq_none]
+        intro p hp hpw
+        obtain ⟨hKey, _⟩ := List.of_mem_zip hp
+        obtain ⟨j, hj, he⟩ := List.mem_take_iff_getElem.1 hKey
+        simp only [Array.getElem_toList, Array.length_toList] at he hj
+        have := hF.2.1 j (by omega) (by omega)
+        have h2 := beq_iff_eq.1 hpw
+        simp only [← he] at h2 this
+        omega
+      rw [hNone, if_pos hw]
+      simp [hw]
+    · rw [if_neg hw]
+      have hb : (fm.word k == fm.word k') = false := beq_false_of_ne hw
+      simp only [hb]
+
+/-- `contains` answers whether `get?` finds a value. -/
+theorem FrozenMap.contains_eq_isSome (fm : FrozenMap κ ν) (k : κ) :
+    fm.contains k = (fm.get? k).isSome := by
+  unfold FrozenMap.contains FrozenMap.get?
+  dsimp only
+  split
+  · split <;> simp_all
+  · rfl
+
+/-- AK7-H (F-M06 / MEDIUM): A `FrozenMap` is well-formed when every stored key
+reads back the value stored beside it.
+
+WS-SX SX53.3 part 3.7.4.6: the sorted keys make this hold of every frozen map
+(`wellFormed_holds`): the search for a stored key's word stops at that key. -/
+def FrozenMap.wellFormed (fm : FrozenMap κ ν) : Prop :=
+  ∀ i (h : i < fm.keys.size), fm.get? fm.keys[i] = some (fm.data[i]'(fm.size_eq ▸ h))
+
+/-- Every frozen map is well-formed. -/
+theorem FrozenMap.wellFormed_holds (fm : FrozenMap κ ν) : fm.wellFormed :=
+  fun i h => fm.get?_of_index i h rfl
+
+/-- AK7-H: Well-formedness means a stored key's lookup succeeds. -/
+theorem FrozenMap.get?_some_of_wellFormed (fm : FrozenMap κ ν) (hWF : fm.wellFormed)
+    (i : Nat) (hi : i < fm.keys.size) :
+    ∃ v, fm.get? fm.keys[i] = some v :=
+  ⟨_, hWF i hi⟩
 
 /-- Q5-A: `set` returns `none` for keys not in the frozen map. -/
-theorem FrozenMap.set_none [BEq κ] [Hashable κ] [LawfulBEq κ]
-    (fm : FrozenMap κ ν) (k : κ) (v : ν) (h : fm.indexMap.get? k = none) :
+theorem FrozenMap.set_none (fm : FrozenMap κ ν) (k : κ) (v : ν)
+    (h : ∀ i (hi : i < fm.keys.size), fm.keys[i] ≠ k) :
     fm.set k v = none := by
-  unfold FrozenMap.set; simp [h]
+  unfold FrozenMap.set
+  dsimp only
+  split
+  · rename_i hi
+    rw [if_neg (fun hw => h _ hi (fm.word_inj _ _ hw))]
+  · rfl
 
 /-- **`insert` reads back what it wrote** (PR #873 round 17).
 
@@ -194,66 +380,84 @@ The point of the operation: a caller that inserts a key can then find it.  This
 is what makes `frozenEnsureRunnable` mean something -- a thread enqueued into a
 bucket that did not exist is selectable by `frozenChooseThread`, rather than
 `.ready` and permanently invisible. -/
-theorem FrozenMap.insert_get?_self [BEq κ] [Hashable κ] [LawfulBEq κ]
-    (fm : FrozenMap κ ν) (k : κ) (v : ν) (hExt : fm.indexMap.invExt) :
+theorem FrozenMap.insert_get?_self (fm : FrozenMap κ ν) (k : κ) (v : ν) :
     (fm.insert k v).get? k = some v := by
-  unfold FrozenMap.insert
-  cases hSet : fm.set k v with
-  | some fm' =>
-    simp only []
-    unfold FrozenMap.set at hSet
-    split at hSet
-    · cases hSet
-    · rename_i idx hIdx
-      split at hSet
-      · rename_i hLt
-        cases hSet
-        unfold FrozenMap.get?
-        simp [hIdx, Array.size_set, hLt]
-      · cases hSet
-  | none =>
-    simp only []
-    unfold FrozenMap.get?
-    rw [fm.indexMap.get_after_insert_eq k fm.data.size hExt]
-    simp [Array.size_push]
+  rw [fm.insert_get? k v k, if_pos rfl]
 
-/-- **`insert` keeps every stored index in range** (PR #873 round 17).
+/-- **`insert` keeps every stored key readable** (PR #873 round 17): the
+inserted map is well-formed like every frozen map, its keys still ascending. -/
+theorem FrozenMap.insert_preserves_wellFormed (fm : FrozenMap κ ν) (k : κ) (v : ν)
+    (_hWF : fm.wellFormed) :
+    (fm.insert k v).wellFormed :=
+  (fm.insert k v).wellFormed_holds
 
-Appending cannot invalidate an index: every one already stored is below the old
-size, which is below the new one, and the single new index *is* the old size.
-This is what licenses growing a frozen map at all -- the property the
-representation was assumed to need a fixed key set to hold. -/
-theorem FrozenMap.insert_preserves_wellFormed [BEq κ] [Hashable κ] [LawfulBEq κ]
-    (fm : FrozenMap κ ν) (k : κ) (v : ν)
-    (hExt : fm.indexMap.invExt) (hWF : fm.wellFormed) :
-    (fm.insert k v).wellFormed := by
-  unfold FrozenMap.insert
-  cases hSet : fm.set k v with
-  | some fm' =>
-    simp only []
-    unfold FrozenMap.set at hSet
+/-- An accepted `set` means the key is held. -/
+theorem FrozenMap.get?_isSome_of_set (fm fm' : FrozenMap κ ν) (k : κ) (v : ν)
+    (hSet : fm.set k v = some fm') : (fm.get? k).isSome := by
+  unfold FrozenMap.set at hSet
+  dsimp only at hSet
+  split at hSet
+  · rename_i hi
     split at hSet
+    · rename_i hk
+      rw [fm.get?_of_index _ hi hk]; rfl
     · cases hSet
-    · rename_i idx hIdx
-      split at hSet
-      · cases hSet
-        intro k' idx' hGet
-        simpa [Array.size_set] using hWF k' idx' hGet
-      · cases hSet
-  | none =>
-    simp only []
-    intro k' idx' hGet
-    simp only [Array.size_push]
-    by_cases hEq : (k == k') = true
-    · have hSelf := fm.indexMap.get_after_insert_eq k fm.data.size hExt
-      have hK : k = k' := eq_of_beq hEq
-      subst hK
-      rw [hSelf] at hGet
-      cases hGet
-      omega
-    · rw [fm.indexMap.get_after_insert_ne k k' fm.data.size hEq hExt] at hGet
-      have := hWF k' idx' hGet
-      omega
+  · cases hSet
+
+/-- An insertion of a key the map does not hold adds one entry. -/
+theorem FrozenMap.insert_size_of_absent (fm : FrozenMap κ ν) (k : κ) (v : ν)
+    (h : fm.get? k = none) : (fm.insert k v).data.size = fm.data.size + 1 := by
+  unfold FrozenMap.insert
+  split
+  · rename_i fm' hS
+    have := fm.get?_isSome_of_set fm' k v hS
+    rw [h] at this
+    cases this
+  · have hF := SeLe4n.lowerBoundIndex_full fm.ascending (fm.word k)
+    have hs := fm.size_eq
+    simp only [Array.size_append, Array.size_push, Array.size_extract]
+    omega
+
+/-- Inserting entries none of which has key `k` leaves `k`'s lookup alone. -/
+theorem FrozenMap.foldl_insert_get?_of_absent (l : List (κ × ν)) (fm : FrozenMap κ ν)
+    (k : κ) (h : ∀ p ∈ l, p.1 ≠ k) :
+    (l.foldl (fun fm kv => fm.insert kv.1 kv.2) fm).get? k = fm.get? k := by
+  induction l generalizing fm with
+  | nil => rfl
+  | cons hd tl ih =>
+    rw [List.foldl_cons, ih _ (fun p hp => h p (List.mem_cons_of_mem _ hp)),
+      FrozenMap.insert_get?, if_neg]
+    exact fun hw => h hd (List.mem_cons_self ..) (fm.word_inj _ _ hw)
+
+/-- Inserting entries with distinct keys, `(k, v)` among them, reads `v` at `k`. -/
+theorem FrozenMap.foldl_insert_get?_of_mem (l : List (κ × ν)) (fm : FrozenMap κ ν)
+    (k : κ) (v : ν) (hm : (k, v) ∈ l) (hd : l.Pairwise (fun a b => a.1 ≠ b.1)) :
+    (l.foldl (fun fm kv => fm.insert kv.1 kv.2) fm).get? k = some v := by
+  induction l generalizing fm with
+  | nil => cases hm
+  | cons hd' tl ih =>
+    rw [List.foldl_cons]
+    rcases List.mem_cons.1 hm with rfl | hm'
+    · rw [FrozenMap.foldl_insert_get?_of_absent _ _ _
+        (fun p hp he => (List.pairwise_cons.1 hd).1 p hp he.symm), FrozenMap.insert_get?_self]
+    · exact ih _ hm' (List.pairwise_cons.1 hd).2
+
+/-- Inserting entries with distinct keys the map does not hold adds one entry
+each. -/
+theorem FrozenMap.foldl_insert_size (l : List (κ × ν)) (fm : FrozenMap κ ν)
+    (hd : l.Pairwise (fun a b => a.1 ≠ b.1)) (hAbs : ∀ p ∈ l, fm.get? p.1 = none) :
+    (l.foldl (fun fm kv => fm.insert kv.1 kv.2) fm).data.size = fm.data.size + l.length := by
+  induction l generalizing fm with
+  | nil => rfl
+  | cons hd' tl ih =>
+    rw [List.foldl_cons, ih, fm.insert_size_of_absent _ _ (hAbs _ (List.mem_cons_self ..)),
+      List.length_cons]
+    · omega
+    · exact (List.pairwise_cons.1 hd).2
+    · intro p hp
+      rw [FrozenMap.insert_get?, if_neg]
+      · exact hAbs p (List.mem_cons_of_mem _ hp)
+      · exact fun hw => (List.pairwise_cons.1 hd).1 p hp (fm.word_inj _ _ hw)
 
 -- ============================================================================
 -- Q5-B: FrozenKernelObject — Per-Object Frozen Representations
@@ -294,7 +498,8 @@ structure FrozenVSpaceRoot where
   tables : List PageTableSlot := []
   /-- PR #904 review (`v0.36.41`): the runtime root's per-address mapping
       epochs (`VSpaceRoot.mappingEpochs`), frozen by `freezeVSpaceRoot`. -/
-  mappingEpochs : FrozenMap SeLe4n.VAddr Nat := ⟨#[], {}⟩
+  mappingEpochs : FrozenMap SeLe4n.VAddr Nat :=
+    ⟨SeLe4n.VAddr.val, fun _ _ => SeLe4n.VAddr.ext, #[], #[], rfl, .nil⟩
 
 /-- WS-SM SM3.A audit-pass-5: manual `Repr FrozenVSpaceRoot` instance
 that elides the `mappings` field (which has no `Repr` instance via
@@ -547,25 +752,18 @@ noncomputable def FrozenSystemState.pendingPhysicalWrites (fst : FrozenSystemSta
 -- Q5-C: Freeze Functions
 -- ============================================================================
 
-/-- Q5-C: Build a `FrozenMap` from an `RHTable` by extracting entries via
-`toList`, creating a dense value array, and building a key-to-index mapping.
+/-- Q5-C: Build a `FrozenMap` from an `RHTable`: every entry of
+`RHTable.toList` inserted, in order, into the empty map keyed by `word`.
 
-**Construction**:
-1. `RHTable.toList` extracts all `(key, value)` pairs
-2. Values are collected into a dense `Array ν` (`data`)
-3. Each key is mapped to its sequential position in a fresh `RHTable κ Nat`
-
-**Safety**: `FrozenMap.get?` performs a runtime bounds check on the index
-value, so the frozen map is memory-safe by construction. The structural
-property `freezeMap_data_size` proves the data array size equals the
-number of source entries, and `freezeMap_foldl_counter` establishes the
-index counter invariant. -/
-def freezeMap [BEq κ] [Hashable κ] [LawfulBEq κ] (rt : RHTable κ ν) : FrozenMap κ ν :=
-  let entries := rt.toList
-  let data := (entries.map (·.2)).toArray
-  let indexMap := (entries.foldl (fun (acc, i) (k, _) =>
-    (acc.insert k i, i + 1)) (RHTable.empty 16, 0)).1
-  { data := data, indexMap := indexMap }
+WS-SX SX53.3 part 3.7.4.6: each `FrozenMap.insert` places its key where the
+binary search stops, so the keys come out sorted by word and the map holds
+exactly the table's entries (`freezeMap_get?_eq`, `freezeMap_data_size`).
+`word` is the key's projection to `Nat` and `word_inj` its injectivity, passed
+by the caller (`ObjId.val`, `Priority.val`, ...). -/
+def freezeMap [BEq κ] [Hashable κ] [LawfulBEq κ] (word : κ → Nat)
+    (word_inj : ∀ a b, word a = word b → a = b) (rt : RHTable κ ν) : FrozenMap κ ν :=
+  rt.toList.foldl (fun fm kv => fm.insert kv.1 kv.2)
+    { word, word_inj, keys := #[], data := #[], size_eq := rfl, ascending := .nil }
 
 /-- Q5-C: Freeze a CNode's RHTable-backed slots into a `CNodeRadix` flat
 radix array. Delegates to Q4-D's `freezeCNodeSlots`. -/
@@ -574,16 +772,23 @@ def freezeCNode (cn : CNode) : FrozenCNode :=
     slots := freezeCNodeSlots cn
     links := cn.links }
 
+-- The key-word closures this builder passes (`fun k => k.val`) are not cached
+-- as module constants: a cached closure is a closed term the module
+-- initializer builds, which links the builder into the kernel image though no
+-- kernel entry calls it.  Built here, each closure costs one allocation per
+-- freeze, a boot-time step.
+set_option compiler.extract_closed false in
 /-- Q5-C: Freeze a VSpaceRoot's RHTable-backed mappings into a `FrozenMap`. -/
 def freezeVSpaceRoot (vs : VSpaceRoot) : FrozenVSpaceRoot :=
   { asid := vs.asid
-    mappings := freezeMap vs.mappings
+    mappings := freezeMap SeLe4n.VAddr.val (fun _ _ => SeLe4n.VAddr.ext) vs.mappings
     -- WS-BP BP7.1 slice 4b: forward the table page.
     tableBase := vs.tableBase
     -- WS-BP BP7.1 (`v0.36.12`): forward the intermediate tables.
     tables := vs.tables
     -- PR #904 review (`v0.36.41`): freeze the mapping epochs.
-    mappingEpochs := freezeMap vs.mappingEpochs }
+    mappingEpochs := freezeMap SeLe4n.VAddr.val (fun _ _ => SeLe4n.VAddr.ext)
+      vs.mappingEpochs }
 
 /-- Q5-C: Freeze an individual kernel object. CNode and VSpaceRoot get their
 embedded maps frozen; other object types pass through unchanged. -/
@@ -615,6 +820,12 @@ def bootRunQueueOrder (st : SystemState) : List SeLe4n.ThreadId :=
 def bootRunQueuePrio (st : SystemState) (t : SeLe4n.ThreadId) : SeLe4n.Priority :=
   (st.runLinkOn bootCoreId t).prio
 
+-- The key-word closures this builder passes (`fun k => k.val`) are not cached
+-- as module constants: a cached closure is a closed term the module
+-- initializer builds, which links the builder into the kernel image though no
+-- kernel entry calls it.  Built here, each closure costs one allocation per
+-- freeze, a boot-time step.
+set_option compiler.extract_closed false in
 /-- Q5-C: Freeze the scheduler state.
 AG1-E: Now includes `replenishQueue` for CBS scheduling support.
 WS-ZA ZA4.5: the run-queue tables are built from the threads' run-queue links
@@ -624,11 +835,12 @@ def freezeScheduler (st : SystemState) : FrozenSchedulerState :=
   -- WS-SM SM4.B phase-2: the frozen execution-phase snapshot is single-core;
   -- it captures `bootCoreId`'s per-core slots.
   let sched := st.scheduler
-  { byPriority := freezeMap
+  { byPriority := freezeMap SeLe4n.Priority.val (fun _ _ => SeLe4n.Priority.ext)
       (SeLe4n.Kernel.RunQueue.byPriorityTableOf (bootRunQueueOrder st) (bootRunQueuePrio st))
-    threadPriority := freezeMap
+    threadPriority := freezeMap SeLe4n.ThreadId.val (fun _ _ => SeLe4n.ThreadId.ext)
       (SeLe4n.Kernel.RunQueue.threadPriorityTableOf (bootRunQueueOrder st) (bootRunQueuePrio st))
-    membership := freezeMap (SeLe4n.Kernel.RunQueue.membershipTableOf (bootRunQueueOrder st))
+    membership := freezeMap SeLe4n.ThreadId.val (fun _ _ => SeLe4n.ThreadId.ext)
+      (SeLe4n.Kernel.RunQueue.membershipTableOf (bootRunQueueOrder st))
     current := sched.currentOnCore bootCoreId
     activeDomain := sched.activeDomainOnCore bootCoreId
     domainTimeRemaining := sched.domainTimeRemainingOnCore bootCoreId
@@ -659,26 +871,35 @@ theorem bootRunQueuePrio_eq {st : SystemState}
 theorem freezeScheduler_byPriority_eq {st : SystemState}
     (h : st.runQueueRefinedOnCore bootCoreId) :
     (freezeScheduler st).byPriority =
-      freezeMap (st.scheduler.runQueueOnCore bootCoreId).byPriorityTable := by
-  show freezeMap _ = freezeMap _
+      freezeMap SeLe4n.Priority.val (fun _ _ => SeLe4n.Priority.ext)
+        (st.scheduler.runQueueOnCore bootCoreId).byPriorityTable := by
+  show freezeMap _ _ _ = freezeMap _ _ _
   rw [bootRunQueueOrder_eq h,
     SeLe4n.Kernel.RunQueue.byPriorityTableOf_congr (bootRunQueuePrio_eq h)]; rfl
 
 theorem freezeScheduler_threadPriority_eq {st : SystemState}
     (h : st.runQueueRefinedOnCore bootCoreId) :
     (freezeScheduler st).threadPriority =
-      freezeMap (st.scheduler.runQueueOnCore bootCoreId).threadPriorityTable := by
-  show freezeMap _ = freezeMap _
+      freezeMap SeLe4n.ThreadId.val (fun _ _ => SeLe4n.ThreadId.ext)
+        (st.scheduler.runQueueOnCore bootCoreId).threadPriorityTable := by
+  show freezeMap _ _ _ = freezeMap _ _ _
   rw [bootRunQueueOrder_eq h,
     SeLe4n.Kernel.RunQueue.threadPriorityTableOf_congr (bootRunQueuePrio_eq h)]; rfl
 
 theorem freezeScheduler_membership_eq {st : SystemState}
     (h : st.runQueueRefinedOnCore bootCoreId) :
     (freezeScheduler st).membership =
-      freezeMap (st.scheduler.runQueueOnCore bootCoreId).membershipTable := by
-  show freezeMap _ = freezeMap _
+      freezeMap SeLe4n.ThreadId.val (fun _ _ => SeLe4n.ThreadId.ext)
+        (st.scheduler.runQueueOnCore bootCoreId).membershipTable := by
+  show freezeMap _ _ _ = freezeMap _ _ _
   rw [bootRunQueueOrder_eq h]; rfl
 
+-- The key-word closures this builder passes (`fun k => k.val`) are not cached
+-- as module constants: a cached closure is a closed term the module
+-- initializer builds, which links the builder into the kernel image though no
+-- kernel entry calls it.  Built here, each closure costs one allocation per
+-- freeze, a boot-time step.
+set_option compiler.extract_closed false in
 /-- Q5-C: Master freeze function — converts an `IntermediateState` (builder
 phase with invariant witnesses) into a `FrozenSystemState` (execution phase
 with dense arrays).
@@ -695,13 +916,10 @@ def freeze (ist : IntermediateState) : FrozenSystemState :=
   let st := ist.state
   -- Freeze the object store: each KernelObject is individually frozen
   -- via freezeObject, then the whole object map is frozen.
-  let frozenObjectEntries := st.objects.toList.map (fun (id, obj) =>
-    (id, freezeObject obj))
   let frozenObjects : FrozenMap SeLe4n.ObjId FrozenKernelObject :=
-    let data := (frozenObjectEntries.map (·.2)).toArray
-    let indexMap := (frozenObjectEntries.foldl (fun (acc, i) (k, _) =>
-      (acc.insert k i, i + 1)) (RHTable.empty 16, 0)).1
-    { data := data, indexMap := indexMap }
+    st.objects.toList.foldl (fun fm kv => fm.insert kv.1 (freezeObject kv.2))
+      { word := SeLe4n.ObjId.val, word_inj := fun _ _ => SeLe4n.ObjId.ext, keys := #[],
+        data := #[], size_eq := rfl, ascending := .nil }
   { objects := frozenObjects
     asidPools := st.asidPools
     interfaceRegistry := st.interfaceRegistry
@@ -822,94 +1040,74 @@ theorem freeze_preserves_configDefaultTimeSlice (ist : IntermediateState) :
     (freeze ist).scheduler.configDefaultTimeSlice =
     ist.state.scheduler.configDefaultTimeSlice := rfl
 
-/-- Q5-C: `freezeMap` data size equals the number of entries in the source. -/
-theorem freezeMap_data_size [BEq κ] [Hashable κ] [LawfulBEq κ] (rt : RHTable κ ν) :
-    (freezeMap rt).data.size = rt.toList.length := by
-  simp [freezeMap, List.size_toArray, List.length_map]
+/-- A well-formed table lists each key once. -/
+theorem toList_pairwise_keys_ne [BEq κ] [Hashable κ] [LawfulBEq κ]
+    (rt : RHTable κ ν) (hExt : rt.invExt) :
+    rt.toList.Pairwise (fun a b => a.1 ≠ b.1) := by
+  rw [List.pairwise_iff_getElem]
+  intro i j hi hj hij he
+  have := toList_noDupKeys rt hExt i j hi hj (by rw [he]; exact beq_self_eq_true _)
+  omega
 
--- ============================================================================
--- Q5-C: freezeMap index validity (structural property)
--- ============================================================================
+/-- The empty map `freezeMap` starts from holds no key. -/
+theorem freezeMap_seed_get? (word : κ → Nat) (word_inj : ∀ a b, word a = word b → a = b)
+    (k : κ) :
+    ({ word, word_inj, keys := #[], data := #[], size_eq := rfl, ascending := .nil } :
+      FrozenMap κ ν).get? k = none :=
+  FrozenMap.get?_none _ k (fun _ hi => absurd hi (Nat.not_lt_zero _))
 
-/-- Q5-C helper: the foldl counter in freezeMap equals the list length. -/
-private theorem freezeMap_foldl_counter [BEq κ] [Hashable κ] [LawfulBEq κ]
-    (entries : List (κ × ν)) :
-    ∀ (init : RHTable κ Nat) (n : Nat),
-      (entries.foldl (fun (acc, i) (k, _) => (acc.insert k i, i + 1))
-        (init, n)).2 = n + entries.length := by
-  intro init n
-  induction entries generalizing init n with
-  | nil => simp [List.foldl]
-  | cons hd tl ih =>
-    simp only [List.foldl, List.length_cons]
-    rw [ih]; omega
+/-- Q5-C: `freezeMap` data size equals the number of entries in the source.
+
+WS-SX SX53.3 part 3.7.4.6: stated of a well-formed table (`invExt`), whose
+`toList` lists each key once, since each distinct key adds one entry. -/
+theorem freezeMap_data_size [BEq κ] [Hashable κ] [LawfulBEq κ] (word : κ → Nat)
+    (word_inj : ∀ a b, word a = word b → a = b) (rt : RHTable κ ν) (hExt : rt.invExt) :
+    (freezeMap word word_inj rt).data.size = rt.toList.length := by
+  unfold freezeMap
+  rw [FrozenMap.foldl_insert_size _ _ (toList_pairwise_keys_ne rt hExt)
+    (fun p _ => freezeMap_seed_get? word word_inj p.1)]
+  exact Nat.zero_add _
 
 -- ============================================================================
 -- Q5-C: Additional Structural Theorems
 -- ============================================================================
 
 /-- Q5-C: Freezing an empty RHTable produces a FrozenMap with empty data. -/
-theorem freezeMap_empty [BEq κ] [Hashable κ] [LawfulBEq κ] (cap : Nat) (hCapGe4 : 4 ≤ cap := by omega) :
-    (freezeMap (RHTable.empty cap hCapGe4 : RHTable κ ν)).data.size = 0 := by
-  rw [freezeMap_data_size, RHTable.toList_empty]; simp
+theorem freezeMap_empty [BEq κ] [Hashable κ] [LawfulBEq κ] (word : κ → Nat)
+    (word_inj : ∀ a b, word a = word b → a = b) (cap : Nat) (hCapGe4 : 4 ≤ cap := by omega) :
+    (freezeMap word word_inj (RHTable.empty cap hCapGe4 : RHTable κ ν)).data.size = 0 := by
+  unfold freezeMap
+  rw [RHTable.toList_empty]; rfl
 
 -- ============================================================================
 -- AK7-A (F-H01 / HIGH): freezeMap capacity-sufficiency witness
 -- ============================================================================
 
-/-- AK7-A (F-H01 / HIGH): The built `indexMap` preserves the seeded RHTable
-size/capacity invariant `invExtK` through the freezeMap fold.
+/-- AK7-A (F-H01 / HIGH): The keys `freezeMap` builds ascend by word.
 
-`invExtK` bundles three facts: the external hash invariant (`invExt`),
-the size bound (`size < capacity`), and the minimum capacity
-(`4 ≤ capacity`). Because `freezeMap` seeds `indexMap` with
-`RHTable.empty 16` (which satisfies `invExtK` trivially) and only calls
-`RHTable.insert` — which preserves `invExtK` by
-`RHTable.insert_preserves_invExtK` — the fold terminates with a
-well-formed index map.
-
-This witness closes F-H01 by establishing that the frozen map inherits a
-concrete, machine-checked invariant rather than relying on an
-undocumented "auto-grow invariant transfer" from the source table. The
-source RHTable is never inspected for invariants — only its `toList` is
-iterated — so the output invariant is independent of the input's. -/
-theorem freezeMap_indexMap_invExtK [BEq κ] [Hashable κ] [LawfulBEq κ]
-    (rt : RHTable κ ν) :
-    (freezeMap rt).indexMap.invExtK := by
-  classical
-  -- Unfold freezeMap and exhibit invExtK on the fold result.
-  simp only [freezeMap]
-  -- Start from the invExtK of RHTable.empty 16 and preserve through the fold.
-  have hInit : (RHTable.empty 16 (by omega) : RHTable κ Nat).invExtK :=
-    RHTable.empty_invExtK 16 (by omega)
-  -- Fold over the entry list, applying insert_preserves_invExtK at each step.
-  generalize hEntries : rt.toList = entries
-  clear hEntries
-  suffices hFold :
-      ∀ (l : List (κ × ν)) (acc : RHTable κ Nat) (n : Nat),
-        acc.invExtK →
-        (l.foldl (fun (acc, i) (k, _) => (acc.insert k i, i + 1)) (acc, n)).1.invExtK by
-    exact hFold entries (RHTable.empty 16 (by omega)) 0 hInit
-  intro l
-  induction l with
-  | nil => intro acc n h; simpa [List.foldl]
-  | cons hd tl ih =>
-    intro acc n h
-    simp only [List.foldl]
-    exact ih (acc.insert hd.1 n) (n + 1)
-      (RHTable.insert_preserves_invExtK acc hd.1 n h)
+WS-SX SX53.3 part 3.7.4.6: the frozen map's own invariant, in place of the
+index table's `invExtK` this witness stated before: the keys strictly ascend,
+so the binary search finds every stored key and no key is stored twice.  It
+holds of every frozen map (the structure's `ascending` field), so the frozen
+map inherits no invariant from the source table: only its `toList` is
+iterated. -/
+theorem freezeMap_keys_ascending [BEq κ] [Hashable κ] [LawfulBEq κ] (word : κ → Nat)
+    (word_inj : ∀ a b, word a = word b → a = b) (rt : RHTable κ ν) :
+    SeLe4n.KeyWordsAscending (freezeMap word word_inj rt).word
+      (freezeMap word word_inj rt).keys.toList :=
+  (freezeMap word word_inj rt).ascending
 
 /-- AK7-A (F-H01): A capacity-sufficiency witness for `freezeMap`. The
-frozen map's runtime `data` size equals the source `toList.length` (see
-`freezeMap_data_size`) and the `indexMap` satisfies `invExtK`. Together
-these establish that `freezeMap` produces a structurally well-formed
-frozen map without silently inheriting invariants from the source
-table. -/
-theorem freezeMap_capacity_sufficient [BEq κ] [Hashable κ] [LawfulBEq κ]
-    (rt : RHTable κ ν) :
-    (freezeMap rt).data.size = rt.toList.length ∧
-    (freezeMap rt).indexMap.invExtK :=
-  ⟨freezeMap_data_size rt, freezeMap_indexMap_invExtK rt⟩
+frozen map's `data` size equals the source `toList.length` (see
+`freezeMap_data_size`) and its keys ascend by word. Together these establish
+that `freezeMap` produces a structurally well-formed frozen map without
+silently inheriting invariants from the source table. -/
+theorem freezeMap_capacity_sufficient [BEq κ] [Hashable κ] [LawfulBEq κ] (word : κ → Nat)
+    (word_inj : ∀ a b, word a = word b → a = b) (rt : RHTable κ ν) (hExt : rt.invExt) :
+    (freezeMap word word_inj rt).data.size = rt.toList.length ∧
+    SeLe4n.KeyWordsAscending (freezeMap word word_inj rt).word
+      (freezeMap word word_inj rt).keys.toList :=
+  ⟨freezeMap_data_size word word_inj rt hExt, freezeMap_keys_ascending word word_inj rt⟩
 
 /-- Q5-C: `freezeObject` passes through TCB unchanged. -/
 theorem freezeObject_tcb_passthrough (t : TCB) :
@@ -937,19 +1135,18 @@ theorem freezeObject_frame_passthrough (f : FrameObject) :
     freezeObject (.frame f) = .frame f := rfl
 
 /-- Q5-C: `FrozenMap.set` preserves `data.size`. -/
-theorem frozenMap_set_preserves_size [BEq κ] [Hashable κ] [LawfulBEq κ]
+theorem frozenMap_set_preserves_size
     (fm : FrozenMap κ ν) (k : κ) (v : ν) (fm' : FrozenMap κ ν)
     (h : fm.set k v = some fm') :
     fm'.data.size = fm.data.size := by
   unfold FrozenMap.set at h
+  dsimp only at h
   split at h
-  · cases h
-  · rename_i idx hGet
-    split at h
-    · rename_i hBound
-      cases h
+  · split at h
+    · cases h
       simp [Array.size_set]
     · cases h
+  · cases h
 
 /-- Q5-C: `freeze` preserves the objectIndexSet (frozen version). -/
 theorem freeze_preserves_objectIndexSet (ist : IntermediateState) :

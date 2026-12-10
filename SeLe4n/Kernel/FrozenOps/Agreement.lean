@@ -68,12 +68,12 @@ def frozenCNodeSlotsAgree (f : FrozenCNode) (l : CNode) : Bool :=
 directions for the same reason. -/
 def frozenVSpaceMappingsAgree (f : FrozenVSpaceRoot) (l : VSpaceRoot) : Bool :=
   l.mappings.toList.all (fun kv => f.mappings.get? kv.1 == some kv.2)
-    && f.mappings.indexMap.toList.all (fun kv =>
-         f.mappings.get? kv.1 == l.mappings.get? kv.1)
+    && f.mappings.keys.toList.all (fun va =>
+         f.mappings.get? va == l.mappings.get? va)
     -- PR #904 review (`v0.36.41`): the mapping epochs, both directions.
     && l.mappingEpochs.toList.all (fun kv => f.mappingEpochs.get? kv.1 == some kv.2)
-    && f.mappingEpochs.indexMap.toList.all (fun kv =>
-         f.mappingEpochs.get? kv.1 == l.mappingEpochs.get? kv.1)
+    && f.mappingEpochs.keys.toList.all (fun va =>
+         f.mappingEpochs.get? va == l.mappingEpochs.get? va)
 
 /-- Object-level agreement.  Equality on the six verbatim variants; lookup
 agreement on the two re-represented ones; a kind mismatch is a disagreement. -/
@@ -117,7 +117,7 @@ def frozenObjectAgrees (f : FrozenKernelObject) (l : KernelObject) : Bool :=
         && frozenCNodeSlotsAgree fc lc && flinks == llinks
   -- The spare mapping cells are not compared: they are no mapping
   -- (`MappingSpare`, `EpochSpare`, `TableSlotCell`: each logically one value).
-  | .vspaceRoot (fv@⟨fasid, _fm, fbase, ftables, _fepochs, _fspare⟩),
+  | .vspaceRoot (fv@⟨fasid, _fm, fbase, ftables, _fepochs⟩),
     .vspaceRoot (lv@⟨lasid, _lm, lbase, ltables, _lepochs, _lspare, _lespare, _lentries,
       _ltspare⟩) =>
       fasid == lasid && fbase == lbase && ftables == ltables
@@ -142,8 +142,8 @@ def frozenStateAgrees (fs : FrozenSystemState) (ls : SystemState) : Bool :=
       | some f, some l => frozenObjectAgrees f l
       | none,   none   => true
       | _, _           => false)
-    && fs.objects.indexMap.toList.all (fun kv =>
-         match fs.getObject? kv.1, ls.getObject? kv.1 with
+    && fs.objects.keys.toList.all (fun oid =>
+         match fs.getObject? oid, ls.getObject? oid with
          | some f, some l => frozenObjectAgrees f l
          | none,   none   => true
          | _, _           => false)
@@ -180,7 +180,7 @@ def frozenStateAgrees (fs : FrozenSystemState) (ls : SystemState) : Bool :=
     -- only is a disagreement whichever side queues it, and an empty bucket on
     -- one side must face an empty or absent bucket on the other.
     (lorder.map (bootRunQueuePrio ls)
-        ++ fs.scheduler.byPriority.indexMap.toList.map Prod.fst).all (fun prio =>
+        ++ fs.scheduler.byPriority.keys.toList).all (fun prio =>
       (fs.scheduler.byPriority.get? prio).getD [] == (lb.get? prio).getD [])
   -- The derivation tree's stored part, its edge bound: its edges are a ghost
   -- (WS-ZA ZA5.3 part 5), read through the slot links each CNode arm compares.

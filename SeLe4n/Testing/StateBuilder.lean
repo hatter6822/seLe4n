@@ -370,14 +370,18 @@ field with no default (the audit epoch, the refusal ledger, the per-core caches)
 then has to be added in six places, and a suite that lags behind stops
 compiling — the duplication has no upside and one clear downside. -/
 def emptyFrozenSystemState : FrozenSystemState :=
-  { objects := freezeMap (SeLe4n.Kernel.RobinHood.RHTable.empty 16)
+  { objects := freezeMap SeLe4n.ObjId.val (fun _ _ => SeLe4n.ObjId.ext)
+      (SeLe4n.Kernel.RobinHood.RHTable.empty 16)
     asidPools := AsidPoolTable.empty
     interfaceRegistry := (default : SystemState).interfaceRegistry
     cdt := .empty
     scheduler :=
-      { byPriority := freezeMap (SeLe4n.Kernel.RobinHood.RHTable.empty 16)
-        threadPriority := freezeMap (SeLe4n.Kernel.RobinHood.RHTable.empty 16)
-        membership := freezeMap (SeLe4n.Kernel.RobinHood.RHTable.empty 16)
+      { byPriority := freezeMap SeLe4n.Priority.val (fun _ _ => SeLe4n.Priority.ext)
+          (SeLe4n.Kernel.RobinHood.RHTable.empty 16)
+        threadPriority := freezeMap SeLe4n.ThreadId.val (fun _ _ => SeLe4n.ThreadId.ext)
+          (SeLe4n.Kernel.RobinHood.RHTable.empty 16)
+        membership := freezeMap SeLe4n.ThreadId.val (fun _ _ => SeLe4n.ThreadId.ext)
+          (SeLe4n.Kernel.RobinHood.RHTable.empty 16)
         current := none
         activeDomain := ⟨0⟩
         domainTimeRemaining := 5
@@ -421,11 +425,14 @@ def frozenStateOf (objs : List (SeLe4n.ObjId × FrozenKernelObject))
   let memb := tcbs.foldl (fun acc t =>
     acc.insert t.tid ()) (SeLe4n.Kernel.RobinHood.RHTable.empty 16)
   { emptyFrozenSystemState with
-      objects := freezeMap rt
+      objects := freezeMap SeLe4n.ObjId.val (fun _ _ => SeLe4n.ObjId.ext) rt
       scheduler := { emptyFrozenSystemState.scheduler with
-                       byPriority := freezeMap byPrio
-                       threadPriority := freezeMap thrPrio
-                       membership := freezeMap memb } }
+                       byPriority :=
+                         freezeMap SeLe4n.Priority.val (fun _ _ => SeLe4n.Priority.ext) byPrio
+                       threadPriority :=
+                         freezeMap SeLe4n.ThreadId.val (fun _ _ => SeLe4n.ThreadId.ext) thrPrio
+                       membership :=
+                         freezeMap SeLe4n.ThreadId.val (fun _ _ => SeLe4n.ThreadId.ext) memb } }
 
 /-- **WS-BP BP7.2**: the fixture address `offset` bytes into the user window
 (`VAddr.userWindowBase`) — the lowest addresses a thread may map, and the ones
