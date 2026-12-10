@@ -31,7 +31,7 @@ private def expect (label : String) (cond : Bool) : IO Unit := do
 /-- FP-001: freezeMap single entry — lookup matches source -/
 private def fp001_singleLookup : IO Unit := do
   let rt := (RHTable.empty 16 : RHTable ObjId Nat).insert ⟨5⟩ 100
-  let fm := freezeMap rt
+  let fm := freezeMap SeLe4n.ObjId.val (fun _ _ => SeLe4n.ObjId.ext) rt
   expect "frozen get? matches insert" (fm.get? ⟨5⟩ == some 100)
   expect "frozen get? missing key" (fm.get? ⟨99⟩ == none)
   expect "source get? matches" (rt.get? ⟨5⟩ == fm.get? ⟨5⟩)
@@ -41,7 +41,7 @@ private def fp002_multiLookup : IO Unit := do
   let rt := ((RHTable.empty 16 : RHTable ObjId Nat).insert ⟨1⟩ 10)
     |>.insert ⟨2⟩ 20
     |>.insert ⟨3⟩ 30
-  let fm := freezeMap rt
+  let fm := freezeMap SeLe4n.ObjId.val (fun _ _ => SeLe4n.ObjId.ext) rt
   expect "key 1" (rt.get? ⟨1⟩ == fm.get? ⟨1⟩)
   expect "key 2" (rt.get? ⟨2⟩ == fm.get? ⟨2⟩)
   expect "key 3" (rt.get? ⟨3⟩ == fm.get? ⟨3⟩)
@@ -50,7 +50,7 @@ private def fp002_multiLookup : IO Unit := do
 /-- FP-003: freezeMap empty — none for all lookups -/
 private def fp003_emptyLookup : IO Unit := do
   let rt : RHTable ObjId Nat := RHTable.empty 16
-  let fm := freezeMap rt
+  let fm := freezeMap SeLe4n.ObjId.val (fun _ _ => SeLe4n.ObjId.ext) rt
   expect "empty get? key 0" (fm.get? ⟨0⟩ == none)
   expect "empty get? key 42" (fm.get? ⟨42⟩ == none)
   expect "source agrees" (rt.get? ⟨0⟩ == fm.get? ⟨0⟩)
@@ -59,7 +59,7 @@ private def fp003_emptyLookup : IO Unit := do
 private def fp004_overwrite : IO Unit := do
   let rt := ((RHTable.empty 16 : RHTable ObjId Nat).insert ⟨1⟩ 10)
     |>.insert ⟨1⟩ 99
-  let fm := freezeMap rt
+  let fm := freezeMap SeLe4n.ObjId.val (fun _ _ => SeLe4n.ObjId.ext) rt
   expect "overwritten key" (fm.get? ⟨1⟩ == some 99)
   expect "source agrees" (rt.get? ⟨1⟩ == fm.get? ⟨1⟩)
 
@@ -68,7 +68,7 @@ private def fp005_largeLookup : IO Unit := do
   let mut rt : RHTable ObjId Nat := RHTable.empty 32
   for i in List.range 10 do
     rt := rt.insert ⟨i⟩ (i * 100)
-  let fm := freezeMap rt
+  let fm := freezeMap SeLe4n.ObjId.val (fun _ _ => SeLe4n.ObjId.ext) rt
   let mut allMatch := true
   for i in List.range 10 do
     if rt.get? ⟨i⟩ != fm.get? ⟨i⟩ then allMatch := false
@@ -177,14 +177,14 @@ private def fp014_preservesSize : IO Unit := do
   let rt := ((RHTable.empty 16 : RHTable ObjId Nat).insert ⟨1⟩ 10)
     |>.insert ⟨2⟩ 20
     |>.insert ⟨3⟩ 30
-  let fm := freezeMap rt
+  let fm := freezeMap SeLe4n.ObjId.val (fun _ _ => SeLe4n.ObjId.ext) rt
   expect "data size equals entry count" (fm.data.size == 3)
 
 /-- FP-015: freezeMap preserves membership symmetry -/
 private def fp015_preservesMembership : IO Unit := do
   let rt := ((RHTable.empty 16 : RHTable ObjId Nat).insert ⟨1⟩ 10)
     |>.insert ⟨2⟩ 20
-  let fm := freezeMap rt
+  let fm := freezeMap SeLe4n.ObjId.val (fun _ _ => SeLe4n.ObjId.ext) rt
   expect "present key isSome" ((fm.get? ⟨1⟩).isSome)
   expect "present key isSome" ((fm.get? ⟨2⟩).isSome)
   expect "absent key isNone" ((fm.get? ⟨99⟩).isNone)
@@ -203,7 +203,7 @@ private def fp017_noDuplicates : IO Unit := do
   let rt := ((RHTable.empty 16 : RHTable ObjId Nat).insert ⟨1⟩ 10)
     |>.insert ⟨2⟩ 20
     |>.insert ⟨3⟩ 30
-  let fm := freezeMap rt
+  let fm := freezeMap SeLe4n.ObjId.val (fun _ _ => SeLe4n.ObjId.ext) rt
   -- All keys are distinct — no two different indices return the same key
   let keys := #[⟨1⟩, ⟨2⟩, ⟨3⟩]
   let mut allDistinct := true
@@ -218,7 +218,7 @@ private def fp017_noDuplicates : IO Unit := do
 private def fp018_totalCoverage : IO Unit := do
   let rt := ((RHTable.empty 16 : RHTable ObjId Nat).insert ⟨10⟩ 100)
     |>.insert ⟨20⟩ 200
-  let fm := freezeMap rt
+  let fm := freezeMap SeLe4n.ObjId.val (fun _ _ => SeLe4n.ObjId.ext) rt
   expect "key 10 covered" ((fm.get? ⟨10⟩).isSome)
   expect "key 20 covered" ((fm.get? ⟨20⟩).isSome)
   expect "data size matches" (fm.data.size == 2)
@@ -250,7 +250,7 @@ private def fp021_lookupTransfer : IO Unit := do
   let rt := ((RHTable.empty 16 : RHTable ObjId Nat).insert ⟨7⟩ 77)
     |>.insert ⟨13⟩ 130
     |>.insert ⟨42⟩ 420
-  let fm := freezeMap rt
+  let fm := freezeMap SeLe4n.ObjId.val (fun _ _ => SeLe4n.ObjId.ext) rt
   -- Exhaustive check: every key lookup agrees
   expect "transfer key 7" (rt.get? ⟨7⟩ == fm.get? ⟨7⟩)
   expect "transfer key 13" (rt.get? ⟨13⟩ == fm.get? ⟨13⟩)

@@ -12314,7 +12314,7 @@ run_negative_check "INVARIANT" bash -lc 'rg -U -n "^def frozenSchedContextConfig
 # A second inlined bucket fold anywhere in that file would be a further answer to
 # the question the owner exists to have one answer to; the owner is in `Core.lean`,
 # so this one is legitimately file-wide.
-run_negative_check "INVARIANT" rg -n 'byPriority\.indexMap\.toList\.foldl' SeLe4n/Kernel/FrozenOps/Operations.lean
+run_negative_check "INVARIANT" rg -n 'byPriority\.keys\.toList\.foldl' SeLe4n/Kernel/FrozenOps/Operations.lean
 # WS-ZA ZA6.4 review: the frozen configure ends in the live configure's resume
 # tail (`configureResumeBound`), run over the state the release placement left.
 # Without it a runnable bound thread parked off every bucket stayed unselectable
@@ -12419,9 +12419,10 @@ run_negative_check "INVARIANT" rg -n 'private def chain12[b-h][A-Z]' tests/Opera
 # key, so a thread woken at a priority holding no bucket got `.illegalState` --
 # while the live `ensureRunnable` creates the bucket through `RunQueue.insert`.
 # A passive server blocked at freeze time is exactly that case.  The fixed key
-# set was a property of `set`, not of the representation: `data` is an `Array`
-# and `indexMap` an `RHTable`, and both grow.
-run_check "INVARIANT" rg -n '^def FrozenMap.insert($|[ ({:\[\]])' SeLe4n/Model/FrozenState.lean
+# set was a property of `set`, not of the representation: `keys` and `data` are
+# `Array`s, and both grow (WS-SX SX53.3 part 3.7.4.6: the key placed where the
+# binary search stops, so the keys stay sorted).
+run_check "INVARIANT" rg -n '^@\[inline\] def FrozenMap.insert($|[ ({:\[\]])' SeLe4n/Model/FrozenState.lean
 run_check "INVARIANT" rg -n '^theorem FrozenMap.insert_get\?_self' SeLe4n/Model/FrozenState.lean
 run_check "INVARIANT" rg -n '^theorem FrozenMap.insert_preserves_wellFormed($|[ ({:\[\]])' SeLe4n/Model/FrozenState.lean
 run_check "INVARIANT" rg -n 'st.scheduler.byPriority.insert prio' SeLe4n/Kernel/FrozenOps/Core.lean

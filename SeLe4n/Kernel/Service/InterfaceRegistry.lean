@@ -7,6 +7,7 @@
   under certain conditions. See: https://github.com/hatter6822/seLe4n/blob/main/LICENSE
 -/
 import SeLe4n.Kernel.Service.Interface
+import SeLe4n.Model.SortedSearch
 
 /-!
 # The interface registry
@@ -14,7 +15,8 @@ import SeLe4n.Kernel.Service.Interface
 WS-SX SX53.3 part 3.7.4.2: the registry of interface specifications is an
 array sorted by interface id, at most `maxInterfaces` entries, filled at boot
 (`PlatformConfig.initialInterfaces`, checked against the bound by the boot).
-A lookup is a binary search over the array: at most `log₂ 64 + 1 = 7` probes,
+A lookup is a binary search over the array (`SeLe4n.lowerBoundIndex`, the one
+the frozen maps search through too): at most `log₂ 64 + 1 = 7` probes,
 each one load, with no hash, no probe sequence and no resize.  The caller of
 a service register names the interface by its id (the ABI's word), so the
 array is keyed by that id rather than by a dense registration index.
@@ -70,85 +72,26 @@ The specification; the compiled lookup is the binary search (`search`,
 @[simp] theorem get?_emptyCollection (k : SeLe4n.InterfaceId) :
     ({} : InterfaceRegistry).get? k = none := rfl
 
-/-- **The binary search** over `a[lo, hi)` for the id `k`: the index of the entry
-holding it, or `a.size` when none in the window does. -/
-def searchIndex (a : Array InterfaceSpec) (k : Nat) (lo hi : Nat) : Nat :=
-  if lo < hi then
-    let mid := (lo + hi) / 2
-    if hm : mid < a.size then
-      let v := a[mid].ifaceId.val
-      if v = k then mid
-      else if v < k then searchIndex a k (mid + 1) hi
-      else searchIndex a k lo mid
-    else a.size
-  else a.size
-  termination_by hi - lo
-  decreasing_by all_goals omega
+/-- **Where `k` is or would be**: the shared binary search (`lowerBoundIndex`)
+over the entries' ids, the first index whose id is at least `k`.  One compiled
+function, so the lookup and the presence check inlined at their callers each
+call it rather than each building the id projection it passes. -/
+def searchIndex (r : InterfaceRegistry) (k : SeLe4n.InterfaceId) : Nat :=
+  SeLe4n.lowerBoundIndex r.entries (fun e => e.ifaceId.val) k.val 0 r.entries.size
 
-/-- The compiled lookup: the search's entry, `none` on a miss. -/
+/-- The compiled lookup: the search lands on the first entry whose id is at
+least `k`, and the entry is `k`'s when its id is `k`. -/
 @[inline] def search (r : InterfaceRegistry) (k : SeLe4n.InterfaceId) : Option InterfaceSpec :=
-  let i := searchIndex r.entries k.val 0 r.entries.size
-  if h : i < r.entries.size then some r.entries[i] else none
+  let i := r.searchIndex k
+  if h : i < r.entries.size then
+    if r.entries[i].ifaceId.val = k.val then some r.entries[i] else none
+  else none
 
 /-- **Whether `k` is registered**, read off the search's index: no entry and
 no `Option` is built. -/
 @[inline] def contains (r : InterfaceRegistry) (k : SeLe4n.InterfaceId) : Bool :=
-  decide (searchIndex r.entries k.val 0 r.entries.size < r.entries.size)
-
-/-- Ascending ids, read by index. -/
-theorem id_lt_of_lt {a : Array InterfaceSpec} (hA : IdsAscending a.toList) {i j : Nat}
-    (hi : i < a.size) (hj : j < a.size) (hij : i < j) :
-    a[i].ifaceId.val < a[j].ifaceId.val := by
-  have := (List.pairwise_iff_getElem.mp hA) i j (by simpa using hi) (by simpa using hj) hij
-  simpa using this
-
-/-- **What the search answers**: an index holding `k`, or `a.size` when no entry
-holds it, provided every entry below `lo` is below `k` and every entry from
-`hi` is above it. -/
-theorem searchIndex_spec {a : Array InterfaceSpec} (hA : IdsAscending a.toList) (k : Nat) :
-    ∀ (lo hi : Nat), hi ≤ a.size →
-      (∀ i (h : i < a.size), i < lo → a[i].ifaceId.val < k) →
-      (∀ i (h : i < a.size), hi ≤ i → k < a[i].ifaceId.val) →
-      (∀ i (h : i < a.size), searchIndex a k lo hi = i → a[i].ifaceId.val = k) ∧
-      (a.size ≤ searchIndex a k lo hi → ∀ i (h : i < a.size), a[i].ifaceId.val ≠ k) := by
-  intro lo hi hHi hBelow hAbove
-  rw [searchIndex]
-  by_cases hlt : lo < hi
-  · rw [if_pos hlt]
-    simp only
-    have hm : (lo + hi) / 2 < a.size := by omega
-    rw [dif_pos hm]
-    by_cases he : a[(lo + hi) / 2].ifaceId.val = k
-    · rw [if_pos he]
-      exact ⟨fun i _ e => by subst e; exact he, fun h => absurd h (by omega)⟩
-    · rw [if_neg he]
-      by_cases hl : a[(lo + hi) / 2].ifaceId.val < k
-      · rw [if_pos hl]
-        refine searchIndex_spec hA k ((lo + hi) / 2 + 1) hi hHi (fun i h hi' => ?_) hAbove
-        by_cases hie : i = (lo + hi) / 2
-        · subst hie; exact hl
-        · exact Nat.lt_trans (id_lt_of_lt hA h hm (by omega)) hl
-      · rw [if_neg hl]
-        refine searchIndex_spec hA k lo ((lo + hi) / 2) (by omega) hBelow (fun i h hi' => ?_)
-        by_cases hie : i = (lo + hi) / 2
-        · subst hie; omega
-        · exact Nat.lt_of_lt_of_le (by omega) (Nat.le_of_lt (id_lt_of_lt hA hm h (by omega)))
-  · rw [if_neg hlt]
-    refine ⟨fun i h e => absurd (e ▸ h) (Nat.lt_irrefl _), fun _ i h => ?_⟩
-    by_cases hi : i < lo
-    · exact Nat.ne_of_lt (hBelow i h hi)
-    · exact Nat.ne_of_gt (hAbove i h (by omega))
-  termination_by lo hi => hi - lo
-  decreasing_by all_goals omega
-
-/-- The search over the whole array. -/
-theorem searchIndex_full (r : InterfaceRegistry) (k : Nat) :
-    (∀ i (h : i < r.entries.size), searchIndex r.entries k 0 r.entries.size = i →
-      r.entries[i].ifaceId.val = k) ∧
-    (r.entries.size ≤ searchIndex r.entries k 0 r.entries.size →
-      ∀ i (h : i < r.entries.size), r.entries[i].ifaceId.val ≠ k) :=
-  searchIndex_spec r.ascending k 0 _ (Nat.le_refl _) (fun _ _ h => absurd h (Nat.not_lt_zero _))
-    (fun _ h h' => absurd h (by omega))
+  let i := r.searchIndex k
+  if h : i < r.entries.size then decide (r.entries[i].ifaceId.val = k.val) else false
 
 /-- An index holding `k` is the first entry with `k`. -/
 theorem get?_of_index (r : InterfaceRegistry) (k : SeLe4n.InterfaceId) (i : Nat)
@@ -158,7 +101,7 @@ theorem get?_of_index (r : InterfaceRegistry) (k : SeLe4n.InterfaceId) (i : Nat)
   rw [List.find?_eq_some_iff_getElem]
   refine ⟨by simp [hk], i, by simpa using h, by simp, fun j hj => ?_⟩
   have hjs : j < r.entries.size := Nat.lt_trans hj h
-  have := id_lt_of_lt r.ascending hjs h hj
+  have := SeLe4n.keyWord_lt_of_lt r.ascending hjs h hj
   simp only [Array.getElem_toList, Bool.not_eq_eq_eq_not, Bool.not_true,
     beq_eq_false_iff_ne, ne_eq]
   omega
@@ -176,20 +119,27 @@ theorem get?_of_none (r : InterfaceRegistry) (k : SeLe4n.InterfaceId)
 /-- **The compiled lookup is the specification's.** -/
 @[csimp] theorem get?_eq_search : @get? = @search := by
   funext r k
-  unfold search
-  obtain ⟨hHit, hMiss⟩ := searchIndex_full r k.val
+  unfold search searchIndex
   dsimp only
   split
-  · next h => exact get?_of_index r k _ h (hHit _ h rfl)
-  · next h => exact get?_of_none r k (hMiss (Nat.le_of_not_lt h))
+  · next h =>
+    split
+    · next hk => exact get?_of_index r k _ h hk
+    · next hk =>
+      exact get?_of_none r k (SeLe4n.lowerBoundIndex_miss r.ascending k.val (fun _ => hk))
+  · next h =>
+    exact get?_of_none r k (SeLe4n.lowerBoundIndex_miss r.ascending k.val
+      (fun h' => absurd h' h))
 
 /-- **The presence check is the lookup's.** -/
 theorem contains_eq_isSome (r : InterfaceRegistry) (k : SeLe4n.InterfaceId) :
     r.contains k = (r.get? k).isSome := by
   rw [get?_eq_search]
-  unfold contains search
+  unfold contains search searchIndex
   dsimp only
-  split <;> simp_all
+  split
+  · split <;> simp_all
+  · rfl
 
 /-- The lookup notation the proofs read.  Proof-only: compiled code asks
 `get?` (compiled as `search`) or `contains`, so the kernel image holds no

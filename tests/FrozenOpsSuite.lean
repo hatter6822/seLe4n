@@ -208,8 +208,8 @@ private def fo004e_replyDeschedulesTheServer : IO Unit := do
     [(⟨2⟩, .tcb callerTcb), (⟨3⟩, .tcb serverTcb),
      (scId.toObjId, .schedContext sc), (rid.toObjId, .reply replyObj)]
   let queued (s : FrozenSystemState) (t : SeLe4n.ThreadId) : Bool :=
-    s.scheduler.byPriority.indexMap.toList.any (fun kv =>
-      ((s.scheduler.byPriority.get? kv.1).getD []).contains t)
+    s.scheduler.byPriority.keys.toList.any (fun prio =>
+      ((s.scheduler.byPriority.get? prio).getD []).contains t)
   match frozenEnsureRunnable st0 ⟨3⟩ with
   | .error _ => throw <| IO.userError "could not queue the server"
   | .ok st =>
@@ -479,7 +479,9 @@ private def fo009_vspaceLookup : IO Unit := do
   -- Create a frozen VSpaceRoot with one mapping
   let mappingsRt := (RHTable.empty 16 : RHTable VAddr (PAddr × PagePermissions)).insert
     (SeLe4n.VAddr.ofNat 0x1000) ((SeLe4n.PAddr.ofNat 0x2000), default)
-  let vsr : FrozenVSpaceRoot := { asid := ⟨1⟩, mappings := freezeMap mappingsRt }
+  let vsr : FrozenVSpaceRoot :=
+    { asid := ⟨1⟩
+      mappings := freezeMap SeLe4n.VAddr.val (fun _ _ => SeLe4n.VAddr.ext) mappingsRt }
   -- WS-SX SX53.2 part 8: ASID 1's binding lives in the pool object slot 0 names.
   let pool : AsidPool :=
     { slot := 0,
@@ -515,7 +517,7 @@ private def fo011_serviceLookup : IO Unit := do
   let objsMap := (RHTable.empty 16 : RHTable ObjId FrozenKernelObject).insert ⟨42⟩
     (FrozenKernelObject.endpoint (({} : Endpoint).withService (EndpointService.ofRegistration reg)))
   let fst := { emptyFrozenState with
-    objects := freezeMap objsMap }
+    objects := freezeMap SeLe4n.ObjId.val (fun _ _ => SeLe4n.ObjId.ext) objsMap }
   match frozenLookupServiceByCap ⟨42⟩ fst with
   | .ok (found, _) =>
     expect "found service" (found.sid == ⟨42⟩)
@@ -588,7 +590,9 @@ private def fo013c_cspaceDeleteRefusesInstalledTableCap : IO Unit := do
   let emptyMappings : SeLe4n.Kernel.RobinHood.RHTable SeLe4n.VAddr (SeLe4n.PAddr × PagePermissions) :=
     SeLe4n.Kernel.RobinHood.RHTable.empty 16
   let holding : FrozenVSpaceRoot :=
-    { asid := ⟨1⟩, mappings := freezeMap emptyMappings, tables := [inst.slotFor ⟨42⟩] }
+    { asid := ⟨1⟩
+      mappings := freezeMap SeLe4n.VAddr.val (fun _ _ => SeLe4n.VAddr.ext) emptyMappings
+      tables := [inst.slotFor ⟨42⟩] }
   let fst := mkFrozenState
     [(⟨10⟩, .cnode cn), (⟨42⟩, .pageTable table), (⟨20⟩, .vspaceRoot holding)]
   match frozenCspaceDelete ⟨10⟩ (SeLe4n.Slot.ofNat 3) fst with
@@ -723,11 +727,11 @@ private def fo019_frozenSchedule : IO Unit := do
     |>.insert tid1 ()
     |>.insert tid2 ()
   let st0 : FrozenSystemState := { emptyFrozenState with
-    objects := freezeMap objsMap
+    objects := freezeMap SeLe4n.ObjId.val (fun _ _ => SeLe4n.ObjId.ext) objsMap
     scheduler := { emptyFrozenState.scheduler with
-      byPriority := freezeMap byPrio
-      threadPriority := freezeMap threadPrio
-      membership := freezeMap membership
+      byPriority := freezeMap SeLe4n.Priority.val (fun _ _ => SeLe4n.Priority.ext) byPrio
+      threadPriority := freezeMap SeLe4n.ThreadId.val (fun _ _ => SeLe4n.ThreadId.ext) threadPrio
+      membership := freezeMap SeLe4n.ThreadId.val (fun _ _ => SeLe4n.ThreadId.ext) membership
       current := none
     }
   }
@@ -746,7 +750,7 @@ private def fo020_frozenCspaceMint : IO Unit := do
   let frozenCNode : FrozenCNode := { radixWidth := 4, slots := radix }
   let objs := [(cnodeId, FrozenKernelObject.cnode frozenCNode), (epId, FrozenKernelObject.endpoint {})]
   let objsMap := objs.foldl (fun acc (k, v) => acc.insert k v) (RHTable.empty 16)
-  let st0 : FrozenSystemState := { emptyFrozenState with objects := freezeMap objsMap }
+  let st0 : FrozenSystemState := { emptyFrozenState with objects := freezeMap SeLe4n.ObjId.val (fun _ _ => SeLe4n.ObjId.ext) objsMap }
   -- `v0.36.38`: the source carries a mapping record, which a new capability
   -- must not inherit — it made no mapping (seL4's `deriveCap`).
   let testCap : Capability :=
@@ -3316,8 +3320,8 @@ private def frozenObjectsAgree (fr : Except KernelError (Unit × FrozenSystemSta
       | some f, some l => frozenObjectAgrees f l
       | none, none => true
       | _, _ => false)
-    && fs.objects.indexMap.toList.all (fun kv =>
-      match fs.getObject? kv.1, ls.getObject? kv.1 with
+    && fs.objects.keys.toList.all (fun oid =>
+      match fs.getObject? oid, ls.getObject? oid with
       | some f, some l => frozenObjectAgrees f l
       | none, none => true
       | _, _ => false)

@@ -38,307 +38,66 @@ open SeLe4n.Kernel.RadixTree
 
 /-! ### Q6-A: freezeMap preserves lookup semantics
 
-The core insight: `freezeMap rt` constructs a `FrozenMap` whose `indexMap`
-maps each key to its sequential position in `rt.toList`, and whose `data`
-array holds the corresponding values.
+`freezeMap rt` inserts every entry of `rt.toList` into the empty frozen map.
+WS-SX SX53.3 part 3.7.4.6: the proof reads the insertions' fold
+(`FrozenMap.foldl_insert_get?_of_mem`, `FrozenMap.foldl_insert_get?_of_absent`):
 
-**Proof approach**: We prove the equivalence by cases on `rt.get? k`:
-- **`none`**: No slot has key `k` → `toList` has no entry with key `k` →
-  the indexMap foldl never inserts `k` → `indexMap.get? k = none` →
-  `FrozenMap.get? k = none`.
-- **`some v`**: Slot `p` has entry `(k, v)` → `toList` includes `(k, v)` →
-  the indexMap foldl inserts `k` at some position `i` → `data[i] = v` →
-  `FrozenMap.get? k = some v`.
+- **`none`**: No slot has key `k` → `toList` has no entry with key `k` → no
+  insertion touches `k`'s lookup, which stays the empty map's `none`.
+- **`some v`**: Slot `p` has entry `(k, v)` → `toList` includes `(k, v)` and
+  lists each key once → the fold reads `v` at `k`.
 -/
 
--- ============================================================================
--- Q6-A: freezeMap index construction — absent key preservation
--- ============================================================================
-
-/-- Q6-A helper: If a key `k` is not BEq-equal to any entry key in the list,
-and `k` is absent from the initial index table, then after the indexMap foldl,
-`k` is still absent from the index table. -/
-private theorem freezeMap_indexMap_absent [BEq κ] [Hashable κ] [LawfulBEq κ]
-    (entries : List (κ × ν)) (k : κ)
-    (init : RHTable κ Nat) (n : Nat) (hInitInv : init.invExt)
-    (hInitAbsent : init.get? k = none)
-    (hAbsent : ∀ p, p ∈ entries → ¬(p.1 == k) = true) :
-    (entries.foldl (fun (acc, j) (k', _) => (acc.insert k' j, j + 1))
-      (init, n)).1.get? k = none := by
-  induction entries generalizing init n with
-  | nil => simpa [List.foldl]
-  | cons hd tl ih =>
-    simp only [List.foldl]
-    have hNe : ¬(hd.1 == k) = true := hAbsent hd (.head _)
-    have hTlAbsent : ∀ p, p ∈ tl → ¬(p.1 == k) = true :=
-      fun p hp => hAbsent p (.tail _ hp)
-    have hInsInv := init.insert_preserves_invExt hd.1 n hInitInv
-    have hInsAbsent : (init.insert hd.1 n).get? k = none :=
-      RHTable.get_after_insert_ne init hd.1 k n hNe hInitInv
-        ▸ hInitAbsent
-    exact ih (init.insert hd.1 n) (n + 1) hInsInv hInsAbsent hTlAbsent
-
--- ============================================================================
--- Q6-A: freezeMap index construction — present key characterization
--- ============================================================================
-
-/-- Q6-A helper: The indexMap foldl correctly maps the head entry's key to the
-current counter value. For the entry at position 0 in the list, the result
-indexMap maps its key to `n` (the starting counter). -/
-private theorem freezeMap_indexMap_head [BEq κ] [Hashable κ] [LawfulBEq κ]
-    (k : κ) (v : ν) (tl : List (κ × ν))
-    (hAbsent : ∀ p, p ∈ tl → ¬(p.1 == k) = true)
-    (init : RHTable κ Nat) (n : Nat) (hInitInv : init.invExt)
-    (_hInitAbsent : init.get? k = none) :
-    (((k, v) :: tl).foldl (fun (acc, j) (k', _) => (acc.insert k' j, j + 1))
-      (init, n)).1.get? k = some n := by
-  simp only [List.foldl]
-  -- After inserting k → n, the new table has get? k = some n
-  have hInsInv := init.insert_preserves_invExt k n hInitInv
-  have hInsGet : (init.insert k n).get? k = some n :=
-    RHTable.get_after_insert_eq init k n hInitInv
-  -- Now we fold over tl, inserting keys that are ≠ k
-  -- So k stays at value n
-  suffices h : (tl.foldl (fun (acc, j) (k', _) => (acc.insert k' j, j + 1))
-      (init.insert k n, n + 1)).1.get? k = some n from h
-  -- Prove by induction that folding over tl doesn't change the value for k
-  exact freezeMap_foldl_preserves_value tl k n (init.insert k n)
-    (n + 1) hInsInv hInsGet hAbsent
-where
-  /-- Folding over entries that don't contain key `k` preserves `get? k`. -/
-  freezeMap_foldl_preserves_value [BEq κ] [Hashable κ] [LawfulBEq κ]
-      (entries : List (κ × ν)) (k : κ) (val : Nat)
-      (init : RHTable κ Nat) (n : Nat)
-      (hInitInv : init.invExt)
-      (hInitGet : init.get? k = some val)
-      (hAbsent : ∀ p, p ∈ entries → ¬(p.1 == k) = true) :
-      (entries.foldl (fun (acc, j) (k', _) => (acc.insert k' j, j + 1))
-        (init, n)).1.get? k = some val := by
-    induction entries generalizing init n with
-    | nil => simpa [List.foldl]
-    | cons hd tl ih =>
-      simp only [List.foldl]
-      have hNe : ¬(hd.1 == k) = true := hAbsent hd (.head _)
-      have hInsInv := init.insert_preserves_invExt hd.1 n hInitInv
-      have hInsGet : (init.insert hd.1 n).get? k = some val := by
-        rw [RHTable.get_after_insert_ne init hd.1 k n hNe hInitInv]
-        exact hInitGet
-      exact ih (init.insert hd.1 n) (n + 1) hInsInv hInsGet
-        (fun p hp => hAbsent p (.tail _ hp))
-
--- ============================================================================
--- Q6-A: Core freezeMap lookup equivalence
--- ============================================================================
-
-/-- Q6-A helper: General indexMap position lemma. If `(k, v)` is in `entries`
-and no earlier entry has the same key (no duplicate keys property), then
-after the indexMap foldl, `indexMap.get? k = some (n + position)` where
-`position` is k's index in entries.
-
-This is proven by induction on entries, using:
-- `freezeMap_indexMap_head` for the case when k is the head
-- `freezeMap_foldl_preserves_value` (inside indexMap_head) for preservation -/
-private theorem freezeMap_indexMap_at_pos [BEq κ] [Hashable κ] [LawfulBEq κ]
-    (entries : List (κ × ν)) (k : κ) (v : ν)
-    (hMem : (k, v) ∈ entries)
-    (hNoDup : ∀ (i j : Nat) (hi : i < entries.length) (hj : j < entries.length),
-      (entries[i].1 == entries[j].1) = true → i = j)
-    (init : RHTable κ Nat) (n : Nat) (hInitInv : init.invExt)
-    (hInitAbsent : ∀ p, p ∈ entries → init.get? p.1 = none) :
-    ∃ (pos : Nat) (_ : pos < entries.length),
-      entries[pos] = (k, v) ∧
-      (entries.foldl (fun (acc, j) (k', _) => (acc.insert k' j, j + 1))
-        (init, n)).1.get? k = some (n + pos) := by
-  induction entries generalizing init n with
-  | nil => cases hMem
-  | cons hd tl ih =>
-    have hConsLen : (hd :: tl).length = tl.length + 1 := List.length_cons
-    -- Helper: use noDupKeys to show head key differs from any tail entry key
-    have noDup_head_tail : ∀ (j : Nat) (hj : j < tl.length),
-        ¬((hd :: tl)[0].1 == tl[j].1) = true := by
-      intro j hj hBeq
-      have hj1 : j + 1 < (hd :: tl).length := by rw [hConsLen]; omega
-      have h0 : 0 < (hd :: tl).length := by rw [hConsLen]; omega
-      have hGetJ1 : (hd :: tl)[j + 1] = tl[j] := List.getElem_cons_succ ..
-      have := hNoDup 0 (j + 1) h0 hj1 (by rw [hGetJ1]; exact hBeq)
-      omega
-    cases hMem with
-    | head =>
-      -- k = hd.1, v = hd.2, position = 0
-      have h0Bound : 0 < ((k, v) :: tl).length := by rw [List.length_cons]; omega
-      refine ⟨0, h0Bound, rfl, ?_⟩
-      simp only [Nat.add_zero]
-      have hTlAbsent : ∀ p, p ∈ tl → ¬(p.1 == k) = true := by
-        intro p hP hBeq
-        have ⟨j, hj, hjEq⟩ := List.mem_iff_getElem.mp hP
-        exact noDup_head_tail j hj (by rw [hjEq, BEq.comm]; exact hBeq)
-      exact freezeMap_indexMap_head k v tl hTlAbsent init n hInitInv
-        (hInitAbsent (k, v) (.head _))
-    | tail _ hTlMem =>
-      simp only [List.foldl]
-      have hHdNe : ¬(hd.1 == k) = true := by
-        intro hBeq
-        have ⟨j, hj, hjEq⟩ := List.mem_iff_getElem.mp hTlMem
-        exact noDup_head_tail j hj (by rw [hjEq]; simp [hBeq])
-      have hInsInv := init.insert_preserves_invExt hd.1 n hInitInv
-      have hTlNoDup : ∀ (i j : Nat) (hi : i < tl.length) (hj : j < tl.length),
-          (tl[i].1 == tl[j].1) = true → i = j := by
-        intro i j hi hj hBeq
-        have hi1 : i + 1 < (hd :: tl).length := by rw [hConsLen]; omega
-        have hj1 : j + 1 < (hd :: tl).length := by rw [hConsLen]; omega
-        have hGi : (hd :: tl)[i + 1] = tl[i] := List.getElem_cons_succ ..
-        have hGj : (hd :: tl)[j + 1] = tl[j] := List.getElem_cons_succ ..
-        have := hNoDup (i + 1) (j + 1) hi1 hj1 (by rw [hGi, hGj]; exact hBeq)
-        omega
-      have hInsAbsent : ∀ p, p ∈ tl → (init.insert hd.1 n).get? p.1 = none := by
-        intro p hP
-        have hPNe : ¬(hd.1 == p.1) = true := by
-          intro hBeq
-          have ⟨j, hj, hjEq⟩ := List.mem_iff_getElem.mp hP
-          exact noDup_head_tail j hj (by rw [hjEq]; exact hBeq)
-        rw [RHTable.get_after_insert_ne init hd.1 p.1 n hPNe hInitInv]
-        exact hInitAbsent p (.tail _ hP)
-      have ⟨pos, hPos, hEntry, hIdx⟩ := ih hTlMem hTlNoDup
-        (init.insert hd.1 n) (n + 1) hInsInv hInsAbsent
-      have hBound : pos + 1 < (hd :: tl).length := by rw [hConsLen]; omega
-      have hEntryFull : (hd :: tl)[pos + 1] = (k, v) := by
-        show (hd :: tl)[pos + 1] = (k, v)
-        rw [List.getElem_cons_succ]; exact hEntry
-      refine ⟨pos + 1, hBound, hEntryFull, ?_⟩
-      have hArith : n + 1 + pos = n + (pos + 1) := by omega
-      rw [hArith] at hIdx; exact hIdx
-
-theorem freezeMap_get?_eq [BEq κ] [Hashable κ] [LawfulBEq κ]
+theorem freezeMap_get?_eq [BEq κ] [Hashable κ] [LawfulBEq κ] (word : κ → Nat)
+    (word_inj : ∀ a b, word a = word b → a = b)
     (rt : RHTable κ ν) (k : κ) (hExt : rt.invExt) :
-    rt.get? k = (freezeMap rt).get? k := by
+    rt.get? k = (freezeMap word word_inj rt).get? k := by
+  unfold freezeMap
   cases hGet : rt.get? k with
   | none =>
-    -- k is absent: indexMap has no entry for k, so FrozenMap.get? k = none
-    unfold freezeMap FrozenMap.get?
-    simp only []
-    have hAbsent : ∀ v, (k, v) ∉ rt.toList :=
-      toList_absent_of_get_none rt k hExt hGet
-    have hAbsentEntries : ∀ p, p ∈ rt.toList → ¬(p.1 == k) = true := by
-      intro p hP hBeq
-      exact hAbsent p.2 (eq_of_beq hBeq ▸ hP)
-    have hIdxNone := freezeMap_indexMap_absent rt.toList k
-      (RHTable.empty 16) 0 (RHTable.empty_invExt 16 (by omega))
-      (RHTable.getElem?_empty _ _ k)
-      hAbsentEntries
-    rw [hIdxNone]
+    rw [FrozenMap.foldl_insert_get?_of_absent _ _ _ ?_, freezeMap_seed_get?]
+    rintro ⟨k', v'⟩ hp (rfl : k' = k)
+    exact toList_absent_of_get_none rt k' hExt hGet v' hp
   | some v =>
-    -- k maps to v: find k in toList, show frozen map returns v
-    have hMem := toList_contains_of_get rt k v hExt hGet
-    -- toList has no duplicate keys
-    have hNoDup : ∀ (i j : Nat) (hi : i < rt.toList.length) (hj : j < rt.toList.length),
-        (rt.toList[i].1 == rt.toList[j].1) = true → i = j :=
-      toList_noDupKeys rt hExt
-    have hInitAbsent : ∀ p, p ∈ rt.toList →
-        (RHTable.empty 16 (by omega) : RHTable κ Nat).get? p.1 = none :=
-      fun p _ => RHTable.getElem?_empty _ _ p.1
-    -- Get the position and indexMap value
-    have ⟨pos, hPos, hEntry, hIdx⟩ := freezeMap_indexMap_at_pos
-      rt.toList k v hMem hNoDup
-      (RHTable.empty 16) 0 (RHTable.empty_invExt 16 (by omega)) hInitAbsent
-    -- Now show FrozenMap.get? k = some v
-    simp only [Nat.zero_add] at hIdx
-    -- Compute (freezeMap rt).get? k step by step
-    -- Step 1: indexMap.get? k = some pos
-    have hIdxMap : (freezeMap rt).indexMap.get? k = some pos := hIdx
-    -- Step 2: data array properties
-    have hMapLen : (rt.toList.map (·.2)).length = rt.toList.length :=
-      List.length_map _
-    have hArrLen : (rt.toList.map (·.2)).toArray.size = rt.toList.length := by
-      simp [List.size_toArray, hMapLen]
-    have hPosData : pos < (freezeMap rt).data.size := hArrLen ▸ hPos
-    -- Step 3: data[pos] = v
-    have hDataVal : (freezeMap rt).data[pos]'hPosData = v := by
-      show (rt.toList.map (·.2)).toArray[pos] = v
-      have hArrIdx : pos < (rt.toList.map (·.2)).toArray.size := hPosData
-      rw [List.getElem_toArray hArrIdx]
-      rw [show (rt.toList.map (·.2))[pos] = (rt.toList[pos]).2 from
-        List.getElem_map ..]
-      rw [hEntry]
-    -- Step 4: Combine via FrozenMap.get? definition
-    have : (freezeMap rt).get? k = some v := by
-      unfold FrozenMap.get?
-      rw [hIdxMap]
-      simp [hPosData, hDataVal]
-    exact this.symm
+    rw [FrozenMap.foldl_insert_get?_of_mem _ _ _ _ (toList_contains_of_get rt k v hExt hGet)
+      (toList_pairwise_keys_ne rt hExt)]
 
 -- ============================================================================
 -- Q6-A: Value-mapped freeze (for objects field)
 -- ============================================================================
 
-/-- Q6-A helper: The indexMap foldl depends only on keys, not values.
-Mapping values through an arbitrary function `f` does not change the resulting
-indexMap. This enables the `lookup_freeze_objects` proof where values are
-transformed by `freezeObject` before constructing the frozen map. -/
-private theorem foldl_indexMap_map_values [BEq κ] [Hashable κ] [LawfulBEq κ]
-    (entries : List (κ × α)) (f : α → β)
-    (init : RHTable κ Nat) (n : Nat) :
-    ((entries.map (fun (k, v) => (k, f v))).foldl
-      (fun (acc, i) (k', _) => (acc.insert k' i, i + 1)) (init, n)) =
-    (entries.foldl (fun (acc, i) (k', _) => (acc.insert k' i, i + 1))
-      (init, n)) := by
-  induction entries generalizing init n with
-  | nil => simp [List.foldl]
-  | cons hd tl ih =>
-    simp only [List.map_cons, List.foldl_cons]
-    exact ih (init.insert hd.1 n) (n + 1)
-
-/-- Q6-A helper: Extracting `.2` after mapping a pair function that transforms
-only values is equivalent to mapping the value function then applying it. -/
-private theorem map_snd_map_pair [BEq κ] [Hashable κ] [LawfulBEq κ]
-    (entries : List (κ × α)) (f : α → β) :
-    (entries.map (fun (k, v) => (k, f v))).map (·.2) =
-    (entries.map (·.2)).map f := by
-  induction entries with
-  | nil => rfl
-  | cons hd tl ih => simp [List.map_cons, ih]
-
-/-- Q6-A helper: Freeze a map with a value transformation. Mirrors the custom
-object freeze path in `freeze` but expressed as a general combinator, enabling
-reuse of the `freezeMap_get?_eq` machinery. -/
-private def freezeMapWith [BEq κ] [Hashable κ] [LawfulBEq κ]
-    (rt : RHTable κ α) (f : α → β) : FrozenMap κ β :=
-  let entries := rt.toList
-  let mapped := entries.map (fun (k, v) => (k, f v))
-  let data := (mapped.map (·.2)).toArray
-  let indexMap := (mapped.foldl (fun (acc, i) (k', _) =>
-    (acc.insert k' i, i + 1)) (RHTable.empty 16, 0)).1
-  { data := data, indexMap := indexMap }
-
-/-- Q6-A helper: `freezeMapWith` preserves lookup with value transformation. -/
-private theorem freezeMapWith_get?_eq [BEq κ] [Hashable κ] [LawfulBEq κ]
-    (rt : RHTable κ α) (f : α → β) (k : κ) (hExt : rt.invExt) :
-    (rt.get? k).map f = (freezeMapWith rt f).get? k := by
-  rw [freezeMap_get?_eq rt k hExt]
-  -- Goal: ((freezeMap rt).get? k).map f = (freezeMapWith rt f).get? k
-  unfold FrozenMap.get? freezeMapWith freezeMap
-  simp only [foldl_indexMap_map_values]
-  -- Now both sides use the same indexMap
-  cases rt.toList.foldl (fun (acc, i) (k', _) => (acc.insert k' i, i + 1))
-    (RHTable.empty 16, 0) |>.1 |>.get? k with
-  | none => rfl
-  | some idx =>
-    simp only [Option.map, map_snd_map_pair]
-    -- Case split on the underlying list length (both arrays derive from toList)
-    by_cases hLen : idx < rt.toList.length
-    · -- In bounds: both if-then-else return some, values agree via f
-      simp [hLen]
-    · -- Out of bounds: both return none
-      simp [hLen]
+/-- Q6-A: the object store's freeze, read at a key: inserting a well-formed
+table's entries, each object frozen, into a map holding no key reads at `k`
+the table's object frozen. -/
+theorem freezeObjects_get? (rt : RHTable SeLe4n.ObjId KernelObject) (hExt : rt.invExt)
+    (fm : FrozenMap SeLe4n.ObjId FrozenKernelObject) (hSeed : ∀ k, fm.get? k = none)
+    (k : SeLe4n.ObjId) :
+    (rt.toList.foldl (fun fm kv => fm.insert kv.1 (freezeObject kv.2)) fm).get? k =
+      (rt.get? k).map freezeObject := by
+  have e : rt.toList.foldl (fun fm kv => fm.insert kv.1 (freezeObject kv.2)) fm =
+      (rt.toList.map (fun kv => (kv.1, freezeObject kv.2))).foldl
+        (fun fm kv => fm.insert kv.1 kv.2) fm := by
+    rw [List.foldl_map]
+  rw [e]
+  cases hGet : rt.get? k with
+  | none =>
+    rw [FrozenMap.foldl_insert_get?_of_absent _ _ _ ?_, hSeed]
+    · rfl
+    intro p hp he
+    obtain ⟨⟨k', v'⟩, hm, rfl⟩ := List.mem_map.1 hp
+    exact toList_absent_of_get_none _ k hExt hGet v' (he ▸ hm)
+  | some v =>
+    rw [FrozenMap.foldl_insert_get?_of_mem _ _ k (freezeObject v)
+      (List.mem_map.2 ⟨(k, v), toList_contains_of_get _ k v hExt hGet, rfl⟩)
+      (List.pairwise_map.2 (toList_pairwise_keys_ne _ hExt))]
+    rfl
 
 /-- Q6-A: objects lookup preserved by freeze (with value transformation).
 The objects field undergoes `freezeObject` during freeze, so the equivalence
 relates `(get? k).map freezeObject` to the frozen map's `get? k`. -/
 theorem lookup_freeze_objects (ist : IntermediateState) (k : SeLe4n.ObjId) :
-    (ist.state.objects.get? k).map freezeObject = (freeze ist).objects.get? k := by
-  -- (freeze ist).objects is definitionally freezeMapWith ist.state.objects freezeObject
-  have hDef : (freeze ist).objects = freezeMapWith ist.state.objects freezeObject := rfl
-  rw [hDef]
-  exact freezeMapWith_get?_eq ist.state.objects freezeObject k ist.hAllTables.objects.1
+    (ist.state.objects.get? k).map freezeObject = (freeze ist).objects.get? k :=
+  (freezeObjects_get? _ ist.hAllTables.objects.1 _ (freezeMap_seed_get? _ _) k).symm
 
 /-- WS-SM SM9.D.3, WS-ZA ZA5.12: `freeze` preserves the declassification taint —
 the frozen store's threads and notifications are the live ones, words and all,
@@ -423,7 +182,8 @@ theorem lookup_freeze_byPriority (ist : IntermediateState) (p : SeLe4n.Priority)
       (freeze ist).scheduler.byPriority.get? p := by
   show _ = (freezeScheduler ist.state).byPriority.get? p
   rw [freezeScheduler_byPriority_eq hR]
-  exact freezeMap_get?_eq (ist.state.scheduler.runQueueOnCore bootCoreId).byPriorityTable p
+  exact freezeMap_get?_eq _ _ (ist.state.scheduler.runQueueOnCore bootCoreId).byPriorityTable
+   p
     (ist.state.scheduler.runQueueOnCore bootCoreId).byPriorityTable_invExtK.1
 
 /-- AK7-B: Lookup equivalence for `runQueue.threadPriority` across freeze. -/
@@ -433,7 +193,8 @@ theorem lookup_freeze_threadPriority (ist : IntermediateState) (tid : SeLe4n.Thr
       (freeze ist).scheduler.threadPriority.get? tid := by
   show _ = (freezeScheduler ist.state).threadPriority.get? tid
   rw [freezeScheduler_threadPriority_eq hR]
-  exact freezeMap_get?_eq (ist.state.scheduler.runQueueOnCore bootCoreId).threadPriorityTable tid
+  exact freezeMap_get?_eq _ _ (ist.state.scheduler.runQueueOnCore bootCoreId).threadPriorityTable
+   tid
     (ist.state.scheduler.runQueueOnCore bootCoreId).threadPriorityTable_invExtK.1
 
 /-- AK7-B: Lookup equivalence for the run queue's membership across freeze. -/
@@ -443,7 +204,8 @@ theorem lookup_freeze_membership (ist : IntermediateState) (tid : SeLe4n.ThreadI
       (freeze ist).scheduler.membership.get? tid := by
   show _ = (freezeScheduler ist.state).membership.get? tid
   rw [freezeScheduler_membership_eq hR]
-  exact freezeMap_get?_eq (ist.state.scheduler.runQueueOnCore bootCoreId).membershipTable tid
+  exact freezeMap_get?_eq _ _ (ist.state.scheduler.runQueueOnCore bootCoreId).membershipTable
+   tid
     (ist.state.scheduler.runQueueOnCore bootCoreId).membershipTable_invExtK.1
 
 -- ============================================================================
@@ -512,19 +274,20 @@ Five structural properties establishing that the freeze operation preserves
 key structural invariants beyond just lookup semantics. -/
 
 /-- Q6-C2: `freezeMap` preserves entry count. The number of data entries
-in the frozen map equals the length of the source table's `toList`. -/
-theorem freezeMap_preserves_size [BEq κ] [Hashable κ] [LawfulBEq κ]
-    (rt : RHTable κ ν) :
-    (freezeMap rt).size = rt.toList.length := by
-  unfold FrozenMap.size freezeMap
-  simp [List.size_toArray, List.length_map]
+in the frozen map equals the length of a well-formed source table's
+`toList`. -/
+theorem freezeMap_preserves_size [BEq κ] [Hashable κ] [LawfulBEq κ] (word : κ → Nat)
+    (word_inj : ∀ a b, word a = word b → a = b) (rt : RHTable κ ν) (hExt : rt.invExt) :
+    (freezeMap word word_inj rt).size = rt.toList.length :=
+  freezeMap_data_size word word_inj rt hExt
 
-/-- Q6-C3: `freezeMap` preserves membership. A key is in the frozen map's
-indexMap iff it appears as a key in the source table. -/
-theorem freezeMap_preserves_membership [BEq κ] [Hashable κ] [LawfulBEq κ]
+/-- Q6-C3: `freezeMap` preserves membership. A key is in the frozen map
+iff it appears as a key in the source table. -/
+theorem freezeMap_preserves_membership [BEq κ] [Hashable κ] [LawfulBEq κ] (word : κ → Nat)
+    (word_inj : ∀ a b, word a = word b → a = b)
     (rt : RHTable κ ν) (k : κ) (hExt : rt.invExt) :
-    (rt.get? k).isSome = ((freezeMap rt).get? k).isSome := by
-  rw [freezeMap_get?_eq rt k hExt]
+    (rt.get? k).isSome = ((freezeMap word word_inj rt).get? k).isSome := by
+  rw [freezeMap_get?_eq word word_inj rt k hExt]
 
 /-- Q6-C4: Frozen maps have no duplicate keys (inherited from `noDupKeys`).
 The `toList` used to build the frozen map has pairwise distinct keys. -/
@@ -538,99 +301,28 @@ theorem freezeMap_no_duplicates [BEq κ] [Hashable κ] [LawfulBEq κ]
 -- AK7-H (F-M06 / MEDIUM): freezeMap wellFormed preservation
 -- ============================================================================
 
-/-- AK7-H helper: The foldl in `freezeMap` only stores counter values that
-lie strictly below `entries.length`. Specifically, after folding over `l`
-starting from `(init, n)` with a well-formed `init` whose values are all
-`< n`, any value retrieved from the resulting indexMap is `< n + l.length`.
-
-The `init.invExt` hypothesis is threaded through the induction so that
-`RHTable.insert` preserves `invExt` and the lookup laws fire correctly. -/
-private theorem freezeMap_foldl_values_bounded [BEq κ] [Hashable κ] [LawfulBEq κ]
-    (l : List (κ × ν)) :
-    ∀ (init : RHTable κ Nat) (n : Nat) (k : κ) (idx : Nat),
-      init.invExt →
-      (∀ k' idx', init.get? k' = some idx' → idx' < n) →
-      (l.foldl (fun (acc, i) (k, _) => (acc.insert k i, i + 1)) (init, n)).1.get? k = some idx →
-      idx < n + l.length := by
-  classical
-  induction l with
-  | nil =>
-    intro init n k idx _hExt hInitBound hGet
-    simp [List.foldl] at hGet
-    have : idx < n := hInitBound k idx hGet
-    simpa using this
-  | cons hd tl ih =>
-    intro init n k idx hExt hInitBound hGet
-    simp only [List.foldl] at hGet
-    -- After one insert step, the new init's bound is that values are < n + 1.
-    have hInsExt : (init.insert hd.1 n).invExt :=
-      init.insert_preserves_invExt hd.1 n hExt
-    have hNextBound : ∀ k' idx', (init.insert hd.1 n).get? k' = some idx' → idx' < n + 1 := by
-      intro k' idx' hGet'
-      by_cases hEq : (hd.1 == k') = true
-      · have hEq' : hd.1 = k' := eq_of_beq hEq
-        subst hEq'
-        rw [RHTable.get_after_insert_eq init hd.1 n hExt] at hGet'
-        cases hGet'; omega
-      · rw [RHTable.get_after_insert_ne init hd.1 k' n hEq hExt] at hGet'
-        have := hInitBound k' idx' hGet'
-        omega
-    have hRec := ih (init.insert hd.1 n) (n + 1) k idx hInsExt hNextBound hGet
-    simp [List.length_cons]; omega
-
 /-- AK7-H (F-M06 / MEDIUM): `freezeMap rt` produces a well-formed FrozenMap —
-every index stored in the built `indexMap` is strictly less than the size
-of the data array. This is the preservation proof required by
-`FrozenMap.wellFormed`: `get?` can never silently fall through to `none`
-because of an out-of-bounds index.
+every stored key reads back the value stored beside it, so `get?` can never
+silently fall through to `none` for a key the map holds.
 
-Proof: `data.size = toList.length` by `freezeMap_data_size`. The foldl
-that builds `indexMap` starts with an empty RHTable (which vacuously
-bounds all keys) and counter `0`, and at each insert puts the current
-counter value (strictly less than the current counter + remaining
-length). After folding `toList.length` entries, any stored value is
-`< 0 + toList.length = data.size`. -/
-theorem freezeMap_wellFormed [BEq κ] [Hashable κ] [LawfulBEq κ]
-    (rt : RHTable κ ν) : (freezeMap rt).wellFormed := by
-  classical
-  intro k idx hGet
-  -- Unfold the frozen map and reduce to the foldl bound.
-  simp only [freezeMap] at hGet
-  simp only [freezeMap, List.size_toArray, List.length_map]
-  -- Initial RHTable.empty is vacuously bounded — it has no entries.
-  have hEmpty : (RHTable.empty 16 (by omega) : RHTable κ Nat).invExt :=
-    RHTable.empty_invExt 16 (by omega)
-  have hInitBound : ∀ k' idx',
-      (RHTable.empty 16 (by omega) : RHTable κ Nat).get? k' = some idx' → idx' < 0 := by
-    intro k' idx' hGetInit
-    rw [RHTable.getElem?_empty _ _ k'] at hGetInit
-    cases hGetInit
-  have := freezeMap_foldl_values_bounded rt.toList
-    (RHTable.empty 16 (by omega)) 0 k idx hEmpty hInitBound hGet
-  simpa using this
+WS-SX SX53.3 part 3.7.4.6: the keys ascend by word, so this holds of every
+frozen map (`FrozenMap.wellFormed_holds`). -/
+theorem freezeMap_wellFormed [BEq κ] [Hashable κ] [LawfulBEq κ] (word : κ → Nat)
+    (word_inj : ∀ a b, word a = word b → a = b) (rt : RHTable κ ν) :
+    (freezeMap word word_inj rt).wellFormed :=
+  FrozenMap.wellFormed_holds _
 
-/-- Q6-C5: Total coverage — every key present in the source table has a valid
-index in the frozen map's data array. -/
-theorem freezeMap_total_coverage [BEq κ] [Hashable κ] [LawfulBEq κ]
+/-- Q6-C5: Total coverage — every key present in the source table is stored in
+the frozen map, its value in the data array beside it. -/
+theorem freezeMap_total_coverage [BEq κ] [Hashable κ] [LawfulBEq κ] (word : κ → Nat)
+    (word_inj : ∀ a b, word a = word b → a = b)
     (rt : RHTable κ ν) (k : κ) (v : ν) (hExt : rt.invExt)
     (hGet : rt.get? k = some v) :
-    ∃ idx, (freezeMap rt).indexMap.get? k = some idx ∧
-      idx < (freezeMap rt).data.size := by
-  -- Reuse the indexMap position machinery from the core proof
-  have hMem := toList_contains_of_get rt k v hExt hGet
-  have hNoDup := toList_noDupKeys rt hExt
-  have hInitAbsent : ∀ p, p ∈ rt.toList →
-      (RHTable.empty 16 (by omega) : RHTable κ Nat).get? p.1 = none :=
-    fun p _ => RHTable.getElem?_empty _ _ p.1
-  have ⟨pos, hPos, _, hIdx⟩ := freezeMap_indexMap_at_pos
-    rt.toList k v hMem hNoDup
-    (RHTable.empty 16) 0 (RHTable.empty_invExt 16 (by omega)) hInitAbsent
-  simp only [Nat.zero_add] at hIdx
-  refine ⟨pos, hIdx, ?_⟩
-  -- Show pos < (freezeMap rt).data.size
-  show pos < (freezeMap rt).data.size
-  simp only [freezeMap, List.size_toArray, List.length_map]
-  exact hPos
+    ∃ i, ∃ hi : i < (freezeMap word word_inj rt).keys.size,
+      (freezeMap word word_inj rt).keys[i] = k ∧
+      (freezeMap word word_inj rt).data[i]'((freezeMap word word_inj rt).size_eq ▸ hi) = v :=
+  ((freezeMap word word_inj rt).get?_eq_some_iff k v).1
+    ((freezeMap_get?_eq word word_inj rt k hExt).symm.trans hGet)
 
 -- ============================================================================
 -- Q6-D: Invariant Transfer
@@ -674,10 +366,11 @@ theorem freeze_preserves_invariants (ist : IntermediateState)
 lookup, so invariant predicates that reference state through lookups
 transfer automatically. This is the enabling lemma for per-invariant
 transfer proofs. -/
-theorem frozen_lookup_transfer [BEq κ] [Hashable κ] [LawfulBEq κ]
+theorem frozen_lookup_transfer [BEq κ] [Hashable κ] [LawfulBEq κ] (word : κ → Nat)
+    (word_inj : ∀ a b, word a = word b → a = b)
     (rt : RHTable κ ν) (k : κ) (hExt : rt.invExt) :
-    rt.get? k = (freezeMap rt).get? k :=
-  freezeMap_get?_eq rt k hExt
+    rt.get? k = (freezeMap word word_inj rt).get? k :=
+  freezeMap_get?_eq word word_inj rt k hExt
 
 -- ============================================================================
 -- R6-A: Direct frozen invariant predicate (M-09 fix)
@@ -978,10 +671,11 @@ are builder-only — they have no frozen counterpart.
 /-- Lookup commutativity: reading a key from a frozen map yields the same
 result as reading from the source RHTable. Direct alias of `freezeMap_get?_eq`
 with the conventional left-to-right direction for commutativity. -/
-theorem freezeMap_lookup_commutes [BEq κ] [Hashable κ] [LawfulBEq κ]
+theorem freezeMap_lookup_commutes [BEq κ] [Hashable κ] [LawfulBEq κ] (word : κ → Nat)
+    (word_inj : ∀ a b, word a = word b → a = b)
     (rt : RHTable κ ν) (k : κ) (hExt : rt.invExt) :
-    (freezeMap rt).get? k = rt.get? k :=
-  (freezeMap_get?_eq rt k hExt).symm
+    (freezeMap word word_inj rt).get? k = rt.get? k :=
+  (freezeMap_get?_eq word word_inj rt k hExt).symm
 
 -- ============================================================================
 -- Sub-task 1: Store Commutativity
@@ -990,62 +684,60 @@ theorem freezeMap_lookup_commutes [BEq κ] [Hashable κ] [LawfulBEq κ]
 /-- Store commutativity at the target key: for an existing key `k` in `rt`,
 freezing after a builder insert returns `some v` at `k`, and so does a
 frozen set after freezing. Both paths agree at the updated key. -/
-theorem freezeMap_store_commutes_at_key [BEq κ] [Hashable κ] [LawfulBEq κ]
+theorem freezeMap_store_commutes_at_key [BEq κ] [Hashable κ] [LawfulBEq κ] (word : κ → Nat)
+    (word_inj : ∀ a b, word a = word b → a = b)
     (rt : RHTable κ ν) (k : κ) (v : ν) (hExt : rt.invExt)
     (_hExists : rt.get? k ≠ none) :
-    (freezeMap (rt.insert k v)).get? k = some v := by
-  rw [← freezeMap_get?_eq (rt.insert k v) k (rt.insert_preserves_invExt k v hExt)]
+    (freezeMap word word_inj (rt.insert k v)).get? k = some v := by
+  rw [← freezeMap_get?_eq word word_inj (rt.insert k v) k (rt.insert_preserves_invExt k v hExt)]
   exact RHTable.get_after_insert_eq rt k v hExt
 
 /-- Store commutativity for the frozen path at the target key: if `k` exists
 in the source table, then `FrozenMap.set k v` succeeds and the result maps
 `k` to `v`. -/
-theorem freezeMap_frozenSet_at_key [BEq κ] [Hashable κ] [LawfulBEq κ]
+theorem freezeMap_frozenSet_at_key [BEq κ] [Hashable κ] [LawfulBEq κ] (word : κ → Nat)
+    (word_inj : ∀ a b, word a = word b → a = b)
     (rt : RHTable κ ν) (k : κ) (v : ν) (hExt : rt.invExt)
     (hExists : rt.get? k ≠ none) :
-    ∃ fm', (freezeMap rt).set k v = some fm' ∧ fm'.get? k = some v := by
+    ∃ fm', (freezeMap word word_inj rt).set k v = some fm' ∧ fm'.get? k = some v := by
   obtain ⟨val, hVal⟩ := Option.ne_none_iff_exists'.mp hExists
-  have ⟨idx, hIdx, hBound⟩ := freezeMap_total_coverage rt k val hExt hVal
-  have hSetDef : (freezeMap rt).set k v = some
-      { data := (freezeMap rt).data.set idx v, indexMap := (freezeMap rt).indexMap } := by
-    unfold FrozenMap.set; rw [hIdx]; simp [hBound]
-  refine ⟨{ data := (freezeMap rt).data.set idx v, indexMap := (freezeMap rt).indexMap },
-          hSetDef, ?_⟩
-  show FrozenMap.get? _ k = some v
-  unfold FrozenMap.get?
-  simp only [hIdx]
-  have hBound' : idx < ((freezeMap rt).data.set idx v).size := by
-    rw [Array.size_set]; exact hBound
-  rw [dif_pos hBound']
-  congr 1
-  exact Array.getElem_set_self ..
+  obtain ⟨i, hi, hk, _⟩ := freezeMap_total_coverage word word_inj rt k val hExt hVal
+  cases hS : (freezeMap word word_inj rt).set k v with
+  | none =>
+    exact absurd (congrArg (freezeMap word word_inj rt).word hk)
+      (FrozenMap.absent_of_set_none _ k v hS i hi)
+  | some fm' =>
+    refine ⟨fm', rfl, ?_⟩
+    rw [FrozenMap.set_get? _ fm' k v k hS, if_pos rfl]
 
 /-- Store commutativity at non-target keys: for `q ≠ k`, inserting `k`
 in the builder phase does not affect `q`'s lookup after freezing. -/
-theorem freezeMap_store_commutes_other_key [BEq κ] [Hashable κ] [LawfulBEq κ]
+theorem freezeMap_store_commutes_other_key [BEq κ] [Hashable κ] [LawfulBEq κ] (word : κ → Nat)
+    (word_inj : ∀ a b, word a = word b → a = b)
     (rt : RHTable κ ν) (k q : κ) (v : ν) (hExt : rt.invExt)
     (hNe : ¬(k == q) = true) :
-    (freezeMap (rt.insert k v)).get? q = (freezeMap rt).get? q := by
-  rw [← freezeMap_get?_eq (rt.insert k v) q (rt.insert_preserves_invExt k v hExt),
+    (freezeMap word word_inj (rt.insert k v)).get? q = (freezeMap word word_inj rt).get? q := by
+  rw [← freezeMap_get?_eq word word_inj (rt.insert k v) q (rt.insert_preserves_invExt k v hExt),
       RHTable.get_after_insert_ne rt k q v hNe hExt,
-      freezeMap_get?_eq rt q hExt]
+      freezeMap_get?_eq word word_inj rt q hExt]
 
 /-- Store commutativity (combined): for an existing key `k`, both the builder
 path (insert then freeze) and the frozen path (freeze then set) agree on all
 lookups. At key `k` both return `some v`; at other keys both return the
 original frozen value. -/
-theorem freezeMap_store_commutes_all [BEq κ] [Hashable κ] [LawfulBEq κ]
+theorem freezeMap_store_commutes_all [BEq κ] [Hashable κ] [LawfulBEq κ] (word : κ → Nat)
+    (word_inj : ∀ a b, word a = word b → a = b)
     (rt : RHTable κ ν) (k q : κ) (v : ν) (hExt : rt.invExt)
     (hExists : rt.get? k ≠ none) :
-    (freezeMap (rt.insert k v)).get? q =
-    if (q == k) = true then some v else (freezeMap rt).get? q := by
+    (freezeMap word word_inj (rt.insert k v)).get? q =
+    if (q == k) = true then some v else (freezeMap word word_inj rt).get? q := by
   by_cases hQK : (q == k) = true
   · have hQeq : q = k := eq_of_beq hQK
     subst hQeq
     simp
-    exact freezeMap_store_commutes_at_key rt q v hExt hExists
+    exact freezeMap_store_commutes_at_key word word_inj rt q v hExt hExists
   · simp [hQK]
-    exact freezeMap_store_commutes_other_key rt k q v hExt
+    exact freezeMap_store_commutes_other_key word word_inj rt k q v hExt
       (fun h => hQK (by rw [BEq.comm]; exact h))
 
 -- ============================================================================
@@ -1067,18 +759,15 @@ of a TCB object at `tid`, freezing yields `some (freezeObject tcbObj)` at
 that thread's key. -/
 theorem thread_store_commutes_at_key (ist : IntermediateState)
     (tid : SeLe4n.ThreadId) (tcb : TCB)
-    (_hExists : ist.state.objects.get? tid.toObjId ≠ none) :
-    (freezeMapWith ist.state.objects freezeObject |>.get? tid.toObjId) ≠ none →
-    (freezeMapWith (ist.state.objects.insert tid.toObjId (KernelObject.tcb tcb))
-      freezeObject).get? tid.toObjId =
+    (_hExists : ist.state.objects.get? tid.toObjId ≠ none)
+    (fm : FrozenMap SeLe4n.ObjId FrozenKernelObject) (hSeed : ∀ k, fm.get? k = none) :
+    ((ist.state.objects.insert tid.toObjId (KernelObject.tcb tcb)).toList.foldl
+      (fun fm kv => fm.insert kv.1 (freezeObject kv.2)) fm).get? tid.toObjId =
     some (FrozenKernelObject.tcb tcb) := by
-  intro _
-  rw [← freezeMapWith_get?_eq
-    (ist.state.objects.insert tid.toObjId (KernelObject.tcb tcb))
-    freezeObject tid.toObjId
-    (ist.state.objects.insert_preserves_invExt tid.toObjId _ ist.hAllTables.objects.1)]
-  rw [RHTable.get_after_insert_eq ist.state.objects tid.toObjId _ ist.hAllTables.objects.1]
-  simp [freezeObject]
+  rw [freezeObjects_get? _
+    (ist.state.objects.insert_preserves_invExt tid.toObjId _ ist.hAllTables.objects.1) fm hSeed,
+    RHTable.get_after_insert_eq ist.state.objects tid.toObjId _ ist.hAllTables.objects.1]
+  rfl
 
 /-- Thread store preserves non-object fields: modifying the objects table
 (via `RHTable.insert`) does not affect the frozen interrupt line states, because
@@ -1099,22 +788,23 @@ applying two frozen sets. Stated at the lookup level for arbitrary query key.
 
 The proof reduces to two applications of `freezeMap_store_commutes_all`,
 using `insert_preserves_invExt` to thread the invariant through. -/
-theorem freezeMap_sequential_stores_commute [BEq κ] [Hashable κ] [LawfulBEq κ]
+theorem freezeMap_sequential_stores_commute [BEq κ] [Hashable κ] [LawfulBEq κ] (word : κ → Nat)
+    (word_inj : ∀ a b, word a = word b → a = b)
     (rt : RHTable κ ν) (k₁ k₂ : κ) (v₁ v₂ : ν) (q : κ)
     (hExt : rt.invExt)
     (hExists₁ : rt.get? k₁ ≠ none)
     (hExists₂ : (rt.insert k₁ v₁).get? k₂ ≠ none) :
-    (freezeMap ((rt.insert k₁ v₁).insert k₂ v₂)).get? q =
+    (freezeMap word word_inj ((rt.insert k₁ v₁).insert k₂ v₂)).get? q =
     if (q == k₂) = true then some v₂
     else if (q == k₁) = true then some v₁
-    else (freezeMap rt).get? q := by
+    else (freezeMap word word_inj rt).get? q := by
   have hExt₁ := rt.insert_preserves_invExt k₁ v₁ hExt
-  rw [freezeMap_store_commutes_all (rt.insert k₁ v₁) k₂ q v₂ hExt₁ hExists₂]
+  rw [freezeMap_store_commutes_all word word_inj (rt.insert k₁ v₁) k₂ q v₂ hExt₁ hExists₂]
   split
   · -- q == k₂: both sides are some v₂
     rfl
   · -- q ≠ k₂: reduce to single-insert commutativity
-    rw [freezeMap_store_commutes_all rt k₁ q v₁ hExt hExists₁]
+    rw [freezeMap_store_commutes_all word word_inj rt k₁ q v₁ hExt hExists₁]
 
 /-- General composition: any single builder-phase insert at an existing key
 commutes with freeze, and the `invExt` invariant is preserved. This enables
@@ -1125,13 +815,14 @@ commutes by transitivity via `freezeMap_store_commutes_all`.
 This theorem packages the key invariant threading: after an insert at an
 existing key, the resulting table still has `invExt`, enabling the next
 insert-then-freeze step. -/
-theorem freezeMap_insert_step [BEq κ] [Hashable κ] [LawfulBEq κ]
+theorem freezeMap_insert_step [BEq κ] [Hashable κ] [LawfulBEq κ] (word : κ → Nat)
+    (word_inj : ∀ a b, word a = word b → a = b)
     (rt : RHTable κ ν) (k : κ) (v : ν) (hExt : rt.invExt)
     (hExists : rt.get? k ≠ none) :
     (rt.insert k v).invExt ∧
-    ∀ q, (freezeMap (rt.insert k v)).get? q =
-      if (q == k) = true then some v else (freezeMap rt).get? q :=
+    ∀ q, (freezeMap word word_inj (rt.insert k v)).get? q =
+      if (q == k) = true then some v else (freezeMap word word_inj rt).get? q :=
   ⟨rt.insert_preserves_invExt k v hExt,
-   fun q => freezeMap_store_commutes_all rt k q v hExt hExists⟩
+   fun q => freezeMap_store_commutes_all word word_inj rt k q v hExt hExists⟩
 
 end SeLe4n.Model

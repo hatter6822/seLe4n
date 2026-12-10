@@ -153,9 +153,14 @@ _TABLE_OPS = {
     "capacity": "other",
     "hCapGe4": "other",
     "hSlotsLen": "other",
-    # ...and `FrozenMap`'s.
+    # ...and `FrozenMap`'s: the key word, its injectivity, the sorted keys and
+    # their order, the values and the two arrays' equal length.
     "data": "other",
-    "indexMap": "other",
+    "word": "other",
+    "word_inj": "other",
+    "keys": "other",
+    "size_eq": "other",
+    "ascending": "other",
 }
 
 

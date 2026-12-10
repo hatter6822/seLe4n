@@ -135,14 +135,18 @@ def test_AK8_E_bound_missing_sc_is_objectNotFound : IO Bool := do
 private `emptyFrozenState`).  `FrozenSystemState` does not derive `Inhabited`,
 so each field is initialised explicitly. -/
 private def emptyFrozenState : FrozenSystemState :=
-  { objects := freezeMap (SeLe4n.Kernel.RobinHood.RHTable.empty 16)
+  { objects := freezeMap SeLe4n.ObjId.val (fun _ _ => SeLe4n.ObjId.ext)
+      (SeLe4n.Kernel.RobinHood.RHTable.empty 16)
     asidPools := AsidPoolTable.empty
     interfaceRegistry := (default : SystemState).interfaceRegistry
     cdt := .empty
     scheduler :=
-      { byPriority := freezeMap (SeLe4n.Kernel.RobinHood.RHTable.empty 16)
-        threadPriority := freezeMap (SeLe4n.Kernel.RobinHood.RHTable.empty 16)
-        membership := freezeMap (SeLe4n.Kernel.RobinHood.RHTable.empty 16)
+      { byPriority := freezeMap SeLe4n.Priority.val (fun _ _ => SeLe4n.Priority.ext)
+          (SeLe4n.Kernel.RobinHood.RHTable.empty 16)
+        threadPriority := freezeMap SeLe4n.ThreadId.val (fun _ _ => SeLe4n.ThreadId.ext)
+          (SeLe4n.Kernel.RobinHood.RHTable.empty 16)
+        membership := freezeMap SeLe4n.ThreadId.val (fun _ _ => SeLe4n.ThreadId.ext)
+          (SeLe4n.Kernel.RobinHood.RHTable.empty 16)
         current := none
         activeDomain := ⟨0⟩
         domainTimeRemaining := 5
@@ -182,7 +186,7 @@ private def mkFrozenStateWith (entries : List (ObjId × FrozenKernelObject))
     : FrozenSystemState :=
   let rt := entries.foldl (fun acc (k, v) => acc.insert k v)
               (SeLe4n.Kernel.RobinHood.RHTable.empty 16)
-  { emptyFrozenState with objects := freezeMap rt }
+  { emptyFrozenState with objects := freezeMap SeLe4n.ObjId.val (fun _ _ => SeLe4n.ObjId.ext) rt }
 
 /-- AK8-G success: writing a TCB at a slot already holding a TCB succeeds. -/
 def test_AK8_G_storeTcbChecked_same_kind_ok : IO Bool := do

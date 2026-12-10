@@ -29,7 +29,8 @@ private def expect (label : String) (cond : Bool) : IO Unit := do
 
 /-- FS-001: Empty FrozenMap — get? returns none for any key -/
 private def fs001_emptyFrozenMap : IO Unit := do
-  let fm : FrozenMap ObjId Nat := freezeMap (RHTable.empty 16)
+  let fm : FrozenMap ObjId Nat := freezeMap SeLe4n.ObjId.val (fun _ _ => SeLe4n.ObjId.ext)
+    (RHTable.empty 16)
   expect "empty frozen map get? returns none" (fm.get? ⟨0⟩ == none)
   expect "empty frozen map get? returns none for key 42" (fm.get? ⟨42⟩ == none)
   expect "empty frozen map size is 0" (fm.data.size == 0)
@@ -38,7 +39,7 @@ private def fs001_emptyFrozenMap : IO Unit := do
 /-- FS-002: Single-entry FrozenMap — insert into RHTable, freeze, lookup -/
 private def fs002_singleEntry : IO Unit := do
   let rt := (RHTable.empty 16 : RHTable ObjId Nat).insert ⟨5⟩ 100
-  let fm := freezeMap rt
+  let fm := freezeMap SeLe4n.ObjId.val (fun _ _ => SeLe4n.ObjId.ext) rt
   -- The frozen map should have 1 entry
   expect "frozen map data size is 1" (fm.data.size == 1)
   -- Lookup should find the value
@@ -52,7 +53,7 @@ private def fs003_multiEntry : IO Unit := do
   let rt := ((RHTable.empty 16 : RHTable ObjId Nat).insert ⟨1⟩ 10)
     |>.insert ⟨2⟩ 20
     |>.insert ⟨3⟩ 30
-  let fm := freezeMap rt
+  let fm := freezeMap SeLe4n.ObjId.val (fun _ _ => SeLe4n.ObjId.ext) rt
   expect "data size is 3" (fm.data.size == 3)
   expect "get? key 1" (fm.get? ⟨1⟩ == some 10)
   expect "get? key 2" (fm.get? ⟨2⟩ == some 20)
@@ -62,7 +63,7 @@ private def fs003_multiEntry : IO Unit := do
 /-- FS-004: FrozenMap.set — update existing value -/
 private def fs004_frozenMapSet : IO Unit := do
   let rt := (RHTable.empty 16 : RHTable ObjId Nat).insert ⟨7⟩ 42
-  let fm := freezeMap rt
+  let fm := freezeMap SeLe4n.ObjId.val (fun _ _ => SeLe4n.ObjId.ext) rt
   match fm.set ⟨7⟩ 99 with
   | none => throw <| IO.userError "set should succeed"
   | some fm' =>
@@ -72,7 +73,7 @@ private def fs004_frozenMapSet : IO Unit := do
 /-- FS-005: FrozenMap.set — missing key returns none -/
 private def fs005_frozenMapSetMissing : IO Unit := do
   let rt := (RHTable.empty 16 : RHTable ObjId Nat).insert ⟨1⟩ 10
-  let fm := freezeMap rt
+  let fm := freezeMap SeLe4n.ObjId.val (fun _ _ => SeLe4n.ObjId.ext) rt
   expect "set missing key returns none" (fm.set ⟨99⟩ 50 |>.isNone)
 
 /-- FS-006: FrozenSet — membership checks -/
@@ -80,7 +81,7 @@ private def fs006_frozenSet : IO Unit := do
   let rt := ((RHTable.empty 16 : RHTable ThreadId Unit).insert ⟨1⟩ ())
     |>.insert ⟨2⟩ ()
     |>.insert ⟨3⟩ ()
-  let fs : FrozenSet ThreadId := freezeMap rt
+  let fs : FrozenSet ThreadId := freezeMap SeLe4n.ThreadId.val (fun _ _ => SeLe4n.ThreadId.ext) rt
   expect "frozen set member 1" (FrozenMap.contains fs ⟨1⟩ == true)
   expect "frozen set member 2" (FrozenMap.contains fs ⟨2⟩ == true)
   expect "frozen set non-member" (FrozenMap.contains fs ⟨99⟩ == false)
@@ -89,7 +90,7 @@ private def fs006_frozenSet : IO Unit := do
 private def fs007_frozenMapGet : IO Unit := do
   let rt := ((RHTable.empty 16 : RHTable ObjId Nat).insert ⟨1⟩ 10)
     |>.insert ⟨2⟩ 20
-  let fm := freezeMap rt
+  let fm := freezeMap SeLe4n.ObjId.val (fun _ _ => SeLe4n.ObjId.ext) rt
   expect "get key 1" (fm.get? ⟨1⟩ == some 10)
   expect "get key 2" (fm.get? ⟨2⟩ == some 20)
   expect "get missing key" (fm.get? ⟨99⟩ == none)
@@ -168,7 +169,7 @@ private def fs012_freezeDeterministic : IO Unit := do
 private def fs014_frozenMapSetSize : IO Unit := do
   let rt := ((RHTable.empty 16 : RHTable ObjId Nat).insert ⟨1⟩ 10)
     |>.insert ⟨2⟩ 20
-  let fm := freezeMap rt
+  let fm := freezeMap SeLe4n.ObjId.val (fun _ _ => SeLe4n.ObjId.ext) rt
   let origSize := fm.data.size
   match fm.set ⟨1⟩ 99 with
   | none => throw <| IO.userError "set should succeed"
@@ -184,7 +185,7 @@ private def fs015_freezeMapDataSize : IO Unit := do
     |>.insert ⟨3⟩ 30
     |>.insert ⟨4⟩ 40
     |>.insert ⟨5⟩ 50
-  let fm := freezeMap rt
+  let fm := freezeMap SeLe4n.ObjId.val (fun _ _ => SeLe4n.ObjId.ext) rt
   expect "data size is 5" (fm.data.size == 5)
   -- Verify round-trip: all keys accessible
   expect "all 5 keys accessible" (

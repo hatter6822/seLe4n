@@ -124,7 +124,8 @@ abbrev FrozenKernel := KernelM FrozenSystemState KernelError
 -- ============================================================================
 
 /-- Q7-A: Look up a frozen kernel object by ObjId.
-Uses `FrozenMap.get?` — one hash in indexMap + one array access. -/
+Uses `FrozenMap.get?` — one binary search over the sorted keys + one array
+access. -/
 def frozenLookupObject (id : SeLe4n.ObjId) : FrozenKernel FrozenKernelObject :=
   fun st =>
     match st.getObject? id with
@@ -461,11 +462,11 @@ def frozenRemoveRunnable (st : FrozenSystemState) (tid : SeLe4n.ThreadId)
     if st.scheduler.current == some tid then
       { st with scheduler := { st.scheduler with current := none } }
     else st
-  cleared.scheduler.byPriority.indexMap.toList.foldl
-    (fun acc kv =>
-      let bucket := (acc.scheduler.byPriority.get? kv.1).getD []
+  cleared.scheduler.byPriority.keys.toList.foldl
+    (fun acc bucketPrio =>
+      let bucket := (acc.scheduler.byPriority.get? bucketPrio).getD []
       if bucket.contains tid then
-        match acc.scheduler.byPriority.set kv.1 (bucket.filter (· != tid)) with
+        match acc.scheduler.byPriority.set bucketPrio (bucket.filter (· != tid)) with
         | none => acc
         | some bp => { acc with scheduler := { acc.scheduler with byPriority := bp } }
       else acc)
@@ -484,8 +485,8 @@ thread's *expected* priority names assumes bucket and effective priority never
 drift apart, and a state where they have is exactly the one a re-bucketing has
 to repair. -/
 def frozenQueuedAnywhere (st : FrozenSystemState) (tid : SeLe4n.ThreadId) : Bool :=
-  st.scheduler.byPriority.indexMap.toList.any (fun kv =>
-    ((st.scheduler.byPriority.get? kv.1).getD []).contains tid)
+  st.scheduler.byPriority.keys.toList.any (fun prio =>
+    ((st.scheduler.byPriority.get? prio).getD []).contains tid)
 
 /-- **Move `tid` into the bucket `newPrio` names** -- the frozen mirror of the
 live `(rq.remove tid).insert tid newPrio`, and the frozen surface's **one**
@@ -536,10 +537,10 @@ Empty buckets are left behind rather than erased, which is the convention
 bucket and an absent live key agree. -/
 def frozenRebucketRunnable (st : FrozenSystemState) (tid : SeLe4n.ThreadId)
     (newPrio : SeLe4n.Priority) : FrozenSystemState :=
-  let dropped := st.scheduler.byPriority.indexMap.toList.foldl
-    (fun bp kv =>
-      let bucket := (bp.get? kv.1).getD []
-      if bucket.contains tid then bp.insert kv.1 (bucket.filter (· != tid)) else bp)
+  let dropped := st.scheduler.byPriority.keys.toList.foldl
+    (fun bp prio =>
+      let bucket := (bp.get? prio).getD []
+      if bucket.contains tid then bp.insert prio (bucket.filter (· != tid)) else bp)
     st.scheduler.byPriority
   let newBucket := (dropped.get? newPrio).getD []
   { st with scheduler := { st.scheduler with

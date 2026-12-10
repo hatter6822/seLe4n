@@ -54,36 +54,25 @@ open SeLe4n.Kernel.RobinHood
 
 /-- Q7-D: After `FrozenMap.set` succeeds, reading the same key returns the
 new value. This is the foundation for commutativity proofs. -/
-theorem frozenMap_set_get?_same [BEq κ] [Hashable κ] [LawfulBEq κ]
+theorem frozenMap_set_get?_same
     (fm fm' : FrozenMap κ ν) (k : κ) (v : ν)
     (hSet : fm.set k v = some fm') :
     fm'.get? k = some v := by
-  -- FrozenMap.set unfolds to: match indexMap.get? k → if idx < data.size → some {data.set, indexMap}
-  unfold FrozenMap.set at hSet
-  split at hSet
-  · simp at hSet  -- indexMap.get? k = none → set returns none, contradiction
-  · rename_i idx hIdx
-    split at hSet
-    · rename_i hBound  -- idx < data.size: set succeeded
-      simp at hSet
-      rw [← hSet]
-      -- Goal: FrozenMap.get? {data := data.set idx v, indexMap} k = some v
-      simp only [FrozenMap.get?, hIdx]
-      split <;> simp_all
-    · simp at hSet  -- idx ≥ data.size → set returns none, contradiction
+  rw [FrozenMap.set_get? fm fm' k v k hSet, if_pos rfl]
 
-/-- Q7-D: `FrozenMap.set` preserves the index map (keys are unchanged). -/
-theorem FrozenMap.set_indexMap_eq [BEq κ] [Hashable κ] [LawfulBEq κ]
+/-- Q7-D: `FrozenMap.set` keeps the keys and their words (WS-SX SX53.3 part
+3.7.4.6: the sorted key array, in place of the index table). -/
+theorem FrozenMap.set_keys_eq
     (fm fm' : FrozenMap κ ν) (k : κ) (v : ν)
     (hSet : fm.set k v = some fm') :
-    fm'.indexMap = fm.indexMap := by
+    fm'.keys = fm.keys ∧ fm'.word = fm.word := by
   unfold FrozenMap.set at hSet
-  cases hIdx : fm.indexMap.get? k with
-  | none => simp [hIdx] at hSet
-  | some idx =>
-    simp [hIdx] at hSet
-    obtain ⟨hBound, hEq⟩ := hSet
-    rw [← hEq]
+  dsimp only at hSet
+  split at hSet
+  · split at hSet
+    · cases hSet; exact ⟨rfl, rfl⟩
+    · cases hSet
+  · cases hSet
 
 -- ============================================================================
 -- Q7-D: frozenStoreObject Commutativity
@@ -114,26 +103,24 @@ theorem frozenStoreObject_preserves_asidPools
 -- ============================================================================
 
 /-- Q7-D: `FrozenMap.set` preserves the data array size. -/
-theorem FrozenMap.set_data_size [BEq κ] [Hashable κ] [LawfulBEq κ]
+theorem FrozenMap.set_data_size
     (fm fm' : FrozenMap κ ν) (k : κ) (v : ν)
     (hSet : fm.set k v = some fm') :
-    fm'.data.size = fm.data.size := by
-  unfold FrozenMap.set at hSet
-  split at hSet
-  · simp at hSet
-  · rename_i idx hIdx
-    split at hSet
-    · rename_i hBound
-      simp at hSet; rw [← hSet]; simp [Array.size_set]
-    · simp at hSet
+    fm'.data.size = fm.data.size :=
+  frozenMap_set_preserves_size fm k v fm' hSet
 
 /-- Q7-D: `FrozenMap.set` does not change containment for any key. -/
-theorem FrozenMap.set_contains_eq [BEq κ] [Hashable κ] [LawfulBEq κ]
+theorem FrozenMap.set_contains_eq
     (fm fm' : FrozenMap κ ν) (k : κ) (v : ν) (k' : κ)
     (hSet : fm.set k v = some fm') :
     fm'.contains k' = fm.contains k' := by
-  unfold FrozenMap.contains
-  rw [FrozenMap.set_indexMap_eq fm fm' k v hSet]
+  rw [FrozenMap.contains_eq_isSome, FrozenMap.contains_eq_isSome,
+    FrozenMap.set_get? fm fm' k v k' hSet]
+  split
+  · rename_i hw
+    rw [← fm.word_inj _ _ hw, fm.get?_isSome_of_set fm' k v hSet]
+    rfl
+  · rfl
 
 /-- Q7-D: `frozenStoreObject` preserves object types metadata. -/
 theorem frozenStoreObject_preserves_objectTypes

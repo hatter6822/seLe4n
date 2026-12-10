@@ -2578,7 +2578,6 @@
   "_private.SeLe4n.Kernel.Scheduler.PriorityInheritance.Compute.0.SeLe4n.Kernel.PriorityInheritance.sliceBody",
   "_private.SeLe4n.Kernel.Scheduler.PriorityInheritance.Compute.0.SeLe4n.Kernel.PriorityInheritance.waiterContrib",
   "_private.SeLe4n.Machine.0.SeLe4n.MachineConfig.noOverlapAux.match_1.splitter",
-  "_private.SeLe4n.Model.FreezeProofs.0.SeLe4n.Model.freezeMapWith",
   "_private.SeLe4n.Platform.Boot.0.SeLe4n.Platform.Boot.listAllDistinct.match_1.splitter",
   "_private.SeLe4n.Platform.Boot.0.SeLe4n.Platform.Boot.natKeysNoDup.go.match_1.splitter",
   "_private.SeLe4n.Platform.RPi5.MmioAdapter.0.SeLe4n.Platform.RPi5.gicCpuRegion",
@@ -7253,14 +7252,6 @@
   },
   {
    "constant": "SeLe4n.Model.FrozenMap.fold",
-   "reason": "the frozen stack, kept by its debt row and its completion (FROZEN_EXECUTE_PHASE_PLAN.md)"
-  },
-  {
-   "constant": "SeLe4n.Model.FrozenMap.insert",
-   "reason": "the frozen stack, kept by its debt row and its completion (FROZEN_EXECUTE_PHASE_PLAN.md)"
-  },
-  {
-   "constant": "SeLe4n.Model.FrozenMap.set",
    "reason": "the frozen stack, kept by its debt row and its completion (FROZEN_EXECUTE_PHASE_PLAN.md)"
   },
   {
