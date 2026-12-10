@@ -48,7 +48,7 @@ def registerInterface (spec : InterfaceSpec) : Kernel Unit :=
   fun st =>
     if st.interfaceRegistry.contains spec.ifaceId then
       .error .illegalState
-    else if maxInterfaces ≤ st.interfaceRegistry.entries.size then
+    else if 64 ≤ st.interfaceRegistry.entries.size then
       .error .resourceExhausted
     else
       .ok ((), { st with
@@ -421,7 +421,8 @@ theorem registerInterface_error_full
     (hFull : maxInterfaces ≤ st.interfaceRegistry.entries.size) :
     registerInterface spec st = .error .resourceExhausted := by
   unfold registerInterface
-  rw [if_neg (by simp [InterfaceRegistry.contains_eq_getElem?_isSome, hNew]), if_pos hFull]
+  rw [if_neg (by simp [InterfaceRegistry.contains_eq_getElem?_isSome, hNew]),
+    if_pos (show 64 ≤ _ from hFull)]
 
 /-- Successful interface registration stores the spec in the registry. -/
 theorem registerInterface_success_stores
@@ -436,7 +437,7 @@ theorem registerInterface_success_stores
     · next _ hRoom =>
       simp at hStep; cases hStep
       rw [InterfaceRegistry.getElem?_eq_get?,
-        InterfaceRegistry.get?_insert _ _ _ (Or.inl (by omega)), if_pos rfl]
+        InterfaceRegistry.get?_insert _ _ _ (Or.inl (by rw [maxInterfaces_eq]; omega)), if_pos rfl]
 
 /-- Interface registration preserves objects. -/
 theorem registerInterface_preserves_objects

@@ -1818,7 +1818,7 @@ def bootNotificationBindingBootError : String :=
 def bootInterfacesWellFormed (config : PlatformConfig) : Bool :=
   listAllDistinct (config.initialInterfaces.map (·.ifaceId.val)) &&
     config.initialInterfaces.all (fun spec => !spec.ifaceId.isReserved) &&
-    decide (config.initialInterfaces.length ≤ maxInterfaces)
+    decide (config.initialInterfaces.length ≤ 64)
 
 /-- The twelfth conjunct's diagnostic. -/
 def bootInterfaceBootError : String :=
@@ -7344,7 +7344,7 @@ theorem bootFromPlatform_interfaceRegistry_get? (config : PlatformConfig)
   rw [bootFromPlatform_interfaceRegistry_eq,
     InterfaceRegistry.get?_foldl_insert _ _
       (hDistinct.imp fun hNe hEq => hNe (congrArg SeLe4n.InterfaceId.val hEq))
-      (by show 0 + _ ≤ _; omega),
+      (by rw [maxInterfaces_eq]; show 0 + _ ≤ _; omega),
     show (default : SystemState).interfaceRegistry = {} from rfl,
     InterfaceRegistry.get?_emptyCollection, Option.or_none]
 

@@ -1294,27 +1294,29 @@ private def runBootInterfaceChecks : IO Unit := do
   assertBool "CONTROL: one configured interface is well-formed"
     (one.wellFormed == true)
   assertBool "the boot installs it under its id"
-    ((SeLe4n.Platform.Boot.bootFromPlatform one).state.interfaceRegistry[SeLe4n.InterfaceId.ofNat 1]?
+    ((SeLe4n.Platform.Boot.bootFromPlatform one).state.interfaceRegistry.get? (SeLe4n.InterfaceId.ofNat 1)
       == some (spec 1))
   assertBool "a configuration without interfaces installs none"
-    ((SeLe4n.Platform.Boot.bootFromPlatform (withIfaces [])).state.interfaceRegistry[SeLe4n.InterfaceId.ofNat 1]?
+    ((SeLe4n.Platform.Boot.bootFromPlatform (withIfaces [])).state.interfaceRegistry.get? (SeLe4n.InterfaceId.ofNat 1)
       == none)
   -- the registry holds at most `maxInterfaces`: that many boot, each found by
   -- its id however they are ordered, and one more is refused
-  let full := (List.range SeLe4n.Model.maxInterfaces).reverse.map (fun i => spec (i + 1))
+  -- the bound, as the compiled checks read it (`maxInterfaces_eq`)
+  let cap := 64
+  let full := (List.range cap).reverse.map (fun i => spec (i + 1))
   assertBool "CONTROL: maxInterfaces configured interfaces are well-formed"
     ((withIfaces full).wellFormed == true)
   let bootFull := (SeLe4n.Platform.Boot.bootFromPlatform (withIfaces full)).state.interfaceRegistry
   assertBool "the boot installs every one of them, each under its id"
-    (bootFull.entries.size == SeLe4n.Model.maxInterfaces &&
-      full.all (fun s => bootFull[s.ifaceId]? == some s) &&
-      bootFull[SeLe4n.InterfaceId.ofNat (SeLe4n.Model.maxInterfaces + 1)]? == none)
+    (bootFull.entries.size == cap &&
+      full.all (fun s => bootFull.get? s.ifaceId == some s) &&
+      bootFull.get? (SeLe4n.InterfaceId.ofNat (cap + 1)) == none)
   assertBool "the search's presence check agrees with the lookup"
     (full.all (fun s => bootFull.contains s.ifaceId) &&
-      !bootFull.contains (SeLe4n.InterfaceId.ofNat (SeLe4n.Model.maxInterfaces + 1)))
+      !bootFull.contains (SeLe4n.InterfaceId.ofNat (cap + 1)))
   let stFull : SystemState := { (default : SystemState) with interfaceRegistry := bootFull }
   assertBool "NEGATIVE: a full registry refuses a new interface with resourceExhausted"
-    (match SeLe4n.Kernel.registerInterface (spec (SeLe4n.Model.maxInterfaces + 1)) stFull with
+    (match SeLe4n.Kernel.registerInterface (spec (cap + 1)) stFull with
      | .error .resourceExhausted => true
      | _ => false)
   assertBool "NEGATIVE: ...and still refuses a duplicate with illegalState"
@@ -1323,7 +1325,7 @@ private def runBootInterfaceChecks : IO Unit := do
      | _ => false)
   for (name, ifs) in [("two interfaces under one id", [spec 1, spec 1]),
       ("an interface under the sentinel id", [spec 0]),
-      ("one interface past the registry's bound", spec (SeLe4n.Model.maxInterfaces + 1) :: full)] do
+      ("one interface past the registry's bound", spec (cap + 1) :: full)] do
     let cfg := withIfaces ifs
     assertBool s!"NEGATIVE: {name} is refused, naming the interface conjunct"
       (cfg.wellFormed == false &&

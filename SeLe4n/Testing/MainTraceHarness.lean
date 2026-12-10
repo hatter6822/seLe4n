@@ -317,7 +317,7 @@ private def runServiceAndStressTrace (counter : IO.Ref Nat) (st1 : SystemState) 
     | .ok (_, stChain) =>
       let chainIfaceId : SeLe4n.InterfaceId := ⟨600⟩
       let chainSvcId : ServiceId := ServiceId.ofNat demoEndpoint.toNat
-      IO.println s!"[SRG-009] chain success: iface={stChain.interfaceRegistry[chainIfaceId]? != none} svc={stChain.serviceRegistry[chainSvcId]? != none}"
+      IO.println s!"[SRG-009] chain success: iface={stChain.interfaceRegistry.contains chainIfaceId} svc={stChain.serviceRegistry[chainSvcId]? != none}"
 
   checkInvariants counter "post-SRG-tests" st1
 

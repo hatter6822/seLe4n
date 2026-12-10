@@ -24,6 +24,15 @@ direct-indexed object store).
   from `InterfaceRegistry.get?_foldl_insert`). `registerInterface` refuses a
   new id into a full registry with `resourceExhausted`
   (`registerInterface_error_full`), after the duplicate check.
+- **The registry adds no constant to the kernel image.** `maxInterfaces`,
+  `InterfaceRegistry.empty`, its `{}` notation and its lookup notation
+  (`r[k]?`) are proof-only (`noncomputable`). The compiled checks (`insert`,
+  `registerInterface`, `bootInterfacesWellFormed`) compare with the literal 64,
+  which `maxInterfaces_eq` (`rfl`) ties to the name the proofs use. The compiled
+  empty registry is `SystemState`'s field default, and compiled readers ask
+  `get?` (compiled as `search`) or `contains`. The redundant hand-written
+  `BEq InterfaceSpec` instance is deleted, because the derived `DecidableEq`
+  gives the same one.
 - **The frozen state copies the registry as it is**, so
   `lookup_freeze_interfaceRegistry` is `rfl`.
 - **Seven state-hold pins on the table's insert paths are stale and are
@@ -42,6 +51,8 @@ D76 rows:
 | `foldInterfaces_interfaceRegistry`, `bootFromPlatform_interfaceRegistry_eq` | a fold of `r.insert spec.ifaceId spec` | a fold of `r.insert spec` |
 | `bootInterfacesWellFormed` | distinct, non-sentinel ids | also at most `maxInterfaces` of them |
 | `lookup_freeze_interfaceRegistry` | proved from the table's `invExt` | `rfl` |
+| `maxInterfaces`, `InterfaceRegistry.empty`, its `EmptyCollection` and `GetElem?` instances | (new) | noncomputable, proof-only; `maxInterfaces_eq : maxInterfaces = 64` |
+| `InterfaceSpec`'s `BEq` instance | hand-written over `DecidableEq` | deleted; `instBEqOfDecidableEq` |
 
 ## v0.37.131 — the ghost run queue's links are a function, not a table
 

@@ -3054,7 +3054,7 @@ private def chain33ServiceLifecycle : IO Unit := do
   -- === W5-C-2: registerInterface success ===
   let (_, st1) ← expectOkSt "chain33: registerInterface success"
     (SeLe4n.Kernel.registerInterface iface1 st0)
-  expect "chain33: interface in registry" (st1.interfaceRegistry[ifaceId1]? != none)
+  expect "chain33: interface in registry" (st1.interfaceRegistry.contains ifaceId1)
   -- === W5-C-3: registerInterface duplicate rejection ===
   expectErr "chain33: registerInterface duplicate"
     (SeLe4n.Kernel.registerInterface iface1 st1) .illegalState

@@ -1374,7 +1374,7 @@ structure SystemState where
       WS-SX SX53.3 part 3.7.4.2: an array sorted by id, at most
       `maxInterfaces` entries, filled at boot and read by binary search
       (`InterfaceRegistry`). -/
-  interfaceRegistry : InterfaceRegistry := {}
+  interfaceRegistry : InterfaceRegistry := ⟨#[], List.Pairwise.nil, Nat.zero_le _⟩
   /-- WS-SX SX53.1 (D87): **the labels' object-id ranges and their free ids**,
       one pool per range, set at boot.  A retype draws its new objects' ids
       from the pool whose range holds its untyped's id (`drawnObjId?`), never
@@ -2183,7 +2183,6 @@ instance : Inhabited SystemState where
     lifecycle := {
       objectTypesGhost := SeLe4n.Erased.mk {}
     }
-    interfaceRegistry := {}
     cdt := .empty
     tlb := TlbState.empty
     -- WS-SM SM7.A: TLB-shootdown coordination state starts quiescent

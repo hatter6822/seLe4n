@@ -77,7 +77,7 @@ theorem registerInterface_st'_eq
       interfaceRegistry := st.interfaceRegistry.insert spec }) := by
   unfold registerInterface
   rw [if_neg (by simp [InterfaceRegistry.contains_eq_getElem?_isSome, hNoDup]),
-    if_neg (by omega)]
+    if_neg (by rw [maxInterfaces_eq] at hRoom; omega)]
 
 theorem registerInterface_preserves_registryInterfaceValid
     (st st' : SystemState) (spec : InterfaceSpec)
@@ -96,7 +96,7 @@ theorem registerInterface_preserves_registryInterfaceValid
       -- the object store, so the registry, unchanged
       have ⟨specOld, hSpec⟩ := hInv sid reg hReg
       have hRoom : st.interfaceRegistry.entries.size < maxInterfaces ∨
-          (st.interfaceRegistry.get? spec.ifaceId).isSome := Or.inl (by omega)
+          (st.interfaceRegistry.get? spec.ifaceId).isSome := Or.inl (by rw [maxInterfaces_eq]; omega)
       refine ⟨if spec.ifaceId = reg.iface.ifaceId then spec else specOld, ?_⟩
       simp only [InterfaceRegistry.getElem?_eq_get?] at hSpec ⊢
       rw [InterfaceRegistry.get?_insert _ _ _ hRoom]

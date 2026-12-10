@@ -30,8 +30,14 @@ nothing.
 namespace SeLe4n.Model
 
 /-- **The most interfaces the registry holds**, checked by the boot against
-`PlatformConfig.initialInterfaces`. -/
-@[inline] def maxInterfaces : Nat := 64
+`PlatformConfig.initialInterfaces`.  A proof-only name: the compiled checks
+(`insert`, `registerInterface`, `Boot.bootInterfacesWellFormed`) compare with
+the literal, which `maxInterfaces_eq` ties to it, so the kernel image holds no
+constant for it. -/
+noncomputable def maxInterfaces : Nat := 64
+
+/-- The literal the compiled checks compare with is the bound. -/
+theorem maxInterfaces_eq : maxInterfaces = 64 := rfl
 
 /-- The entries' ids strictly ascend, so no id is held twice. -/
 abbrev IdsAscending (l : List InterfaceSpec) : Prop :=
@@ -46,10 +52,12 @@ structure InterfaceRegistry where
 
 namespace InterfaceRegistry
 
-/-- The registry with no interface. -/
-@[inline] def empty : InterfaceRegistry := ⟨#[], List.Pairwise.nil, by decide⟩
+/-- The registry with no interface.  Proof-only, as its notation `{}` is: the
+compiled empty registry is the state's field default (`SystemState`), so the
+kernel image holds no constant for it. -/
+noncomputable def empty : InterfaceRegistry := ⟨#[], List.Pairwise.nil, Nat.zero_le _⟩
 
-@[inline] instance : EmptyCollection InterfaceRegistry := ⟨empty⟩
+noncomputable instance : EmptyCollection InterfaceRegistry := ⟨empty⟩
 
 /-- **The specification registered under `k`**: the first entry with that id.
 The specification; the compiled lookup is the binary search (`search`,
@@ -183,9 +191,10 @@ theorem contains_eq_isSome (r : InterfaceRegistry) (k : SeLe4n.InterfaceId) :
   dsimp only
   split <;> simp_all
 
-/-- The lookup notation, declared after `get?_eq_search` so its compiled
-fields run the search. -/
-instance : GetElem? InterfaceRegistry SeLe4n.InterfaceId InterfaceSpec
+/-- The lookup notation the proofs read.  Proof-only: compiled code asks
+`get?` (compiled as `search`) or `contains`, so the kernel image holds no
+constant for the instance. -/
+noncomputable instance : GetElem? InterfaceRegistry SeLe4n.InterfaceId InterfaceSpec
     (fun r k => (r.get? k).isSome) where
   getElem r k h := (r.get? k).get h
   getElem? r k := r.get? k
@@ -311,9 +320,10 @@ its id; a registry with `maxInterfaces` interfaces and none under `s`'s id is
 left as it was (the boot checks the bound first,
 `Boot.bootInterfacesWellFormed`). -/
 def insert (r : InterfaceRegistry) (s : InterfaceSpec) : InterfaceRegistry :=
-  if h : (insertAscending s r.entries.toList).length ≤ maxInterfaces then
+  if h : (insertAscending s r.entries.toList).length ≤ 64 then
     ⟨(insertAscending s r.entries.toList).toArray,
-      by simpa using insertAscending_ascending s r.ascending, by simpa using h⟩
+      by simpa using insertAscending_ascending s r.ascending,
+      by rw [maxInterfaces_eq]; simpa using h⟩
   else r
 
 /-- A registry with room takes `s`. -/
@@ -331,7 +341,7 @@ theorem get?_insert (r : InterfaceRegistry) (s : InterfaceSpec) (k : SeLe4n.Inte
     (h : r.entries.size < maxInterfaces ∨ (r.get? s.ifaceId).isSome) :
     (r.insert s).get? k = if s.ifaceId = k then some s else r.get? k := by
   unfold insert
-  rw [dif_pos (insert_room r s h)]
+  rw [dif_pos (show _ ≤ 64 from insert_room r s h)]
   unfold get?
   rw [List.toList_toArray, find?_insertAscending s k r.ascending]
   have : (s.ifaceId.val = k.val) ↔ s.ifaceId = k := by
