@@ -64,7 +64,9 @@ The table's `filter` leaves the store-read census's table operations
 exists), the two Tier 3 anchors and suite `#check`s that pinned its lookup
 characterisation, and the census rows of the deleted theorems; the compiled-reach
 and survivor pins of `UniqueSlotMap`'s instances and operations, and of the
-printers above, are removed (nothing pins anything new).
+printers above, are removed, as are the survivor pins of the Robin Hood insert
+path and `Slot`'s decidable equality that the slot table's inserts kept in the
+linked image (survivors 2163 to 2143 per platform; nothing pins anything new).
 
 ## v0.37.134 — a CNode is read whole from its slot array
 
