@@ -19486,7 +19486,7 @@ run_negative_check "INVARIANT" rg -F -n 'g("ls-files", "--others", "--exclude-st
 # hole.  The unit is the DECLARATION, spelled as the bounded gap this tree's
 # anchors already use: a run of characters none of which begins a column-0 line.
 run_check "INVARIANT" rg -F -n '_DECL_GAP = r"(?:[^\n]|\n(?!\S))*?"' scripts/lean_store_read_census.py
-run_check "INVARIANT" bash -lc 'rg -U -n "return \(rf\x22.b\(\?:RHTable\|FrozenMap\)[^\n]*(\n([ \t][^\n]*)?)*rf\x22\{_DECL_GAP\}..objects.b\x22\)" scripts/lean_store_read_census.py'
+run_check "INVARIANT" bash -lc 'rg -U -n "return \(rf\x22.b\(\?:RHTable\|FrozenMap\|ObjectStore\)[^\n]*(\n([ \t][^\n]*)?)*rf\x22\{_DECL_GAP\}..objects.b\x22\)" scripts/lean_store_read_census.py'
 run_negative_check "INVARIANT" rg -F -n 'rf"[^\n]*?\.objects\b")' scripts/lean_store_read_census.py
 # ...and the axis is enumerated at all of its values, with its negative: a gap
 # that reaches a continuation line is one whitespace class away from reaching
