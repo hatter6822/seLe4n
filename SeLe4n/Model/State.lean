@@ -6688,8 +6688,7 @@ def ownsSlot (st : SystemState) (owner : CSpaceOwner) (ref : SlotRef) : Prop :=
 
 /-- Enumerate all concrete capability entries held by one modeled owner: a
 CNode's occupied slots, or a thread's occupied space slots
-(`KernelObject.slotCaps`).
-WS-G5: Projects HashMap-backed slots to `List` for enumeration compatibility. -/
+(`KernelObject.slotCaps`), a CNode's read from its slot array. -/
 noncomputable def ownedSlots (st : SystemState) (owner : CSpaceOwner) : List (SeLe4n.Slot × Capability) :=
   match st.getObject? owner with
   | some o => o.slotCaps

@@ -450,291 +450,57 @@ theorem lookup_freeze_membership (ist : IntermediateState) (tid : SeLe4n.ThreadI
 -- Q6-B: CNode Radix Lookup Equivalence
 -- ============================================================================
 
-/-- Q6-B shared helper: If slot `i` in the RHTable is occupied by entry `e`,
-then `get? e.key ≠ none`. Proven via toList membership + contrapositive of
-`toList_absent_of_get_none`. -/
-private theorem get_ne_none_of_slot_occupied [BEq κ] [Hashable κ] [LawfulBEq κ]
-    (rt : RHTable κ ν) (hExt : rt.invExt)
-    (i : Nat) (hi : i < rt.capacity)
-    (e : RHEntry κ ν) (hSlot : rt.slots[i]'(rt.hSlotsLen ▸ hi) = some e) :
-    rt.get? e.key ≠ none := by
-  intro hNone
-  have hIdx : i < rt.slots.size := by rw [rt.hSlotsLen]; exact hi
-  have hSlotInList : some e ∈ rt.slots.toList :=
-    List.mem_of_getElem (show rt.slots.toList[i] = some e from by
-      rw [Array.getElem_toList]; exact hSlot)
-  have hInToList : (e.key, e.value) ∈ rt.toList := by
-    unfold RHTable.toList RHTable.fold; rw [← Array.foldl_toList]
-    exact foldl_toList_mem_backward rt.slots.toList [] e hSlotInList
-  exact toList_absent_of_get_none rt e.key hExt hNone e.value hInToList
-
 /-! ### Q6-B: CNode radix lookup equivalence
 
-The `buildCNodeRadix` fold over an RHTable inserts each slot-capability pair
-into a `CNodeRadix`. After the fold, looking up any slot in the radix tree
-returns the same value as in the original RHTable, provided:
-1. The RHTable satisfies `invExt` (for `noDupKeys`)
-2. All slot keys map to distinct radix indices (`UniqueRadixIndices`)
+The frozen radix tree of a CNode is its slot array (`freezeCNodeSlots`), so a
+slot below `2 ^ radixWidth` reads the same capability from either. -/
 
-This is proven by fold induction using `lookup_insert_self` and
-`lookup_insert_ne` from Q4-C. -/
-
-/-- Q6-B helper: Folding with a generic step function preserves `lookup`
-for keys whose radix index doesn't collide with any occupied entry. The step
-function must satisfy: `f acc none = acc` and `f acc (some e) = acc.insert ...`.
-This avoids Lean 4's `match` compilation identity issue. -/
-private theorem foldl_generic_preserves_lookup
-    (slots : List (Option (RHEntry SeLe4n.Slot Capability)))
-    (tree : CNodeRadix) (slot : SeLe4n.Slot) (cap : Capability)
-    (f : CNodeRadix → Option (RHEntry SeLe4n.Slot Capability) → CNodeRadix)
-    (hFNone : ∀ acc, f acc none = acc)
-    (hFSome : ∀ acc e, f acc (some e) = acc.insert e.key e.value)
-    (hLookup : tree.lookup slot = some cap)
-    (hNoCollision : ∀ (i : Nat) (hi : i < slots.length)
-      (ei : RHEntry SeLe4n.Slot Capability),
-      slots[i] = some ei →
-      extractBits ei.key.toNat 0 tree.radixWidth ≠
-        extractBits slot.toNat 0 tree.radixWidth) :
-    (slots.foldl f tree).lookup slot = some cap := by
-  induction slots generalizing tree with
-  | nil => simpa [List.foldl]
-  | cons hd tl ih =>
-    simp only [List.foldl]
-    cases hHd : hd with
-    | none =>
-      rw [hFNone]
-      exact ih tree hLookup (fun i hi ei hSi =>
-        hNoCollision (i + 1) (by simp [List.length_cons]; omega) ei
-          (by simp [hSi]))
-    | some e =>
-      rw [hFSome]
-      have hNe := hNoCollision 0 (by simp) e (by simp [hHd])
-      have hPres := CNodeRadix.lookup_insert_ne tree e.key slot e.value hNe
-      have hRW := CNodeRadix.insert_radixWidth tree e.key e.value
-      have hLookup' : (tree.insert e.key e.value).lookup slot = some cap := by
-        rw [hPres]; exact hLookup
-      exact ih (tree.insert e.key e.value) hLookup'
-        (fun i hi ei hSi => by
-          rw [hRW]
-          exact hNoCollision (i + 1) (by simp [List.length_cons]; omega) ei
-            (by simp [hSi]))
-
-/-- Q6-B helper: Folding with a generic step function preserves
-`lookup slot = none` when no entry has the same radix index as `slot`. -/
-private theorem foldl_generic_preserves_none
-    (slots : List (Option (RHEntry SeLe4n.Slot Capability)))
-    (tree : CNodeRadix) (slot : SeLe4n.Slot)
-    (f : CNodeRadix → Option (RHEntry SeLe4n.Slot Capability) → CNodeRadix)
-    (hFNone : ∀ acc, f acc none = acc)
-    (hFSome : ∀ acc e, f acc (some e) = acc.insert e.key e.value)
-    (hLookup : tree.lookup slot = none)
-    (hNoCollision : ∀ (i : Nat) (hi : i < slots.length)
-      (ei : RHEntry SeLe4n.Slot Capability),
-      slots[i] = some ei →
-      extractBits ei.key.toNat 0 tree.radixWidth ≠
-        extractBits slot.toNat 0 tree.radixWidth) :
-    (slots.foldl f tree).lookup slot = none := by
-  induction slots generalizing tree with
-  | nil => simpa [List.foldl]
-  | cons hd tl ih =>
-    simp only [List.foldl]
-    cases hHd : hd with
-    | none =>
-      rw [hFNone]
-      exact ih tree hLookup (fun i hi ei hSi =>
-        hNoCollision (i + 1) (by simp [List.length_cons]; omega) ei
-          (by simp [hSi]))
-    | some e =>
-      rw [hFSome]
-      have hNe := hNoCollision 0 (by simp) e (by simp [hHd])
-      have hPres := CNodeRadix.lookup_insert_ne tree e.key slot e.value hNe
-      have hRW := CNodeRadix.insert_radixWidth tree e.key e.value
-      have hLookup' : (tree.insert e.key e.value).lookup slot = none := by
-        rw [hPres]; exact hLookup
-      exact ih (tree.insert e.key e.value) hLookup'
-        (fun i hi ei' hSi' => by
-          rw [hRW]
-          exact hNoCollision (i + 1) (by simp [List.length_cons]; omega) ei'
-            (by simp [hSi']))
-
-/-- Q6-B helper: Folding with a generic step function establishes
-`lookup slot = some cap` when the list contains an occupied entry with
-key `slot` and value `cap`, and all occupied entries have pairwise
-distinct radix indices. -/
-private theorem foldl_generic_establishes_lookup
-    (slots : List (Option (RHEntry SeLe4n.Slot Capability)))
-    (tree : CNodeRadix) (slot : SeLe4n.Slot) (cap : Capability)
-    (f : CNodeRadix → Option (RHEntry SeLe4n.Slot Capability) → CNodeRadix)
-    (hFNone : ∀ acc, f acc none = acc)
-    (hFSome : ∀ acc e, f acc (some e) = acc.insert e.key e.value)
-    (hOcc : ∃ (i : Nat) (hi : i < slots.length) (ei : RHEntry SeLe4n.Slot Capability),
-      slots[i] = some ei ∧ ei.key = slot ∧ ei.value = cap)
-    (hNoDup : ∀ (i j : Nat) (hi : i < slots.length) (hj : j < slots.length)
-      (ei ej : RHEntry SeLe4n.Slot Capability),
-      slots[i] = some ei → slots[j] = some ej → ei.key = ej.key → i = j)
-    (hRadixUniq : ∀ (i j : Nat) (hi : i < slots.length) (hj : j < slots.length)
-      (ei ej : RHEntry SeLe4n.Slot Capability),
-      slots[i] = some ei → slots[j] = some ej → i ≠ j →
-      extractBits ei.key.toNat 0 tree.radixWidth ≠
-        extractBits ej.key.toNat 0 tree.radixWidth) :
-    (slots.foldl f tree).lookup slot = some cap := by
-  induction slots generalizing tree with
-  | nil => obtain ⟨i, hi, _⟩ := hOcc; simp at hi
-  | cons hd tl ih =>
-    simp only [List.foldl]
-    have hConsLen := List.length_cons (a := hd) (as := tl)
-    have hNoDupTl : ∀ i j (hi : i < tl.length) (hj : j < tl.length)
-        (ei ej : RHEntry SeLe4n.Slot Capability),
-        tl[i] = some ei → tl[j] = some ej → ei.key = ej.key → i = j := by
-      intro i j hi hj ei ej hSi hSj hK
-      have := hNoDup (i + 1) (j + 1)
-        (by rw [hConsLen]; omega) (by rw [hConsLen]; omega) ei ej
-        (by simp [hSi]) (by simp [hSj]) hK
-      omega
-    cases hHd : hd with
-    | none =>
-      rw [hFNone]
-      have hOccTl : ∃ (i : Nat) (hi : i < tl.length)
-          (ei : RHEntry SeLe4n.Slot Capability),
-          tl[i] = some ei ∧ ei.key = slot ∧ ei.value = cap := by
-        obtain ⟨i, hi, ei, hSi, hK, hV⟩ := hOcc
-        cases i with
-        | zero => simp [hHd] at hSi
-        | succ n =>
-          exact ⟨n, by rw [hConsLen] at hi; omega, ei,
-            by simp at hSi; exact hSi, hK, hV⟩
-      exact ih tree hOccTl hNoDupTl
-        (fun i j hi hj ei ej hSi hSj hNe => by
-          exact hRadixUniq (i + 1) (j + 1)
-            (by rw [hConsLen]; omega) (by rw [hConsLen]; omega) ei ej
-            (by simp [hSi]) (by simp [hSj]) (by omega))
-    | some e =>
-      rw [hFSome]
-      have hRW := CNodeRadix.insert_radixWidth tree e.key e.value
-      have hRadixUniqTl : ∀ i j (hi : i < tl.length) (hj : j < tl.length)
-          (ei ej : RHEntry SeLe4n.Slot Capability),
-          tl[i] = some ei → tl[j] = some ej → i ≠ j →
-          extractBits ei.key.toNat 0 (tree.insert e.key e.value).radixWidth ≠
-            extractBits ej.key.toNat 0 (tree.insert e.key e.value).radixWidth := by
-        intro i j hi hj ei ej hSi hSj hNe
-        exact hRadixUniq (i + 1) (j + 1)
-          (by rw [hConsLen]; omega) (by rw [hConsLen]; omega) ei ej
-          (by simp [hSi]) (by simp [hSj]) (by omega)
-      obtain ⟨idx, hIdx, ei, hSi, hK, hV⟩ := hOcc
-      cases idx with
-      | zero =>
-        -- hSi : (hd :: tl)[0] = some ei, hHd : hd = some e → derive ei = e
-        have hEiEq : ei = e := by
-          have h1 : hd = some ei := by simpa using hSi
-          rw [hHd] at h1; exact (Option.some.inj h1).symm
-        have hKe : e.key = slot := hEiEq ▸ hK
-        have hVe : e.value = cap := hEiEq ▸ hV
-        have hSelf : (tree.insert e.key e.value).lookup slot = some cap := by
-          rw [← hKe, ← hVe]; exact CNodeRadix.lookup_insert_self tree e.key e.value
-        exact foldl_generic_preserves_lookup tl
-          (tree.insert e.key e.value) slot cap f hFNone hFSome hSelf
-          (fun i hi ei' hSi' => by
-            have hKeyNe : ei'.key ≠ slot := by
-              intro hEq
-              exact absurd (hNoDup 0 (i + 1)
-                (by rw [hConsLen]; omega) (by rw [hConsLen]; omega)
-                e ei' (by simp [hHd]) (by simp [hSi']) (hKe.trans hEq.symm)) (by omega)
-            have hRI := hRadixUniq (i + 1) 0
-              (by rw [hConsLen]; omega) (by rw [hConsLen]; omega)
-              ei' e (by simp [hSi']) (by simp [hHd]) (by omega)
-            rw [hKe] at hRI; exact hRI)
-      | succ n =>
-        simp at hSi
-        have hOccTl : ∃ (i : Nat) (hi : i < tl.length)
-            (ei' : RHEntry SeLe4n.Slot Capability),
-            tl[i] = some ei' ∧ ei'.key = slot ∧ ei'.value = cap :=
-          ⟨n, by rw [hConsLen] at hIdx; omega, ei, hSi, hK, hV⟩
-        exact ih (tree.insert e.key e.value) hOccTl hNoDupTl hRadixUniqTl
-
-/-- Q6-B: Forward direction of CNode slot lookup equivalence. If a slot has
-a value in the RHTable-backed slots, the frozen `CNodeRadix` returns the same
-value. Requires `slotsUnique` (for `noDupKeys`) and `UniqueRadixIndices`
-(distinct slot keys map to distinct radix array positions). -/
+/-- Q6-B: Forward direction of CNode slot lookup equivalence. If a slot holds
+a capability in the live CNode, the frozen `CNodeRadix` returns the same
+capability. -/
 theorem lookup_freeze_cnode_slots_some (cn : CNode) (slot : SeLe4n.Slot)
-    (cap : Capability) (h : cn.slotsUnique)
-    (hUri : UniqueRadixIndices cn.slots.table cn.radixWidth)
-    (hGet : cn.slots.get? slot = some cap) :
+    (cap : Capability) (hGet : cn.slots.get? slot = some cap) :
     (freezeCNodeSlots cn).lookup slot = some cap := by
-  -- WS-RC R4.A: unfold `UniqueSlotMap.get?` to underlying RHTable get?.
-  have hGetTable : cn.slots.table.get? slot = some cap := hGet
-  have ⟨p, hp, e, hSlotP, hKeyE, hValE⟩ :=
-    RHTable.get_some_slot_entry cn.slots.table slot cap hGetTable
-  have hKeyEq := eq_of_beq hKeyE
-  -- Unfold to Array.foldl form, then convert to List.foldl
-  unfold freezeCNodeSlots CNodeRadix.ofCNode buildCNodeRadix CNodeConfig.ofCNode
-  unfold RHTable.fold; rw [← Array.foldl_toList]
-  -- Use generic helper (avoids match compilation identity issues)
-  have hSlotsSz : p < cn.slots.table.slots.size := by rw [cn.slots.table.hSlotsLen]; exact hp
-  have hP' : p < cn.slots.table.slots.toList.length := by
-    rw [Array.length_toList]; exact hSlotsSz
-  refine foldl_generic_establishes_lookup cn.slots.table.slots.toList
-    (CNodeRadix.empty _) slot cap _ (fun acc => rfl) (fun acc e => rfl) ?_ ?_ ?_
-  · -- hOcc: entry exists at position p
-    exact ⟨p, hP', e, by rw [Array.getElem_toList]; exact hSlotP,
-      hKeyEq, hValE⟩
-  · -- hNoDup: keys unique across occupied slots
-    intro i j hi hj ei ej hSi hSj hK
-    have hi' : i < cn.slots.table.slots.size := by rw [Array.length_toList] at hi; exact hi
-    have hj' : j < cn.slots.table.slots.size := by rw [Array.length_toList] at hj; exact hj
-    have hi'' : i < cn.slots.table.capacity := by rw [← cn.slots.table.hSlotsLen]; exact hi'
-    have hj'' : j < cn.slots.table.capacity := by rw [← cn.slots.table.hSlotsLen]; exact hj'
-    have hSi' : cn.slots.table.slots[i]'hi' = some ei := by
-      rw [← Array.getElem_toList]; exact hSi
-    have hSj' : cn.slots.table.slots[j]'hj' = some ej := by
-      rw [← Array.getElem_toList]; exact hSj
-    exact h.1.2.2.1 i j hi'' hj'' ei ej hSi' hSj' (beq_of_eq hK)
-  · -- hRadixUniq: distinct entries have distinct radix indices
-    intro i j hi hj ei ej hSi hSj hNe
-    have hi' : i < cn.slots.table.slots.size := by rw [Array.length_toList] at hi; exact hi
-    have hj' : j < cn.slots.table.slots.size := by rw [Array.length_toList] at hj; exact hj
-    have hi'' : i < cn.slots.table.capacity := by rw [← cn.slots.table.hSlotsLen]; exact hi'
-    have hj'' : j < cn.slots.table.capacity := by rw [← cn.slots.table.hSlotsLen]; exact hj'
-    have hSi' : cn.slots.table.slots[i]'hi' = some ei := by
-      rw [← Array.getElem_toList]; exact hSi
-    have hSj' : cn.slots.table.slots[j]'hj' = some ej := by
-      rw [← Array.getElem_toList]; exact hSj
-    have hKeyNe : ei.key ≠ ej.key := by
-      intro hEq
-      exact absurd (h.1.2.2.1 i j hi'' hj'' ei ej hSi' hSj'
-        (beq_of_eq hEq)) hNe
-    have hGetEi := get_ne_none_of_slot_occupied cn.slots.table h.1 i hi'' ei hSi'
-    have hGetEj := get_ne_none_of_slot_occupied cn.slots.table h.1 j hj'' ej hSj'
-    show extractBits ei.key.toNat 0
-        (CNodeRadix.empty cn.radixWidth).radixWidth ≠
-      extractBits ej.key.toNat 0
-        (CNodeRadix.empty cn.radixWidth).radixWidth
-    simp [CNodeRadix.empty]
-    exact hUri ei.key ej.key hGetEi hGetEj hKeyNe
+  replace hGet : cn.lookup slot = some cap := hGet
+  rw [CNode.lookup_eq_lookupCells] at hGet
+  unfold CNode.lookupCells slotArrayGet at hGet
+  by_cases hl : slot.toNat < cn.cells.size
+  · simp only [hl, dite_true] at hGet
+    have hb : slot.toNat < 2 ^ cn.radixWidth := cn.cells_size ▸ hl
+    simp only [freezeCNodeSlots, CNodeRadix.ofCNodeCells, CNodeRadix.lookup,
+      extractBits_identity _ _ hb]
+    exact hGet
+  · simp [hl] at hGet
 
 /-- Q6-B: Backward direction of CNode slot lookup equivalence. If a slot is
-absent from the RHTable and no present key has the same radix index, then the
+empty in the live CNode and no occupied slot shares its radix index, then the
 frozen `CNodeRadix` also returns `none`. -/
 theorem lookup_freeze_cnode_slots_none (cn : CNode) (slot : SeLe4n.Slot)
-    (h : cn.slotsUnique)
     (hNone : cn.slots.get? slot = none)
     (hNoCollision : ∀ s, cn.slots.get? s ≠ none → s ≠ slot →
       extractBits s.toNat 0 cn.radixWidth ≠
         extractBits slot.toNat 0 cn.radixWidth) :
     (freezeCNodeSlots cn).lookup slot = none := by
-  unfold freezeCNodeSlots CNodeRadix.ofCNode buildCNodeRadix CNodeConfig.ofCNode
-  unfold RHTable.fold; rw [← Array.foldl_toList]
-  refine foldl_generic_preserves_none cn.slots.table.slots.toList
-    (CNodeRadix.empty _) slot _ (fun acc => rfl) (fun acc e => rfl)
-    (CNodeRadix.lookup_empty cn.radixWidth slot) ?_
-  intro i hi ei hSi
-  simp [CNodeRadix.empty]
-  have hi' : i < cn.slots.table.slots.size := by rw [Array.length_toList] at hi; exact hi
-  have hi'' : i < cn.slots.table.capacity := by rw [← cn.slots.table.hSlotsLen]; exact hi'
-  have hSi' : cn.slots.table.slots[i]'hi' = some ei := by
-    rw [← Array.getElem_toList]; exact hSi
-  have hGetNe := get_ne_none_of_slot_occupied cn.slots h.1 i hi'' ei hSi'
-  have hKeyNe : ei.key ≠ slot := by intro hEq; rw [hEq] at hGetNe; exact hGetNe hNone
-  exact hNoCollision ei.key hGetNe hKeyNe
+  have hIdx : extractBits slot.toNat 0 cn.radixWidth < cn.cells.size := by
+    rw [cn.cells_size]; exact extractBits_lt _ _ _
+  simp only [freezeCNodeSlots, CNodeRadix.ofCNodeCells, CNodeRadix.lookup]
+  cases hc : cn.cells[extractBits slot.toNat 0 cn.radixWidth] with
+  | none => rfl
+  | some c =>
+    exfalso
+    let s := SeLe4n.Slot.ofNat (extractBits slot.toNat 0 cn.radixWidth)
+    have hs : cn.slots.get? s = some c := by
+      show cn.lookup s = some c
+      rw [CNode.lookup_eq_lookupCells]
+      simp [s, CNode.lookupCells, slotArrayGet, SeLe4n.Slot.toNat_ofNat, hIdx, hc]
+    have hsb : s.toNat < 2 ^ cn.radixWidth := by
+      simp only [s, SeLe4n.Slot.toNat_ofNat]; exact extractBits_lt _ _ _
+    have hsIdx : extractBits s.toNat 0 cn.radixWidth =
+        extractBits slot.toNat 0 cn.radixWidth := by
+      rw [extractBits_identity _ _ hsb]; simp [s, SeLe4n.Slot.toNat_ofNat]
+    by_cases hEq : s = slot
+    · rw [hEq, hNone] at hs; cases hs
+    · exact hNoCollision s (by rw [hs]; simp) hEq hsIdx
 
 -- ============================================================================
 -- Q6-C: Structural Properties

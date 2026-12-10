@@ -11,7 +11,6 @@ import SeLe4n
 import SeLe4n.Kernel.RadixTree.Bridge
 
 open SeLe4n.Kernel.RadixTree
-open SeLe4n.Kernel.RobinHood
 open SeLe4n.Model
 
 namespace SeLe4n.Testing.RadixTreeSuite
@@ -123,22 +122,19 @@ private def rt008_fold : IO Unit := do
 -- Q4-T2: Bridge Tests (4 scenarios)
 -- ============================================================================
 
-/-- RT-009: buildCNodeRadix from empty RHTable -/
+/-- RT-009: the freeze of an empty CNode -/
 private def rt009_buildEmpty : IO Unit := do
-  let rt : RHTable SeLe4n.Slot Capability := RHTable.empty 16
-  let config : CNodeConfig := { radixWidth := 4 }
-  let radix := buildCNodeRadix rt config
+  let radix := freezeCNodeSlots (CNode.mk' 4)
   expect "empty build lookup none" (radix.lookup (SeLe4n.Slot.ofNat 0) == none)
   expect "empty build size 0" (radix.size == 0)
   expect "preserves radixWidth" (radix.radixWidth == 4)
 
-/-- RT-010: buildCNodeRadix with entries -/
+/-- RT-010: the freeze of a CNode holding capabilities -/
 private def rt010_buildWithEntries : IO Unit := do
   let cap1 : Capability := { target := .object ⟨100⟩, rights := AccessRightSet.ofList [.read] }
   let cap2 : Capability := { target := .object ⟨200⟩, rights := AccessRightSet.ofList [.write] }
-  let rt := ((RHTable.empty 16 : RHTable SeLe4n.Slot Capability).insert (SeLe4n.Slot.ofNat 3) cap1).insert (SeLe4n.Slot.ofNat 7) cap2
-  let config : CNodeConfig := { radixWidth := 4 }
-  let radix := buildCNodeRadix rt config
+  let cn := ((CNode.mk' 4).insert (SeLe4n.Slot.ofNat 3) cap1).insert (SeLe4n.Slot.ofNat 7) cap2
+  let radix := freezeCNodeSlots cn
   expect "slot 3 present" (radix.lookup (SeLe4n.Slot.ofNat 3) == some cap1)
   expect "slot 7 present" (radix.lookup (SeLe4n.Slot.ofNat 7) == some cap2)
   expect "unoccupied slot" (radix.lookup (SeLe4n.Slot.ofNat 0) == none)
@@ -149,13 +145,12 @@ private def rt011_freezePreservation : IO Unit := do
   let frozen := freezeCNodeSlots cn
   expect "preserves radixWidth" (frozen.radixWidth == cn.radixWidth)
 
-/-- RT-012: buildCNodeRadix determinism — same input, same output -/
+/-- RT-012: freeze determinism — same input, same output -/
 private def rt012_determinism : IO Unit := do
   let cap : Capability := { target := .object ⟨50⟩, rights := AccessRightSet.ofList [.read] }
-  let rt := (RHTable.empty 16 : RHTable SeLe4n.Slot Capability).insert (SeLe4n.Slot.ofNat 4) cap
-  let config : CNodeConfig := { radixWidth := 3 }
-  let r1 := buildCNodeRadix rt config
-  let r2 := buildCNodeRadix rt config
+  let cn := (CNode.mk' 3).insert (SeLe4n.Slot.ofNat 4) cap
+  let r1 := freezeCNodeSlots cn
+  let r2 := freezeCNodeSlots cn
   expect "deterministic radixWidth" (r1.radixWidth == r2.radixWidth)
   expect "deterministic lookup" (r1.lookup (SeLe4n.Slot.ofNat 4) == r2.lookup (SeLe4n.Slot.ofNat 4))
 

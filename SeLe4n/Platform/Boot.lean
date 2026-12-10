@@ -951,7 +951,7 @@ def cnodeReferencesReservedIdleSlot (cn : CNode) : Bool :=
   -- (`SpareCells`: logically one value).
   | ⟨_radixWidth, _slotsGhost, _cells, _, _, _links, _, _occ, _,
       _occHead, _, _spare⟩ =>
-    !(cn.allCells fun _ cap => !SeLe4n.Kernel.capTargetsReservedKernelObject cap)
+    !(cn.allSlots fun _ cap => !SeLe4n.Kernel.capTargetsReservedKernelObject cap)
 
 /-- PR #889 review round 8: every field of a boot **TCB** that can hold an
     object, thread, scheduling-context or reply id, classified one by one.
@@ -2664,9 +2664,8 @@ def bootSafeCapCheck (cap : Capability) : Bool :=
     its guard is the capabilities' that name it (WS-SX SX2), checked against
     the radix by `bootCapabilitiesHaveCNodeGeometry`.  The slot count needs no check, since every CNode holds at most
     `slotCount` capabilities (`CNode.slotCountBounded_holds`).  The
-    per-capability condition walks the slot array, so `decide` evaluates it on
-    a configured CNode; `bootSafeCnodeCheck_def` reads it back as a fold over
-    the slot map (`CNode.allSlots_eq_allCells`). -/
+    per-capability condition walks the slot array (`CNode.allSlots`), so
+    `decide` evaluates it on a configured CNode. -/
 def bootSafeCnodeCheck (cn : CNode) : Bool :=
   match cn with
   -- The spare records are no slot's capability (`SpareCells`: logically one value);
@@ -2674,26 +2673,25 @@ def bootSafeCnodeCheck (cn : CNode) : Bool :=
   | ⟨_radixWidth, _slotsGhost, _cells, _, _, _links, _, _occ, _,
       _occHead, _, _spare⟩ =>
     decide (cn.radixWidth ≤ 64) && decide (cn.cells.size = 2 ^ cn.radixWidth) &&
-    cn.allCells (fun _ cap => bootSafeCapCheck cap) &&
+    cn.allSlots (fun _ cap => bootSafeCapCheck cap) &&
     cn.linksClear
 
 @[simp] theorem bootSafeCnodeCheck_def (cn : CNode) :
     bootSafeCnodeCheck cn =
       (decide (cn.radixWidth ≤ 64) && decide (cn.cells.size = 2 ^ cn.radixWidth) &&
-       cn.slots.fold true (fun acc _ cap => acc && bootSafeCapCheck cap) &&
+       cn.allSlots (fun _ cap => bootSafeCapCheck cap) &&
        cn.linksClear) := by
   unfold bootSafeCnodeCheck
-  rw [← CNode.allSlots_eq_allCells]
+  rfl
 
 /-- **WS-BP BP3.5**: what a passed CNode check says of each capability. -/
 theorem bootSafeCnodeCheck_caps {cn : CNode}
-    (hFold : cn.slots.fold true (fun acc _ cap => acc && bootSafeCapCheck cap) = true)
+    (hFold : cn.allSlots (fun _ cap => bootSafeCapCheck cap) = true)
     {slot : SeLe4n.Slot} {cap : Capability} (hLookup : cn.lookup slot = some cap) :
     (∀ badge, cap.badge = some badge → badge.valid) ∧
     (∀ rid, cap.target ≠ .replyCap rid) ∧
     cap.mapping = none ∧ cap.freeIndex = 0 := by
-  have hc := SeLe4n.Kernel.RobinHood.RHTable.fold_and_true_of_get? cn.slots.table
-    (fun _ cap => bootSafeCapCheck cap) hFold hLookup
+  have hc := (CNode.allSlots_eq_true_iff cn _).1 hFold slot cap hLookup
   unfold bootSafeCapCheck at hc
   simp only [Bool.and_eq_true, beq_iff_eq] at hc
   obtain ⟨⟨⟨hBadge, hTarget⟩, hMap⟩, hIdx⟩ := hc

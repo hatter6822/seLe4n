@@ -79,22 +79,11 @@ variable {V : Type}
 
 /-! ## Read-only accessors
 
-These exist as explicit `@[inline]` wrappers so dot-notation lookup finds
-them in the `UniqueSlotMap` namespace before falling back through `CoeHead`
-to the underlying `RHTable` namespace. Keeps elaboration fast on the
-hot read-only paths. -/
+Only the point lookup: a CNode is read whole from its slot array
+(`CNode.cells`), never from this map. -/
 
 @[inline] def get? (u : UniqueSlotMap V) (s : SeLe4n.Slot) : Option V :=
   u.table.get? s
-
-@[inline] def size (u : UniqueSlotMap V) : Nat := u.table.size
-
-@[inline] def fold {β : Type} (u : UniqueSlotMap V) (init : β)
-    (f : β → SeLe4n.Slot → V → β) : β :=
-  u.table.fold init f
-
-@[inline] def toList (u : UniqueSlotMap V) :
-    List (SeLe4n.Slot × V) := u.table.toList
 
 /-! ## Instances -/
 

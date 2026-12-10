@@ -3849,7 +3849,7 @@ run_check "INVARIANT" rg -n '^theorem bootSafeVSpaceRoot_mappingsSafe($|[ ({:\[\
 # capability or an out-of-range badge is refused, and the soundness bridge
 # concludes every conjunct of `bootSafeObject` rather than the structural part.
 run_check "INVARIANT" rg -n '^def bootSafeCapCheck($|[ ({:\[\]])' SeLe4n/Platform/Boot.lean
-run_check "INVARIANT" rg -n -U '^    cn\.allCells \(fun _ cap => bootSafeCapCheck cap\) &&\n    cn\.linksClear$' SeLe4n/Platform/Boot.lean
+run_check "INVARIANT" rg -n -U '^    cn\.allSlots \(fun _ cap => bootSafeCapCheck cap\) &&\n    cn\.linksClear$' SeLe4n/Platform/Boot.lean
 run_check "INVARIANT" rg -n '^theorem bootSafeObjectCheck_sound \(obj : KernelObject\)$' SeLe4n/Platform/Boot.lean
 run_negative_check "INVARIANT" rg -n 'bootSafeObjectCheck_sound_structural' SeLe4n tests
 # The v0.36.2 audit: a boot untyped is pristine — the check reads its carve

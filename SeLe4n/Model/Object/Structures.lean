@@ -1307,39 +1307,45 @@ theorem foldCells_and_eq_true_iff (node : CNode) (p : SeLe4n.Slot → Capability
   · intro hAll
     exact ⟨rfl, fun j hj _ c hc => hAll _ c (by rw [lookup_ofNat_eq_cells node j hj]; exact hc)⟩
 
-/-- WS-ZA ZA5.3: the same conjunction folded over the ghost slot map. -/
-theorem slots_fold_and_eq_true_iff (node : CNode) (p : SeLe4n.Slot → Capability → Bool) :
-    node.slots.fold true (fun acc s c => acc && p s c) = true ↔
-      ∀ s c, node.lookup s = some c → p s c = true := by
-  constructor
-  · intro hFold s c hs
-    exact SeLe4n.Kernel.RobinHood.RHTable.fold_and_true_of_get? node.slots.table p hFold hs
-  · intro hAll
-    exact SeLe4n.Kernel.RobinHood.RHTable.fold_preserves_of_lookup node.slots.table true _
-      (fun acc => acc = true) node.slots.hWF.1 rfl
-      (fun acc k v hk hAcc => by simp only [hAcc, Bool.true_and]; exact hAll k v hk)
-
-/-- WS-ZA ZA5.3: does every occupied slot satisfy `p`?  The theorems read it
-over the slot map; compiled code walks the slot array (`allSlots_eq_allCells`). -/
-noncomputable abbrev allSlots (node : CNode) (p : SeLe4n.Slot → Capability → Bool) : Bool :=
-  node.slots.fold true (fun acc s c => acc && p s c)
-
-/-- WS-ZA ZA5.3: `allSlots` over the slot array. -/
-@[inline] def allCells (node : CNode) (p : SeLe4n.Slot → Capability → Bool) : Bool :=
+/-- WS-ZA ZA5.3: does every occupied slot satisfy `p`?  Walks the slot array
+(`foldCells`), as seL4 walks a CNode's `cte_t` array. -/
+@[inline] def allSlots (node : CNode) (p : SeLe4n.Slot → Capability → Bool) : Bool :=
   node.foldCells true (fun acc s c => acc && p s c)
 
-@[csimp] theorem allSlots_eq_allCells : @allSlots = @allCells := by
-  funext node p
-  exact Bool.eq_iff_iff.2 ((slots_fold_and_eq_true_iff node p).trans
-    (foldCells_and_eq_true_iff node p).symm)
+/-- `allSlots` holds exactly when `p` holds of every occupied slot. -/
+theorem allSlots_eq_true_iff (node : CNode) (p : SeLe4n.Slot → Capability → Bool) :
+    node.allSlots p = true ↔ ∀ s c, node.lookup s = some c → p s c = true :=
+  foldCells_and_eq_true_iff node p
 
 /-- WS-ZA ZA5.3: how many slots hold a capability, counted over the slot array. -/
 def occupiedCount (node : CNode) : Nat :=
   node.foldCells 0 fun n _ _ => n + 1
 
+theorem foldCellsGo_count_le (node : CNode) :
+    ∀ (fuel i acc : Nat), foldCellsGo node (fun n _ _ => n + 1) fuel i acc ≤ acc + fuel := by
+  intro fuel
+  induction fuel with
+  | zero => intro i acc; simp [foldCellsGo]
+  | succ fuel ih =>
+    intro i acc
+    simp only [foldCellsGo]
+    split
+    · rename_i h
+      split
+      · have := ih (i + 1) (acc + 1); omega
+      · have := ih (i + 1) acc; omega
+    · omega
+
+/-- No CNode counts more occupied slots than it has slots. -/
+theorem occupiedCount_le_slotCount (node : CNode) : node.occupiedCount ≤ node.slotCount := by
+  have h := foldCellsGo_count_le node node.cells.size 0 0
+  unfold occupiedCount foldCells
+  rw [slotCount, ← node.cells_size]
+  omega
+
 /-- WS-ZA ZA5.3: the occupied slots with their capabilities, in slot order,
-read from the slot array.  Builds a list, so only tests and the trace harness
-call it. -/
+read from the slot array.  Builds a list; the theorems read a CNode's
+capabilities through it (`KernelObject.slotCaps`). -/
 def occupiedSlots (node : CNode) : List (SeLe4n.Slot × Capability) :=
   (node.foldCells [] fun acc s c => (s, c) :: acc).reverse
 
@@ -2344,39 +2350,27 @@ theorem revokeTargetLocal_slotsUnique
 -- WS-H4: Meaningful CNode slot-count bound predicate
 -- ============================================================================
 
-/-- WS-H4/C-03: Every CNode has at most `2^radixBits` occupied slots.
-This is the meaningful replacement for the trivially-true `slotsUnique`
-predicate — it captures the actual capacity constraint that the CNode
-guard/radix semantics enforce.
-
-WS-RC R4.A: `cn.slots.size` is the `UniqueSlotMap.size` accessor
-(forwarded to `cn.slots.table.size`). -/
+/-- WS-H4/C-03: Every CNode has at most `2^radixBits` occupied slots,
+counted over its slot array (`occupiedCount`). -/
 def slotCountBounded (cn : CNode) : Prop :=
-  cn.slots.size ≤ cn.slotCount
+  cn.occupiedCount ≤ cn.slotCount
 
 /-- WS-ZA ZA5.3: every occupied slot of a CNode is below `2 ^ radixWidth`: the
-slot map agrees with the slot array, which has no cell beyond that. -/
+slot array has no cell beyond that. -/
 theorem slots_get?_bounded (cn : CNode) :
-    ∀ s : SeLe4n.Slot, cn.slots.table.get? s ≠ none → s.toNat < 2 ^ cn.radixWidth := by
+    ∀ s : SeLe4n.Slot, cn.slots.get? s ≠ none → s.toNat < 2 ^ cn.radixWidth := by
   intro s hs
-  have h := cn.slots_agree s
-  have hne : slotArrayGet cn.cells s ≠ none := by
-    rw [← h]; exact hs
-  unfold slotArrayGet at hne
+  replace hs : cn.lookup s ≠ none := hs
+  rw [lookup_eq_lookupCells] at hs
+  unfold lookupCells slotArrayGet at hs
   by_cases hl : s.toNat < cn.cells.size
   · rw [cn.cells_size] at hl; exact hl
-  · simp [hl] at hne
+  · simp [hl] at hs
 
-/-- WS-ZA ZA5.3: every CNode holds at most `slotCount` capabilities.  Its slots
-are distinct indices below `2 ^ radixWidth` (`slots_get?_bounded`), so the
-bound is the pigeonhole principle, not a property each operation re-proves. -/
-theorem slotCountBounded_holds (cn : CNode) : cn.slotCountBounded := by
-  have hWF := cn.slots.hWF
-  have h := SeLe4n.Kernel.RobinHood.RHTable.size_le_length_of_keys_mem
-    (fun s : SeLe4n.Slot => s.toNat) (fun a b hab => SeLe4n.Slot.ext hab)
-    (List.range (2 ^ cn.radixWidth)) List.nodup_range cn.slots.table hWF.1 hWF.2.1
-    (fun k v hk => List.mem_range.mpr (cn.slots_get?_bounded k (by rw [hk]; simp)))
-  simpa [slotCountBounded, slotCount, SeLe4n.UniqueSlotMap.size] using h
+/-- WS-ZA ZA5.3: every CNode holds at most `slotCount` capabilities: the slot
+array has `slotCount` cells (`occupiedCount_le_slotCount`). -/
+theorem slotCountBounded_holds (cn : CNode) : cn.slotCountBounded :=
+  occupiedCount_le_slotCount cn
 
 /-- **WS-RR RR8.16** (`v0.35.201`): *is this slot index addressable by this
 CNode's radix width?*
