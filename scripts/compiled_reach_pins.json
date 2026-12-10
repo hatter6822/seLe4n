@@ -928,9 +928,6 @@
   "SeLe4n.Kernel.PriorityInheritance.pipBoostWrite",
   "SeLe4n.Kernel.PriorityInheritance.pipSingleLinkBound",
   "SeLe4n.Kernel.PriorityInheritance.settleResidencyAt",
-  "SeLe4n.Kernel.RadixTree.CNodeConfig.ofCNode",
-  "SeLe4n.Kernel.RadixTree.instReprCNodeConfig",
-  "SeLe4n.Kernel.RadixTree.instReprCNodeConfig.repr",
   "SeLe4n.Kernel.RadixTree.instReprCNodeRadix",
   "SeLe4n.Kernel.ReadableStructure.ctorElim",
   "SeLe4n.Kernel.ReadableStructure.declassificationAuditTrail.elim",
@@ -2577,7 +2574,6 @@
   "_private.SeLe4n.Kernel.IPC.Invariant.CancellationBundle.0.SeLe4n.Kernel.tableReferenceFrame_updateTcb_step._auto_1",
   "_private.SeLe4n.Kernel.IPC.Invariant.Structural.DualQueueMembership.0.SeLe4n.Kernel._aux_SeLe4n_Kernel_IPC_Invariant_Structural_DualQueueMembership___macroRules__private_SeLe4n_Kernel_IPC_Invariant_Structural_DualQueueMembership_0_SeLe4n_Kernel_tacticTransfer_off_run_links___1",
   "_private.SeLe4n.Kernel.IPC.Invariant.Structural.DualQueueMembership.0.SeLe4n.Kernel.tacticTransfer_off_run_links__",
-  "_private.SeLe4n.Kernel.RadixTree.Bridge.0.SeLe4n.Kernel.RadixTree.foldl_preserves_none.match_1.splitter",
   "_private.SeLe4n.Kernel.RadixTree.Invariant.0.SeLe4n.Kernel.RadixTree.collectEntries",
   "_private.SeLe4n.Kernel.RadixTree.Invariant.0.SeLe4n.Kernel.RadixTree.collectEntries.match_1.splitter",
   "_private.SeLe4n.Kernel.RadixTree.Invariant.0.SeLe4n.Kernel.RadixTree.countSome",
@@ -4770,10 +4766,6 @@
   },
   {
    "constant": "SeLe4n.Kernel.RadixTree.CNodeRadix.toList",
-   "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
-  },
-  {
-   "constant": "SeLe4n.Kernel.RadixTree.buildCNodeRadix",
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
   {
