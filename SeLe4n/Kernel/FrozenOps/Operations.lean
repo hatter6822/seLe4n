@@ -122,12 +122,19 @@ The frozen scheduler uses a different representation than the builder-phase
 
 /-- Q7-C1: Choose the best runnable thread in the frozen scheduler.
 Mirrors `chooseThread` — scans `byPriority` buckets for an eligible thread
-in the active domain, skipping the current thread (dequeue-on-dispatch). -/
+in the active domain, skipping the current thread (dequeue-on-dispatch).
+
+The buckets are visited from the highest priority down, as the live
+`chooseThreadOnCore` does: `byPriority` holds its keys in ascending priority
+order, so a right fold over its key/bucket pairs reaches the highest bucket
+first, and the first bucket holding an eligible thread decides. -/
 def frozenChooseThread (st : FrozenSystemState)
     : Except KernelError (Option SeLe4n.ThreadId × FrozenSystemState) :=
   let currentTid := (st.scheduler.current)
-  let result := st.scheduler.byPriority.fold (init := none)
-    fun acc _prio threads =>
+  let buckets := st.scheduler.byPriority
+  let result := (buckets.keys.toList.zip buckets.data.toList).foldr (init := none)
+    fun prioThreads acc =>
+      let threads := prioThreads.2
       match acc with
       | some _ => acc
       | none =>

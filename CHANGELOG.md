@@ -34,6 +34,13 @@ an injective word, beside the values, and a key is found by binary search.
   they are passed (`compiler.extract_closed false` on `freezeVSpaceRoot`,
   `freezeScheduler` and `freeze`), so no closure is a module constant whose
   initializer would link a builder into the kernel image.
+- **Frozen selection takes the highest priority first.** `frozenChooseThread`
+  took the first bucket `FrozenMap.fold` reached, so which priority it
+  preferred was the hash table's slot order at freeze time. It now folds the
+  sorted key/bucket pairs from the right, so it visits the highest priority
+  first, as the live `chooseThreadOnCore` does. Under the ascending fold the
+  suite's `frozenSchedule selects highest priority` check failed (it picked
+  priority 10 over 50); it passes now and is the witness.
 - **The frozen sweeps read the keys.** `frozenRemoveRunnable`,
   `frozenQueuedAnywhere`, `frozenRebucketRunnable` and the agreement checks
   (`frozenVSpaceMappingsAgree`, `frozenStateAgrees`) iterate `keys.toList`
