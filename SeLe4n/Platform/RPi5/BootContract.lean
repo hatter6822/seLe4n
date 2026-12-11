@@ -62,7 +62,7 @@ def rpi5BootContract : BootBoundaryContract :=
 /-- AJ3-D / AK9-B: RPi5 boot contract `objectStoreEmptyAtBoot` holds. -/
 theorem rpi5BootContract_objectStoreEmptyAtBoot_holds :
     rpi5BootContract.objectStoreEmptyAtBoot := by
-  show ({} : SeLe4n.Kernel.RobinHood.RHTable SeLe4n.ObjId KernelObject).size = 0
+  show ({} : SeLe4n.Model.ObjectStore).size = 0
   rfl
 
 /-- AJ3-D: RPi5 boot contract irqRangeValid holds. -/
@@ -73,7 +73,7 @@ theorem rpi5BootContract_irqRangeValid_holds :
 
 /-- WS-H15b: RPi5 boot contract predicates are satisfied by the default state. -/
 theorem rpi5BootContract_objectType_holds : rpi5BootContract.objectTypeMetadataConsistent := by
-  show ({} : SeLe4n.Kernel.RobinHood.RHTable SeLe4n.ObjId KernelObject).size = 0
+  show ({} : SeLe4n.Model.ObjectStore).size = 0
   rfl
 
 /-- WS-H15b/A-41: RPi5 interrupt contract with GIC-400 range validation.

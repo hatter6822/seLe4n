@@ -31,7 +31,7 @@ theorem mapTcbInPlace_eq_self_of_getTcb?_none (st : SystemState) (t : SeLe4n.Thr
     (g : TCB → TCB) (h : st.getTcb? t = none) : st.mapTcbInPlace t g = st := by
   unfold SystemState.mapTcbInPlace
   cases hg : st.objects[t.toObjId]? with
-  | none => rw [RHTable.mapValueAt_of_get?_none hg]
+  | none => rw [ObjectStore.mapValueAt_of_getElem?_none hg]
   | some o =>
     have hid : KernelObject.mapTcb g o = id o := by
       cases o with
@@ -42,7 +42,7 @@ theorem mapTcbInPlace_eq_self_of_getTcb?_none (st : SystemState) (t : SeLe4n.Thr
             hg
         rw [h] at this; cases this
       | _ => rfl
-    rw [RHTable.mapValueAt_congr hg hid, RHTable.mapValueAt_id]
+    rw [ObjectStore.mapValueAt_congr hg hid, ObjectStore.mapValueAt_id]
 
 theorem messageOverflowWrites_of_size_le (st : SystemState) (tcb : TCB) (msg : IpcMessage)
     (h : msg.registers.size ≤ 4) : Architecture.messageOverflowWrites st tcb msg = [] := by

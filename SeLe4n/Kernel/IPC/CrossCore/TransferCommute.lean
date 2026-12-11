@@ -138,7 +138,7 @@ theorem setSlotLinkWords_eq_modifyObject (Z : SystemState) (o : SeLe4n.ObjId) (s
   cases hZ : Z.objects[o]? with
   | none =>
     have hg : Z.objects[o]? = none := hZ
-    rw [RHTable.mapValueAt_of_get?_none hg]
+    rw [ObjectStore.mapValueAt_of_getElem?_none hg]
   | some ob =>
     have hg : Z.objects[o]? = some ob := hZ
     cases ob
@@ -146,8 +146,8 @@ theorem setSlotLinkWords_eq_modifyObject (Z : SystemState) (o : SeLe4n.ObjId) (s
     case tcb => simp only []; rw [SystemState.modifyObject_eq_mapValueAt _ _ _]
     all_goals
       simp only []
-      rw [RHTable.mapValueAt_congr hg (F := fun ob => KernelObject.setLinkWords ob s f c w)
-        (G := id) rfl, RHTable.mapValueAt_id]
+      rw [ObjectStore.mapValueAt_congr hg (F := fun ob => KernelObject.setLinkWords ob s f c w)
+        (G := id) rfl, ObjectStore.mapValueAt_id]
 
 /-- A link write commutes with the thread write. -/
 theorem setSlotLinkWords_mapTcbInPlace (Z : SystemState) (o : SeLe4n.ObjId) (s : SeLe4n.Slot)

@@ -2228,7 +2228,7 @@ def runWSH15PlatformChecks : IO Unit := do
   -- H15-PLAT-06: RPi5 boot contract — objectTypeMetadata verified by theorem
   -- `rpi5BootContract_objectType_holds` is a proof that the predicate holds.
   -- We verify the equivalent computational check: default objects HashMap is empty.
-  if ({} : SeLe4n.Kernel.RobinHood.RHTable SeLe4n.ObjId KernelObject).size == 0 then
+  if ({} : SeLe4n.Model.ObjectStore).size == 0 then
     IO.println "positive check passed [H15 rpi5BootContract objectTypeMetadata]"
   else
     throw <| IO.userError "H15 rpi5BootContract objectTypeMetadataConsistent should hold"
@@ -2368,7 +2368,7 @@ def runObjectStoreCapacityBoundaryChecks : IO Unit := do
       |>.buildChecked)
   -- WS-UC UC3: the store re-built in a boot-sized table, as the boot builds it
   -- (the test builder's `RHTable.ofList` sizes its tables to their contents).
-  let presized : SeLe4n.Kernel.RobinHood.RHTable SeLe4n.ObjId KernelObject :=
+  let presized : SeLe4n.Model.ObjectStore :=
     base.objects.fold (SeLe4n.Kernel.RobinHood.RHTable.empty SeLe4n.Model.bootTableCapacity
       SeLe4n.Model.four_le_bootTableCapacity) (fun t k v => t.insert k v)
   -- Pad the store with notifications at identifiers far from the carve's, to

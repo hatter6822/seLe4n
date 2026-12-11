@@ -1005,7 +1005,7 @@ theorem storeUntypedWith_clearRetiredChildren (st : SystemState) {x y : SeLe4n.O
       split
       · unfold SystemState.modifyObject clearRetiredChildren
         dsimp only
-        rw [RHTable.modify_eq_mapValueAt _ _, RHTable.modify_eq_mapValueAt _ _,
+        rw [ObjectStore.modify_eq_mapValueAt _ _, ObjectStore.modify_eq_mapValueAt _ _,
           ObjectStore.mapValueAt_comm _ _ _ hne]
       · rename_i hNot
         exact absurd (by unfold storeLeavesIndexAndTypes storeKeepsKind; rw [hy]; rfl) hNot
@@ -1043,12 +1043,12 @@ theorem retireCarved_clearRetiredChildren (ec : Concurrency.CoreId) (st : System
     intro hNU
     unfold clearRetiredChildren
     cases hx : st.objects[x]? with
-    | none => rw [RHTable.mapValueAt_of_get?_none hx]
+    | none => rw [ObjectStore.mapValueAt_of_getElem?_none hx]
     | some v =>
-      rw [RHTable.mapValueAt_congr hx (G := id) (by
+      rw [ObjectStore.mapValueAt_congr hx (G := id) (by
         cases v with
         | untyped u => exact absurd hx (hNU u)
-        | _ => rfl), RHTable.mapValueAt_id]
+        | _ => rfl), ObjectStore.mapValueAt_id]
   by_cases hU : ∃ u, st.objects[x]? = some (.untyped u)
   · obtain ⟨u, hu⟩ := hU
     have hS := clearRetiredChildren_objects_self st x
@@ -1069,7 +1069,7 @@ theorem retireCarved_clearRetiredChildren (ec : Concurrency.CoreId) (st : System
     have hUS : (st.getUntyped? x).isSome = true := by
       unfold SystemState.getUntyped?; rw [hu']; rfl
     have hEr : (clearRetiredChildren st x).objects.erase x = st.objects.erase x :=
-      RHTable.erase_mapValueAt _ _ _
+      ObjectStore.erase_mapValueAt _ _ _
     unfold retireCarvedObject
     rw [if_pos (hG _ hUC), if_pos (hG _ hUS), hVs, hVs']
     dsimp only
@@ -1274,8 +1274,7 @@ theorem storeUntypedWith_frame (st : SystemState) (w : SeLe4n.ObjId)
         storeObject_scheduler_eq _ _ _ _ hS, storeObject_machine_eq _ _ _ _ hS,
         storeObject_cdt_eq _ _ _ _ hS, fun oid => ?_⟩
       · rw [hObj]
-        exact SeLe4n.Kernel.RobinHood.RHTable.insert_size_lt_capacity _ _ _ hInv hSz
-          st.objects.hCapGe4
+        exact ObjectStore.insert_size_lt_capacity _ _ _ hInv hSz
       · by_cases hK : oid = w
         · subst hK
           exact .inr ⟨U, rfl, hW, storeObject_objects_eq _ _ _ _ hInv hS⟩

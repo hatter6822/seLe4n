@@ -1950,7 +1950,7 @@ theorem replyStashedAt_eq_replyIsStashed {st : SystemState}
             | .blockedOnReceive _ => t.pendingReceiveReply == some rid
             | _ => false
         | _ => false) k v) = true
-  rw [RobinHood.RHTable.fold_or_false_iff _ _ hObjInv]
+  rw [ObjectStore.fold_or_false_iff _ _ hObjInv]
   constructor
   · unfold SystemState.replyStashedAt
     intro hA

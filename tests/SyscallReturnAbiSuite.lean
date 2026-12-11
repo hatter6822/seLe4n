@@ -1868,7 +1868,7 @@ private def mappedBuffersState (rxWrite : Bool) : SystemState :=
   let bufCap (fr : SeLe4n.ObjId) (w : Bool) : Capability :=
     { target := .object fr,
       rights := SeLe4n.Model.AccessRightSet.ofList (if w then [.read, .write] else [.read]) }
-  let withCap (objs : SeLe4n.Kernel.RobinHood.RHTable SeLe4n.ObjId KernelObject)
+  let withCap (objs : SeLe4n.Model.ObjectStore)
       (t : SeLe4n.ThreadId) (c : Capability) :=
     match objs.get? t.toObjId with
     | some (.tcb tcb) => objs.insert t.toObjId (.tcb { tcb with spaceCells := tcb.spaceCells.set 2 (some c) })

@@ -2291,40 +2291,40 @@ built once per closed state and kept for the kernel's life. -/
 @[noinline, never_extract]
 def SystemState.bootEmpty (_ : Unit) : SystemState :=
   { (default : SystemState) with
-    objects := RHTable.emptyFresh bootTableCapacity four_le_bootTableCapacity }
+    objects := ObjectStore.emptyFresh bootTableCapacity four_le_bootTableCapacity }
 
 /-- WS-UC UC3: the boot's empty state has the default state's every field but the
 two tables. -/
 theorem SystemState.bootEmpty_eq :
     SystemState.bootEmpty () =
       { (default : SystemState) with
-        objects := RHTable.empty bootTableCapacity four_le_bootTableCapacity } := rfl
+        objects := ObjectStore.empty bootTableCapacity four_le_bootTableCapacity } := rfl
 
 @[simp] theorem SystemState.bootEmpty_objects :
-    (SystemState.bootEmpty ()).objects = RHTable.empty bootTableCapacity four_le_bootTableCapacity :=
+    (SystemState.bootEmpty ()).objects = ObjectStore.empty bootTableCapacity four_le_bootTableCapacity :=
   rfl
 
 /-- The boot's empty store holds no object. -/
 theorem SystemState.bootEmpty_objects_getElem? (k : SeLe4n.ObjId) :
     (SystemState.bootEmpty ()).objects[k]? = none :=
-  RHTable.getElem?_empty _ _ _
+  ObjectStore.getElem?_empty _ _ _
 
 /-- The default state's store holds no object. -/
 theorem SystemState.default_objects_getElem? (k : SeLe4n.ObjId) :
     (default : SystemState).objects[k]? = none :=
-  RHTable.getElem?_empty _ _ _
+  ObjectStore.getElem?_emptyCollection _
 
 
 /-- WS-UC UC3: the boot's empty state satisfies `allTablesInvExtK`: its tables
 are empty, the two boot-sized ones as much as the default's. -/
 theorem SystemState.bootEmpty_allTablesInvExtK :
     (SystemState.bootEmpty ()).allTablesInvExtK := by
-  exact SeLe4n.Kernel.RobinHood.RHTable.empty_invExtK _ four_le_bootTableCapacity
+  exact ObjectStore.invExtK_empty _ four_le_bootTableCapacity
 
 /-- The default state's object store has an empty `toList`. -/
 theorem default_objects_toList_empty :
     (default : SystemState).objects.toList = [] :=
-  RHTable.toList_empty _ _
+  ObjectStore.toList_emptyCollection
 
 -- ============================================================================
 -- WS-SM SM7.A — TLB-shootdown state invariants on the default SystemState
@@ -2531,7 +2531,7 @@ so the read allocates nothing; the inlined read's `some` meets its caller's
 
 theorem SystemState.objects_get?_eq_objectEntry? (st : SystemState) (id : SeLe4n.ObjId) :
     st.objects[id]? = (st.objectEntry? id).map SeLe4n.Kernel.RobinHood.RHEntry.value :=
-  SeLe4n.Kernel.RobinHood.RHTable.get?_eq_getEntry?_map st.objects id
+  ObjectStore.get?_eq_getEntry?_map st.objects id
 
 abbrev Kernel := SeLe4n.KernelM SystemState KernelError
 
@@ -2714,8 +2714,8 @@ theorem SystemState.objects_insert_eq_insertNoResize {st : SystemState}
 theorem default_objectCount_le_maxObjects :
     objectCount_le_maxObjects (default : SystemState) := by
   unfold objectCount_le_maxObjects objectCountBounded maxObjects
-  show (RHTable.empty 16 (by omega) : RHTable SeLe4n.ObjId KernelObject).size ≤ 65536
-  simp [RHTable.empty]
+  show ({} : ObjectStore).size ≤ 65536
+  simp [ObjectStore.size_emptyCollection]
 
 /-- WS-SX SX53.2 part 8: **the ASID pool object at `oid`**, `none` when `oid`
 holds no pool. -/
@@ -3199,7 +3199,7 @@ theorem storeObject_size_le_of_some {st st' : SystemState} {id : SeLe4n.ObjId}
     st'.objects.size ≤ st.objects.size := by
   unfold storeObject at hStore; cases hStore
   show (st.objects.insert id obj).size ≤ _
-  exact RHTable.size_insert_le_of_get? st.objects id obj old hInv
+  exact ObjectStore.size_insert_le_of_getElem? st.objects id obj old hInv
     hOld
 
 /-- WS-UC UC2: **the index-set ghost after a store**: a stored ID leaves it, a
@@ -3361,7 +3361,7 @@ theorem storeObject_capacity_safe_of_existing
     objectCountBounded st' := by
   unfold objectCountBounded at hBound ⊢
   unfold storeObject at hStore; cases hStore
-  exact Nat.le_trans (RHTable.size_insert_le_of_get? st.objects id obj w hObjInv
+  exact Nat.le_trans (ObjectStore.size_insert_le_of_getElem? st.objects id obj w hObjInv
     hExists) hBound
 
 def setCurrentThread (tid : Option SeLe4n.ThreadId) : Kernel Unit :=
@@ -7219,13 +7219,13 @@ theorem SystemState.bookkeepingAgreesUnbounded.objectIndex_length {st : SystemSt
     (h : SystemState.bookkeepingAgreesUnbounded st)
     (hK : st.objects.invExtK) : st.objectIndex.length = st.objects.size := by
   apply Nat.le_antisymm
-  · exact RHTable.length_le_size_of_nodup_present st.objects hK.1 _ h.nodup
-      (fun k hk => by simpa [RHTable_getElem?_eq_get?] using (h.index k).mp hk)
+  · exact ObjectStore.length_le_size_of_nodup_present st.objects hK.1 _ h.nodup
+      (fun k hk => (h.index k).mp hk)
   · have hInj : ∀ a b : SeLe4n.ObjId, a.val = b.val → a = b := fun a b e => SeLe4n.ObjId.ext e
-    have hS := RHTable.size_le_length_of_keys_mem (fun o : SeLe4n.ObjId => o.val) hInj
+    have hS := ObjectStore.size_le_length_of_keys_mem (fun o : SeLe4n.ObjId => o.val) hInj
       (st.objectIndex.map (·.val)) (List.Pairwise.map _ (fun a b hab e => hab (hInj a b e)) h.nodup)
       st.objects hK.1 hK.2.1 (fun k v hkv => List.mem_map.mpr
-        ⟨k, (h.index k).mpr (by simp [RHTable_getElem?_eq_get?, hkv]), rfl⟩)
+        ⟨k, (h.index k).mpr (by simp [hkv]), rfl⟩)
     simpa using hS
 
 /-- WS-UC UC2: **the bookkeeping still agrees after a step that keeps the ghosts
@@ -7275,10 +7275,9 @@ def SystemState.objectIds (st : SystemState) : List SeLe4n.ObjId :=
 theorem SystemState.bookkeepingAgreesUnbounded.objectIds_perm {st : SystemState}
     (h : SystemState.bookkeepingAgreesUnbounded st) (hInv : st.objects.invExt) :
     st.objectIds.Perm st.objectIndex :=
-  SeLe4n.Model.perm_of_nodup_of_mem_iff (SeLe4n.Model.toList_keys_nodup _ hInv) h.nodup
+  SeLe4n.Model.perm_of_nodup_of_mem_iff (ObjectStore.toList_keys_nodup _ hInv) h.nodup
     fun a => by
-      rw [SystemState.objectIds, SeLe4n.Model.mem_toList_keys_iff _ hInv, h.index a]
-      exact Iff.rfl
+      rw [SystemState.objectIds, ObjectStore.mem_toList_keys_iff _ hInv, h.index a]
 
 /-- WS-UC UC2: a stored ID is in the index set on a state whose bookkeeping
 agrees, and an ID the object table does not hold is not. -/
@@ -7295,7 +7294,7 @@ whose bookkeeping agrees: its entries are a permutation of the index
 theorem SystemState.bookkeepingAgreesUnbounded.objects_size_eq {st : SystemState}
     (h : SystemState.bookkeepingAgreesUnbounded st) (hInv : st.objects.invExt) :
     st.objects.size = st.objectIndex.length := by
-  rw [← SeLe4n.Model.toList_length st.objects hInv, ← (h.objectIds_perm hInv).length_eq,
+  rw [← ObjectStore.toList_length st.objects hInv, ← (h.objectIds_perm hInv).length_eq,
     SystemState.objectIds, List.length_map]
 
 /-- **The index holds at most `maxObjects` objects**, by the counting
@@ -7815,7 +7814,7 @@ theorem rewriteObject_preserves_objectCountBounded (st : SystemState) (id : SeLe
     (hB : objectCountBounded st) :
     objectCountBounded (st.rewriteObject id new h) := by
   obtain ⟨old, hOld, -, -⟩ := h
-  exact Nat.le_trans (RHTable.size_insert_le_of_get? st.objects id new old hInv
+  exact Nat.le_trans (ObjectStore.size_insert_le_of_getElem? st.objects id new old hInv
     hOld) hB
 
 theorem rewriteObject_preserves_objectIndexSetSync (st : SystemState) (id : SeLe4n.ObjId)
@@ -8047,7 +8046,7 @@ theorem modifyObjectInPlace_of_id (st : SystemState) (id : SeLe4n.ObjId)
     (f : KernelObject → KernelObject) (hf : ∀ o, f o = o) :
     st.modifyObjectInPlace id f = st := by
   unfold modifyObjectInPlace
-  rw [SeLe4n.Kernel.RobinHood.RHTable.modifyInPlace_of_id _ _ _ hf]
+  rw [ObjectStore.modifyInPlace_of_id _ _ _ hf]
 
 /-- WS-ZA ZA1.6: the object update a TCB update performs. -/
 @[inline] def mapTcbObject (f : TCB → TCB) : KernelObject → KernelObject
@@ -8794,7 +8793,7 @@ the same on both sides. -/
 theorem updateTcb_objects_size (st : SystemState) (tid : SeLe4n.ThreadId) (f : TCB → TCB)
     (hInv : st.objects.invExt) :
     (st.updateTcb tid f).objects.size = st.objects.size := by
-  refine SeLe4n.Model.size_eq_of_present_iff _ _
+  refine ObjectStore.size_eq_of_present_iff _ _
     (updateTcb_preserves_objects_invExt st tid f hInv) hInv fun k => ?_
   change (st.updateTcb tid f).objects[k]? ≠ none ↔ st.objects[k]? ≠ none
   by_cases hk : tid.toObjId = k
@@ -8811,7 +8810,7 @@ theorem updateTcb_objects_size (st : SystemState) (tid : SeLe4n.ThreadId) (f : T
 theorem objects_size_insert_of_present (st : SystemState) (k : SeLe4n.ObjId) (o : KernelObject)
     (hInv : st.objects.invExt) (h : st.objects[k]? ≠ none) :
     (st.objects.insert k o).size = st.objects.size := by
-  refine SeLe4n.Model.size_eq_of_present_iff _ _
+  refine ObjectStore.size_eq_of_present_iff _ _
     (ObjectStore.invExt_insert st.objects k o hInv) hInv fun x => ?_
   show (st.objects.insert k o)[x]? ≠ none ↔ st.objects[x]? ≠ none
   by_cases hk : x = k

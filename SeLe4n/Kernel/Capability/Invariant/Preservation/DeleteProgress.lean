@@ -44,30 +44,10 @@ open SeLe4n.Model
 -- §1  The store's keys, each once
 -- ============================================================================
 
-/-- **The store's keys are each listed once**: no two occupied entries of its
-table share a key (`noDupKeys`). -/
+/-- **The store's keys are each listed once.** -/
 theorem objectKeys_nodup {st : SystemState} (hInv : st.objects.invExt) :
-    (objectKeys st).Nodup := by
-  unfold objectKeys
-  apply List.pairwise_filterMap.2
-  apply List.pairwise_iff_getElem.2
-  intro i j hi hj hij b hb b' hb' e
-  subst e
-  have hiC : i < st.objects.capacity := by
-    rw [← st.objects.hSlotsLen]; simpa using hi
-  have hjC : j < st.objects.capacity := by
-    rw [← st.objects.hSlotsLen]; simpa using hj
-  rw [Array.getElem_toList] at hb hb'
-  cases hI : st.objects.slots[i] with
-  | none => rw [hI] at hb; cases hb
-  | some ei =>
-    cases hJ : st.objects.slots[j] with
-    | none => rw [hJ] at hb'; cases hb'
-    | some ej =>
-      rw [hI] at hb; rw [hJ] at hb'
-      simp only [Option.map_some, Option.some.injEq] at hb hb'
-      have := hInv.2.2.1 i j hiC hjC ei ej hI hJ (by rw [hb, hb']; exact beq_self_eq_true _)
-      omega
+    (objectKeys st).Nodup :=
+  ObjectStore.keys_nodup hInv
 
 -- ============================================================================
 -- §2  The measure

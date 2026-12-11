@@ -186,7 +186,8 @@ queue is populated. -/
 private def buildUnqueued (builder : BootstrapBuilder) : SystemState :=
   {
     machine := builder.machine
-    objects := SeLe4n.Kernel.RobinHood.RHTable.ofList builder.objects
+    objects := builder.objects.foldl (fun acc kv => acc.insert kv.1 kv.2)
+      (ObjectStore.empty 16 (by decide))
     objectIndexGhost := SeLe4n.Erased.mk (builder.objects.map Prod.fst)
     objectIndexSetGhost := SeLe4n.Erased.mk
       (SeLe4n.GhostSet.ofList (builder.objects.map Prod.fst))

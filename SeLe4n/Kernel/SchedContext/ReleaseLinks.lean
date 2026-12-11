@@ -749,8 +749,8 @@ noncomputable def releaseUnlinkOn (st : SystemState) (c : CoreId) (s : SeLe4n.Sc
 /-- WS-ZA ZA6.3: `releaseUnlinkOn`'s object writes, handed the predecessor `p`
 and the successor `n`: `s` marked on no queue, and its predecessor (when it has
 one) linked to `n`, each context in its slot. -/
-@[noinline] def releaseUnlinkObjects (objs : RHTable SeLe4n.ObjId KernelObject)
-    (s : SeLe4n.SchedContextId) (p n : Nat) : RHTable SeLe4n.ObjId KernelObject :=
+@[noinline] def releaseUnlinkObjects (objs : SeLe4n.Model.ObjectStore)
+    (s : SeLe4n.SchedContextId) (p n : Nat) : SeLe4n.Model.ObjectStore :=
   let o := objs.mapValueAt s.toObjId (mapSchedContextObject SchedContext.leaveRelease)
   if p = 0 then o
   else o.mapValueAt (decode p).toObjId (mapSchedContextObject (SchedContext.withReleaseNext n))
@@ -815,8 +815,8 @@ noncomputable def releaseLinkIn (st : SystemState) (c : CoreId) (s : SeLe4n.Sche
 /-- WS-ZA ZA6.3: `releaseLinkIn`'s object writes, handed the predecessor `p` and
 the successor `n`: `s` linked to `n` at `t` on core `c`, and its predecessor
 (when it has one) linked to `s`, each context in its slot. -/
-@[noinline] def releaseLinkObjects (objs : RHTable SeLe4n.ObjId KernelObject) (c : CoreId)
-    (s : SeLe4n.SchedContextId) (t p n : Nat) : RHTable SeLe4n.ObjId KernelObject :=
+@[noinline] def releaseLinkObjects (objs : SeLe4n.Model.ObjectStore) (c : CoreId)
+    (s : SeLe4n.SchedContextId) (t p n : Nat) : SeLe4n.Model.ObjectStore :=
   let o := objs.mapValueAt s.toObjId (mapSchedContextObject (SchedContext.joinRelease c n t))
   if p = 0 then o
   else o.mapValueAt (decode p).toObjId (mapSchedContextObject (SchedContext.withReleaseNext (code s)))

@@ -334,14 +334,14 @@ theorem notificationLinksAgree_of_unlink {st st' : SystemState} (h : notificatio
     · rw [hsnd s hsb]; exact h t s
 
 /-- A record update's object store is the one it names. -/
-private theorem objects_withObjects (st : SystemState) (O : RobinHood.RHTable SeLe4n.ObjId KernelObject) :
+private theorem objects_withObjects (st : SystemState) (O : ObjectStore) :
     ({ st with objects := O } : SystemState).objects = O := rfl
 
-private theorem objects_insert_self (t : RobinHood.RHTable SeLe4n.ObjId KernelObject)
+private theorem objects_insert_self (t : ObjectStore)
     (k : SeLe4n.ObjId) (v : KernelObject) (h : t.invExt) : (t.insert k v)[k]? = some v :=
   ObjectStore.getElem?_insert_self t k v h
 
-private theorem objects_insert_ne (t : RobinHood.RHTable SeLe4n.ObjId KernelObject)
+private theorem objects_insert_ne (t : ObjectStore)
     {k k' : SeLe4n.ObjId} (v : KernelObject) (hNe : k ≠ k') (h : t.invExt) :
     (t.insert k v)[k']? = t[k']? :=
   ObjectStore.getElem?_insert_ne t v (Ne.symm hNe) h

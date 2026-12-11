@@ -88,12 +88,12 @@ theorem updateTcb_eq_mapTcbInPlace (st : SystemState) (x : SeLe4n.ThreadId) (f :
     have hg := objects_get?_of_getTcb? h
     rw [ObjectStore.insert_eq_mapValueAt_of_findsKey _ (ObjectStore.findsKey_of_getElem? hg)]
     congr 1
-    exact RHTable.mapValueAt_congr hg rfl
+    exact ObjectStore.mapValueAt_congr hg rfl
   | none =>
     rw [updateTcb_eq_self_of_none h]
     unfold mapTcbInPlace
     cases hg : st.objects[x.toObjId]? with
-    | none => rw [RHTable.mapValueAt_of_get?_none hg]
+    | none => rw [ObjectStore.mapValueAt_of_getElem?_none hg]
     | some o =>
       have hid : KernelObject.mapTcb f o = id o := by
         cases o with
@@ -103,7 +103,7 @@ theorem updateTcb_eq_mapTcbInPlace (st : SystemState) (x : SeLe4n.ThreadId) (f :
             (getTcb?_eq_some_iff st x t).mpr hg
           rw [h] at this; cases this
         | _ => rfl
-      rw [RHTable.mapValueAt_congr hg hid, RHTable.mapValueAt_id]
+      rw [ObjectStore.mapValueAt_congr hg hid, ObjectStore.mapValueAt_id]
 
 /-- **An object update is a slot write**: it rewrites a present key, and an
 insert at a present key never resizes. -/
@@ -111,7 +111,7 @@ theorem modifyObject_eq_mapValueAt (st : SystemState) (x : SeLe4n.ObjId)
     (F : KernelObject → KernelObject) :
     st.modifyObject x F = { st with objects := st.objects.mapValueAt x F } := by
   unfold modifyObject
-  rw [RHTable.modify_eq_mapValueAt _ _]
+  rw [ObjectStore.modify_eq_mapValueAt _ _]
 
 theorem getTcb?_mapTcbInPlace (st : SystemState) (t : SeLe4n.ThreadId) (g : TCB → TCB)
     (y : SeLe4n.ThreadId) :

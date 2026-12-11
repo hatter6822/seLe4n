@@ -830,10 +830,9 @@ theorem projectObjectIndexByTable_eq (ctx : LabelingContext) (observer : IfObser
     projectObjectIndexByTable ctx observer st = projectObjectIndex ctx observer st := by
   unfold projectObjectIndexByTable projectObjectIndex
   apply sortObjIds_eq_of_perm
-  refine perm_of_nodup_of_mem_iff ((toList_keys_nodup _ hInv).filter _) (hA.nodup.filter _) ?_
+  refine perm_of_nodup_of_mem_iff ((ObjectStore.toList_keys_nodup _ hInv).filter _) (hA.nodup.filter _) ?_
   intro a
-  simp only [List.mem_filter, mem_toList_keys_iff _ hInv, hA.index]
-  exact Iff.rfl
+  simp only [List.mem_filter, ObjectStore.mem_toList_keys_iff _ hInv, hA.index]
 
 /-- **A service registration carries the label of the endpoint it names.**  The
 registry is reached only through an endpoint: the register writes the

@@ -159,19 +159,19 @@ theorem insert {k : SeLe4n.ObjId} {obj pre : KernelObject}
     fun h => hO ▸ ObjectStore.invExt_insert st.objects k obj h
   have hP : poolsKeptFrom st' st := fun h => ⟨hInv h, fun oid => by
     have hAt : st'.objects[k]? = some obj := by
-      rw [hO, RHTable_getElem?_eq_get?]
+      rw [hO]
       exact ObjectStore.getElem?_insert_self st.objects k obj h
     refine SystemState.asidPoolAt?_of_pointwise hPre hAt (fun j hj => ?_) (hKind ▸ hNotPool) hNotPool oid
-    rw [hO, RHTable_getElem?_eq_get?, RHTable_getElem?_eq_get?]
+    rw [hO]
     exact ObjectStore.getElem?_insert_ne st.objects obj hj h⟩
   exact of_mappingFactsKept hInv
     (fun h j => by
-      rw [hO]; simp only [RHTable_getElem?_eq_get?]
+      rw [hO]
       by_cases hj : k = j
       · subst hj
         refine .inr ⟨pre, obj, ?_, ObjectStore.getElem?_insert_self st.objects k obj h,
           hKind, hNotCnode, hSlots, hMapping⟩
-        rw [← RHTable_getElem?_eq_get?]; exact hPre
+        exact hPre
       · exact .inl (ObjectStore.getElem?_insert_ne st.objects obj (Ne.symm hj) h)) (hG hP)
 
 /-- A witnessed in-place rewrite (`rewriteObject`: same kind, never a CNode)

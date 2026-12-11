@@ -446,10 +446,8 @@ discharged by a hypothesis that is true on the wake paths:
   already present, which is the identity: an insert at a present key never
   resizes.
 
-The last is exactly `RHTable.insert_eq_self_of_get?`: a Robin Hood table has
-no extensionality principle, so "the insert writes back what was already there"
-had to be proved structurally, by showing the insert walk and the lookup walk
-run in lockstep down the same probe sequence. -/
+The last is exactly `ObjectStore.insert_eq_self_of_getElem?`: writing an id the
+object it already holds changes nothing. -/
 theorem wakeThread_bootCore_eq_ensureRunnable (st : SystemState) (tid : SeLe4n.ThreadId)
     (tcb : TCB)
     (hTcb : st.getTcb? tid = some tcb)
@@ -477,7 +475,7 @@ theorem wakeThread_bootCore_eq_ensureRunnable (st : SystemState) (tid : SeLe4n.T
     rw [← hReady, TCB.setIpcState_ipcState]
   have hObj : st.objects.insert tid.toObjId (.tcb (tcb.setIpcState .ready))
       = st.objects := by
-    refine SeLe4n.Kernel.RobinHood.RHTable.insert_eq_self_of_get? _ _ _ ?_
+    refine ObjectStore.insert_eq_self_of_getElem? ?_
     have hRaw := (SystemState.getTcb?_eq_some_iff st tid tcb).mp hTcb
     rw [hEta]
     exact hRaw

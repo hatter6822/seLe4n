@@ -51,8 +51,8 @@ def _root_.SeLe4n.Kernel.RunQueueEnds.bucketHead (e : RunQueueEnds) (p : SeLe4n.
 
 /-- `runPrependLinks`'s three TCB writes, on the object table alone, given the
 queue's and the bucket's first codes. -/
-def prependLinkObjects (o : RHTable SeLe4n.ObjId KernelObject) (c : CoreId) (t : SeLe4n.ThreadId)
-    (p : SeLe4n.Priority) (qhead bhead : Nat) : RHTable SeLe4n.ObjId KernelObject :=
+def prependLinkObjects (o : SeLe4n.Model.ObjectStore) (c : CoreId) (t : SeLe4n.ThreadId)
+    (p : SeLe4n.Priority) (qhead bhead : Nat) : SeLe4n.Model.ObjectStore :=
   let o1 := o.mapValueAt t.toObjId (KernelObject.mapTcb fun x => { x with
     runCoreCode := c.val + 1, runPrio := p, runPrevCode := 0, runNextCode := qhead,
     runBucketPrevCode := 0, runBucketNextCode := bhead })

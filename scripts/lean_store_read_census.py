@@ -127,6 +127,8 @@ _TABLE_OPS = {
     "set": "write",
     "fold": "sweep",
     "toList": "sweep",
+    # What a walk sees of the object store through a view, slot by slot.
+    "slotView": "sweep",
     "contains": "other",
     # Whether the key is present (the insert then writes its slot in place and
     # never resizes), and whether an insert of an absent key is due a resize:
@@ -161,6 +163,8 @@ _TABLE_OPS = {
     "keys": "other",
     "size_eq": "other",
     "ascending": "other",
+    # `ObjectStore`'s one field, its representation: a projection.
+    "table": "other",
 }
 
 

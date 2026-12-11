@@ -3947,7 +3947,8 @@ end KernelObjectType
 
 namespace KernelObject
 
-/-- T5-C (M-NEW-5): Object well-formedness predicate parameterized by the object store.
+/-- T5-C (M-NEW-5): Object well-formedness predicate parameterized by the object
+store's lookup (`(st.objects[·]?)`).
 
 For each object kind, this checks structural validity constraints that must hold
 at construction time:
@@ -3965,11 +3966,11 @@ at construction time:
 - **Reply**: must start inert (WS-SM SM6.D, see below).
 - **Frame**: page-aligned (WS-BP BP7.1, `FrameObject.wellFormed`). -/
 def wellFormed (obj : KernelObject)
-    (objects : SeLe4n.Kernel.RobinHood.RHTable SeLe4n.ObjId KernelObject) : Prop :=
+    (objects : SeLe4n.ObjId → Option KernelObject) : Prop :=
   match obj with
   | .tcb t =>
-      objects[t.cspaceRoot]? ≠ none ∧
-      objects[t.vspaceRoot]? ≠ none
+      objects t.cspaceRoot ≠ none ∧
+      objects t.vspaceRoot ≠ none
   | .cnode c => 0 < c.radixWidth
   | .endpoint _ => True
   | .notification _ => True
@@ -4025,7 +4026,7 @@ def embeddedIdentityMatches (obj : KernelObject) (key : SeLe4n.ObjId) : Bool :=
 
 /-- T5-C: `wellFormed` is decidable for all object kinds, enabling runtime validation. -/
 instance (obj : KernelObject)
-    (objects : SeLe4n.Kernel.RobinHood.RHTable SeLe4n.ObjId KernelObject) :
+    (objects : SeLe4n.ObjId → Option KernelObject) :
     Decidable (obj.wellFormed objects) := by
   unfold wellFormed
   match obj with

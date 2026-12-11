@@ -1120,12 +1120,12 @@ def cnodeSlotHeapBytes : Nat := 256
 over-approximated: the slot's pointer, its `some` cell and the entry record. -/
 def rhSlotHeapBytes : Nat := 64
 
-/-- **The heap an insert into `t` takes for its resize**: the doubled table,
+/-- **The heap an insert into the object store `t` takes for its growth**: the doubled table,
 `2 · capacity` slots, when the insert's load check (`RHTable.resizeDue`: the
 insert would bring the load to 75%) can resize it, and nothing otherwise.  The
 check's other half, that the key is absent, is not asked, so the bound
 over-approximates. -/
-def rhInsertResizeHeapBytes {α β : Type} (t : SeLe4n.Kernel.RobinHood.RHTable α β) : Nat :=
+def rhInsertResizeHeapBytes (t : SeLe4n.Model.ObjectStore) : Nat :=
   if (t.size + 1) * 4 ≥ t.capacity * 3 then t.capacity * 2 * rhSlotHeapBytes else 0
 
 /-- WS-UC UC3: **a boot-sized store's insert takes no resize heap**: on a store

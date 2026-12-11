@@ -3719,7 +3719,7 @@ a caller that knows the removed node has no predecessor discharges it by `simp`
 instead of inventing one. -/
 theorem queueNeighbourPatch_preserves_projection_high
     (ctx : LabelingContext) (observer : IfObserver) (st : SystemState)
-    (objs : RHTable SeLe4n.ObjId KernelObject)
+    (objs : SeLe4n.Model.ObjectStore)
     (nid? : Option SeLe4n.ThreadId) (upd : TCB → TCB)
     (hHigh : ∀ n : SeLe4n.ThreadId, nid? = some n →
         objectObservable ctx observer n.toObjId = false)
@@ -3832,7 +3832,7 @@ theorem endpointQueueRemove_preserves_projection_and_invExt
   | some tcb =>
     -- the two chain steps, each carrying the projection equality *back to `st`*
     -- so the four writes compose without four transitivity hops at the leaves
-    have keyIns : ∀ (o : RHTable SeLe4n.ObjId KernelObject),
+    have keyIns : ∀ (o : SeLe4n.Model.ObjectStore),
         (projectState ctx observer { st with objects := o } = projectState ctx observer st
           ∧ o.invExt) →
         ∀ (k : SeLe4n.ObjId) (v : KernelObject),
@@ -3843,7 +3843,7 @@ theorem endpointQueueRemove_preserves_projection_and_invExt
       exact ⟨(objects_insert_preserves_projection_high ctx observer
                 { st with objects := o } k v hk hi).trans hp,
              ObjectStore.invExt_insert _ _ _ hi⟩
-    have keyPatch : ∀ (o : RHTable SeLe4n.ObjId KernelObject),
+    have keyPatch : ∀ (o : SeLe4n.Model.ObjectStore),
         (projectState ctx observer { st with objects := o } = projectState ctx observer st
           ∧ o.invExt) →
         ∀ (nid? : Option SeLe4n.ThreadId) (upd : TCB → TCB),

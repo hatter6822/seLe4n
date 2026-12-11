@@ -2239,7 +2239,7 @@ def writeFfiRegistersToTcbImpl (st : SystemState) (tid : SeLe4n.ThreadId)
       have hObj : st.objects.get? tid.toObjId = some (.tcb t) :=
         (SystemState.getTcb?_eq_some_iff st tid t).mp hx
       rw [SystemState.updateTcb_eq_of_some hx, ffiRegisterSpill_of_held _ _ _ _ _ _ _ _ t hc,
-        SeLe4n.Kernel.RobinHood.RHTable.insert_eq_self_of_get? _ _ _ hObj]
+        ObjectStore.insert_eq_self_of_getElem? hObj]
     · rfl
   · rfl
 

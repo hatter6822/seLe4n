@@ -510,17 +510,17 @@ theorem setThreadCpuAffinity_getSchedContext? (st : SystemState)
   have hObjEq : st'.objects = st.objects.insert targetTid.toObjId (.tcb { tcb with cpuAffinity := affinity }) := by
     rw [← h]; exact SystemState.rewriteObject_objects _ _ _ _
   have hTcbGet : st.objects.get? targetTid.toObjId = some (.tcb tcb) := by
-    rw [← RHTable_getElem?_eq_get?]
+    rw [← ObjectStore.getElem?_eq_get?]
     exact (SystemState.getTcb?_eq_some_iff st targetTid tcb).mp hTcb
   by_cases hKey : scId''.toObjId = targetTid.toObjId
   · -- same object id: both `getSchedContext?` lookups land on a `.tcb` ⇒ `none`.
     have hPostNone : st'.getSchedContext? scId'' = none := by
       apply SystemState.getSchedContext?_none_of_tcb _ scId'' { tcb with cpuAffinity := affinity }
-      rw [RHTable_getElem?_eq_get?, hObjEq, hKey]
+      rw [ObjectStore.getElem?_eq_get?, hObjEq, hKey]
       exact ObjectStore.getElem?_insert_self st.objects targetTid.toObjId _ hInv
     have hPreNone : st.getSchedContext? scId'' = none := by
       apply SystemState.getSchedContext?_none_of_tcb _ scId'' tcb
-      rw [RHTable_getElem?_eq_get?, hKey]; exact hTcbGet
+      rw [ObjectStore.getElem?_eq_get?, hKey]; exact hTcbGet
     rw [hPostNone, hPreNone]
   · -- different object id: the lookup is framed (`.get?` method form).
     have hframe : (st.objects.insert targetTid.toObjId (.tcb { tcb with cpuAffinity := affinity })).get? scId''.toObjId
@@ -528,7 +528,7 @@ theorem setThreadCpuAffinity_getSchedContext? (st : SystemState)
       ObjectStore.getElem?_insert_ne st.objects _ hKey hInv
     unfold SystemState.getSchedContext?
     rw [hObjEq]
-    simp only [RHTable_getElem?_eq_get?]
+    simp only [ObjectStore.getElem?_eq_get?]
     rw [hframe]
 
 -- §6c  Migration-level affinity behaviour (on a consistent input state) — the

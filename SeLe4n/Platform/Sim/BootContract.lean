@@ -76,7 +76,7 @@ def simBootContract : BootBoundaryContract :=
 /-- AJ3-D / AK9-B: Simulation boot contract `objectStoreEmptyAtBoot` holds. -/
 theorem simBootContract_objectStoreEmptyAtBoot_holds :
     simBootContract.objectStoreEmptyAtBoot := by
-  show ({} : SeLe4n.Kernel.RobinHood.RHTable SeLe4n.ObjId KernelObject).size = 0
+  show ({} : SeLe4n.Model.ObjectStore).size = 0
   rfl
 
 /-- AJ3-D: Simulation boot contract irqRangeValid holds. -/
@@ -89,7 +89,7 @@ theorem simBootContract_irqRangeValid_holds :
     the default state. The default `RHTable` is empty by construction. -/
 theorem simBootContract_objectType_holds :
     simBootContract.objectTypeMetadataConsistent := by
-  show ({} : SeLe4n.Kernel.RobinHood.RHTable SeLe4n.ObjId KernelObject).size = 0
+  show ({} : SeLe4n.Model.ObjectStore).size = 0
   rfl
 
 /-- AI5-B (H-02): Simulation interrupt contract with GIC-400 range validation.

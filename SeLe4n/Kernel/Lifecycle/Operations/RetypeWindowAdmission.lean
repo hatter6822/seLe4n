@@ -192,7 +192,7 @@ theorem setSlotLinkWords_tablesGrow {s : SystemState} (hInv : s.objects.invExt) 
     rcases SystemState.setSlotLinkWords_of_object hob sl f c w with e | ⟨_, e⟩
     · rw [e]
       exact ⟨ObjectStore.invExt_insert _ _ _ hInv,
-        Nat.le_trans (RobinHood.RHTable.size_insert_le_of_get? s.objects o _ ob hInv
+        Nat.le_trans (ObjectStore.size_insert_le_of_getElem? s.objects o _ ob hInv
           hob) (by omega),
         ObjectStore.capacity_le_insert _ _ _, rfl, rfl⟩
     · rw [e]; exact RetypeTablesGrow.of_objects_eq hInv rfl rfl 0
@@ -570,8 +570,8 @@ theorem alignedCarveIndex_window (req : CarveRequest) (ut : UntypedObject) {a0 :
 most `j` of a window's `n` new keys, `j < n`, and is no smaller than the table
 the window was checked on, resizes on its next insert into no more than the
 window's bound. -/
-theorem rhInsertResizeHeapBytes_le_window {α β : Type} [BEq α] [Hashable α] [LawfulBEq α]
-    {t : SeLe4n.Kernel.RobinHood.RHTable α β} {size capacity n j : Nat}
+theorem rhInsertResizeHeapBytes_le_window
+    {t : SeLe4n.Model.ObjectStore} {size capacity n j : Nat}
     (hS : t.size ≤ size + j) (hj : j < n) (hC : capacity ≤ t.capacity) :
     rhInsertResizeHeapBytes t ≤ rhWindowResizeHeapBytes size capacity n := by
   unfold rhInsertResizeHeapBytes rhWindowResizeHeapBytes rhSlotHeapBytes

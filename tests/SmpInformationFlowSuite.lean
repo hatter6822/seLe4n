@@ -3228,18 +3228,18 @@ private def runFixtureChecks : IO Unit := do
     (decide ((probeState.objects[cnRoot]?).isSome = true ∧
              (probeState.objects[vsRoot]?).isSome = true))
   assertBool "every fixture TCB is KernelObject.wellFormed"
-    (decide ((KernelObject.tcb (mkTcb 1010 40 none)).wellFormed probeState.objects ∧
-             (KernelObject.tcb (mkTcb 1011 50 (some c1))).wellFormed probeState.objects ∧
-             (KernelObject.tcb (mkTcb 1012 40 none)).wellFormed probeState.objects ∧
-             (KernelObject.tcb (mkTcb 1013 50 (some c1))).wellFormed probeState.objects))
+    (decide ((KernelObject.tcb (mkTcb 1010 40 none)).wellFormed (probeState.objects[·]?) ∧
+             (KernelObject.tcb (mkTcb 1011 50 (some c1))).wellFormed (probeState.objects[·]?) ∧
+             (KernelObject.tcb (mkTcb 1012 40 none)).wellFormed (probeState.objects[·]?) ∧
+             (KernelObject.tcb (mkTcb 1013 50 (some c1))).wellFormed (probeState.objects[·]?)))
   assertBool "both CNodes in the fixture are KernelObject.wellFormed"
-    (decide ((KernelObject.cnode rootCNodeValue).wellFormed probeState.objects ∧
-             (KernelObject.cnode probeCNodeValue).wellFormed probeState.objects))
+    (decide ((KernelObject.cnode rootCNodeValue).wellFormed (probeState.objects[·]?) ∧
+             (KernelObject.cnode probeCNodeValue).wellFormed (probeState.objects[·]?)))
   -- The load-bearing negative: well-formedness is a real constraint here, not
   -- something every TCB satisfies.  A TCB naming an absent root is rejected.
   assertBool "a TCB naming an absent root is NOT well-formed"
     (decide (¬ (KernelObject.tcb
-      ((mkTcb 1010 40 none).withCSpaceRoot ⟨1019⟩)).wellFormed probeState.objects))
+      ((mkTcb 1010 40 none).withCSpaceRoot ⟨1019⟩)).wellFormed (probeState.objects[·]?)))
   assertBool "core 0 runs the low thread, core 1 runs the high thread"
     (decide (probeState.scheduler.currentOnCore c0 = some lowCurrent ∧
              probeState.scheduler.currentOnCore c1 = some highCurrent))

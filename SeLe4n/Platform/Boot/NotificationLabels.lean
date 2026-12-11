@@ -74,7 +74,7 @@ theorem notificationEntryLabelsCoherent_of_inert (ctx : LabelingContext) (oid : 
 theorem notificationLabelsCoherent_of_inertObjects {st : SystemState}
     (hExt : st.objects.invExt) (h : NotificationInertObjects st) (ctx : LabelingContext) :
     notificationLabelsCoherent st ctx = true :=
-  RHTable.fold_and_true_of_forall_get? st.objects _ hExt fun k _ hk =>
+  ObjectStore.fold_and_true_of_forall_getElem? st.objects _ hExt fun k _ hk =>
     notificationEntryLabelsCoherent_of_inert ctx k (h k _ hk)
 
 /-- Clearing run-queue fields keeps inertness. -/

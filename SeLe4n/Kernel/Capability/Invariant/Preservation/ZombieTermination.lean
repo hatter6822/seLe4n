@@ -445,29 +445,18 @@ theorem zombieObjectSlots_bound (st : SystemState) (x : SeLe4n.ObjId) :
 -- §7  The store's keys
 -- ============================================================================
 
-/-- **The store's keys**, one per occupied entry of its table. -/
-def objectKeys (st : SystemState) : List SeLe4n.ObjId :=
-  st.objects.slots.toList.filterMap fun o => o.map (·.key)
+/-- **The store's keys**, one per stored object. -/
+def objectKeys (st : SystemState) : List SeLe4n.ObjId := st.objects.keys
 
 /-- There are as many keys as the store holds objects. -/
 theorem objectKeys_length {st : SystemState} (hInv : st.objects.invExt) :
-    (objectKeys st).length = st.objects.size := by
-  unfold objectKeys
-  rw [List.length_filterMap_eq_countP, hInv.1.sizeCount]
-  unfold SeLe4n.Kernel.RobinHood.countOccupied
-  congr 1
-  funext o
-  cases o <;> rfl
+    (objectKeys st).length = st.objects.size :=
+  st.objects.keys_length hInv
 
 /-- Every object in the store is under a key. -/
 theorem mem_objectKeys {st : SystemState} {x : SeLe4n.ObjId} {o : KernelObject}
-    (h : st.getObject? x = some o) : x ∈ objectKeys st := by
-  obtain ⟨p, hp, e, he, hk, -⟩ := SeLe4n.Kernel.RobinHood.RHTable.get_some_slot_entry
-    st.objects x o h
-  unfold objectKeys
-  refine List.mem_filterMap.2 ⟨some e, ?_, ?_⟩
-  · rw [← he]; exact Array.getElem_mem_toList _
-  · simp only [Option.map_some, Option.some.injEq]; exact beq_iff_eq.1 hk
+    (h : st.getObject? x = some o) : x ∈ objectKeys st :=
+  ObjectStore.mem_keys h
 
 /-- An object holding a capability is under a key. -/
 theorem mem_objectKeys_of_holds {root : SeLe4n.ObjId} {rootSlot : SeLe4n.Slot}

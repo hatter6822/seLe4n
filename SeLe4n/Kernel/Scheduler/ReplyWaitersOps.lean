@@ -167,8 +167,8 @@ noncomputable def unlinkReplyWaiter (st : SystemState) (w s : ThreadId) : System
 
 /-- `linkReplyWaiter`'s three TCB writes on the object table alone, given the
 server's old head code. -/
-def linkReplyObjects (o : Kernel.RobinHood.RHTable ObjId KernelObject) (w s : ThreadId) (h : Nat) :
-    Kernel.RobinHood.RHTable ObjId KernelObject :=
+def linkReplyObjects (o : SeLe4n.Model.ObjectStore) (w s : ThreadId) (h : Nat) :
+    SeLe4n.Model.ObjectStore :=
   let o1 := o.mapValueAt w.toObjId (KernelObject.mapTcb fun x => { x with
     replyWaiterPrevCode := 0, replyWaiterNextCode := h })
   let o2 := if h = 0 then o1 else
@@ -192,8 +192,8 @@ def linkReplyWaiterImpl (st : SystemState) (w s : ThreadId) : SystemState :=
 
 /-- `unlinkReplyWaiter`'s four TCB writes on the object table alone, given
 `w`'s old predecessor and successor codes. -/
-def unlinkReplyObjects (o : Kernel.RobinHood.RHTable ObjId KernelObject) (w s : ThreadId) (pv nx : Nat) :
-    Kernel.RobinHood.RHTable ObjId KernelObject :=
+def unlinkReplyObjects (o : SeLe4n.Model.ObjectStore) (w s : ThreadId) (pv nx : Nat) :
+    SeLe4n.Model.ObjectStore :=
   let o1 := if pv = 0 then o else
     o.mapValueAt (decode pv).toObjId (KernelObject.mapTcb fun x => { x with replyWaiterNextCode := nx })
   let o2 := if nx = 0 then o1 else

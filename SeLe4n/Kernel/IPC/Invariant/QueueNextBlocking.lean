@@ -3180,7 +3180,7 @@ theorem endpointQueues_empty_noneBlocked {st : SystemState} (hInv : ipcInvariant
           · subst e; exact hEdge
           · exact QueueNextPath_trans hEdge path
   obtain ⟨L, _h, _tcbH, hLen, hNd, _hH, _hBH, hAll⟩ := build st.objects.size
-  have hBound := SeLe4n.Kernel.RobinHood.RHTable.length_le_size_of_nodup_present st.objects
+  have hBound := ObjectStore.length_le_size_of_nodup_present st.objects
     hObjInv (L.map SeLe4n.ThreadId.toObjId)
     (List.Pairwise.map _ (fun a b hab e => hab (SeLe4n.ThreadId.toObjId_injective a b e)) hNd)
     (fun k hk => by

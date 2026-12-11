@@ -85,11 +85,11 @@ theorem freezeObjects_get? (rt : ObjectStore) (hExt : rt.invExt)
     · rfl
     intro p hp he
     obtain ⟨⟨k', v'⟩, hm, rfl⟩ := List.mem_map.1 hp
-    exact toList_absent_of_get_none _ k hExt hGet v' (he ▸ hm)
+    exact ObjectStore.toList_absent_of_getElem?_none _ k hExt hGet v' (he ▸ hm)
   | some v =>
     rw [FrozenMap.foldl_insert_get?_of_mem _ _ k (freezeObject v)
-      (List.mem_map.2 ⟨(k, v), toList_contains_of_get _ k v hExt hGet, rfl⟩)
-      (List.pairwise_map.2 (toList_pairwise_keys_ne _ hExt))]
+      (List.mem_map.2 ⟨(k, v), ObjectStore.toList_contains_of_getElem? _ k v hExt hGet, rfl⟩)
+      (List.pairwise_map.2 (ObjectStore.toList_pairwise_keys_ne _ hExt))]
     rfl
 
 /-- Q6-A: objects lookup preserved by freeze (with value transformation).
@@ -109,7 +109,7 @@ theorem freeze_preserves_declassificationTaint (ist : IntermediateState) :
   funext k
   simp only [FrozenSystemState.declassificationTaint, FrozenSystemState.taintWordsAt,
     FrozenSystemState.getObject?, SystemState.declassificationTaint,
-    SystemState.taintWordsAt_eq, RHTable_getElem?_eq_get?, ← lookup_freeze_objects]
+    SystemState.taintWordsAt_eq, ObjectStore.getElem?_eq_get?, ← lookup_freeze_objects]
   rcases ist.state.objects.get? k with _ | o
   · rfl
   · cases o <;> rfl
@@ -132,7 +132,7 @@ theorem freeze_irqSignalLines (ist : IntermediateState) :
 theorem asidPoolAt?_freeze (ist : IntermediateState) (oid : SeLe4n.ObjId) :
     ist.state.asidPoolAt? oid = (freeze ist).asidPoolAt? oid := by
   unfold SystemState.asidPoolAt? FrozenSystemState.asidPoolAt?
-  rw [← lookup_freeze_objects, RHTable_getElem?_eq_get?]
+  rw [← lookup_freeze_objects, ObjectStore.getElem?_eq_get?]
   cases ist.state.objects.get? oid with
   | none => rfl
   | some o => cases o <;> rfl

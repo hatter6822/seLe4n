@@ -243,8 +243,8 @@ private theorem rewrite_updateTcb_objects_invExt (st0 : SystemState) (id : SeLe4
     (hInv : st0.objects.invExt) (hT : st0.getTcb? tid = some t) :
     ((st0.rewriteObject id (.schedContext sc') h).updateTcb tid f).objects.invExt := by
   rw [SystemState.updateTcb_after_rewriteObject_schedContext_objects st0 id sc' h tid t f hInv hT]
-  exact (st0.objects.insert _ _).insert_preserves_invExt _ _
-    (st0.objects.insert_preserves_invExt _ _ hInv)
+  exact (st0.objects.insert _ _).invExt_insert _ _
+    (st0.objects.invExt_insert _ _ hInv)
 
 private theorem purge_insert_entries (st : SystemState) (x : SeLe4n.ObjId) (k : SchedContextId)
     (hk : k.toObjId = x) (sc sc' : SchedContext) (hSc : st.getSchedContext? k = some sc)
@@ -354,7 +354,7 @@ private theorem schedContextUnbind_ok_char
         · intro c e he
           apply purge_insert_entries (st := st) (sc := sc) (k := ⟨vScId.val.toNat⟩)
             (x := vScId.val) (hk := by rfl) (hSc := hSc) (hInv := hObjInv) (hf := by rfl) (he := he)
-        · exact purgeReplenishment_objects_invExt _ _ (st.objects.insert_preserves_invExt _ _ hObjInv)
+        · exact purgeReplenishment_objects_invExt _ _ (st.objects.invExt_insert _ _ hObjInv)
         · exact purgeReplenishment_agree _ _
 
 -- ============================================================================
@@ -410,7 +410,7 @@ private theorem double_insert_read_frame
     (∀ t, determineTargetCore st' t = determineTargetCore st t) := by
   have hMidInv : stMid.objects.invExt := by
     rw [hMidObj]
-    exact st.objects.insert_preserves_invExt scId0.toObjId (KernelObject.schedContext sc') hInv
+    exact st.objects.invExt_insert scId0.toObjId (KernelObject.schedContext sc') hInv
   have hMidTcb : stMid.objects[tid0.toObjId]? = some (KernelObject.tcb t0) := by
     rw [hMidObj]
     rw [ObjectStore.getElem?_insert st.objects scId0.toObjId (KernelObject.schedContext sc') hInv
@@ -591,10 +591,10 @@ private theorem schedContextBind_ok_char
             · rfl
           · split
             · exact SystemState.runEnqueueOnCore_objects_invExt _ _ _ _
-                ((st.objects.insert _ _).insert_preserves_invExt _ _
-                  (st.objects.insert_preserves_invExt _ _ hObjInv))
-            · exact (st.objects.insert _ _).insert_preserves_invExt _ _
-                (st.objects.insert_preserves_invExt _ _ hObjInv)
+                ((st.objects.insert _ _).invExt_insert _ _
+                  (st.objects.invExt_insert _ _ hObjInv))
+            · exact (st.objects.insert _ _).invExt_insert _ _
+                (st.objects.invExt_insert _ _ hObjInv)
           · -- the replenish queues: the placement writes a run queue and a
             -- reschedule-pending flag only.
             intro c

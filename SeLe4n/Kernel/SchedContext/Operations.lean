@@ -492,8 +492,8 @@ theorem admissionUtilizationOf_eq (st : SystemState) (excludeId : Option ObjId) 
   have hOf : admissionUtilizationOf st excludeId =
       admissionUtilizationFrom st excludeId.isSome (excludeId.getD ⟨0⟩) := by
     cases excludeId <;> rfl
-  rw [hOf, admissionUtilizationFrom, collectSchedContexts, fold_eq_toList_reverse_foldl,
-    fold_eq_toList_reverse_foldl]
+  rw [hOf, admissionUtilizationFrom, collectSchedContexts, ObjectStore.fold_eq_toList_reverse_foldl,
+    ObjectStore.fold_eq_toList_reverse_foldl]
   rw [foldl_collect_sum (fun p : ObjId × KernelObject =>
     if excludeId == some p.1 then none else schedContextOfObject p.2)]
   simp only [List.foldl_nil]
@@ -531,7 +531,7 @@ theorem admissionUtilizationOf_eq_index (st : SystemState) (excludeId : Option O
       (excludeId.isSome && excludeId.getD ⟨0⟩ == oid) = (excludeId == some oid) := by
     intro oid; cases excludeId <;> simp
   rw [hOf, admissionUtilizationFrom,
-    fold_eq_foldl_of_keys st.objects hInv st.objectIndex hA.nodup
+    ObjectStore.fold_eq_foldl_of_keys st.objects hInv st.objectIndex hA.nodup
       (fun k => hA.index k) _ g ?hfg ?comm 0]
   · have hL : ∀ (L : List ObjId) (n : Nat), L.foldl g n =
         (L.filterMap fun oid => if excludeId == some oid then none

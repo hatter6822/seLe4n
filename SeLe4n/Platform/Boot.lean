@@ -3964,7 +3964,7 @@ theorem foldObjects_irqSignalLines (objs : List ObjectEntry) (ist : Intermediate
 private theorem bootInitial_state_eq (config : PlatformConfig) :
     (bootInitial config).state =
       { (default : SystemState) with
-        objects := RHTable.empty bootTableCapacity four_le_bootTableCapacity
+        objects := ObjectStore.empty bootTableCapacity four_le_bootTableCapacity
         asidPools := AsidPoolTable.withPools (bootPoolPairs config.initialObjects) } := rfl
 
 /-- The boot's initial store holds no object. -/
