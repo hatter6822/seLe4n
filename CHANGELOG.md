@@ -14,6 +14,10 @@ The kernel repository moved from `hatter6822/seLe4n` to
   `scripts/generate_codebase_map.py` writes into `docs/codebase_map.json`
   (regenerated), with its unit test.
 
+- **Secret scan.** `gitleaks/gitleaks-action` refuses to run on an
+  organization-owned repository without a license key, so the Security
+  Signal workflow now hands it the `GITLEAKS_LICENSE` secret.
+
 The rpi5_machine links (moved to `swva-technologies/rpi5_machine`) change
 with v0.37.137. The website (`hatter6822/hatter6822.github.io`) and Odo
 (`hatter6822/Odo`) have not moved, and their links stay. Historical CHANGELOG
