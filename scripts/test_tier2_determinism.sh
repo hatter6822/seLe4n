@@ -3,7 +3,7 @@
 # Copyright (C) 2026  Adam Hall
 # This program comes with ABSOLUTELY NO WARRANTY.
 # This is free software, and you are welcome to redistribute it
-# under certain conditions. See: https://github.com/hatter6822/seLe4n/blob/main/LICENSE
+# under certain conditions. See: https://github.com/swva-technologies/seLe4n/blob/main/LICENSE
 #
 # WS-I1/R-02: Mandatory determinism validation (Tier 2).
 # Runs the trace executable twice and verifies identical output.
