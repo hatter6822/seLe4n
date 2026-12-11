@@ -216,4 +216,50 @@ theorem ObjectStore.mapValueAt_capacity (s : ObjectStore) (id : SeLe4n.ObjId)
 theorem ObjectStore.mapValueAt_size (s : ObjectStore) (id : SeLe4n.ObjId)
     (f : KernelObject → KernelObject) : (s.mapValueAt id f).size = s.size := rfl
 
+/-- A lookup after a removal of another id reads what it read before (while
+the store has a free slot). -/
+theorem ObjectStore.getElem?_erase_ne (s : ObjectStore) (id id' : SeLe4n.ObjId)
+    (hNe : ¬(id == id') = true) (hExt : s.invExt) (hSize : s.size < s.capacity) :
+    (s.erase id)[id']? = s[id']? :=
+  RHTable.get_after_erase_ne s id id' hNe hExt hSize
+
+/-- A removal keeps the store well-formed (while it has a free slot). -/
+theorem ObjectStore.invExt_erase (s : ObjectStore) (id : SeLe4n.ObjId) (hExt : s.invExt)
+    (hSize : s.size < s.capacity) : (s.erase id).invExt :=
+  RHTable.erase_preserves_invExt s id hExt hSize
+
+/-- A removal keeps a free slot free. -/
+theorem ObjectStore.erase_size_lt_capacity (s : ObjectStore) (id : SeLe4n.ObjId)
+    (hSize : s.size < s.capacity) : (s.erase id).size < (s.erase id).capacity :=
+  RHTable.erase_size_lt_capacity s id hSize
+
+/-! ### Folds over the stored objects -/
+
+/-- A property every step keeps holds after a fold over the store. -/
+theorem ObjectStore.fold_preserves {γ : Type} (s : ObjectStore) (init : γ)
+    (f : γ → SeLe4n.ObjId → KernelObject → γ) (P : γ → Prop) (hInit : P init)
+    (hStep : ∀ acc k v, P acc → P (f acc k v)) : P (s.fold init f) :=
+  RHTable.fold_preserves s init f P hInit hStep
+
+/-- A property every step at a stored object keeps holds after a fold over
+the store. -/
+theorem ObjectStore.fold_preserves_of_lookup {γ : Type} (s : ObjectStore) (init : γ)
+    (f : γ → SeLe4n.ObjId → KernelObject → γ) (P : γ → Prop) (hExt : s.invExt)
+    (hInit : P init) (hStep : ∀ acc k v, s[k]? = some v → P acc → P (f acc k v)) :
+    P (s.fold init f) :=
+  RHTable.fold_preserves_of_lookup s init f P hExt hInit hStep
+
+/-- A fold visits each stored object once: a fact a step at an id establishes,
+and steps at other ids keep, holds of that id after the fold. -/
+theorem ObjectStore.fold_pointwise {γ : Type} (s : ObjectStore) (init : γ)
+    (f : γ → SeLe4n.ObjId → KernelObject → γ)
+    (Pre : SeLe4n.ObjId → γ → Prop) (Q : SeLe4n.ObjId → γ → Prop) (hExt : s.invExt)
+    (hPreInit : ∀ k, Pre k init)
+    (hPreStable : ∀ acc k k' v', k ≠ k' → Pre k acc → Pre k (f acc k' v'))
+    (hEstablish : ∀ acc k v, s[k]? = some v → Pre k acc → Q k (f acc k v))
+    (hStable : ∀ acc k k' v', k ≠ k' → Q k acc → Q k (f acc k' v'))
+    (k : SeLe4n.ObjId) (v : KernelObject) (hk : s[k]? = some v) :
+    Q k (s.fold init f) :=
+  RHTable.fold_pointwise s init f Pre Q hExt hPreInit hPreStable hEstablish hStable k v hk
+
 end SeLe4n.Model

@@ -949,7 +949,7 @@ theorem removeFromAllEndpointQueues_nonEndpoint (st : SystemState) (tid : SeLe4n
     ((removeFromAllEndpointQueues st tid).objects[k]? = some o) ↔
       ((spliceOutMidQueueNode st tid).objects[k]? = some o) := by
   rw [removeFromAllEndpointQueues_eq_fold]
-  exact (RHTable.fold_preserves_of_lookup (spliceOutMidQueueNode st tid).objects
+  exact (ObjectStore.fold_preserves_of_lookup (spliceOutMidQueueNode st tid).objects
     (spliceOutMidQueueNode st tid) (endpointSweepBody (spliceOutMidQueueNode st tid) tid)
     (fun acc => acc.objects.invExt ∧
       (acc.objects[k]? = some o ↔ (spliceOutMidQueueNode st tid).objects[k]? = some o))
@@ -970,7 +970,7 @@ theorem removeFromAllEndpointQueues_nonEndpoint (st : SystemState) (tid : SeLe4n
                 have hx' := (SystemState.rewriteObject_objects_self acc k' _ _ hE).symm.trans hx
                 exact absurd (Option.some.inj hx').symm (hNotEp _)
               · intro hx
-                have hx2 : (spliceOutMidQueueNode st tid).objects.get? k' = some o := hx
+                have hx2 : (spliceOutMidQueueNode st tid).objects[k']? = some o := hx
                 rw [hGet] at hx2
                 exact absurd (Option.some.inj hx2).symm (hNotEp ep)
             · constructor
@@ -1506,7 +1506,7 @@ theorem removeFromAllEndpointQueues_endpoint_forward (st : SystemState) (tid : S
     (h : (spliceOutMidQueueNode st tid).objects[k]? = some (.endpoint ep0)) :
     ∃ ep, (removeFromAllEndpointQueues st tid).objects[k]? = some (.endpoint ep) := by
   rw [removeFromAllEndpointQueues_eq_fold]
-  exact (RHTable.fold_preserves_of_lookup (spliceOutMidQueueNode st tid).objects
+  exact (ObjectStore.fold_preserves_of_lookup (spliceOutMidQueueNode st tid).objects
     (spliceOutMidQueueNode st tid) (endpointSweepBody (spliceOutMidQueueNode st tid) tid)
     (fun acc => acc.objects.invExt ∧ ∃ ep, acc.objects[k]? = some (.endpoint ep))
     hExt ⟨hExt, ep0, h⟩

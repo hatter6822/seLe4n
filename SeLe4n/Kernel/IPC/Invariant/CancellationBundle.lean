@@ -983,7 +983,7 @@ theorem removeFromAllEndpointQueues_tableReferenceFrame (st : SystemState)
   have hS := spliceOutMidQueueNode_preserves_objects_invExt st tid hInv
   rw [removeFromAllEndpointQueues_eq_fold]
   refine (spliceOutMidQueueNode_tableReferenceFrame st tid hInv).trans
-    (RobinHood.RHTable.fold_preserves_of_lookup (spliceOutMidQueueNode st tid).objects
+    (ObjectStore.fold_preserves_of_lookup (spliceOutMidQueueNode st tid).objects
       (spliceOutMidQueueNode st tid) (endpointSweepBody (spliceOutMidQueueNode st tid) tid)
       (fun acc => acc.objects.invExt ∧
         SystemState.TableReferenceFrame (spliceOutMidQueueNode st tid) acc)

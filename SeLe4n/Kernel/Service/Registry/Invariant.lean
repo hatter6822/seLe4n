@@ -218,7 +218,7 @@ private theorem lookupServiceFold_sound (st : SystemState) (epId : SeLe4n.ObjId)
     ∀ reg, st.objects.fold (init := none) (lookupServiceStep epId) = some reg →
       ∃ ep, st.objects[epId]? = some (.endpoint ep) ∧ ep.serviceRegistered = true ∧
         reg = ep.service.registrationAt epId := by
-  refine RHTable.fold_preserves_of_lookup st.objects none (lookupServiceStep epId)
+  refine ObjectStore.fold_preserves_of_lookup st.objects none (lookupServiceStep epId)
     (fun acc => ∀ reg, acc = some reg →
       ∃ ep, st.objects[epId]? = some (.endpoint ep) ∧ ep.serviceRegistered = true ∧
         reg = ep.service.registrationAt epId)
@@ -247,7 +247,7 @@ private theorem lookupServiceFold_complete (st : SystemState) (epId : SeLe4n.Obj
     (hExt : st.objects.invExt) (ep : Endpoint) (hObj : st.objects[epId]? = some (.endpoint ep))
     (hC : ep.serviceRegistered = true) :
     st.objects.fold (init := none) (lookupServiceStep epId) ≠ none := by
-  have hQ := RHTable.fold_pointwise st.objects none (lookupServiceStep epId)
+  have hQ := ObjectStore.fold_pointwise st.objects none (lookupServiceStep epId)
     (fun _ _ => True) (fun k acc => k = epId → acc ≠ none) hExt (fun _ => trivial)
     (fun _ _ _ _ _ _ => trivial) ?_ ?_ epId (.endpoint ep) hObj
   · exact hQ rfl

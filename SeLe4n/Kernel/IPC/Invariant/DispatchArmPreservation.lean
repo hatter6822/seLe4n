@@ -4308,7 +4308,7 @@ private theorem removeFromAllEndpointQueues_id_of_unqueued
     removeFromAllEndpointQueues st tid = st := by
   unfold removeFromAllEndpointQueues
   rw [spliceOutMidQueueNode_id_of_unlinked st tid hLinks]
-  exact RobinHood.RHTable.fold_preserves_of_lookup st.objects st _ (· = st) hObjInv rfl
+  exact ObjectStore.fold_preserves_of_lookup st.objects st _ (· = st) hObjInv rfl
     (fun acc oid obj hGet hAcc => by
       rw [hAcc]
       cases obj with
