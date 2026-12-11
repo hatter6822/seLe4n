@@ -547,7 +547,7 @@ theorem schedulerPriorityMatch_insert
   | inr hEq =>
     subst hEq
     simp only [↓reduceIte]
-    simp only [RHTable_getElem?_eq_get?] at hObj ⊢; rw [hObj]
+    rw [hObj]
 
 -- ============================================================================
 -- Z4-K: budgetPositive invariant

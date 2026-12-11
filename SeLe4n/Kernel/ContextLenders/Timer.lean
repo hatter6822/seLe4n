@@ -38,7 +38,7 @@ theorem contextStackViewsAgree_insert {st : SystemState} {k : SeLe4n.ObjId} {o :
     (hB : objBindingWords (some o) = objBindingWords st.objects[k]?) :
     contextStackViewsAgree st { st with objects := st.objects.insert k o } := by
   have hIns : (st.objects.insert k o)[k]? = some o := by
-    simp only [RHTable_getElem?_eq_get?]; exact ObjectStore.getElem?_insert_self _ _ _ hInv
+    exact ObjectStore.getElem?_insert_self _ _ _ hInv
   have hNe : ∀ x, ¬ k = x → (st.objects.insert k o)[x]? = st.objects[x]? := fun x hx => by
     exact ObjectStore.getElem?_insert_ne _ _ (Ne.symm hx) hInv
   refine ⟨fun s => ?_, fun r => ?_, fun r => ?_, fun x => ?_⟩

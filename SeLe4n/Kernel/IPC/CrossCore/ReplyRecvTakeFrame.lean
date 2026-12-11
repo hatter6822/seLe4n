@@ -90,10 +90,9 @@ theorem mapValueAt_keepsSendCaps (st : SystemState) (k : SeLe4n.ObjId)
     objectsKeepSendCaps { st with objects := st.objects.mapValueAt k F } st := by
   intro x
   show ((st.objects.mapValueAt k F)[x]?).map _ = _
-  simp only [RHTable_getElem?_eq_get?]
-  rw [RHTable.get?_mapValueAt]
+  rw [ObjectStore.getElem?_mapValueAt]
   split
-  · cases st.objects.get? x with
+  · cases st.objects[x]? with
     | none => rfl
     | some o => simp only [Option.map_some, hF o]
   · rfl

@@ -1572,7 +1572,7 @@ theorem _root_.SeLe4n.Model.SystemState.mapObjectAt_objects (s : SystemState)
     (s.mapObjectAt k f).objects[j]? =
       (if k = j then (s.objects[j]?).map f else s.objects[j]?) := by
   unfold SystemState.mapObjectAt
-  simp only [RHTable_getElem?_eq_get?, SeLe4n.Kernel.RobinHood.RHTable.get?_mapValueAt,
+  simp only [ObjectStore.getElem?_mapValueAt,
     beq_iff_eq]
 
 theorem _root_.SeLe4n.Model.SystemState.mapObjectAt_invExt {s : SystemState}

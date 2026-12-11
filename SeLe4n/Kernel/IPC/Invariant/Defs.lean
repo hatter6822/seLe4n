@@ -1960,7 +1960,7 @@ theorem replyStashedAt_eq_replyIsStashed {st : SystemState}
       split at hA
       · next t hT =>
         refine ⟨(⟨k⟩ : SeLe4n.ThreadId).toObjId, .tcb t, ?_, ?_⟩
-        · rw [← SeLe4n.RHTable_getElem?_eq_get?]; exact (SystemState.getTcb?_eq_some_iff _ _ _).mp hT
+        · exact (SystemState.getTcb?_eq_some_iff _ _ _).mp hT
         · simp only; rw [← hTest]; exact hA
       · cases hA
   · rintro ⟨k, v, hG, hP⟩
@@ -1971,8 +1971,7 @@ theorem replyStashedAt_eq_replyIsStashed {st : SystemState}
       simp only [Bool.and_eq_true, beq_iff_eq] at hP
       obtain ⟨hI, hPc⟩ := hP
       have hTcb : st.getTcb? (ThreadId.ofObjId k) = some t := by
-        rw [SystemState.getTcb?_eq_some_iff, ThreadId.toObjId_ofObjId,
-          SeLe4n.RHTable_getElem?_eq_get?]; exact hG
+        rw [SystemState.getTcb?_eq_some_iff, ThreadId.toObjId_ofObjId]; exact hG
       have hStash : t.pendingReceiveReply = some rid := by
         unfold TCB.pendingReceiveReply SeLe4n.ReplyId.ofOptCode; rw [hPc]
       obtain ⟨r', hR', hS⟩ := h.2.2 _ t rid hTcb hStash
@@ -2372,7 +2371,7 @@ theorem default_notificationWaiterConsistent :
     notificationWaiterConsistent (default : SystemState) := by
   have h : ∀ oid : SeLe4n.ObjId, (default : SystemState).objects[oid]? = none := by
     intro oid
-    simp only [RHTable_getElem?_eq_get?]; exact RobinHood.RHTable.getElem?_empty _ _ _
+    exact RobinHood.RHTable.getElem?_empty _ _ _
   refine ⟨fun oid ntfn hObj => ?_, fun tid tcb _ hObj _ => ?_, fun tid tcb _ hObj _ => ?_,
     fun oid _ _ _ hObj _ _ => ?_, fun tid tcb hObj _ => ?_⟩
   all_goals (rw [h] at hObj; exact absurd hObj (by simp))

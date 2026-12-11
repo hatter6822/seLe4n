@@ -1243,7 +1243,7 @@ theorem linkServerStashedReply_tcb_forward
           have hLk := storeObject_inserted_object_lookup st1 server.toObjId
             (.tcb { sTcb with pendingReceiveReplyCode := 0 }) hObjInv1 st' hStep
           exact ⟨{ sTcb with pendingReceiveReplyCode := 0 }, by
-            simp only [RHTable_getElem?_eq_get?]; exact hLk⟩
+            exact hLk⟩
         · -- non-server slot: the final store frames `y`.
           have hFrame := storeObject_objects_ne st1 st' server.toObjId y _ hyS hObjInv1 hStep
           exact ⟨tcb1, by rw [hFrame]; exact hTcb1⟩

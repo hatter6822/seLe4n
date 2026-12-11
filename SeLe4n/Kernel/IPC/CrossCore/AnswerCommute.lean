@@ -74,8 +74,8 @@ theorem storeObject_mapTcbInPlace_ne (Z : SystemState) (k : SeLe4n.ObjId) (o0 o 
     rw [this]; rfl
   have hL' : storeLeavesIndexAndTypes (Z.mapTcbInPlace x G) k o.objectType = true := by
     unfold storeLeavesIndexAndTypes storeKeepsKind at hL ⊢; rw [hk']; rw [hk] at hL; exact hL
-  have hg : Z.objects.get? k = some o0 := by
-    simpa only [RHTable_getElem?_eq_get?] using hk
+  have hg : Z.objects[k]? = some o0 := by
+    exact hk
   rw [storeObject_eq_of_leaves hL']
   unfold SystemState.mapTcbInPlace
   simp only [Except.ok.injEq, Prod.mk.injEq, true_and]
@@ -124,8 +124,8 @@ theorem storeObject_mapTcbInPlace_of_fixed (Z : SystemState) (k : SeLe4n.ObjId) 
     rw [SystemState.objects_mapTcbInPlace, hk]; split <;> simp [hFix0]
   have hL' : storeLeavesIndexAndTypes (Z.mapTcbInPlace x G) k o.objectType = true := by
     unfold storeLeavesIndexAndTypes storeKeepsKind at hL ⊢; rw [hk']; rw [hk] at hL; exact hL
-  have hg : Z.objects.get? k = some o0 := by
-    simpa only [RHTable_getElem?_eq_get?] using hk
+  have hg : Z.objects[k]? = some o0 := by
+    exact hk
   rw [storeObject_eq_of_leaves hL']
   unfold SystemState.mapTcbInPlace
   simp only [Except.ok.injEq, Prod.mk.injEq, true_and]

@@ -2509,7 +2509,7 @@ theorem storeObject_tcb_preserves_schedulerInvariantStructuralRegNodup_smp
         hEq (SeLe4n.ThreadId.toObjId_injective _ _ (eq_of_beq h)).symm
       simp only [SystemState.getTcb?, hobj]
       rw [ObjectStore.getElem?_insert_ne st.objects _ (fun e => hNe (beq_iff_eq.mpr e.symm)) hInv]
-      simpa only [SystemState.getTcb?, RHTable_getElem?_eq_get?] using hx
+      simpa only [SystemState.getTcb?] using hx
   · intro c x txcb hcur htcb
     by_cases hEq : x = tid
     · subst hEq
@@ -2528,7 +2528,7 @@ theorem storeObject_tcb_preserves_schedulerInvariantStructuralRegNodup_smp
       refine ⟨txcb, ?_, rfl⟩
       simp only [SystemState.getTcb?, hobj]
       rw [ObjectStore.getElem?_insert_ne st.objects _ (fun e => hNe (beq_iff_eq.mpr e.symm)) hInv]
-      simpa only [SystemState.getTcb?, RHTable_getElem?_eq_get?] using htcb
+      simpa only [SystemState.getTcb?] using htcb
 
 /-- WS-SM SM5.I.8 (IPC dual-queue atom): a *conditional* TCB link-patch — insert
 `.tcb (f o)` at `k` only when `k` already holds a TCB `o` — has a clean get?
@@ -3394,7 +3394,7 @@ theorem endpointQueueRemove_preserves_allThreadsTimeSlicePositive
     exact (SystemState.getTcb?_eq_some_iff st' x tcb').mp hx
   obtain ⟨t0, h0, hts⟩ := hAgree x.toObjId tcb' hx'
   have h0' : st.getTcb? x = some t0 := by
-    rw [SystemState.getTcb?_eq_some_iff, RHTable_getElem?_eq_get?]; exact h0
+    rw [SystemState.getTcb?_eq_some_iff]; exact h0
   rw [hts]; exact h x t0 h0'
 
 /-- Derive `allThreadsTimeSlicePositive` of the post-state from a `tsAgree`

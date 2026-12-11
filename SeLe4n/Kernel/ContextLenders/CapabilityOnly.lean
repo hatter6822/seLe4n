@@ -439,7 +439,7 @@ theorem updateSchedContext_clearHead (st : SystemState) (scId : SeLe4n.SchedCont
     have hRaw := (SystemState.getSchedContext?_eq_some_iff st scId sc).mp h
     have hIns : (st.objects.insert scId.toObjId (.schedContext (f sc)))[scId.toObjId]? =
         some (.schedContext (f sc)) := by
-      simp only [RHTable_getElem?_eq_get?]; exact ObjectStore.getElem?_insert_self _ _ _ hInv
+      exact ObjectStore.getElem?_insert_self _ _ _ hInv
     refine ⟨contextStackLinksShrink_of_slot scId.toObjId (fun x hx => ?_) (fun s r hk hr => ?_)
       (fun x hx => ?_) (fun l hl => ?_) ?_,
       SystemState.rewriteObject_preserves_objects_invExt _ _ _ _ hInv⟩
@@ -501,7 +501,7 @@ theorem LendersStep.schedContextBindNotification {ctx : LabelingContext}
   refine (LendersStep.of_frame F).andThen fun h' => ?_
   refine LendersStep.of_insert h' rfl (by rw [h1]; rfl) (by rw [h1]; rfl) (by rw [h1]; rfl)
     (bindingViewsGrow_of_notificationSlot (fun x hx => ?_) (by
-      simp only [RHTable_getElem?_eq_get?]; exact ObjectStore.getElem?_insert_self _ _ _ h')
+      exact ObjectStore.getElem?_insert_self _ _ _ h')
       (fun s hs => ?_))
     (ObjectStore.invExt_insert _ _ _ h')
   · rw [ObjectStore.getElem?_insert_ne _ _ hx h']

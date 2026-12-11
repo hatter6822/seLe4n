@@ -757,7 +757,7 @@ theorem storeLeavesIndexAndTypes_insert_of_leaves {st : SystemState}
   cases hk0 : st.objects[k]? with
   | none => rw [hk0] at hv'; cases hv'.2
   | some o0 =>
-  have hF := SeLe4n.Kernel.RobinHood.RHTable.findsKey_of_get? (show st.objects.get? k = some o0
+  have hF := SeLe4n.Kernel.RobinHood.RHTable.findsKey_of_get? (show st.objects[k]? = some o0
     from hk0)
   refine ⟨h.1, ?_⟩
   have h2 := h.2
@@ -1215,12 +1215,12 @@ theorem ntfnLinksRewritten.updateTcb {st s : SystemState} (h : ntfnLinksRewritte
     · subst hk
       rw [ObjectStore.getElem?_insert_self _ _ _ hInv]
       have := hRel p.toObjId
-      simp only [RHTable_getElem?_eq_get?, hT] at this
+      simp only [hT] at this
       rcases this with h | ⟨t0, t1, h0, h1, hR⟩
       · exact Or.inr ⟨t, f t, h.symm, rfl, hf t⟩
       · cases h1; exact Or.inr ⟨t0, f t, h0, rfl, (hf t).trans hR⟩
     · rw [ObjectStore.getElem?_insert_ne _ _ (Ne.symm hk) hInv]
-      simpa only [RHTable_getElem?_eq_get?] using hRel k
+      exact hRel k
 
 /-- A TCB before is a link rewrite of itself after. -/
 theorem ntfnLinksRewritten.tcb_fwd {st s : SystemState} (h : ntfnLinksRewritten st s)

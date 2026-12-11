@@ -77,9 +77,8 @@ theorem updateTcb_answerReadsKept (c x : SeLe4n.ThreadId) (X : SystemState) (g :
 theorem objects_insert_present (X : SystemState) (k : SeLe4n.ObjId) (o0 o : KernelObject)
     (hk : X.objects[k]? = some o0) (y : SeLe4n.ObjId) :
     (X.objects.insert k o)[y]? = if k == y then some o else X.objects[y]? := by
-  have hg : X.objects.get? k = some o0 := by simpa only [RHTable_getElem?_eq_get?] using hk
-  simp only [RHTable_getElem?_eq_get?]
-  rw [RHTable.insert_eq_mapValueAt_of_findsKey _ (RHTable.findsKey_of_get? hg), RHTable.get?_mapValueAt]
+  have hg : X.objects[k]? = some o0 := hk
+  rw [RHTable.insert_eq_mapValueAt_of_findsKey _ (RHTable.findsKey_of_get? hg), ObjectStore.getElem?_mapValueAt]
   split
   · next h => have := beq_iff_eq.mp h; subst this; rw [hg]; rfl
   · rfl
@@ -634,12 +633,12 @@ theorem mapValueAt (h : answerReadsKept c Z s) (k : SeLe4n.ObjId) (F : KernelObj
     answerReadsKept c Z { s with objects := s.objects.mapValueAt k F } := by
   refine (h.trans (answerReadsKept_of_objects ?_))
   show answerReadsOf ((s.objects.mapValueAt k F)[c.toObjId]?) = _
-  simp only [RHTable_getElem?_eq_get?, RHTable.get?_mapValueAt]
+  simp only [ObjectStore.getElem?_mapValueAt]
   split
   · next hk =>
     have hk' : k = c.toObjId := beq_iff_eq.mp hk
     subst hk'
-    cases hg : s.objects.get? c.toObjId with
+    cases hg : s.objects[c.toObjId]? with
     | none => rfl
     | some o =>
       simp only [Option.map_some]

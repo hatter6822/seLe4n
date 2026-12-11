@@ -330,7 +330,7 @@ theorem preemptCurrentOnCore_getTcb?_regContext (st : SystemState) (c : CoreId)
               ).getTcb? tid = some tcb := by
             simp only [SystemState.getTcb?]
             rw [ObjectStore.getElem?_insert_ne st.objects _ (fun e => hNeO (beq_iff_eq.mpr e.symm)) hInv]
-            simpa only [SystemState.getTcb?, RHTable_getElem?_eq_get?] using ht
+            simpa only [SystemState.getTcb?] using ht
           obtain ⟨t', h', e⟩ := hA.getTcb?_some h1
           exact ⟨t', h', Or.inl (TCB.proj_eq_of_withoutRunLinks_eq TCB.registerContext e)⟩
       · exact ⟨tcb, ht, Or.inl rfl⟩
@@ -955,7 +955,7 @@ theorem preemptCurrentOnCore_getTcb?_isSome (st : SystemState) (c : CoreId)
                     hT (ThreadId.toObjId_injective _ _ (by simpa using he)).symm
                   simp only [SystemState.getTcb?]
                   rw [ObjectStore.getElem?_insert_ne st.objects _ (fun e => hNeO (beq_iff_eq.mpr e.symm)) hInv]
-                  simpa only [SystemState.getTcb?, RHTable_getElem?_eq_get?] using hx
+                  simpa only [SystemState.getTcb?] using hx
               obtain ⟨x, hx⟩ := hS
               obtain ⟨t', h', _⟩ := (SystemState.runEnqueueOnCore_objectsAgreeOffRunLinks _ c prevTid
                 prevTcb.boostedPriority).getTcb?_some hx
@@ -1169,7 +1169,7 @@ theorem preemptCurrentOnCore_getTcb?_domain (st : SystemState) (c : CoreId)
             refine ⟨tcb, ?_, rfl⟩
             simp only [SystemState.getTcb?]
             rw [ObjectStore.getElem?_insert_ne st.objects _ (fun e => hNeO (beq_iff_eq.mpr e.symm)) hInv]
-            simpa only [SystemState.getTcb?, RHTable_getElem?_eq_get?] using ht
+            simpa only [SystemState.getTcb?] using ht
         obtain ⟨t1, h1, hd⟩ := hS
         obtain ⟨t', h', e⟩ := (SystemState.runEnqueueOnCore_objectsAgreeOffRunLinks _ c prevTid
           prevTcb.boostedPriority).getTcb?_some h1

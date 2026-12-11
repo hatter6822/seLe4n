@@ -1472,7 +1472,7 @@ theorem setThreadCpuAffinity_sets_affinity (st : SystemState)
     st'.getTcb? targetTid = some { tcb with cpuAffinity := affinity } := by
   simp only [setThreadCpuAffinity, SystemState.getTcbWitnessed?_eq_some hTcb, Except.ok.injEq] at h
   subst h
-  simp only [SystemState.getTcb?_eq_some_iff, RHTable_getElem?_eq_get?,
+  simp only [SystemState.getTcb?_eq_some_iff,
     SystemState.rewriteObject_objects]
   exact ObjectStore.getElem?_insert_self st.objects targetTid.toObjId _ hInv
 

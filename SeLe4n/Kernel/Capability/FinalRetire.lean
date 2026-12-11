@@ -973,14 +973,14 @@ open SeLe4n.Kernel.RobinHood in
 theorem clearRetiredChildren_objects_ne (st : SystemState) {x y : SeLe4n.ObjId} (h : y ≠ x) :
     (clearRetiredChildren st x).objects[y]? = st.objects[y]? := by
   unfold clearRetiredChildren
-  rw [ObjectStore.getElem?_mapValueAt, if_neg (Ne.symm h)]
+  rw [ObjectStore.getElem?_mapValueAt, if_neg (fun e => h (eq_of_beq e).symm)]
 
 open SeLe4n.Kernel.RobinHood in
 theorem clearRetiredChildren_objects_self (st : SystemState) (x : SeLe4n.ObjId) :
     (clearRetiredChildren st x).objects[x]? =
       (st.objects[x]?).map (SystemState.mapUntypedObject fun U => { U with children := [] }) := by
   unfold clearRetiredChildren
-  rw [ObjectStore.getElem?_mapValueAt, if_pos rfl]
+  rw [ObjectStore.getElem?_mapValueAt, if_pos (beq_self_eq_true _)]
 
 open SeLe4n.Kernel.RobinHood in
 /-- A store to an untyped other than `x` commutes with the take-out at `x`: both
@@ -1039,17 +1039,17 @@ theorem retireCarved_clearRetiredChildren (ec : Concurrency.CoreId) (st : System
      | some root => asidReleaseRound ec (releasedAsid st x root) (retireCarvedObject st x)
      | none => retireCarvedObject st x) := by
   -- At any key but an untyped the take-out is the identity.
-  have hId : (∀ u, st.objects.get? x ≠ some (.untyped u)) → clearRetiredChildren st x = st := by
+  have hId : (∀ u, st.objects[x]? ≠ some (.untyped u)) → clearRetiredChildren st x = st := by
     intro hNU
     unfold clearRetiredChildren
-    cases hx : st.objects.get? x with
+    cases hx : st.objects[x]? with
     | none => rw [RHTable.mapValueAt_of_get?_none hx]
     | some v =>
       rw [RHTable.mapValueAt_congr hx (G := id) (by
         cases v with
         | untyped u => exact absurd hx (hNU u)
         | _ => rfl), RHTable.mapValueAt_id]
-  by_cases hU : ∃ u, st.objects.get? x = some (.untyped u)
+  by_cases hU : ∃ u, st.objects[x]? = some (.untyped u)
   · obtain ⟨u, hu⟩ := hU
     have hS := clearRetiredChildren_objects_self st x
     have hu' : st.objects[x]? = some (.untyped u) := hu

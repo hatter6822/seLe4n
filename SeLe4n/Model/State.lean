@@ -3200,7 +3200,7 @@ theorem storeObject_size_le_of_some {st st' : SystemState} {id : SeLe4n.ObjId}
   unfold storeObject at hStore; cases hStore
   show (st.objects.insert id obj).size ≤ _
   exact RHTable.size_insert_le_of_get? st.objects id obj old hInv
-    (by rw [← RHTable_getElem?_eq_get?]; exact hOld)
+    hOld
 
 /-- WS-UC UC2: **the index-set ghost after a store**: a stored ID leaves it, a
 new ID is inserted. -/
@@ -3362,7 +3362,7 @@ theorem storeObject_capacity_safe_of_existing
   unfold objectCountBounded at hBound ⊢
   unfold storeObject at hStore; cases hStore
   exact Nat.le_trans (RHTable.size_insert_le_of_get? st.objects id obj w hObjInv
-    (by rw [← RHTable_getElem?_eq_get?]; exact hExists)) hBound
+    hExists) hBound
 
 def setCurrentThread (tid : Option SeLe4n.ThreadId) : Kernel Unit :=
   fun st =>
@@ -5194,7 +5194,7 @@ theorem consumeReply_getReply?_caller_none (st : SystemState) (rid : SeLe4n.Repl
   rw [hGet] at hRun
   have hStore := storeObject_inserted_object_lookup st rid.toObjId
     (.reply r.consumed) hObjInv result hRun
-  rw [getReply?_eq_some_iff, RHTable_getElem?_eq_get?]
+  rw [getReply?_eq_some_iff]
   exact hStore
 
 /-- The consumed record on a Reply carrying no links is the caller clear alone —
@@ -5232,7 +5232,7 @@ theorem linkReply_getReply?_caller_some (st : SystemState) (rid : SeLe4n.ReplyId
   rw [if_pos hIsFree] at hRun
   have hStore := storeObject_inserted_object_lookup st rid.toObjId
     (.reply { r with callerCode := SeLe4n.ThreadId.optCode (some caller) }) hObjInv result hRun
-  rw [getReply?_eq_some_iff, RHTable_getElem?_eq_get?]
+  rw [getReply?_eq_some_iff]
   exact hStore
 
 /-- WS-SM SM6.D: `linkReply` fails closed on an already-linked (in-use) reply. -/
@@ -5629,7 +5629,7 @@ theorem linkCallerReply_replyObject_some (st : SystemState) (caller : SeLe4n.Thr
         have hStore := storeObject_inserted_object_lookup st1 caller.toObjId
           (.tcb { tcb with replyObjectCode := SeLe4n.ReplyId.optCode (some rid) }) hInv1 result hRun
         exact ⟨{ tcb with replyObjectCode := SeLe4n.ReplyId.optCode (some rid) },
-          by rw [getTcb?_eq_some_iff, RHTable_getElem?_eq_get?]; exact hStore, rfl⟩
+          by rw [getTcb?_eq_some_iff]; exact hStore, rfl⟩
       · simp at hRun
 
 /-- WS-SM SM6.D (PR #822 review): `linkCallerReply` preserves the caller's IPC
@@ -5674,7 +5674,7 @@ theorem linkCallerReply_caller_ipcState_preserved (st : SystemState) (caller : S
       · have hStore := storeObject_inserted_object_lookup st1 caller.toObjId
           (.tcb { tcbC with replyObjectCode := SeLe4n.ReplyId.optCode (some rid) }) hObjInv1 result hRun
         have hRes : result.getTcb? caller = some { tcbC with replyObjectCode := SeLe4n.ReplyId.optCode (some rid) } := by
-          rw [getTcb?_eq_some_iff, RHTable_getElem?_eq_get?]; exact hStore
+          rw [getTcb?_eq_some_iff]; exact hStore
         rw [hRes] at hPost; injection hPost with hPost; rw [← hPost]
       · simp at hRun
 
@@ -5703,7 +5703,7 @@ theorem consumeCallerReply_replyObject_none (st : SystemState) (caller : SeLe4n.
       have hStore := storeObject_inserted_object_lookup st1 caller.toObjId
         (.tcb { tcb with replyObjectCode := 0 }) hInv1 result hRun
       have hRes : result.getTcb? caller = some { tcb with replyObjectCode := 0 } := by
-        rw [getTcb?_eq_some_iff, RHTable_getElem?_eq_get?]; exact hStore
+        rw [getTcb?_eq_some_iff]; exact hStore
       rw [hRes] at hGetT; injection hGetT with hEq; rw [← hEq]; rfl
 
 /-- WS-SM SM6.D: `linkCallerReply` establishes the Reply→TCB back-link — on
@@ -7769,7 +7769,7 @@ theorem rewriteObject_preserves_objectCountBounded (st : SystemState) (id : SeLe
     objectCountBounded (st.rewriteObject id new h) := by
   obtain ⟨old, hOld, -, -⟩ := h
   exact Nat.le_trans (RHTable.size_insert_le_of_get? st.objects id new old hInv
-    (by rw [← RHTable_getElem?_eq_get?]; exact hOld)) hB
+    hOld) hB
 
 theorem rewriteObject_preserves_objectIndexSetSync (st : SystemState) (id : SeLe4n.ObjId)
     (new : KernelObject) (h : st.rewriteAdmissible id new)
@@ -8260,7 +8260,7 @@ theorem objects_storeAsidPoolWith (st : SystemState) (id : SeLe4n.ObjId)
     (st.storeAsidPoolWith id f).objects[x]? =
       if id == x then (st.objects[x]?).map (mapAsidPoolObject f) else st.objects[x]? := by
   simp only [storeAsidPoolWith]
-  exact RHTable.get?_mapValueAt _ _ _ _
+  exact ObjectStore.getElem?_mapValueAt _ _ _ _
 
 /-- **The pool write rewrites the pool at `id` and no other pool.** -/
 theorem storeAsidPoolWith_asidPoolAt? (st : SystemState) (id : SeLe4n.ObjId)

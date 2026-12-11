@@ -30,7 +30,7 @@ abbrev holdMessage (msg : IpcMessage) : TCB → TCB :=
 theorem mapTcbInPlace_eq_self_of_getTcb?_none (st : SystemState) (t : SeLe4n.ThreadId)
     (g : TCB → TCB) (h : st.getTcb? t = none) : st.mapTcbInPlace t g = st := by
   unfold SystemState.mapTcbInPlace
-  cases hg : st.objects.get? t.toObjId with
+  cases hg : st.objects[t.toObjId]? with
   | none => rw [RHTable.mapValueAt_of_get?_none hg]
   | some o =>
     have hid : KernelObject.mapTcb g o = id o := by
@@ -39,7 +39,7 @@ theorem mapTcbInPlace_eq_self_of_getTcb?_none (st : SystemState) (t : SeLe4n.Thr
         exfalso
         have : st.getTcb? t = some u :=
           (SystemState.getTcb?_eq_some_iff st t u).mpr
-            (by simpa only [SeLe4n.RHTable_getElem?_eq_get?] using hg)
+            hg
         rw [h] at this; cases this
       | _ => rfl
     rw [RHTable.mapValueAt_congr hg hid, RHTable.mapValueAt_id]

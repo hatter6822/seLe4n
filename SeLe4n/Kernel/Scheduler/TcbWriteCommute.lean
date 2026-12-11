@@ -74,9 +74,9 @@ theorem mapTcbInPlace_swap_objects (st : SystemState) (r : SeLe4n.ThreadId) (g :
   · rw [RHTable.mapValueAt_comm _ _ _ hx]
 
 private theorem objects_get?_of_getTcb? {st : SystemState} {x : SeLe4n.ThreadId} {t : TCB}
-    (h : st.getTcb? x = some t) : st.objects.get? x.toObjId = some (.tcb t) := by
+    (h : st.getTcb? x = some t) : st.objects[x.toObjId]? = some (.tcb t) := by
   have := (getTcb?_eq_some_iff st x t).mp h
-  simpa only [RHTable_getElem?_eq_get?] using this
+  exact this
 
 /-- **A TCB update is a write in place**: it rewrites a present key, and an
 insert at a present key never resizes. -/
@@ -92,7 +92,7 @@ theorem updateTcb_eq_mapTcbInPlace (st : SystemState) (x : SeLe4n.ThreadId) (f :
   | none =>
     rw [updateTcb_eq_self_of_none h]
     unfold mapTcbInPlace
-    cases hg : st.objects.get? x.toObjId with
+    cases hg : st.objects[x.toObjId]? with
     | none => rw [RHTable.mapValueAt_of_get?_none hg]
     | some o =>
       have hid : KernelObject.mapTcb f o = id o := by
@@ -100,7 +100,7 @@ theorem updateTcb_eq_mapTcbInPlace (st : SystemState) (x : SeLe4n.ThreadId) (f :
         | tcb t =>
           exfalso
           have : st.getTcb? x = some t :=
-            (getTcb?_eq_some_iff st x t).mpr (by simpa only [RHTable_getElem?_eq_get?] using hg)
+            (getTcb?_eq_some_iff st x t).mpr hg
           rw [h] at this; cases this
         | _ => rfl
       rw [RHTable.mapValueAt_congr hg hid, RHTable.mapValueAt_id]

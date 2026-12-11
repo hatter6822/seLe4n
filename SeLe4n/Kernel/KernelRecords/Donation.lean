@@ -224,8 +224,7 @@ theorem propagatePipChainCrossCore (st : SystemState) (t : SeLe4n.ThreadId) (ec 
     rw [hk, hPre] at hT; cases hT
     have hR := congrFun (propagatePipChainCrossCore_replyViews_eq st t ec fuel hInv) k
     unfold SystemState.replyViews SystemState.getObject? at hR
-    simp only [RHTable_getElem?_eq_get?] at hR
-    rw [← RHTable_getElem?_eq_get?, ← RHTable_getElem?_eq_get?, hPost, hPre] at hR
+    rw [hPost, hPre] at hR
     simp only [objReplyView_tcb, Option.some.injEq] at hR
     rw [hPost, hPre, recordViewOf_tcb, recordViewOf_tcb]
     unfold TCB.recordView

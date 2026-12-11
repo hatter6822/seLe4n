@@ -1610,7 +1610,6 @@ theorem endpointQueueRemove_tableBackLinks
     (h : endpointQueueRemove endpointId isReceiveQ tid st = .ok st') (oid : SeLe4n.ObjId) :
     (st'.objects[oid]?).map KernelObject.tableBackLinks =
       (st.objects[oid]?).map KernelObject.tableBackLinks := by
-  rw [RHTable_getElem?_eq_get?, RHTable_getElem?_eq_get?]
   refine (?_ : BackLinksKept st.objects st'.objects).2 oid
   unfold endpointQueueRemove SystemState.getObject? at h
   cases hObj : st.objects[endpointId]? with

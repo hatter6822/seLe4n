@@ -246,7 +246,7 @@ theorem setMCPriorityOnCore_confinedToCores (st st' : SystemState)
           -- metavariable sends `whnf` into the fully-expanded 27-field mid-state
           -- record. Deferred, `?r` is fixed first by the second leg and both
           -- close by `rfl`.
-          have hRaw : st.objects.get? vTargetTid.val.toObjId = some (.tcb targetTcb) := by
+          have hRaw : st.objects[vTargetTid.val.toObjId]? = some (.tcb targetTcb) := by
             exact (SystemState.getTcb?_eq_some_iff st vTargetTid.val targetTcb).mp hTarget
           -- The ceiling store moves no home core and no blocking edge, so the
           -- chain the change re-walks names the pre-state's cores.
@@ -278,7 +278,7 @@ theorem setMCPriorityOnCore_confinedToCores (st st' : SystemState)
             · exact Or.inl (Or.inr hc)
             · rw [hChain _ { targetTcb with maxControlledPriority := newMCP } _ _ rfl rfl rfl,
                 SystemState.objects_size_insert_of_present st _ _ hObjInv
-                  (by rw [RHTable_getElem?_eq_get?, hRaw]; exact Option.some_ne_none _)] at hc
+                  (by rw [hRaw]; exact Option.some_ne_none _)] at hc
               exact Or.inr hc
           · rfl
           · rfl

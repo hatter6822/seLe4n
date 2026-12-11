@@ -87,8 +87,8 @@ theorem objects_mapSchedContextInPlace (st : SystemState) (s : SeLe4n.SchedConte
     (st.mapSchedContextInPlace s g).objects[x]? =
       if s.toObjId == x then (st.objects[x]?).map (mapSchedContextObject g)
       else st.objects[x]? := by
-  simp only [mapSchedContextInPlace, RHTable_getElem?_eq_get?]
-  exact RHTable.get?_mapValueAt _ _ _ _
+  simp only [mapSchedContextInPlace]
+  exact ObjectStore.getElem?_mapValueAt _ _ _ _
 
 @[simp] theorem mapSchedContextInPlace_scheduler (st : SystemState) (s : SeLe4n.SchedContextId)
     (g : SchedContext → SchedContext) : (st.mapSchedContextInPlace s g).scheduler = st.scheduler := rfl
@@ -666,7 +666,7 @@ theorem default_releaseQueueRefined : (default : SystemState).releaseQueueRefine
     (fun c => PerCoreVector.replicate_get _ _ c)
     (fun c s => by
       have h : (default : SystemState).objects[s.toObjId]? = none := by
-        simp only [RHTable_getElem?_eq_get?]; exact RHTable.getElem?_empty _ _ _
+        exact RHTable.getElem?_empty _ _ _
       unfold releaseQueuedOn getSchedContext?; rw [h])
 
 /-- ...in particular one that writes neither the objects nor the scheduler. -/

@@ -219,8 +219,8 @@ theorem objects_mapTcbInPlace (st : SystemState) (t : SeLe4n.ThreadId) (g : TCB 
     (x : SeLe4n.ObjId) :
     (st.mapTcbInPlace t g).objects[x]? =
       if t.toObjId == x then (st.objects[x]?).map (KernelObject.mapTcb g) else st.objects[x]? := by
-  simp only [mapTcbInPlace, RHTable_getElem?_eq_get?]
-  exact RHTable.get?_mapValueAt _ _ _ _
+  simp only [mapTcbInPlace]
+  exact ObjectStore.getElem?_mapValueAt _ _ _ _
 
 /-- WS-SX SX53.2 part 8: a TCB rewrite in place leaves every ASID pool object
 as it was — the rewrite maps a TCB only. -/
@@ -1515,8 +1515,7 @@ theorem default_runQueueRefined : (default : SystemState).runQueueRefined := by
     (PerCoreVector.replicate_get _ _ c) (fun t => ?_)
   have hNone : (default : SystemState).getTcb? t = none := by
     unfold getTcb?
-    simp only [RHTable_getElem?_eq_get?]
-    rw [show (default : SystemState).objects = RHTable.empty 16 from rfl, RHTable.getElem?_empty 16 (by omega) _]
+    rw [SystemState.default_objects_getElem?]
   unfold runLinkOn
   rw [hNone]
   rfl

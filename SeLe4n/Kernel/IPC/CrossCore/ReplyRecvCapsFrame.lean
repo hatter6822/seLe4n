@@ -136,10 +136,9 @@ theorem transferFrame_mapValueAt (s : SystemState) (k : SeLe4n.ObjId)
     transferFrame { s with objects := s.objects.mapValueAt k F } s := by
   refine ⟨rfl, rfl, fun _ => RHTable.findsKey_mapValueAt _ _ _ _, fun x => ?_⟩
   show ((s.objects.mapValueAt k F)[x]?).map transferView = (s.objects[x]?).map transferView
-  simp only [RHTable_getElem?_eq_get?]
-  rw [RHTable.get?_mapValueAt]
+  rw [ObjectStore.getElem?_mapValueAt]
   split
-  · cases s.objects.get? x with
+  · cases s.objects[x]? with
     | none => rfl
     | some o => simp only [Option.map_some, hF]
   · rfl

@@ -1133,7 +1133,7 @@ theorem onCore_declassificationTaint (ctx : LabelingContext) (L : SecurityLabel)
       = ObservableState.onCore ctx c L s := by
   unfold ObservableState.onCore projectStateOnCore
   rw [projectState_of_objectsAgreeOffTaint ctx _ (fun j => by
-      simp only [RHTable_getElem?_eq_get?, SeLe4n.Kernel.RobinHood.RHTable.get?_mapValueAt,
+      simp only [ObjectStore.getElem?_mapValueAt,
         beq_iff_eq]
       split
       · simp only [Option.map_map, Function.comp_def, KernelObject.eraseTaint_withTaintWords]

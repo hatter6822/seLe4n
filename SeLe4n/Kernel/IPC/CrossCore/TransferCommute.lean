@@ -137,10 +137,10 @@ theorem setSlotLinkWords_eq_modifyObject (Z : SystemState) (o : SeLe4n.ObjId) (s
   unfold SystemState.setSlotLinkWords SystemState.getObject?
   cases hZ : Z.objects[o]? with
   | none =>
-    have hg : Z.objects.get? o = none := by simpa only [RHTable_getElem?_eq_get?] using hZ
+    have hg : Z.objects[o]? = none := hZ
     rw [RHTable.mapValueAt_of_get?_none hg]
   | some ob =>
-    have hg : Z.objects.get? o = some ob := by simpa only [RHTable_getElem?_eq_get?] using hZ
+    have hg : Z.objects[o]? = some ob := hZ
     cases ob
     case cnode => simp only []; rw [SystemState.modifyObject_eq_mapValueAt _ _ _]
     case tcb => simp only []; rw [SystemState.modifyObject_eq_mapValueAt _ _ _]
@@ -217,8 +217,8 @@ theorem storeObject_cnode_mapTcbInPlace (Z : SystemState) (k : SeLe4n.ObjId) (cn
         | .ok ((), Z') => Z' | .error _ => Z).mapTcbInPlace x G) := by
   have hk' : (Z.mapTcbInPlace x G).objects[k]? = some (.cnode cn0) := by
     rw [SystemState.objects_mapTcbInPlace, hk]; split <;> rfl
-  have hg : Z.objects.get? k = some (.cnode cn0) := by
-    simpa only [RHTable_getElem?_eq_get?] using hk
+  have hg : Z.objects[k]? = some (.cnode cn0) := by
+    exact hk
   unfold storeObject
   simp only [hk, hk', storeKeepsKind, Option.isSome_some, ↓reduceIte]
   unfold SystemState.mapTcbInPlace

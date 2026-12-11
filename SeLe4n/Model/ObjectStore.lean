@@ -85,12 +85,8 @@ theorem ObjectStore.modify_of_getElem? {s : ObjectStore} {id : SeLe4n.ObjId} {ob
 every other id unchanged. -/
 theorem ObjectStore.getElem?_mapValueAt (s : ObjectStore) (id id' : SeLe4n.ObjId)
     (f : KernelObject → KernelObject) :
-    (s.mapValueAt id f)[id']? = if id = id' then s[id']?.map f else s[id']? := by
-  have h := RHTable.get?_mapValueAt s id id' f
-  by_cases hEq : id = id'
-  · subst hEq; simpa using h
-  · have : (id == id') = false := by simpa using hEq
-    simpa [hEq, this] using h
+    (s.mapValueAt id f)[id']? = if id == id' then s[id']?.map f else s[id']? :=
+  RHTable.get?_mapValueAt s id id' f
 
 /-- A lookup after a removal of the same id reads nothing. -/
 theorem ObjectStore.getElem?_erase_self (s : ObjectStore) (id : SeLe4n.ObjId)

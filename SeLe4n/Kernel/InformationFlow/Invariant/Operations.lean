@@ -4238,7 +4238,7 @@ theorem declassificationTaint_write_preserves_projection
         { st with objects := st.objects.mapValueAt k (·.withTaintWords w) } =
       projectState ctx observer st :=
   projectState_of_objectsAgreeOffTaint ctx observer (fun j => by
-      simp only [RHTable_getElem?_eq_get?, SeLe4n.Kernel.RobinHood.RHTable.get?_mapValueAt,
+      simp only [ObjectStore.getElem?_mapValueAt,
         beq_iff_eq]
       split
       · simp only [Option.map_map, Function.comp_def, KernelObject.eraseTaint_withTaintWords]

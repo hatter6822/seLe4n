@@ -752,7 +752,7 @@ theorem insert {st : SystemState} {k : SeLe4n.ObjId} {o : KernelObject} (hInv : 
       exact ObjectStore.getElem?_insert_ne _ _ hj hInv)
     fun ctx H o' hO => by
       have : (st.objects.insert k o)[k]? = some o := by
-        simp only [RHTable_getElem?_eq_get?]; exact ObjectStore.getElem?_insert_self _ _ _ hInv
+        exact ObjectStore.getElem?_insert_self _ _ _ hInv
       rw [show ({ st with objects := st.objects.insert k o } : SystemState).objects[k]? = _ from this] at hO
       cases hO; exact hSelf ctx H
 
@@ -840,7 +840,7 @@ theorem insert {st : SystemState} {k : SeLe4n.ObjId} {o : KernelObject} (hInv : 
       exact ObjectStore.getElem?_insert_ne _ _ hj hInv)
     fun ctx H o' hO => by
       have : (st.objects.insert k o)[k]? = some o := by
-        simp only [RHTable_getElem?_eq_get?]; exact ObjectStore.getElem?_insert_self _ _ _ hInv
+        exact ObjectStore.getElem?_insert_self _ _ _ hInv
       rw [show ({ st with objects := st.objects.insert k o } : SystemState).objects[k]? = _ from this] at hO
       cases hO; exact hSelf ctx H
 

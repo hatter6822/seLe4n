@@ -182,10 +182,9 @@ theorem returnAgree_mapValueAt (s : SystemState) (k : SeLe4n.ObjId) (F : KernelO
     returnAgree { s with objects := s.objects.mapValueAt k F } s := by
   intro x
   show (s.objects.mapValueAt k F)[x]? = s.objects[x]? ∨ _
-  simp only [RHTable_getElem?_eq_get?]
-  rw [RHTable.get?_mapValueAt]
+  rw [ObjectStore.getElem?_mapValueAt]
   split
-  · cases s.objects.get? x with
+  · cases s.objects[x]? with
     | none => exact Or.inl rfl
     | some o => exact Or.inr ⟨o, F o, rfl, rfl, hF o⟩
   · exact Or.inl rfl

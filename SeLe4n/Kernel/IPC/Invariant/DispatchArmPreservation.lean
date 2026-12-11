@@ -4314,7 +4314,7 @@ private theorem removeFromAllEndpointQueues_id_of_unqueued
       cases obj with
       | endpoint ep =>
           have hEp : st.objects[oid]? = some (.endpoint ep) := by
-            rw [RHTable_getElem?_eq_get?]; exact hGet
+            exact hGet
           obtain ⟨h1, h2, h3, h4⟩ := hBoundary oid ep hEp
           have hG : (ep.sendQ.head == some tid || ep.sendQ.tail == some tid
               || ep.receiveQ.head == some tid || ep.receiveQ.tail == some tid) = false := by

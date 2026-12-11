@@ -2534,8 +2534,8 @@ private theorem handleYield_preserves_edfCurrentHasEarliestDeadline
             exact hpm t hOld
           | inr hEq =>
             subst hEq
-            simp only [↓reduceIte, RHTable_getElem?_eq_get?]
-            simp only [RHTable_getElem?_eq_get?] at hObj; rw [hObj]
+            simp only [↓reduceIte]
+            rw [hObj]
         have hAllTcb' : ∀ t, t ∈ { st with scheduler := st.scheduler.setRunQueueOnCore bootCoreId (((st.scheduler.runQueueOnCore bootCoreId).insert curTid (tcb.boostedPriority)).rotateToBack curTid) }.scheduler.runnable →
             ∃ tcb, st.objects[t.toObjId]? = some (.tcb tcb) := by
           intro t hMem
@@ -3023,8 +3023,8 @@ private theorem handleYield_preserves_schedulerPriorityMatch
             exact hpm t hOld
           | inr hEq =>
             subst hEq
-            simp only [↓reduceIte, RHTable_getElem?_eq_get?]
-            simp only [RHTable_getElem?_eq_get?] at hObj; rw [hObj]
+            simp only [↓reduceIte]
+            rw [hObj]
         · -- hAllTcb on intermediate state
           intro t hMem
           simp [SchedulerState.runnable] at hMem
