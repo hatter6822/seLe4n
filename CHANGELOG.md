@@ -14,15 +14,20 @@ The kernel repository moved from `hatter6822/seLe4n` to
   `scripts/generate_codebase_map.py` writes into `docs/codebase_map.json`
   (regenerated), with its unit test.
 
-- **Secret scan.** `gitleaks/gitleaks-action` refuses to run on an
-  organization-owned repository without a license key, so the Security
-  Signal workflow now hands it the `GITLEAKS_LICENSE` secret.
-
 The rpi5_machine links (moved to `swva-technologies/rpi5_machine`) change
-with v0.37.137. The website (`hatter6822/hatter6822.github.io`) and Odo
+with #1197. The website (`hatter6822/hatter6822.github.io`) and Odo
 (`hatter6822/Odo`) have not moved, and their links stay. Historical CHANGELOG
 entries and `docs/dev_history/` keep the names they were written with; GitHub
 redirects the old URLs.
+
+## v0.37.137 — the secret scan has its license key
+
+The repository moved to the `swva-technologies` organization, and
+`gitleaks/gitleaks-action` refuses to scan an organization-owned repository
+without a license key ("[swva-technologies] is an organization. License key
+is required."), so the Security Signal job failed on every PR. The
+Gitleaks step in `platform_security_baseline.yml` now passes the
+`GITLEAKS_LICENSE` secret to the action.
 
 ## v0.37.136 — a frozen map is a sorted key array
 
