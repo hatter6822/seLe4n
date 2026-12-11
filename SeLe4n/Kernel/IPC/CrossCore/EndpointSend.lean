@@ -187,9 +187,9 @@ theorem sendRendezvous_inPlace_eq (st : SystemState) (endpointId : SeLe4n.ObjId)
       (popEndpoint true (ThreadId.optCode ht.queueNext) (.endpoint ep)).objectType := by
     intro o ho; rw [hE] at ho; cases ho; simp only [popEndpoint]; split <;> rfl
   have hF1 : ∀ k, S1.objects.findsKey k = st.objects.findsKey k := fun k => by
-    rw [hS1]; exact SeLe4n.Kernel.RobinHood.RHTable.findsKey_insert_of_findsKey k _ hFE
+    rw [hS1]; exact ObjectStore.findsKey_insert_of_findsKey k _ hFE
   have hG1 : ∀ k, endpointId ≠ k → S1.objects[k]? = st.objects[k]? := fun k hk => by
-    rw [hS1]; exact SeLe4n.Kernel.RobinHood.RHTable.get?_insert_ne_of_findsKey k _ hFE hk
+    rw [hS1]; exact ObjectStore.getElem?_insert_ne_of_findsKey k _ hFE hk
   have hL1 : ∀ {id ty}, storeLeavesIndexAndTypes st id ty = true →
       storeLeavesIndexAndTypes S1 id ty = true := fun h => by
     rw [hS1]; exact storeLeavesIndexAndTypes_insert_inPlace hFE hNotV h

@@ -172,4 +172,12 @@ theorem RHTable.mapValueAt_invExt [LawfulBEq α] (t : RHTable α β) (k : α) (f
     obtain ⟨e', he', _, hd'⟩ := mapValueAt_slot_fwd t k f _ _ he''
     exact ⟨e', by simp only [RHTable.mapValueAt_capacity, hk] at he' ⊢; exact he', hd' ▸ hge⟩
 
+/-- Mapping one slot's value moves no key, so every in-place question is
+answered as before. -/
+theorem RHTable.findsKey_mapValueAt (t : RHTable α β) (k k' : α) (f : β → β) :
+    (t.mapValueAt k f).findsKey k' = t.findsKey k' := by
+  unfold RHTable.findsKey RHTable.mapValueAt
+  dsimp only
+  rw [findIdxLoop_modify_mapValue]
+
 end SeLe4n.Kernel.RobinHood

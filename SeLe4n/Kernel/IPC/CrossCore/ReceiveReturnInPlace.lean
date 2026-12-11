@@ -50,9 +50,9 @@ theorem releaseUnlinkOn_keepsFinds (st : SystemState) (c : CoreId) (s : SeLe4n.S
   split
   · dsimp only
     split
-    · exact fun _ => RHTable.findsKey_mapValueAt _ _ _ _
-    · exact fun _ => (RHTable.findsKey_mapValueAt _ _ _ _).trans
-        (RHTable.findsKey_mapValueAt _ _ _ _)
+    · exact fun _ => ObjectStore.findsKey_mapValueAt _ _ _ _
+    · exact fun _ => (ObjectStore.findsKey_mapValueAt _ _ _ _).trans
+        (ObjectStore.findsKey_mapValueAt _ _ _ _)
   · exact .refl _
 
 theorem releaseRemoveOn_keepsFinds (st : SystemState) (c : CoreId) (s : SeLe4n.SchedContextId) :
@@ -77,7 +77,7 @@ theorem updateSchedContext_keepsFinds (st : SystemState) (scId : SeLe4n.SchedCon
   unfold SystemState.updateSchedContextImpl
   split
   · rw [SystemState.modifyObject_eq_mapValueAt _ _ _]
-    exact fun _ => RHTable.findsKey_mapValueAt _ _ _ _
+    exact fun _ => ObjectStore.findsKey_mapValueAt _ _ _ _
   · exact .refl _
 
 /-- seL4's three writes keep every key's slot. -/

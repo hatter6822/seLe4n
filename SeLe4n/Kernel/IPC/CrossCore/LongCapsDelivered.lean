@@ -88,7 +88,7 @@ theorem KeepsWordReads.storeObject_cnode {B s s' : SystemState} (h : KeepsWordRe
   rw [← hS]
   have := h.mapValueAt k (fun _ => .cnode cn) (fun o ho => by
     rw [hg] at ho; cases ho; rfl)
-  rw [RHTable.insert_eq_mapValueAt_of_findsKey _ (RHTable.findsKey_of_get? hg)]
+  rw [ObjectStore.insert_eq_mapValueAt_of_findsKey _ (ObjectStore.findsKey_of_getElem? hg)]
   exact this
 
 theorem KeepsWordReads.storeCNodeWith {B s : SystemState} (h : KeepsWordReads B s)

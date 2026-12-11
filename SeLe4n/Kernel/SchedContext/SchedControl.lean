@@ -491,12 +491,12 @@ theorem updateTcb_of_some {st : SystemState} {tid : SeLe4n.ThreadId} {t : TCB}
     (f : TCB → TCB) (hT : st.getTcb? tid = some t) :
     ConfigureAdmissionFrame (st.updateTcb tid f) st := by
   have hF : st.objects.findsKey tid.toObjId = true :=
-    RHTable.findsKey_of_get? ((SystemState.getTcb?_eq_some_iff _ _ _).mp hT)
+    ObjectStore.findsKey_of_getElem? ((SystemState.getTcb?_eq_some_iff _ _ _).mp hT)
   refine ⟨.updateTcb _ _ _, fun x => ?view, ?slots⟩
   case slots =>
     rw [SystemState.updateTcb_eq_of_some hT f]
     show admissionSlotView (st.objects.insert tid.toObjId (.tcb (f t))) = _
-    rw [RHTable.insert_eq_mapValueAt_of_findsKey _ hF]
+    rw [ObjectStore.insert_eq_mapValueAt_of_findsKey _ hF]
     refine admissionSlotView_mapValueAt _ _ _ fun v hv => ?_
     have hT' := (SystemState.getTcb?_eq_some_iff _ _ _).mp hT
     rw [show st.objects.get? tid.toObjId = st.objects[tid.toObjId]? from rfl, hT'] at hv
@@ -504,8 +504,8 @@ theorem updateTcb_of_some {st : SystemState} {tid : SeLe4n.ThreadId} {t : TCB}
   case view =>
   by_cases hx : tid.toObjId = x
   · subst hx
-    rw [SystemState.updateTcb_eq_of_some hT f, RHTable_getElem?_eq_get?,
-      RHTable.get?_insert_self_of_findsKey _ hF, (SystemState.getTcb?_eq_some_iff _ _ _).mp hT]
+    rw [SystemState.updateTcb_eq_of_some hT f,
+      ObjectStore.getElem?_insert_self_of_findsKey _ hF, (SystemState.getTcb?_eq_some_iff _ _ _).mp hT]
     rfl
   · rw [updateTcb_get?_ne_of_some f hT hx]
 

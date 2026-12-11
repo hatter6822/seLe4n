@@ -169,11 +169,11 @@ theorem replyOnCore_eq_storeLeg (st : SystemState) (replier c : SeLe4n.ThreadId)
   have hT3c : S3.getTcb? c = some ct2 := by
     rw [← hS3']
     exact (SystemState.getTcb?_eq_some_iff _ _ _).mpr
-      ((RHTable.get?_insert_ne_of_findsKey _ _ hFR2 hNeQC).trans hO2c)
+      ((ObjectStore.getElem?_insert_ne_of_findsKey _ _ hFR2 hNeQC).trans hO2c)
   have hO3q : S3.objects[rid.toObjId]? = some (.reply rp.consumed) := by
-    rw [← hS3']; exact RHTable.get?_insert_self_of_findsKey _ hFR2
+    rw [← hS3']; exact ObjectStore.getElem?_insert_self_of_findsKey _ hFR2
   have hFC3 : S3.objects.findsKey c.toObjId = true := by
-    rw [← hS3']; exact (RHTable.findsKey_insert_of_findsKey _ _ hFR2).trans hFC2
+    rw [← hS3']; exact (ObjectStore.findsKey_insert_of_findsKey _ _ hFR2).trans hFC2
   have hL3 : storeLeavesIndexAndTypes S3 c.toObjId .tcb = true := by
     rw [← hS3']
     exact storeLeavesIndexAndTypes_insert_inPlace_of_leaves hFR2 (by simpa only [KernelObject.objectType] using hL2 hLR) (hL2 hLC)

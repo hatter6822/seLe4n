@@ -78,7 +78,7 @@ theorem objects_insert_present (X : SystemState) (k : SeLe4n.ObjId) (o0 o : Kern
     (hk : X.objects[k]? = some o0) (y : SeLe4n.ObjId) :
     (X.objects.insert k o)[y]? = if k == y then some o else X.objects[y]? := by
   have hg : X.objects[k]? = some o0 := hk
-  rw [RHTable.insert_eq_mapValueAt_of_findsKey _ (RHTable.findsKey_of_get? hg), ObjectStore.getElem?_mapValueAt]
+  rw [ObjectStore.insert_eq_mapValueAt_of_findsKey _ (ObjectStore.findsKey_of_getElem? hg), ObjectStore.getElem?_mapValueAt]
   split
   · next h => have := beq_iff_eq.mp h; subst this; rw [hg]; rfl
   · rfl

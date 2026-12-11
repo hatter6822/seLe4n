@@ -10,6 +10,7 @@
 import SeLe4n.Model.Object
 import SeLe4n.Kernel.RobinHood.Bridge
 import SeLe4n.Kernel.RobinHood.Invariant.MapValueAt
+import SeLe4n.Kernel.RobinHood.Invariant.InPlaceCommute
 
 /-!
 # The object store's interface
@@ -97,5 +98,83 @@ theorem ObjectStore.getElem?_erase_self (s : ObjectStore) (id : SeLe4n.ObjId)
 theorem ObjectStore.invExt_mapValueAt (s : ObjectStore) (id : SeLe4n.ObjId)
     (f : KernelObject → KernelObject) (hExt : s.invExt) : (s.mapValueAt id f).invExt :=
   RHTable.mapValueAt_invExt s id f hExt
+
+/-! ### Writes where the id is already present
+
+An in-place path writes only an id the store already holds
+(`s.findsKey id`): such a write moves nothing else, needs no well-formedness
+premise, and keeps every in-place question answered as before. -/
+
+/-- A present id is one the store finds. -/
+theorem ObjectStore.findsKey_of_getElem? {s : ObjectStore} {id : SeLe4n.ObjId} {obj : KernelObject}
+    (h : s[id]? = some obj) : s.findsKey id = true :=
+  RHTable.findsKey_of_get? h
+
+/-- A write to a present id reads the written object there. -/
+theorem ObjectStore.getElem?_insert_self_of_findsKey {s : ObjectStore} {id : SeLe4n.ObjId}
+    (obj : KernelObject) (h : s.findsKey id = true) : (s.insert id obj)[id]? = some obj :=
+  RHTable.get?_insert_self_of_findsKey obj h
+
+/-- A write to a present id reads every other id unchanged. -/
+theorem ObjectStore.getElem?_insert_ne_of_findsKey {s : ObjectStore} {id : SeLe4n.ObjId}
+    (id' : SeLe4n.ObjId) (obj : KernelObject) (h : s.findsKey id = true) (hNe : id ≠ id') :
+    (s.insert id obj)[id']? = s[id']? :=
+  RHTable.get?_insert_ne_of_findsKey id' obj h hNe
+
+/-- A write to a present id keeps every id found or not found as before. -/
+theorem ObjectStore.findsKey_insert_of_findsKey {s : ObjectStore} {id : SeLe4n.ObjId}
+    (id' : SeLe4n.ObjId) (obj : KernelObject) (h : s.findsKey id = true) :
+    (s.insert id obj).findsKey id' = s.findsKey id' :=
+  RHTable.findsKey_insert_of_findsKey id' obj h
+
+/-- A write to a present id is the in-place update to the written object. -/
+theorem ObjectStore.insert_eq_mapValueAt_of_findsKey {s : ObjectStore} {id : SeLe4n.ObjId}
+    (obj : KernelObject) (h : s.findsKey id = true) :
+    s.insert id obj = s.mapValueAt id (fun _ => obj) :=
+  RHTable.insert_eq_mapValueAt_of_findsKey obj h
+
+/-- An in-place update keeps every id found or not found as before. -/
+theorem ObjectStore.findsKey_mapValueAt (s : ObjectStore) (id id' : SeLe4n.ObjId)
+    (f : KernelObject → KernelObject) : (s.mapValueAt id f).findsKey id' = s.findsKey id' :=
+  RHTable.findsKey_mapValueAt s id id' f
+
+/-- Two in-place updates at different ids commute. -/
+theorem ObjectStore.mapValueAt_comm (s : ObjectStore) {id id' : SeLe4n.ObjId}
+    (f g : KernelObject → KernelObject) (hNe : id ≠ id') :
+    (s.mapValueAt id' g).mapValueAt id f = (s.mapValueAt id f).mapValueAt id' g :=
+  RHTable.mapValueAt_comm s f g hNe
+
+/-- Two in-place updates at one id are the update by their composition. -/
+theorem ObjectStore.mapValueAt_mapValueAt (s : ObjectStore) (id : SeLe4n.ObjId)
+    (f g : KernelObject → KernelObject) :
+    (s.mapValueAt id g).mapValueAt id f = s.mapValueAt id (f ∘ g) :=
+  RHTable.mapValueAt_mapValueAt s id f g
+
+/-- A write to a present id commutes with an in-place update that keeps the
+written object. -/
+theorem ObjectStore.insert_mapValueAt_comm (s : ObjectStore) (x k : SeLe4n.ObjId)
+    (F : KernelObject → KernelObject) {v : KernelObject} (obj : KernelObject)
+    (hk : s[k]? = some v) (hF : F obj = obj) :
+    (s.mapValueAt x F).insert k obj = (s.insert k obj).mapValueAt x F := by
+  have hk' : (s.mapValueAt x F)[k]? = some (if x == k then F v else v) := by
+    rw [ObjectStore.getElem?_mapValueAt, hk]; split <;> rfl
+  rw [ObjectStore.insert_eq_mapValueAt_of_findsKey _ (ObjectStore.findsKey_of_getElem? hk),
+    ObjectStore.insert_eq_mapValueAt_of_findsKey _ (ObjectStore.findsKey_of_getElem? hk')]
+  by_cases hx : x = k
+  · subst hx
+    rw [ObjectStore.mapValueAt_mapValueAt, ObjectStore.mapValueAt_mapValueAt]
+    congr 1; funext _; simp [hF]
+  · exact (ObjectStore.mapValueAt_comm _ _ _ hx).symm
+
+/-- A write to a present id commutes with an in-place update at another id. -/
+theorem ObjectStore.insert_mapValueAt_comm_ne (s : ObjectStore) (x k : SeLe4n.ObjId)
+    (F : KernelObject → KernelObject) {v : KernelObject} (obj : KernelObject)
+    (hk : s[k]? = some v) (hx : x ≠ k) :
+    (s.mapValueAt x F).insert k obj = (s.insert k obj).mapValueAt x F := by
+  have hk' : (s.mapValueAt x F)[k]? = some v := by
+    rw [ObjectStore.getElem?_mapValueAt, hk, if_neg (fun e => hx (eq_of_beq e))]
+  rw [ObjectStore.insert_eq_mapValueAt_of_findsKey _ (ObjectStore.findsKey_of_getElem? hk),
+    ObjectStore.insert_eq_mapValueAt_of_findsKey _ (ObjectStore.findsKey_of_getElem? hk')]
+  exact (ObjectStore.mapValueAt_comm _ _ _ hx).symm
 
 end SeLe4n.Model

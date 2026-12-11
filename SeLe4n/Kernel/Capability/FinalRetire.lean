@@ -1006,7 +1006,7 @@ theorem storeUntypedWith_clearRetiredChildren (st : SystemState) {x y : SeLe4n.O
       · unfold SystemState.modifyObject clearRetiredChildren
         dsimp only
         rw [RHTable.modify_eq_mapValueAt _ _, RHTable.modify_eq_mapValueAt _ _,
-          RHTable.mapValueAt_comm _ _ _ hne]
+          ObjectStore.mapValueAt_comm _ _ _ hne]
       · rename_i hNot
         exact absurd (by unfold storeLeavesIndexAndTypes storeKeepsKind; rw [hy]; rfl) hNot
     | _ => rfl

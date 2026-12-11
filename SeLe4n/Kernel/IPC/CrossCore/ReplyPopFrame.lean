@@ -170,7 +170,7 @@ theorem popFrame.trans {a b d : SystemState} (h₂ : popFrame d b) (h₁ : popFr
 theorem popFrame_mapValueAt (s : SystemState) (k : SeLe4n.ObjId) (F : KernelObject → KernelObject)
     (hF : ∀ o, popFieldsView (F o) = popFieldsView o) :
     popFrame { s with objects := s.objects.mapValueAt k F } s := by
-  refine ⟨rfl, rfl, fun _ => RHTable.findsKey_mapValueAt _ _ _ _, fun x => ?_⟩
+  refine ⟨rfl, rfl, fun _ => ObjectStore.findsKey_mapValueAt _ _ _ _, fun x => ?_⟩
   show ((s.objects.mapValueAt k F)[x]?).map popFieldsView = (s.objects[x]?).map popFieldsView
   rw [ObjectStore.getElem?_mapValueAt]
   split
@@ -276,9 +276,9 @@ theorem releaseLinkIn_keepsFinds (st : SystemState) (c : CoreId) (s : SeLe4n.Sch
   unfold SystemState.releaseLinkIn
   dsimp only
   split
-  · exact fun _ => RHTable.findsKey_mapValueAt _ _ _ _
-  · exact fun _ => (RHTable.findsKey_mapValueAt _ _ _ _).trans
-      (RHTable.findsKey_mapValueAt _ _ _ _)
+  · exact fun _ => ObjectStore.findsKey_mapValueAt _ _ _ _
+  · exact fun _ => (ObjectStore.findsKey_mapValueAt _ _ _ _).trans
+      (ObjectStore.findsKey_mapValueAt _ _ _ _)
 
 theorem releaseInsertOn_keepsFinds (st : SystemState) (c : CoreId) (s : SeLe4n.SchedContextId)
     (t : Nat) : (st.releaseInsertOn c s t).objectsKeepFinds st := by

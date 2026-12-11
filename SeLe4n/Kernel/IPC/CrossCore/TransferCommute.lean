@@ -188,23 +188,6 @@ end
 
 /-! ## Stores over a CNode -/
 
-/-- An insert at a present key commutes with a slot write that keeps the
-inserted value. -/
-theorem RHTable.insert_mapValueAt_comm {α β : Type} [BEq α] [Hashable α] [LawfulBEq α]
-    (t : RHTable α β) (x k : α) (F : β → β) (v obj : β)
-    (hk : t.get? k = some v) (hF : F obj = obj) :
-    (t.mapValueAt x F).insert k obj = (t.insert k obj).mapValueAt x F := by
-  have hk' : (t.mapValueAt x F).get? k = some (if x == k then F v else v) := by
-    rw [RHTable.get?_mapValueAt, hk]; split <;> rfl
-  rw [RHTable.insert_eq_mapValueAt_of_findsKey _ (RHTable.findsKey_of_get? hk),
-    RHTable.insert_eq_mapValueAt_of_findsKey _
-      (RHTable.findsKey_of_get? hk')]
-  by_cases hx : x = k
-  · subst hx
-    rw [RHTable.mapValueAt_mapValueAt, RHTable.mapValueAt_mapValueAt]
-    congr 1; funext _; simp [hF]
-  · exact (RHTable.mapValueAt_comm _ _ _ hx).symm
-
 section
 
 variable {G : TCB → TCB} (x : SeLe4n.ThreadId)
@@ -217,13 +200,11 @@ theorem storeObject_cnode_mapTcbInPlace (Z : SystemState) (k : SeLe4n.ObjId) (cn
         | .ok ((), Z') => Z' | .error _ => Z).mapTcbInPlace x G) := by
   have hk' : (Z.mapTcbInPlace x G).objects[k]? = some (.cnode cn0) := by
     rw [SystemState.objects_mapTcbInPlace, hk]; split <;> rfl
-  have hg : Z.objects[k]? = some (.cnode cn0) := by
-    exact hk
   unfold storeObject
   simp only [hk, hk', storeKeepsKind, Option.isSome_some, ↓reduceIte]
   unfold SystemState.mapTcbInPlace
   simp only [Except.ok.injEq, Prod.mk.injEq, true_and]
-  rw [RHTable.insert_mapValueAt_comm _ _ _ _ _ _ hg rfl]
+  rw [ObjectStore.insert_mapValueAt_comm _ _ _ _ _ hk rfl]
 
 theorem storeLeavesIndexAndTypes_mapTcbInPlace (Z : SystemState) (k : SeLe4n.ObjId)
     (ty : KernelObjectType) (cn0 : CNode) (hk : Z.objects[k]? = some (.cnode cn0)) :

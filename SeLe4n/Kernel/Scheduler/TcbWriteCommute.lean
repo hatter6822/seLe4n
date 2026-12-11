@@ -30,7 +30,7 @@ theorem mapTcbInPlace_mapTcbInPlace (st : SystemState) (t : SeLe4n.ThreadId) (f 
     (st.mapTcbInPlace t f).mapTcbInPlace t g = st.mapTcbInPlace t (g ∘ f) := by
   unfold mapTcbInPlace
   dsimp only
-  rw [RHTable.mapValueAt_mapValueAt]
+  rw [ObjectStore.mapValueAt_mapValueAt]
   congr 2
   funext o; cases o <;> rfl
 
@@ -46,7 +46,7 @@ theorem mapTcbInPlace_swap (st : SystemState) {r x : SeLe4n.ThreadId} (g f : TCB
     funext t; exact hc rfl t
   · unfold mapTcbInPlace
     dsimp only
-    rw [RHTable.mapValueAt_comm _ _ _
+    rw [ObjectStore.mapValueAt_comm _ _ _
       (fun h => hx (SeLe4n.ThreadId.toObjId_injective _ _ h))]
 
 theorem updateTcbAtCode_swap (st : SystemState) {r : SeLe4n.ThreadId} (k : Nat)
@@ -68,10 +68,10 @@ theorem mapTcbInPlace_swap_objects (st : SystemState) (r : SeLe4n.ThreadId) (g :
   dsimp only
   by_cases hx : x = r.toObjId
   · subst hx
-    rw [RHTable.mapValueAt_mapValueAt, RHTable.mapValueAt_mapValueAt]
+    rw [ObjectStore.mapValueAt_mapValueAt, ObjectStore.mapValueAt_mapValueAt]
     congr 2
     funext o; exact hc rfl o
-  · rw [RHTable.mapValueAt_comm _ _ _ hx]
+  · rw [ObjectStore.mapValueAt_comm _ _ _ hx]
 
 private theorem objects_get?_of_getTcb? {st : SystemState} {x : SeLe4n.ThreadId} {t : TCB}
     (h : st.getTcb? x = some t) : st.objects[x.toObjId]? = some (.tcb t) := by
@@ -86,7 +86,7 @@ theorem updateTcb_eq_mapTcbInPlace (st : SystemState) (x : SeLe4n.ThreadId) (f :
     rw [updateTcb_eq_of_some h]
     unfold mapTcbInPlace
     have hg := objects_get?_of_getTcb? h
-    rw [RHTable.insert_eq_mapValueAt_of_findsKey _ (RHTable.findsKey_of_get? hg)]
+    rw [ObjectStore.insert_eq_mapValueAt_of_findsKey _ (ObjectStore.findsKey_of_getElem? hg)]
     congr 1
     exact RHTable.mapValueAt_congr hg rfl
   | none =>

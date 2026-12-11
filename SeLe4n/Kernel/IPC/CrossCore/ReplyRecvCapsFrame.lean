@@ -134,7 +134,7 @@ theorem transferFrame.trans {a b d : SystemState} (h₂ : transferFrame d b)
 theorem transferFrame_mapValueAt (s : SystemState) (k : SeLe4n.ObjId)
     (F : KernelObject → KernelObject) (hF : ∀ o, transferView (F o) = transferView o) :
     transferFrame { s with objects := s.objects.mapValueAt k F } s := by
-  refine ⟨rfl, rfl, fun _ => RHTable.findsKey_mapValueAt _ _ _ _, fun x => ?_⟩
+  refine ⟨rfl, rfl, fun _ => ObjectStore.findsKey_mapValueAt _ _ _ _, fun x => ?_⟩
   show ((s.objects.mapValueAt k F)[x]?).map transferView = (s.objects[x]?).map transferView
   rw [ObjectStore.getElem?_mapValueAt]
   split

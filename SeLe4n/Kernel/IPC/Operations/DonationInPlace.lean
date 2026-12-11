@@ -177,9 +177,9 @@ theorem donateSchedContext_eq_inPlace (st : SystemState) (client server : SeLe4n
   generalize hS1 : ({ st with objects := st.objects.insert scId.toObjId (.schedContext
     { sc with boundThreadCode := SeLe4n.ThreadId.optCode (some server), scReply := some rid }) } : SystemState) = S1
   have hO1 : ∀ k, scId.toObjId ≠ k → S1.objects[k]? = st.objects[k]? := fun k hk' => by
-    rw [← hS1]; exact RobinHood.RHTable.get?_insert_ne_of_findsKey k _ hFsc hk'
+    rw [← hS1]; exact ObjectStore.getElem?_insert_ne_of_findsKey k _ hFsc hk'
   have hK1 : ∀ k, S1.objects.findsKey k = st.objects.findsKey k := fun k => by
-    rw [← hS1]; exact RobinHood.RHTable.findsKey_insert_of_findsKey k _ hFsc
+    rw [← hS1]; exact ObjectStore.findsKey_insert_of_findsKey k _ hFsc
   have hL1 : ∀ {id ty}, storeLeavesIndexAndTypes st id ty = true →
       storeLeavesIndexAndTypes S1 id ty = true := fun h => by
     rw [← hS1]; exact storeLeavesIndexAndTypes_insert_inPlace_of_leaves hFsc (by simpa only [KernelObject.objectType] using hLsc) h
@@ -197,9 +197,9 @@ theorem donateSchedContext_eq_inPlace (st : SystemState) (client server : SeLe4n
   have hFr1 := (hK1 _).trans hFr
   generalize hS2 : ({ S1 with objects := S1.objects.insert rid.toObjId (.reply { pr with prev := sc.scReply, next := some (.head scId) }) } : SystemState) = S2
   have hO2 : ∀ k, rid.toObjId ≠ k → S2.objects[k]? = S1.objects[k]? := fun k hk' => by
-    rw [← hS2]; exact RobinHood.RHTable.get?_insert_ne_of_findsKey k _ hFr1 hk'
+    rw [← hS2]; exact ObjectStore.getElem?_insert_ne_of_findsKey k _ hFr1 hk'
   have hK2 : ∀ k, S2.objects.findsKey k = st.objects.findsKey k := fun k => by
-    rw [← hS2]; exact (RobinHood.RHTable.findsKey_insert_of_findsKey k _ hFr1).trans (hK1 k)
+    rw [← hS2]; exact (ObjectStore.findsKey_insert_of_findsKey k _ hFr1).trans (hK1 k)
   have hL2 : ∀ {id ty}, storeLeavesIndexAndTypes st id ty = true →
       storeLeavesIndexAndTypes S2 id ty = true := fun h => by
     rw [← hS2]; exact storeLeavesIndexAndTypes_insert_inPlace_of_leaves hFr1 (by simpa only [KernelObject.objectType] using hL1 hLr) (hL1 h)
@@ -228,9 +228,9 @@ theorem donateSchedContext_eq_inPlace (st : SystemState) (client server : SeLe4n
     obtain ⟨x, hX⟩ : ∃ x, T3.objects[server.toObjId]? = some (.tcb x) := by
       by_cases hEq : client.toObjId = server.toObjId
       · rw [← hEq, ← hT3]
-        exact ⟨_, RobinHood.RHTable.get?_insert_self_of_findsKey _ hFTc⟩
+        exact ⟨_, ObjectStore.getElem?_insert_self_of_findsKey _ hFTc⟩
       · rw [← hT3]
-        exact ⟨srv, (RobinHood.RHTable.get?_insert_ne_of_findsKey _ _ hFTc hEq).trans hTS⟩
+        exact ⟨srv, (ObjectStore.getElem?_insert_ne_of_findsKey _ _ hFTc hEq).trans hTS⟩
     have hXT : T3.getTcb? server = some x := (SystemState.getTcb?_eq_some_iff _ _ _).mpr hX
     have hLk3 : lookupTcb T3 server = some x := by
       unfold lookupTcb; rw [hSRes]; exact hXT
@@ -270,15 +270,15 @@ theorem donateSchedContext_eq_inPlace (st : SystemState) (client server : SeLe4n
     have hFo2 := (hK2 _).trans hFo
     have hTC : ({ S2 with objects := S2.objects.insert old.toObjId (.reply { oR with next := some (.frame rid) }) } : SystemState).objects[client.toObjId]? =
           some (.tcb donor) :=
-      (RobinHood.RHTable.get?_insert_ne_of_findsKey _ _ hFo2 hQC).trans
+      (ObjectStore.getElem?_insert_ne_of_findsKey _ _ hFo2 hQC).trans
         (((hO2 _ hRC).trans (hO1 _ hScC)).trans hCO)
     have hTS : ({ S2 with objects := S2.objects.insert old.toObjId (.reply { oR with next := some (.frame rid) }) } : SystemState).objects[server.toObjId]? =
           some (.tcb srv) :=
-      (RobinHood.RHTable.get?_insert_ne_of_findsKey _ _ hFo2 hQS).trans
+      (ObjectStore.getElem?_insert_ne_of_findsKey _ _ hFo2 hQS).trans
         (((hO2 _ hRS).trans (hO1 _ hScS)).trans hSO)
     have hFTc : ({ S2 with objects := S2.objects.insert old.toObjId (.reply { oR with next := some (.frame rid) }) } : SystemState).objects.findsKey
           client.toObjId = true :=
-      (RobinHood.RHTable.findsKey_insert_of_findsKey _ _ hFo2).trans ((hK2 _).trans hFc)
+      (ObjectStore.findsKey_insert_of_findsKey _ _ hFo2).trans ((hK2 _).trans hFc)
     have hLTc : storeLeavesIndexAndTypes ({ S2 with objects := S2.objects.insert old.toObjId (.reply { oR with next := some (.frame rid) }) } : SystemState) client.toObjId .tcb = true :=
       storeLeavesIndexAndTypes_insert_inPlace_of_leaves hFo2 (by simpa only [KernelObject.objectType] using hL2 hLo) (hL2 hLc)
     have hLTs : storeLeavesIndexAndTypes ({ S2 with objects := S2.objects.insert old.toObjId (.reply { oR with next := some (.frame rid) }) } : SystemState) server.toObjId .tcb = true :=
@@ -297,9 +297,9 @@ theorem donateSchedContext_eq_inPlace (st : SystemState) (client server : SeLe4n
     obtain ⟨x, hX⟩ : ∃ x, T3.objects[server.toObjId]? = some (.tcb x) := by
       by_cases hEq : client.toObjId = server.toObjId
       · rw [← hEq, ← hT3]
-        exact ⟨_, RobinHood.RHTable.get?_insert_self_of_findsKey _ hFTc⟩
+        exact ⟨_, ObjectStore.getElem?_insert_self_of_findsKey _ hFTc⟩
       · rw [← hT3]
-        exact ⟨srv, (RobinHood.RHTable.get?_insert_ne_of_findsKey _ _ hFTc hEq).trans hTS⟩
+        exact ⟨srv, (ObjectStore.getElem?_insert_ne_of_findsKey _ _ hFTc hEq).trans hTS⟩
     have hXT : T3.getTcb? server = some x := (SystemState.getTcb?_eq_some_iff _ _ _).mpr hX
     have hLk3 : lookupTcb T3 server = some x := by
       unfold lookupTcb; rw [hSRes]; exact hXT

@@ -100,7 +100,7 @@ theorem storeReplyRendezvousReady_keepsFinds (st : SystemState) (c server : SeLe
   refine (SystemState.mapTcbInPlace_keepsFinds _ _ _).trans ?_
   rw [SystemState.modifyObject_eq_mapValueAt _ _ _]
   refine (show SystemState.objectsKeepFinds _ _ from
-    fun _ => RHTable.findsKey_mapValueAt _ _ _ _).trans ?_
+    fun _ => ObjectStore.findsKey_mapValueAt _ _ _ _).trans ?_
   exact (enqueueRunnableOnCore_keepsFinds _ _ c ((hK1 _).trans hFC)).trans hK1
 
 /-- The reply's writes leave its reply object consumed. -/

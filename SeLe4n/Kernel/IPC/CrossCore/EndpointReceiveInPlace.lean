@@ -637,9 +637,9 @@ theorem receiveCallTake_inPlace_facts (st : SystemState) (endpointId : SeLe4n.Ob
       (.reply { rp with callerCode := SeLe4n.ThreadId.optCode (some s) })) } : SystemState)
       = S3 at *
   have hO3 : ∀ k, rid.toObjId ≠ k → S3.objects[k]? = S2.objects[k]? := fun k hk => by
-    rw [← hS3']; exact RHTable.get?_insert_ne_of_findsKey k _ hFQ2 hk
+    rw [← hS3']; exact ObjectStore.getElem?_insert_ne_of_findsKey k _ hFQ2 hk
   have hK3 : ∀ k, S3.objects.findsKey k = st.objects.findsKey k := fun k => by
-    rw [← hS3']; exact (RHTable.findsKey_insert_of_findsKey k _ hFQ2).trans (hK2 k)
+    rw [← hS3']; exact (ObjectStore.findsKey_insert_of_findsKey k _ hFQ2).trans (hK2 k)
   have hL3 : ∀ {id ty}, storeLeavesIndexAndTypes st id ty = true →
       storeLeavesIndexAndTypes S3 id ty = true := fun h => by
     rw [← hS3']
@@ -650,7 +650,7 @@ theorem receiveCallTake_inPlace_facts (st : SystemState) (endpointId : SeLe4n.Ob
     fun k o hnt hne hq hk => (hO3 k (Ne.symm hq)).trans (hOk2 k o hnt hne hq hk)
   have hS3q : S3.objects[rid.toObjId]? =
       some (.reply { rp with callerCode := SeLe4n.ThreadId.optCode (some s) }) := by
-    rw [← hS3']; exact RHTable.get?_insert_self_of_findsKey _ hFQ2
+    rw [← hS3']; exact ObjectStore.getElem?_insert_self_of_findsKey _ hFQ2
   have hT3s : S3.getTcb? s = some (callCallerTcb endpointId receiver (tcbOffQueue sTcb)) :=
     (SystemState.getTcb?_eq_some_iff _ _ _).mpr
       ((hO3 _ hNeQS).trans ((SystemState.getTcb?_eq_some_iff _ _ _).mp hT2s))

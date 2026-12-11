@@ -100,7 +100,7 @@ theorem KeepsBindings.storeObject_cnode {B s s' : SystemState} (h : KeepsBinding
   simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at hS
   rw [← hS]
   have := h.mapValueAt k (fun _ => .cnode cn) (fun _ _ hE => by cases hE)
-  rw [RHTable.insert_eq_mapValueAt_of_findsKey _ (RHTable.findsKey_of_get? hg)]
+  rw [ObjectStore.insert_eq_mapValueAt_of_findsKey _ (ObjectStore.findsKey_of_getElem? hg)]
   exact this
 
 theorem KeepsBindings.storeCNodeWith {B s : SystemState} (h : KeepsBindings B s)
@@ -204,7 +204,7 @@ theorem CarriesThreads.storeObject_cnode {B s s' : SystemState} (h : CarriesThre
   simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at hS
   rw [← hS]
   have := h.mapValueAt k (fun _ => .cnode cn) (fun _ ht => by rw [hk] at ht; cases ht)
-  rw [RHTable.insert_eq_mapValueAt_of_findsKey _ (RHTable.findsKey_of_get? hg)]
+  rw [ObjectStore.insert_eq_mapValueAt_of_findsKey _ (ObjectStore.findsKey_of_getElem? hg)]
   exact this
 
 theorem CarriesThreads.storeCNodeWith {B s : SystemState} (h : CarriesThreads B s)

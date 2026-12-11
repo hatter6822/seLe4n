@@ -385,9 +385,9 @@ theorem storeObject_tcb_answer (Z : SystemState) (x : SeLe4n.ThreadId) (t : TCB)
       rw [ObjectStore.getElem?_mapValueAt, hg]; simp; rfl
     unfold SystemState.mapTcbInPlace
     dsimp only
-    rw [RHTable.insert_eq_mapValueAt_of_findsKey _ (RHTable.findsKey_of_get? hg'),
-      RHTable.insert_eq_mapValueAt_of_findsKey _ (RHTable.findsKey_of_get? hg),
-      RHTable.mapValueAt_mapValueAt, RHTable.mapValueAt_mapValueAt]
+    rw [ObjectStore.insert_eq_mapValueAt_of_findsKey _ (ObjectStore.findsKey_of_getElem? hg'),
+      ObjectStore.insert_eq_mapValueAt_of_findsKey _ (ObjectStore.findsKey_of_getElem? hg),
+      ObjectStore.mapValueAt_mapValueAt, ObjectStore.mapValueAt_mapValueAt]
     rfl
   · rw [if_neg hx]
     exact storeObject_answer r ρ μ κ Z _ _ _ hk (storeLeavesIndexAndTypes_tcb_of_getTcb? hT)
@@ -410,7 +410,7 @@ theorem recordReplyStasher_getTcb?_inPlace (Z : SystemState) (code : Nat) (recv 
       rw [storeObject_eq_of_leaves (storeLeaves_reply hR _)]
       dsimp only
       unfold SystemState.getTcb?
-      rw [RHTable.insert_eq_mapValueAt_of_findsKey _ (RHTable.findsKey_of_get? hg), ObjectStore.getElem?_mapValueAt]
+      rw [ObjectStore.insert_eq_mapValueAt_of_findsKey _ (ObjectStore.findsKey_of_getElem? hg), ObjectStore.getElem?_mapValueAt]
       by_cases hEq : (⟨k⟩ : SeLe4n.ReplyId).toObjId = t.toObjId
       · rw [if_pos (by simp [hEq]), ← hEq, hg]; rfl
       · rw [if_neg (by simp [hEq])]
