@@ -19290,7 +19290,7 @@ run_check "INVARIANT" rg -F -n 'extra_method=rf"\.objects{_RECV_CLOSE}\[")' scri
 # own anchor and the receiver axis's five cells carry what they claimed.)
 # ...and the three INDIRECT positions.
 run_check "INVARIANT" rg -F -n 'method = rf"(?<![\w'"'"'.]){r}{_RECV_CLOSE}\.{alt}"' scripts/lean_store_read_census.py
-run_check "INVARIANT" rg -F -n 'qualified = (rf"\b(?:RHTable|FrozenMap)\.{alt}\s+{_RECV_OPEN}{r}"' scripts/lean_store_read_census.py
+run_check "INVARIANT" rg -F -n 'qualified = (rf"\b(?:RHTable|FrozenMap|ObjectStore)\.{alt}\s+{_RECV_OPEN}{r}"' scripts/lean_store_read_census.py
 run_check "INVARIANT" rg -F -n 'extra_method=rf"(?<![\w'"'"'.]){r}{_RECV_CLOSE}\[")),' scripts/lean_store_read_census.py
 # ...and the BINDING's right-hand side, with the brackets outside the capture.
 run_check "INVARIANT" rg -F -n '+ r"(?P<rhs>[\w'"'"'.]+)" + _RECV_CLOSE + r"\s*(?=$|[;)])", re.M)' scripts/lean_store_read_census.py
@@ -19384,7 +19384,7 @@ run_check "INVARIANT" rg -F -n "_NAME_END = r\"(?![\\w'?!])\"" scripts/lean_stor
 # same constant, so each identifier carries its own optional qualifier -- where
 # the predecessor wrote `(?:SeLe4n\.)?` on `ObjId` alone.
 run_check "INVARIANT" rg -F -n "_QUALIFIER = r\"(?:[A-Za-z_][\\w']*\\.)*\"" scripts/lean_store_read_census.py
-run_check "INVARIANT" bash -lc 'rg -U -n "_TABLE_TYPE = \(rf\"\(\?:\{_QUALIFIER\}RHTable[^\n]*(\n([ \t][^\n]*)?)*\{_QUALIFIER\}FrozenMap\)\"" scripts/lean_store_read_census.py'
+run_check "INVARIANT" bash -lc 'rg -U -n "_TABLE_TYPE = \(rf\"\(\?:\{_QUALIFIER\}RHTable[^\n]*(\n([ \t][^\n]*)?)*\{_QUALIFIER\}FrozenMap\|\{_QUALIFIER\}ObjectStore\)\"" scripts/lean_store_read_census.py'
 # ...and the retired one-off must not come back INSIDE the definition.  Bounded
 # to it, because the self-test's decisive case carries that spelling by design
 # -- which is what makes the case decide the qualifier rather than the fixture.
@@ -19486,7 +19486,7 @@ run_negative_check "INVARIANT" rg -F -n 'g("ls-files", "--others", "--exclude-st
 # hole.  The unit is the DECLARATION, spelled as the bounded gap this tree's
 # anchors already use: a run of characters none of which begins a column-0 line.
 run_check "INVARIANT" rg -F -n '_DECL_GAP = r"(?:[^\n]|\n(?!\S))*?"' scripts/lean_store_read_census.py
-run_check "INVARIANT" bash -lc 'rg -U -n "return \(rf\x22.b\(\?:RHTable\|FrozenMap\)[^\n]*(\n([ \t][^\n]*)?)*rf\x22\{_DECL_GAP\}..objects.b\x22\)" scripts/lean_store_read_census.py'
+run_check "INVARIANT" bash -lc 'rg -U -n "return \(rf\x22.b\(\?:RHTable\|FrozenMap\|ObjectStore\)[^\n]*(\n([ \t][^\n]*)?)*rf\x22\{_DECL_GAP\}..objects.b\x22\)" scripts/lean_store_read_census.py'
 run_negative_check "INVARIANT" rg -F -n 'rf"[^\n]*?\.objects\b")' scripts/lean_store_read_census.py
 # ...and the axis is enumerated at all of its values, with its negative: a gap
 # that reaches a continuation line is one whitespace class away from reaching

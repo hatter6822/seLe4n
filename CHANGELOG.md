@@ -1,3 +1,46 @@
+## v0.37.139 — the object store has an interface
+
+WS-SX SX53.3 part 3.7.4.7, the seventh part of the direct-indexed object store.
+This part adds the object store's interface. The proofs move onto it in parts
+3.7.4.8 to 3.7.4.11, and an array indexed by object id replaces the Robin Hood
+table under it in 3.7.4.13.
+
+- **`SystemState.objects : ObjectStore`.** `SeLe4n/Model/ObjectStore.lean`
+  defines the store's type. The interface is:
+  - a lookup, `objects[oid]?`;
+  - a write, `objects.insert`;
+  - the store's well-formedness, `objects.invExt`;
+  - `ObjectStore.getElem?_insert_self`: a lookup after a write to the same id
+    reads the written object;
+  - `ObjectStore.getElem?_insert_ne`: a lookup after a write to another id reads
+    what it read before;
+  - `ObjectStore.invExt_insert`: a write keeps the store well-formed.
+  `storeObject_objects_eq'`, `storeObject_objects_ne'` and
+  `storeObject_preserves_objects_invExt'` are proved through these lemmas.
+- **No operation of its own yet.** Until the swap, `ObjectStore` is reducible
+  and declares no operation, so `insert` and `invExt` are still the table's,
+  and a proof not yet moved still rewrites with the table's lemmas. A reducible
+  `ObjectStore.insert` of its own was tried and dropped: the table's rewrite
+  lemmas do not match it, so it would break those proofs before they move. The
+  first one to break was in `Scheduler/TcbWriteCommute.lean`.
+- **The store-read census knows the type.** `scripts/lean_store_read_census.py`
+  now records `SystemState.objects` as `ObjectStore`. It reads binders of type
+  `ObjectStore`, and declarations and qualified calls named `ObjectStore.*`, as
+  it reads the table's, and its self-test gains the two `ObjectStore` binder
+  spellings. A future operation added to the interface is therefore a named
+  Tier 0 failure, and a keyed access through an `ObjectStore` binder is counted.
+  Two Tier 3 anchors on the census's patterns are respelled.
+- **rpi5_machine has moved** to github.com/swva-technologies/rpi5_machine.
+  `scripts/setup_rpi5_machine.sh` fetches from there, at the same pinned
+  commit. It also repoints `origin` on an existing checkout, so a checkout
+  left by an unfinished build no longer fetches from the old home. The root
+  README, the eleven translated READMEs, `docs/DEVELOPMENT.md` and the
+  specification now link the new home. The CI caches key on the script's
+  hash, so they rebuild the machine once.
+
+No theorem statement changes and nothing is deleted, so there are no D76 rows
+and no deletion audit. Pins: unchanged. The new type and lemmas compile to
+nothing.
 ## v0.37.138 — the repository links name swva-technologies/seLe4n
 
 The kernel repository moved from `hatter6822/seLe4n` to

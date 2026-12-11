@@ -7,7 +7,7 @@
 #
 # WS-RB RB1: the emulated Raspberry Pi 5 the boot lanes run the board image on.
 #
-# QEMU ships no BCM2712 machine.  hatter6822/rpi5_machine is an out-of-tree
+# QEMU ships no BCM2712 machine.  swva-technologies/rpi5_machine is an out-of-tree
 # QEMU whose `raspi5b` machine models the Raspberry Pi 5 Model B: four
 # Cortex-A76 PEs numbered in Aff1, the GIC-400, UART10, the 54 MHz generic
 # timer, EL2 entry with PSCI over SMC, and the firmware's device tree.  This
@@ -35,7 +35,7 @@
 
 set -euo pipefail
 
-RPI5_MACHINE_REPO="https://github.com/hatter6822/rpi5_machine"
+RPI5_MACHINE_REPO="https://github.com/swva-technologies/rpi5_machine"
 RPI5_MACHINE_COMMIT="88494fd6a941d504f85a4256ebd4076dcace9b99"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -66,6 +66,10 @@ if [[ ! -d "${SOURCE_DIR}/.git" ]]; then
     rm -rf "${SOURCE_DIR}"
     git init -q "${SOURCE_DIR}"
     git -C "${SOURCE_DIR}" remote add origin "${RPI5_MACHINE_REPO}"
+else
+    # A checkout left by an unfinished build may name the repository's old
+    # home; fetch from the one this script names.
+    git -C "${SOURCE_DIR}" remote set-url origin "${RPI5_MACHINE_REPO}"
 fi
 log "fetching ${RPI5_MACHINE_REPO} at ${RPI5_MACHINE_COMMIT}"
 git -C "${SOURCE_DIR}" fetch -q --depth 1 origin "${RPI5_MACHINE_COMMIT}"
