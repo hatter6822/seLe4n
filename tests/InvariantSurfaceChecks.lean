@@ -757,7 +757,7 @@ section ConcurrencyFoundation
 #check @SeLe4n.Platform.RPi5.rpi5_cores_eq_allCores
 #check @SeLe4n.Platform.FFI.bootAndInitialisePlatform_rpi5_all_cores
 #check @SeLe4n.Kernel.confinedDeploymentLabeling
-#check @SeLe4n.Kernel.harnessDeploymentLabeling
+#check @SeLe4n.Kernel.simDeploymentLabeling
 -- Review round: the enqueued idle TCB is the queued form and the production boot
 -- state is thread-state consistent; the checked boot reserves the idle slots.
 #check @SeLe4n.Kernel.readyIdleThread

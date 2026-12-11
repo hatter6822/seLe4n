@@ -684,9 +684,10 @@ private def sd035_sequentialDispatches : IO Unit := do
 -- ============================================================================
 
 /-- PR #889 review round 3: the minimally well-formed config whose boot the
-harness labeling **admits** — it installs the labeling's two declared
-separation witnesses (`⟨harnessLowerWitnessIndex⟩` and
-`⟨upperWitnessIndex harnessSeparationBoundary⟩`) as boot-safe, inactive TCBs.
+simulation labeling **admits** (`simDeploymentLabeling`'s context, the harness labeling's
+shape at a boundary inside the store, since a boot stores nothing past it) —
+it installs the labeling's two declared separation witnesses
+(`⟨harnessLowerWitnessIndex⟩` and `⟨upperWitnessIndex simSeparationBoundary⟩`) as boot-safe, inactive TCBs.
 The boot wrapper now refuses a boot whose witnesses are not installed threads
 (`declaredWitnessesInstalled`), so the empty config — whose only TCBs are the
 idle threads — is the negative, not the fixture. -/
@@ -700,12 +701,12 @@ private def witnessEntry (id : Nat) : SeLe4n.Platform.Boot.ObjectEntry :=
     hSlots := fun _ h => KernelObject.noConfusion h,
     hMappings := fun _ h => KernelObject.noConfusion h }
 
-private def harnessUpperWitness : Nat :=
-  SeLe4n.Kernel.upperWitnessIndex SeLe4n.Kernel.harnessSeparationBoundary
+private def simUpperWitness : Nat :=
+  SeLe4n.Kernel.upperWitnessIndex SeLe4n.Kernel.simSeparationBoundary
 
 /-- The witnessed config for an index-partitioned labeling with lower witness
-`lower` and upper witness `upper` — the harness labeling's pair is
-(`harnessLowerWitnessIndex`, `harnessUpperWitness`); a confined context at
+`lower` and upper witness `upper` — the simulation labeling's pair is
+(`harnessLowerWitnessIndex`, `simUpperWitness`); a confined context at
 boundary `b` with witness `w` has (`w`, `upperWitnessIndex b`).  Round 5: the
 lower witness is a parameter of the family, not thread `1` — `1` is the boot
 VSpace root's object id on every binding (SD-056). -/
@@ -713,7 +714,7 @@ private def witnessedCfgFor (lower upper : Nat) : SeLe4n.Platform.Boot.PlatformC
   { initialObjects := [witnessEntry lower, witnessEntry upper] }
 
 private def witnessedCfg : SeLe4n.Platform.Boot.PlatformConfig :=
-  witnessedCfgFor SeLe4n.Kernel.harnessLowerWitnessIndex harnessUpperWitness
+  witnessedCfgFor SeLe4n.Kernel.harnessLowerWitnessIndex simUpperWitness
 
 /-- SD-040: `bootAndInitialiseFromPlatform` on a well-formed (witnessed)
     config installs the post-boot state into `kernelStateRef`. -/
@@ -726,7 +727,7 @@ private def sd040_bootInitialise_emptyConfig_succeeds : IO Unit := do
   -- minimally well-formed config (`PlatformConfig.wellFormed_empty`
   -- in Boot.lean).
   let cfg : SeLe4n.Platform.Boot.PlatformConfig := witnessedCfg
-  match ← bootAndInitialiseFromPlatform cfg SeLe4n.Kernel.harnessLabelingContext with
+  match ← bootAndInitialiseFromPlatform cfg (SeLe4n.Kernel.deploymentLabelingContext SeLe4n.Kernel.simDeploymentLabeling) with
   | Except.ok _ =>
       -- The IO.Ref has been overwritten with the post-boot state.
       -- The post-boot state has no objects, so `scheduler.current`
@@ -786,7 +787,7 @@ private def sd042_bootInitialise_malformed_config_rejects : IO Unit := do
     { initialObjects :=
         [ witnessEntry SeLe4n.Kernel.harnessLowerWitnessIndex
         , witnessEntry SeLe4n.Kernel.harnessLowerWitnessIndex ] }  -- duplicate object id
-  match ← bootAndInitialiseFromPlatform cfg SeLe4n.Kernel.harnessLabelingContext with
+  match ← bootAndInitialiseFromPlatform cfg (SeLe4n.Kernel.deploymentLabelingContext SeLe4n.Kernel.simDeploymentLabeling) with
   | Except.ok _ =>
       failLine "sd042_unexpected_success"
         "malformed config (duplicate object id) must fail bootFromPlatformChecked"
@@ -869,7 +870,7 @@ kernel-init path calls and against the state it actually installs in
 `kernelStateRef` — not against a boot entry a test constructed. -/
 private def sd045_bootInitialise_installs_percore_idle : IO Unit := do
   let cfg : SeLe4n.Platform.Boot.PlatformConfig := witnessedCfg
-  match ← bootAndInitialiseFromPlatform cfg SeLe4n.Kernel.harnessLabelingContext with
+  match ← bootAndInitialiseFromPlatform cfg (SeLe4n.Kernel.deploymentLabelingContext SeLe4n.Kernel.simDeploymentLabeling) with
   | Except.error e =>
       failLine "sd045_bootInitialise_unexpected_error"
         s!"the minimally well-formed config should boot, got: {e}"
@@ -899,9 +900,9 @@ private def sd045_bootInitialise_installs_percore_idle : IO Unit := do
 /-- SD-046: `bootAndInitialisePlatform` boots under the **platform binding's
 own** labeling (WS-RR RR5.2, audit).
 
-Under the simulation binding that is `harnessLabelingContext`, and the install
+Under the simulation binding that is `simDeploymentLabeling`'s context, and the install
 is observed by reading the reference back — the witness pair and the labels on
-either side of the harness boundary — rather than inferred from the success
+either side of the simulation boundary — rather than inferred from the success
 arm.  Success itself is not optional: admission by the guard is a theorem of
 every binding (`PlatformBinding.labeling_admitted`), so the labeling refusal arm
 is unreachable from this entry (`bootAndInitialisePlatform_eq_checked_boot`),
@@ -913,9 +914,9 @@ private def sd046_bootInitialisePlatform_installs_binding_labeling : IO Unit := 
   match ← bootAndInitialisePlatform SeLe4n.Platform.Sim.SimPlatform none cfg with
   | Except.ok _ =>
       let installed ← getKernelLabelingContext
-      let expected := SeLe4n.Kernel.harnessLabelingContext
-      let boundary : SeLe4n.ThreadId := ⟨SeLe4n.Kernel.harnessSeparationBoundary⟩
-      expect "sd046_bootInitialisePlatform_installs_harness_labeling"
+      let expected := (SeLe4n.Kernel.deploymentLabelingContext SeLe4n.Kernel.simDeploymentLabeling)
+      let boundary : SeLe4n.ThreadId := ⟨SeLe4n.Kernel.simSeparationBoundary⟩
+      expect "sd046_bootInitialisePlatform_installs_sim_labeling"
         (installed.separatedThreads == expected.separatedThreads &&
          installed.threadLabelOf ⟨1⟩ == expected.threadLabelOf ⟨1⟩ &&
          installed.threadLabelOf boundary == expected.threadLabelOf boundary &&
@@ -1189,7 +1190,7 @@ binding's declared cores: the single-core simulation binding comes up with idle
 0 only, the four-core one with all four. -/
 private def sd055_witnesses_installed_and_binding_cores : IO Unit := do
   let empty : SeLe4n.Platform.Boot.PlatformConfig := { initialObjects := [] }
-  match ← bootAndInitialiseFromPlatform empty SeLe4n.Kernel.harnessLabelingContext with
+  match ← bootAndInitialiseFromPlatform empty (SeLe4n.Kernel.deploymentLabelingContext SeLe4n.Kernel.simDeploymentLabeling) with
   | Except.error e =>
       expect "sd055_empty_config_refused_for_uninstalled_witnesses"
         (e == uninstalledSeparationWitnessBootError)
@@ -1199,7 +1200,7 @@ private def sd055_witnesses_installed_and_binding_cores : IO Unit := do
         "a boot installing neither declared witness must be refused"
   let lowerOnly : SeLe4n.Platform.Boot.PlatformConfig :=
     { initialObjects := [witnessEntry SeLe4n.Kernel.harnessLowerWitnessIndex] }
-  match ← bootAndInitialiseFromPlatform lowerOnly SeLe4n.Kernel.harnessLabelingContext with
+  match ← bootAndInitialiseFromPlatform lowerOnly (SeLe4n.Kernel.deploymentLabelingContext SeLe4n.Kernel.simDeploymentLabeling) with
   | Except.error e =>
       expect "sd055_one_witness_refused"
         (e == uninstalledSeparationWitnessBootError)
@@ -1211,8 +1212,8 @@ private def sd055_witnesses_installed_and_binding_cores : IO Unit := do
     (match SeLe4n.Platform.Boot.bootFromPlatformCheckedWithIdleThreads witnessedCfg,
            SeLe4n.Platform.Boot.bootFromPlatformCheckedWithIdleThreads empty with
      | Except.ok w, Except.ok e =>
-         SeLe4n.Platform.Boot.declaredWitnessesInstalled w.state SeLe4n.Kernel.harnessLabelingContext &&
-         !SeLe4n.Platform.Boot.declaredWitnessesInstalled e.state SeLe4n.Kernel.harnessLabelingContext
+         SeLe4n.Platform.Boot.declaredWitnessesInstalled w.state (SeLe4n.Kernel.deploymentLabelingContext SeLe4n.Kernel.simDeploymentLabeling) &&
+         !SeLe4n.Platform.Boot.declaredWitnessesInstalled e.state (SeLe4n.Kernel.deploymentLabelingContext SeLe4n.Kernel.simDeploymentLabeling)
      | _, _ => false)
     "the predicate must hold of the witnessed boot state and fail of the empty one"
   -- The binding's cores bound the idle install.
@@ -1248,7 +1249,7 @@ private def sd055_witnesses_installed_and_binding_cores : IO Unit := do
        SeLe4n.Kernel.Concurrency.allCores)
     "the binding's core list is the first coreCount model cores"
 
-/-- A notification at id `3` (the harness labeling's lower partition) bound to
+/-- A notification at id `3` (the simulation labeling's lower partition) bound to
 thread `bound`, which names it back. -/
 private def boundNotificationEntry (bound : Nat) : SeLe4n.Platform.Boot.ObjectEntry :=
   { id := ⟨3⟩
@@ -1271,13 +1272,13 @@ thread only through the two-way `notificationFlowGate`; the boot holds a
 configuration to the same rule, so no state the first syscall runs on has a
 notification bound to, or queueing, a thread of another label. -/
 private def bootRefusesCrossLabelNotificationBinding : IO Unit := do
-  let ctx := SeLe4n.Kernel.harnessLabelingContext
+  let ctx := (SeLe4n.Kernel.deploymentLabelingContext SeLe4n.Kernel.simDeploymentLabeling)
   -- Upper-domain witness bound to a lower-domain notification: refused.
   let cross : SeLe4n.Platform.Boot.PlatformConfig :=
     { initialObjects :=
         [ witnessEntry SeLe4n.Kernel.harnessLowerWitnessIndex
-        , boundWitnessEntry harnessUpperWitness
-        , boundNotificationEntry harnessUpperWitness ] }
+        , boundWitnessEntry simUpperWitness
+        , boundNotificationEntry simUpperWitness ] }
   let sentinelTid : SeLe4n.ThreadId := ⟨123⟩
   initialiseKernelState (mkState [(⟨123⟩, .tcb (mkTcb 123 .Ready))] (some sentinelTid))
   match ← bootAndInitialiseFromPlatform cross ctx with
@@ -1301,7 +1302,7 @@ private def bootRefusesCrossLabelNotificationBinding : IO Unit := do
   let same : SeLe4n.Platform.Boot.PlatformConfig :=
     { initialObjects :=
         [ boundWitnessEntry SeLe4n.Kernel.harnessLowerWitnessIndex
-        , witnessEntry harnessUpperWitness
+        , witnessEntry simUpperWitness
         , boundNotificationEntry SeLe4n.Kernel.harnessLowerWitnessIndex ] }
   match ← bootAndInitialiseFromPlatform same ctx with
   | Except.error e =>
@@ -1329,7 +1330,7 @@ private def notificationEntryAt (id : Nat) (n : Notification) : SeLe4n.Platform.
     hMappings := fun _ h => KernelObject.noConfusion h }
 
 /-- **The boot refuses every binding pair, and so every unequal one** (WS-SX
-SX10.1, D37).  A context at id `3` (the harness labeling's lower partition)
+SX10.1, D37).  A context at id `3` (the simulation labeling's lower partition)
 and the upper witness thread: the thread bound to the context, the thread lent
 it, the context bound to the thread, and a notification at an upper id bound
 to the context are each a binding pair with unequal labels, and the checked
@@ -1339,9 +1340,9 @@ no context).  The same objects with no binding word boot, and the installed
 state holds no binding word: the boot base case
 (`bootFromPlatformCheckedStartedFor_bindingLabelsEqual`). -/
 private def bootRefusesUnequalBindingPairs : IO Unit := do
-  let ctx := SeLe4n.Kernel.harnessLabelingContext
+  let ctx := (SeLe4n.Kernel.deploymentLabelingContext SeLe4n.Kernel.simDeploymentLabeling)
   let lower := SeLe4n.Kernel.harnessLowerWitnessIndex
-  let upper := harnessUpperWitness
+  let upper := simUpperWitness
   let upperNtfn := upper + 1
   let scId : SeLe4n.SchedContextId := ⟨3⟩
   expect "boot_binding_pairs_labels_unequal"

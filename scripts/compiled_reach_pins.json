@@ -5707,10 +5707,6 @@
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
   {
-   "constant": "SeLe4n.Kernel.harnessDeploymentLabeling",
-   "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
-  },
-  {
    "constant": "SeLe4n.Kernel.harnessLabelingContext",
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
@@ -6904,6 +6900,10 @@
   },
   {
    "constant": "SeLe4n.Kernel.signalWakeDonationCores",
+   "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
+  },
+  {
+   "constant": "SeLe4n.Kernel.simDeploymentLabeling",
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
   {

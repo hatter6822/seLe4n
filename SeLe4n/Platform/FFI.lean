@@ -1614,7 +1614,7 @@ constructor's output on it: the RPi5 binding's source is
 `Kernel.confinedDeploymentLabeling rpi5UpperDomainBase rpi5LowerWitnessIndex …`, so its labeling is
 `Kernel.confinedLabelingContext rpi5UpperDomainBase rpi5LowerWitnessIndex …`
 (`Platform.RPi5.rpi5_deploymentLabeling`, by `rfl`); the simulation bindings'
-source is `Kernel.harnessDeploymentLabeling`.
+source is `Kernel.simDeploymentLabeling`.
 
 Because the binding stores the source, the guard's admission
 (`PlatformBinding.labeling_admitted`) and the whole of `LabelingContextValid`

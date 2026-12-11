@@ -1164,8 +1164,11 @@ private def runObjectBudgetChecks : IO Unit := do
   -- boot root plus the idle threads would take it past the cap.
   let filler (n : Nat) : List SeLe4n.Platform.Boot.ObjectEntry :=
     (List.range n).map fun i =>
-      -- past the idle threads and the interrupt nodes above them
-      { id := ⟨SeLe4n.Model.irqNodeIdBase + SeLe4n.InterruptLineSet.capacity + i⟩,
+      -- from 2 up, stepping over the idle threads and the interrupt nodes, so
+      -- every id stays an index of the store (`bootObjIdsIndexed`)
+      { id := ⟨if 2 + i < SeLe4n.Kernel.idleThreadIdBase then 2 + i
+               else 2 + i + (SeLe4n.Model.irqNodeIdBase + SeLe4n.InterruptLineSet.capacity -
+                 SeLe4n.Kernel.idleThreadIdBase)⟩,
         obj := .notification { state := .idle, 
                                hasPendingBadge := false, pendingWord := SeLe4n.Badge.zero },
         hSlots := fun _ h => KernelObject.noConfusion h,
