@@ -3,7 +3,7 @@
 # Copyright (C) 2026  Adam Hall
 # This program comes with ABSOLUTELY NO WARRANTY.
 # This is free software, and you are welcome to redistribute it
-# under certain conditions. See: https://github.com/hatter6822/seLe4n/blob/main/LICENSE
+# under certain conditions. See: https://github.com/swva-technologies/seLe4n/blob/main/LICENSE
 #
 # WS-RB RB1: the emulated Raspberry Pi 5 the boot lanes run the board image on.
 #

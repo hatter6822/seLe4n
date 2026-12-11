@@ -6,9 +6,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/hatter6822/seLe4n/actions/workflows/lean_action_ci.yml"><img src="https://github.com/hatter6822/seLe4n/actions/workflows/lean_action_ci.yml/badge.svg?branch=main" alt="CI" /></a>
-  <a href="https://github.com/hatter6822/seLe4n/actions/workflows/platform_security_baseline.yml"><img src="https://github.com/hatter6822/seLe4n/actions/workflows/platform_security_baseline.yml/badge.svg" alt="Security" /></a>
-  <img src="https://img.shields.io/badge/version-0.37.137-blue" alt="Version" />
+  <a href="https://github.com/swva-technologies/seLe4n/actions/workflows/lean_action_ci.yml"><img src="https://github.com/swva-technologies/seLe4n/actions/workflows/lean_action_ci.yml/badge.svg?branch=main" alt="CI" /></a>
+  <a href="https://github.com/swva-technologies/seLe4n/actions/workflows/platform_security_baseline.yml"><img src="https://github.com/swva-technologies/seLe4n/actions/workflows/platform_security_baseline.yml/badge.svg" alt="Security" /></a>
+  <img src="https://img.shields.io/badge/version-0.37.138-blue" alt="Version" />
   <img src="https://img.shields.io/badge/Lean-v4.28.0-blueviolet" alt="Lean 4" />
   <a href="../../../LICENSE"><img src="https://img.shields.io/badge/license-GPLv3-blue" alt="License" /></a>
 </p>
@@ -134,9 +134,9 @@ seLe4n نواة مصغّرة (microkernel) مبنية من الصفر بلغة L
 
 | السمة | القيمة |
 |-------|--------|
-| **الإصدار** | `0.37.137` |
+| **الإصدار** | `0.37.138` |
 | **سلسلة أدوات Lean** | `v4.28.0` |
-| **أسطر Lean الإنتاجية** | 747,718 عبر 772 ملفًا |
+| **أسطر Lean الإنتاجية** | 747,723 عبر 772 ملفًا |
 | **أسطر Lean للاختبارات** | 97,106 عبر 74 مجموعة اختبار |
 | **الإعلانات المُبرهَنة** | 28,051 إعلانًا theorem/lemma (صفر sorry/axiom) |
 | **حزم Rust** | `sele4n-types` و`sele4n-abi` و`sele4n-sys` (أغلفة فضاء المستخدم) و`sele4n-hal` (طبقة عتاد النواة)، واختبار المضيف `sele4n-lean-boundary` |

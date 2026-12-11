@@ -1,13 +1,13 @@
 {
   "schema_version": "2.0.0",
   "repository": {
-    "name": "hatter6822/seLe4n",
-    "url": "https://github.com/hatter6822/seLe4n",
+    "name": "swva-technologies/seLe4n",
+    "url": "https://github.com/swva-technologies/seLe4n",
     "head": {
-      "branch": "frozen-map-index",
-      "commit_sha": "832cc4e40a4195bd07e7528f49c1f4f1f08cc291",
-      "tree_sha": "b0142d3ed88dc9add2e67e9086f57a456e2d2426",
-      "committed_at_utc": "2026-12-10T15:16:45+00:00"
+      "branch": "claude/project-thread-0ag1v8",
+      "commit_sha": "65326288e52ced23251224fea281a5287d2e6ee7",
+      "tree_sha": "12be5df7bd7972b4b0b13f8bd04014f124ecabb0",
+      "committed_at_utc": "2026-12-11T01:30:04+00:00"
     }
   },
   "source_sync": {
@@ -17,17 +17,17 @@
       "tests/**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "92bebdb1c8d6e20ae10bd4fd4d86930d03c389b151a37795d177754bd4fbd811"
+    "source_digest": "5732ca8713e56b21429226df97258c28cf11a6d6f3b0f19c9d3768955ce02665"
   },
   "summary": {
     "module_count": 846,
     "declaration_count": 42231
   },
   "readme_sync": {
-    "version": "0.37.137",
+    "version": "0.37.138",
     "lean_toolchain": "v4.28.0",
     "production_files": 772,
-    "production_loc": 747718,
+    "production_loc": 747723,
     "test_files": 74,
     "test_loc": 97106,
     "proved_theorem_lemma_decls": 28051,
@@ -110569,7 +110569,7 @@
           "kind": "def",
           "name": "frozenChooseThread",
           "full_name": "SeLe4n.Kernel.FrozenOps.frozenChooseThread",
-          "line": 126,
+          "line": 132,
           "called": [
             "SeLe4n.Model.FrozenMap.fold",
             "SeLe4n.Model.FrozenSchedulerState",
@@ -110583,7 +110583,7 @@
           "kind": "def",
           "name": "frozenSchedule",
           "full_name": "SeLe4n.Kernel.FrozenOps.frozenSchedule",
-          "line": 151,
+          "line": 156,
           "called": [
             "SeLe4n.Kernel.FrozenOps.FrozenKernel",
             "SeLe4n.Kernel.FrozenOps.frozenChooseThread",
@@ -110596,7 +110596,7 @@
           "kind": "def",
           "name": "frozenHandleYield",
           "full_name": "SeLe4n.Kernel.FrozenOps.frozenHandleYield",
-          "line": 183,
+          "line": 188,
           "called": [
             "SeLe4n.Kernel.FrozenOps.FrozenKernel",
             "SeLe4n.Kernel.FrozenOps.frozenSchedule"
@@ -110606,7 +110606,7 @@
           "kind": "def",
           "name": "frozenTimerTick",
           "full_name": "SeLe4n.Kernel.FrozenOps.frozenTimerTick",
-          "line": 209,
+          "line": 214,
           "called": [
             "SeLe4n.Kernel.FrozenOps.FrozenKernel",
             "SeLe4n.Kernel.FrozenOps.frozenSchedule",
@@ -110618,7 +110618,7 @@
           "kind": "def",
           "name": "frozenMapTaintWords",
           "full_name": "SeLe4n.Kernel.FrozenOps.frozenMapTaintWords",
-          "line": 261,
+          "line": 266,
           "called": [
             "SeLe4n.Kernel.FrozenOps.frozenRewriteObject",
             "SeLe4n.Kernel.TaintWords",
@@ -110632,7 +110632,7 @@
           "kind": "def",
           "name": "frozenTaintFlow",
           "full_name": "SeLe4n.Kernel.FrozenOps.frozenTaintFlow",
-          "line": 274,
+          "line": 279,
           "called": [
             "SeLe4n.Kernel.FrozenOps.frozenMapTaintWords",
             "SeLe4n.Kernel.TaintWords.isEmpty",
@@ -110647,7 +110647,7 @@
           "kind": "def",
           "name": "frozenTaintClear",
           "full_name": "SeLe4n.Kernel.FrozenOps.frozenTaintClear",
-          "line": 283,
+          "line": 288,
           "called": [
             "SeLe4n.Kernel.FrozenOps.frozenMapTaintWords",
             "SeLe4n.Model.FrozenSystemState",
@@ -110660,7 +110660,7 @@
           "kind": "def",
           "name": "frozenBoundDeliveryTarget?",
           "full_name": "SeLe4n.Kernel.FrozenOps.frozenBoundDeliveryTarget?",
-          "line": 294,
+          "line": 299,
           "called": [
             "SeLe4n.Kernel.FrozenOps.frozenLookupTcb",
             "SeLe4n.Model.FrozenSystemState",
@@ -110674,7 +110674,7 @@
           "kind": "def",
           "name": "frozenModifyTcbOpt",
           "full_name": "SeLe4n.Kernel.FrozenOps.frozenModifyTcbOpt",
-          "line": 313,
+          "line": 318,
           "called": [
             "SeLe4n.Kernel.FrozenOps.frozenLookupTcb",
             "SeLe4n.Kernel.FrozenOps.frozenStoreTcb",
@@ -110688,7 +110688,7 @@
           "kind": "def",
           "name": "frozenNotificationSignal",
           "full_name": "SeLe4n.Kernel.FrozenOps.frozenNotificationSignal",
-          "line": 343,
+          "line": 348,
           "called": [
             "SeLe4n.Badge",
             "SeLe4n.Badge.bor",
@@ -110718,7 +110718,7 @@
           "kind": "def",
           "name": "frozenNotificationWait",
           "full_name": "SeLe4n.Kernel.FrozenOps.frozenNotificationWait",
-          "line": 475,
+          "line": 480,
           "called": [
             "SeLe4n.Badge",
             "SeLe4n.Badge.zero",
@@ -110745,7 +110745,7 @@
           "kind": "def",
           "name": "frozenReadOverflowWord",
           "full_name": "SeLe4n.Kernel.FrozenOps.frozenReadOverflowWord",
-          "line": 547,
+          "line": 552,
           "called": [
             "SeLe4n.Kernel.Architecture.IpcBufferRead.ipcBufferWordAt",
             "SeLe4n.Kernel.Architecture.IpcBufferRead.maxOverflowSlots",
@@ -110763,7 +110763,7 @@
           "kind": "def",
           "name": "frozenSenderDecode",
           "full_name": "SeLe4n.Kernel.FrozenOps.frozenSenderDecode",
-          "line": 571,
+          "line": 576,
           "called": [
             "SeLe4n.Kernel.Architecture.RegisterDecode.blockedSenderCode",
             "SeLe4n.Kernel.Architecture.RegisterDecode.decodeSyscallArgsWith",
@@ -110780,7 +110780,7 @@
           "kind": "def",
           "name": "frozenBlockedSenderMessage",
           "full_name": "SeLe4n.Kernel.FrozenOps.frozenBlockedSenderMessage",
-          "line": 580,
+          "line": 585,
           "called": [
             "SeLe4n.Kernel.FrozenOps.frozenSenderDecode",
             "SeLe4n.Kernel.blockedSenderMessageOf",
@@ -110794,7 +110794,7 @@
           "kind": "def",
           "name": "frozenSendPayloadMessage",
           "full_name": "SeLe4n.Kernel.FrozenOps.frozenSendPayloadMessage",
-          "line": 590,
+          "line": 595,
           "called": [
             "SeLe4n.Kernel.FrozenOps.frozenLookupTcb",
             "SeLe4n.Kernel.FrozenOps.frozenSenderDecode",
@@ -110810,7 +110810,7 @@
           "kind": "def",
           "name": "frozenQueuePopHead",
           "full_name": "SeLe4n.Kernel.FrozenOps.frozenQueuePopHead",
-          "line": 611,
+          "line": 616,
           "called": [
             "SeLe4n.Kernel.FrozenOps.frozenLookupTcb",
             "SeLe4n.Kernel.FrozenOps.frozenStoreTcb",
@@ -110832,7 +110832,7 @@
           "kind": "def",
           "name": "frozenEndpointSend",
           "full_name": "SeLe4n.Kernel.FrozenOps.frozenEndpointSend",
-          "line": 701,
+          "line": 706,
           "called": [
             "SeLe4n.Kernel.FrozenOps.FrozenKernel",
             "SeLe4n.Kernel.FrozenOps.frozenEnsureRunnable",
@@ -110859,7 +110859,7 @@
           "kind": "def",
           "name": "frozenEndpointReceive",
           "full_name": "SeLe4n.Kernel.FrozenOps.frozenEndpointReceive",
-          "line": 793,
+          "line": 798,
           "called": [
             "SeLe4n.Kernel.FrozenOps.FrozenKernel",
             "SeLe4n.Kernel.FrozenOps.frozenBlockedSenderMessage",
@@ -110888,7 +110888,7 @@
           "kind": "def",
           "name": "frozenEndpointCall",
           "full_name": "SeLe4n.Kernel.FrozenOps.frozenEndpointCall",
-          "line": 909,
+          "line": 914,
           "called": [
             "SeLe4n.Kernel.FrozenOps.FrozenKernel",
             "SeLe4n.Kernel.FrozenOps.frozenCallRendezvousLinks",
@@ -110920,7 +110920,7 @@
           "kind": "def",
           "name": "frozenEndpointReply",
           "full_name": "SeLe4n.Kernel.FrozenOps.frozenEndpointReply",
-          "line": 1018,
+          "line": 1023,
           "called": [
             "SeLe4n.Kernel.FrozenOps.FrozenKernel",
             "SeLe4n.Kernel.FrozenOps.frozenCutReplyFrameOutOrSelf",
@@ -110942,7 +110942,7 @@
           "kind": "def",
           "name": "frozenRecordedReplyServer?",
           "full_name": "SeLe4n.Kernel.FrozenOps.frozenRecordedReplyServer?",
-          "line": 1151,
+          "line": 1156,
           "called": [
             "SeLe4n.Model.FrozenSystemState",
             "SeLe4n.Model.FrozenSystemState.getTcb?",
@@ -110953,7 +110953,7 @@
           "kind": "def",
           "name": "frozenApplyReplyDonation",
           "full_name": "SeLe4n.Kernel.FrozenOps.frozenApplyReplyDonation",
-          "line": 1190,
+          "line": 1195,
           "called": [
             "SeLe4n.Kernel.FrozenOps.frozenDonationRecipientAcceptable",
             "SeLe4n.Kernel.FrozenOps.frozenKeepDonatedSchedContextResolved",
@@ -110970,7 +110970,7 @@
           "kind": "def",
           "name": "frozenEndpointReplyWithDonationReturn",
           "full_name": "SeLe4n.Kernel.FrozenOps.frozenEndpointReplyWithDonationReturn",
-          "line": 1279,
+          "line": 1284,
           "called": [
             "SeLe4n.Kernel.FrozenOps.FrozenKernel",
             "SeLe4n.Kernel.FrozenOps.frozenApplyReplyDonation",
@@ -110988,7 +110988,7 @@
           "kind": "def",
           "name": "frozenCspaceLookup",
           "full_name": "SeLe4n.Kernel.FrozenOps.frozenCspaceLookup",
-          "line": 1326,
+          "line": 1331,
           "called": [
             "SeLe4n.CPtr",
             "SeLe4n.CPtr.slotBits",
@@ -111004,7 +111004,7 @@
           "kind": "def",
           "name": "frozenCspaceLookupSlot",
           "full_name": "SeLe4n.Kernel.FrozenOps.frozenCspaceLookupSlot",
-          "line": 1338,
+          "line": 1343,
           "called": [
             "SeLe4n.CPtr",
             "SeLe4n.Kernel.FrozenOps.FrozenKernel",
@@ -111017,7 +111017,7 @@
           "kind": "def",
           "name": "frozenCspaceMint",
           "full_name": "SeLe4n.Kernel.FrozenOps.frozenCspaceMint",
-          "line": 1358,
+          "line": 1363,
           "called": [
             "SeLe4n.Kernel.FrozenOps.FrozenKernel",
             "SeLe4n.Kernel.FrozenOps.frozenWithObjectStored",
@@ -111034,7 +111034,7 @@
           "kind": "def",
           "name": "frozenPageTableInstallLive",
           "full_name": "SeLe4n.Kernel.FrozenOps.frozenPageTableInstallLive",
-          "line": 1378,
+          "line": 1383,
           "called": [
             "SeLe4n.Model.FrozenSystemState",
             "SeLe4n.Model.FrozenSystemState.getObject?",
@@ -111045,7 +111045,7 @@
           "kind": "def",
           "name": "frozenCapNamesInstalledPageTable",
           "full_name": "SeLe4n.Kernel.FrozenOps.frozenCapNamesInstalledPageTable",
-          "line": 1390,
+          "line": 1395,
           "called": [
             "SeLe4n.Kernel.FrozenOps.frozenPageTableInstallLive",
             "SeLe4n.Model.Capability",
@@ -111056,7 +111056,7 @@
           "kind": "def",
           "name": "frozenCspaceDelete",
           "full_name": "SeLe4n.Kernel.FrozenOps.frozenCspaceDelete",
-          "line": 1411,
+          "line": 1416,
           "called": [
             "SeLe4n.Kernel.FrozenOps.FrozenKernel",
             "SeLe4n.Kernel.FrozenOps.frozenCapNamesInstalledPageTable",
@@ -111072,7 +111072,7 @@
           "kind": "def",
           "name": "frozenVspaceLookup",
           "full_name": "SeLe4n.Kernel.FrozenOps.frozenVspaceLookup",
-          "line": 1434,
+          "line": 1439,
           "called": [
             "SeLe4n.ASID",
             "SeLe4n.Kernel.FrozenOps.FrozenKernel",
@@ -111085,7 +111085,7 @@
           "kind": "def",
           "name": "frozenLookupServiceByCap",
           "full_name": "SeLe4n.Kernel.FrozenOps.frozenLookupServiceByCap",
-          "line": 1458,
+          "line": 1463,
           "called": [
             "SeLe4n.Kernel.FrozenOps.FrozenKernel",
             "SeLe4n.Kernel.FrozenOps.frozenLookupEndpoint",
@@ -111097,7 +111097,7 @@
           "kind": "def",
           "name": "frozenConfigureResumeBound",
           "full_name": "SeLe4n.Kernel.FrozenOps.frozenConfigureResumeBound",
-          "line": 1498,
+          "line": 1503,
           "called": [
             "SeLe4n.Kernel.Budget.isPositive",
             "SeLe4n.Kernel.FrozenOps.frozenBindPlacesParkedThread",
@@ -111115,7 +111115,7 @@
           "kind": "def",
           "name": "frozenSchedContextConfigure",
           "full_name": "SeLe4n.Kernel.FrozenOps.frozenSchedContextConfigure",
-          "line": 1519,
+          "line": 1524,
           "called": [
             "SeLe4n.Kernel.Budget",
             "SeLe4n.Kernel.FrozenOps.FrozenKernel",
@@ -111140,7 +111140,7 @@
           "kind": "def",
           "name": "frozenSchedContextBind",
           "full_name": "SeLe4n.Kernel.FrozenOps.frozenSchedContextBind",
-          "line": 1578,
+          "line": 1583,
           "called": [
             "SeLe4n.Kernel.FrozenOps.FrozenKernel",
             "SeLe4n.Kernel.FrozenOps.frozenWithObjectStored",
@@ -111157,7 +111157,7 @@
           "kind": "def",
           "name": "frozenSchedContextBindNotification",
           "full_name": "SeLe4n.Kernel.FrozenOps.frozenSchedContextBindNotification",
-          "line": 1626,
+          "line": 1631,
           "called": [
             "SeLe4n.Kernel.FrozenOps.FrozenKernel",
             "SeLe4n.Kernel.FrozenOps.frozenWithObjectStored",
@@ -111169,7 +111169,7 @@
           "kind": "def",
           "name": "frozenUnbindSchedContextNotification",
           "full_name": "SeLe4n.Kernel.FrozenOps.frozenUnbindSchedContextNotification",
-          "line": 1650,
+          "line": 1655,
           "called": [
             "SeLe4n.Kernel.FrozenOps.frozenWithObjectStored",
             "SeLe4n.Model.FrozenSystemState",
@@ -111183,7 +111183,7 @@
           "kind": "def",
           "name": "frozenSchedContextUnbindReply",
           "full_name": "SeLe4n.Kernel.FrozenOps.frozenSchedContextUnbindReply",
-          "line": 1673,
+          "line": 1678,
           "called": [
             "SeLe4n.Kernel.FrozenOps.frozenWithObjectStored",
             "SeLe4n.Kernel.replyStackLinkHeads",
@@ -111197,7 +111197,7 @@
           "kind": "def",
           "name": "frozenSchedContextUnbind",
           "full_name": "SeLe4n.Kernel.FrozenOps.frozenSchedContextUnbind",
-          "line": 1711,
+          "line": 1716,
           "called": [
             "SeLe4n.Kernel.FrozenOps.FrozenKernel",
             "SeLe4n.Kernel.FrozenOps.frozenSchedContextUnbindReply",
@@ -111210,7 +111210,7 @@
           "kind": "def",
           "name": "frozenTimerTickBudget",
           "full_name": "SeLe4n.Kernel.FrozenOps.frozenTimerTickBudget",
-          "line": 1771,
+          "line": 1776,
           "called": [
             "SeLe4n.Kernel.Concurrency.bootCoreId",
             "SeLe4n.Kernel.FrozenOps.FrozenKernel",
@@ -111224,7 +111224,7 @@
           "kind": "def",
           "name": "frozenUnlinkReplyWaiter",
           "full_name": "SeLe4n.Kernel.FrozenOps.frozenUnlinkReplyWaiter",
-          "line": 1827,
+          "line": 1832,
           "called": [
             "SeLe4n.Kernel.FrozenOps.frozenMapTcbAt",
             "SeLe4n.Model.FrozenSystemState",
@@ -111237,7 +111237,7 @@
           "kind": "def",
           "name": "frozenRemoveFromNotificationWaitQueue",
           "full_name": "SeLe4n.Kernel.FrozenOps.frozenRemoveFromNotificationWaitQueue",
-          "line": 1847,
+          "line": 1852,
           "called": [
             "SeLe4n.Kernel.FrozenOps.frozenMapTcbAt",
             "SeLe4n.Kernel.FrozenOps.frozenRewriteObject",
@@ -111255,7 +111255,7 @@
           "kind": "def",
           "name": "frozenCutHeadFrameKeepingContext",
           "full_name": "SeLe4n.Kernel.FrozenOps.frozenCutHeadFrameKeepingContext",
-          "line": 1888,
+          "line": 1893,
           "called": [
             "SeLe4n.Kernel.FrozenOps.frozenMapTcbAt",
             "SeLe4n.Kernel.FrozenOps.frozenReplyFrameHeadContext?",
@@ -111272,7 +111272,7 @@
           "kind": "def",
           "name": "frozenConsumeCallerReplyLink",
           "full_name": "SeLe4n.Kernel.FrozenOps.frozenConsumeCallerReplyLink",
-          "line": 1916,
+          "line": 1921,
           "called": [
             "SeLe4n.Kernel.FrozenOps.frozenMapTcbAt",
             "SeLe4n.Kernel.FrozenOps.frozenRewriteObject",
@@ -111286,7 +111286,7 @@
           "kind": "def",
           "name": "frozenCutThreadReplyFrameOut",
           "full_name": "SeLe4n.Kernel.FrozenOps.frozenCutThreadReplyFrameOut",
-          "line": 1926,
+          "line": 1931,
           "called": [
             "SeLe4n.Kernel.FrozenOps.frozenCutReplyFrameOutOrSelf",
             "SeLe4n.Model.FrozenSystemState",
@@ -111298,7 +111298,7 @@
           "kind": "def",
           "name": "frozenRemoveFromBlockingEndpoint",
           "full_name": "SeLe4n.Kernel.FrozenOps.frozenRemoveFromBlockingEndpoint",
-          "line": 1940,
+          "line": 1945,
           "called": [
             "SeLe4n.Kernel.FrozenOps.frozenLookupTcb",
             "SeLe4n.Kernel.FrozenOps.frozenMapTcbAt",
@@ -111317,7 +111317,7 @@
           "kind": "def",
           "name": "frozenCancelIpcBlocking",
           "full_name": "SeLe4n.Kernel.FrozenOps.frozenCancelIpcBlocking",
-          "line": 1985,
+          "line": 1990,
           "called": [
             "SeLe4n.Kernel.FrozenOps.frozenConsumeCallerReplyLink",
             "SeLe4n.Kernel.FrozenOps.frozenCutHeadFrameKeepingContext",
@@ -111337,7 +111337,7 @@
           "kind": "def",
           "name": "frozenSuspendThread",
           "full_name": "SeLe4n.Kernel.FrozenOps.frozenSuspendThread",
-          "line": 2039,
+          "line": 2044,
           "called": [
             "SeLe4n.Kernel.FrozenOps.FrozenKernel",
             "SeLe4n.Kernel.FrozenOps.frozenCancelIpcBlocking",
@@ -111361,7 +111361,7 @@
           "kind": "def",
           "name": "frozenResumeContext",
           "full_name": "SeLe4n.Kernel.FrozenOps.frozenResumeContext",
-          "line": 2102,
+          "line": 2107,
           "called": [
             "SeLe4n.Kernel.FrozenOps.frozenWithObjectStored",
             "SeLe4n.Kernel.SchedContextBinding.scId?",
@@ -111377,7 +111377,7 @@
           "kind": "def",
           "name": "frozenResumeThread",
           "full_name": "SeLe4n.Kernel.FrozenOps.frozenResumeThread",
-          "line": 2178,
+          "line": 2183,
           "called": [
             "SeLe4n.Kernel.FrozenOps.FrozenKernel",
             "SeLe4n.Kernel.FrozenOps.frozenComputeMaxWaiterPriority",
@@ -111399,7 +111399,7 @@
           "kind": "def",
           "name": "frozenWriteBasePriority",
           "full_name": "SeLe4n.Kernel.FrozenOps.frozenWriteBasePriority",
-          "line": 2264,
+          "line": 2269,
           "called": [
             "SeLe4n.Kernel.FrozenOps.frozenWriteTcbRebucketed",
             "SeLe4n.Model.FrozenSystemState",
@@ -111413,7 +111413,7 @@
           "kind": "def",
           "name": "frozenSetPriority",
           "full_name": "SeLe4n.Kernel.FrozenOps.frozenSetPriority",
-          "line": 2275,
+          "line": 2280,
           "called": [
             "SeLe4n.Kernel.FrozenOps.FrozenKernel",
             "SeLe4n.Kernel.FrozenOps.frozenLookupTcb",
@@ -111426,7 +111426,7 @@
           "kind": "def",
           "name": "frozenSetMCPriority",
           "full_name": "SeLe4n.Kernel.FrozenOps.frozenSetMCPriority",
-          "line": 2293,
+          "line": 2298,
           "called": [
             "SeLe4n.Kernel.FrozenOps.FrozenKernel",
             "SeLe4n.Kernel.FrozenOps.frozenLookupTcb",
@@ -111441,7 +111441,7 @@
           "kind": "def",
           "name": "frozenOpCoverage",
           "full_name": "SeLe4n.Kernel.FrozenOps.frozenOpCoverage",
-          "line": 2335,
+          "line": 2340,
           "called": [
             "SeLe4n.Model.SyscallId"
           ]
@@ -111450,7 +111450,7 @@
           "kind": "theorem",
           "name": "frozenOpCoverage_count",
           "full_name": "SeLe4n.Kernel.FrozenOps.frozenOpCoverage_count",
-          "line": 2411,
+          "line": 2416,
           "called": [
             "SeLe4n.Kernel.FrozenOps.frozenOpCoverage",
             "SeLe4n.Model.SyscallId.all"
@@ -111460,7 +111460,7 @@
           "kind": "theorem",
           "name": "frozenOpCoverage_exhaustive",
           "full_name": "SeLe4n.Kernel.FrozenOps.frozenOpCoverage_exhaustive",
-          "line": 2416,
+          "line": 2421,
           "called": [
             "SeLe4n.Kernel.FrozenOps.frozenOpCoverage",
             "SeLe4n.Model.SyscallId"
