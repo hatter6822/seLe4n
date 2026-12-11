@@ -433,8 +433,8 @@ theorem _root_.SeLe4n.Model.SystemState.yieldLinkedNotResident_of_codesClear {st
 theorem _root_.SeLe4n.Model.SystemState.default_yieldLinkedNotResident :
     (default : SystemState).yieldLinkedNotResident :=
   SystemState.yieldLinkedNotResident_of_codesClear fun k => by
-    have e : (default : SystemState).objects[k]? = none := by
-      exact RobinHood.RHTable.getElem?_empty _ _ _
+    have e : (default : SystemState).objects[k]? = none :=
+        SystemState.default_objects_getElem? _
     rw [e]; rfl
 
 end SeLe4n.Kernel
@@ -565,8 +565,8 @@ theorem yieldLinksAgree_of_clear {st : SystemState}
 /-- The default state holds no object, so no link. -/
 theorem default_yieldLinksAgree : (default : SystemState).yieldLinksAgree :=
   yieldLinksAgree_of_clear fun k => by
-    have e : (default : SystemState).objects[k]? = none := by
-      exact RobinHood.RHTable.getElem?_empty _ _ _
+    have e : (default : SystemState).objects[k]? = none :=
+        SystemState.default_objects_getElem? _
     rw [e]; rfl
 
 /-- **Clearing both ends of one link keeps the agreement**: when the slot `a`

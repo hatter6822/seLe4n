@@ -1179,8 +1179,8 @@ theorem default_refillsSound : (default : SystemState).refillsSound :=
       show ((default : SchedulerState).replenishQueueOnCore c).entries = []
       rw [(default_state_perCoreInitialized c).2.2.1]; rfl)
     (fun oid sc h => by
-      have h0 : (default : SystemState).objects[oid]? = none := by
-        exact RobinHood.RHTable.getElem?_empty _ _ _
+      have h0 : (default : SystemState).objects[oid]? = none :=
+        SystemState.default_objects_getElem? _
       rw [h0] at h; cases h)
 
 /-- A step that writes neither the objects nor the scheduler keeps the state

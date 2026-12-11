@@ -665,8 +665,8 @@ theorem default_releaseQueueRefined : (default : SystemState).releaseQueueRefine
     (fun c => PerCoreVector.replicate_get _ _ c)
     (fun c => PerCoreVector.replicate_get _ _ c)
     (fun c s => by
-      have h : (default : SystemState).objects[s.toObjId]? = none := by
-        exact RHTable.getElem?_empty _ _ _
+      have h : (default : SystemState).objects[s.toObjId]? = none :=
+        SystemState.default_objects_getElem? _
       unfold releaseQueuedOn getSchedContext?; rw [h])
 
 /-- ...in particular one that writes neither the objects nor the scheduler. -/
