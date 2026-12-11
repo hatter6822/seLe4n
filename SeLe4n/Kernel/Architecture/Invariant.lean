@@ -454,7 +454,7 @@ theorem contextSwitchState_preserves_currentThreadValid
     derives a contradiction since the empty state has no objects. -/
 private theorem default_objects_absurd {α : Prop} {oid : SeLe4n.ObjId} {v : KernelObject}
     (hObj : (default : SystemState).objects[oid]? = some v) : α := by
-  rw [default_objects_getElem_none] at hObj; exact absurd hObj (by simp)
+  rw [SystemState.default_objects_getElem?] at hObj; exact absurd hObj (by simp)
 
 /-- SM4.B: the default state's boot-core `current` is `none`, via the per-core
 initialization witness.  Reused across the default-state proofs below (the
@@ -555,15 +555,15 @@ private theorem default_pendingReceiveReplyWellFormed :
   refine ⟨?_, ?_, ?_⟩
   · intro tid tcb rid h _
     unfold SystemState.getTcb? at h
-    rw [default_objects_getElem_none] at h
+    rw [SystemState.default_objects_getElem?] at h
     simp at h
   · intro tid₁ tid₂ tcb₁ tcb₂ rid h₁ _ _ _
     unfold SystemState.getTcb? at h₁
-    rw [default_objects_getElem_none] at h₁
+    rw [SystemState.default_objects_getElem?] at h₁
     simp at h₁
   · intro tid tcb rid h _
     unfold SystemState.getTcb? at h
-    rw [default_objects_getElem_none] at h
+    rw [SystemState.default_objects_getElem?] at h
     simp at h
 
 /-- WS-RR RR3.13: the boot state satisfies the whole IPC bundle.  Public because
@@ -581,7 +581,7 @@ theorem default_ipcInvariantFull :
    default_replyCallerLinkage,
    default_pendingReceiveReplyWellFormed, default_donationOwnerUnique,
    default_endpointQueueTailBlockedConsistent, default_queueNextTargetBlocked,
-   .of_objects_none default_objects_getElem_none, fun _ _ hT _ => default_objects_absurd hT⟩
+   .of_objects_none SystemState.default_objects_getElem?, fun _ _ hT _ => default_objects_absurd hT⟩
 
 /-- WS-UC UC2: the bundle's 22nd component — the bookkeeping agrees with the
 object store. -/

@@ -276,8 +276,8 @@ theorem createEntries_objects_ne (objs : List ObjectEntry) (ist : IntermediateSt
   | cons e rest ih =>
       show (createEntries rest (createObject ist e.id e.obj e.hSlots e.hMappings)).state.objects[oid]? = _
       rw [ih _ (fun e' hMem => h e' (List.mem_cons_of_mem _ hMem)), createObject_objects]
-      have hNe : ¬((e.id == oid) = true) := fun hEq => h e List.mem_cons_self (eq_of_beq hEq)
-      exact RHTable.get_after_insert_ne _ _ _ _ hNe ist.hAllTables.objects.1
+      exact ObjectStore.getElem?_insert_ne _ _ (Ne.symm (h e List.mem_cons_self))
+        ist.hAllTables.objects.1
 
 /-- What the installs store at their ids, when the ids are distinct. -/
 theorem createEntries_objects_of_mem (objs : List ObjectEntry) (ist : IntermediateState)
@@ -291,7 +291,7 @@ theorem createEntries_objects_of_mem (objs : List ObjectEntry) (ist : Intermedia
       rcases List.mem_cons.mp hMem with rfl | hRest
       · rw [createEntries_objects_ne _ _ _ (fun e' hE' => (hUniq.1 e' hE').symm),
           createObject_objects]
-        exact RHTable.get_after_insert_eq _ _ _ ist.hAllTables.objects.1
+        exact ObjectStore.getElem?_insert_self _ _ _ ist.hAllTables.objects.1
       · exact ih _ hUniq.2 hRest
 
 /-- A field every `createObject` keeps, the installs keep. -/
@@ -1614,10 +1614,10 @@ theorem createObject_objects_ne_none (ist : IntermediateState) (id : SeLe4n.ObjI
   by_cases hk : id = k
   · subst hk
     have e : (ist.state.objects.insert id obj)[id]? = some obj :=
-      RHTable.get_after_insert_eq _ _ _ ist.hAllTables.objects.1
+      ObjectStore.getElem?_insert_self _ _ _ ist.hAllTables.objects.1
     rw [e]; exact fun h => nomatch h
   · have e : (ist.state.objects.insert id obj)[k]? = ist.state.objects[k]? :=
-      RHTable.get_after_insert_ne _ _ _ _ (fun e => hk (eq_of_beq e)) ist.hAllTables.objects.1
+      ObjectStore.getElem?_insert_ne _ _ (Ne.symm hk) ist.hAllTables.objects.1
     rw [e]; exact h
 
 @[simp] theorem recordBootPhysicalWrites_objectIndex (ist : IntermediateState) (ws : List PhysicalWrite) :

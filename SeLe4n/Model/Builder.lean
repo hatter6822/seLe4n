@@ -93,20 +93,18 @@ def createObject (ist : IntermediateState)
         else { objectTypesGhost :=
           SeLe4n.Erased.mk (ist.state.lifecycle.objectTypes.insert id obj.objectType) }
   }
-  hAllTables := RHTable.insert_preserves_invExtK _ _ _ ist.hAllTables.objects
+  hAllTables := ObjectStore.invExtK_insert _ _ _ ist.hAllTables.objects
   hPerObjectSlots := perObjectSlotsInvariant_holds _
   hPerObjectMappings := by
     unfold perObjectMappingsInvariant
     intro oid vs hObj
     have hObjK := ist.hAllTables.objects
-    simp only [RHTable_getElem?_eq_get?] at hObj
     by_cases hEq : id = oid
     · subst hEq
-      rw [RHTable.get_after_insert_eq ist.state.objects id obj hObjK.1] at hObj
+      rw [ObjectStore.getElem?_insert_self ist.state.objects id obj hObjK.1] at hObj
       cases hObj; exact hMappings vs rfl
-    · have hNe : ¬((id == oid) = true) := by intro heq; exact hEq (eq_of_beq heq)
-      rw [RHTable.get_after_insert_ne ist.state.objects id oid obj hNe hObjK.1] at hObj
-      exact ist.hPerObjectMappings oid vs (by simp only [RHTable_getElem?_eq_get?]; exact hObj)
+    · rw [ObjectStore.getElem?_insert_ne ist.state.objects obj (Ne.symm hEq) hObjK.1] at hObj
+      exact ist.hPerObjectMappings oid vs hObj
   hLifecycleConsistent := by
     obtain ⟨st', hS⟩ := storeObject_isOk ist.state id obj
     have h := storeObject_preserves_bookkeepingAgreesUnbounded _ _ _ _ ist.hLifecycleConsistent
@@ -168,7 +166,7 @@ def withTaint (ist : IntermediateState) (oid : SeLe4n.ObjId)
     (t : SeLe4n.Kernel.DeclassificationTaint) : IntermediateState where
   state := ist.state.mapObjectAt oid (·.withTaintWords t.toWords)
   hAllTables :=
-    ⟨SeLe4n.Kernel.RobinHood.RHTable.mapValueAt_invExt _ _ _ ist.hAllTables.objects.1,
+    ⟨ObjectStore.invExt_mapValueAt _ _ _ ist.hAllTables.objects.1,
      by simpa [SystemState.mapObjectAt] using ist.hAllTables.objects.2.1,
      by simpa [SystemState.mapObjectAt] using ist.hAllTables.objects.2.2⟩
   hPerObjectSlots := perObjectSlotsInvariant_holds _

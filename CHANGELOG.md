@@ -1,3 +1,43 @@
+## v0.37.140 — Model and Boot read the object store through its interface
+
+WS-SX SX53.3 part 3.7.4.8, the first of the four parts that move the proofs
+onto the object store's interface (3.7.4.8 to 3.7.4.11). This part covers
+`SeLe4n/Model/` and `SeLe4n/Platform/Boot`; the kernel's directories follow in
+3.7.4.9 to 3.7.4.11.
+
+- **Lookups after writes go through the interface.** Every object-store proof
+  in `Model/` and `Platform/Boot` that read a lookup after a write through the
+  Robin Hood table's lemmas (`RHTable.get_after_insert_eq`,
+  `get_after_insert_ne`, `insert_preserves_invExt(K)`, `modify_of_get?`,
+  `mapValueAt_invExt`) now uses `ObjectStore.getElem?_insert_self`,
+  `getElem?_insert_ne`, `invExt_insert`, `invExtK_insert`,
+  `modify_of_getElem?` and `invExt_mapValueAt`, and reads the store in bracket
+  form, `objects[id]?`. The detour through `RHTable_getElem?_eq_get?`, which
+  rewrote each lookup into the table's `get?` so that the table's lemmas could
+  fire, is gone from those proofs. The `BEq` case splits they carried
+  (`(id == k) = true`) are now plain equalities.
+- **The interface grows by three lemmas**: `ObjectStore.invExtK_insert` (a
+  write keeps the store well-formed with its load bound, while the table
+  carries one), `ObjectStore.modify_of_getElem?` (an update in place of a
+  present object is the write of its new value) and
+  `ObjectStore.invExt_mapValueAt` (an update in place keeps the store
+  well-formed).
+- **An empty store is stated once.** `SystemState.bootEmpty_objects_getElem?`
+  and `SystemState.default_objects_getElem?` say that the boot's empty store
+  and the default state's store hold no object; the boot's initial store says
+  it through `bootInitial_objects_getElem?`. They replace a dozen direct uses
+  of `RHTable.getElem?_empty`. `default_objects_getElem_none`
+  (`Kernel/IPC/Invariant/Defs.lean`), which said the same thing as the second
+  one, is deleted and its 27 uses moved to it; its store-reader hygiene
+  baseline row goes with it.
+- **`freezeObjects_get?` is stated over `ObjectStore`** and the store's
+  bracket lookup.
+- **What stays on the table until the swap (3.7.4.13):** the size and capacity
+  facts (`tablesPresized`, `objects_size_insert_of_present`), the
+  `toList`/`ofList` views the freeze and the test builders use, and the boot's
+  `RHTable.empty` construction. The swap replaces or deletes each of them.
+  The per-root `mappings` and `mappingEpochs` tables are 3.8's.
+
 ## v0.37.139 — the object store has an interface
 
 WS-SX SX53.3 part 3.7.4.7, the seventh part of the direct-indexed object store.

@@ -2304,6 +2304,16 @@ theorem SystemState.bootEmpty_eq :
     (SystemState.bootEmpty ()).objects = RHTable.empty bootTableCapacity four_le_bootTableCapacity :=
   rfl
 
+/-- The boot's empty store holds no object. -/
+theorem SystemState.bootEmpty_objects_getElem? (k : SeLe4n.ObjId) :
+    (SystemState.bootEmpty ()).objects[k]? = none :=
+  RHTable.getElem?_empty _ _ _
+
+/-- The default state's store holds no object. -/
+theorem SystemState.default_objects_getElem? (k : SeLe4n.ObjId) :
+    (default : SystemState).objects[k]? = none :=
+  RHTable.getElem?_empty _ _ _
+
 
 /-- WS-UC UC3: the boot's empty state satisfies `allTablesInvExtK`: its tables
 are empty, the two boot-sized ones as much as the default's. -/
@@ -3140,7 +3150,7 @@ theorem storeObject_inserted_object_lookup (st : SystemState)
   intro result hRun
   unfold storeObject at hRun
   cases hRun
-  exact SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq st.objects id obj
+  exact ObjectStore.getElem?_insert_self st.objects id obj
     hObjInv
 
 /-- WS-SX SX53.1 (D87): **a store leaves the id pools as they were.** -/
@@ -4191,7 +4201,7 @@ theorem storeObject_preserves_objectIndexSetComplete
     · exact SeLe4n.GhostSet.contains_insert_self st.objectIndexSet id
   · have hO : st.objects[oid]? ≠ none := by
       rwa [show (st.objects.insert id obj)[oid]? = st.objects[oid]? from
-        RHTable.get_after_insert_ne st.objects id oid obj hEq hObjInv] at hNe
+        ObjectStore.getElem?_insert_ne st.objects obj (fun h => hEq (by simp [h])) hObjInv] at hNe
     split
     · exact hComplete oid hO
     · rw [SeLe4n.GhostSet.contains_insert_ne st.objectIndexSet (fun h => hEq (by simp [h]))]
@@ -4682,7 +4692,7 @@ result. -/
 @[simp] theorem default_declassificationTaint :
     (default : SystemState).declassificationTaint = SeLe4n.Kernel.TaintMap.empty := by
   funext k
-  have h : (default : SystemState).objects[k]? = none := RHTable.getElem?_empty _ _ _
+  have h : (default : SystemState).objects[k]? = none := SystemState.default_objects_getElem? k
   show ((default : SystemState).taintWordsAt k).decode = _
   rw [taintWordsAt_eq, h]
   rfl
@@ -6828,9 +6838,7 @@ theorem SystemState.serviceRegistry_getElem?_insert_ne {st st' : SystemState}
     (h : e ≠ SeLe4n.ObjId.ofNat sid.toNat) :
     st'.serviceRegistry[sid]? = st.serviceRegistry[sid]? := by
   rw [SystemState.serviceRegistry_getElem?, SystemState.serviceRegistry_getElem?, hO]
-  simp only [RHTable_getElem?_eq_get?]
-  rw [SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_ne st.objects _ _ _
-    (fun hb => h (eq_of_beq hb)) hInv]
+  rw [ObjectStore.getElem?_insert_ne st.objects _ (Ne.symm h) hInv]
 
 /-- **An endpoint written into the store answers the registry at its own id**
 with the record it holds. -/
@@ -6843,8 +6851,7 @@ theorem SystemState.serviceRegistry_getElem?_insert_endpoint {st st' : SystemSta
   show (match (st.objects.insert e (.endpoint ep))[e]? with
     | some (.endpoint ep) => if ep.serviceRegistered then some (ep.service.registrationAt e) else none
     | _ => none) = _
-  simp only [RHTable_getElem?_eq_get?]
-  rw [SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq st.objects _ _ hInv]
+  rw [ObjectStore.getElem?_insert_self st.objects _ _ hInv]
 
 
 theorem storeObject_preserves_objectTypeMetadataConsistent
@@ -6867,16 +6874,13 @@ theorem storeObject_preserves_objectTypeMetadataConsistent
   by_cases hEq : oid' = oid
   · subst hEq
     rw [hU]
-    simp only [RHTable_getElem?_eq_get?]
-    rw [RHTable.get_after_insert_eq _ _ _ hObjInv]; simp
-  · have h1 : ¬((oid == oid') = true) := by intro heq; exact hEq (eq_of_beq heq).symm
-    rw [hT]
-    simp only [RHTable_getElem?_eq_get?]
-    rw [RHTable.get_after_insert_ne _ _ _ _ h1 hObjInv]
+    rw [ObjectStore.getElem?_insert_self _ _ _ hObjInv]; simp
+  · rw [hT]
+    rw [ObjectStore.getElem?_insert_ne _ _ hEq hObjInv]
     split
-    · simpa [RHTable_getElem?_eq_get?] using hConsistent oid'
+    · simpa using hConsistent oid'
     · rw [SeLe4n.GhostMap.getElem?_eq_get?, SeLe4n.GhostMap.get?_insert_ne _ _ (Ne.symm hEq)]
-      simpa [RHTable_getElem?_eq_get?] using hConsistent oid'
+      simpa using hConsistent oid'
 
 -- ============================================================================
 -- T2-G (M-NEW-2): Bundled storeObject preserves allTablesInvExt
@@ -6894,7 +6898,7 @@ theorem storeObject_preserves_allTablesInvExtK
     (hStore : storeObject id obj st = .ok ((), st')) :
     st'.allTablesInvExtK := by
   unfold storeObject at hStore; cases hStore
-  exact RHTable.insert_preserves_invExtK st.objects id obj hAll.objects
+  exact ObjectStore.invExtK_insert st.objects id obj hAll.objects
 
 -- ============================================================================
 -- L-06/WS-E3: Default SystemState initialization proof
@@ -6912,7 +6916,7 @@ theorem default_systemState_objectTypeMetadataConsistent :
   have h₁ : (default : SystemState).lifecycle.objectTypes[oid]? = none := by
     rw [default_objectTypes]; rfl
   have h₂ : (default : SystemState).objects[oid]? = none :=
-    RHTable.getElem?_empty _ _ _
+    SystemState.default_objects_getElem? oid
   rw [h₁, h₂]; rfl
 
 
@@ -6991,18 +6995,17 @@ theorem storeObject_preserves_objectIndexLive
   unfold storeObject at hStep; cases hStep
   intro id hMem
   rw [hIdx] at hMem
-  simp only [RHTable_getElem?_eq_get?]
-  by_cases hEq : (oid == id) = true
-  · have : oid = id := eq_of_beq hEq; subst this
-    rw [RHTable.get_after_insert_eq _ _ _ hObjInv]; simp
-  · rw [RHTable.get_after_insert_ne _ _ _ _ hEq hObjInv]
+  by_cases hEq : oid = id
+  · subst hEq
+    rw [ObjectStore.getElem?_insert_self _ _ _ hObjInv]; simp
+  · rw [ObjectStore.getElem?_insert_ne _ _ (Ne.symm hEq) hObjInv]
     have hOld : id ∈ st.objectIndex := by
       split at hMem
       · exact hMem
       · rcases List.mem_cons.mp hMem with h | h
-        · exact absurd (by rw [h]; exact beq_self_eq_true _) hEq
+        · exact absurd h.symm hEq
         · exact h
-    simpa [RHTable_getElem?_eq_get?] using hLive id hOld
+    exact hLive id hOld
 
 -- ============================================================================
 -- WS-UC UC2: the ghost bookkeeping agrees with the object table
@@ -7123,7 +7126,7 @@ theorem SystemState.bootEmpty_bookkeepingAgrees :
     SystemState.bookkeepingAgrees (SystemState.bootEmpty ()) where
   index id := by
     have : (SystemState.bootEmpty ()).objects[id]? = none := by
-      rw [SystemState.bootEmpty_objects]; exact RHTable.getElem?_empty _ _ _
+      exact SystemState.bootEmpty_objects_getElem? _
     have hI : (SystemState.bootEmpty ()).objectIndex = [] := default_objectIndex
     rw [hI, this]; simp
   nodup := by
@@ -7131,7 +7134,7 @@ theorem SystemState.bootEmpty_bookkeepingAgrees :
     rw [hI]; exact List.nodup_nil
   indexSet id := by
     have : (SystemState.bootEmpty ()).objects[id]? = none := by
-      rw [SystemState.bootEmpty_objects]; exact RHTable.getElem?_empty _ _ _
+      exact SystemState.bootEmpty_objects_getElem? _
     have hS : (SystemState.bootEmpty ()).objectIndexSet = default := default_objectIndexSet
     simp only [this, ne_eq, not_true_eq_false, iff_false, hS]
     exact Bool.eq_false_iff.mp (SeLe4n.GhostSet.contains_default id)
@@ -7141,7 +7144,7 @@ theorem SystemState.bootEmpty_bookkeepingAgrees :
       show (default : SystemState).lifecycle.objectTypes[oid]? = none
       rw [default_objectTypes]; rfl
     have h₂ : (SystemState.bootEmpty ()).objects[oid]? = none := by
-      rw [SystemState.bootEmpty_objects]; exact RHTable.getElem?_empty _ _ _
+      exact SystemState.bootEmpty_objects_getElem? _
     rw [h₁, h₂]; rfl
   presized := SystemState.bootEmpty_tablesPresized
   poolsFresh _ _ hp := by
@@ -7377,13 +7380,11 @@ theorem storeObject_preserves_bookkeepingAgreesUnbounded
   have hAt : ∀ k, st'.objects[k]? ≠ none ↔ (k = id ∨ st.objects[k]? ≠ none) := by
     intro k
     rw [hObjs k]
-    simp only [RHTable_getElem?_eq_get?]
-    by_cases hk : (id == k) = true
-    · have := eq_of_beq hk; subst this
-      rw [RHTable.get_after_insert_eq _ _ _ hObjInv]; simp
-    · rw [RHTable.get_after_insert_ne _ _ _ _ hk hObjInv]
-      have : k ≠ id := fun e => hk (by rw [e]; exact beq_self_eq_true _)
-      simp [this]
+    by_cases hk : k = id
+    · subst hk
+      rw [ObjectStore.getElem?_insert_self _ _ _ hObjInv]; simp
+    · rw [ObjectStore.getElem?_insert_ne _ _ hk hObjInv]
+      simp [hk]
   refine ⟨fun k => ?_, ?_, fun k => ?_, hTypes,
     ⟨Nat.le_trans h.presized.objectsBootSized (storeObject_capacity_le hStore)⟩⟩
   · rw [hIdx, hAt k]
@@ -7474,13 +7475,11 @@ theorem SystemState.BookkeepingKept.storeObject_sameKind {st st' : SystemState} 
   refine ⟨by simpa using hIdx, by simpa using hSet, by simpa using hTy, fun x => ?_,
     storeObject_capacity_le hStore, storeObject_idPools hStore⟩
   unfold storeObject at hStore; cases hStore
-  simp only [RHTable_getElem?_eq_get?]
-  by_cases hx : (id == x) = true
-  · have := eq_of_beq hx; subst this
-    rw [RHTable.get_after_insert_eq _ _ _ hObjInv]
-    simp only [RHTable_getElem?_eq_get?] at hOld
+  by_cases hx : x = id
+  · subst hx
+    rw [ObjectStore.getElem?_insert_self _ _ _ hObjInv]
     rw [hOld]; simp [hK]
-  · rw [RHTable.get_after_insert_ne _ _ _ _ hx hObjInv]
+  · rw [ObjectStore.getElem?_insert_ne _ _ hx hObjInv]
 
 -- ============================================================================
 -- The in-place rewrite — a store write that carries no bookkeeping, by proof
@@ -7652,21 +7651,19 @@ theorem rewriteObject_asidPools (st : SystemState) (id : SeLe4n.ObjId) (new : Ke
 theorem rewriteObject_preserves_objects_invExt (st : SystemState) (id : SeLe4n.ObjId)
     (new : KernelObject) (h : st.rewriteAdmissible id new) (hInv : st.objects.invExt) :
     (st.rewriteObject id new h).objects.invExt :=
-  RHTable.insert_preserves_invExt st.objects id new hInv
+  ObjectStore.invExt_insert st.objects id new hInv
 
 theorem rewriteObject_objects_self (st : SystemState) (id : SeLe4n.ObjId) (new : KernelObject)
     (h : st.rewriteAdmissible id new) (hInv : st.objects.invExt) :
     (st.rewriteObject id new h).objects[id]? = some new := by
   unfold rewriteObject
-  simp only [RHTable_getElem?_eq_get?]
-  exact RHTable.get_after_insert_eq st.objects id new hInv
+  exact ObjectStore.getElem?_insert_self st.objects id new hInv
 
 theorem rewriteObject_objects_ne (st : SystemState) (id k : SeLe4n.ObjId) (new : KernelObject)
     (h : st.rewriteAdmissible id new) (hNe : id ≠ k) (hInv : st.objects.invExt) :
     (st.rewriteObject id new h).objects[k]? = st.objects[k]? := by
   unfold rewriteObject
-  simp only [RHTable_getElem?_eq_get?]
-  exact RHTable.get_after_insert_ne st.objects id k new (fun hb => hNe (eq_of_beq hb)) hInv
+  exact ObjectStore.getElem?_insert_ne st.objects new (Ne.symm hNe) hInv
 
 /-- WS-SX SX53.2 part 8: **a rewrite keeps every pool object**: a pool is no
 neutral kind, so the rewrite is of no pool. -/
@@ -8021,7 +8018,7 @@ no closure carries it; a call, so the caller's state arrives exclusive. -/
   · next t hx =>
     unfold modifyObject
     rw [updateTcb_eq_of_some ((getTcb?_eq_some_iff st tid t).mpr hx),
-      RHTable.modify_of_get? hx]
+      ObjectStore.modify_of_getElem? hx]
     rfl
   · next hx =>
     apply updateTcb_eq_self_of_none
@@ -8064,7 +8061,7 @@ theorem storeObject_cnode_eq_storeCNodeWith {st : SystemState} {id : SeLe4n.ObjI
     rw [storeObject_eq_impl]
     unfold storeObjectImpl modifyObject
     rw [show (KernelObject.cnode (f cn)).objectType = .cnode from rfl, if_pos hL,
-      RHTable.modify_of_get? h]
+      ObjectStore.modify_of_getElem? h]
     rfl
   · obtain ⟨st', hS⟩ := storeObject_isOk st id (.cnode (f cn))
     rw [hS]
@@ -8127,7 +8124,7 @@ theorem storeObject_tcb_eq_storeTcbWith {st : SystemState} {id : SeLe4n.ObjId} {
     rw [storeObject_eq_impl]
     unfold storeObjectImpl modifyObject
     rw [show (KernelObject.tcb (f t)).objectType = .tcb from rfl, if_pos hL,
-      RHTable.modify_of_get? h]
+      ObjectStore.modify_of_getElem? h]
     rfl
   · obtain ⟨st', hS⟩ := storeObject_isOk st id (.tcb (f t))
     rw [hS]
@@ -8162,7 +8159,7 @@ theorem storeObject_reply_eq_storeReplyWith {st : SystemState} {id : SeLe4n.ObjI
     rw [storeObject_eq_impl]
     unfold storeObjectImpl modifyObject
     rw [show (KernelObject.reply (f r)).objectType = .reply from rfl, if_pos hL,
-      RHTable.modify_of_get? h]
+      ObjectStore.modify_of_getElem? h]
     rfl
   · obtain ⟨st', hS⟩ := storeObject_isOk st id (.reply (f r))
     rw [hS]
@@ -8225,7 +8222,7 @@ theorem storeObject_vspaceRoot_eq_storeVSpaceRootWith {st : SystemState} {id : S
   have hKK : storeKeepsKind st id (KernelObject.vspaceRoot (f r)).objectType = true := by
     simp [storeKeepsKind, h, KernelObject.objectType]
   unfold storeObject modifyObject
-  rw [RHTable.modify_of_get? h]
+  rw [ObjectStore.modify_of_getElem? h]
   simp only [h, Option.isSome_some, ↓reduceIte, hKK]
   rfl
 
@@ -8256,7 +8253,7 @@ theorem objects_storeAsidPoolWith (st : SystemState) (id : SeLe4n.ObjId)
     (f : AsidPool → AsidPool) (x : SeLe4n.ObjId) :
     (st.storeAsidPoolWith id f).objects[x]? =
       if id == x then (st.objects[x]?).map (mapAsidPoolObject f) else st.objects[x]? := by
-  simp only [storeAsidPoolWith, RHTable_getElem?_eq_get?]
+  simp only [storeAsidPoolWith]
   exact RHTable.get?_mapValueAt _ _ _ _
 
 /-- **The pool write rewrites the pool at `id` and no other pool.** -/
@@ -8276,7 +8273,7 @@ theorem storeAsidPoolWith_asidPoolAt? (st : SystemState) (id : SeLe4n.ObjId)
 theorem storeAsidPoolWith_objects_invExt {st : SystemState} (id : SeLe4n.ObjId)
     (f : AsidPool → AsidPool) (hInv : st.objects.invExt) :
     (st.storeAsidPoolWith id f).objects.invExt :=
-  RHTable.mapValueAt_invExt _ _ _ hInv
+  ObjectStore.invExt_mapValueAt _ _ _ hInv
 
 /-- WS-SX SX53.2 part 8: **write the word `w` into ASID `a`'s entry**, in place
 in its pool object (seL4's `poolPtr->array[asid & mask] = w`): the table's word
@@ -8522,7 +8519,7 @@ theorem storeObject_frame_eq_storeFrameWith {st : SystemState} {id : SeLe4n.ObjI
     rw [storeObject_eq_impl]
     unfold storeObjectImpl modifyObject
     rw [show (KernelObject.frame (f fr)).objectType = .frame from rfl, if_pos hL,
-      RHTable.modify_of_get? h]
+      ObjectStore.modify_of_getElem? h]
     rfl
   · obtain ⟨st', hS⟩ := storeObject_isOk st id (.frame (f fr))
     rw [hS]
@@ -8567,7 +8564,7 @@ theorem storeObject_pageTable_eq_storePageTableWith {st : SystemState} {id : SeL
   rw [storeObject_eq_impl]
   unfold storeObjectImpl modifyObject
   rw [show (KernelObject.pageTable (f t)).objectType = .pageTable from rfl, if_pos hL,
-    RHTable.modify_of_get? h]
+    ObjectStore.modify_of_getElem? h]
   rfl
 
 /-- WS-ZA ZA5.4: what `storePageTableWith` writes into the object table. -/
@@ -8612,7 +8609,7 @@ theorem storeObject_untyped_eq_storeUntypedWith {st : SystemState} {id : SeLe4n.
     rw [storeObject_eq_impl]
     unfold storeObjectImpl modifyObject
     rw [show (KernelObject.untyped (f u)).objectType = .untyped from rfl, if_pos hL,
-      RHTable.modify_of_get? h]
+      ObjectStore.modify_of_getElem? h]
     rfl
   · obtain ⟨st', hS⟩ := storeObject_isOk st id (.untyped (f u))
     rw [hS]
@@ -8711,8 +8708,8 @@ theorem updateTcb_getTcb?_self (st : SystemState) (tid : SeLe4n.ThreadId) (f : T
   | none => rw [updateTcb_eq_self_of_none hT, hT]; rfl
   | some t =>
       rw [updateTcb_eq_of_some hT]
-      simp only [getTcb?, RHTable_getElem?_eq_get?]
-      rw [RHTable.get_after_insert_eq st.objects tid.toObjId _ hInv]
+      simp only [getTcb?]
+      rw [ObjectStore.getElem?_insert_self st.objects tid.toObjId _ hInv]
       rfl
 
 theorem updateTcb_objects_ne (st : SystemState) (tid : SeLe4n.ThreadId) (f : TCB → TCB)
@@ -8735,8 +8732,7 @@ theorem updateTcb_asidPoolAt? (st : SystemState) (tid : SeLe4n.ThreadId) (f : TC
       have hO := (getTcb?_eq_some_iff st tid t).mp hT
       unfold asidPoolAt?
       rw [updateTcb_eq_of_some hT]
-      simp only [RHTable_getElem?_eq_get?] at hO ⊢
-      rw [RHTable.get_after_insert_eq st.objects tid.toObjId _ hInv, hO]
+      rw [ObjectStore.getElem?_insert_self st.objects tid.toObjId _ hInv, hO]
   · unfold asidPoolAt?; rw [updateTcb_objects_ne st tid f x h hInv]
 
 /-- WS-UC UC2: `updateTcb` keeps the object count — it rewrites a stored TCB in
@@ -8754,8 +8750,7 @@ theorem updateTcb_objects_size (st : SystemState) (tid : SeLe4n.ThreadId) (f : T
     | none => rw [updateTcb_eq_self_of_none hT]
     | some t =>
       rw [updateTcb_eq_of_some hT f, (getTcb?_eq_some_iff st tid t).mp hT]
-      simp only [RHTable_getElem?_eq_get?]
-      rw [RHTable.get_after_insert_eq st.objects tid.toObjId _ hInv]
+      rw [ObjectStore.getElem?_insert_self st.objects tid.toObjId _ hInv]
       simp
   · rw [updateTcb_objects_ne st tid f k hk hInv]
 
@@ -8764,14 +8759,14 @@ theorem objects_size_insert_of_present (st : SystemState) (k : SeLe4n.ObjId) (o 
     (hInv : st.objects.invExt) (h : st.objects[k]? ≠ none) :
     (st.objects.insert k o).size = st.objects.size := by
   refine SeLe4n.Model.size_eq_of_present_iff _ _
-    (RHTable.insert_preserves_invExt st.objects k o hInv) hInv fun x => ?_
-  by_cases hk : (k == x) = true
-  · have hk' : k = x := beq_iff_eq.mp hk
-    subst hk'
-    rw [RHTable.get_after_insert_eq st.objects k _ hInv]
+    (ObjectStore.invExt_insert st.objects k o hInv) hInv fun x => ?_
+  show (st.objects.insert k o)[x]? ≠ none ↔ st.objects[x]? ≠ none
+  by_cases hk : x = k
+  · subst hk
+    rw [ObjectStore.getElem?_insert_self st.objects x _ hInv]
     simp only [ne_eq, reduceCtorEq, not_false_eq_true, true_iff]
     exact h
-  · rw [RHTable.get_after_insert_ne st.objects k x _ hk hInv]
+  · rw [ObjectStore.getElem?_insert_ne st.objects _ hk hInv]
 
 theorem updateTcb_preserves_objectIndexSetComplete (st : SystemState) (tid : SeLe4n.ThreadId)
     (f : TCB → TCB) (hInv : st.objects.invExt) (hC : objectIndexSetComplete st) :
@@ -8849,7 +8844,7 @@ its slot (`RHTable.modify`), as `updateTcbImpl` is a TCB's. -/
   · next sc hs =>
     have hx := (getSchedContext?_eq_some_iff st scId sc).mp hs
     unfold modifyObject
-    rw [updateSchedContext_eq_of_some hs, RHTable.modify_of_get? hx]
+    rw [updateSchedContext_eq_of_some hs, ObjectStore.modify_of_getElem? hx]
     rfl
   · next hs => exact updateSchedContext_eq_self_of_none hs f
 
@@ -9124,8 +9119,8 @@ theorem updateSchedContext_getSchedContext?_self (st : SystemState)
   | none => rw [updateSchedContext_eq_self_of_none hS, hS]; rfl
   | some sc =>
       rw [updateSchedContext_eq_of_some hS]
-      simp only [getSchedContext?, RHTable_getElem?_eq_get?]
-      rw [RHTable.get_after_insert_eq st.objects scId.toObjId _ hInv]
+      simp only [getSchedContext?]
+      rw [ObjectStore.getElem?_insert_self st.objects scId.toObjId _ hInv]
       rfl
 
 -- ----------------------------------------------------------------------------

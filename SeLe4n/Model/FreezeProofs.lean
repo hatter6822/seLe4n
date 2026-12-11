@@ -69,17 +69,17 @@ theorem freezeMap_get?_eq [BEq κ] [Hashable κ] [LawfulBEq κ] (word : κ → N
 /-- Q6-A: the object store's freeze, read at a key: inserting a well-formed
 table's entries, each object frozen, into a map holding no key reads at `k`
 the table's object frozen. -/
-theorem freezeObjects_get? (rt : RHTable SeLe4n.ObjId KernelObject) (hExt : rt.invExt)
+theorem freezeObjects_get? (rt : ObjectStore) (hExt : rt.invExt)
     (fm : FrozenMap SeLe4n.ObjId FrozenKernelObject) (hSeed : ∀ k, fm.get? k = none)
     (k : SeLe4n.ObjId) :
     (rt.toList.foldl (fun fm kv => fm.insert kv.1 (freezeObject kv.2)) fm).get? k =
-      (rt.get? k).map freezeObject := by
+      rt[k]?.map freezeObject := by
   have e : rt.toList.foldl (fun fm kv => fm.insert kv.1 (freezeObject kv.2)) fm =
       (rt.toList.map (fun kv => (kv.1, freezeObject kv.2))).foldl
         (fun fm kv => fm.insert kv.1 kv.2) fm := by
     rw [List.foldl_map]
   rw [e]
-  cases hGet : rt.get? k with
+  cases hGet : rt[k]? with
   | none =>
     rw [FrozenMap.foldl_insert_get?_of_absent _ _ _ ?_, hSeed]
     · rfl
@@ -765,8 +765,8 @@ theorem thread_store_commutes_at_key (ist : IntermediateState)
       (fun fm kv => fm.insert kv.1 (freezeObject kv.2)) fm).get? tid.toObjId =
     some (FrozenKernelObject.tcb tcb) := by
   rw [freezeObjects_get? _
-    (ist.state.objects.insert_preserves_invExt tid.toObjId _ ist.hAllTables.objects.1) fm hSeed,
-    RHTable.get_after_insert_eq ist.state.objects tid.toObjId _ ist.hAllTables.objects.1]
+    (ObjectStore.invExt_insert ist.state.objects tid.toObjId _ ist.hAllTables.objects.1) fm hSeed]
+  rw [ObjectStore.getElem?_insert_self ist.state.objects tid.toObjId _ ist.hAllTables.objects.1]
   rfl
 
 /-- Thread store preserves non-object fields: modifying the objects table

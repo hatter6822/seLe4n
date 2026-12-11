@@ -82,7 +82,7 @@ theorem perObjectSlotsInvariant_bootEmpty :
   unfold perObjectSlotsInvariant
   intro id cn h
   have hEmpty : (SystemState.bootEmpty ()).objects[id]? = none := by
-    rw [SystemState.bootEmpty_objects]; exact RHTable.getElem?_empty _ _ _
+    exact SystemState.bootEmpty_objects_getElem? _
   rw [hEmpty] at h; cases h
 
 /-- Q3-A: The boot's empty object store satisfies the per-object VSpaceRoot
@@ -92,7 +92,7 @@ theorem perObjectMappingsInvariant_bootEmpty :
   unfold perObjectMappingsInvariant
   intro id vs h
   have hEmpty : (SystemState.bootEmpty ()).objects[id]? = none := by
-    rw [SystemState.bootEmpty_objects]; exact RHTable.getElem?_empty _ _ _
+    exact SystemState.bootEmpty_objects_getElem? _
   rw [hEmpty] at h; cases h
 
 /-- Q3-A: **the boot builder's empty state**: the boot's empty `SystemState`
