@@ -567,7 +567,7 @@ theorem linkBootCapabilities_state (config : PlatformConfig) (ist : Intermediate
 /-- **WS-SX SX53.1 (D87): the boot's pools are sound** on placed ranges
 (`objIdRangesPlaced`): every free id is one no boot object holds
 (`bootIdTaken`), which the links keep, and the ranges meet neither each other,
-the sentinel nor an interrupt node's id. -/
+the sentinel nor an interrupt node's id, and end at or below `maxObjects`. -/
 theorem linkBootCapabilities_idPoolsSound (config : PlatformConfig) (ist : IntermediateState)
     (hPl : objIdRangesPlaced config = true) :
     (linkBootCapabilities config ist).state.idPoolsFresh ∧
@@ -588,7 +588,8 @@ theorem linkBootCapabilities_idPoolsSound (config : PlatformConfig) (ist : Inter
       rw [hr] at hp
       simp only [Option.map_some, Option.some.injEq] at hp
       exact ⟨r, rfl, hp.symm⟩
-  refine ⟨fun k p hp x hx => ?_, ⟨fun k l p q hp hq hkl => ?_, fun k p hp => ?_⟩⟩
+  refine ⟨fun k p hp x hx => ?_, ⟨fun k l p q hp hq hkl => ?_, fun k p hp => ?_,
+    fun k p hp => ?_⟩⟩
   · obtain ⟨r, -, rfl⟩ := get k p hp
     have hA := mem_bootIdPool_free hx
     have e := (hReach.agree ist.hAllTables.objects.1).objectType x
@@ -603,7 +604,7 @@ theorem linkBootCapabilities_idPoolsSound (config : PlatformConfig) (ist : Inter
   · obtain ⟨r, hr, rfl⟩ := get k p hp
     have h := hAll r (List.mem_of_getElem? hr)
     simp only [decide_eq_true_eq] at h
-    obtain ⟨⟨⟨⟨h0, -⟩, hIrq⟩, -⟩, -⟩ := h
+    obtain ⟨⟨⟨⟨⟨h0, -⟩, hIrq⟩, -⟩, -⟩, -⟩ := h
     have hIrq' := (extentsDisjoint_iff _ _).mp hIrq
     refine ⟨h0, fun x h1 h2 => ?_⟩
     simp only [isIrqNodeObjId, Bool.and_eq_false_iff, decide_eq_false_iff_not, Nat.not_le,
@@ -611,6 +612,11 @@ theorem linkBootCapabilities_idPoolsSound (config : PlatformConfig) (ist : Inter
     show _ ∨ _
     simp only [bootIdPool, ObjIdPool.ofRangeWith] at h1 h2
     omega
+  · obtain ⟨r, hr, rfl⟩ := get k p hp
+    have h := hAll r (List.mem_of_getElem? hr)
+    simp only [decide_eq_true_eq] at h
+    simp only [bootIdPool, ObjIdPool.ofRangeWith]
+    exact h.2
 
 
 

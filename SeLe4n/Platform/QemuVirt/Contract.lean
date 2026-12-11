@@ -92,7 +92,7 @@ def qemuVirtBootVSpaceRootEntry : SeLe4n.Platform.BootVSpaceRootEntry where
 
 /-- The index the untrusted domain begins at — the deployment's labeling
     boundary. -/
-def qemuVirtUpperDomainBase : Nat := 0x10_0000
+def qemuVirtUpperDomainBase : Nat := 0x7200
 
 /-- The lower separation witness: `2`, the first slot the boot root leaves
     free, below the boundary and the idle-thread slots. -/

@@ -3014,18 +3014,23 @@ def boot_untypeds_are_labelled : IO Unit := do
       (refusedBy cores shifted objIdRangePlacementBootError)
     -- SX53.1 part 3: the ranges, the idle threads, the interrupt nodes and
     -- the boot VSpace root fit the table, so the boot's objects and free ids
-    -- do (`bootFromPlatformCheckedStartedFor_idPoolsCounted`): the upper range
-    -- grown to the last id that leaves the root room is placed, one id more
-    -- is refused
-    let room := SeLe4n.Model.maxObjects - SeLe4n.Kernel.Concurrency.numCores -
+    -- do (`bootFromPlatformCheckedStartedFor_idPoolsCounted`); SX53.3 part
+    -- 3.7.4.12: every range ends at or below `maxObjects`, so every id a
+    -- retype draws indexes the store.  The upper range grown to the last id
+    -- both bounds admit is placed, one id more is refused
+    let countRoom := SeLe4n.Model.maxObjects - SeLe4n.Kernel.Concurrency.numCores -
       SeLe4n.InterruptLineSet.capacity - 1 - extentsTotalSize config.objIdRanges
+    let indexRoom := match config.objIdRanges with
+      | [_, up] => SeLe4n.Model.maxObjects - (up.1 + up.2)
+      | _ => countRoom
+    let room := min countRoom indexRoom
     let grown (k : Nat) := { config with
       objIdRanges := match config.objIdRanges with
         | [lo, up] => [lo, (up.1, up.2 + k)]
         | rs => rs }
-    expect s!"SX53.1 {name}: ranges filling the table up to the boot root's id are placed"
+    expect s!"SX53.1 {name}: ranges filling the table to the last id both bounds admit are placed"
       (objIdRangesPlaced (grown room))
-    expect s!"SX53.1 NEGATIVE {name}: one id more, leaving the boot root no room, is refused by objIdRangesPlaced"
+    expect s!"SX53.1 NEGATIVE {name}: one id more is refused by objIdRangesPlaced"
       (!objIdRangesPlaced (grown (room + 1)))
   IO.println "every deployment's boot untypeds are labelled: PASS"
 
