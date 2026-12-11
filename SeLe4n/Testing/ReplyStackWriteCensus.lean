@@ -166,12 +166,12 @@ def chainRecordConstructors : List Name :=
 
 /-- The **table-level** writes: the only way a built record becomes state.
 
-`SystemState.objects` is an `RHTable` and `FrozenSystemState.objects` a
+`SystemState.objects` is an `ObjectStore` and `FrozenSystemState.objects` a
 `FrozenMap`, so every store in the tree — named helper or open-coded record
 update — ends at one of these two.  They are the derivable half of the store
 question, where a helper's *name* is not. -/
 def objectStorePrimitives : List Name :=
-  [ `SeLe4n.Kernel.RobinHood.RHTable.insert
+  [ `SeLe4n.Model.ObjectStore.insert
   , `SeLe4n.Model.FrozenMap.set ]
 
 /-- The project helpers that wrap them.
@@ -1498,7 +1498,7 @@ run_cmd Command.liftTermElabM do
       throwError "reply-stack write census: `{n}` is not a declaration of this environment, \
         so the property this census decides does not exist"
   -- ...and so do the table primitives, for the same reason: a renamed
-  -- `RHTable.insert` would make every store invisible and the census would pass
+  -- `ObjectStore.insert` would make every store invisible and the census would pass
   -- by recognising nothing.
   for n in objectStorePrimitives do
     unless (env.find? n).isSome do

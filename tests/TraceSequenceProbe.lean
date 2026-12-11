@@ -69,7 +69,7 @@ def probeBaseState (threadCount : Nat) : SystemState :=
   let runnableThreads : List SeLe4n.ThreadId :=
     (List.range threadCount).map fun n => ⟨n + 1⟩
   let base : SystemState := { (default : SystemState) with
-    objects := SeLe4n.Kernel.RobinHood.RHTable.ofList allEntries
+    objects := SeLe4n.Model.ObjectStore.ofList allEntries
     objectIndexGhost := SeLe4n.Erased.mk (allEntries.map Prod.fst)
     objectIndexSetGhost := SeLe4n.Erased.mk
       (SeLe4n.GhostSet.ofList (allEntries.map Prod.fst)) }

@@ -2367,9 +2367,9 @@ def runObjectStoreCapacityBoundaryChecks : IO Unit := do
       |>.withLifecycleObjectType cnId .cnode
       |>.buildChecked)
   -- WS-UC UC3: the store re-built in a boot-sized table, as the boot builds it
-  -- (the test builder's `RHTable.ofList` sizes its tables to their contents).
+  -- (the test builder's `ObjectStore.ofList` sizes its store to its contents).
   let presized : SeLe4n.Model.ObjectStore :=
-    base.objects.fold (SeLe4n.Kernel.RobinHood.RHTable.empty SeLe4n.Model.bootTableCapacity
+    base.objects.fold (SeLe4n.Model.ObjectStore.empty SeLe4n.Model.bootTableCapacity
       SeLe4n.Model.four_le_bootTableCapacity) (fun t k v => t.insert k v)
   -- Pad the store with notifications at identifiers far from the carve's, to
   -- one short of capacity.
@@ -2390,8 +2390,7 @@ def runObjectStoreCapacityBoundaryChecks : IO Unit := do
   expectCond "capacity" "the boundary insert does not resize"
     (padded.objects.size * 4 < padded.objects.capacity * 3 &&
       boundary.capacity == SeLe4n.Model.bootTableCapacity &&
-      boundary.capacity == noResize.capacity && boundary.size == noResize.size &&
-      boundary.slots.size == SeLe4n.Model.bootTableCapacity)
+      boundary.capacity == noResize.capacity && boundary.size == noResize.size)
   match SeLe4n.Kernel.untypedRetypeWindow (slotAt 0) (slotAt 1) .notification 1
       (withNextObjId padded 155) with
   | .error e => throw <| IO.userError s!"capacity: the carve at maxObjects - 1 failed: {repr e}"

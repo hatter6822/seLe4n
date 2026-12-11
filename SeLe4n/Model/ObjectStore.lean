@@ -135,6 +135,11 @@ def invExtK (s : ObjectStore) : Prop := s.table.invExtK
 /-- An empty store with room for `cap` objects. -/
 def empty (cap : Nat) (h : 4 ≤ cap) : ObjectStore := ⟨RHTable.empty cap h⟩
 
+/-- A store holding `entries`, written in order into an empty store with room
+for 16 objects (it grows as it fills). -/
+def ofList (entries : List (SeLe4n.ObjId × KernelObject)) : ObjectStore :=
+  entries.foldl (fun acc kv => acc.insert kv.1 kv.2) (empty 16 (by decide))
+
 /-- The empty store. -/
 instance : EmptyCollection ObjectStore := ⟨⟨{}⟩⟩
 
