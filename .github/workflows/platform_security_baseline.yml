@@ -123,6 +123,10 @@ jobs:
           # documented under github-actions and avoids an unnecessary
           # secrets-scope read.
           GITHUB_TOKEN: ${{ github.token }}
+          # gitleaks-action refuses to run on an organization-owned
+          # repository without a license key; the key is the repository's
+          # (or organization's) `GITLEAKS_LICENSE` secret.
+          GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
 
       - name: Run Trivy repository vulnerability scan
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # 0.36.0

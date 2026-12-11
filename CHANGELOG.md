@@ -1,4 +1,4 @@
-## v0.37.137 — the object store has an interface
+## v0.37.138 — the object store has an interface
 
 WS-SX SX53.3 part 3.7.4.7, the seventh part of the direct-indexed object store.
 This part adds the object store's interface. The proofs move onto it in parts
@@ -41,6 +41,14 @@ table under it in 3.7.4.13.
 No theorem statement changes and nothing is deleted, so there are no D76 rows
 and no deletion audit. Pins: unchanged. The new type and lemmas compile to
 nothing.
+## v0.37.137 — the secret scan has its license key
+
+The repository moved to the `swva-technologies` organization, and
+`gitleaks/gitleaks-action` refuses to scan an organization-owned repository
+without a license key ("[swva-technologies] is an organization. License key
+is required."), so the Security Signal job failed on every PR. The
+Gitleaks step in `platform_security_baseline.yml` now passes the
+`GITLEAKS_LICENSE` secret to the action.
 
 ## v0.37.136 — a frozen map is a sorted key array
 

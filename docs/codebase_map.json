@@ -5,9 +5,9 @@
     "url": "https://github.com/hatter6822/seLe4n",
     "head": {
       "branch": "object-store-interface",
-      "commit_sha": "db8c1edcd66d54ece48818e2f0cabb5847c519ba",
-      "tree_sha": "669a42ca919b0838c27013dff4909244a494bd59",
-      "committed_at_utc": "2026-12-10T20:50:01+00:00"
+      "commit_sha": "b673430f0d35f8e4c36b5a5a74f300e2b87dfb2d",
+      "tree_sha": "8fff78db10ebda8861e5906c4450566f8ecadf2f",
+      "committed_at_utc": "2026-12-10T22:49:54+00:00"
     }
   },
   "source_sync": {
@@ -17,20 +17,20 @@
       "tests/**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "a92e941eddd35afe5a85cb195492fe720eacd27f9069c20cd0a2d1f9e1b25b30"
+    "source_digest": "da5a1a7bd437b3d28b9f4dfa01c7ebdaa55da6414b99d1712b0ebc9e048b958b"
   },
   "summary": {
     "module_count": 847,
-    "declaration_count": 42236
+    "declaration_count": 42235
   },
   "readme_sync": {
-    "version": "0.37.137",
+    "version": "0.37.138",
     "lean_toolchain": "v4.28.0",
     "production_files": 773,
-    "production_loc": 747793,
+    "production_loc": 747785,
     "test_files": 74,
     "test_loc": 97106,
-    "proved_theorem_lemma_decls": 28055,
+    "proved_theorem_lemma_decls": 28054,
     "hardware_target": "Raspberry Pi 5 (BCM2712 / ARM Cortex-A76 / ARMv8-A)"
   },
   "modules": [
@@ -546319,7 +546319,7 @@
     {
       "module": "SeLe4n.Model.ObjectStore",
       "path": "SeLe4n/Model/ObjectStore.lean",
-      "declaration_count": 5,
+      "declaration_count": 4,
       "declarations": [
         {
           "kind": "abbrev",
@@ -546362,22 +546362,9 @@
         },
         {
           "kind": "theorem",
-          "name": "ObjectStore.getElem?_insert",
-          "full_name": "SeLe4n.Model.ObjectStore.getElem?_insert",
-          "line": 52,
-          "called": [
-            "SeLe4n.Model.KernelObject",
-            "SeLe4n.Model.ObjectStore",
-            "SeLe4n.Model.ObjectStore.getElem?_insert_ne",
-            "SeLe4n.Model.ObjectStore.getElem?_insert_self",
-            "SeLe4n.ObjId"
-          ]
-        },
-        {
-          "kind": "theorem",
           "name": "ObjectStore.invExt_insert",
           "full_name": "SeLe4n.Model.ObjectStore.invExt_insert",
-          "line": 60,
+          "line": 52,
           "called": [
             "SeLe4n.Kernel.RobinHood.RHTable.insert",
             "SeLe4n.Kernel.RobinHood.RHTable.insert_preserves_invExt",
@@ -556436,9 +556423,8 @@
           "full_name": "SeLe4n.Model.storeObject_preserves_objects_invExt'",
           "line": 3595,
           "called": [
-            "SeLe4n.Kernel.RobinHood.RHTable.insert_preserves_invExt",
-            "SeLe4n.Kernel.RobinHood.RHTable.invExt",
             "SeLe4n.Model.KernelObject",
+            "SeLe4n.Model.ObjectStore.invExt_insert",
             "SeLe4n.Model.SystemState",
             "SeLe4n.Model.storeObject",
             "SeLe4n.ObjId"
