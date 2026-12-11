@@ -3,7 +3,7 @@
 # Copyright (C) 2026  Adam Hall
 # This program comes with ABSOLUTELY NO WARRANTY.
 # This is free software, and you are welcome to redistribute it
-# under certain conditions. See: https://github.com/hatter6822/seLe4n/blob/main/LICENSE
+# under certain conditions. See: https://github.com/swva-technologies/seLe4n/blob/main/LICENSE
 #
 # sync_readme_from_codebase_map.sh — push metrics from codebase_map.json to
 # human-facing docs.

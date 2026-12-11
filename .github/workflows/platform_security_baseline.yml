@@ -2,7 +2,7 @@
 # Copyright (C) 2026  Adam Hall
 # This program comes with ABSOLUTELY NO WARRANTY.
 # This is free software, and you are welcome to redistribute it
-# under certain conditions. See: https://github.com/hatter6822/seLe4n/blob/main/LICENSE
+# under certain conditions. See: https://github.com/swva-technologies/seLe4n/blob/main/LICENSE
 
 name: Platform and Security Baseline
 
@@ -123,6 +123,10 @@ jobs:
           # documented under github-actions and avoids an unnecessary
           # secrets-scope read.
           GITHUB_TOKEN: ${{ github.token }}
+          # gitleaks-action refuses to run on an organization-owned
+          # repository without a license key; the key is the repository's
+          # (or organization's) `GITLEAKS_LICENSE` secret.
+          GITLEAKS_LICENSE: ${{ secrets.GITLEAKS_LICENSE }}
 
       - name: Run Trivy repository vulnerability scan
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # 0.36.0
