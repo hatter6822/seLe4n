@@ -205,7 +205,7 @@ theorem updateSchedContext (s : SystemState) (c : SeLe4n.SchedContextId)
       have hO := (SystemState.getSchedContext?_eq_some_iff _ _ _).mp hS
       rw [SystemState.updateSchedContext_eq_of_some hS]
       have e : (s.objects.insert c.toObjId (.schedContext (f x)))[c.toObjId]? =
-          some (.schedContext (f x)) := RobinHood.RHTable.get_after_insert_eq s.objects _ _ hInv
+          some (.schedContext (f x)) := ObjectStore.getElem?_insert_self s.objects _ _ hInv
       show ((s.objects.insert c.toObjId _)[c.toObjId]?).map _ = _
       rw [e, hO]
       exact congrArg some (hf x)
@@ -263,7 +263,7 @@ theorem unbindSchedContextNotification (s : SystemState) (c : SeLe4n.SchedContex
             have e2 : (s1.objects.insert ⟨k⟩
                 (KernelObject.notification { ntfn with schedContextCode := 0 }))[(⟨k⟩ : SeLe4n.ObjId)]? =
                 some (KernelObject.notification { ntfn with schedContextCode := 0 }) :=
-              RobinHood.RHTable.get_after_insert_eq _ _ _ hInv1
+              ObjectStore.getElem?_insert_self _ _ _ hInv1
             have hCh : objectObservable ctx observer c.toObjId = false := by
               rcases hH with h | h
               · exact h
@@ -279,7 +279,7 @@ theorem unbindSchedContextNotification (s : SystemState) (c : SeLe4n.SchedContex
             try rfl
           · have e2 : (s1.objects.insert ⟨k⟩
                 (KernelObject.notification { ntfn with schedContextCode := 0 }))[j]? = s1.objects[j]? :=
-              RobinHood.RHTable.get_after_insert_ne _ _ _ _ (fun h => hk (eq_of_beq h)) hInv1
+              ObjectStore.getElem?_insert_ne _ _ (Ne.symm hk) hInv1
             rw [e2]
 
 /-- The thread's yield link cancelled: both ends are erased by the projection. -/

@@ -397,7 +397,6 @@ theorem replyViews {st st' : SystemState} (F : RecordsFrame st st') :
     st'.replyViews = st.replyViews := by
   funext k
   unfold SystemState.replyViews SystemState.getObject?
-  simp only [RHTable_getElem?_eq_get?]
   exact KernelRecords.objReplyView_eq_of_view (F.views k)
 
 theorem rootViews {st st' : SystemState} (F : RecordsFrame st st') (k : SeLe4n.ObjId) :
@@ -564,7 +563,6 @@ theorem replyViews {st st' : SystemState} (F : RecordsCoreFrame st st') :
     st'.replyViews = st.replyViews := by
   funext k
   unfold SystemState.replyViews SystemState.getObject?
-  simp only [RHTable_getElem?_eq_get?]
   exact objReplyView_eq_of_coreView (F.views k)
 
 theorem rootViews {st st' : SystemState} (F : RecordsCoreFrame st st') (k : SeLe4n.ObjId) :
@@ -630,12 +628,11 @@ root (the ASID table is untouched). -/
 theorem insert {st : SystemState} {k : SeLe4n.ObjId} {o : KernelObject}
     (hInv : st.objects.invExt) (hV : recordViewOf (some o) = recordViewOf st.objects[k]?) :
     RecordsFrame st { st with objects := st.objects.insert k o } := by
-  refine ⟨fun x => ?_, rfl, RobinHood.RHTable.insert_preserves_invExt _ _ _ hInv, rfl⟩
+  refine ⟨fun x => ?_, rfl, ObjectStore.invExt_insert _ _ _ hInv, rfl⟩
   show recordViewOf (st.objects.insert k o)[x]? = _
-  simp only [RHTable_getElem?_eq_get?] at hV ⊢
   by_cases hx : k = x
-  · subst hx; rw [RobinHood.RHTable.get_after_insert_eq _ _ _ hInv]; exact hV
-  · rw [RobinHood.RHTable.get_after_insert_ne _ _ _ _ (fun hb => hx (eq_of_beq hb)) hInv]
+  · subst hx; rw [ObjectStore.getElem?_insert_self _ _ _ hInv]; exact hV
+  · rw [ObjectStore.getElem?_insert_ne _ _ (Ne.symm hx) hInv]
 
 /-- A store whose object keeps its slot's view and is no root. -/
 theorem storeObject {st st' : SystemState} {k : SeLe4n.ObjId} {o : KernelObject}
@@ -781,11 +778,10 @@ theorem insert {st : SystemState} {k : SeLe4n.ObjId} {o : KernelObject}
     RecordsEndpointFrame st { st with objects := st.objects.insert k o } := by
   have get : ∀ x, (st.objects.insert k o)[x]? = if k = x then some o else st.objects[x]? := by
     intro x
-    simp only [RHTable_getElem?_eq_get?]
     by_cases hx : k = x
-    · subst hx; rw [RobinHood.RHTable.get_after_insert_eq _ _ _ hInv]; simp
-    · rw [RobinHood.RHTable.get_after_insert_ne _ _ _ _ (fun hb => hx (eq_of_beq hb)) hInv]; simp [hx]
-  refine ⟨⟨fun x => ?_, rfl, RobinHood.RHTable.insert_preserves_invExt _ _ _ hInv, rfl⟩,
+    · subst hx; rw [ObjectStore.getElem?_insert_self _ _ _ hInv]; simp
+    · rw [ObjectStore.getElem?_insert_ne _ _ (Ne.symm hx) hInv]; simp [hx]
+  refine ⟨⟨fun x => ?_, rfl, ObjectStore.invExt_insert _ _ _ hInv, rfl⟩,
     fun x => ?_⟩
   · show recordCoreViewOf (st.objects.insert k o)[x]? = _
     rw [get]; split

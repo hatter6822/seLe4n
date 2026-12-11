@@ -641,7 +641,7 @@ theorem timerTick_preserves_schedulerInvariantBundle
             insert_preserves_nodup (st.scheduler.runQueueOnCore bootCoreId) tid (tcb.boostedPriority) hRQU hNotMem
           -- The intermediate state has (st.objects.insert ...).invExt
           have hObjInv' : (st.objects.insert tid.toObjId (KernelObject.tcb { tcb with timeSlice := st.scheduler.configDefaultTimeSlice })).invExt :=
-            RobinHood.RHTable.insert_preserves_invExt st.objects tid.toObjId _ hObjInv
+            ObjectStore.invExt_insert st.objects tid.toObjId _ hObjInv
           -- Compose individual preservation theorems (intermediate state violates QCC)
           exact ⟨
             schedule_preserves_queueCurrentConsistent _ st' hStep,
@@ -1042,7 +1042,7 @@ private theorem timerTick_preserves_timeSlicePositive
         by_cases hExpire : tcb.timeSlice ≤ 1
         · -- Time-slice expired: reset to configDefaultTimeSlice, insert, reschedule
           rw [if_pos hExpire] at hStep
-          have hObjInv' := RobinHood.RHTable.insert_preserves_invExt st.objects tid.toObjId (KernelObject.tcb { tcb with timeSlice := st.scheduler.configDefaultTimeSlice }) hObjInv
+          have hObjInv' := ObjectStore.invExt_insert st.objects tid.toObjId (KernelObject.tcb { tcb with timeSlice := st.scheduler.configDefaultTimeSlice }) hObjInv
           have hInvMid : timeSlicePositive
               { st with
                 objects := st.objects.insert tid.toObjId (.tcb { tcb with timeSlice := st.scheduler.configDefaultTimeSlice })
@@ -1258,7 +1258,7 @@ private theorem timerTick_preserves_currentTimeSlicePositive
                 exact hTS t (by simp [SchedulerState.runnable]; exact (RunQueue.mem_toList_iff_mem _ t).mpr hOld)
             | inr hEq =>
               subst hEq; simp only [RHTable_getElem?_eq_get?]; rw [RHTable_getElem?_insert st.objects _ _ hObjInv]; simp; exact hConfigTS
-          have hObjInv' := RobinHood.RHTable.insert_preserves_invExt st.objects tid.toObjId (KernelObject.tcb { tcb with timeSlice := st.scheduler.configDefaultTimeSlice }) hObjInv
+          have hObjInv' := ObjectStore.invExt_insert st.objects tid.toObjId (KernelObject.tcb { tcb with timeSlice := st.scheduler.configDefaultTimeSlice }) hObjInv
           exact schedule_preserves_currentTimeSlicePositive _ st' hInvMid hObjInv' hStep
         · -- Not expired: decrement, current stays as tid
           rw [if_neg hExpire] at hStep
@@ -1536,7 +1536,7 @@ theorem timerTick_preserves_runnableThreadsAreTCBs
               by_cases hExp : tcb.timeSlice ≤ 1
               · -- Time-slice expired: reset TCB, re-enqueue, schedule
                 rw [if_pos hExp] at hStep
-                have hObjInv' := RobinHood.RHTable.insert_preserves_invExt st.objects curTid.toObjId (KernelObject.tcb { tcb with timeSlice := st.scheduler.configDefaultTimeSlice }) hObjInv
+                have hObjInv' := ObjectStore.invExt_insert st.objects curTid.toObjId (KernelObject.tcb { tcb with timeSlice := st.scheduler.configDefaultTimeSlice }) hObjInv
                 apply schedule_preserves_runnableThreadsAreTCBs _ st' _ hObjInv' hStep
                 intro t hMem
                 simp [SchedulerState.runnable] at hMem
@@ -1867,7 +1867,7 @@ theorem timerTick_preserves_domainTimeRemainingPositive
         by_cases hExpire : tcb.timeSlice ≤ 1
         · -- Time-slice expired: schedule on modified state
           simp only [hExpire, ite_true] at hStep
-          have hObjInv' := RobinHood.RHTable.insert_preserves_invExt st.objects tid.toObjId
+          have hObjInv' := ObjectStore.invExt_insert st.objects tid.toObjId
             (KernelObject.tcb { tcb with timeSlice := st.scheduler.configDefaultTimeSlice }) hObjInv
           apply schedule_preserves_domainTimeRemainingPositive _ st' _ hObjInv' hStep
           -- domainTimeRemainingPositive of intermediate state: scheduler unchanged
@@ -2628,7 +2628,7 @@ private theorem timerTick_preserves_edfCurrentHasEarliestDeadline
               subst hEq
               -- priorityOf side: the inserted thread reads its own priority
               simp only [↓reduceIte, RHTable_getElem?_eq_get?]
-              -- objects side: (st.objects.insert t.toObjId (.tcb {...})).get? t.toObjId = some (.tcb {...})
+              -- objects side: (st.objects.insert t.toObjId (.tcb {...}))[t.toObjId]? = some (.tcb {...})
               rw [RHTable_getElem?_insert st.objects _ _ hObjInv]
               simp only [beq_self_eq_true, ite_true]
               -- AI3-A: only.boostedPriority depends on priority + pipBoost,
@@ -2654,7 +2654,7 @@ private theorem timerTick_preserves_edfCurrentHasEarliestDeadline
             | inr hEq =>
               subst hEq
               simp only [RHTable_getElem?_eq_get?]; rw [RHTable_getElem?_insert st.objects _ _ hObjInv]; simp
-          have hObjInv' := RobinHood.RHTable.insert_preserves_invExt st.objects curTid.toObjId (KernelObject.tcb { curTcb with timeSlice := st.scheduler.configDefaultTimeSlice }) hObjInv
+          have hObjInv' := ObjectStore.invExt_insert st.objects curTid.toObjId (KernelObject.tcb { curTcb with timeSlice := st.scheduler.configDefaultTimeSlice }) hObjInv
           let st_mid : SystemState := { st with
               objects := st.objects.insert curTid.toObjId (.tcb { curTcb with timeSlice := st.scheduler.configDefaultTimeSlice })
               machine := tick st.machine
@@ -2791,7 +2791,7 @@ private theorem timerTick_preserves_contextMatchesCurrent
         by_cases hExpire : tcb.timeSlice ≤ 1
         · -- Time slice expired → re-enqueue + schedule
           simp only [hExpire, ite_true] at hStep
-          have hObjInv' := RobinHood.RHTable.insert_preserves_invExt st.objects curTid.toObjId (KernelObject.tcb { tcb with timeSlice := st.scheduler.configDefaultTimeSlice }) hObjInv
+          have hObjInv' := ObjectStore.invExt_insert st.objects curTid.toObjId (KernelObject.tcb { tcb with timeSlice := st.scheduler.configDefaultTimeSlice }) hObjInv
           exact schedule_preserves_contextMatchesCurrent _ st' hObjInv' hStep
         · -- Time slice not expired → inline state construction
           simp only [hExpire, ite_false, Except.ok.injEq, Prod.mk.injEq] at hStep
@@ -2907,7 +2907,6 @@ private theorem schedule_preserves_schedulerPriorityMatch
         -- Key facts: hTcb' gives the saveOutgoing lookup; hPrioEq links priorities
         -- hOldPM gives the original match result with st's priorityOf
         -- Strategy: show the match on objects.get? gives .tcb tcb', then rewrite prio
-        simp only [RHTable_getElem?_eq_get?] at hTcb' ⊢
         rw [hTcb']; simp only
         -- Goal: (stChoose.scheduler.runQueueOnCore bootCoreId).priorityOf tid = some (tcb.boostedPriority')
         simp [TCB.boostedPriority, hPrioEq, hPipEq]
@@ -2917,7 +2916,6 @@ private theorem schedule_preserves_schedulerPriorityMatch
           rw [hStEqBase]
         rw [this]
         -- Now use hOldPM
-        simp only [RHTable_getElem?_eq_get?] at hOldPM hTcb
         rw [hTcb] at hOldPM; simp only at hOldPM
         exact hOldPM
       | some selTid =>
@@ -2960,7 +2958,6 @@ private theorem schedule_preserves_schedulerPriorityMatch
               have hTcbC : stChoose.objects[t.toObjId]? = some (.tcb tcb') := by rw [hObjEq]; exact hTcb'
               obtain ⟨tcb'', hTcb'', _, hPrioEq, _, _, hPipEq⟩ :=
                 saveOutgoingContext_tcb_fields stChoose t.toObjId tcb' hTcbC hObjInvC
-              simp only [RHTable_getElem?_eq_get?] at hTcb'' ⊢
               rw [hTcb'']; simp only
               -- Goal: (runQueue.remove selTid).priorityOf t = some (tcb.boostedPriority'')
               simp [TCB.boostedPriority, hPrioEq, hPipEq]
@@ -2971,7 +2968,6 @@ private theorem schedule_preserves_schedulerPriorityMatch
               have : (stChoose.scheduler.runQueueOnCore bootCoreId) = (st.scheduler.runQueueOnCore bootCoreId) := by
                 rw [hStEqBase]
               rw [this]
-              simp only [RHTable_getElem?_eq_get?] at hOldPM hTcb'
               rw [hTcb'] at hOldPM; simp only at hOldPM
               exact hOldPM
             · have hSchedOk' : ¬((stChoose.scheduler.runQueueOnCore bootCoreId).contains selTid = true ∧ tcb.domain = (stChoose.scheduler.activeDomainOnCore bootCoreId)) := by
@@ -3073,7 +3069,7 @@ private theorem timerTick_preserves_schedulerPriorityMatch
         by_cases hExp : curTcb.timeSlice ≤ 1
         · -- Expire: reset timeSlice, insert, schedule
           rw [if_pos hExp] at hStep
-          have hObjInv' := RobinHood.RHTable.insert_preserves_invExt st.objects curTid.toObjId
+          have hObjInv' := ObjectStore.invExt_insert st.objects curTid.toObjId
             (KernelObject.tcb { curTcb with timeSlice := st.scheduler.configDefaultTimeSlice }) hObjInv
           apply schedule_preserves_schedulerPriorityMatch _ st' _ _ hObjInv' hStep
           · -- schedulerPriorityMatch on intermediate state (after insert into runQueue + objects)

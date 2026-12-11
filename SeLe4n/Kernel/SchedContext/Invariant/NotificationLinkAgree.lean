@@ -94,11 +94,10 @@ theorem insert {st st' : SystemState} {k : SeLe4n.ObjId} {o : KernelObject}
   by_cases hx : x = k
   · subst hx
     have e : (st.objects.insert x o)[x]? = some o :=
-      RobinHood.RHTable.get_after_insert_eq st.objects x o hInv
+      ObjectStore.getElem?_insert_self st.objects x o hInv
     rw [e]; exact h
   · have e : (st.objects.insert k o)[x]? = st.objects[x]? :=
-      RobinHood.RHTable.get_after_insert_ne st.objects k x o
-        (by intro h'; exact hx (eq_of_beq h').symm) hInv
+      ObjectStore.getElem?_insert_ne st.objects o hx hInv
     rw [e]
 
 /-- A store whose object holds its slot's link codes keeps the codes. -/
@@ -340,12 +339,12 @@ private theorem objects_withObjects (st : SystemState) (O : RobinHood.RHTable Se
 
 private theorem objects_insert_self (t : RobinHood.RHTable SeLe4n.ObjId KernelObject)
     (k : SeLe4n.ObjId) (v : KernelObject) (h : t.invExt) : (t.insert k v)[k]? = some v :=
-  RobinHood.RHTable.get_after_insert_eq t k v h
+  ObjectStore.getElem?_insert_self t k v h
 
 private theorem objects_insert_ne (t : RobinHood.RHTable SeLe4n.ObjId KernelObject)
     {k k' : SeLe4n.ObjId} (v : KernelObject) (hNe : k ≠ k') (h : t.invExt) :
     (t.insert k v)[k']? = t[k']? :=
-  RobinHood.RHTable.get_after_insert_ne t k k' v (fun e => hNe (eq_of_beq e)) h
+  ObjectStore.getElem?_insert_ne t v (Ne.symm hNe) h
 
 /-- **`schedContext_bindNtfn` keeps the agreement**: it links a context bound to
 no notification and a notification bound to no context. -/

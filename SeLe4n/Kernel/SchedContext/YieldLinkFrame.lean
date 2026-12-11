@@ -128,7 +128,7 @@ theorem updateTcb_objectsAgreeOffYield (st : SystemState) (tid : SeLe4n.ThreadId
       rw [updateTcb_eq_of_some hT]
       show ((st.objects.insert tid.toObjId _)[tid.toObjId]?).map _ = _
       have e : (st.objects.insert tid.toObjId (.tcb (g t)))[tid.toObjId]? = some (.tcb (g t)) :=
-        RobinHood.RHTable.get_after_insert_eq st.objects _ _ hInv
+        ObjectStore.getElem?_insert_self st.objects _ _ hInv
       rw [e, (getTcb?_eq_some_iff _ _ _).mp hT]
       exact congrArg some (hg t)
   · rw [updateTcb_objects_ne _ _ _ _ hk hInv]
@@ -149,7 +149,7 @@ theorem updateSchedContext_objectsAgreeOffYield (st : SystemState) (s : SeLe4n.S
       show ((st.objects.insert s.toObjId _)[s.toObjId]?).map _ = _
       have e : (st.objects.insert s.toObjId (.schedContext (g sc)))[s.toObjId]? =
           some (.schedContext (g sc)) :=
-        RobinHood.RHTable.get_after_insert_eq st.objects _ _ hInv
+        ObjectStore.getElem?_insert_self st.objects _ _ hInv
       rw [e, (getSchedContext?_eq_some_iff _ _ _).mp hS]
       exact congrArg some (hg sc)
   · rw [updateSchedContext_objects_ne _ _ _ _ hk hInv]
@@ -431,7 +431,7 @@ theorem updateTcb_writesTcbScOnly (st : SystemState) (tid : SeLe4n.ThreadId) (g 
     | some t =>
       rw [updateTcb_eq_of_some hT]
       have e : (st.objects.insert tid.toObjId (.tcb (g t)))[tid.toObjId]? = some (.tcb (g t)) :=
-        RobinHood.RHTable.get_after_insert_eq st.objects _ _ hInv
+        ObjectStore.getElem?_insert_self st.objects _ _ hInv
       exact Or.inr (Or.inl ⟨t, g t, (getTcb?_eq_some_iff _ _ _).mp hT, e⟩)
   · exact Or.inl (updateTcb_objects_ne _ _ _ _ hk hInv)
 
@@ -446,7 +446,7 @@ theorem updateSchedContext_writesTcbScOnly (st : SystemState) (s : SeLe4n.SchedC
       rw [updateSchedContext_eq_of_some hS]
       have e : (st.objects.insert s.toObjId (.schedContext (g sc)))[s.toObjId]? =
           some (.schedContext (g sc)) :=
-        RobinHood.RHTable.get_after_insert_eq st.objects _ _ hInv
+        ObjectStore.getElem?_insert_self st.objects _ _ hInv
       exact Or.inr (Or.inr ⟨sc, g sc, (getSchedContext?_eq_some_iff _ _ _).mp hS, e⟩)
   · exact Or.inl (updateSchedContext_objects_ne _ _ _ _ hk hInv)
 

@@ -1955,7 +1955,7 @@ object table rebuilt; proven equal to the specification
   have hx := (SystemState.getTcb?_eq_some_iff st tid tcb).mp hTcb
   unfold sliceExpireOnCore sliceExpireOnCoreImpl SystemState.modifyObject
     SystemState.rewriteObject
-  simp only [RobinHood.RHTable.modify_of_get? hx]
+  simp only [ObjectStore.modify_of_getElem? hx]
   rfl
 
 /-- WS-ZA ZA6.3: the context a charge writes back: `ticks` run from `start`
@@ -2010,7 +2010,7 @@ Proven equal to the specification (`spendBudgetOnCore_eq_impl`). -/
   have hx := (SystemState.getSchedContext?_eq_some_iff st scId sc).mp hSc
   unfold spendBudgetOnCore spendBudgetOnCoreImpl spendBudgetWrite chargeSchedContext
     SystemState.modifyObject SystemState.rewriteObject
-  simp only [RobinHood.RHTable.modify_of_get? hx]
+  simp only [ObjectStore.modify_of_getElem? hx]
   rw [resolveInsertPriority_eq_insertPriorityOf]
   rfl
 
@@ -2288,7 +2288,7 @@ re-inserting a copy of the object, so the store is updated in place. -/
     by_cases hS : tcb.timeSlice ≤ 1
     · simp only [hS, ↓reduceIte]
     · simp only [hS, ↓reduceIte, SystemState.modifyObject, SystemState.rewriteObject]
-      rw [RobinHood.RHTable.modify_of_get? hx]
+      rw [ObjectStore.modify_of_getElem? hx]
       rfl
   | bound scId =>
     cases hS : st.getSchedContext? scId with
@@ -2299,7 +2299,7 @@ re-inserting a copy of the object, so the store is updated in place. -/
       cases hBud : sc.tickExhausts (st.machine.timer - 1)
       · simp only [Bool.false_eq_true, ↓reduceIte, SystemState.modifyObject,
           SystemState.rewriteObject]
-        rw [RobinHood.RHTable.modify_of_get? hy]
+        rw [ObjectStore.modify_of_getElem? hy]
         rfl
       · simp only [↓reduceIte, effectiveSchedParams_eq_parts]
   | donated scId o =>
@@ -2311,7 +2311,7 @@ re-inserting a copy of the object, so the store is updated in place. -/
       cases hBud : sc.tickExhausts (st.machine.timer - 1)
       · simp only [Bool.false_eq_true, ↓reduceIte, SystemState.modifyObject,
           SystemState.rewriteObject]
-        rw [RobinHood.RHTable.modify_of_get? hy]
+        rw [ObjectStore.modify_of_getElem? hy]
         rfl
       · simp only [↓reduceIte, effectiveSchedParams_eq_parts]
 
@@ -3141,14 +3141,13 @@ theorem objects_insert_tcb_frame (st : SystemState) (k : SeLe4n.ObjId)
     (hObj : (st.objects.insert k (.tcb saved))[oid]? = some (.tcb tcb')) :
     ∃ tcb, st.objects[oid]? = some (.tcb tcb) ∧
       tcb'.threadState = tcb.threadState ∧ tcb'.ipcState = tcb.ipcState := by
-  have hObj' : (st.objects.insert k (.tcb saved)).get? oid = some (.tcb tcb') := hObj
+  have hObj' : (st.objects.insert k (.tcb saved))[oid]? = some (.tcb tcb') := hObj
   by_cases hOid : oid = k
   · subst hOid
-    rw [SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq _ _ _ hObjInv] at hObj'
+    rw [ObjectStore.getElem?_insert_self _ _ _ hObjInv] at hObj'
     cases hObj'
     exact ⟨prev, hPrev, hState, hIpc⟩
-  · rw [SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_ne _ _ _ _
-      (fun hEq => hOid (eq_of_beq hEq).symm) hObjInv] at hObj'
+  · rw [ObjectStore.getElem?_insert_ne _ _ hOid hObjInv] at hObj'
     exact ⟨tcb', hObj', rfl, rfl⟩
 
 /-- **WS-RR RR7.36**: saving the outgoing thread's registers and re-enqueueing it
@@ -3179,8 +3178,8 @@ theorem threadPlacedOnSomeCore_save_and_reenqueue
     apply SystemState.queuedOn_of_getTcb?
     have hNe : ¬ (prevTid.toObjId == u.toObjId) = true :=
       fun hh => hu (SeLe4n.ThreadId.toObjId_injective _ _ (eq_of_beq hh)).symm
-    simp only [SystemState.getTcb?, RHTable_getElem?_eq_get?]
-    rw [RobinHood.RHTable.get_after_insert_ne st.objects prevTid.toObjId u.toObjId _ hNe hObjInv]
+    simp only [SystemState.getTcb?]
+    rw [ObjectStore.getElem?_insert_ne st.objects _ (fun e => hNe (beq_iff_eq.mpr e.symm)) hObjInv]
 
 /-- The shape a context-switch preempt leaves: the outgoing thread's TCB is
 rewritten with a new register context only, and it is re-enqueued on the core it

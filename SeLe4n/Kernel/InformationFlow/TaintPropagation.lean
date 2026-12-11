@@ -1578,7 +1578,7 @@ theorem _root_.SeLe4n.Model.SystemState.mapObjectAt_objects (s : SystemState)
 theorem _root_.SeLe4n.Model.SystemState.mapObjectAt_invExt {s : SystemState}
     (hInv : s.objects.invExt) (k : SeLe4n.ObjId) (f : KernelObject → KernelObject) :
     (s.mapObjectAt k f).objects.invExt :=
-  SeLe4n.Kernel.RobinHood.RHTable.mapValueAt_invExt _ _ _ hInv
+  ObjectStore.invExt_mapValueAt _ _ _ hInv
 
 /-- WS-ZA ZA5.12: **a slot write that moves only taint words** keeps the store
 equal off its taint words (`SystemState.objectsAgreeOffTaint`). -/

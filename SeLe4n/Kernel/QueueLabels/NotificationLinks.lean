@@ -43,11 +43,10 @@ theorem insert {st : SystemState} {k : SeLe4n.ObjId} {o : KernelObject} (hInv : 
     notificationLabelsAgree ctx { st with objects := st.objects.insert k o } :=
   of_slot H (fun j hj => by
       show (st.objects.insert k o)[j]? = _
-      simp only [RHTable_getElem?_eq_get?]
-      exact RobinHood.RHTable.get_after_insert_ne _ _ _ _ (fun hb => hj (eq_of_beq hb).symm) hInv)
+      exact ObjectStore.getElem?_insert_ne _ _ hj hInv)
     fun o' hO => by
       have : (st.objects.insert k o)[k]? = some o := by
-        simp only [RHTable_getElem?_eq_get?]; exact RobinHood.RHTable.get_after_insert_eq _ _ _ hInv
+        simp only [RHTable_getElem?_eq_get?]; exact ObjectStore.getElem?_insert_self _ _ _ hInv
       rw [show ({ st with objects := st.objects.insert k o } : SystemState).objects[k]? = _ from this] at hO
       cases hO; exact hSelf
 
@@ -266,8 +265,8 @@ theorem removeFromNotificationWaitQueue (st : SystemState) (t : SeLe4n.ThreadId)
                 · rw [if_neg hc2] at hu; exact gP u hu))
         exact notificationLabelsAgree.unlinkNtfnNeighbours
           (SystemState.updateTcb_preserves_objects_invExt _ _ _
-            (RobinHood.RHTable.insert_preserves_invExt _ _ _ hInv))
-          (clearNtfnLinks _ t (RobinHood.RHTable.insert_preserves_invExt _ _ _ hInv) ctx H1) fun p n hp hn => by
+            (ObjectStore.invExt_insert _ _ _ hInv))
+          (clearNtfnLinks _ t (ObjectStore.invExt_insert _ _ _ hInv) ctx H1) fun p n hp hn => by
             have hn' : ctx.threadLabelOf n = ctx.threadLabelOf t := hNx n hn
             split at hp
             · cases hp

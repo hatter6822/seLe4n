@@ -424,13 +424,11 @@ theorem storeObject_preserves_lifecycleObjectTypeLockstep
     unfold storeObject at hStep; cases hStep; rfl
   rw [hO] at hObj'
   rw [storeObject_objectTypes hStep]
-  simp only [RHTable_getElem?_eq_get?] at hObj' ⊢
   have hPre := hLockstep
   unfold lifecycleObjectTypeLockstep at hPre
-  simp only [RHTable_getElem?_eq_get?] at hPre
   by_cases hEq : oid' = oid
   · subst hEq
-    rw [SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq _ _ _ hObjInv] at hObj'
+    rw [ObjectStore.getElem?_insert_self _ _ _ hObjInv] at hObj'
     cases hObj'
     split
     · rename_i hK
@@ -441,9 +439,7 @@ theorem storeObject_preserves_lifecycleObjectTypeLockstep
         rw [hP] at hK
         rw [hPre oid' o hP, eq_of_beq hK]
     · rw [SeLe4n.GhostMap.getElem?_eq_get?, SeLe4n.GhostMap.get?_insert_self]
-  · have h1 : ¬((oid == oid') = true) := by
-      intro heq; exact hEq (eq_of_beq heq).symm
-    rw [SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_ne _ _ _ _ h1 hObjInv] at hObj'
+  · rw [ObjectStore.getElem?_insert_ne _ _ hEq hObjInv] at hObj'
     split
     · exact hPre oid' obj' hObj'
     · rw [SeLe4n.GhostMap.getElem?_eq_get?,
@@ -574,31 +570,22 @@ theorem storeObject_non_untyped_preserves_untypedRegionsDisjoint
     untypedRegionsDisjoint st' := by
   intro oid₁ oid₂ ut₁ ut₂ h₁ h₂ hNe hChildren₁ hChildren₂
   unfold storeObject at hStep; cases hStep
-  simp only [RHTable_getElem?_eq_get?] at h₁ h₂
   -- For either oid = id, the stored variant is `obj`, not `.untyped`, so the
   -- hypotheses h₁ / h₂ are impossible. Otherwise, getElem?_insert_ne reduces
   -- to the pre-state which satisfies the invariant.
   by_cases hEq₁ : oid₁ = id
   · subst hEq₁
-    rw [SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq _ _ _ hObjInv] at h₁
+    rw [ObjectStore.getElem?_insert_self _ _ _ hObjInv] at h₁
     cases h₁
     exact absurd rfl (hNotUntyped ut₁)
   · by_cases hEq₂ : oid₂ = id
     · subst hEq₂
-      rw [SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq _ _ _ hObjInv] at h₂
+      rw [ObjectStore.getElem?_insert_self _ _ _ hObjInv] at h₂
       cases h₂
       exact absurd rfl (hNotUntyped ut₂)
-    · have hNe₁ : ¬((id == oid₁) = true) := by
-        intro heq; exact hEq₁ (eq_of_beq heq).symm
-      have hNe₂ : ¬((id == oid₂) = true) := by
-        intro heq; exact hEq₂ (eq_of_beq heq).symm
-      rw [SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_ne _ _ _ _ hNe₁ hObjInv] at h₁
-      rw [SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_ne _ _ _ _ hNe₂ hObjInv] at h₂
-      have h₁' : st.objects[oid₁]? = some (.untyped ut₁) := by
-        simp only [RHTable_getElem?_eq_get?]; exact h₁
-      have h₂' : st.objects[oid₂]? = some (.untyped ut₂) := by
-        simp only [RHTable_getElem?_eq_get?]; exact h₂
-      exact hPre oid₁ oid₂ ut₁ ut₂ h₁' h₂' hNe hChildren₁ hChildren₂
+    · rw [ObjectStore.getElem?_insert_ne _ _ hEq₁ hObjInv] at h₁
+      rw [ObjectStore.getElem?_insert_ne _ _ hEq₂ hObjInv] at h₂
+      exact hPre oid₁ oid₂ ut₁ ut₂ h₁ h₂ hNe hChildren₁ hChildren₂
 
 /-- AK8-A: `storeObject` of an `.untyped` variant with the same `regionBase`
 and `regionSize` as the pre-existing entry at that key — and whose
@@ -630,38 +617,31 @@ theorem storeObject_sameRegion_untyped_preserves_untypedRegionsDisjoint
     untypedRegionsDisjoint st' := by
   intro oid₁ oid₂ ut₁ ut₂ h₁ h₂ hNe hChildren₁ hChildren₂
   unfold storeObject at hStep; cases hStep
-  simp only [RHTable_getElem?_eq_get?] at h₁ h₂ hPreExists
   -- Returns the pre-state untyped together with the region equalities and a
   -- children-list-containment fact, so child-exclusion hypotheses transport
   -- backward from post- to pre-state.
   have hCvt : ∀ (oid : SeLe4n.ObjId) (ut : UntypedObject),
-      (st.objects.insert id (KernelObject.untyped ut')).get? oid =
+      (st.objects.insert id (KernelObject.untyped ut'))[oid]? =
         some (KernelObject.untyped ut) →
-      ∃ (utₓ : UntypedObject), st.objects.get? oid = some (.untyped utₓ) ∧
+      ∃ (utₓ : UntypedObject), st.objects[oid]? = some (.untyped utₓ) ∧
         ut.regionBase = utₓ.regionBase ∧ ut.regionSize = utₓ.regionSize ∧
         (∀ c, c ∈ utₓ.children → c ∈ ut.children) := by
     intro oid ut hLookup
     by_cases hEq : oid = id
     · subst hEq
-      rw [SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq _ _ _ hObjInv] at hLookup
+      rw [ObjectStore.getElem?_insert_self _ _ _ hObjInv] at hLookup
       cases hLookup
       exact ⟨utPre, hPreExists, hBaseEq, hSizeEq, hChildrenExt⟩
-    · have hNe' : ¬((id == oid) = true) := by
-        intro heq; exact hEq (eq_of_beq heq).symm
-      rw [SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_ne _ _ _ _ hNe' hObjInv] at hLookup
+    · rw [ObjectStore.getElem?_insert_ne _ _ hEq hObjInv] at hLookup
       exact ⟨ut, hLookup, rfl, rfl, fun _ h => h⟩
   obtain ⟨utₓ, h₁x, hBase₁, hSize₁, hCx₁⟩ := hCvt oid₁ ut₁ h₁
   obtain ⟨utᵧ, h₂x, hBase₂, hSize₂, hCx₂⟩ := hCvt oid₂ ut₂ h₂
-  have h₁'' : st.objects[oid₁]? = some (.untyped utₓ) := by
-    simp only [RHTable_getElem?_eq_get?]; exact h₁x
-  have h₂'' : st.objects[oid₂]? = some (.untyped utᵧ) := by
-    simp only [RHTable_getElem?_eq_get?]; exact h₂x
   -- Pre-state child-exclusion derived from post-state hypotheses + hCx.
   have hPreC₁ : ∀ c ∈ utₓ.children, c.objId ≠ oid₂ :=
     fun c hc => hChildren₁ c (hCx₁ c hc)
   have hPreC₂ : ∀ c ∈ utᵧ.children, c.objId ≠ oid₁ :=
     fun c hc => hChildren₂ c (hCx₂ c hc)
-  have hDisj := hPre oid₁ oid₂ utₓ utᵧ h₁'' h₂'' hNe hPreC₁ hPreC₂
+  have hDisj := hPre oid₁ oid₂ utₓ utᵧ h₁x h₂x hNe hPreC₁ hPreC₂
   rw [hBase₁, hSize₁, hBase₂, hSize₂]; exact hDisj
 
 /-- R4-E.1 + T5-J + Z9-D + AE5-C: Cross-subsystem invariant composing

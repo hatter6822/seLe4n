@@ -101,7 +101,7 @@ theorem schedContextUnbindReply_preserves_ipcInvariantFull (st : SystemState)
     rw [SystemState.updateSchedContext_eq_of_some hG]
     exact ⟨insertObjects_schedContextContentUpdate_preserves_ipcInvariantFull s1 _ y _ hI1 h1
       ((SystemState.getSchedContext?_eq_some_iff _ _ _).mp hG) rfl,
-      RobinHood.RHTable.insert_preserves_invExt _ _ _ hI1⟩
+      ObjectStore.invExt_insert _ _ _ hI1⟩
 
 /-- **`SchedContext_Unbind` keeps the IPC bundle**: the thread unbind (the
 current thread's context is refused, so the per-core form's seam writes nothing

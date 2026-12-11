@@ -754,8 +754,7 @@ theorem projectObjects_insert_high (ctx : LabelingContext) (observer : IfObserve
     · subst hEq; rw [hHighObj] at hObs; exact absurd hObs (by simp)
     · simp only [projectObjects, hObs, if_true, hObjEq, SystemState.getObject?]
       congr 1
-      exact SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_ne st.objects tid.toObjId oid v
-        (by simp only [beq_iff_eq]; exact fun h => hEq h.symm) hObjInv
+      exact ObjectStore.getElem?_insert_ne st.objects v hEq hObjInv
   · simp [projectObjects, hObs]
 
 /-- storeObject at a non-observable object preserves projection (single-state). -/

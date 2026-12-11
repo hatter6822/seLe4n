@@ -423,7 +423,7 @@ theorem insert_notification {st : SystemState} {k : SeLe4n.ObjId} {n n' : Notifi
   ⟨contextStackLinksShrink_insert hInv (fun s r _ hr => by simp only [objStackHead, reduceCtorEq] at hr)
       (fun x hx => by simp only [objStackPrev, reduceCtorEq] at hx)
       (fun l hl => by simp only [objStackCaller, reduceCtorEq] at hl) (.ofNotification hOld hB),
-    RobinHood.RHTable.insert_preserves_invExt _ _ _ hInv⟩
+    ObjectStore.invExt_insert _ _ _ hInv⟩
 
 /-- **A context's head cleared or kept**: the links shrink, since a head after
 the write is the head the context had. -/
@@ -439,13 +439,12 @@ theorem updateSchedContext_clearHead (st : SystemState) (scId : SeLe4n.SchedCont
     have hRaw := (SystemState.getSchedContext?_eq_some_iff st scId sc).mp h
     have hIns : (st.objects.insert scId.toObjId (.schedContext (f sc)))[scId.toObjId]? =
         some (.schedContext (f sc)) := by
-      simp only [RHTable_getElem?_eq_get?]; exact RobinHood.RHTable.get_after_insert_eq _ _ _ hInv
+      simp only [RHTable_getElem?_eq_get?]; exact ObjectStore.getElem?_insert_self _ _ _ hInv
     refine ⟨contextStackLinksShrink_of_slot scId.toObjId (fun x hx => ?_) (fun s r hk hr => ?_)
       (fun x hx => ?_) (fun l hl => ?_) ?_,
       SystemState.rewriteObject_preserves_objects_invExt _ _ _ _ hInv⟩
     · show (st.objects.insert scId.toObjId _)[x]? = _
-      simp only [RHTable_getElem?_eq_get?]
-      exact RobinHood.RHTable.get_after_insert_ne _ _ _ _ (fun hb => hx (eq_of_beq hb).symm) hInv
+      exact ObjectStore.getElem?_insert_ne _ _ hx hInv
     · change objStackHead (st.objects.insert scId.toObjId _)[scId.toObjId]? = some r at hr
       rw [hIns] at hr
       have hs : s = scId := SeLe4n.SchedContextId.toObjId_injective _ _ hk
@@ -502,11 +501,10 @@ theorem LendersStep.schedContextBindNotification {ctx : LabelingContext}
   refine (LendersStep.of_frame F).andThen fun h' => ?_
   refine LendersStep.of_insert h' rfl (by rw [h1]; rfl) (by rw [h1]; rfl) (by rw [h1]; rfl)
     (bindingViewsGrow_of_notificationSlot (fun x hx => ?_) (by
-      simp only [RHTable_getElem?_eq_get?]; exact RobinHood.RHTable.get_after_insert_eq _ _ _ h')
+      simp only [RHTable_getElem?_eq_get?]; exact ObjectStore.getElem?_insert_self _ _ _ h')
       (fun s hs => ?_))
-    (RobinHood.RHTable.insert_preserves_invExt _ _ _ h')
-  · simp only [RHTable_getElem?_eq_get?]
-    rw [RobinHood.RHTable.get_after_insert_ne _ _ _ _ (fun hb => hx (eq_of_beq hb).symm) h']
+    (ObjectStore.invExt_insert _ _ _ h')
+  · rw [ObjectStore.getElem?_insert_ne _ _ hx h']
   · have e : s = SeLe4n.SchedContextId.ofObjId vScId.val := by
       cases s; simp only [SeLe4n.SchedContextId.ofObjId] at hs ⊢; congr; omega
     subst e; exact hL

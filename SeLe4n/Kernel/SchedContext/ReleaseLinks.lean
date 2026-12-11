@@ -143,7 +143,7 @@ theorem mapSchedContextInPlace_getTcb? (st : SystemState) (s : SeLe4n.SchedConte
 theorem mapSchedContextInPlace_objects_invExt (st : SystemState) (s : SeLe4n.SchedContextId)
     (g : SchedContext → SchedContext) (hInv : st.objects.invExt) :
     (st.mapSchedContextInPlace s g).objects.invExt :=
-  RHTable.mapValueAt_invExt _ _ _ hInv
+  ObjectStore.invExt_mapValueAt _ _ _ hInv
 
 /-! ## Writes to the release fields alone -/
 
@@ -229,8 +229,8 @@ theorem insert {a b : SystemState} (h : objectsAgreeOffReleaseLinks a b)
     (ha : a.objects.invExt) (hb : b.objects.invExt) (k : SeLe4n.ObjId) (v : KernelObject) :
     objectsAgreeOffReleaseLinks { a with objects := a.objects.insert k v }
       { b with objects := b.objects.insert k v } := fun x => by
-  show ((a.objects.insert k v).get? x).map _ = ((b.objects.insert k v).get? x).map _
-  rw [RHTable_getElem?_insert _ _ _ ha, RHTable_getElem?_insert _ _ _ hb]
+  show ((a.objects.insert k v)[x]?).map _ = ((b.objects.insert k v)[x]?).map _
+  rw [ObjectStore.getElem?_insert _ _ _ ha, ObjectStore.getElem?_insert _ _ _ hb]
   split
   · rfl
   · exact h x
@@ -565,11 +565,10 @@ theorem ReleaseLinksAgree.insert {st st' : SystemState} {k : SeLe4n.ObjId} {o : 
     by_cases hx : x = k
     · subst hx
       have e : (st.objects.insert x o)[x]? = some o :=
-        RHTable.get_after_insert_eq st.objects x o hInv
+        ObjectStore.getElem?_insert_self st.objects x o hInv
       rw [e]; exact h c
     · have e : (st.objects.insert k o)[x]? = st.objects[x]? :=
-        RHTable.get_after_insert_ne st.objects k x o
-          (by intro h'; exact hx (eq_of_beq h').symm) hInv
+        ObjectStore.getElem?_insert_ne st.objects o hx hInv
       rw [e]
 
 /-! ## The agreement -/
@@ -2263,7 +2262,7 @@ theorem domainScheduleIndexOnCore {st' st : SystemState} (h : releaseOnlyWrite s
 theorem mapSchedContextInPlace (st : SystemState) (s : SeLe4n.SchedContextId)
     (g : SchedContext → SchedContext) : releaseOnlyWrite (st.mapSchedContextInPlace s g) st :=
   ⟨rfl, rfl, Nat.le_of_eq (RHTable.mapValueAt_capacity _ _ _).symm, fun hI =>
-    ⟨RHTable.mapValueAt_invExt _ _ _ hI, fun o => by
+    ⟨ObjectStore.invExt_mapValueAt _ _ _ hI, fun o => by
     unfold SystemState.asidPoolAt?
     rw [objects_mapSchedContextInPlace]
     by_cases hk : (s.toObjId == o) = true

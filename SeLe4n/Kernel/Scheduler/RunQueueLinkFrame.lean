@@ -705,7 +705,7 @@ theorem withScheduler {a b : SystemState} (h : onlyObjectsSchedulerDiffer b a)
 
 theorem mapTcbInPlace (st : SystemState) (tid : SeLe4n.ThreadId) (g : TCB → TCB) :
     onlyObjectsSchedulerDiffer (st.mapTcbInPlace tid g) st :=
-  ⟨rfl, fun hI => ⟨RHTable.mapValueAt_invExt _ _ _ hI, mapTcbInPlace_asidPoolAt? st tid g⟩⟩
+  ⟨rfl, fun hI => ⟨ObjectStore.invExt_mapValueAt _ _ _ hI, mapTcbInPlace_asidPoolAt? st tid g⟩⟩
 
 /-- An in-place rewrite of a neutral object: no pool is rewritten. -/
 theorem rewriteObject (st : SystemState) (id : SeLe4n.ObjId) (new : KernelObject)
@@ -1229,15 +1229,12 @@ theorem objectsAgreeOffRunLinks.withObjectStored {a b : SystemState}
     (k : SeLe4n.ObjId) (o : KernelObject) :
     objectsAgreeOffRunLinks (a.withObjectStored k o) (b.withObjectStored k o) := fun x => by
   rw [withObjectStored_objects, withObjectStored_objects]
-  simp only [RHTable_getElem?_eq_get?]
   by_cases hx : k = x
   · subst hx
-    rw [RHTable.get_after_insert_eq _ _ _ ha, RHTable.get_after_insert_eq _ _ _ hb]
-  · have hNe : ¬((k == x) = true) := fun e => hx (eq_of_beq e)
-    rw [RHTable.get_after_insert_ne _ _ _ _ hNe ha, RHTable.get_after_insert_ne _ _ _ _ hNe hb]
-    have := h x
-    simp only [RHTable_getElem?_eq_get?] at this
-    exact this
+    rw [ObjectStore.getElem?_insert_self _ _ _ ha, ObjectStore.getElem?_insert_self _ _ _ hb]
+  · rw [ObjectStore.getElem?_insert_ne _ _ (Ne.symm hx) ha,
+      ObjectStore.getElem?_insert_ne _ _ (Ne.symm hx) hb]
+    exact h x
 
 /-- Clearing the run-queue links keeps an object's kind. -/
 @[simp] theorem _root_.SeLe4n.Model.KernelObject.objectType_withoutRunLinks (o : KernelObject) :

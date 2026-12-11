@@ -168,7 +168,7 @@ theorem schedContextBindPerform_confinedToCores (vScId : SeLe4n.ValidObjId)
       (SeLe4n.SchedContextId.ofObjId vScId.val) sc sc1 hObjInv
       (by simpa using hScRaw) rfl x
   have hInv1 : st1.objects.invExt :=
-    SeLe4n.Kernel.RobinHood.RHTable.insert_preserves_invExt _ _ _ hObjInv
+    ObjectStore.invExt_insert _ _ _ hObjInv
   have hTcb1 : st1.objects.get? vThreadId.val.toObjId = some (.tcb tcb) := by
     have h := hT1 vThreadId.val
     rw [hTcb] at h
