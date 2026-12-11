@@ -3442,8 +3442,8 @@ theorem setThreadCpuAffinity_determineTargetCore_eq (st stSet : SystemState)
     rw [Except.ok.injEq] at hSet
     subst hSet
     unfold determineTargetCore SystemState.getTcb?
-    simp only [RHTable_getElem?_eq_get?, SystemState.rewriteObject_objects]
-    rw [RHTable_getElem?_insert st.objects tid.toObjId
+    simp only [SystemState.rewriteObject_objects]
+    rw [ObjectStore.getElem?_insert st.objects tid.toObjId
       (.tcb { tcb with cpuAffinity := affinity }) hInv tid.toObjId]
     simp only [beq_self_eq_true, if_pos]
     cases affinity <;> rfl

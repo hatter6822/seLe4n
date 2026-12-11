@@ -237,8 +237,7 @@ theorem setMCPriorityOnCore_confinedToCores (st st' : SystemState)
               vTargetTid.val = determineTargetCore st vTargetTid.val := by
           rintro o t' rfl hAff
           exact determineTargetCore_insert_tcb st _ vTargetTid.val targetTcb t' hObjInv
-            (by rw [← RHTable_getElem?_eq_get?]
-                exact (SystemState.getTcb?_eq_some_iff st vTargetTid.val targetTcb).mp hTarget)
+            (by exact (SystemState.getTcb?_eq_some_iff st vTargetTid.val targetTcb).mp hTarget)
             hAff rfl _
         split at hStep
         · -- `hSilent`'s equations are left as goals rather than given as `rfl`
@@ -248,7 +247,6 @@ theorem setMCPriorityOnCore_confinedToCores (st st' : SystemState)
           -- record. Deferred, `?r` is fixed first by the second leg and both
           -- close by `rfl`.
           have hRaw : st.objects.get? vTargetTid.val.toObjId = some (.tcb targetTcb) := by
-            rw [← RHTable_getElem?_eq_get?]
             exact (SystemState.getTcb?_eq_some_iff st vTargetTid.val targetTcb).mp hTarget
           -- The ceiling store moves no home core and no blocking edge, so the
           -- chain the change re-walks names the pre-state's cores.

@@ -59,10 +59,10 @@ theorem ObjectStore.getElem?_insert_ne (s : ObjectStore) {id id' : SeLe4n.ObjId}
 read before at any other. -/
 theorem ObjectStore.getElem?_insert (s : ObjectStore) (id : SeLe4n.ObjId) (obj : KernelObject)
     (hExt : s.invExt) (id' : SeLe4n.ObjId) :
-    (s.insert id obj)[id']? = if id = id' then some obj else s[id']? := by
+    (s.insert id obj)[id']? = if id == id' then some obj else s[id']? := by
   by_cases h : id = id'
-  · subst h; rw [if_pos rfl]; exact ObjectStore.getElem?_insert_self s id obj hExt
-  · rw [if_neg h]; exact ObjectStore.getElem?_insert_ne s obj (Ne.symm h) hExt
+  · subst h; rw [if_pos (beq_self_eq_true id)]; exact ObjectStore.getElem?_insert_self s id obj hExt
+  · rw [if_neg (fun e => h (eq_of_beq e))]; exact ObjectStore.getElem?_insert_ne s obj (Ne.symm h) hExt
 
 /-- A write keeps the store well-formed. -/
 theorem ObjectStore.invExt_insert (s : ObjectStore) (id : SeLe4n.ObjId) (obj : KernelObject)

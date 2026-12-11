@@ -415,9 +415,7 @@ theorem endpointQueueRemove_keyInputsEq {epId : SeLe4n.ObjId} {isRecvQ : Bool}
   refine keyInputsEq_of_slots (fun a t ha => ?_) (fun a t' ha => ?_)
     (fun a sc ha => ⟨sc, endpointQueueRemove_schedContext_forward _ _ _ _ _ hInv h a sc ha, rfl⟩)
     (fun a sc ha => ⟨sc, endpointQueueRemove_schedContext_backward _ _ _ _ _ hInv h a sc ha⟩)
-  · rw [RHTable_getElem?_eq_get?] at ha
-    obtain ⟨t', h', hk⟩ := endpointQueueRemove_getTcb_upToField tcbKeyCore hLF _ _ _ _ _ hInv h a t ha
-    rw [← RHTable_getElem?_eq_get?] at h'
+  · obtain ⟨t', h', hk⟩ := endpointQueueRemove_getTcb_upToField tcbKeyCore hLF _ _ _ _ _ hInv h a t ha
     exact ⟨t', h', hk.symm⟩
   · obtain ⟨t, h', _⟩ :=
       endpointQueueRemove_getTcb_backward_upToField tcbKeyCore hLF _ _ _ _ _ hInv h a t' ha

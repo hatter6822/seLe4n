@@ -87,8 +87,7 @@ theorem abortPendingIpcOnEndpoint_ok
   obtain ⟨t1, hT1, _⟩ :=
     endpointQueueRemove_getTcb_upToField (fun t => t.ipcState) (fun _ _ _ _ => rfl)
       epId isReceiveQ tid st st1 hInv hRem1 tid.toObjId tcb
-      (by rw [← RHTable_getElem?_eq_get?]; exact lookupTcb_some_objects st tid tcb hLk)
-  rw [← RHTable_getElem?_eq_get?] at hT1
+      (by exact lookupTcb_some_objects st tid tcb hLk)
   have hLk1 : lookupTcb st1 tid = some t1 :=
     lookupTcb_of_objects_of_not_reserved st1 tid t1 hT1 (lookupTcb_some_not_reserved st tid tcb hLk)
   unfold abortPendingIpcOnEndpoint

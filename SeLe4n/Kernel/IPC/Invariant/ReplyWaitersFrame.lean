@@ -566,7 +566,6 @@ theorem endpointQueueRemove_replyViews_eq {eid : ObjId} {isRecv : Bool} {tid : T
     (fun k t0 hk => by
       obtain ⟨t', h', hv⟩ := endpointQueueRemove_getTcb_upToField TCB.replyView
         (fun _ _ _ _ => rfl) _ _ _ _ _ hInv h k t0 hk
-      rw [← RHTable_getElem?_eq_get?] at h'
       exact ⟨t', h', hv.symm⟩)
     (fun k t' hk => by
       obtain ⟨t0, h0, -⟩ := endpointQueueRemove_getTcb_backward_upToField TCB.replyView

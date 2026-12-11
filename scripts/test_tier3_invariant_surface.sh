@@ -3320,8 +3320,8 @@ run_negative_check "INVARIANT" bash -lc 'rg -U -n "^(private )?def (witnessSt[1-
 # lever needs no scheduler frame, since no IPC conjunct reads the scheduler.
 run_check "INVARIANT" rg -n '^theorem withObjectStored_objects \(st : SystemState\) \(id : SeLe4n\.ObjId\)' SeLe4n/Model/State.lean
 run_check "INVARIANT" rg -n '^theorem withObjectStored_scheduler \(st : SystemState\) \(id : SeLe4n\.ObjId\)' SeLe4n/Model/State.lean
-run_check "INVARIANT" bash -lc 'rg -U -n "^private theorem witnessSt1_lookup[^\n]*(\n([ \t][^\n]*)?)*  unfold witnessSt1\n  rw \[SystemState\.withObjectStored_objects, RHTable_getElem\?_eq_get\?," SeLe4n/Kernel/IPC/Invariant/DispatchPayoff.lean'
-run_check "INVARIANT" bash -lc 'rg -U -n "^private theorem chainWitnessSt1_lookup[^\n]*(\n([ \t][^\n]*)?)*  unfold chainWitnessSt1\n  rw \[SystemState\.withObjectStored_objects, RHTable_getElem\?_eq_get\?," SeLe4n/Kernel/IPC/Invariant/Reachability.lean'
+run_check "INVARIANT" bash -lc 'rg -U -n "^private theorem witnessSt1_lookup[^\n]*(\n([ \t][^\n]*)?)*  unfold witnessSt1\n  rw \[SystemState\.withObjectStored_objects, ObjectStore\.getElem\?_insert " SeLe4n/Kernel/IPC/Invariant/DispatchPayoff.lean'
+run_check "INVARIANT" bash -lc 'rg -U -n "^private theorem chainWitnessSt1_lookup[^\n]*(\n([ \t][^\n]*)?)*  unfold chainWitnessSt1\n  rw \[SystemState\.withObjectStored_objects, ObjectStore\.getElem\?_insert " SeLe4n/Kernel/IPC/Invariant/Reachability.lean'
 run_check "INVARIANT" bash -lc 'rg -U -n "^private theorem witnessInv1[^\n]*(\n([ \t][^\n]*)?)*    \?_ \?_ \?_\n    \(retypeTargetDetached_default _\) Architecture\.default_ipcInvariantFull" SeLe4n/Kernel/IPC/Invariant/DispatchPayoff.lean'
 run_check "INVARIANT" bash -lc 'rg -U -n "^private theorem witnessInv2[^\n]*(\n([ \t][^\n]*)?)*    \?_ \?_ \?_ witnessSt1_detached witnessInv1" SeLe4n/Kernel/IPC/Invariant/DispatchPayoff.lean'
 run_check "INVARIANT" bash -lc 'rg -U -n "^private theorem witnessInv4[^\n]*(\n([ \t][^\n]*)?)*    \?_ \?_ ⟨rfl, rfl⟩\n    \(witnessSt3_detached_of" SeLe4n/Kernel/IPC/Invariant/DispatchPayoff.lean'

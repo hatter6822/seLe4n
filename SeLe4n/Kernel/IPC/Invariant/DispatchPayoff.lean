@@ -1673,11 +1673,10 @@ private theorem witnessSt1_lookup (oid : SeLe4n.ObjId) :
     witnessSt1.objects[oid]?
       = if witnessTid.toObjId == oid then some (.tcb witnessTcbFresh) else none := by
   unfold witnessSt1
-  rw [SystemState.withObjectStored_objects, RHTable_getElem?_eq_get?,
-    RHTable_getElem?_insert _ _ _ chainWitnessObjInv0]
+  rw [SystemState.withObjectStored_objects, ObjectStore.getElem?_insert _ _ _ chainWitnessObjInv0]
   split
   · rfl
-  · rw [← RHTable_getElem?_eq_get?, SystemState.default_objects_getElem?]
+  · rw [SystemState.default_objects_getElem?]
 
 private theorem witnessSt2_lookup (oid : SeLe4n.ObjId) :
     witnessSt2.objects[oid]?
@@ -1685,11 +1684,10 @@ private theorem witnessSt2_lookup (oid : SeLe4n.ObjId) :
         else if witnessTid.toObjId == oid then some (.tcb witnessTcbFresh)
         else none := by
   unfold witnessSt2
-  rw [SystemState.withObjectStored_objects, RHTable_getElem?_eq_get?,
-    RHTable_getElem?_insert _ _ _ witnessObjInv1]
+  rw [SystemState.withObjectStored_objects, ObjectStore.getElem?_insert _ _ _ witnessObjInv1]
   split
   · rfl
-  · rw [← RHTable_getElem?_eq_get?, witnessSt1_lookup]
+  · rw [witnessSt1_lookup]
 
 /-- The bind's two rewrite witnesses: after the two stores the thread's key
 holds the fresh TCB and the reservation's key the fresh SchedContext, so the
@@ -1726,14 +1724,13 @@ private theorem witnessSt3_lookup (oid : SeLe4n.ObjId) :
   show (((witnessSt2.objects.insert witnessTid.toObjId
       (.tcb witnessTcbBound)).insert witnessScId.toObjId
         (.schedContext witnessScBound)))[oid]? = _
-  rw [RHTable_getElem?_eq_get?,
-    RHTable_getElem?_insert _ _ _ (ObjectStore.invExt_insert _ _ _ witnessObjInv2)]
+  rw [ObjectStore.getElem?_insert _ _ _ (ObjectStore.invExt_insert _ _ _ witnessObjInv2)]
   split
   · rfl
-  · rw [RHTable_getElem?_insert _ _ _ witnessObjInv2]
+  · rw [ObjectStore.getElem?_insert _ _ _ witnessObjInv2]
     split
     · rfl
-    · rw [← RHTable_getElem?_eq_get?, witnessSt2_lookup]
+    · rw [witnessSt2_lookup]
       split
       · next h1 => next h2 => exact absurd h1 (by simp_all)
       · rfl
@@ -2646,11 +2643,7 @@ private theorem witnessSt4_lookup (oid : SeLe4n.ObjId) :
         then some (.reply witnessReplyFresh)
         else witnessSt3.objects[oid]? := by
   unfold witnessSt4
-  rw [SystemState.withObjectStored_objects, RHTable_getElem?_eq_get?,
-    RHTable_getElem?_insert _ _ _ witnessObjInv3]
-  split
-  · rfl
-  · rw [← RHTable_getElem?_eq_get?]
+  rw [SystemState.withObjectStored_objects, ObjectStore.getElem?_insert _ _ _ witnessObjInv3]
 
 private theorem witnessInv4 : ipcInvariantFull witnessSt4 := by
   refine retypeWrite_preserves_ipcInvariantFull (st := witnessSt3)

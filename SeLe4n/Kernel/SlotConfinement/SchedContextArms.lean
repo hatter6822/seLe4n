@@ -160,7 +160,7 @@ theorem schedContextBindPerform_confinedToCores (vScId : SeLe4n.ValidObjId)
   let tcbObj : KernelObject := .tcb tcb1
   let st2 : SystemState :=
     { st1 with objects := st1.objects.insert vThreadId.val.toObjId tcbObj }
-  have hScRaw : st.objects.get? vScId.val = some (.schedContext sc) := by
+  have hScRaw : st.objects[vScId.val]? = some (.schedContext sc) := by
     simpa using (SystemState.getSchedContext?_eq_some_iff st
       (SeLe4n.SchedContextId.ofObjId vScId.val) sc).mp hSc
   have hT1 : ∀ x : SeLe4n.ThreadId, st1.getTcb? x = st.getTcb? x := fun x =>
@@ -169,7 +169,7 @@ theorem schedContextBindPerform_confinedToCores (vScId : SeLe4n.ValidObjId)
       (by simpa using hScRaw) rfl x
   have hInv1 : st1.objects.invExt :=
     ObjectStore.invExt_insert _ _ _ hObjInv
-  have hTcb1 : st1.objects.get? vThreadId.val.toObjId = some (.tcb tcb) := by
+  have hTcb1 : st1.objects[vThreadId.val.toObjId]? = some (.tcb tcb) := by
     have h := hT1 vThreadId.val
     rw [hTcb] at h
     simpa using (SystemState.getTcb?_eq_some_iff st1 vThreadId.val tcb).mp h
@@ -567,18 +567,17 @@ theorem updatePrioritySource_tcbChainFields (st : SystemState) (tid : SeLe4n.Thr
 thread's pair of chain fields — the MCP ceiling write is one. -/
 theorem insertTcb_tcbChainFields (st result : SystemState) (tid0 : SeLe4n.ThreadId)
     (t0 t' : TCB) (hInv : st.objects.invExt)
-    (hOld : st.objects.get? tid0.toObjId = some (.tcb t0))
+    (hOld : st.objects[tid0.toObjId]? = some (.tcb t0))
     (hAff : t'.cpuAffinity = t0.cpuAffinity) (hIpc : t'.ipcState = t0.ipcState)
     (hObj : result.objects = st.objects.insert tid0.toObjId (.tcb t')) (t : SeLe4n.ThreadId) :
     (result.getTcb? t).map (fun x => (x.cpuAffinity, x.ipcState)) =
       (st.getTcb? t).map (fun x => (x.cpuAffinity, x.ipcState)) := by
   unfold SystemState.getTcb?
   rw [hObj]
-  simp only [RHTable_getElem?_eq_get?]
-  rw [RHTable_getElem?_insert st.objects tid0.toObjId (.tcb t') hInv t.toObjId]
+  rw [ObjectStore.getElem?_insert st.objects tid0.toObjId (.tcb t') hInv t.toObjId]
   by_cases hk : tid0.toObjId == t.toObjId
   · simp only [hk, if_pos]
-    have hkey : st.objects.get? t.toObjId = some (.tcb t0) := by
+    have hkey : st.objects[t.toObjId]? = some (.tcb t0) := by
       have : t.toObjId = tid0.toObjId := (eq_of_beq hk).symm
       rw [this]; exact hOld
     rw [hkey]
@@ -653,7 +652,7 @@ theorem schedContextConfigure_confinedToCores (vScId : SeLe4n.ValidObjId)
         split at hStep
         · exact absurd hStep (by simp)
         · next stStored hStore =>
-          have hScRaw : st.objects.get? vScId.val = some (.schedContext sc) := by
+          have hScRaw : st.objects[vScId.val]? = some (.schedContext sc) := by
             simpa using (SystemState.getSchedContext?_eq_some_iff st
               (SeLe4n.SchedContextId.ofObjId vScId.val) sc).mp hSc
           obtain ⟨scP, hScP, -⟩ := (SchedContextOps.purgeReplenishment_agree st

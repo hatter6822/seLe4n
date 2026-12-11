@@ -161,7 +161,7 @@ theorem saveOutgoingContext_preserves_tcb
       | some outTcb =>
           rw [SystemState.updateTcb_eq_of_some hOut]
           dsimp only
-          simp only [RHTable_getElem?_eq_get?]; rw [RHTable_getElem?_insert st.objects _ _ hObjInv]
+          rw [ObjectStore.getElem?_insert st.objects _ _ hObjInv]
           by_cases hEq : outTid.toObjId == oid
           · simp [hEq]
           · simp [hEq]; exact ⟨tcb, h⟩
@@ -187,7 +187,7 @@ theorem saveOutgoingContext_tcb_fields
       | some outTcb =>
           rw [SystemState.updateTcb_eq_of_some hOut]
           dsimp only
-          simp only [RHTable_getElem?_eq_get?]; rw [RHTable_getElem?_insert st.objects _ _ hObjInv]
+          rw [ObjectStore.getElem?_insert st.objects _ _ hObjInv]
           by_cases hEq : outTid.toObjId == oid
           · simp only [hEq, ite_true]
             have hEq' := beq_iff_eq.mp hEq
@@ -214,7 +214,7 @@ theorem saveOutgoingContext_preserves_non_tcb_lookup
       | some outTcb =>
           rw [SystemState.updateTcb_eq_of_some hOut]
           dsimp only
-          simp only [RHTable_getElem?_eq_get?]; rw [RHTable_getElem?_insert st.objects _ _ hObjInv]
+          rw [ObjectStore.getElem?_insert st.objects _ _ hObjInv]
           have hNe : ¬(outTid.toObjId == oid) := by
             intro hEq
             have hEq' := beq_iff_eq.mp hEq
@@ -242,7 +242,7 @@ theorem saveOutgoingContext_preserves_timeSlicePositive
       | some outTcb =>
           rw [SystemState.updateTcb_eq_of_some hOut]
           dsimp only
-          simp only [RHTable_getElem?_eq_get?]; rw [RHTable_getElem?_insert st.objects _ _ hObjInv]
+          rw [ObjectStore.getElem?_insert st.objects _ _ hObjInv]
           by_cases hEq : outTid.toObjId == tid.toObjId
           · -- Same key: inserted TCB has same timeSlice as original
             simp [hEq]

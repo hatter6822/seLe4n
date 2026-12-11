@@ -654,8 +654,7 @@ theorem timerTick_preserves_schedulerInvariantBundle
           obtain ⟨_, rfl⟩ := hStep
           refine ⟨hQCC, hRQU, ?_⟩
           unfold currentThreadValid; simp only [hCur]
-          simp only [RHTable_getElem?_eq_get?]
-          rw [RHTable_getElem?_insert st.objects tid.toObjId _ hObjInv]
+          rw [ObjectStore.getElem?_insert st.objects tid.toObjId _ hObjInv]
           simp
 
 -- ============================================================================
@@ -1057,12 +1056,12 @@ private theorem timerTick_preserves_timeSlicePositive
             | inl hOld =>
               by_cases hEq : t = tid
               · subst hEq
-                simp only [RHTable_getElem?_eq_get?]; rw [RHTable_getElem?_insert st.objects _ _ hObjInv]; simp; exact hConfigTS
-              · simp only [RHTable_getElem?_eq_get?]; rw [RHTable_getElem?_insert st.objects _ _ hObjInv, threadId_ne_objId_beq_false tid t hEq]
+                rw [ObjectStore.getElem?_insert st.objects _ _ hObjInv]; simp; exact hConfigTS
+              · rw [ObjectStore.getElem?_insert st.objects _ _ hObjInv, threadId_ne_objId_beq_false tid t hEq]
                 exact hInv t (by simp [SchedulerState.runnable]; exact (RunQueue.mem_toList_iff_mem _ t).mpr hOld)
             | inr hEq =>
               subst hEq
-              simp only [RHTable_getElem?_eq_get?]; rw [RHTable_getElem?_insert st.objects _ _ hObjInv]; simp; exact hConfigTS
+              rw [ObjectStore.getElem?_insert st.objects _ _ hObjInv]; simp; exact hConfigTS
           exact schedule_preserves_timeSlicePositive _ st' hInvMid hObjInv' hStep
         · -- Time-slice not expired: decrement, timeSlice - 1 > 0
           rw [if_neg hExpire] at hStep
@@ -1071,8 +1070,8 @@ private theorem timerTick_preserves_timeSlicePositive
           intro t hMem
           by_cases hEq : t = tid
           · subst hEq
-            simp only [RHTable_getElem?_eq_get?]; rw [RHTable_getElem?_insert st.objects _ _ hObjInv]; simp; omega
-          · simp only [RHTable_getElem?_eq_get?]; rw [RHTable_getElem?_insert st.objects _ _ hObjInv, threadId_ne_objId_beq_false tid t hEq]
+            rw [ObjectStore.getElem?_insert st.objects _ _ hObjInv]; simp; omega
+          · rw [ObjectStore.getElem?_insert st.objects _ _ hObjInv, threadId_ne_objId_beq_false tid t hEq]
             exact hInv t hMem
 
 -- ============================================================================
@@ -1253,11 +1252,11 @@ private theorem timerTick_preserves_currentTimeSlicePositive
             cases hMemInsert with
             | inl hOld =>
               by_cases hEq : t = tid
-              · subst hEq; simp only [RHTable_getElem?_eq_get?]; rw [RHTable_getElem?_insert st.objects _ _ hObjInv]; simp; exact hConfigTS
-              · simp only [RHTable_getElem?_eq_get?]; rw [RHTable_getElem?_insert st.objects _ _ hObjInv, threadId_ne_objId_beq_false tid t hEq]
+              · subst hEq; rw [ObjectStore.getElem?_insert st.objects _ _ hObjInv]; simp; exact hConfigTS
+              · rw [ObjectStore.getElem?_insert st.objects _ _ hObjInv, threadId_ne_objId_beq_false tid t hEq]
                 exact hTS t (by simp [SchedulerState.runnable]; exact (RunQueue.mem_toList_iff_mem _ t).mpr hOld)
             | inr hEq =>
-              subst hEq; simp only [RHTable_getElem?_eq_get?]; rw [RHTable_getElem?_insert st.objects _ _ hObjInv]; simp; exact hConfigTS
+              subst hEq; rw [ObjectStore.getElem?_insert st.objects _ _ hObjInv]; simp; exact hConfigTS
           have hObjInv' := ObjectStore.invExt_insert st.objects tid.toObjId (KernelObject.tcb { tcb with timeSlice := st.scheduler.configDefaultTimeSlice }) hObjInv
           exact schedule_preserves_currentTimeSlicePositive _ st' hInvMid hObjInv' hStep
         · -- Not expired: decrement, current stays as tid
@@ -1265,7 +1264,7 @@ private theorem timerTick_preserves_currentTimeSlicePositive
           simp only [Except.ok.injEq, Prod.mk.injEq] at hStep
           obtain ⟨_, rfl⟩ := hStep
           unfold currentTimeSlicePositive; simp only [hCur]
-          simp only [RHTable_getElem?_eq_get?]; rw [RHTable_getElem?_insert st.objects _ _ hObjInv]
+          rw [ObjectStore.getElem?_insert st.objects _ _ hObjInv]
           simp; omega
 
 -- ============================================================================
@@ -1548,13 +1547,13 @@ theorem timerTick_preserves_runnableThreadsAreTCBs
                     have hMemOrig : t ∈ st.scheduler.runnable := by
                       simp [SchedulerState.runnable]; exact hOld
                     obtain ⟨tcbT, hTcbT⟩ := hAllTcb t hMemOrig
-                    simp only [RHTable_getElem?_eq_get?]; rw [RHTable_getElem?_insert st.objects _ _ hObjInv]
+                    rw [ObjectStore.getElem?_insert st.objects _ _ hObjInv]
                     by_cases hEq : curTid.toObjId == t.toObjId
                     · simp [hEq]
                     · simp [hEq]; exact ⟨tcbT, hTcbT⟩
                 | inr hEq =>
                     subst hEq
-                    simp only [RHTable_getElem?_eq_get?]; rw [RHTable_getElem?_insert st.objects _ _ hObjInv]
+                    rw [ObjectStore.getElem?_insert st.objects _ _ hObjInv]
                     simp [BEq.beq]
               · -- Time-slice not expired: decrement, no schedule call
                 rw [if_neg hExp] at hStep
@@ -1562,7 +1561,7 @@ theorem timerTick_preserves_runnableThreadsAreTCBs
                 obtain ⟨_, rfl⟩ := hStep
                 intro tid hMem
                 obtain ⟨tcbT, hTcbT⟩ := hAllTcb tid hMem
-                simp only [RHTable_getElem?_eq_get?]; rw [RHTable_getElem?_insert st.objects _ _ hObjInv]
+                rw [ObjectStore.getElem?_insert st.objects _ _ hObjInv]
                 by_cases hEqId : curTid.toObjId == tid.toObjId
                 · simp [hEqId]
                 · simp [hEqId]; exact ⟨tcbT, hTcbT⟩
@@ -2620,16 +2619,16 @@ private theorem timerTick_preserves_edfCurrentHasEarliestDeadline
                 | false => rfl
                 | true => exact absurd (ThreadId.toObjId_injective curTid t (eq_of_beq h)) hNeq
               -- objects side: insert-ne, priorityOf side: t ≠ curTid
-              simp only [show t ≠ curTid from fun h => hNeq h.symm, ↓reduceIte, RHTable_getElem?_eq_get?]
-              rw [RHTable_getElem?_insert st.objects _ _ hObjInv]
+              simp only [show t ≠ curTid from fun h => hNeq h.symm, ↓reduceIte]
+              rw [ObjectStore.getElem?_insert st.objects _ _ hObjInv]
               simp only [hObjBEq, Bool.false_eq_true, ↓reduceIte]
               exact hpm t hOld
             | inr hEq =>
               subst hEq
               -- priorityOf side: the inserted thread reads its own priority
-              simp only [↓reduceIte, RHTable_getElem?_eq_get?]
+              simp only [↓reduceIte]
               -- objects side: (st.objects.insert t.toObjId (.tcb {...}))[t.toObjId]? = some (.tcb {...})
-              rw [RHTable_getElem?_insert st.objects _ _ hObjInv]
+              rw [ObjectStore.getElem?_insert st.objects _ _ hObjInv]
               simp only [beq_self_eq_true, ite_true]
               -- AI3-A: only.boostedPriority depends on priority + pipBoost,
               -- both preserved by the timeSlice-only update
@@ -2649,11 +2648,11 @@ private theorem timerTick_preserves_edfCurrentHasEarliestDeadline
               · subst hEq; exact absurd hOld hNotMem
               · have ⟨tcbOrig, hTcbOrig⟩ := hAllTcb t (by
                   simp [SchedulerState.runnable]; exact (RunQueue.mem_toList_iff_mem _ t).mpr hOld)
-                simp only [RHTable_getElem?_eq_get?]; rw [RHTable_getElem?_insert st.objects _ _ hObjInv, threadId_ne_objId_beq_false curTid t hEq]
+                rw [ObjectStore.getElem?_insert st.objects _ _ hObjInv, threadId_ne_objId_beq_false curTid t hEq]
                 exact ⟨tcbOrig, hTcbOrig⟩
             | inr hEq =>
               subst hEq
-              simp only [RHTable_getElem?_eq_get?]; rw [RHTable_getElem?_insert st.objects _ _ hObjInv]; simp
+              rw [ObjectStore.getElem?_insert st.objects _ _ hObjInv]; simp
           have hObjInv' := ObjectStore.invExt_insert st.objects curTid.toObjId (KernelObject.tcb { curTcb with timeSlice := st.scheduler.configDefaultTimeSlice }) hObjInv
           let st_mid : SystemState := { st with
               objects := st.objects.insert curTid.toObjId (.tcb { curTcb with timeSlice := st.scheduler.configDefaultTimeSlice })
@@ -2667,15 +2666,15 @@ private theorem timerTick_preserves_edfCurrentHasEarliestDeadline
           unfold edfCurrentHasEarliestDeadline at hEdf ⊢
           simp only [hCur] at hEdf ⊢
           rw [hRaw] at hEdf
-          simp only [RHTable_getElem?_eq_get?]; rw [RHTable_getElem?_insert st.objects _ _ hObjInv]
+          rw [ObjectStore.getElem?_insert st.objects _ _ hObjInv]
           simp only [beq_self_eq_true, ite_true]
           intro t hMem
           specialize hEdf t hMem
           by_cases hEq : curTid.toObjId == t.toObjId
-          · rw [RHTable_getElem?_insert st.objects _ _ hObjInv]; simp only [hEq, ite_true]
+          · rw [ObjectStore.getElem?_insert st.objects _ _ hObjInv]; simp only [hEq, ite_true]
             intro _ _ _; exact Or.inr (Or.inr (Nat.le_refl _))
           · have hEqF : (curTid.toObjId == t.toObjId) = false := Bool.eq_false_iff.mpr hEq
-            rw [RHTable_getElem?_insert st.objects _ _ hObjInv]; simp only [hEqF]; exact hEdf
+            rw [ObjectStore.getElem?_insert st.objects _ _ hObjInv]; simp only [hEqF]; exact hEdf
 
 -- ============================================================================
 -- WS-H12c/H-03: contextMatchesCurrent preservation proofs
@@ -2799,7 +2798,7 @@ private theorem timerTick_preserves_contextMatchesCurrent
           -- st' = { st with objects := ..insert.., machine := tick st.machine }
           -- current unchanged (= some curTid), machine.regs unchanged (tick only changes timer)
           simp only [contextMatchesCurrent, hCur]
-          simp only [RHTable_getElem?_eq_get?]; rw [RHTable_getElem?_insert st.objects _ _ hObjInv, beq_self_eq_true]; simp
+          rw [ObjectStore.getElem?_insert st.objects _ _ hObjInv, beq_self_eq_true]; simp
           -- Goal: (tick st.machine).regs = tcb.registerContext
           simp only [contextMatchesCurrent, hCur, hRaw] at hInv
           simp only [tick]; exact beq_iff_eq.mp hInv
@@ -3085,14 +3084,14 @@ private theorem timerTick_preserves_schedulerPriorityMatch
                 cases h : (curTid.toObjId == t.toObjId) with
                 | false => rfl
                 | true => exact absurd (ThreadId.toObjId_injective curTid t (eq_of_beq h)) hNeq
-              simp only [show t ≠ curTid from fun h => hNeq h.symm, ↓reduceIte, RHTable_getElem?_eq_get?]
-              rw [RHTable_getElem?_insert st.objects _ _ hObjInv]
+              simp only [show t ≠ curTid from fun h => hNeq h.symm, ↓reduceIte]
+              rw [ObjectStore.getElem?_insert st.objects _ _ hObjInv]
               simp only [hObjBEq, Bool.false_eq_true, ↓reduceIte]
               exact hpm t hOld
             | inr hEq =>
               subst hEq
-              simp only [↓reduceIte, RHTable_getElem?_eq_get?]
-              rw [RHTable_getElem?_insert st.objects _ _ hObjInv]
+              simp only [↓reduceIte]
+              rw [ObjectStore.getElem?_insert st.objects _ _ hObjInv]
               simp only [beq_self_eq_true, ite_true]
               -- AI3-A: only.boostedPriority depends on priority + pipBoost,
               -- both preserved by the timeSlice-only update
@@ -3106,13 +3105,13 @@ private theorem timerTick_preserves_schedulerPriorityMatch
               have hMemOrig : t ∈ st.scheduler.runnable := by
                 simp [SchedulerState.runnable]; exact (RunQueue.mem_toList_iff_mem _ _).mpr hOld
               obtain ⟨tcbT, hTcbT⟩ := hAllTcb t hMemOrig
-              simp only [RHTable_getElem?_eq_get?]; rw [RHTable_getElem?_insert st.objects _ _ hObjInv]
+              rw [ObjectStore.getElem?_insert st.objects _ _ hObjInv]
               by_cases hEq : curTid.toObjId == t.toObjId
               · simp [hEq]
               · simp [hEq]; exact ⟨tcbT, hTcbT⟩
             | inr hEq =>
               subst hEq
-              simp only [RHTable_getElem?_eq_get?]; rw [RHTable_getElem?_insert st.objects _ _ hObjInv]
+              rw [ObjectStore.getElem?_insert st.objects _ _ hObjInv]
               simp [BEq.beq]
         · -- Non-expire: only timeSlice decremented, timer incremented
           rw [if_neg hExp] at hStep
@@ -3121,8 +3120,7 @@ private theorem timerTick_preserves_schedulerPriorityMatch
           intro tid hMem
           have hOldPM := hpm tid hMem
           -- objects changed at curTid (timeSlice only); runQueue unchanged
-          simp only [RHTable_getElem?_eq_get?] at hOldPM ⊢
-          rw [RHTable_getElem?_insert st.objects _ _ hObjInv]
+          rw [ObjectStore.getElem?_insert st.objects _ _ hObjInv]
           by_cases hEq : curTid.toObjId == tid.toObjId
           · -- tid = curTid → contradiction (curTid not in runQueue, tid is)
             have hTidEq : curTid = tid := ThreadId.toObjId_injective curTid tid (eq_of_beq hEq)

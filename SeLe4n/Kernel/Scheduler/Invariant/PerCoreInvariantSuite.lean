@@ -2046,8 +2046,7 @@ theorem refillSchedContext_getTcb?_eq (st : SystemState) (scId : SeLe4n.SchedCon
   | some sc =>
     rw [SystemState.updateSchedContext_eq_of_some hsc]
     exact getTcb?_insert_schedContext_eq st _ scId sc _ hInv
-      (by rw [← RHTable_getElem?_eq_get?]
-          exact (SystemState.getSchedContext?_eq_some_iff _ _ _).mp hsc) rfl tid
+      (by exact (SystemState.getSchedContext?_eq_some_iff _ _ _).mp hsc) rfl tid
 
 /-- WS-SM SM5.I.8 (tick phase 1 atom): `refillSchedContext` preserves the base
 safety invariant on every core — it touches only a SchedContext, leaving the
@@ -2544,8 +2543,8 @@ theorem condTcbPatch_get? (objs objs' : ObjectStore)
       | some k => match objs.get? k.toObjId with
         | some (.tcb o) => objs.insert k.toObjId (.tcb (f o))
         | _ => objs)) :
-    objs'.invExt ∧ ∀ (a : SeLe4n.ObjId) (obj0 : KernelObject), objs.get? a = some obj0 →
-      ∃ obj1, objs'.get? a = some obj1 ∧
+    objs'.invExt ∧ ∀ (a : SeLe4n.ObjId) (obj0 : KernelObject), objs[a]? = some obj0 →
+      ∃ obj1, objs'[a]? = some obj1 ∧
         (obj1 = obj0 ∨ ∃ ot, obj0 = .tcb ot ∧ obj1 = .tcb (f ot)) := by
   cases k? with
   | none => subst hNew; exact ⟨hInv, fun a obj0 ha => ⟨obj0, ha, Or.inl rfl⟩⟩
@@ -2558,11 +2557,12 @@ theorem condTcbPatch_get? (objs objs' : ObjectStore)
         simp only [hNew, hk]
         refine ⟨ObjectStore.invExt_insert objs k.toObjId (.tcb (f ot)) hInv, ?_⟩
         intro a obj0 ha
-        rw [RHTable_getElem?_insert objs k.toObjId (.tcb (f ot)) hInv a]
+        rw [ObjectStore.getElem?_insert objs k.toObjId (.tcb (f ot)) hInv a]
         split
         · rename_i hak
           have hka : k.toObjId = a := eq_of_beq hak
-          rw [← hka, hk] at ha
+          have hk' : objs[k.toObjId]? = some (.tcb ot) := hk
+          rw [← hka, hk'] at ha
           have hobj0 : obj0 = .tcb ot := (Option.some.injEq _ _).mp ha.symm
           exact ⟨.tcb (f ot), rfl, Or.inr ⟨ot, hobj0, rfl⟩⟩
         · exact ⟨obj0, ha, Or.inl rfl⟩
@@ -3290,7 +3290,7 @@ preserving TCB update). -/
 private theorem tsAgree_peel_ep_tid {base T : ObjectStore}
     {ep : SeLe4n.ObjId} {e : Endpoint} {tidObj : SeLe4n.ObjId} {cleared t0 : TCB}
     (hA : tsAgree base T) (hI : T.invExt)
-    (hbase : base.get? tidObj = some (.tcb t0)) (hv : cleared.timeSlice = t0.timeSlice) :
+    (hbase : base[tidObj]? = some (.tcb t0)) (hv : cleared.timeSlice = t0.timeSlice) :
     tsAgree base ((T.insert ep (.endpoint e)).insert tidObj (.tcb cleared)) :=
   tsAgree_insert_tcb (tsAgree_insert_nontcb hA hI (by intro t; simp))
     (ObjectStore.invExt_insert _ _ _ hI) hbase hv
@@ -3353,8 +3353,8 @@ theorem endpointQueueRemove_preserves_allThreadsTimeSlicePositive
           simp only [hlk] at hStep
           simp only [Except.ok.injEq] at hStep
           rw [← hStep]; simp only []
-          have hlk_get : st.objects.get? tid.toObjId = some (.tcb tcb) := by
-            rw [← RHTable_getElem?_eq_get?]; exact lookupTcb_some_objects st tid tcb hlk
+          have hlk_get : st.objects[tid.toObjId]? = some (.tcb tcb) := by
+            exact lookupTcb_some_objects st tid tcb hlk
           refine tsAgree_peel_ep_tid ?_ ?_ hlk_get rfl
           · -- tsAgree st.objects (next-conditional over prev-conditional)
             have hprev : tsAgree st.objects
@@ -3390,8 +3390,8 @@ theorem endpointQueueRemove_preserves_allThreadsTimeSlicePositive
       | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _
       | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ => simp [hep] at hStep
   intro x tcb' hx
-  have hx' : st'.objects.get? x.toObjId = some (.tcb tcb') := by
-    rw [← RHTable_getElem?_eq_get?]; exact (SystemState.getTcb?_eq_some_iff st' x tcb').mp hx
+  have hx' : st'.objects[x.toObjId]? = some (.tcb tcb') := by
+    exact (SystemState.getTcb?_eq_some_iff st' x tcb').mp hx
   obtain ⟨t0, h0, hts⟩ := hAgree x.toObjId tcb' hx'
   have h0' : st.getTcb? x = some t0 := by
     rw [SystemState.getTcb?_eq_some_iff, RHTable_getElem?_eq_get?]; exact h0
@@ -3739,8 +3739,7 @@ theorem timerTickBudgetOnCore_preserves_runQueueSafetyOnCore
     split at hStep
     · -- some sc
       rename_i sc hSc _
-      have hOldSc : st.objects.get? scId.toObjId = some (.schedContext sc) := by
-        rw [← RHTable_getElem?_eq_get?]
+      have hOldSc : st.objects[scId.toObjId]? = some (.schedContext sc) := by
         exact (SystemState.getSchedContext?_eq_some_iff st scId sc).mp hSc
       split at hStep
       · -- case #3: budget exhausted → replenish + re-enqueue + timeoutBlockedThreads
@@ -3796,8 +3795,7 @@ theorem timerTickBudgetOnCore_preserves_runQueueSafetyOnCore
     split at hStep
     · -- some sc
       rename_i sc hSc _
-      have hOldSc : st.objects.get? scId.toObjId = some (.schedContext sc) := by
-        rw [← RHTable_getElem?_eq_get?]
+      have hOldSc : st.objects[scId.toObjId]? = some (.schedContext sc) := by
         exact (SystemState.getSchedContext?_eq_some_iff st scId sc).mp hSc
       split at hStep
       · -- case #3

@@ -372,8 +372,7 @@ private theorem getSchedContext?_insert_schedContext_ne (st result : SystemState
     result.getSchedContext? scId = st.getSchedContext? scId := by
   unfold SystemState.getSchedContext?
   rw [hObj]
-  simp only [RHTable_getElem?_eq_get?]
-  rw [RHTable_getElem?_insert st.objects scId0.toObjId (KernelObject.schedContext sc') hInv
+  rw [ObjectStore.getElem?_insert st.objects scId0.toObjId (KernelObject.schedContext sc') hInv
     scId.toObjId]
   have hk : ¬(scId0.toObjId == scId.toObjId) = true := fun hEqB =>
     hNe (SchedContextId.toObjId_injective scId scId0 (eq_of_beq hEqB).symm)
@@ -387,8 +386,7 @@ private theorem getSchedContext?_insert_schedContext_self (st result : SystemSta
     result.getSchedContext? scId0 = some sc' := by
   rw [getSchedContext?_eq_some_iff]
   rw [hObj]
-  simp only [RHTable_getElem?_eq_get?]
-  rw [RHTable_getElem?_insert st.objects scId0.toObjId (KernelObject.schedContext sc') hInv
+  rw [ObjectStore.getElem?_insert st.objects scId0.toObjId (KernelObject.schedContext sc') hInv
     scId0.toObjId]
   simp
 
@@ -402,8 +400,8 @@ private theorem double_insert_read_frame
     (st stMid st' : SystemState) (scId0 : SchedContextId) (sc0 sc' : SchedContext)
     (tid0 : ThreadId) (t0 t' : TCB)
     (hInv : st.objects.invExt)
-    (hScOld : st.objects.get? scId0.toObjId = some (KernelObject.schedContext sc0))
-    (hTcbOld : st.objects.get? tid0.toObjId = some (KernelObject.tcb t0))
+    (hScOld : st.objects[scId0.toObjId]? = some (KernelObject.schedContext sc0))
+    (hTcbOld : st.objects[tid0.toObjId]? = some (KernelObject.tcb t0))
     (hAff : t'.cpuAffinity = t0.cpuAffinity)
     (hMidObj : stMid.objects = st.objects.insert scId0.toObjId (KernelObject.schedContext sc'))
     (hObj : st'.objects = stMid.objects.insert tid0.toObjId (KernelObject.tcb t')) :
@@ -413,9 +411,9 @@ private theorem double_insert_read_frame
   have hMidInv : stMid.objects.invExt := by
     rw [hMidObj]
     exact st.objects.insert_preserves_invExt scId0.toObjId (KernelObject.schedContext sc') hInv
-  have hMidTcb : stMid.objects.get? tid0.toObjId = some (KernelObject.tcb t0) := by
+  have hMidTcb : stMid.objects[tid0.toObjId]? = some (KernelObject.tcb t0) := by
     rw [hMidObj]
-    rw [RHTable_getElem?_insert st.objects scId0.toObjId (KernelObject.schedContext sc') hInv
+    rw [ObjectStore.getElem?_insert st.objects scId0.toObjId (KernelObject.schedContext sc') hInv
       tid0.toObjId]
     have hk : ¬(scId0.toObjId == tid0.toObjId) = true := by
       intro hEqB
@@ -439,7 +437,7 @@ SchedContext slot rewritten, no TCB write at all. -/
 private theorem sc_insert_read_frame
     (st st' : SystemState) (scId0 : SchedContextId) (sc0 sc' : SchedContext)
     (hInv : st.objects.invExt)
-    (hScOld : st.objects.get? scId0.toObjId = some (KernelObject.schedContext sc0))
+    (hScOld : st.objects[scId0.toObjId]? = some (KernelObject.schedContext sc0))
     (hObj : st'.objects = st.objects.insert scId0.toObjId (KernelObject.schedContext sc')) :
     (∀ scId, scId ≠ scId0 → st'.getSchedContext? scId = st.getSchedContext? scId) ∧
     (st'.getSchedContext? scId0 = some sc') ∧
@@ -497,7 +495,7 @@ private theorem unbind_read_frame (vScId : ValidObjId) (st st' : SystemState)
     (∀ t, determineTargetCore st' t = determineTargetCore st t) ∧
     st'.objects.invExt := by
   obtain ⟨sc, hSc, tid, _, hQ, hInv', hArm⟩ := schedContextUnbind_ok_char vScId st st' hObjInv h
-  have hScRaw : st.objects.get? vScId.val = some (KernelObject.schedContext sc) :=
+  have hScRaw : st.objects[vScId.val]? = some (KernelObject.schedContext sc) :=
     (getSchedContext?_eq_some_iff st _ sc).mp hSc
   have key : ∃ D : SystemState, st'.objectsAgreeOffSchedulerLinks D ∧
       (∀ scId, scId ≠ SchedContextId.ofObjId vScId.val →
@@ -506,7 +504,7 @@ private theorem unbind_read_frame (vScId : ValidObjId) (st st' : SystemState)
         some { sc with boundThreadCode := 0, isActive := false } ∧
       (∀ t, determineTargetCore D t = determineTargetCore st t) := by
     rcases hArm with ⟨tcb, hTcb, hA⟩ | ⟨_, hA⟩
-    · have hTcbRaw : st.objects.get? tid.toObjId = some (KernelObject.tcb tcb) :=
+    · have hTcbRaw : st.objects[tid.toObjId]? = some (KernelObject.tcb tcb) :=
         (getTcb?_eq_some_iff st _ tcb).mp hTcb
       obtain ⟨hOff, hSelf, hTgt⟩ := double_insert_read_frame st
         ({ st with objects := st.objects.insert vScId.val (KernelObject.schedContext
@@ -627,9 +625,9 @@ private theorem schedContextBind_read_frame
         some (some vThreadId.val)) := by
   obtain ⟨sc, hSc, hBT, tcb, hTcb, mid, hA, _, hQEq, hst⟩ :=
     schedContextBind_ok_char vScId vThreadId st st' hObjInv h
-  have hScRaw : st.objects.get? vScId.val = some (KernelObject.schedContext sc) :=
+  have hScRaw : st.objects[vScId.val]? = some (KernelObject.schedContext sc) :=
     (getSchedContext?_eq_some_iff st _ sc).mp hSc
-  have hTcbRaw : st.objects.get? vThreadId.val.toObjId = some (KernelObject.tcb tcb) :=
+  have hTcbRaw : st.objects[vThreadId.val.toObjId]? = some (KernelObject.tcb tcb) :=
     (getTcb?_eq_some_iff st _ tcb).mp hTcb
   -- The frame is the double insert's; the bind's run-queue and release-link
   -- writes are invisible to every reading below (WS-ZA ZA4.5).
