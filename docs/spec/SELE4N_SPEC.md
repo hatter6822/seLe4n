@@ -49,10 +49,10 @@ enforcement, and scheduling.
 
 | Attribute | Value |
 |-----------|-------|
-| **Package version** | `0.37.141` (`lakefile.toml`) |
+| **Package version** | `0.37.142` (`lakefile.toml`) |
 | **Lean toolchain** | `v4.28.0` (`lean-toolchain`) |
-| **Production LoC** | 747,581 across 773 Lean files |
-| **Test LoC** | 97,106 across 74 Lean test suites |
+| **Production LoC** | 747,600 across 773 Lean files |
+| **Test LoC** | 97,113 across 74 Lean test suites |
 | **Proved declarations** | 28,062 theorem/lemma declarations (zero sorry/axiom) |
 | **Target hardware** | Raspberry Pi 5 (BCM2712 / ARM Cortex-A76 / ARMv8-A) |
 | **Latest audit** | pre-SM10 completeness audit at `v0.34.3` — [`UNFINISHED_SMP_WORK.md`](../planning/UNFINISHED_SMP_WORK.md), 171 confirmed findings. Prior baselines in [`docs/audits/`](../audits) |
@@ -8205,6 +8205,13 @@ Every kernel object has a decidable well-formedness predicate:
   (`v0.37.141`, SX53.3 part 3.7.4.11).  Every object-store lookup-after-write
   proof in `Kernel/` now uses the interface; the per-root mapping tables, the
   run-queue tables and the table's own mechanics stay on the table.
+- **Object ids are dense** (`v0.37.142`, SX53.3 part 3.7.4.12).  Every
+  reserved id and every label range of a shipped deployment lies below
+  `maxObjects`: sentinel `0`, boot VSpace root `1`, lower range
+  `[2, 0x7002)`, idle threads `[0x7002, 0x7006)`, interrupt nodes
+  `[0x7006, 0x7146)`, upper range `[0x7200, 0xE200)` (57,856 ids).  The boot
+  refuses a range that ends past `maxObjects` (`objIdRangesPlaced`), and the
+  pools keep the bound (`idPoolsPlaced.dense`).
 - **Every refusal is read exactly** (`v0.37.130`, SX53.3 part 3.7.3).  An
   insert at a present key never resizes (`RHTable.resizeDue`), so no admission
   asks that a table be found in place: the load conditions `findsInPlace` and
