@@ -1400,9 +1400,9 @@ def checkCrossSubsystemInvariant_detects_lockstep_violation : IO Unit := do
   let misfiledId : ObjId := ⟨411⟩
   let bad : SystemState :=
     { base with
-        objects := { good with
-          slots := good.slots.map (·.map fun e => { e with key := misfiledId })
-          hSlotsLen := by simp only [Array.size_map]; exact good.hSlotsLen } }
+        objects := { table := { good.table with
+          slots := good.table.slots.map (·.map fun e => { e with key := misfiledId })
+          hSlotsLen := by simp only [Array.size_map]; exact good.table.hSlotsLen } } }
   let checks := SeLe4n.Testing.checkCrossSubsystemInvariant bad
   let lockstepEntry := checks.find? (fun (n, _) =>
     n = "crossSub:lifecycleObjectTypeLockstep")

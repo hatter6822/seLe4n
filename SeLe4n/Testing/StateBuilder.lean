@@ -181,6 +181,14 @@ private def lookupThreadPriority (objects : List (SeLe4n.ObjId × KernelObject))
   | some (_, .tcb tcb) => tcb.priority
   | _ => ⟨0⟩
 
+/-- A store holding `entries`, written in order into an empty store with room
+for 16 objects (it grows as it fills).  Test-only: defined here rather than
+beside the store's interface, so the kernel's compiled writes keep their own
+specialisations. -/
+def _root_.SeLe4n.Model.ObjectStore.ofList (entries : List (SeLe4n.ObjId × KernelObject)) :
+    ObjectStore :=
+  entries.foldl (fun acc kv => acc.insert kv.1 kv.2) (ObjectStore.empty 16 (by decide))
+
 /-- Materialize a full `SystemState` from the builder tables, before the run
 queue is populated. -/
 private def buildUnqueued (builder : BootstrapBuilder) : SystemState :=
