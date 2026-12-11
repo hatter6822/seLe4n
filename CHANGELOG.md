@@ -1,3 +1,12 @@
+## v0.37.137 — the secret scan has its license key
+
+The repository moved to the `swva-technologies` organization, and
+`gitleaks/gitleaks-action` refuses to scan an organization-owned repository
+without a license key ("[swva-technologies] is an organization. License key
+is required."), so the Security Signal job failed on every PR. The
+Gitleaks step in `platform_security_baseline.yml` now passes the
+`GITLEAKS_LICENSE` secret to the action.
+
 ## v0.37.136 — a frozen map is a sorted key array
 
 WS-SX SX53.3 part 3.7.4.6 (`FrozenMap`'s executable index; the sixth part of
