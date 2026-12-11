@@ -49,9 +49,9 @@ enforcement, and scheduling.
 
 | Attribute | Value |
 |-----------|-------|
-| **Package version** | `0.37.139` (`lakefile.toml`) |
+| **Package version** | `0.37.140` (`lakefile.toml`) |
 | **Lean toolchain** | `v4.28.0` (`lean-toolchain`) |
-| **Production LoC** | 747,778 across 773 Lean files |
+| **Production LoC** | 747,695 across 773 Lean files |
 | **Test LoC** | 97,106 across 74 Lean test suites |
 | **Proved declarations** | 28,062 theorem/lemma declarations (zero sorry/axiom) |
 | **Target hardware** | Raspberry Pi 5 (BCM2712 / ARM Cortex-A76 / ARMv8-A) |
@@ -8198,6 +8198,9 @@ Every kernel object has a decidable well-formedness predicate:
   write as one case split (`ObjectStore.getElem?_insert`), after an in-place
   update (`ObjectStore.getElem?_mapValueAt`) and after a removal of the same id
   (`ObjectStore.getElem?_erase_self`).
+- **IPC reads the store through its interface** (`v0.37.140`, SX53.3 part
+  3.7.4.10).  `Kernel/IPC`'s lookup-after-write proofs use the interface's
+  lemmas; the table's own mechanics stay until the swap.
 - **Every refusal is read exactly** (`v0.37.130`, SX53.3 part 3.7.3).  An
   insert at a present key never resizes (`RHTable.resizeDue`), so no admission
   asks that a table be found in place: the load conditions `findsInPlace` and

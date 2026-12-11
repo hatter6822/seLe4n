@@ -1,3 +1,24 @@
+## v0.37.140 — IPC reads the object store through its interface
+
+WS-SX SX53.3 part 3.7.4.10, the third of the four parts that move the proofs
+onto the object store's interface. This part covers `Kernel/IPC`.
+
+- **Lookups after writes go through the interface.** The lookup-after-write
+  proofs in the IPC operations, the dual queue, the cross-core frames and the
+  IPC invariants use `ObjectStore.getElem?_insert_self`, `getElem?_insert_ne`,
+  `invExt_insert`, `modify_of_getElem?` and `getElem?_mapValueAt` in bracket
+  form, with plain equalities where they split on `BEq`. Binders of the store's type are written `ObjectStore`.
+- **`storeObject_inserted_object_lookup` states its conclusion in bracket
+  form** (`result.objects[id]? = some obj`), so its callers read the store
+  through the interface too.
+- **No interface lemma is added**: every IPC site is covered by the lemmas the
+  first two parts added.
+- **What stays on the table until the swap (3.7.4.13):** the sites that use the
+  table's own mechanics, the `findsKey` in-place insert lemmas and the
+  `mapValueAt` algebra over `get?` (in the long send, the receive's answer
+  frame, the reply pop and the reply-receive frames), keep their detour through
+  `get?`; the swap replaces each of them.
+
 ## v0.37.139 — Capability and Lifecycle read the object store through its interface
 
 WS-SX SX53.3 part 3.7.4.9, the second of the four parts that move the proofs
