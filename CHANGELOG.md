@@ -1,4 +1,4 @@
-## v0.37.138 — the object store has an interface
+## v0.37.139 — the object store has an interface
 
 WS-SX SX53.3 part 3.7.4.7, the seventh part of the direct-indexed object store.
 This part adds the object store's interface. The proofs move onto it in parts
@@ -41,6 +41,28 @@ table under it in 3.7.4.13.
 No theorem statement changes and nothing is deleted, so there are no D76 rows
 and no deletion audit. Pins: unchanged. The new type and lemmas compile to
 nothing.
+## v0.37.138 — the repository links name swva-technologies/seLe4n
+
+The kernel repository moved from `hatter6822/seLe4n` to
+`swva-technologies/seLe4n`. Every live reference now names the new home:
+
+- **License headers.** The `See: …/LICENSE` line in every Lean, Rust, C,
+  assembly, shell, Python, TOML and YAML source.
+- **Badges and links.** The CI and security badges in the root README and
+  all eleven translated READMEs, the issue links, and the GitBook links into
+  `docs/`.
+- **Clone commands.** The translated QUICKSTART and CONTRIBUTING guides clone
+  `swva-technologies/seLe4n.git`.
+- **Metadata.** `repository` in `rust/Cargo.toml` and the `repository` block
+  `scripts/generate_codebase_map.py` writes into `docs/codebase_map.json`
+  (regenerated), with its unit test.
+
+The rpi5_machine links (moved to `swva-technologies/rpi5_machine`) change
+with #1197. The website (`hatter6822/hatter6822.github.io`) and Odo
+(`hatter6822/Odo`) have not moved, and their links stay. Historical CHANGELOG
+entries and `docs/dev_history/` keep the names they were written with; GitHub
+redirects the old URLs.
+
 ## v0.37.137 — the secret scan has its license key
 
 The repository moved to the `swva-technologies` organization, and

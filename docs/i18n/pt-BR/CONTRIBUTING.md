@@ -36,7 +36,7 @@ Antes de começar a contribuir, configure seu ambiente local:
 
 ```bash
 # Clonar o repositório
-git clone https://github.com/hatter6822/seLe4n.git
+git clone https://github.com/swva-technologies/seLe4n.git
 cd seLe4n
 
 # Instalar o toolchain do Lean (elan + Lean 4)
@@ -164,4 +164,4 @@ divulgá-la publicamente. Consulte a seção de relatório de vulnerabilidades n
 - **Manual completo**: [`docs/gitbook/README.md`](../../../docs/gitbook/README.md)
 - **Especificação do projeto**: [`docs/spec/SELE4N_SPEC.md`](../../../docs/spec/SELE4N_SPEC.md)
 - **Histórico de workstreams**: [`docs/REGISTERED_DEBT.md`](../../../docs/REGISTERED_DEBT.md)
-- **Issues**: [GitHub Issues](https://github.com/hatter6822/seLe4n/issues)
+- **Issues**: [GitHub Issues](https://github.com/swva-technologies/seLe4n/issues)

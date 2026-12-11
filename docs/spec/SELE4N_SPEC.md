@@ -49,7 +49,7 @@ enforcement, and scheduling.
 
 | Attribute | Value |
 |-----------|-------|
-| **Package version** | `0.37.138` (`lakefile.toml`) |
+| **Package version** | `0.37.139` (`lakefile.toml`) |
 | **Lean toolchain** | `v4.28.0` (`lean-toolchain`) |
 | **Production LoC** | 747,785 across 773 Lean files |
 | **Test LoC** | 97,106 across 74 Lean test suites |
@@ -8174,7 +8174,7 @@ Every kernel object has a decidable well-formedness predicate:
   No frozen map carries a Robin Hood index: `freezeMap` inserts a table's
   entries in turn, and the freeze lemmas read that fold
   (`freezeMap_get?_eq`, `freezeMap_data_size`, `freezeMap_keys_ascending`).
-- **The object store has an interface** (`v0.37.138`, SX53.3 part
+- **The object store has an interface** (`v0.37.139`, SX53.3 part
   3.7.4.7).  `SystemState.objects` has the type `ObjectStore`
   (`Model/ObjectStore.lean`): a lookup `objects[oid]?`, a write
   `objects.insert`, the store's well-formedness `objects.invExt`, a lookup
