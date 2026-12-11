@@ -3404,7 +3404,8 @@ private theorem allThreadsTimeSlicePositive_of_tsAgree {st st' : SystemState}
     allThreadsTimeSlicePositive st' := by
   intro x tcb' hx
   obtain ⟨t0, h0, hts⟩ := hA x.toObjId tcb' ((SystemState.getTcb?_eq_some_iff st' x tcb').mp hx)
-  rw [hts]; exact h x t0 ((SystemState.getTcb?_eq_some_iff st x t0).mpr h0)
+  have h0' : st.getTcb? x = some t0 := (SystemState.getTcb?_eq_some_iff st x t0).mpr h0
+  rw [hts]; exact h x t0 h0'
 
 /-- `storeObject` of a `timeSlice`-preserving TCB update preserves
 `allThreadsTimeSlicePositive`. -/
