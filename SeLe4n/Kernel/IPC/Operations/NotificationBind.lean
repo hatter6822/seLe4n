@@ -452,9 +452,9 @@ theorem unbindNotification_of_admitted (st : SystemState) (tcbId : SeLe4n.Thread
     simp only
     unfold storeUnbindNotification SystemState.modifyObject
     congr 2
-    cases ho : (st.updateTcb tcbId (fun t => { t with boundNotificationCode := 0 })).objects.get?
-        ⟨k⟩ with
-    | none => unfold SeLe4n.Kernel.RobinHood.RHTable.modify; rw [ho]
+    cases ho : (st.updateTcb tcbId (fun t => { t with boundNotificationCode := 0 })).objects[
+        (⟨k⟩ : SeLe4n.ObjId)]? with
+    | none => rw [ObjectStore.modify_of_getElem?_none ho]
     | some o =>
       have hfo : mapNotificationObject (fun n => { n with boundTCBCode := 0 }) o = o := by
         cases o with
@@ -464,10 +464,7 @@ theorem unbindNotification_of_admitted (st : SystemState) (tcbId : SeLe4n.Thread
           rw [(SystemState.getNotification?_eq_some_iff _ _ n0).mpr this] at hn
           cases hn
         | _ => rfl
-      rw [ObjectStore.modify_of_getElem? ho, hfo,
-        SeLe4n.Kernel.RobinHood.RHTable.insert_of_findsKey _ _
-          (ObjectStore.findsKey_of_getElem? ho),
-        SeLe4n.Kernel.RobinHood.RHTable.insertNoResize_eq_self_of_get? _ _ _ ho]
+      rw [ObjectStore.modify_of_getElem? ho, hfo, ObjectStore.insert_eq_self_of_getElem? ho]
 
 -- ============================================================================
 -- §2  Bound-delivery pre-resolution

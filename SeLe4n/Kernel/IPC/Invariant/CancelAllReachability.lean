@@ -58,7 +58,7 @@ theorem modifyObject_objects_getElem {st : SystemState} {k : SeLe4n.ObjId}
   cases hG : st.objects[k]? with
   | none =>
     have e : st.objects.modify k f = st.objects := by
-      unfold RobinHood.RHTable.modify; rw [← RHTable_getElem?_eq_get?, hG]
+      exact ObjectStore.modify_of_getElem?_none hG _
     show (st.objects.modify k f)[x]? = _
     rw [e]; split
     · next h => subst h; exact hG

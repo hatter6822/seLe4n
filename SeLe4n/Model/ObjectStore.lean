@@ -82,6 +82,17 @@ theorem ObjectStore.modify_of_getElem? {s : ObjectStore} {id : SeLe4n.ObjId} {ob
     s.modify id f = s.insert id (f obj) :=
   RHTable.modify_of_get? h f
 
+/-- An update of an absent id changes nothing. -/
+theorem ObjectStore.modify_of_getElem?_none {s : ObjectStore} {id : SeLe4n.ObjId}
+    (h : s[id]? = none) (f : KernelObject → KernelObject) : s.modify id f = s := by
+  unfold RHTable.modify; rw [← RHTable_getElem?_eq_get?, h]
+
+/-- Writing an id the object it already holds changes nothing. -/
+theorem ObjectStore.insert_eq_self_of_getElem? {s : ObjectStore} {id : SeLe4n.ObjId}
+    {obj : KernelObject} (h : s[id]? = some obj) : s.insert id obj = s := by
+  rw [RHTable.insert_of_findsKey _ _ (RHTable.findsKey_of_get? h),
+    RHTable.insertNoResize_eq_self_of_get? _ _ _ h]
+
 /-- A lookup after an in-place update maps the updated id's object and reads
 every other id unchanged. -/
 theorem ObjectStore.getElem?_mapValueAt (s : ObjectStore) (id id' : SeLe4n.ObjId)

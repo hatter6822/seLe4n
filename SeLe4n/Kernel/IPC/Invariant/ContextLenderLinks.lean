@@ -301,12 +301,11 @@ theorem modifyObject {st : SystemState} {k : SeLe4n.ObjId} {f : KernelObject →
       (∀ sc, f o = .schedContext sc → o = .schedContext sc) ∧
       objBindingWords (some (f o)) = objBindingWords (some o)) :
     chainObjectsKept st (st.modifyObject k f) := by
-  unfold SystemState.modifyObject RobinHood.RHTable.modify
-  cases hG : st.objects.get? k with
-  | none => exact refl _
+  unfold SystemState.modifyObject
+  cases hPre : st.objects[k]? with
+  | none => rw [ObjectStore.modify_of_getElem?_none hPre]; exact refl _
   | some v =>
-    have hPre : st.objects[k]? = some v := hG
-    simp only []
+    rw [ObjectStore.modify_of_getElem? hPre]
     have hEq : (st.objects.insert k (f v))[k]? = some (f v) := by
       exact ObjectStore.getElem?_insert_self _ _ _ hInv
     have hNe : ∀ x, x ≠ k → (st.objects.insert k (f v))[x]? = st.objects[x]? := fun x hx => by
@@ -504,10 +503,8 @@ theorem modifyObject_replyWithCaller_linksShrinkOff (st : SystemState) (rid : Se
   | some o =>
     cases o with
     | reply rep =>
-      unfold SystemState.modifyObject RobinHood.RHTable.modify
-      have hG : st.objects.get? rid.toObjId = some (.reply rep) := by
-        exact hO
-      rw [hG]; simp only []
+      unfold SystemState.modifyObject
+      rw [ObjectStore.modify_of_getElem? hO]
       refine contextStackLinksShrinkOff_of_replyCaller (r' := { rep with
         callerCode := SeLe4n.ThreadId.optCode (some caller) }) hO ?_ (fun x hx => ?_) rfl
       · show (st.objects.insert _ _)[_]? = _

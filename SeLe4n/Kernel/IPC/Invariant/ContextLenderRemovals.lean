@@ -373,12 +373,11 @@ theorem contextStackLinksShrink_enqueueRunnableOnCore (st : SystemState)
 theorem contextStackLinksShrink_modifyObject_consumed (st : SystemState) (rid : SeLe4n.ReplyId)
     (hInv : st.objects.invExt) :
     contextStackLinksShrink st (st.modifyObject rid.toObjId replyConsumedObject) := by
-  unfold SystemState.modifyObject RobinHood.RHTable.modify
-  cases hG : st.objects.get? rid.toObjId with
-  | none => exact .refl _
+  unfold SystemState.modifyObject
+  cases hPre : st.objects[rid.toObjId]? with
+  | none => rw [ObjectStore.modify_of_getElem?_none hPre]; exact .refl _
   | some v =>
-    have hPre : st.objects[rid.toObjId]? = some v := hG
-    simp only []
+    rw [ObjectStore.modify_of_getElem? hPre]
     cases v with
     | reply r =>
       refine contextStackLinksShrink_insert hInv (fun _ _ _ hr => ?_) (fun x hx => ?_)

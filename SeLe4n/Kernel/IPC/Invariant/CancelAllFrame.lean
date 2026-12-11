@@ -1864,7 +1864,7 @@ theorem modifyObject (st : SystemState) (k : SeLe4n.ObjId) (f : KernelObject →
   cases hG : st.objects[k]? with
   | none =>
     have e : st.objects.modify k f = st.objects := by
-      unfold RobinHood.RHTable.modify; rw [← RHTable_getElem?_eq_get?, hG]
+      exact ObjectStore.modify_of_getElem?_none hG _
     rw [e]; exact .refl hInv
   | some o =>
     rw [ObjectStore.modify_of_getElem? hG]
@@ -2381,7 +2381,7 @@ theorem modifyObject (st : SystemState) (k : SeLe4n.ObjId) (f : KernelObject →
   cases hG : st.objects[k]? with
   | none =>
     have e : st.objects.modify k f = st.objects := by
-      unfold RobinHood.RHTable.modify; rw [← RHTable_getElem?_eq_get?, hG]
+      exact ObjectStore.modify_of_getElem?_none hG _
     exact of_objects_eq e
   | some o =>
     rw [ObjectStore.modify_of_getElem? hG]
@@ -2449,7 +2449,7 @@ theorem storePopHead (st : SystemState) (endpointId : SeLe4n.ObjId) (isReceiveQ 
     | none =>
       have e : st.objects.modify endpointId
           (popEndpoint isReceiveQ (SeLe4n.ThreadId.optCode next)) = st.objects := by
-        unfold RobinHood.RHTable.modify; rw [← RHTable_getElem?_eq_get?, hG]
+        exact ObjectStore.modify_of_getElem?_none hG _
       rw [e]; exact hInv
     | some o => rw [ObjectStore.modify_of_getElem? hG]; exact ObjectStore.invExt_insert _ _ _ hInv
   cases next with

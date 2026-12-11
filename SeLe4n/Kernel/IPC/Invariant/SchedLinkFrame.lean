@@ -512,7 +512,7 @@ theorem modifyObject (st : SystemState) (k : SeLe4n.ObjId) (f : KernelObject →
   cases hG : st.objects[k]? with
   | none =>
     have e : st.objects.modify k f = st.objects := by
-      unfold RobinHood.RHTable.modify; rw [← RHTable_getElem?_eq_get?, hG]
+      exact ObjectStore.modify_of_getElem?_none hG _
     exact of_objects_eq (by rw [e]) rfl
   | some o =>
     rw [ObjectStore.modify_of_getElem? hG]
@@ -595,7 +595,7 @@ theorem modifyObject_preserves_objects_invExt {st : SystemState} {k : SeLe4n.Obj
   cases hG : st.objects[k]? with
   | none =>
     have e : st.objects.modify k f = st.objects := by
-      unfold RobinHood.RHTable.modify; rw [← RHTable_getElem?_eq_get?, hG]
+      exact ObjectStore.modify_of_getElem?_none hG _
     show (st.objects.modify k f).invExt
     rw [e]; exact hInv
   | some o =>
