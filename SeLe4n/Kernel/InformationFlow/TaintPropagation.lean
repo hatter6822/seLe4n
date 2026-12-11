@@ -1612,13 +1612,13 @@ theorem _root_.SeLe4n.Model.SystemState.objectsAgreeOffTaint.objectTypeMetadataC
 @[simp] theorem _root_.SeLe4n.Model.SystemState.mapObjectAt_size (s : SystemState)
     (k : SeLe4n.ObjId) (f : KernelObject → KernelObject) :
     (s.mapObjectAt k f).objects.size = s.objects.size :=
-  SeLe4n.Kernel.RobinHood.RHTable.mapValueAt_size _ _ _
+  ObjectStore.mapValueAt_size _ _ _
 
 /-- WS-UC UC3: a taint write keeps the object table's capacity. -/
 @[simp] theorem _root_.SeLe4n.Model.SystemState.mapObjectAt_capacity (s : SystemState)
     (k : SeLe4n.ObjId) (f : KernelObject → KernelObject) :
     (s.mapObjectAt k f).objects.capacity = s.objects.capacity :=
-  SeLe4n.Kernel.RobinHood.RHTable.mapValueAt_capacity _ _ _
+  ObjectStore.mapValueAt_capacity _ _ _
 
 /-- WS-ZA ZA5.12: **the slot's words name no provenance**, read on scalars at
 one probe (`taintEmptyAt_eq`): the clear's elision, building no words. -/

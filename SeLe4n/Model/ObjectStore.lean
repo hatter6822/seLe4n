@@ -188,4 +188,32 @@ theorem ObjectStore.insert_mapValueAt_comm_ne (s : ObjectStore) (x k : SeLe4n.Ob
     ObjectStore.insert_eq_mapValueAt_of_findsKey _ (ObjectStore.findsKey_of_getElem? hk')]
   exact (ObjectStore.mapValueAt_comm _ _ _ hx).symm
 
+/-! ### Capacity and size
+
+A write never shrinks the store, and an in-place update changes neither its
+capacity nor its count. -/
+
+/-- A write never shrinks the store's capacity. -/
+theorem ObjectStore.capacity_le_insert (s : ObjectStore) (id : SeLe4n.ObjId) (obj : KernelObject) :
+    s.capacity ≤ (s.insert id obj).capacity :=
+  RHTable.capacity_le_insert s id obj
+
+/-- A lower bound on the capacity survives a write. -/
+theorem ObjectStore.le_capacity_insert {n : Nat} (s : ObjectStore) (id : SeLe4n.ObjId)
+    (obj : KernelObject) (h : n ≤ s.capacity) : n ≤ (s.insert id obj).capacity :=
+  RHTable.le_capacity_insert s id obj h
+
+/-- A lower bound on the capacity survives an update. -/
+theorem ObjectStore.le_capacity_modify {n : Nat} (s : ObjectStore) (id : SeLe4n.ObjId)
+    (f : KernelObject → KernelObject) (h : n ≤ s.capacity) : n ≤ (s.modify id f).capacity :=
+  RHTable.le_capacity_modify s id f h
+
+/-- An in-place update keeps the store's capacity. -/
+theorem ObjectStore.mapValueAt_capacity (s : ObjectStore) (id : SeLe4n.ObjId)
+    (f : KernelObject → KernelObject) : (s.mapValueAt id f).capacity = s.capacity := rfl
+
+/-- An in-place update keeps the store's count. -/
+theorem ObjectStore.mapValueAt_size (s : ObjectStore) (id : SeLe4n.ObjId)
+    (f : KernelObject → KernelObject) : (s.mapValueAt id f).size = s.size := rfl
+
 end SeLe4n.Model

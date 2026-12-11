@@ -2261,7 +2261,7 @@ theorem domainScheduleIndexOnCore {st' st : SystemState} (h : releaseOnlyWrite s
 
 theorem mapSchedContextInPlace (st : SystemState) (s : SeLe4n.SchedContextId)
     (g : SchedContext → SchedContext) : releaseOnlyWrite (st.mapSchedContextInPlace s g) st :=
-  ⟨rfl, rfl, Nat.le_of_eq (RHTable.mapValueAt_capacity _ _ _).symm, fun hI =>
+  ⟨rfl, rfl, Nat.le_of_eq (ObjectStore.mapValueAt_capacity _ _ _).symm, fun hI =>
     ⟨ObjectStore.invExt_mapValueAt _ _ _ hI, fun o => by
     unfold SystemState.asidPoolAt?
     rw [objects_mapSchedContextInPlace]

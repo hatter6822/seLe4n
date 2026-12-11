@@ -194,7 +194,7 @@ theorem setSlotLinkWords_tablesGrow {s : SystemState} (hInv : s.objects.invExt) 
       exact ⟨ObjectStore.invExt_insert _ _ _ hInv,
         Nat.le_trans (RobinHood.RHTable.size_insert_le_of_get? s.objects o _ ob hInv
           hob) (by omega),
-        RobinHood.RHTable.capacity_le_insert _ _ _, rfl, rfl⟩
+        ObjectStore.capacity_le_insert _ _ _, rfl, rfl⟩
     · rw [e]; exact RetypeTablesGrow.of_objects_eq hInv rfl rfl 0
 
 /-- A link write after writes that kept the tables. -/

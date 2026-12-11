@@ -7618,7 +7618,7 @@ theorem rewriteObject_objects (st : SystemState) (id : SeLe4n.ObjId) (new : Kern
 @[simp] theorem le_rewriteObject_objects_capacity {n : Nat} (st : SystemState) (id : SeLe4n.ObjId)
     (new : KernelObject) (h : st.rewriteAdmissible id new) (hn : n ≤ st.objects.capacity) :
     n ≤ (st.rewriteObject id new h).objects.capacity :=
-  RHTable.le_capacity_insert _ _ _ hn
+  ObjectStore.le_capacity_insert _ _ _ hn
 
 /-- The rewrite is the object table and nothing else — every other field of the
 state is the pre-state's, stated once for all of them.  A consumer that needs a
@@ -7831,7 +7831,7 @@ theorem rewriteObject_bookkeepingKept (st : SystemState)
       rw [rewriteObject_objects_self st id new ⟨old, hOld, hTy, hN⟩ hInv, hOld]
       simp [hTy]
     · rw [rewriteObject_objects_ne st id k new h hEq hInv],
-    RHTable.capacity_le_insert _ _ _, rfl⟩
+    ObjectStore.capacity_le_insert _ _ _, rfl⟩
 
 /-- WS-UC UC2: a rewrite keeps the bookkeeping in agreement: it writes one stored
 key with an object of the same kind, so the stored IDs and their types are
@@ -9332,7 +9332,7 @@ write, so `capacity_kept` closes the capacity fields of `ghostsKept` and of
 @[simp] theorem le_modifyObject_objects_capacity {n : Nat} (st : SystemState) (id : SeLe4n.ObjId)
     (f : KernelObject → KernelObject) (h : n ≤ st.objects.capacity) :
     n ≤ (st.modifyObject id f).objects.capacity :=
-  RHTable.le_capacity_modify _ _ _ h
+  ObjectStore.le_capacity_modify _ _ _ h
 
 @[simp] theorem modifyObject_asidPools (st : SystemState) (id : SeLe4n.ObjId)
     (f : KernelObject → KernelObject) : (st.modifyObject id f).asidPools = st.asidPools := rfl
@@ -9349,7 +9349,7 @@ write, so `capacity_kept` closes the capacity fields of `ghostsKept` and of
 @[simp] theorem le_updateTcb_objects_capacity {n : Nat} (st : SystemState) (tid : SeLe4n.ThreadId)
     (f : TCB → TCB) (h : n ≤ st.objects.capacity) : n ≤ (st.updateTcb tid f).objects.capacity := by
   unfold updateTcb; split
-  · exact RHTable.le_capacity_insert _ _ _ h
+  · exact ObjectStore.le_capacity_insert _ _ _ h
   · exact h
 
 attribute [simp] updateTcb_asidPools
@@ -9358,7 +9358,7 @@ attribute [simp] updateTcb_asidPools
     (scId : SeLe4n.SchedContextId) (f : SeLe4n.Kernel.SchedContext → SeLe4n.Kernel.SchedContext)
     (h : n ≤ st.objects.capacity) : n ≤ (st.updateSchedContext scId f).objects.capacity := by
   unfold updateSchedContext; split
-  · exact RHTable.le_capacity_insert _ _ _ h
+  · exact ObjectStore.le_capacity_insert _ _ _ h
   · exact h
 
 attribute [simp] updateSchedContext_asidPools
@@ -9368,7 +9368,7 @@ attribute [simp] updateSchedContext_asidPools
     n ≤ (st.storeCNodeWith id f).objects.capacity := by
   unfold storeCNodeWith; split
   · split
-    · exact RHTable.le_capacity_modify _ _ _ h
+    · exact ObjectStore.le_capacity_modify _ _ _ h
     · split
       · next hS => exact Nat.le_trans h (storeObject_capacity_le hS)
       · exact h
@@ -9378,7 +9378,7 @@ attribute [simp] updateSchedContext_asidPools
     (id : SeLe4n.ObjId) (f : VSpaceRoot → VSpaceRoot) (h : n ≤ st.objects.capacity) :
     n ≤ (st.storeVSpaceRootWith id f).objects.capacity := by
   unfold storeVSpaceRootWith; split
-  · exact RHTable.le_capacity_modify _ _ _ h
+  · exact ObjectStore.le_capacity_modify _ _ _ h
   · exact h
 
 /-- WS-SX SX53.2 part 4: **a root write keeps the ASID pool table** — the store

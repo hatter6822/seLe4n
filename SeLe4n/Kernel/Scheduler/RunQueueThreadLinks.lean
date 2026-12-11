@@ -335,7 +335,7 @@ theorem mapTcbInPlace_objects_invExt (st : SystemState) (t : SeLe4n.ThreadId) (g
 /-- WS-UC UC3: an in-place thread write keeps the store's capacity. -/
 @[simp] theorem mapTcbInPlace_objects_capacity (st : SystemState) (t : SeLe4n.ThreadId)
     (g : TCB → TCB) : (st.mapTcbInPlace t g).objects.capacity = st.objects.capacity :=
-  RHTable.mapValueAt_capacity _ _ _
+  ObjectStore.mapValueAt_capacity _ _ _
 
 theorem mapTcbInPlace_getTcb?_isSome (st : SystemState) (t : SeLe4n.ThreadId) (g : TCB → TCB)
     (y : SeLe4n.ThreadId) :
@@ -1288,8 +1288,8 @@ rewrite a resident value, so the size and capacity are unchanged. -/
 theorem mapTcbInPlace_objects_invExtK (st : SystemState) (t : SeLe4n.ThreadId) (g : TCB → TCB)
     (hK : st.objects.invExtK) : (st.mapTcbInPlace t g).objects.invExtK :=
   ⟨ObjectStore.invExt_mapValueAt _ _ _ hK.1,
-   by simp only [mapTcbInPlace, RHTable.mapValueAt_size, RHTable.mapValueAt_capacity]; exact hK.2.1,
-   by simp only [mapTcbInPlace, RHTable.mapValueAt_capacity]; exact hK.2.2⟩
+   by simp only [mapTcbInPlace, ObjectStore.mapValueAt_size, ObjectStore.mapValueAt_capacity]; exact hK.2.1,
+   by simp only [mapTcbInPlace, ObjectStore.mapValueAt_capacity]; exact hK.2.2⟩
 
 theorem updateTcbAtCode_objects_invExtK (st : SystemState) (k : Nat) (g : TCB → TCB)
     (hK : st.objects.invExtK) : (st.updateTcbAtCode k g).objects.invExtK := by
