@@ -124,7 +124,7 @@ jobs:
       # so the fast lane needs the same pinned toolchain as the Rust job (the
       # lane fails rather than skips without `cargo`).  Same SHA pin as below.
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: 1.94.1
           components: rustfmt, clippy
@@ -265,7 +265,7 @@ jobs:
       # the action's docs — non-master SHAs get garbage-collected).
       # To update: git ls-remote https://github.com/dtolnay/rust-toolchain.git master
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: 1.94.1
           # `test_rust.sh` runs `cargo fmt --check` and `cargo clippy`, so the
@@ -326,7 +326,7 @@ jobs:
 
       # Same SHA-pinned action and toolchain version as `test-rust`.
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: 1.94.1
 
@@ -379,7 +379,7 @@ jobs:
       # `rust/rust-toolchain.toml` so the cross target is present even
       # though this action does not read that file.
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: 1.94.1
           # `clippy` is not optional here: step [4/5] of the gate lints
@@ -466,7 +466,7 @@ jobs:
       # census and the image), so the target is stated here rather than left
       # to rustup's first-use install.
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: 1.94.1
           components: llvm-tools
