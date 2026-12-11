@@ -85,15 +85,14 @@ theorem vspaceUnmapPerformAt_keys {ec : Concurrency.CoreId} {asid : SeLe4n.ASID}
   obtain ⟨hO, -, -⟩ := vspaceUnmapPerformAt_fields (ec := ec) (asid := asid) (vaddr := vaddr) hR
   have hOR := SystemState.storeVSpaceRootWith_objects hR (rootWithoutMapping vaddr)
   have hInR : st.objects.findsKey rootId = true :=
-    RHTable.findsKey_of_get? (by rw [← RHTable_getElem?_eq_get?]; exact hR)
+    ObjectStore.findsKey_of_getElem? hR
   have hNe : ∀ x, x ≠ rootId →
       (st.storeVSpaceRootWith rootId (rootWithoutMapping vaddr)).objects[x]? = st.objects[x]? :=
     fun x hx => by
-      rw [hOR, RHTable_getElem?_eq_get?,
-        RHTable.get?_insert_ne_of_findsKey _ _ hInR (Ne.symm hx), ← RHTable_getElem?_eq_get?]
+      rw [hOR, ObjectStore.getElem?_insert_ne_of_findsKey _ _ hInR (Ne.symm hx)]
   have hRR : (st.storeVSpaceRootWith rootId (rootWithoutMapping vaddr)).objects[rootId]?
       = some (.vspaceRoot (rootWithoutMapping vaddr root)) := by
-    rw [hOR, RHTable_getElem?_eq_get?, RHTable.get?_insert_self_of_findsKey _ hInR]
+    rw [hOR, ObjectStore.getElem?_insert_self_of_findsKey _ hInR]
   refine ⟨?_, fun x hx hX => ?_, fun x t hT => ?_⟩
   · rw [hO, Architecture.writeSlotEntryState_get?_of_not_table (by decide)
       (fun t h => by rw [hRR] at h; cases h)]
