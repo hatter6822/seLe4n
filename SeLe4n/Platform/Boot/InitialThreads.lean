@@ -1035,7 +1035,7 @@ theorem bootFromPlatformCheckedStartedFor_idPoolsCounted
   unfold objIdRangesPlaced at hPl
   simp only [Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq, Bool.or_eq_true,
     List.isEmpty_iff] at hPl
-  obtain ⟨⟨⟨-, hTot⟩, -⟩, hLab⟩ := hPl
+  obtain ⟨⟨⟨⟨-, hTot⟩, -⟩, hLab⟩, -⟩ := hPl
   have hLab' : ∀ x ∈ labelledBootObjIds config,
       config.objIdRanges.any (fun r => objIdInRange r x) = true := by
     rcases hLab with h0 | h0
@@ -1073,6 +1073,47 @@ theorem bootFromPlatformCheckedStartedFor_idPoolsCounted
   have hSplit := length_filter_add_not
     (fun x => (config.objIdRanges.map (bootIdPool S.state)).any (·.holds x)) S.state.objectIndex
   omega
+
+/-- **WS-SX SX53.3 part 3.7.4.13: every object of the started boot has an id
+below `maxObjects`** (`SystemState.objectIndexBounded`): an object the boot
+gives a label and the boot VSpace root are placed below it by the
+configuration (`bootObjIdsIndexed`), and the idle threads and the interrupt
+nodes sit at fixed ids below it. -/
+theorem bootFromPlatformCheckedStartedFor_objectIndexBounded
+    (cores : List SeLe4n.Kernel.Concurrency.CoreId) (config : PlatformConfig)
+    (ist : IntermediateState) (h : bootFromPlatformCheckedStartedFor cores config = .ok ist) :
+    ist.state.objectIndexBounded := by
+  obtain ⟨base, started, hBase, hStart, rfl⟩ := bootFromPlatformCheckedStartedFor_ok cores config ist h
+  have hPl := config.wellFormed_objIdRangesPlaced
+    (bootFromPlatformCheckedWithIdleThreadsFor_wellFormed cores config base hBase)
+  have hB : bootObjIdsIndexed config = true := by
+    unfold objIdRangesPlaced at hPl; simp only [Bool.and_eq_true] at hPl; exact hPl.2
+  unfold bootObjIdsIndexed at hB
+  simp only [Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at hB
+  obtain ⟨hLab, hRoot⟩ := hB
+  have hIdx : (linkBootCapabilities config (installRootServer config
+      (installIrqNodes (irqNodeLineCount config) started))).state.objectIndex =
+      (installRootServer config (installIrqNodes (irqNodeLineCount config) started)).state.objectIndex := by
+    rw [linkBootCapabilities_fields]
+  intro x hx
+  rw [hIdx] at hx
+  have hP := ((installRootServer config
+    (installIrqNodes (irqNodeLineCount config) started)).hLifecycleConsistent.index x).mp hx
+  rcases bootFromPlatformCheckedStartedFor_objId_cases cores config base started hBase hStart x hP
+    with hl | ⟨c, rfl⟩ | hq | ⟨v, hv, rfl⟩
+  · exact hLab _ hl
+  · have hc := c.isLt
+    show idleThreadIdBase + c.val < maxObjects
+    unfold idleThreadIdBase maxObjects
+    unfold SeLe4n.Kernel.Concurrency.numCores at hc
+    omega
+  · simp only [isIrqNodeObjId, Bool.and_eq_true, decide_eq_true_eq] at hq
+    have := hq.2
+    unfold irqNodeIdBase InterruptLineSet.capacity at this
+    unfold maxObjects
+    omega
+  · rw [hv] at hRoot
+    simpa using hRoot
 
 /-- **WS-SX SX53.1 (D87): every boot untyped draws from a pool** — where ranges
 are configured, each boot untyped's id lies in the range of one of the started
@@ -1117,6 +1158,7 @@ theorem bootFromPlatformCheckedStartedFor_proofLayerInvariantBundle
     (bootFromPlatformCheckedStartedFor_idPoolsSound cores config ist h).1
     (bootFromPlatformCheckedStartedFor_idPoolsSound cores config ist h).2
     (bootFromPlatformCheckedStartedFor_idPoolsCounted cores hNodup config ist h)
+    (bootFromPlatformCheckedStartedFor_objectIndexBounded cores config ist h)
 
 /-- **An object of boot shape holds no binding word**: a boot thread is unbound,
 a boot context bound to no thread and a boot notification to no context. -/

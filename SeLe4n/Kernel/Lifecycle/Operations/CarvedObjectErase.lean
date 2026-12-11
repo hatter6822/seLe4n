@@ -154,7 +154,7 @@ theorem withObjectErased_preserves_bookkeepingAgrees (st : SystemState) (id : Se
     simp [withObjectErased]
   have hT : (withObjectErased st id).lifecycle.objectTypes = st.lifecycle.objectTypes.erase id := by
     simp [withObjectErased]
-  refine ⟨⟨fun k => ?_, ?_, fun k => ?_, fun k => ?_, ?_⟩, ?_, ?_, ?_⟩
+  refine ⟨⟨fun k => ?_, ?_, fun k => ?_, fun k => ?_, ?_⟩, ?_, ?_, ?_, fun k hk => ?_⟩
   · rw [hI, hObj k, List.mem_filter, h.index k]
     by_cases e : id = k
     · subst e; simp
@@ -208,6 +208,7 @@ theorem withObjectErased_preserves_bookkeepingAgrees (st : SystemState) (id : Se
     unfold SystemState.idPoolsCounted at hC ⊢
     rw [hI, show (withObjectErased st id).idPools = returnObjId st.idPools id from rfl]
     omega
+  · rw [hI] at hk; exact h.indexBounded k (List.mem_filter.mp hk).1
 
 /-- WS-SX SX53.2 part 8: `asid`'s entry cleared in its pool object, out of
 line, so the state is handed over and the pool's array written in place

@@ -2969,7 +2969,9 @@ the lower range shifted off the root task's TCB (a boot object outside every
 range) — each refused by its conjunct; and the upper range grown one id past
 the room the ranges leave the idle threads, the interrupt nodes and the boot
 VSpace root in the table, refused, beside the range grown to that room,
-placed. -/
+placed; and (SX53.3 part 3.7.4.13) every boot object's id below `maxObjects`
+(`bootObjIdsIndexed`), the boot VSpace root moved to the first id past it
+refused. -/
 def boot_untypeds_are_labelled : IO Unit := do
   let deployments : List (String × List SeLe4n.Kernel.Concurrency.CoreId × PlatformConfig) :=
     [ ("virt", PlatformBinding.declaredCores (platform := SeLe4n.Platform.QemuVirt.QemuVirtPlatform),
@@ -3032,6 +3034,16 @@ def boot_untypeds_are_labelled : IO Unit := do
       (objIdRangesPlaced (grown room))
     expect s!"SX53.1 NEGATIVE {name}: one id more is refused by objIdRangesPlaced"
       (!objIdRangesPlaced (grown (room + 1)))
+    -- SX53.3 part 3.7.4.13: every boot object's id indexes the store.  The
+    -- boot VSpace root moved to the first id past the table, outside every
+    -- range and every reserved id, is refused
+    expect s!"SX53.3 {name}: every boot object's id is below maxObjects"
+      (bootObjIdsIndexed config)
+    let rootPast := { config with
+      bootVSpaceRoot := config.bootVSpaceRoot.map fun v =>
+        { v with id := SeLe4n.ObjId.ofNat SeLe4n.Model.maxObjects } }
+    expect s!"SX53.3 NEGATIVE {name}: the boot VSpace root past the table is refused by objIdRangesPlaced"
+      (config.bootVSpaceRoot.isSome && !objIdRangesPlaced rootPast)
   IO.println "every deployment's boot untypeds are labelled: PASS"
 
 /-- **WS-SX SX53.2: every deployment's boot takes one ASID pool per label.**  On

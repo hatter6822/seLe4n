@@ -7085,6 +7085,29 @@ theorem idPoolsPlaced.of_extent {pools pools' : Array ObjIdPool} (h : idPoolsPla
   · obtain ⟨p, hpOld, hb, hs⟩ := get k p' hp
     rw [hb, hs]; exact h.dense k p hpOld
 
+/-- **Every id a window draws from placed pools is below `maxObjects`**: a
+draw is a free id of a pool, inside its range, which ends at or below the
+bound (`idPoolsPlaced.dense`); past the pool's free ids the window reads the
+sentinel, id 0. -/
+theorem idPoolsPlaced.windowObjId_lt {pools : Array ObjIdPool} (h : idPoolsPlaced pools)
+    (untypedId : SeLe4n.ObjId) (i : Nat) :
+    (windowObjId pools untypedId i).toNat < maxObjects := by
+  unfold windowObjId drawnObjId?
+  have h0 : SeLe4n.ObjId.sentinel.toNat < maxObjects := by decide
+  split
+  · exact h0
+  · next k _ =>
+    split
+    · exact h0
+    · next p hp =>
+      cases hy : p.peek i with
+      | none => exact h0
+      | some y =>
+        have hR := p.inRange y (ObjIdPool.peek_mem hy)
+        have hD := h.dense k p hp
+        simp only [Option.getD_some]
+        omega
+
 /-- **WS-SX SX53.1 (D87): every free id is held by no object** — what lets a
 retype window take the ids it draws without checking them. -/
 def SystemState.idPoolsFresh (st : SystemState) : Prop :=
@@ -7106,6 +7129,17 @@ a check of the global count. -/
 def SystemState.idPoolsCounted (st : SystemState) : Prop :=
   st.objectIndex.length + idPoolsFreeCount st.idPools ≤ maxObjects
 
+/-- **WS-SX SX53.3 part 3.7.4.13: every stored object's id is below
+`maxObjects`** — read off the ghost index, so an index of the object store's
+slot array.  The boot stores objects only at ids its configuration places
+below the bound (`bootObjIdsIndexed`), a retype window only at ids it draws
+from placed ranges (`idPoolsPlaced.dense`), and no other step adds an id, so
+no kernel write stores past the store's boot size.  It is also why no
+installed thread's id comes near `2 ^ 64 - 1`, the "no current thread"
+sentinel the hardware mirror refuses. -/
+def SystemState.objectIndexBounded (st : SystemState) : Prop :=
+  ∀ id ∈ st.objectIndex, id.toNat < maxObjects
+
 /-- **WS-SX SX53.1 (D87): the bookkeeping agrees, and the id pools are sound
 and count the table** — the 22nd conjunct of `proofLayerInvariantBundle`.
 Every free id is held by no object (`poolsFresh`) and the ranges are placed
@@ -7118,12 +7152,16 @@ object for each id it draws.  A step that adds no object and keeps the pools
 keeps all three; a window's carves store at the ids it draws, which the draw
 then takes out of the pool
 (`untypedRetypeWindowResult_preserves_bookkeepingAgrees`), and an erase returns
-the id it erases (`withObjectErased_preserves_bookkeepingAgrees`). -/
+the id it erases (`withObjectErased_preserves_bookkeepingAgrees`).  (SX53.3
+part 3.7.4.13) Every indexed id is below `maxObjects` (`indexBounded`): the
+boot places its objects there, a window draws from ranges that end there, and
+no other step adds an id. -/
 structure SystemState.bookkeepingAgrees (st : SystemState) : Prop
     extends toUnbounded : SystemState.bookkeepingAgreesUnbounded st where
   poolsFresh : st.idPoolsFresh
   poolsPlaced : idPoolsPlaced st.idPools
   poolsCounted : st.idPoolsCounted
+  indexBounded : st.objectIndexBounded
 
 /-- WS-UC UC2: the boot's empty state's bookkeeping agrees: every table is empty
 (WS-UC UC3: and the object and ASID tables are boot-sized). -/
@@ -7164,6 +7202,9 @@ theorem SystemState.bootEmpty_bookkeepingAgrees :
     have : (SystemState.bootEmpty ()).idPools = #[] := rfl
     unfold SystemState.idPoolsCounted idPoolsFreeCount
     rw [hI, this]; decide
+  indexBounded id hId := by
+    have hI : (SystemState.bootEmpty ()).objectIndex = [] := default_objectIndex
+    rw [hI] at hId; cases hId
 
 /-- The boot's empty state's agreement, without the count bound: where the
 builder starts. -/
@@ -7220,7 +7261,8 @@ theorem SystemState.bookkeepingAgrees.of_frame {st st' : SystemState}
     poolsFresh := h.poolsFresh.of_absent hPl fun x hx => by
       have e := hP x; rw [hx] at e; simpa using e
     poolsPlaced := hPl ▸ h.poolsPlaced
-    poolsCounted := by unfold SystemState.idPoolsCounted; rw [hI, hPl]; exact h.poolsCounted }
+    poolsCounted := by unfold SystemState.idPoolsCounted; rw [hI, hPl]; exact h.poolsCounted
+    indexBounded := by unfold SystemState.objectIndexBounded; rw [hI]; exact h.indexBounded }
 
 /-- WS-UC UC2: **the stored object IDs, read from the object table** — the
 executable reading of the ghost index, in the table's slot order.  On a state
@@ -7362,7 +7404,8 @@ theorem SystemState.bookkeepingAgrees.of_kept {st st' : SystemState}
   { toUnbounded := h.toUnbounded.of_kept k
     poolsFresh := h.poolsFresh.of_absent k.pools k.absent
     poolsPlaced := k.pools ▸ h.poolsPlaced
-    poolsCounted := by unfold SystemState.idPoolsCounted; rw [k.index, k.pools]; exact h.poolsCounted }
+    poolsCounted := by unfold SystemState.idPoolsCounted; rw [k.index, k.pools]; exact h.poolsCounted
+    indexBounded := by unfold SystemState.objectIndexBounded; rw [k.index]; exact h.indexBounded }
 
 /-- A step that writes no object and none of the ghosts keeps the agreement. -/
 theorem SystemState.bookkeepingAgrees.of_objects_ghosts {st st' : SystemState}
@@ -7455,7 +7498,11 @@ theorem storeObject_preserves_bookkeepingAgrees
       unfold SystemState.idPoolsCounted
       rw [storeObject_existing_preserves_objectIndex_length st st' id obj hSome hStore,
         storeObject_idPools hStore]
-      exact h.poolsCounted }
+      exact h.poolsCounted
+    indexBounded := by
+      rw [SystemState.objectIndexBounded, storeObject_objectIndex hStore]
+      simp only [hSome, ite_true]
+      exact h.indexBounded }
 
 /-- A store over a stored key keeps the bookkeeping in agreement and bounded. -/
 theorem storeObject_preserves_bookkeepingAgrees_of_some
