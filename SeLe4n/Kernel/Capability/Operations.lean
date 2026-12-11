@@ -46,7 +46,7 @@ findings for the capability subsystem that were addressed in Phase AK8-K.
   `lookupServiceByCap` traverses the service registry via hash lookup;
   RHTable rehash on load-factor crossings does NOT affect lookup semantics
   (key→value mapping is preserved across rehashes by
-  `RHTable.insert_preserves_invExt` + `getElem?_insert_self/_ne`).
+  `ObjectStore.invExt_insert` + `getElem?_insert_self/_ne`).
 - **C-L8 (`serviceCountBounded` boot-time exposure):** retired with the
   service dependency graph (WS-ZA ZA5.4 part 32); there is no service count
   bound left to expose.

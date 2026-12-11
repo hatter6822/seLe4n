@@ -94,9 +94,9 @@ theorem cspaceRevoke_local_target_reduction
               simpa [hEq] using hLookup
             -- Extract that the filtered table lookup succeeds at `slot`
             have hFilterLookup : (cn.revokeTargetLocal addr.slot parent.target).lookup slot = some cap := by
-              simp only [storedState, revokedObj, SystemState.lookupSlotCap, SystemState.lookupCNode,
-                RHTable_getElem?_eq_get?] at hLookupStored
-              rw [RHTable_getElem?_insert st.objects _ _ hObjInv] at hLookupStored
+              simp only [storedState, revokedObj, SystemState.lookupSlotCap,
+                SystemState.lookupCNode] at hLookupStored
+              rw [ObjectStore.getElem?_insert st.objects _ _ hObjInv] at hLookupStored
               simp [CNode.lookup] at hLookupStored
               exact hLookupStored
             -- The filter kept `(slot, cap)`, so its predicate holds there.
@@ -126,8 +126,8 @@ private theorem cspaceInsertSlot_lookup_eq
   -- the inner match (which never fires here, since `lookupSlotCap`
   -- succeeds via the inserted cap) collapses with the outer one.
   simp only [cspaceLookupSlot, SystemState.lookupSlotCap, SystemState.lookupCNode,
-    SystemState.getCNode?, RHTable_getElem?_eq_get?]
-  rw [RHTable_getElem?_insert st.objects _ _ hObjInv]
+    SystemState.getCNode?]
+  rw [ObjectStore.getElem?_insert st.objects _ _ hObjInv]
   simp [CNode.lookup_insert_eq cn slot cap hUniq hAddr]
 
 theorem cspaceInsertSlot_establishes_ownsSlot
@@ -214,9 +214,9 @@ theorem cspaceRevoke_preserves_source
                   (cspaceLookupSlot_ok_iff_lookupSlotCap st addr parent).1 hLookup
                 have hRevokePres := CNode.lookup_revokeTargetLocal_source_eq_lookup cn addr.slot parent.target hUniq
                 have hCapStored : SystemState.lookupSlotCap storedState addr = some parent := by
-                  simp only [storedState, revokedObj, SystemState.lookupSlotCap, SystemState.lookupCNode,
-                    RHTable_getElem?_eq_get?]
-                  rw [RHTable_getElem?_insert st.objects _ _ hObjInv]
+                  simp only [storedState, revokedObj, SystemState.lookupSlotCap,
+                    SystemState.lookupCNode]
+                  rw [ObjectStore.getElem?_insert st.objects _ _ hObjInv]
                   simp only [SystemState.lookupSlotCap, SystemState.lookupCNode] at hCap
                   simpa [hRevokePres, hObj] using hCap
                 have hCapFinal : SystemState.lookupSlotCap st' addr = some parent := by

@@ -672,13 +672,8 @@ theorem endpointQueueRemove_objects_ne
       (queueNeighbourPatch st.objects tcb.queuePrev (queueUnlinkPredecessor tcb))
       tcb.queueNext (queueUnlinkSuccessor tcb)).invExt :=
     queueNeighbourPatch_invExt _ _ _ hI1
-  simp only [RHTable_getElem?_eq_get?]
-  rw [RHTable.get_after_insert_ne _ tid.toObjId k _
-    (by simpa using fun h => hkTid h.symm)
-    (RHTable.insert_preserves_invExt _ _ _ hI2)]
-  rw [RHTable.get_after_insert_ne _ endpointId k _
-    (by simpa using fun h => hkEp h.symm) hI2]
-  rw [← RHTable_getElem?_eq_get?, ← RHTable_getElem?_eq_get?]
+  rw [ObjectStore.getElem?_insert_ne _ _ hkTid (ObjectStore.invExt_insert _ _ _ hI2)]
+  rw [ObjectStore.getElem?_insert_ne _ _ hkEp hI2]
   rw [queueNeighbourPatch_at_other _ tcb.queueNext _ hI1 k
     (fun n hn h => hkNext n hn h.symm)]
   exact queueNeighbourPatch_at_other _ tcb.queuePrev _ hInv k

@@ -111,8 +111,7 @@ theorem default_cleanupNoStaleSchedRef_perCore (target : SeLe4n.ObjId) (c : Core
     cleanupNoStaleSchedRef_perCore (default : SystemState) target c := by
   intro tcb hObj
   have hNone : (default : SystemState).objects[target]? = none := by
-    simp only [RHTable_getElem?_eq_get?]
-    exact SeLe4n.Kernel.RobinHood.RHTable.getElem?_empty _ _ target
+    exact SystemState.default_objects_getElem? target
   rw [hNone] at hObj; exact absurd hObj (by simp)
 
 -- ============================================================================

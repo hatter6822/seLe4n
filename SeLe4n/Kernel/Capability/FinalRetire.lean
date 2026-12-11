@@ -973,19 +973,14 @@ open SeLe4n.Kernel.RobinHood in
 theorem clearRetiredChildren_objects_ne (st : SystemState) {x y : SeLe4n.ObjId} (h : y ≠ x) :
     (clearRetiredChildren st x).objects[y]? = st.objects[y]? := by
   unfold clearRetiredChildren
-  simp only [RHTable_getElem?_eq_get?]
-  rw [RHTable.get?_mapValueAt]
-  have : (x == y) = false := by simpa using Ne.symm h
-  rw [this]; rfl
+  rw [ObjectStore.getElem?_mapValueAt, if_neg (Ne.symm h)]
 
 open SeLe4n.Kernel.RobinHood in
 theorem clearRetiredChildren_objects_self (st : SystemState) (x : SeLe4n.ObjId) :
     (clearRetiredChildren st x).objects[x]? =
       (st.objects[x]?).map (SystemState.mapUntypedObject fun U => { U with children := [] }) := by
   unfold clearRetiredChildren
-  simp only [RHTable_getElem?_eq_get?]
-  rw [RHTable.get?_mapValueAt]
-  simp
+  rw [ObjectStore.getElem?_mapValueAt, if_pos rfl]
 
 open SeLe4n.Kernel.RobinHood in
 /-- A store to an untyped other than `x` commutes with the take-out at `x`: both
@@ -3166,8 +3161,7 @@ theorem retireFinalObject_target_taint_empty (ec : Concurrency.CoreId) (recorder
     split
     · next hK =>
       have : (st.objects.erase x)[x]? = none := by
-        simp only [RHTable_getElem?_eq_get?]
-        exact SeLe4n.Kernel.RobinHood.RHTable.get_after_erase_eq st.objects x hInv
+        exact ObjectStore.getElem?_erase_self st.objects x hInv
       simp only [this]; rfl
     · next hK =>
       have hNot : ¬ erasableKernelObject st.objects[x]? :=

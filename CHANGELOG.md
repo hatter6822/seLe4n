@@ -1,3 +1,34 @@
+## v0.37.141 — Capability and Lifecycle read the object store through its interface
+
+WS-SX SX53.3 part 3.7.4.9, the second of the four parts that move the proofs
+onto the object store's interface. This part covers `Kernel/Capability` and
+`Kernel/Lifecycle`.
+
+- **Lookups after writes go through the interface.** The lookup-after-write
+  proofs in these two directories use `ObjectStore.getElem?_insert_self`,
+  `getElem?_insert_ne` and `invExt_insert` in bracket form, with no detour
+  through the table's `get?` and with plain equalities where they split on
+  `BEq`. Binders of the store's type are written `ObjectStore`.
+- **The interface grows by three lemmas, each with a consumer here.**
+  `ObjectStore.getElem?_insert` states the self and other-id cases together;
+  it replaces `RHTable_getElem?_insert` in `Capability/Invariant/Authority.lean`.
+  `ObjectStore.getElem?_mapValueAt` states what a lookup reads after an
+  in-place update (the retire's `clearRetiredChildren`), and
+  `ObjectStore.getElem?_erase_self` states that a removal leaves nothing at the
+  removed id (`retireFinalObject_target_taint_empty`).
+- **The default state's emptiness** is read through
+  `SystemState.default_objects_getElem?` in `Capability/Invariant/PerCore.lean`,
+  `Lifecycle/Invariant.lean` and `Lifecycle/Suspend.lean`.
+- **What stays on the table until the swap (3.7.4.13):** facts about the table's
+  own mechanics have no counterpart over an array, so the swap replaces each of
+  them rather than porting it now. These are:
+  - the load-bound premise of the carve's erase (`get_after_erase_ne`'s size
+    premise);
+  - the `findsKey` in-place insert lemmas;
+  - the `mapValueAt` algebra;
+  - the `fold` lemmas of the cleanup and the frame finalisation;
+  - the size and capacity facts.
+
 ## v0.37.140 — Model and Boot read the object store through its interface
 
 WS-SX SX53.3 part 3.7.4.8, the first of the four parts that move the proofs

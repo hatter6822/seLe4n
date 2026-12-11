@@ -227,7 +227,7 @@ theorem cleanupTcbReferences_tlbShootdown_eq
 -- The per-step Robin-Hood external invariant, needed by the SM6.E
 -- cancellation invariant surface (`cancelIpcBlocking_preserves_objects_invExt`
 -- composes these with `restoreToReady_invExt`).  Every mutation below is an
--- `objects.insert`, so each step is `RHTable.insert_preserves_invExt` and the
+-- `objects.insert`, so each step is `ObjectStore.invExt_insert` and the
 -- store-wide sweeps compose via `RHTable.fold_preserves`.
 
 /-- WS-SM SM6.E: `spliceOutMidQueueNode` preserves `objects.invExt` — the two
@@ -248,8 +248,8 @@ theorem spliceOutMidQueueNode_preserves_objects_invExt
     dsimp only
     repeat' first
       | exact hInv
-      | exact SeLe4n.Kernel.RobinHood.RHTable.insert_preserves_invExt _ _ _ hInv
-      | apply SeLe4n.Kernel.RobinHood.RHTable.insert_preserves_invExt
+      | exact ObjectStore.invExt_insert _ _ _ hInv
+      | apply ObjectStore.invExt_insert
       | split
 
 /-- WS-SM SM6.E: `removeFromAllEndpointQueues` preserves `objects.invExt` —
@@ -480,17 +480,15 @@ theorem ntfnUnlinkReach_updateTcb {st s : SystemState} (h : ntfnUnlinkReach st s
   | some t =>
     rw [SystemState.updateTcb_eq_of_some hG]
     have hT := (SystemState.getTcb?_eq_some_iff s p t).mp hG
-    refine ⟨RobinHood.RHTable.insert_preserves_invExt _ _ _ hInv, fun k => ?_⟩
-    simp only [RHTable_getElem?_eq_get?] at hT ⊢
+    refine ⟨ObjectStore.invExt_insert _ _ _ hInv, fun k => ?_⟩
     by_cases hk : p.toObjId = k
     · subst hk
-      rw [SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq _ _ _ hInv]
+      rw [ObjectStore.getElem?_insert_self _ _ _ hInv]
       have := hRel p.toObjId
-      simp only [RHTable_getElem?_eq_get?, hT] at this
+      simp only [hT] at this
       exact this.trans (Or.inr (Or.inr ⟨t, f t, rfl, rfl, hf t⟩))
-    · rw [SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_ne _ _ _ _
-        (fun hb => hk (eq_of_beq hb)) hInv]
-      simpa only [RHTable_getElem?_eq_get?] using hRel k
+    · rw [ObjectStore.getElem?_insert_ne _ _ (Ne.symm hk) hInv]
+      exact hRel k
 
 theorem ntfnUnlinkReach_rewriteNotification {st : SystemState} (hInv : st.objects.invExt)
     (oid : SeLe4n.ObjId) (n n' : Notification)
@@ -669,7 +667,7 @@ question — so the relation is the argument, and `motive` need only be reflexiv
 because at every key the insert does not touch the pre-state value is returned
 unchanged. -/
 theorem insert_tcb_rewrite_lookup {motive : TCB → TCB → Prop}
-    (objs : SeLe4n.Kernel.RobinHood.RHTable SeLe4n.ObjId KernelObject)
+    (objs : ObjectStore)
     (nid k : SeLe4n.ObjId) (p q t0 : TCB)
     (hRefl : ∀ t : TCB, motive t t)
     (hInv : objs.invExt)
@@ -688,11 +686,10 @@ theorem insert_tcb_rewrite_lookup {motive : TCB → TCB → Prop}
       injection h with h
       exact h.symm
     subst hpt
-    exact ⟨q, SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq _ _ _ hInv, hRel⟩
+    exact ⟨q, ObjectStore.getElem?_insert_self _ _ _ hInv, hRel⟩
   · refine ⟨t0, ?_, hRefl t0⟩
-    show (objs.insert nid (.tcb q)).get? k = some (.tcb t0)
-    rw [SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_ne _ _ _ _
-      (fun hbeq => hK (eq_of_beq hbeq)) hInv]
+    show (objs.insert nid (.tcb q))[k]? = some (.tcb t0)
+    rw [ObjectStore.getElem?_insert_ne _ _ (Ne.symm hK) hInv]
     exact hPre
 
 /-- WS-SM SM6.E: `spliceOutMidQueueNode` preserves TCB-kind at every key, and
@@ -767,7 +764,7 @@ theorem spliceOutMidQueueNode_tcb_lookup
             simp only []
             have hInv1 : (st.objects.insert prevTid.toObjId
                 (.tcb (queueUnlinkPredecessor tcb prevTcb))).invExt :=
-              SeLe4n.Kernel.RobinHood.RHTable.insert_preserves_invExt _ _ _ hInv
+              ObjectStore.invExt_insert _ _ _ hInv
             obtain ⟨t₁, hL1, hRw1⟩ :=
               insert_tcb_rewrite_lookup st.objects prevTid.toObjId k prevTcb
                 (queueUnlinkPredecessor tcb prevTcb) t0 tcbQueueLinkRewrite.refl hInv hL
@@ -1020,22 +1017,20 @@ theorem removeFromNotificationWaitQueue_no_tcb
 already present in the base table — the table-level backward transport every
 non-notification write in the cancellation path instantiates. -/
 theorem notification_lookup_of_insert_no_notification
-    (objs : SeLe4n.Kernel.RobinHood.RHTable SeLe4n.ObjId KernelObject)
+    (objs : ObjectStore)
     (nid : SeLe4n.ObjId) (v : KernelObject)
     (hInv : objs.invExt)
     (hV : ∀ n : Notification, v ≠ .notification n)
     (oid : SeLe4n.ObjId) (ntfn : Notification)
     (hL : (objs.insert nid v)[oid]? = some (.notification ntfn)) :
     objs[oid]? = some (.notification ntfn) := by
-  by_cases hx : (nid == oid) = true
-  · have hk : nid = oid := eq_of_beq hx
-    subst hk
-    have hclash := (SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq
-      objs nid v hInv).symm.trans hL
+  by_cases hx : oid = nid
+  · subst hx
+    have hclash := (ObjectStore.getElem?_insert_self
+      objs oid v hInv).symm.trans hL
     injection hclash with hclash
     exact absurd hclash (hV ntfn)
-  · exact (SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_ne
-      objs nid oid v hx hInv).symm.trans hL
+  · exact (ObjectStore.getElem?_insert_ne objs v hx hInv).symm.trans hL
 
 /-- WS-SM SM6.E: inserting a non-notification value preserves `ipcInvariant`
 — a notification read in the post-store either hits the inserted key (kind
@@ -1118,7 +1113,7 @@ theorem spliceOutMidQueueNode_preserves_ipcInvariant
             simp only []
             have hInv1 : (st.objects.insert prevTid.toObjId
                 (.tcb (queueUnlinkPredecessor tcb prevTcb))).invExt :=
-              SeLe4n.Kernel.RobinHood.RHTable.insert_preserves_invExt _ _ _ hInv
+              ObjectStore.invExt_insert _ _ _ hInv
             have hIpc1 : ipcInvariant { st with
                 objects := st.objects.insert prevTid.toObjId
                   (.tcb (queueUnlinkPredecessor tcb prevTcb)) } :=
@@ -2459,8 +2454,8 @@ open SeLe4n.Kernel.RobinHood
 /-- **WS-RR RR7.22 (residual)**: one neighbour patch of the mid-queue splice,
 named — the guarded "rewrite this thread's links if it exists" step that
 `spliceOutMidQueueNode` performs twice. -/
-def queueNeighbourPatch (objs : RHTable SeLe4n.ObjId KernelObject)
-    (nid? : Option SeLe4n.ThreadId) (upd : TCB → TCB) : RHTable SeLe4n.ObjId KernelObject :=
+def queueNeighbourPatch (objs : ObjectStore)
+    (nid? : Option SeLe4n.ThreadId) (upd : TCB → TCB) : ObjectStore :=
   match nid? with
   | none => objs
   | some nid =>
@@ -2566,19 +2561,19 @@ theorem endpointQueueRemove_eq_patches (endpointId : SeLe4n.ObjId) (isReceiveQ :
   rw [(SystemState.getEndpoint?_eq_some_iff st endpointId ep).mp hEp, hTcb]
   rfl
 
-theorem queueNeighbourPatch_invExt (objs : RHTable SeLe4n.ObjId KernelObject)
+theorem queueNeighbourPatch_invExt (objs : ObjectStore)
     (nid? : Option SeLe4n.ThreadId) (upd : TCB → TCB) (hInv : objs.invExt) :
     (queueNeighbourPatch objs nid? upd).invExt := by
   unfold queueNeighbourPatch
   split
   · exact hInv
   · split
-    · exact RHTable.insert_preserves_invExt _ _ _ hInv
+    · exact ObjectStore.invExt_insert _ _ _ hInv
     · exact hInv
 
 /-- WS-ZA ZA5.11: a neighbour patch whose update keeps a thread's taint words
 keeps every slot's. -/
-theorem queueNeighbourPatch_sameTaintWords (objs : RHTable SeLe4n.ObjId KernelObject)
+theorem queueNeighbourPatch_sameTaintWords (objs : ObjectStore)
     (nid? : Option SeLe4n.ThreadId) (upd : TCB → TCB) (hInv : objs.invExt)
     (hU : ∀ t, (upd t).taintWords = t.taintWords := by taint_words_kept) :
     SameTaintWords objs (queueNeighbourPatch objs nid? upd) := by
@@ -2602,7 +2597,7 @@ theorem spliceOutMidQueueNode_sameTaintWords (st : SystemState) (tid : SeLe4n.Th
 
 /-- A neighbour patch installs only TCBs, so a non-TCB reading is the input's,
 in both directions. -/
-theorem queueNeighbourPatch_nonTcb (objs : RHTable SeLe4n.ObjId KernelObject)
+theorem queueNeighbourPatch_nonTcb (objs : ObjectStore)
     (nid? : Option SeLe4n.ThreadId) (upd : TCB → TCB)
     (hInv : objs.invExt) (k : SeLe4n.ObjId) (o : KernelObject)
     (hNotTcb : ∀ t, o ≠ .tcb t) :
@@ -2617,28 +2612,26 @@ theorem queueNeighbourPatch_nonTcb (objs : RHTable SeLe4n.ObjId KernelObject)
       · subst hK
         constructor
         · intro h
-          have h' : (objs.insert nid.toObjId (KernelObject.tcb (upd t))).get? nid.toObjId
+          have h' : (objs.insert nid.toObjId (KernelObject.tcb (upd t)))[nid.toObjId]?
               = some o := h
-          rw [RHTable.get_after_insert_eq objs nid.toObjId (.tcb (upd t)) hInv] at h'
+          rw [ObjectStore.getElem?_insert_self objs nid.toObjId (.tcb (upd t)) hInv] at h'
           exact absurd (Option.some.inj h').symm (hNotTcb (upd t))
         · intro h
           rw [hRead] at h
           exact absurd (Option.some.inj h).symm (hNotTcb t)
       · constructor
         · intro h
-          have h' : (objs.insert nid.toObjId (KernelObject.tcb (upd t))).get? k = some o := h
-          rwa [RHTable.get_after_insert_ne objs nid.toObjId k (.tcb (upd t))
-            (fun hbeq => hK (eq_of_beq hbeq)) hInv] at h'
+          have h' : (objs.insert nid.toObjId (KernelObject.tcb (upd t)))[k]? = some o := h
+          rwa [ObjectStore.getElem?_insert_ne objs (.tcb (upd t)) (Ne.symm hK) hInv] at h'
         · intro h
-          show (objs.insert nid.toObjId (KernelObject.tcb (upd t))).get? k = some o
-          rw [RHTable.get_after_insert_ne objs nid.toObjId k (.tcb (upd t))
-            (fun hbeq => hK (eq_of_beq hbeq)) hInv]
+          show (objs.insert nid.toObjId (KernelObject.tcb (upd t)))[k]? = some o
+          rw [ObjectStore.getElem?_insert_ne objs (.tcb (upd t)) (Ne.symm hK) hInv]
           exact h
     · exact Iff.rfl
 
 /-- A neighbour patch read backwards: every TCB it leaves is a queue-link
 rewrite of one the input held at the same key. -/
-theorem queueNeighbourPatch_backward (objs : RHTable SeLe4n.ObjId KernelObject)
+theorem queueNeighbourPatch_backward (objs : ObjectStore)
     (nid? : Option SeLe4n.ThreadId) (upd : TCB → TCB)
     (hUpd : ∀ t, tcbQueueLinkRewrite (upd t) t)
     (hInv : objs.invExt) (k : SeLe4n.ObjId) (t' : TCB)
@@ -2652,15 +2645,14 @@ theorem queueNeighbourPatch_backward (objs : RHTable SeLe4n.ObjId KernelObject)
     · rename_i t hRead
       by_cases hK : nid.toObjId = k
       · subst hK
-        have hPost' : (objs.insert nid.toObjId (KernelObject.tcb (upd t))).get? nid.toObjId
+        have hPost' : (objs.insert nid.toObjId (KernelObject.tcb (upd t)))[nid.toObjId]?
             = some (KernelObject.tcb t') := hPost
-        rw [RHTable.get_after_insert_eq objs nid.toObjId (.tcb (upd t)) hInv] at hPost'
+        rw [ObjectStore.getElem?_insert_self objs nid.toObjId (.tcb (upd t)) hInv] at hPost'
         obtain rfl : upd t = t' := KernelObject.tcb.inj (Option.some.inj hPost')
         exact ⟨t, hRead, hUpd t⟩
-      · have hPost' : (objs.insert nid.toObjId (KernelObject.tcb (upd t))).get? k
+      · have hPost' : (objs.insert nid.toObjId (KernelObject.tcb (upd t)))[k]?
             = some (KernelObject.tcb t') := hPost
-        rw [RHTable.get_after_insert_ne objs nid.toObjId k (.tcb (upd t))
-          (fun hbeq => hK (eq_of_beq hbeq)) hInv] at hPost'
+        rw [ObjectStore.getElem?_insert_ne objs (.tcb (upd t)) (Ne.symm hK) hInv] at hPost'
         exact ⟨t', hPost', tcbQueueLinkRewrite.refl t'⟩
     · exact ⟨t', hPost, tcbQueueLinkRewrite.refl t'⟩
 
@@ -2673,7 +2665,7 @@ obligation lives: `queueUnlinkPredecessor` writes only `queueNext` and
 two fields together — which is the whole of WS-OD OD1.1 and OD3.9, each of which
 found a removal writing `queuePrev` alone. -/
 theorem queueNeighbourPatch_preserves_queuePPrevAgreesWithPrev
-    (objs : RHTable SeLe4n.ObjId KernelObject)
+    (objs : ObjectStore)
     (nid? : Option SeLe4n.ThreadId) (upd : TCB → TCB)
     (hUpd : ∀ t, t.queuePPrevAgreesWithPrev → (upd t).queuePPrevAgreesWithPrev)
     (hInv : objs.invExt)
@@ -2690,15 +2682,14 @@ theorem queueNeighbourPatch_preserves_queuePPrevAgreesWithPrev
     · rename_i t hRead
       by_cases hK : nid.toObjId = k
       · subst hK
-        have hPost' : (objs.insert nid.toObjId (KernelObject.tcb (upd t))).get? nid.toObjId
+        have hPost' : (objs.insert nid.toObjId (KernelObject.tcb (upd t)))[nid.toObjId]?
             = some (KernelObject.tcb t') := hPost
-        rw [RHTable.get_after_insert_eq objs nid.toObjId (.tcb (upd t)) hInv] at hPost'
+        rw [ObjectStore.getElem?_insert_self objs nid.toObjId (.tcb (upd t)) hInv] at hPost'
         obtain rfl : upd t = t' := KernelObject.tcb.inj (Option.some.inj hPost')
         exact hUpd t (hPre _ t hRead)
-      · have hPost' : (objs.insert nid.toObjId (KernelObject.tcb (upd t))).get? k
+      · have hPost' : (objs.insert nid.toObjId (KernelObject.tcb (upd t)))[k]?
             = some (KernelObject.tcb t') := hPost
-        rw [RHTable.get_after_insert_ne objs nid.toObjId k (.tcb (upd t))
-          (fun hbeq => hK (eq_of_beq hbeq)) hInv] at hPost'
+        rw [ObjectStore.getElem?_insert_ne objs (.tcb (upd t)) (Ne.symm hK) hInv] at hPost'
         exact hPre k t' hPost'
     · exact hPre k t' hPost
 
@@ -2845,16 +2836,16 @@ theorem spliceOutMidQueueNode_objBindingWords (st : SystemState) (tid : SeLe4n.T
 -- These are what the queue-shape conjuncts read; the `tcbQueueLinkRewrite`
 -- backward frame above is what every *other* conjunct reads.
 
-theorem queueNeighbourPatch_at_self (objs : RHTable SeLe4n.ObjId KernelObject)
+theorem queueNeighbourPatch_at_self (objs : ObjectStore)
     (nid : SeLe4n.ThreadId) (upd : TCB → TCB) (hInv : objs.invExt) (t0 : TCB)
     (hk : objs[nid.toObjId]? = some (.tcb t0)) :
     (queueNeighbourPatch objs (some nid) upd)[nid.toObjId]? = some (.tcb (upd t0)) := by
   unfold queueNeighbourPatch
   simp only
   rw [hk]
-  exact RHTable.get_after_insert_eq objs nid.toObjId (.tcb (upd t0)) hInv
+  exact ObjectStore.getElem?_insert_self objs nid.toObjId (.tcb (upd t0)) hInv
 
-theorem queueNeighbourPatch_at_other (objs : RHTable SeLe4n.ObjId KernelObject)
+theorem queueNeighbourPatch_at_other (objs : ObjectStore)
     (nid? : Option SeLe4n.ThreadId) (upd : TCB → TCB) (hInv : objs.invExt)
     (k : SeLe4n.ObjId) (hNe : ∀ nid, nid? = some nid → nid.toObjId ≠ k) :
     (queueNeighbourPatch objs nid? upd)[k]? = objs[k]? := by
@@ -2865,8 +2856,8 @@ theorem queueNeighbourPatch_at_other (objs : RHTable SeLe4n.ObjId KernelObject)
     have hn : nid.toObjId ≠ k := hNe nid rfl
     split
     · rename_i t hRead
-      show (objs.insert nid.toObjId (KernelObject.tcb (upd t))).get? k = objs[k]?
-      exact RHTable.get_after_insert_ne objs nid.toObjId k _ (by simpa using hn) hInv
+      show (objs.insert nid.toObjId (KernelObject.tcb (upd t)))[k]? = objs[k]?
+      exact ObjectStore.getElem?_insert_ne objs _ (Ne.symm hn) hInv
     · rfl
 
 /-- **WS-RR RR7.22 (residual)**: the splice does not touch the swept thread's own
@@ -2899,14 +2890,14 @@ theorem spliceOutMidQueueNode_victim_tcb (st : SystemState) (tid : SeLe4n.Thread
   exact hTcb
 
 
-theorem queueNeighbourPatch_at_self' (objs : RHTable SeLe4n.ObjId KernelObject)
+theorem queueNeighbourPatch_at_self' (objs : ObjectStore)
     (nid? : Option SeLe4n.ThreadId) (nid : SeLe4n.ThreadId) (upd : TCB → TCB)
     (hInv : objs.invExt) (t0 : TCB) (hn : nid? = some nid)
     (hk : objs[nid.toObjId]? = some (.tcb t0)) :
     (queueNeighbourPatch objs nid? upd)[nid.toObjId]? = some (.tcb (upd t0)) := by
   subst hn; exact queueNeighbourPatch_at_self objs nid upd hInv t0 hk
 
-theorem queueNeighbourPatch_tcb_forward (objs : RHTable SeLe4n.ObjId KernelObject)
+theorem queueNeighbourPatch_tcb_forward (objs : ObjectStore)
     (nid? : Option SeLe4n.ThreadId) (upd : TCB → TCB) (hInv : objs.invExt)
     (k : SeLe4n.ObjId) (t0 : TCB) (hk : objs[k]? = some (.tcb t0)) :
     ∃ t', (queueNeighbourPatch objs nid? upd)[k]? = some (.tcb t') ∧

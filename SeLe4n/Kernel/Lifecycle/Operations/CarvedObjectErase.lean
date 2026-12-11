@@ -145,7 +145,6 @@ theorem withObjectErased_preserves_bookkeepingAgrees (st : SystemState) (id : Se
       if id = k then none else st.objects[k]? := by
     intro k
     show (st.objects.erase id)[k]? = _
-    simp only [RHTable_getElem?_eq_get?]
     split
     · next e => subst e; exact RobinHood.RHTable.get_after_erase_eq _ _ hInv
     · next e => exact RobinHood.RHTable.get_after_erase_ne _ _ _ (fun hb => e (eq_of_beq hb)) hInv hSz

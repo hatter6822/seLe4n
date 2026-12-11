@@ -378,7 +378,7 @@ theorem restoreToReadyStaging_objects_self (st : SystemState) (tid : SeLe4n.Thre
     (Lifecycle.Suspend.restoreToReadyStaging st tid restart).objects[tid.toObjId]?
       = some (.tcb (restoredTcb tcb restart)) := by
   rw [restoreToReadyStaging_eq, hTcb]
-  exact RHTable.get_after_insert_eq st.objects tid.toObjId _ hInv
+  exact ObjectStore.getElem?_insert_self st.objects tid.toObjId _ hInv
 
 theorem restoreToReadyStaging_objects_ne (st : SystemState) (tid : SeLe4n.ThreadId)
     (restart : Bool) (k : SeLe4n.ObjId)
@@ -388,10 +388,9 @@ theorem restoreToReadyStaging_objects_ne (st : SystemState) (tid : SeLe4n.Thread
   cases hTcb : st.getTcb? tid with
   | none => rfl
   | some tcb =>
-    show (st.objects.insert tid.toObjId (KernelObject.tcb (restoredTcb tcb restart))).get? k
+    show (st.objects.insert tid.toObjId (KernelObject.tcb (restoredTcb tcb restart)))[k]?
         = st.objects[k]?
-    exact RHTable.get_after_insert_ne st.objects tid.toObjId k _
-      (by simpa using fun h => hNe h.symm) hInv
+    exact ObjectStore.getElem?_insert_ne st.objects _ hNe hInv
 
 /-- **WS-RR RR8.7: a thread that is not blocked on an endpoint queue bounds no
 endpoint queue** — it heads neither queue of any endpoint and tails neither.
@@ -1362,7 +1361,7 @@ theorem sweptAndRestored_endpoint_queues
 
 /-- A neighbour patch's TCB reading at any key, in closed form: the update fires
 exactly at the patch's own target. -/
-theorem queueNeighbourPatch_tcb_value (objs : RHTable SeLe4n.ObjId KernelObject)
+theorem queueNeighbourPatch_tcb_value (objs : ObjectStore)
     (nid? : Option SeLe4n.ThreadId) (upd : TCB → TCB) (hInv : objs.invExt)
     (a : SeLe4n.ThreadId) (t0 : TCB)
     (hk : objs[a.toObjId]? = some (.tcb t0)) :

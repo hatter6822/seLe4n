@@ -453,9 +453,9 @@ theorem restoreToReady_blockingServer_subgraph
             = some (.tcb origTcb.restoredToReady) := by
         unfold restoreToReady restoreToReadyStaging
         rw [SystemState.updateTcb_eq_of_some hPre]
-        show (st.objects.insert tid.toObjId _).get? t.toObjId = _
+        show (st.objects.insert tid.toObjId _)[t.toObjId]? = _
         rw [hEq]
-        exact RobinHood.RHTable.get_after_insert_eq _ tid.toObjId _ hObjInv
+        exact ObjectStore.getElem?_insert_self _ tid.toObjId _ hObjInv
       -- `blockingServer` discriminates through `getTcb?`; this hypothesis is a
       -- *value* at one key rather than a state-to-state congruence, so it
       -- crosses to accessor form through `getTcb?_eq_some_iff`.
@@ -575,17 +575,15 @@ theorem saveOutgoingContext_lookup_equiv
           have hLookPre : st.objects[objId]? = some (.tcb outTcb) := by
             rw [hEq]; exact hOut
           have hLookPost : stPost.objects[objId]? = some (.tcb outTcbNew) := by
-            show (st.objects.insert outTid.toObjId (.tcb outTcbNew)).get? objId = _
+            show (st.objects.insert outTid.toObjId (.tcb outTcbNew))[objId]? = _
             rw [hEq]
-            exact RobinHood.RHTable.get_after_insert_eq _ outTid.toObjId _ hObjInv
+            exact ObjectStore.getElem?_insert_self _ outTid.toObjId _ hObjInv
           refine ⟨outTcb, outTcbNew, hLookPre, hLookPost, rfl, rfl, rfl, rfl, rfl, rfl⟩
         · -- objId ≠ outTid.toObjId: lookup unchanged.
           left
           have hLookPost : stPost.objects[objId]? = st.objects[objId]? := by
-            show (st.objects.insert outTid.toObjId (.tcb outTcbNew)).get? objId = _
-            have hNe : ¬(outTid.toObjId == objId) = true := by
-              intro h; apply hEq; exact (beq_iff_eq.mp h).symm
-            exact RobinHood.RHTable.get_after_insert_ne _ outTid.toObjId objId _ hNe hObjInv
+            show (st.objects.insert outTid.toObjId (.tcb outTcbNew))[objId]? = _
+            exact ObjectStore.getElem?_insert_ne _ _ hEq hObjInv
           exact hLookPost
 
 /-- WS-RC R5.B.2 / Phase Q2: `saveOutgoingContext` preserves the
@@ -613,17 +611,15 @@ theorem saveOutgoingContext_getSchedContext?_eq
         by_cases hScEq : scId.toObjId = outTid.toObjId
         · -- Pre-state at scId.toObjId = outTid.toObjId is a TCB (outTcb), so getSchedContext? returns none.
           have hLookPost : stPost.objects[scId.toObjId]? = some (.tcb outTcbNew) := by
-            show (st.objects.insert outTid.toObjId (.tcb outTcbNew)).get? scId.toObjId = _
+            show (st.objects.insert outTid.toObjId (.tcb outTcbNew))[scId.toObjId]? = _
             rw [hScEq]
-            exact RobinHood.RHTable.get_after_insert_eq _ outTid.toObjId _ hObjInv
+            exact ObjectStore.getElem?_insert_self _ outTid.toObjId _ hObjInv
           have hLookPre : st.objects[scId.toObjId]? = some (.tcb outTcb) := by
             rw [hScEq]; exact hOut
           rw [hLookPost, hLookPre]
         · have hLookPost : stPost.objects[scId.toObjId]? = st.objects[scId.toObjId]? := by
-            show (st.objects.insert outTid.toObjId (.tcb outTcbNew)).get? scId.toObjId = _
-            have hNe : ¬(outTid.toObjId == scId.toObjId) = true := by
-              intro h; apply hScEq; exact (beq_iff_eq.mp h).symm
-            exact RobinHood.RHTable.get_after_insert_ne _ outTid.toObjId scId.toObjId _ hNe hObjInv
+            show (st.objects.insert outTid.toObjId (.tcb outTcbNew))[scId.toObjId]? = _
+            exact ObjectStore.getElem?_insert_ne _ _ hScEq hObjInv
           rw [hLookPost]
 
 /-- WS-RC R5.B.2 / Phase Q2: `saveOutgoingContext` preserves
