@@ -361,7 +361,7 @@ once.  It is `spliceOutMidQueueNode` (`spliceOutMidQueueNode_eq_impl`). -/
 `updateTcb` at that key on the state holding the table: the splice's patches,
 each of the table the one before it left. -/
 private theorem objectsTcbPatch_eq_updateTcb (s : SystemState)
-    (objs : RobinHood.RHTable SeLe4n.ObjId KernelObject) (p : SeLe4n.ThreadId)
+    (objs : ObjectStore) (p : SeLe4n.ThreadId)
     (f : TCB → TCB) :
     { s with objects := match objs[p.toObjId]? with
         | some (.tcb t) => objs.insert p.toObjId (.tcb (f t))
@@ -525,11 +525,11 @@ private theorem optCode_clearedEnd (c : Nat) (tid : SeLe4n.ThreadId) :
       | some t =>
         simp only [queueRemoveBoundary, TCB.queueNext, TCB.queuePrev, Endpoint.withSendQ,
           Endpoint.withReceiveQ, optCode_removedEnd]
-        rw [RobinHood.RHTable.modify_of_get? hEo]
+        rw [ObjectStore.modify_of_getElem? hEo]
         rfl
       | none =>
         simp only [Endpoint.withSendQ, Endpoint.withReceiveQ, optCode_clearedEnd]
-        rw [RobinHood.RHTable.modify_of_get? hEo]
+        rw [ObjectStore.modify_of_getElem? hEo]
         rfl
     · rfl
 

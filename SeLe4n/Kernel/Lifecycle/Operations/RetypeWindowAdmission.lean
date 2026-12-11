@@ -191,7 +191,7 @@ theorem setSlotLinkWords_tablesGrow {s : SystemState} (hInv : s.objects.invExt) 
   | some ob =>
     rcases SystemState.setSlotLinkWords_of_object hob sl f c w with e | ⟨_, e⟩
     · rw [e]
-      exact ⟨RobinHood.RHTable.insert_preserves_invExt _ _ _ hInv,
+      exact ⟨ObjectStore.invExt_insert _ _ _ hInv,
         Nat.le_trans (RobinHood.RHTable.size_insert_le_of_get? s.objects o _ ob hInv
           (by rw [← RHTable_getElem?_eq_get?]; exact hob)) (by omega),
         RobinHood.RHTable.capacity_le_insert _ _ _, rfl, rfl⟩
