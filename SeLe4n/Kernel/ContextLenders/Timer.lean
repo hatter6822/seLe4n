@@ -295,10 +295,10 @@ theorem of_insert {st st' : SystemState} {k : SeLe4n.ObjId} {o : KernelObject}
     (hC : objStackCaller (some o) = objStackCaller st.objects[k]?)
     (hG : bindingViewsGrow ctx st st') (hI : st'.objects.invExt) : LendersStep ctx st st' := by
   have hIns : st'.objects[k]? = some o := by
-    rw [hObj]; simp only [RHTable_getElem?_eq_get?]
+    rw [hObj]
     exact ObjectStore.getElem?_insert_self _ _ _ hInv
   have hNe : ∀ x, x ≠ k → st'.objects[x]? = st.objects[x]? := fun x hx => by
-    rw [hObj]; simp only [RHTable_getElem?_eq_get?]
+    rw [hObj]
     exact ObjectStore.getElem?_insert_ne _ _ hx hInv
   refine ⟨fun hL => lendingLabelsEqual_of_grow hL (contextStacksShrink_of_slot k hNe ?_ ?_ ?_) hG, hI⟩
   · intro s r hs hr
@@ -347,7 +347,7 @@ theorem rewriteObject_schedContext_grow {st : SystemState} {scId : SeLe4n.SchedC
   have hObj := SystemState.rewriteObject_objects st scId.toObjId (.schedContext sc') hA
   have hIns : (st.rewriteObject scId.toObjId (.schedContext sc') hA).objects[scId.toObjId]?
       = some (.schedContext sc') := by
-    rw [hObj]; simp only [RHTable_getElem?_eq_get?]
+    rw [hObj]
     exact ObjectStore.getElem?_insert_self _ _ _ hInv
   refine of_insert hInv hObj (by rw [hRaw]; exact hR) (by rw [hRaw]; rfl) (by rw [hRaw]; rfl)
     (bindingViewsGrow_of_schedContextSlot (fun y hy => ?_) hIns hC)

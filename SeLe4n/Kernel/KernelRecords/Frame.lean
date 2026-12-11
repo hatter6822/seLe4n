@@ -954,7 +954,7 @@ theorem of_agreeOffRunLinks {st st' : SystemState} (h : st'.objectsAgreeOffRunLi
   refine ⟨fun k => view_of_runLinks (h k) ?_, hA, hInv, hW⟩
   have := congrFun hR k
   unfold SystemState.replyViews SystemState.getObject? at this
-  simpa only [RHTable_getElem?_eq_get?] using this
+  exact this
 
 end RecordsFrame
 

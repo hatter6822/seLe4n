@@ -2978,14 +2978,12 @@ theorem unstack {s s1 : SystemState} {x : SeLe4n.ObjId}
       finaliseWriteAny.of_insert (o' := .schedContext { y with scReply := none })
         ((SystemState.getSchedContext?_eq_some_iff _ _ _).mp hG)
         (Or.inl (finaliseWritable_schedContext y)) rfl rfl
-        (by dsimp only; rw [RHTable_getElem?_eq_get?]
-            exact ObjectStore.getElem?_insert_self s1.objects _ _ hI)
+        (by dsimp only; exact ObjectStore.getElem?_insert_self s1.objects _ _ hI)
         (fun oid hne => ObjectStore.getElem?_insert_ne s1.objects _ hne hI), ⟨rfl, rfl, rfl, RobinHood.RHTable.capacity_le_insert _ _ _, rfl, rfl,
           fun _ => ⟨ObjectStore.invExt_insert _ _ _ hI,
             SystemState.asidPoolAt?_of_pointwise (o' := .schedContext { y with scReply := none })
               ((SystemState.getSchedContext?_eq_some_iff _ _ _).mp hG)
-              (by dsimp only; rw [RHTable_getElem?_eq_get?]
-                  exact ObjectStore.getElem?_insert_self s1.objects _ _ hI)
+              (by dsimp only; exact ObjectStore.getElem?_insert_self s1.objects _ _ hI)
               (fun oid hne => ObjectStore.getElem?_insert_ne s1.objects _ hne hI)⟩⟩⟩
 
 /-- **A thread's owner code cleared names no loan**: its binding is its own
@@ -3017,14 +3015,12 @@ theorem cutUnstack {s s1 : SystemState} {scId : SeLe4n.SchedContextId}
         (o' := .schedContext { y with scReply := none })
         ((SystemState.getSchedContext?_eq_some_iff _ _ _).mp hG)
         (Or.inl (finaliseWritable_schedContext y)) rfl rfl
-        (by dsimp only; rw [RHTable_getElem?_eq_get?]
-            exact ObjectStore.getElem?_insert_self s1.objects _ _ hI)
+        (by dsimp only; exact ObjectStore.getElem?_insert_self s1.objects _ _ hI)
         (fun oid hne => ObjectStore.getElem?_insert_ne s1.objects _ hne hI), ⟨rfl, rfl, rfl, RobinHood.RHTable.capacity_le_insert _ _ _, rfl, rfl,
           fun _ => ⟨ObjectStore.invExt_insert _ _ _ hI,
             SystemState.asidPoolAt?_of_pointwise (o' := .schedContext { y with scReply := none })
               ((SystemState.getSchedContext?_eq_some_iff _ _ _).mp hG)
-              (by dsimp only; rw [RHTable_getElem?_eq_get?]
-                  exact ObjectStore.getElem?_insert_self s1.objects _ _ hI)
+              (by dsimp only; exact ObjectStore.getElem?_insert_self s1.objects _ _ hI)
               (fun oid hne => ObjectStore.getElem?_insert_ne s1.objects _ hne hI)⟩⟩⟩
 
 /-- The thread-side cut (seL4-MCS `reply_remove_tcb`): the unstack, then a

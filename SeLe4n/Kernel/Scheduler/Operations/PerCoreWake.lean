@@ -569,8 +569,7 @@ theorem enqueueRunnableOnCore_objectsAgreeOffRunLinks_of_ready
     · subst hEq
       rw [hObjTcb]
       exact ObjectStore.getElem?_insert_self st.objects tid.toObjId (.tcb tcb) hInv
-    · simp only [RHTable_getElem?_eq_get?]
-      exact ObjectStore.getElem?_insert_ne st.objects (.tcb tcb) hEq hInv
+    · exact ObjectStore.getElem?_insert_ne st.objects (.tcb tcb) hEq hInv
 
 /-- WS-SM SM6.A/SM6.B (keystone, wake form): the cross-core `wakeThread` of an
 already-`.ready` thread changes the object store only off the run-queue links. -/

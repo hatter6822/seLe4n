@@ -401,10 +401,7 @@ uninhabited for every `oid`. -/
 theorem default_lifecycleObjectTypeLockstep :
     lifecycleObjectTypeLockstep (default : SystemState) := by
   intro oid obj h
-  simp only [RHTable_getElem?_eq_get?] at h
-  have : (default : SystemState).objects.get? oid = none :=
-    SeLe4n.Kernel.RobinHood.RHTable.getElem?_empty _ _ oid
-  simp [this] at h
+  rw [SystemState.default_objects_getElem?] at h; cases h
 
 /-- WS-AM AM1-B (AL6-C hygiene): `storeObject` preserves the
 lockstep invariant. Both the `objects` and `lifecycle.objectTypes`
@@ -539,10 +536,7 @@ vacuously — its `objects` table is empty, so the premise
 theorem default_untypedRegionsDisjoint :
     untypedRegionsDisjoint (default : SystemState) := by
   intro oid₁ oid₂ ut₁ ut₂ h₁ _ _ _ _
-  simp only [RHTable_getElem?_eq_get?] at h₁
-  have : (default : SystemState).objects.get? oid₁ = none :=
-    SeLe4n.Kernel.RobinHood.RHTable.getElem?_empty _ _ oid₁
-  simp [this] at h₁
+  rw [SystemState.default_objects_getElem?] at h₁; cases h₁
 
 /-- AK8-A: Frame lemma — if `st'.objects = st.objects` (no object-store
 mutation), then `untypedRegionsDisjoint` is preserved. This discharges the
@@ -770,28 +764,16 @@ theorem default_crossSubsystemInvariant :
   · exact (default_registryInvariant).1
   · exact (default_registryInvariant).2
   · intro oid ep h
-    simp only [RHTable_getElem?_eq_get?] at h
-    have : (default : SystemState).objects.get? oid = none :=
-      SeLe4n.Kernel.RobinHood.RHTable.getElem?_empty _ _ oid
-    simp [this] at h
+    rw [SystemState.default_objects_getElem?] at h; cases h
   · -- T5-H: noStaleNotificationWaitReferences — vacuously true for empty objects
     intro oid notif h
-    simp only [RHTable_getElem?_eq_get?] at h
-    have : (default : SystemState).objects.get? oid = none :=
-      SeLe4n.Kernel.RobinHood.RHTable.getElem?_empty _ _ oid
-    simp [this] at h
+    rw [SystemState.default_objects_getElem?] at h; cases h
   · -- Z9-A: schedContextStoreConsistent — vacuously true for empty objects
     intro tid tcb h
-    simp only [RHTable_getElem?_eq_get?] at h
-    have : (default : SystemState).objects.get? tid.toObjId = none :=
-      SeLe4n.Kernel.RobinHood.RHTable.getElem?_empty _ _ tid.toObjId
-    simp [this] at h
+    rw [SystemState.default_objects_getElem?] at h; cases h
   · -- Z9-B: schedContextNotDualBound — vacuously true for empty objects
     intro tid₁ tid₂ tcb₁ tcb₂ scId h₁
-    simp only [RHTable_getElem?_eq_get?] at h₁
-    have : (default : SystemState).objects.get? tid₁.toObjId = none :=
-      SeLe4n.Kernel.RobinHood.RHTable.getElem?_empty _ _ tid₁.toObjId
-    simp [this] at h₁
+    rw [SystemState.default_objects_getElem?] at h₁; cases h₁
   · -- Z9-C: schedContextRunQueueConsistent — vacuously true (empty runnable list)
     intro tid hMem
     have : (default : SystemState).scheduler.runnable = [] := by
@@ -2779,10 +2761,7 @@ def untypedAncestorRegionsDisjoint (st : SystemState) : Prop :=
 theorem default_untypedAncestorRegionsDisjoint :
     untypedAncestorRegionsDisjoint (default : SystemState) := by
   intro oid₁ oid₂ ut₁ ut₂ h₁ _ _ _ _
-  simp only [RHTable_getElem?_eq_get?] at h₁
-  have : (default : SystemState).objects.get? oid₁ = none :=
-    SeLe4n.Kernel.RobinHood.RHTable.getElem?_empty _ _ oid₁
-  simp [this] at h₁
+  rw [SystemState.default_objects_getElem?] at h₁; cases h₁
 
 /-- AN6-C.4 (H-09) operational soundness: on a state where every
     `UntypedObject` has `parent := none` (the condition structurally
