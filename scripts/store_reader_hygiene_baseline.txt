@@ -1145,7 +1145,6 @@ STORE_READ_SPEC_SITE=SeLe4n/Kernel/IPC/Invariant/Defs.lean|currentNotEndpointQue
 STORE_READ_SPEC_SITE=SeLe4n/Kernel/IPC/Invariant/Defs.lean|currentNotOnNotificationWaitList|1
 STORE_READ_SPEC_SITE=SeLe4n/Kernel/IPC/Invariant/Defs.lean|currentThreadIpcReady|1
 STORE_READ_SPEC_SITE=SeLe4n/Kernel/IPC/Invariant/Defs.lean|default_notificationWaiterConsistent|1
-STORE_READ_SPEC_SITE=SeLe4n/Kernel/IPC/Invariant/Defs.lean|default_objects_getElem_none|1
 STORE_READ_SPEC_SITE=SeLe4n/Kernel/IPC/Invariant/Defs.lean|donatedContextIsOwnerFrameHead|1
 STORE_READ_SPEC_SITE=SeLe4n/Kernel/IPC/Invariant/Defs.lean|donatedContextIsOwnerFrameHead_of_donationOwnerValid|1
 STORE_READ_SPEC_SITE=SeLe4n/Kernel/IPC/Invariant/Defs.lean|donatedContextIsOwnerFrameHead_of_no_donation|1

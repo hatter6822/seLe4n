@@ -8784,19 +8784,11 @@ theorem cleanupPreReceiveDonationChecked_never_errors_under_ipcInvariantFull
           (by rw [heldPopOuter?_of_donated (lookupTcb_some_objects st receiver recvTcb hLk) hBind]
               exact outerCallerAcceptable_self_of hOuter.1)
 
-/-- Local helper: the default system state's object store is empty (stated
-over a generic `ObjId` so the source carries no `tid`-keyed raw-lookup
-text). -/
-theorem default_objects_getElem_none (oid : SeLe4n.ObjId) :
-    (default : SystemState).objects[oid]? = none := by
-  simp only [RHTable_getElem?_eq_get?]
-  exact SeLe4n.Kernel.RobinHood.RHTable.getElem?_empty _ _ oid
-
 /-- Local helper: `getTcb?` is `none` for every thread on the default
 state (the object store is empty). -/
 theorem default_getTcb?_none (tid : SeLe4n.ThreadId) :
     (default : SystemState).getTcb? tid = none := by
   unfold SystemState.getTcb?
-  rw [default_objects_getElem_none]
+  rw [SystemState.default_objects_getElem?]
 
 end SeLe4n.Kernel

@@ -2305,12 +2305,12 @@ theorem SystemState.bootEmpty_eq :
   rfl
 
 /-- The boot's empty store holds no object. -/
-@[simp] theorem SystemState.bootEmpty_objects_getElem? (k : SeLe4n.ObjId) :
+theorem SystemState.bootEmpty_objects_getElem? (k : SeLe4n.ObjId) :
     (SystemState.bootEmpty ()).objects[k]? = none :=
   RHTable.getElem?_empty _ _ _
 
 /-- The default state's store holds no object. -/
-@[simp] theorem SystemState.default_objects_getElem? (k : SeLe4n.ObjId) :
+theorem SystemState.default_objects_getElem? (k : SeLe4n.ObjId) :
     (default : SystemState).objects[k]? = none :=
   RHTable.getElem?_empty _ _ _
 
