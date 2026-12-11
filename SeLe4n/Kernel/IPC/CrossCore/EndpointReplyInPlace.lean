@@ -158,7 +158,7 @@ theorem replyOnCore_eq_storeLeg (st : SystemState) (replier c : SeLe4n.ThreadId)
   have hS3 : S2.modifyObject rid.toObjId replyConsumedObject =
       { S2 with objects := (S2.objects.insert rid.toObjId (.reply rp.consumed)) } := by
     unfold SystemState.modifyObject
-    rw [SeLe4n.Kernel.RobinHood.RHTable.modify_of_get? (by exact hO2q)]
+    rw [ObjectStore.modify_of_getElem? (by exact hO2q)]
     rfl
   have hStR : storeObject rid.toObjId (.reply rp.consumed) S2 =
       .ok ((), { S2 with objects := (S2.objects.insert rid.toObjId (.reply rp.consumed)) }) :=

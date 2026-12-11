@@ -144,7 +144,7 @@ theorem abortPendingIpcOnEndpoint_preserves_objects_invExt
       split at hStep <;>
         · simp only [Except.ok.injEq] at hStep
           subst hStep
-          exact RobinHood.RHTable.insert_preserves_invExt st1.objects _ _ hInv1
+          exact ObjectStore.invExt_insert st1.objects _ _ hInv1
 
 /-- WS-OD OD1.2: **the abort writes no scheduler state.**  This is the property
 the cancellation reclaim is built on — `returnDonationToCancelledCaller` writes
@@ -213,7 +213,7 @@ theorem abortPendingIpcOnEndpoint_tcb_lookup
     have hInv1 := endpointQueueRemove_preserves_objects_invExt _ _ _ _ _ hInv hER
     obtain ⟨t1, hk1, hAff1⟩ :=
       endpointQueueRemove_getTcb_upToPlacement epId isReceiveQ tid st st1 hInv hER k t0
-        (by rw [← RHTable_getElem?_eq_get?]; exact hk)
+        hk
     rw [← RHTable_getElem?_eq_get?] at hk1
     split at h
     · simp at h
@@ -385,10 +385,10 @@ theorem abortPendingIpcOnEndpoint_tcb_forward_of_ne
     have hInv1 := endpointQueueRemove_preserves_objects_invExt _ _ _ _ _ hInv hER
     obtain ⟨t1, h1, hI1⟩ := endpointQueueRemove_getTcb_upToField (fun x => x.ipcState)
       (fun _ _ _ _ => rfl) epId isReceiveQ tid st st1 hInv hER k t
-      (by rw [← RHTable_getElem?_eq_get?]; exact hPre)
+      hPre
     obtain ⟨t1', h1', hB1⟩ := endpointQueueRemove_getTcb_upToField (fun x => x.schedContextBinding)
       (fun _ _ _ _ => rfl) epId isReceiveQ tid st st1 hInv hER k t
-      (by rw [← RHTable_getElem?_eq_get?]; exact hPre)
+      hPre
     rw [h1] at h1'
     have hEqT : t1' = t1 := (KernelObject.tcb.inj (Option.some.inj h1')).symm
     rw [← RHTable_getElem?_eq_get?] at h1

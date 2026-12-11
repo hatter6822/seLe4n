@@ -237,14 +237,10 @@ theorem cancelledEndpointWaiter_closes (f : TCB → TCB) (s1 : SystemState) (t :
     show (s1.objects.insert t.toObjId _)[k]? = (sRc.objects.insert t.toObjId _)[k]?
     by_cases hk : k = t.toObjId
     · subst hk
-      rw [RHTable_getElem?_eq_get?, RHTable_getElem?_eq_get?,
-        RobinHood.RHTable.get_after_insert_eq _ _ _ hI1,
-        RobinHood.RHTable.get_after_insert_eq _ _ _ hIRc]
-    · have hne : (t.toObjId == k) = false := by simp [Ne.symm hk]
-      rw [RHTable_getElem?_eq_get?, RHTable_getElem?_eq_get?,
-        RobinHood.RHTable.get_after_insert_ne _ _ _ _ (by simp [hne]) hI1,
-        RobinHood.RHTable.get_after_insert_ne _ _ _ _ (by simp [hne]) hIRc,
-        ← RHTable_getElem?_eq_get?, ← RHTable_getElem?_eq_get?]
+      rw [ObjectStore.getElem?_insert_self _ _ _ hI1,
+        ObjectStore.getElem?_insert_self _ _ _ hIRc]
+    · rw [ObjectStore.getElem?_insert_ne _ _ hk hI1,
+        ObjectStore.getElem?_insert_ne _ _ hk hIRc]
       exact (storeObject_objects_ne s1 sRc t.toObjId k _ hk hI1 hStoreRc).symm
   exact ipcInvariantFull_of_storeAgrees hAgree hFullClr
 
@@ -395,7 +391,7 @@ theorem finaliseUnstackStep_keepsIpcInvariantFull :
     rw [SystemState.updateSchedContext_eq_of_some hG]
     exact ⟨insertObjects_schedContextContentUpdate_preserves_ipcInvariantFull s1 _ y _ hI1 h1
       ((SystemState.getSchedContext?_eq_some_iff _ _ _).mp hG) rfl,
-      RobinHood.RHTable.insert_preserves_invExt _ _ _ hI1⟩
+      ObjectStore.invExt_insert _ _ _ hI1⟩
 
 /-- **A thread's stash cleared in place keeps the bundle**: the in-place rewrite
 agrees, object for object and on the scheduler, with the store of the cleared
@@ -412,12 +408,10 @@ theorem updateTcb_stashCleared_preserves_ipcInvariantFull (s : SystemState)
   show (s.objects.insert tid.toObjId _)[k]? = s1.objects[k]?
   by_cases hk : k = tid.toObjId
   · subst hk
-    rw [storeObject_objects_eq s s1 _ _ hInv hS, RHTable_getElem?_eq_get?,
-      RobinHood.RHTable.get_after_insert_eq _ _ _ hInv]
-  · have hne : (tid.toObjId == k) = false := by simp [Ne.symm hk]
-    rw [storeObject_objects_ne s s1 _ k _ hk hInv hS, RHTable_getElem?_eq_get?,
-      RobinHood.RHTable.get_after_insert_ne _ _ _ _ (by simp [hne]) hInv,
-      ← RHTable_getElem?_eq_get?]
+    rw [storeObject_objects_eq s s1 _ _ hInv hS,
+      ObjectStore.getElem?_insert_self _ _ _ hInv]
+  · rw [storeObject_objects_ne s s1 _ k _ hk hInv hS,
+      ObjectStore.getElem?_insert_ne _ _ hk hInv]
 
 /-- **A stashed reply's unlink keeps the bundle**: the receiver's stash cleared
 in its slot (`updateTcb_stashCleared_preserves_ipcInvariantFull`). -/
@@ -1075,12 +1069,11 @@ theorem cutHeadFrameKeepingContext_preserves_finaliseLoanBundle (s : SystemState
       rw [SystemState.updateTcb_eq_of_some hT] at hFull3 hI3 ⊢
       have hAt : (s2.objects.insert holder.toObjId (.tcb { ht with scBindingOwnerCode := 0 }))[holder.toObjId]? =
           some (.tcb { ht with scBindingOwnerCode := 0 }) :=
-        RobinHood.RHTable.get_after_insert_eq s2.objects _ _ hI2
+        ObjectStore.getElem?_insert_self s2.objects _ _ hI2
       have hNe3 : ∀ k : SeLe4n.ObjId, k ≠ holder.toObjId →
           (s2.objects.insert holder.toObjId (.tcb { ht with scBindingOwnerCode := 0 }))[k]? =
             s2.objects[k]? :=
-        fun k hk => RobinHood.RHTable.get_after_insert_ne s2.objects _ k _
-          (fun e => hk (eq_of_beq e).symm) hI2
+        fun k hk => ObjectStore.getElem?_insert_ne s2.objects _ hk hI2
       have hHk : holder.toObjId ≠ rid.toObjId := by
         intro e; rw [e, hRid2] at hTo; cases hTo
       have hHs : holder.toObjId ≠ scId.toObjId := by

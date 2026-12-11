@@ -4629,10 +4629,9 @@ theorem donationChainFrame_of_objects_insert
     by_cases hk : k = k0
     · subst hk
       rw [if_pos rfl]
-      exact RobinHood.RHTable.get_after_insert_eq st.objects k obj hInv
+      exact ObjectStore.getElem?_insert_self st.objects k obj hInv
     · rw [if_neg hk]
-      exact RobinHood.RHTable.get_after_insert_ne st.objects k0 k obj
-        (by simpa using fun h => hk h.symm) hInv
+      exact ObjectStore.getElem?_insert_ne st.objects obj hk hInv
   refine ⟨fun k => ?_, fun k => ?_, fun k r' hR hC => ?_⟩
   · show replyStackLinks? ((st.objects.insert k0 obj)[k]?) = _
     rw [hPoint k]

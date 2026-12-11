@@ -396,7 +396,7 @@ theorem cancelIpcBlocking_notification_inPlace {st : SystemState}
   unfold removeFromNotificationWaitQueue
   simp only [hT, hB, SystemState.getNotificationWitnessed?_eq_some hN]
   unfold SystemState.rewriteObject SystemState.modifyObject
-  rw [RobinHood.RHTable.modify_of_get? (show st.objects.get? notificationId = _ from hNo)]
+  rw [ObjectStore.modify_of_getElem? (show st.objects.get? notificationId = _ from hNo)]
   by_cases hH : ntfn.waitHead = some t <;> simp [hH, cancelledNotificationObject]
 
 /-- **`cancelNotificationQueue` as compiled**: each admitted head is cancelled

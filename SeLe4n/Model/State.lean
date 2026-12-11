@@ -3146,7 +3146,7 @@ theorem storeObject_inserted_object_lookup (st : SystemState)
     (id : SeLe4n.ObjId) (obj : KernelObject)
     (hObjInv : st.objects.invExt) :
     ∀ result, storeObject id obj st = .ok ((), result) →
-      result.objects.get? id = some obj := by
+      result.objects[id]? = some obj := by
   intro result hRun
   unfold storeObject at hRun
   cases hRun

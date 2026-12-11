@@ -354,8 +354,7 @@ theorem enqueueRunnableOnCore_runnable (st : SystemState) (c : Concurrency.CoreI
     (enqueueRunnableOnCore_objectsAgree_marked st c tid tcb hT hD)
   refine hM.runnable ⟨(tcb.setIpcState .ready), ?_, rfl, ha⟩
   unfold SystemState.getTcb?
-  simp only [RHTable_getElem?_eq_get?]
-  rw [RobinHood.RHTable.get_after_insert_eq st.objects _ _ hInv]
+  rw [ObjectStore.getElem?_insert_self st.objects _ _ hInv]
 
 /-- The wake of an active thread current on no core, on its home core: the
 `.ready` mark and the link-writing enqueue keep every current thread off the

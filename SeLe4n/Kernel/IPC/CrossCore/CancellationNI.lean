@@ -741,9 +741,9 @@ theorem removeFromNotificationWaitQueue_preserves_projection_high (ctx : Labelin
         refine (unlinkNtfnNeighbours_preserves_projection_high ctx observer _ _ _
           (fun p hp => ?_) (fun n hn => objectHigh_of_threadLabel_eq hValid hVictimHigh (hNx n hn))
           (SystemState.updateTcb_preserves_objects_invExt _ _ _
-            (RobinHood.RHTable.insert_preserves_invExt _ _ _ hObjInv))).trans
+            (ObjectStore.invExt_insert _ _ _ hObjInv))).trans
           ((updateTcb_high_preserves_projection ctx observer _ victim _ hObjHigh
-            (RobinHood.RHTable.insert_preserves_invExt _ _ _ hObjInv)).trans
+            (ObjectStore.invExt_insert _ _ _ hObjInv)).trans
             (objects_insert_preserves_projection_high ctx observer st oid _ hOHigh hObjInv))
         split at hp
         · cases hp

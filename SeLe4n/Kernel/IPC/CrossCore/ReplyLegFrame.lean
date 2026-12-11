@@ -34,14 +34,12 @@ theorem objects_modifyObject_ne (s : SystemState) (k : SeLe4n.ObjId) (F : Kernel
     (x : SeLe4n.ObjId) (hx : x ≠ k) :
     (s.modifyObject k F).objects[x]? = s.objects[x]? := by
   rw [SystemState.modifyObject_eq_mapValueAt _ _ _]
-  simp only [RHTable_getElem?_eq_get?]
-  rw [RHTable.get?_mapValueAt, if_neg (fun h => hx (beq_iff_eq.mp h).symm)]
+  rw [ObjectStore.getElem?_mapValueAt, if_neg (fun h => hx h.symm)]
 
 theorem objects_modifyObject_self (s : SystemState) (k : SeLe4n.ObjId) (F : KernelObject → KernelObject) :
     (s.modifyObject k F).objects[k]? = (s.objects[k]?).map F := by
   rw [SystemState.modifyObject_eq_mapValueAt _ _ _]
-  simp only [RHTable_getElem?_eq_get?]
-  rw [RHTable.get?_mapValueAt, if_pos (beq_self_eq_true _)]
+  rw [ObjectStore.getElem?_mapValueAt, if_pos rfl]
 
 /-- **Off the answered caller and its reply object, the reply's writes touch
 only links.** -/

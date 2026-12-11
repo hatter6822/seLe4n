@@ -709,7 +709,7 @@ no `Option` carries the looked-up record; otherwise the specification's body. -/
         simp only []
         by_cases hL : storeLeavesIndexAndTypes st tid.toObjId .tcb = true
         · rw [if_pos hL, storeObject_eq_of_leaves (obj := .tcb (f tcb)) hL]
-          simp only [SystemState.modifyObject, SeLe4n.Kernel.RobinHood.RHTable.modify_of_get? hx]
+          simp only [SystemState.modifyObject, ObjectStore.modify_of_getElem? hx]
           rfl
         · rw [if_neg hL]
       | _ =>
@@ -1208,20 +1208,18 @@ theorem ntfnLinksRewritten.updateTcb {st s : SystemState} (h : ntfnLinksRewritte
   | some t =>
     rw [SystemState.updateTcb_eq_of_some hG]
     have hT := (SystemState.getTcb?_eq_some_iff s p t).mp hG
-    refine ⟨?_, RobinHood.RHTable.insert_preserves_invExt _ _ _ hInv, fun k => ?_⟩
+    refine ⟨?_, ObjectStore.invExt_insert _ _ _ hInv, fun k => ?_⟩
     · generalize s.objects.insert p.toObjId (.tcb (f t)) = O
       rw [hEq]
-    simp only [RHTable_getElem?_eq_get?] at hT ⊢
     by_cases hk : p.toObjId = k
     · subst hk
-      rw [SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq _ _ _ hInv]
+      rw [ObjectStore.getElem?_insert_self _ _ _ hInv]
       have := hRel p.toObjId
       simp only [RHTable_getElem?_eq_get?, hT] at this
       rcases this with h | ⟨t0, t1, h0, h1, hR⟩
       · exact Or.inr ⟨t, f t, h.symm, rfl, hf t⟩
       · cases h1; exact Or.inr ⟨t0, f t, h0, rfl, (hf t).trans hR⟩
-    · rw [SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_ne _ _ _ _
-        (fun hb => hk (eq_of_beq hb)) hInv]
+    · rw [ObjectStore.getElem?_insert_ne _ _ (Ne.symm hk) hInv]
       simpa only [RHTable_getElem?_eq_get?] using hRel k
 
 /-- A TCB before is a link rewrite of itself after. -/
@@ -11009,7 +11007,7 @@ theorem notificationWaitPark_badge_path_notification
               storeObject_objects_eq st pair.2 notifId (.notification newNtfn) hObjInv hStore
             have hPairObjInv : pair.2.objects.invExt := by
               unfold storeObject at hStore; cases hStore
-              exact RobinHood.RHTable.insert_preserves_invExt _ _ _ hObjInv
+              exact ObjectStore.invExt_insert _ _ _ hObjInv
             have hNtfnPreserved : st2.objects[notifId]? = some (.notification newNtfn) :=
               storeTcbIpcState_preserves_notification pair.2 st2 waiter .ready notifId newNtfn hNtfnStored hPairObjInv hTcb
             exact ⟨newNtfn, hNtfnPreserved, rfl⟩

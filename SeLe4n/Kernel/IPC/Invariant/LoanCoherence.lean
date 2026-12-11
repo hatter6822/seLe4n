@@ -128,9 +128,8 @@ theorem of_insert {st st' : SystemState} {k : SeLe4n.ObjId} {o o' : KernelObject
   rw [hO]
   by_cases e : oid = k
   · subst e
-    exact Or.inr ⟨o, o', hPre, RobinHood.RHTable.get_after_insert_eq st.objects oid o' hInv, hK⟩
-  · exact Or.inl (RobinHood.RHTable.get_after_insert_ne st.objects k oid o'
-      (by intro h; exact e (eq_of_beq h).symm) hInv)
+    exact Or.inr ⟨o, o', hPre, ObjectStore.getElem?_insert_self st.objects oid o' hInv, hK⟩
+  · exact Or.inl (ObjectStore.getElem?_insert_ne st.objects o' e hInv)
 
 /-- **Writes off the run-queue links keep it**: a thread's reply link and
 binding are no run-queue link, and every other object is kept. -/
@@ -257,9 +256,8 @@ theorem loanWriteOff.of_insert {c : SeLe4n.ThreadId} {st st' : SystemState} {k :
   rw [hO]
   by_cases e : oid = k
   · subst e
-    exact Or.inr ⟨o, o', hPre, RobinHood.RHTable.get_after_insert_eq st.objects oid o' hInv, hK⟩
-  · exact Or.inl (RobinHood.RHTable.get_after_insert_ne st.objects k oid o'
-      (by intro h; exact e (eq_of_beq h).symm) hInv)
+    exact Or.inr ⟨o, o', hPre, ObjectStore.getElem?_insert_self st.objects oid o' hInv, hK⟩
+  · exact Or.inl (ObjectStore.getElem?_insert_ne st.objects o' e hInv)
 
 /-- **The lent-context fact survives a frame that lets go of the reply link of
 a thread that lends to no one.** -/

@@ -187,7 +187,7 @@ theorem endpointEnqueue_inPlace_eq (st : SystemState) (endpointId : SeLe4n.ObjId
   have hMo : st.modifyObject endpointId
       (enqueueEndpoint isReceiveQ tid (ThreadId.optCode tail?)) = S1 := by
     rw [hS1]; unfold SystemState.modifyObject
-    rw [SeLe4n.Kernel.RobinHood.RHTable.modify_of_get? hE]
+    rw [ObjectStore.modify_of_getElem? hE]
   have hNotV : ∀ o, st.objects[endpointId]? = some o → o.objectType =
       (enqueueEndpoint isReceiveQ tid (ThreadId.optCode tail?) (.endpoint ep)).objectType := by
     intro o ho; rw [hE] at ho; cases ho; simp only [enqueueEndpoint]; split <;> rfl
@@ -295,7 +295,7 @@ theorem storeEndpointEnqueue_replySlotInPlace (st : SystemState) (endpointId : S
         (st.objects.insert endpointId
           (enqueueEndpoint isReceiveQ tid (ThreadId.optCode tail?) (.endpoint ep))) } := by
     unfold SystemState.modifyObject
-    rw [SeLe4n.Kernel.RobinHood.RHTable.modify_of_get? hE]
+    rw [ObjectStore.modify_of_getElem? hE]
   have hF1 : ∀ k, (st.modifyObject endpointId
       (enqueueEndpoint isReceiveQ tid (ThreadId.optCode tail?))).objects.findsKey k =
         st.objects.findsKey k := fun k => by

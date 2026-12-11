@@ -213,7 +213,7 @@ theorem returnDonatedSchedContextResolved_eq_inPlace (st : SystemState)
         { x with prev := none, next := none }) =
       { S1 with objects := S1.objects.insert hr.toObjId (.reply { r with prev := none, next := none }) } := by
     unfold SystemState.modifyObject
-    rw [SeLe4n.Kernel.RobinHood.RHTable.modify_of_get? (by exact hR1)]
+    rw [ObjectStore.modify_of_getElem? (by exact hR1)]
     rfl
   rw [hM2]
   have hFr1 := (hK1 _).trans hFr
@@ -264,7 +264,7 @@ theorem returnDonatedSchedContextResolved_eq_inPlace (st : SystemState)
       · show S2.modifyObject b.toObjId (SystemState.mapReplyObject fun x =>
             { x with next := r.next }) = _
         unfold SystemState.modifyObject
-        rw [SeLe4n.Kernel.RobinHood.RHTable.modify_of_get? (by exact hB2), hNext]
+        rw [ObjectStore.modify_of_getElem? (by exact hB2), hNext]
         rfl
       · exact (RobinHood.RHTable.get?_insert_ne_of_findsKey _ _ hFb2 hBOw).trans hTO2
       · exact (RobinHood.RHTable.get?_insert_ne_of_findsKey _ _ hFb2 hBH).trans hTH2

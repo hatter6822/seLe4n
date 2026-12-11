@@ -34,10 +34,9 @@ theorem replyViews_storeObject {st st' : SystemState} {k : ObjId} {obj : KernelO
     st'.replyViews x = if k = x then objReplyView (some obj) else st.replyViews x := by
   unfold storeObject at h; cases h
   unfold replyViews getObject?
-  simp only [RHTable_getElem?_eq_get?]
-  split
-  · rename_i hx; subst hx; rw [RHTable.get_after_insert_eq _ _ _ hInv]
-  · rename_i hx; rw [RHTable.get_after_insert_ne _ _ _ _ (fun hb => hx (eq_of_beq hb)) hInv]
+  by_cases hx : k = x
+  · subst hx; rw [if_pos rfl, ObjectStore.getElem?_insert_self _ _ _ hInv]
+  · rw [if_neg hx, ObjectStore.getElem?_insert_ne _ _ (Ne.symm hx) hInv]
 
 /-- **A TCB stored over a TCB maps that thread's view.** -/
 theorem replyViews_storeObject_tcb {st st' : SystemState} {t : ThreadId} {old new : TCB}
@@ -565,7 +564,6 @@ theorem endpointQueueRemove_replyViews_eq {eid : ObjId} {isRecv : Bool} {tid : T
     (h : endpointQueueRemove eid isRecv tid st = .ok st') : st'.replyViews = st.replyViews :=
   replyViews_eq_of_tcbs
     (fun k t0 hk => by
-      rw [RHTable_getElem?_eq_get?] at hk
       obtain ⟨t', h', hv⟩ := endpointQueueRemove_getTcb_upToField TCB.replyView
         (fun _ _ _ _ => rfl) _ _ _ _ _ hInv h k t0 hk
       rw [← RHTable_getElem?_eq_get?] at h'

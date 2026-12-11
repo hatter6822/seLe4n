@@ -77,7 +77,7 @@ private theorem restoreToReadyStaging_linkFrame_frame (st : SystemState)
         rw [restoreToReadyStaging_eq]
         simp only [hT]
         exact (SystemState.getTcb?_eq_some_iff _ x _).mpr
-          (SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq st.objects x.toObjId _ hInv)
+          (ObjectStore.getElem?_insert_self st.objects x.toObjId _ hInv)
       rw [hPost, hT]
       cases restart with
       | false => simp [restoredTcb, TCB.placement, TCB.linkFrame]
@@ -226,7 +226,6 @@ theorem endpointQueueRemove_yieldLinksKept (endpointId : SeLe4n.ObjId) (isReceiv
     (h : endpointQueueRemove endpointId isReceiveQ tid st = .ok st') : YieldLinksKept st' st :=
   .of_frames
     (fun a t ha => by
-      rw [RHTable_getElem?_eq_get?] at ha
       obtain ⟨t', h', e⟩ := endpointQueueRemove_getTcb_upToField TCB.yieldToCode
         (fun _ _ _ _ => rfl) endpointId isReceiveQ tid st st' hInv h a t ha
       exact ⟨t', by rw [RHTable_getElem?_eq_get?]; exact h', e⟩)
