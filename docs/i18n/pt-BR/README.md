@@ -113,9 +113,11 @@ apontam para ela.
   retype aloca apenas as células do novo objeto. O portão de heap do QEMU
   (`scripts/test_qemu_heap_allocations_per_syscall.sh`) mede cada entrada na
   imagem inicializada e falha em qualquer outra contagem
-- **Estruturas de dados** — o armazém de objetos e os mapeamentos de VSpace são
-  tabelas hash Robin Hood verificadas (`RHTable`, com `distCorrect`,
-  `noDupKeys` e `probeChainDominant`); um CNode é um vetor plano de `2^radix`
+- **Estruturas de dados** — o armazém de objetos é um vetor indexado pelo
+  identificador do objeto (`ObjectStore`), então uma busca ou uma escrita toca
+  uma única célula; os mapeamentos de cada espaço de endereçamento são uma
+  tabela hash Robin Hood verificada (`RHTable`, com `distCorrect`, `noDupKeys` e
+  `probeChainDominant`); um CNode é um vetor plano de `2^radix`
   slots, como no seL4; filas de execução, filas de endpoint e de notificação e
   esperas de resposta são encadeadas pelos TCBs, cada uma com uma fila
   abstrata fantasma cuja concordância com os elos é provada
@@ -287,7 +289,7 @@ SeLe4n/
 │   ├── Architecture/            VSpace (W^X), page tables, TLB/cache models, decode, trap frame
 │   ├── InformationFlow/         N-domain policy, projection, enforcement, NI proofs
 │   ├── Concurrency/             Lock model, memory model, per-core runtime
-│   ├── RobinHood/               Verified Robin Hood hash table (RHTable)
+│   ├── RobinHood/               Verified Robin Hood hash table (RHTable), for VSpace mappings
 │   ├── RadixTree/               CNode radix view and its bridge to the slot array
 │   ├── FrozenOps/               Frozen-state operations + commutativity proofs
 │   └── CrossSubsystem.lean      Cross-subsystem invariant composition
@@ -322,7 +324,7 @@ prova. O mapa de subsistemas é [`docs/DEVELOPMENT.md`](../../../docs/DEVELOPMEN
 | **Fluxo de informação** | Partição binária alto/baixo | Política configurável de N domínios, fronteira de aplicação fixada por `enforcementBoundaryExtended_count`, um teorema de não interferência por passo, e uma trilha de auditoria controlada por capacidade para cada desclassificação autorizada |
 | **Herança de prioridade** | Fora do núcleo | PIP transitivo verificado por máquina, sem ciclos de bloqueio, com um teorema de inversão limitada |
 | **Latência limitada** | Sem limite WCRT formal | `wcrtBound D L_max N B P = D × L_max + N × (B + P)`, provado sobre os módulos de vivacidade |
-| **Armazém de objetos** | Objetos em endereços físicos | Tabelas hash Robin Hood verificadas (`RHTable`); CNodes são vetores planos de slots como no seL4 |
+| **Armazém de objetos** | Objetos em endereços físicos | Um vetor indexado pelo identificador do objeto: uma busca ou escrita é uma célula; CNodes são vetores planos de slots como no seL4 |
 | **Mapeamento de memória** | W^X não imposto pelo núcleo | W^X imposto por quadro como invariante; verificações de tipo de memória recusam um alias sem cache da RAM |
 | **Gerenciamento de serviços** | Fora do núcleo | Registro de serviços controlado por capacidade no endpoint; política de dependências em espaço de usuário |
 | **Provas** | Isabelle/HOL, sobre o C por refinamento | Lean 4, junto às transições executáveis; zero sorry/axiom (contagem na tabela acima) |

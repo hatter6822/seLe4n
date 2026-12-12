@@ -95,7 +95,7 @@ capabilityInvariantBundle :=
 
 `cdtAcyclicity` and `cdtCompleteness` are the capability derivation tree's
 structural guarantees — the two that make revocation terminate and make it
-complete. `objects.invExt` is the Robin Hood table's own well-formedness
+complete. `objects.invExt` is the object store's well-formedness
 (§3.6), carried here because capability lookup goes through it.
 `capTargetKindBacked` (since `v0.37.13`) says a Reply capability names a Reply
 and a slot capability names a CNode; `capabilityInvariantBundle_objectCapsBacked`
@@ -633,11 +633,17 @@ its two conjuncts were removed at `v0.36.145`.
 
 ### 3.6 Data structures — `RobinHood/`, `RadixTree/`
 
-The object store is a verified **Robin Hood hash table**. `RHTable.invExt`
-bundles well-formedness, distance correctness, key uniqueness and probe-chain
-dominance; `allTablesInvExtK` lifts it over every map and set field of
-`SystemState`. Lookup soundness, insertion preservation and resize correctness
-are proven, so the O(1) claim is a theorem rather than a benchmark.
+The object store is an **array indexed by object id** (`ObjectStore`), so a
+lookup or a write touches one cell. `ObjectStore.invExt` is its well-formedness
+(its count is the number of stored objects), and `SystemState.allTablesInvExtK`
+states it with room to spare. Every id the object index holds is below
+`maxObjects` (`SystemState.objectIndexBounded`), so no deployed insert grows the
+array (`SystemState.objects_insert_eq_insertNoResize`).
+
+Each address space's mappings are a verified **Robin Hood hash table**.
+`RHTable.invExt` bundles well-formedness, distance correctness, key uniqueness
+and probe-chain dominance. Lookup soundness, insertion preservation and resize
+correctness are proven, so the O(1) claim is a theorem rather than a benchmark.
 
 The CNode radix tree is a verified flat-array structure with the same
 treatment.

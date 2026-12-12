@@ -48,8 +48,10 @@ Hood table's object-store code is deleted.
   id below the largest (the sender's capability-address frame moved to
   `builderSenderFrameId`). Fixture states still hold ids past `0x10_0000`, so
   their facts are proved by the store's lemmas, not by evaluation.
-- **Docs.** Comments that called the object store a hash table now name the
-  array.
+- **Docs.** The README, its 11 translations, GitBook chapters 02, 03, 04 and
+  12, the claim index and the spec describe the object store as the array and
+  the Robin Hood table as the mapping maps' alone; comments that called the
+  object store a hash table now name the array.
 
 ## v0.37.144 — object ids are dense
 

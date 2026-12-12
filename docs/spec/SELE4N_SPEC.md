@@ -4937,8 +4937,8 @@ alongside the latent inventory (closing SMP-H3).
    - **SM3.E.5 — commutativity**: ≥8 lemmas at two honest fidelities —
      structural `actionsCommute` for read-only and disjoint-subsystem
      pairs; observational `objStoreEquiv` for write/write on distinct
-     objects (the Robin-Hood store's slot layout is insertion-order-
-     dependent, and conflict-serializability is an observational
+     objects (the store's array growth is insertion-order-dependent,
+     and conflict-serializability is an observational
      property, so this is faithful).
    - **SM3.E.6 — `singleCore_proof_preservation` (Corollary 2.1.11)**:
      the pre→post meta-theorem lifting single-core theorems to SMP,

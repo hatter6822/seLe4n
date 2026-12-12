@@ -114,9 +114,10 @@ folgenden Punkte verweisen darauf.
   eines Retype alloziert nur die Zellen des neuen Objekts. Das QEMU-Heap-Gate
   (`scripts/test_qemu_heap_allocations_per_syscall.sh`) misst jeden Eintrag
   auf dem gebooteten Image und schlägt bei jeder anderen Zahl fehl
-- **Datenstrukturen** — Objektspeicher und VSpace-Mappings sind verifizierte
-  Robin-Hood-Hashtabellen (`RHTable`, mit `distCorrect`, `noDupKeys` und
-  `probeChainDominant`); ein CNode ist ein flaches Array aus `2^radix` Slots,
+- **Datenstrukturen** — der Objektspeicher ist ein nach Objekt-ID indiziertes
+  Array (`ObjectStore`), ein Lesen oder Schreiben berührt also eine Zelle; die
+  Mappings jedes Adressraums sind eine verifizierte Robin-Hood-Hashtabelle
+  (`RHTable`, mit `distCorrect`, `noDupKeys` und `probeChainDominant`); ein CNode ist ein flaches Array aus `2^radix` Slots,
   wie in seL4; Run-Queues, Endpoint- und Notification-Warteschlangen und
   Reply-Wartende sind über die TCBs verkettet, jeweils mit einer abstrakten
   Geister-Warteschlange, deren Übereinstimmung mit den Verweisen bewiesen ist
@@ -288,7 +289,7 @@ SeLe4n/
 │   ├── Architecture/            VSpace (W^X), page tables, TLB/cache models, decode, trap frame
 │   ├── InformationFlow/         N-domain policy, projection, enforcement, NI proofs
 │   ├── Concurrency/             Lock model, memory model, per-core runtime
-│   ├── RobinHood/               Verified Robin Hood hash table (RHTable)
+│   ├── RobinHood/               Verified Robin Hood hash table (RHTable), for VSpace mappings
 │   ├── RadixTree/               CNode radix view and its bridge to the slot array
 │   ├── FrozenOps/               Frozen-state operations + commutativity proofs
 │   └── CrossSubsystem.lean      Cross-subsystem invariant composition
@@ -323,7 +324,7 @@ Datei steht in [`docs/codebase_map.json`](../../../docs/codebase_map.json).
 | **Informationsfluss** | Binäre High/Low-Partition | Konfigurierbare Richtlinie mit N Domänen, eine durch `enforcementBoundaryExtended_count` festgelegte Durchsetzungsgrenze, ein Nichtinterferenz-Theorem pro Schritt und ein capability-gesteuerter Audit-Pfad für jede genehmigte Deklassifizierung |
 | **Prioritätsvererbung** | Nicht im Kernel | Maschinell geprüfte transitive PIP ohne Blockierungszyklen, mit einem Theorem zur beschränkten Inversion |
 | **Beschränkte Latenz** | Keine formale WCRT-Schranke | `wcrtBound D L_max N B P = D × L_max + N × (B + P)`, bewiesen über die Liveness-Module |
-| **Objektspeicher** | Objekte an physischen Adressen | Verifizierte Robin-Hood-Hashtabellen (`RHTable`); CNodes sind flache Slot-Arrays wie in seL4 |
+| **Objektspeicher** | Objekte an physischen Adressen | Ein nach Objekt-ID indiziertes Array: Lesen oder Schreiben ist eine Zelle; CNodes sind flache Slot-Arrays wie in seL4 |
 | **Speicher-Mapping** | W^X vom Kernel nicht erzwungen | W^X pro Frame als Invariante erzwungen; Speichertyp-Prüfungen lehnen einen ungecachten Alias von RAM ab |
 | **Dienstverwaltung** | Nicht im Kernel | Capability-gesteuerte Service-Registry am Endpoint; Abhängigkeitsrichtlinie im Userspace |
 | **Beweise** | Isabelle/HOL, über den C-Code per Verfeinerung | Lean 4, neben den ausführbaren Übergängen; null sorry/axiom (Anzahl in der Tabelle oben) |

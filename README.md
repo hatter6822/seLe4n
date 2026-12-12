@@ -110,9 +110,10 @@ pointers into it.
   the new object's own cells. The QEMU heap gate
   (`scripts/test_qemu_heap_allocations_per_syscall.sh`) reads every entry on
   the booted image and fails on any other count
-- **Data structures** — the object store and VSpace mappings are verified
-  Robin Hood hash tables (`RHTable`, with `distCorrect`, `noDupKeys` and
-  `probeChainDominant`); a CNode is a flat array of `2^radix` slots, as in
+- **Data structures** — the object store is an array indexed by object id
+  (`ObjectStore`), so a lookup or a write touches one cell; each address
+  space's mappings are a verified Robin Hood hash table (`RHTable`, with
+  `distCorrect`, `noDupKeys` and `probeChainDominant`); a CNode is a flat array of `2^radix` slots, as in
   seL4; run queues, endpoint and notification queues and reply waiters are
   linked through the TCBs, each with a ghost abstract queue the links are
   proven to agree with
@@ -290,7 +291,7 @@ SeLe4n/
 │   ├── Architecture/            VSpace (W^X), page tables, TLB/cache models, decode, trap frame
 │   ├── InformationFlow/         N-domain policy, projection, enforcement, NI proofs
 │   ├── Concurrency/             Lock model, memory model, per-core runtime
-│   ├── RobinHood/               Verified Robin Hood hash table (RHTable)
+│   ├── RobinHood/               Verified Robin Hood hash table (RHTable), for VSpace mappings
 │   ├── RadixTree/               CNode radix view and its bridge to the slot array
 │   ├── FrozenOps/               Frozen-state operations + commutativity proofs
 │   └── CrossSubsystem.lean      Cross-subsystem invariant composition
@@ -324,7 +325,7 @@ per-file inventory, see [`docs/codebase_map.json`](docs/codebase_map.json).
 | **Information flow** | Binary high/low partition | N-domain configurable policy, an enforcement boundary pinned by `enforcementBoundaryExtended_count`, a non-interference theorem per step, and a capability-gated audit trail for every authorized declassification |
 | **Priority inheritance** | Not in the kernel | Machine-checked transitive PIP with freedom from blocking cycles and a bounded-inversion theorem |
 | **Bounded latency** | No formal WCRT bound | `wcrtBound D L_max N B P = D × L_max + N × (B + P)`, proven over the liveness modules |
-| **Object store** | Objects at physical addresses | Verified Robin Hood hash tables (`RHTable`); CNodes are flat slot arrays as in seL4 |
+| **Object store** | Objects at physical addresses | An array indexed by object id: a lookup or a write is one cell; CNodes are flat slot arrays as in seL4 |
 | **Memory mapping** | W^X not enforced by the kernel | W^X enforced per frame as an invariant; memory-type checks refuse an uncached alias of RAM |
 | **Service management** | Not in kernel | Capability-gated service registry on the endpoint; dependency policy in user space |
 | **Proofs** | Isabelle/HOL, over C via refinement | Lean 4, co-located with the executable transitions; zero sorry/axiom (count in the [Current state](#current-state) table) |

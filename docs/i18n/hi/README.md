@@ -96,8 +96,10 @@ seLe4n Lean 4 में शुरू से बनाया गया एक म
   प्रवेश कोई हीप आवंटन नहीं करते; retype की कटाई केवल नए ऑब्जेक्ट की अपनी सेलें आवंटित
   करती है। QEMU हीप गेट (`scripts/test_qemu_heap_allocations_per_syscall.sh`) बूट हुई
   इमेज पर हर प्रवेश मापता है और किसी अन्य गिनती पर विफल होता है
-- **डेटा संरचनाएँ** — ऑब्जेक्ट स्टोर और VSpace मैपिंग सत्यापित Robin Hood हैश तालिकाएँ
-  हैं (`RHTable`, `distCorrect`, `noDupKeys` और `probeChainDominant` सहित); CNode seL4
+- **डेटा संरचनाएँ** — ऑब्जेक्ट स्टोर ऑब्जेक्ट आईडी से अनुक्रमित सरणी है (`ObjectStore`),
+  इसलिए हर पढ़ना या लिखना एक ही सेल छूता है; हर एड्रेस स्पेस की मैपिंग एक सत्यापित
+  Robin Hood हैश तालिका है (`RHTable`, `distCorrect`, `noDupKeys` और
+  `probeChainDominant` सहित); CNode seL4
   की तरह `2^radix` स्लॉटों की सपाट सरणी है; रन कतारें, एंडपॉइंट और नोटिफ़िकेशन कतारें
   तथा उत्तर-प्रतीक्षक TCB के ज़रिए जुड़े हैं, हर एक के साथ एक भूतिया अमूर्त कतार जिसकी
   लिंकों से सहमति सिद्ध है
@@ -260,7 +262,7 @@ SeLe4n/
 │   ├── Architecture/            VSpace (W^X), page tables, TLB/cache models, decode, trap frame
 │   ├── InformationFlow/         N-domain policy, projection, enforcement, NI proofs
 │   ├── Concurrency/             Lock model, memory model, per-core runtime
-│   ├── RobinHood/               Verified Robin Hood hash table (RHTable)
+│   ├── RobinHood/               Verified Robin Hood hash table (RHTable), for VSpace mappings
 │   ├── RadixTree/               CNode radix view and its bridge to the slot array
 │   ├── FrozenOps/               Frozen-state operations + commutativity proofs
 │   └── CrossSubsystem.lean      Cross-subsystem invariant composition
@@ -294,7 +296,7 @@ rust/                            sele4n-types, sele4n-abi, sele4n-sys, sele4n-ha
 | **सूचना प्रवाह** | द्विआधारी high/low विभाजन | विन्यास-योग्य N-डोमेन नीति, `enforcementBoundaryExtended_count` द्वारा तय प्रवर्तन सीमा, प्रति चरण एक अहस्तक्षेप प्रमेय, और हर अधिकृत डीक्लासिफ़िकेशन के लिए capability-नियंत्रित ऑडिट ट्रेल |
 | **प्राथमिकता वंशानुक्रम** | कर्नेल में नहीं | अवरोध-चक्र-मुक्त, मशीन-जाँचित सकर्मक PIP, सीमित व्युत्क्रम प्रमेय सहित |
 | **सीमित विलंब** | कोई औपचारिक WCRT सीमा नहीं | `wcrtBound D L_max N B P = D × L_max + N × (B + P)`, लाइवनेस मॉड्यूलों पर सिद्ध |
-| **ऑब्जेक्ट स्टोर** | भौतिक पतों पर ऑब्जेक्ट | सत्यापित Robin Hood हैश तालिकाएँ (`RHTable`); CNode seL4 की तरह सपाट स्लॉट सरणियाँ |
+| **ऑब्जेक्ट स्टोर** | भौतिक पतों पर ऑब्जेक्ट | ऑब्जेक्ट आईडी से अनुक्रमित सरणी: पढ़ना या लिखना एक सेल है; CNode seL4 की तरह सपाट स्लॉट सरणियाँ |
 | **मेमोरी मैपिंग** | कर्नेल W^X लागू नहीं करता | प्रति फ़्रेम W^X अपरिवर्तनीय के रूप में लागू; मेमोरी-प्रकार जाँचें RAM के बिना-कैश उपनाम को अस्वीकार करती हैं |
 | **सेवा प्रबंधन** | कर्नेल से बाहर | एंडपॉइंट पर capability-नियंत्रित सेवा रजिस्ट्री; निर्भरता नीति उपयोगकर्ता-स्थान में |
 | **प्रमाण** | Isabelle/HOL, परिशोधन द्वारा C कोड पर | Lean 4, निष्पादन योग्य संक्रमणों के साथ; शून्य sorry/axiom (गिनती ऊपर की तालिका में) |

@@ -125,7 +125,7 @@ seLe4n uses `Std.HashMap` and `Std.HashSet` for all kernel hot paths. This is a 
 
 | Data structure | seL4 | seLe4n |
 |----------------|------|--------|
-| Object store | Array indexed by ID | `RHTable ObjId KernelObject` (verified Robin Hood table since WS-Q2) |
+| Object store | Array indexed by ID | `ObjectStore`, an array indexed by object id, one cell per id (SX53.3 part 3.7.4.13; a verified Robin Hood table from WS-Q2 until then) |
 | CNode slots | Array indexed by slot | Fixed slot array `CNode.cells` (`2 ^ radixWidth` cells, as seL4's `cte_t` array); the proof-side slot map is read from it (SX53.3 part 3.7.4.5; formerly the WS-RC R4.A `UniqueSlotMap` over the WS-N4 `RHTable`) |
 | VSpace mappings | Page table tree | `RHTable VAddr (PAddr × PagePermissions)` with W^X enforcement (WS-Q2) |
 | Run queue | Linked list | Per-core doubly linked list with a list per priority, links in the TCBs (as seL4) and the ends per core, written in place; dequeue-on-dispatch (WS-H12b, WS-Q2, WS-ZA ZA4.5) |
@@ -238,7 +238,7 @@ Seven pure builder operations (`Model/Builder.lean`) each take and return
 `IntermediateState`, threading proof witnesses through every mutation. The key
 proof pattern is by-cases on id equality: when inserting or deleting an object,
 the per-object invariants for all *other* objects are unchanged (via
-`RHTable.get_after_insert_ne` / `get_after_erase_ne`), and the modified object's
+`ObjectStore.getElem?_insert_ne` / `getElem?_erase_ne`), and the modified object's
 invariant is proved from the operation's preconditions.
 
 ### Boot sequence
@@ -365,7 +365,7 @@ Tier 3 is the key innovation: it checks that named theorems and definitions stil
 
 ## 10. Robin Hood hashing design (WS-N)
 
-seLe4n's capability node (`CNode`) slots are backed by a formally verified Robin Hood hash table (`RHTable`), replacing the stdlib `Std.HashMap` used before v0.17.0. The design has four pillars:
+seLe4n's VSpace mappings are backed by a formally verified Robin Hood hash table (`RHTable`), which replaced the stdlib `Std.HashMap` at v0.17.0; the table once also backed the CNode slots and the object store, which are now flat arrays (SX53.3 parts 3.7.4.4–3.7.4.5 and 3.7.4.13). The design has four pillars:
 
 **Single-representation architecture.** The table is a single `Array (Option (RHEntry α β))` — one flat array with optional entries. Each `RHEntry` stores `key`, `value`, and `dist` (probe distance from ideal slot). There are no separate bucket lists, overflow chains, or pointer structures. This makes the table's memory layout fully transparent to Lean's type-checker and eliminates aliasing concerns.
 

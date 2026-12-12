@@ -112,9 +112,10 @@ seLe4n — мікроядро, побудоване з нуля на Lean 4. К�
   виділяє лише комірки нового об'єкта. Перевірка купи в QEMU
   (`scripts/test_qemu_heap_allocations_per_syscall.sh`) вимірює кожен вхід на
   завантаженому образі й падає за будь-якого іншого значення
-- **Структури даних** — сховище об'єктів і відображення VSpace — це перевірені
-  хеш-таблиці Robin Hood (`RHTable`, з `distCorrect`, `noDupKeys` і
-  `probeChainDominant`); CNode — плаский масив із `2^radix` слотів, як у seL4;
+- **Структури даних** — сховище об'єктів — масив, індексований ідентифікатором
+  об'єкта (`ObjectStore`), тож пошук чи запис торкається однієї комірки;
+  відображення кожного адресного простору — перевірена хеш-таблиця Robin Hood
+  (`RHTable`, з `distCorrect`, `noDupKeys` і `probeChainDominant`); CNode — плаский масив із `2^radix` слотів, як у seL4;
   черги виконання, черги endpoint і сповіщень та ті, хто чекає на відповідь,
   зв'язані через TCB, кожна з абстрактною примарною чергою, узгодженість якої
   з посиланнями доведено
@@ -284,7 +285,7 @@ SeLe4n/
 │   ├── Architecture/            VSpace (W^X), page tables, TLB/cache models, decode, trap frame
 │   ├── InformationFlow/         N-domain policy, projection, enforcement, NI proofs
 │   ├── Concurrency/             Lock model, memory model, per-core runtime
-│   ├── RobinHood/               Verified Robin Hood hash table (RHTable)
+│   ├── RobinHood/               Verified Robin Hood hash table (RHTable), for VSpace mappings
 │   ├── RadixTree/               CNode radix view and its bridge to the slot array
 │   ├── FrozenOps/               Frozen-state operations + commutativity proofs
 │   └── CrossSubsystem.lean      Cross-subsystem invariant composition
@@ -318,7 +319,7 @@ rust/                            sele4n-types, sele4n-abi, sele4n-sys, sele4n-ha
 | **Інформаційні потоки** | Бінарний поділ high/low | Налаштовувана політика з N доменами, межа застосування, закріплена `enforcementBoundaryExtended_count`, теорема невтручання для кожного кроку та журнал аудиту під керуванням capability для кожної дозволеної декласифікації |
 | **Успадкування пріоритетів** | Немає в ядрі | Машинно перевірене транзитивне PIP без циклів блокування, з теоремою про обмежену інверсію |
 | **Обмежена затримка** | Немає формальної межі WCRT | `wcrtBound D L_max N B P = D × L_max + N × (B + P)`, доведено над модулями живості |
-| **Сховище об'єктів** | Об'єкти за фізичними адресами | Перевірені хеш-таблиці Robin Hood (`RHTable`); CNode — пласкі масиви слотів, як у seL4 |
+| **Сховище об'єктів** | Об'єкти за фізичними адресами | Масив, індексований ідентифікатором об'єкта: пошук чи запис — одна комірка; CNode — пласкі масиви слотів, як у seL4 |
 | **Відображення пам'яті** | W^X ядро не забезпечує | W^X для кожного кадру як інваріант; перевірки типу пам'яті відхиляють некешований псевдонім ОЗП |
 | **Керування сервісами** | Поза ядром | Реєстр сервісів під керуванням capability на endpoint; політика залежностей у просторі користувача |
 | **Доведення** | Isabelle/HOL, над кодом на C через уточнення | Lean 4, поряд із виконуваними переходами; нуль sorry/axiom (кількість у таблиці вище) |

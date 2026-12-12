@@ -109,9 +109,10 @@ seL4 のユーザーから見える ABI そのものを保ちながら、Lean �
   り当てるのは新しいオブジェクト自身のセルだけです。QEMU のヒープゲート
   （`scripts/test_qemu_heap_allocations_per_syscall.sh`）は起動したイメージ上で全
   エントリを計測し、それ以外の値で失敗します
-- **データ構造** — オブジェクトストアと VSpace のマッピングは検証済みの Robin
-  Hood ハッシュテーブル（`RHTable`。`distCorrect`、`noDupKeys`、
-  `probeChainDominant` 付き）です。CNode は seL4 と同じく `2^radix` 個のスロット
+- **データ構造** — オブジェクトストアはオブジェクト ID で添字付けされた配列
+  （`ObjectStore`）で、参照も書き込みも 1 セルに触れるだけです。各アドレス空間の
+  マッピングは検証済みの Robin Hood ハッシュテーブル（`RHTable`。`distCorrect`、
+  `noDupKeys`、`probeChainDominant` 付き）です。CNode は seL4 と同じく `2^radix` 個のスロット
   の平坦な配列です。実行キュー、エンドポイントと通知のキュー、応答待ちは TCB を
   通じて連結され、それぞれに、リンクとの一致が証明されたゴーストの抽象キューがあ
   ります
@@ -276,7 +277,7 @@ SeLe4n/
 │   ├── Architecture/            VSpace (W^X), page tables, TLB/cache models, decode, trap frame
 │   ├── InformationFlow/         N-domain policy, projection, enforcement, NI proofs
 │   ├── Concurrency/             Lock model, memory model, per-core runtime
-│   ├── RobinHood/               Verified Robin Hood hash table (RHTable)
+│   ├── RobinHood/               Verified Robin Hood hash table (RHTable), for VSpace mappings
 │   ├── RadixTree/               CNode radix view and its bridge to the slot array
 │   ├── FrozenOps/               Frozen-state operations + commutativity proofs
 │   └── CrossSubsystem.lean      Cross-subsystem invariant composition
@@ -311,7 +312,7 @@ rust/                            sele4n-types, sele4n-abi, sele4n-sys, sele4n-ha
 | **情報フロー** | 二値の high/low 分割 | 設定可能な N ドメインポリシー、`enforcementBoundaryExtended_count` で固定される強制境界、ステップごとの非干渉定理、承認された各機密解除に対するケイパビリティ制御の監査証跡 |
 | **優先度継承** | カーネルにはない | ブロッキング循環のない、機械検査された推移的 PIP と有界な逆転の定理 |
 | **有界な遅延** | 形式的な WCRT 上界はない | `wcrtBound D L_max N B P = D × L_max + N × (B + P)`。活性モジュール上で証明 |
-| **オブジェクトストア** | 物理アドレス上のオブジェクト | 検証済みの Robin Hood ハッシュテーブル（`RHTable`）。CNode は seL4 と同じく平坦なスロット配列 |
+| **オブジェクトストア** | 物理アドレス上のオブジェクト | オブジェクト ID で添字付けされた配列。参照も書き込みも 1 セル。CNode は seL4 と同じく平坦なスロット配列 |
 | **メモリマッピング** | カーネルは W^X を強制しない | フレームごとの W^X を不変条件として強制。メモリタイプ検査が RAM の非キャッシュエイリアスを拒否 |
 | **サービス管理** | カーネル外 | エンドポイント上のケイパビリティ制御のサービスレジストリ。依存関係ポリシーはユーザー空間 |
 | **証明** | Isabelle/HOL、C に対する詳細化 | Lean 4、実行可能な遷移と同じ場所。sorry/axiom ゼロ（件数は上の表） |

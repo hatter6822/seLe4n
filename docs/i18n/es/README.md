@@ -116,9 +116,11 @@ los puntos siguientes remiten a ella.
   heap; el tallado de un retype solo asigna las celdas del nuevo objeto. La
   puerta de heap de QEMU (`scripts/test_qemu_heap_allocations_per_syscall.sh`)
   mide cada entrada en la imagen arrancada y falla ante cualquier otro recuento
-- **Estructuras de datos** — el almacén de objetos y los mapeos de VSpace son
-  tablas hash Robin Hood verificadas (`RHTable`, con `distCorrect`,
-  `noDupKeys` y `probeChainDominant`); un CNode es un arreglo plano de
+- **Estructuras de datos** — el almacén de objetos es un arreglo indexado por
+  identificador de objeto (`ObjectStore`), así que una búsqueda o una escritura
+  toca una sola celda; los mapeos de cada espacio de direcciones son una tabla
+  hash Robin Hood verificada (`RHTable`, con `distCorrect`, `noDupKeys` y
+  `probeChainDominant`); un CNode es un arreglo plano de
   `2^radix` ranuras, como en seL4; las colas de ejecución, las colas de
   endpoint y de notificación y las esperas de respuesta se enlazan a través de
   los TCB, cada una con una cola abstracta fantasma cuyo acuerdo con los
@@ -292,7 +294,7 @@ SeLe4n/
 │   ├── Architecture/            VSpace (W^X), page tables, TLB/cache models, decode, trap frame
 │   ├── InformationFlow/         N-domain policy, projection, enforcement, NI proofs
 │   ├── Concurrency/             Lock model, memory model, per-core runtime
-│   ├── RobinHood/               Verified Robin Hood hash table (RHTable)
+│   ├── RobinHood/               Verified Robin Hood hash table (RHTable), for VSpace mappings
 │   ├── RadixTree/               CNode radix view and its bridge to the slot array
 │   ├── FrozenOps/               Frozen-state operations + commutativity proofs
 │   └── CrossSubsystem.lean      Cross-subsystem invariant composition
@@ -327,7 +329,7 @@ por archivo, véase [`docs/codebase_map.json`](../../../docs/codebase_map.json).
 | **Flujo de información** | Partición binaria alto/bajo | Política configurable de N dominios, una frontera de aplicación fijada por `enforcementBoundaryExtended_count`, un teorema de no interferencia por paso, y una pista de auditoría controlada por capacidad para cada desclasificación autorizada |
 | **Herencia de prioridad** | No está en el núcleo | PIP transitivo verificado por máquina, sin ciclos de bloqueo, con un teorema de inversión acotada |
 | **Latencia acotada** | Sin cota WCRT formal | `wcrtBound D L_max N B P = D × L_max + N × (B + P)`, demostrada sobre los módulos de vivacidad |
-| **Almacén de objetos** | Objetos en direcciones físicas | Tablas hash Robin Hood verificadas (`RHTable`); los CNodes son arreglos planos de ranuras como en seL4 |
+| **Almacén de objetos** | Objetos en direcciones físicas | Un arreglo indexado por identificador de objeto: una búsqueda o escritura es una celda; los CNodes son arreglos planos de ranuras como en seL4 |
 | **Mapeo de memoria** | W^X no impuesto por el núcleo | W^X impuesto por marco como invariante; las comprobaciones del tipo de memoria rechazan un alias sin caché de la RAM |
 | **Gestión de servicios** | Fuera del núcleo | Registro de servicios controlado por capacidad sobre el endpoint; política de dependencias en espacio de usuario |
 | **Pruebas** | Isabelle/HOL, sobre el C por refinamiento | Lean 4, junto a las transiciones ejecutables; cero sorry/axiom (recuento en la tabla anterior) |

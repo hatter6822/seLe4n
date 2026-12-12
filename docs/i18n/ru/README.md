@@ -113,8 +113,10 @@ seLe4n — микроядро, построенное с нуля на Lean 4. �
   retype выделяет только ячейки нового объекта. Проверка кучи в QEMU
   (`scripts/test_qemu_heap_allocations_per_syscall.sh`) измеряет каждый вход
   на загруженном образе и падает при любом другом значении
-- **Структуры данных** — хранилище объектов и отображения VSpace — это
-  проверенные хеш-таблицы Robin Hood (`RHTable`, с `distCorrect`, `noDupKeys` и
+- **Структуры данных** — хранилище объектов — массив, индексируемый
+  идентификатором объекта (`ObjectStore`), поэтому поиск или запись затрагивает
+  одну ячейку; отображения каждого адресного пространства — проверенная
+  хеш-таблица Robin Hood (`RHTable`, с `distCorrect`, `noDupKeys` и
   `probeChainDominant`); CNode — плоский массив из `2^radix` слотов, как в
   seL4; очереди выполнения, очереди endpoint и уведомлений и ожидающие ответа
   связаны через TCB, каждая с абстрактной призрачной очередью, согласие которой
@@ -285,7 +287,7 @@ SeLe4n/
 │   ├── Architecture/            VSpace (W^X), page tables, TLB/cache models, decode, trap frame
 │   ├── InformationFlow/         N-domain policy, projection, enforcement, NI proofs
 │   ├── Concurrency/             Lock model, memory model, per-core runtime
-│   ├── RobinHood/               Verified Robin Hood hash table (RHTable)
+│   ├── RobinHood/               Verified Robin Hood hash table (RHTable), for VSpace mappings
 │   ├── RadixTree/               CNode radix view and its bridge to the slot array
 │   ├── FrozenOps/               Frozen-state operations + commutativity proofs
 │   └── CrossSubsystem.lean      Cross-subsystem invariant composition
@@ -320,7 +322,7 @@ rust/                            sele4n-types, sele4n-abi, sele4n-sys, sele4n-ha
 | **Информационные потоки** | Бинарное разбиение high/low | Настраиваемая политика с N доменами, граница применения, закреплённая `enforcementBoundaryExtended_count`, теорема невмешательства для каждого шага и журнал аудита под управлением capability для каждой разрешённой деклассификации |
 | **Наследование приоритетов** | Нет в ядре | Машинно проверенное транзитивное PIP без циклов блокировки, с теоремой об ограниченной инверсии |
 | **Ограниченная задержка** | Нет формальной границы WCRT | `wcrtBound D L_max N B P = D × L_max + N × (B + P)`, доказано над модулями живости |
-| **Хранилище объектов** | Объекты по физическим адресам | Проверенные хеш-таблицы Robin Hood (`RHTable`); CNode — плоские массивы слотов, как в seL4 |
+| **Хранилище объектов** | Объекты по физическим адресам | Массив, индексируемый идентификатором объекта: поиск или запись — одна ячейка; CNode — плоские массивы слотов, как в seL4 |
 | **Отображение памяти** | W^X ядром не обеспечивается | W^X для каждого кадра как инвариант; проверки типа памяти отвергают некэшируемый псевдоним ОЗУ |
 | **Управление сервисами** | Вне ядра | Реестр сервисов под управлением capability на endpoint; политика зависимостей в пространстве пользователя |
 | **Доказательства** | Isabelle/HOL, над кодом на C через уточнение | Lean 4, рядом с исполняемыми переходами; ноль sorry/axiom (количество в таблице выше) |

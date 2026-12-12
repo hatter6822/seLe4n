@@ -114,8 +114,10 @@ points ci-dessous y renvoient.
   taille d'un retype n'alloue que les cellules du nouvel objet. La porte de tas
   QEMU (`scripts/test_qemu_heap_allocations_per_syscall.sh`) mesure chaque
   entrée sur l'image démarrée et échoue sur tout autre compte
-- **Structures de données** — le magasin d'objets et les mappages VSpace sont
-  des tables de hachage Robin Hood vérifiées (`RHTable`, avec `distCorrect`,
+- **Structures de données** — le magasin d'objets est un tableau indexé par
+  identifiant d'objet (`ObjectStore`), si bien qu'une lecture ou une écriture
+  touche une seule cellule ; les mappages de chaque espace d'adressage sont une
+  table de hachage Robin Hood vérifiée (`RHTable`, avec `distCorrect`,
   `noDupKeys` et `probeChainDominant`) ; un CNode est un tableau plat de
   `2^radix` emplacements, comme dans seL4 ; les files d'exécution, les files
   d'endpoint et de notification et les attentes de réponse sont chaînées à
@@ -290,7 +292,7 @@ SeLe4n/
 │   ├── Architecture/            VSpace (W^X), page tables, TLB/cache models, decode, trap frame
 │   ├── InformationFlow/         N-domain policy, projection, enforcement, NI proofs
 │   ├── Concurrency/             Lock model, memory model, per-core runtime
-│   ├── RobinHood/               Verified Robin Hood hash table (RHTable)
+│   ├── RobinHood/               Verified Robin Hood hash table (RHTable), for VSpace mappings
 │   ├── RadixTree/               CNode radix view and its bridge to the slot array
 │   ├── FrozenOps/               Frozen-state operations + commutativity proofs
 │   └── CrossSubsystem.lean      Cross-subsystem invariant composition
@@ -325,7 +327,7 @@ par fichier, voir [`docs/codebase_map.json`](../../../docs/codebase_map.json).
 | **Flux d'information** | Partition binaire haut/bas | Politique configurable à N domaines, frontière d'application épinglée par `enforcementBoundaryExtended_count`, un théorème de non-interférence par pas, et une piste d'audit contrôlée par capacité pour chaque déclassification autorisée |
 | **Héritage de priorité** | Absent du noyau | PIP transitif vérifié par machine, sans cycles de blocage, avec un théorème d'inversion bornée |
 | **Latence bornée** | Aucune borne WCRT formelle | `wcrtBound D L_max N B P = D × L_max + N × (B + P)`, prouvée sur les modules de vivacité |
-| **Magasin d'objets** | Objets à des adresses physiques | Tables de hachage Robin Hood vérifiées (`RHTable`) ; les CNodes sont des tableaux plats d'emplacements comme dans seL4 |
+| **Magasin d'objets** | Objets à des adresses physiques | Un tableau indexé par identifiant d'objet : une lecture ou une écriture est une cellule ; les CNodes sont des tableaux plats d'emplacements comme dans seL4 |
 | **Mappage mémoire** | W^X non imposé par le noyau | W^X imposé par cadre comme invariant ; les contrôles du type de mémoire refusent un alias non mis en cache de la RAM |
 | **Gestion des services** | Hors noyau | Registre de services contrôlé par capacité sur l'endpoint ; politique de dépendances en espace utilisateur |
 | **Preuves** | Isabelle/HOL, sur le C par raffinement | Lean 4, co-localisées avec les transitions exécutables ; zéro sorry/axiom (nombre dans le tableau ci-dessus) |

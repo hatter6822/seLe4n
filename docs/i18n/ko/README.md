@@ -102,8 +102,9 @@ Rust 하드웨어 계층과 함께 대상 기기에서 부팅되는 커널 이�
   진입은 힙 할당을 하지 않습니다. retype의 잘라 내기는 새 객체 자신의 셀만
   할당합니다. QEMU 힙 게이트(`scripts/test_qemu_heap_allocations_per_syscall.sh`)가
   부팅된 이미지에서 모든 진입을 측정하고, 다른 값이면 실패합니다
-- **자료 구조** — 객체 저장소와 VSpace 매핑은 검증된 Robin Hood 해시 테이블
-  (`RHTable`, `distCorrect`·`noDupKeys`·`probeChainDominant` 포함)입니다. CNode는
+- **자료 구조** — 객체 저장소는 객체 ID로 색인되는 배열(`ObjectStore`)이어서
+  조회나 쓰기가 셀 하나만 건드립니다. 각 주소 공간의 매핑은 검증된 Robin Hood 해시
+  테이블(`RHTable`, `distCorrect`·`noDupKeys`·`probeChainDominant` 포함)입니다. CNode는
   seL4와 같이 `2^radix`개 슬롯의 평면 배열입니다. 실행 큐, 엔드포인트·알림 큐, 응답
   대기자는 TCB를 통해 연결되며, 각각 링크와의 일치가 증명된 고스트 추상 큐를 가집니다
 - **슬롯으로 연결된 capability 파생 트리** — 각 슬롯은 부모, 첫 자식, 형제 링크(seL4의
@@ -262,7 +263,7 @@ SeLe4n/
 │   ├── Architecture/            VSpace (W^X), page tables, TLB/cache models, decode, trap frame
 │   ├── InformationFlow/         N-domain policy, projection, enforcement, NI proofs
 │   ├── Concurrency/             Lock model, memory model, per-core runtime
-│   ├── RobinHood/               Verified Robin Hood hash table (RHTable)
+│   ├── RobinHood/               Verified Robin Hood hash table (RHTable), for VSpace mappings
 │   ├── RadixTree/               CNode radix view and its bridge to the slot array
 │   ├── FrozenOps/               Frozen-state operations + commutativity proofs
 │   └── CrossSubsystem.lean      Cross-subsystem invariant composition
@@ -296,7 +297,7 @@ rust/                            sele4n-types, sele4n-abi, sele4n-sys, sele4n-ha
 | **정보 흐름** | 이진 high/low 분할 | 설정 가능한 N 도메인 정책, `enforcementBoundaryExtended_count`로 고정된 강제 경계, 단계별 비간섭 정리, 승인된 모든 기밀 해제에 대한 capability 제어 감사 기록 |
 | **우선순위 상속** | 커널에 없음 | 차단 순환이 없는 기계 검사된 전이적 PIP와 유계 역전 정리 |
 | **유계 지연** | 형식적 WCRT 상한 없음 | `wcrtBound D L_max N B P = D × L_max + N × (B + P)`, 활성 모듈에서 증명 |
-| **객체 저장소** | 물리 주소의 객체 | 검증된 Robin Hood 해시 테이블(`RHTable`). CNode는 seL4와 같이 평면 슬롯 배열 |
+| **객체 저장소** | 물리 주소의 객체 | 객체 ID로 색인되는 배열: 조회나 쓰기가 셀 하나. CNode는 seL4와 같이 평면 슬롯 배열 |
 | **메모리 매핑** | 커널이 W^X를 강제하지 않음 | 프레임별 W^X를 불변식으로 강제. 메모리 타입 검사가 RAM의 비캐시 별칭을 거부 |
 | **서비스 관리** | 커널 밖 | 엔드포인트의 capability 제어 서비스 레지스트리. 의존성 정책은 사용자 공간 |
 | **증명** | Isabelle/HOL, 정제를 통해 C 코드 대상 | Lean 4, 실행 가능한 전이와 같은 곳. sorry/axiom 0(개수는 위 표) |

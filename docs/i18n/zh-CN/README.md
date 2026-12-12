@@ -100,7 +100,8 @@ seLe4n 是一个用 Lean 4 从零构建的微内核。每个内核转换都是�
   retype 的切分只分配新对象自身的单元。QEMU 堆门禁
   （`scripts/test_qemu_heap_allocations_per_syscall.sh`）在启动后的镜像上测量每
   个入口，任何其他计数都会失败
-- **数据结构** — 对象存储和 VSpace 映射是经过验证的 Robin Hood 哈希表
+- **数据结构** — 对象存储是按对象 ID 索引的数组（`ObjectStore`），因此一次
+  查找或写入只触及一个单元；每个地址空间的映射是经过验证的 Robin Hood 哈希表
   （`RHTable`，带 `distCorrect`、`noDupKeys` 和 `probeChainDominant`）；CNode 与
   seL4 一样是 `2^radix` 个槽位的扁平数组；运行队列、端点与通知队列以及应答等待
   者都通过 TCB 链接，每个都有一个幽灵抽象队列，并已证明链接与之一致
@@ -252,7 +253,7 @@ SeLe4n/
 │   ├── Architecture/            VSpace (W^X), page tables, TLB/cache models, decode, trap frame
 │   ├── InformationFlow/         N-domain policy, projection, enforcement, NI proofs
 │   ├── Concurrency/             Lock model, memory model, per-core runtime
-│   ├── RobinHood/               Verified Robin Hood hash table (RHTable)
+│   ├── RobinHood/               Verified Robin Hood hash table (RHTable), for VSpace mappings
 │   ├── RadixTree/               CNode radix view and its bridge to the slot array
 │   ├── FrozenOps/               Frozen-state operations + commutativity proofs
 │   └── CrossSubsystem.lean      Cross-subsystem invariant composition
@@ -285,7 +286,7 @@ rust/                            sele4n-types, sele4n-abi, sele4n-sys, sele4n-ha
 | **信息流** | 二元 high/low 划分 | 可配置的 N 域策略、由 `enforcementBoundaryExtended_count` 固定的强制边界、每步一条非干扰定理，以及对每次授权解密的能力控制审计记录 |
 | **优先级继承** | 不在内核中 | 经机器检查的传递式 PIP，无阻塞环，并有有界反转定理 |
 | **有界延迟** | 无形式化 WCRT 上界 | `wcrtBound D L_max N B P = D × L_max + N × (B + P)`，在活性模块上证明 |
-| **对象存储** | 位于物理地址的对象 | 已验证的 Robin Hood 哈希表（`RHTable`）；CNode 与 seL4 一样是扁平槽位数组 |
+| **对象存储** | 位于物理地址的对象 | 按对象 ID 索引的数组：一次查找或写入只是一个单元；CNode 与 seL4 一样是扁平槽位数组 |
 | **内存映射** | 内核不强制 W^X | 按帧强制 W^X 作为不变量；内存类型检查拒绝 RAM 的非缓存别名 |
 | **服务管理** | 不在内核中 | 端点上由能力控制的服务注册表；依赖策略在用户态 |
 | **证明** | Isabelle/HOL，经精化覆盖 C 代码 | Lean 4，与可执行转换放在一起；零 sorry/axiom（数量见上表） |
