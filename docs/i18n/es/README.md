@@ -6,9 +6,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/hatter6822/seLe4n/actions/workflows/lean_action_ci.yml"><img src="https://github.com/hatter6822/seLe4n/actions/workflows/lean_action_ci.yml/badge.svg?branch=main" alt="CI" /></a>
-  <a href="https://github.com/hatter6822/seLe4n/actions/workflows/platform_security_baseline.yml"><img src="https://github.com/hatter6822/seLe4n/actions/workflows/platform_security_baseline.yml/badge.svg" alt="Security" /></a>
-  <img src="https://img.shields.io/badge/version-0.37.140-blue" alt="Version" />
+  <a href="https://github.com/swva-technologies/seLe4n/actions/workflows/lean_action_ci.yml"><img src="https://github.com/swva-technologies/seLe4n/actions/workflows/lean_action_ci.yml/badge.svg?branch=main" alt="CI" /></a>
+  <a href="https://github.com/swva-technologies/seLe4n/actions/workflows/platform_security_baseline.yml"><img src="https://github.com/swva-technologies/seLe4n/actions/workflows/platform_security_baseline.yml/badge.svg" alt="Security" /></a>
+  <img src="https://img.shields.io/badge/version-0.37.142-blue" alt="Version" />
   <img src="https://img.shields.io/badge/Lean-v4.28.0-blueviolet" alt="Lean 4" />
   <a href="../../../LICENSE"><img src="https://img.shields.io/badge/license-GPLv3-blue" alt="License" /></a>
 </p>
@@ -168,14 +168,14 @@ los puntos siguientes remiten a ella.
 
 | Atributo | Valor |
 |----------|-------|
-| **Versión** | `0.37.140` |
+| **Versión** | `0.37.142` |
 | **Toolchain de Lean** | `v4.28.0` |
 | **LoC de producción en Lean** | 747.695 en 773 archivos |
 | **LoC de pruebas en Lean** | 97.106 en 74 suites de pruebas |
 | **Declaraciones demostradas** | 28.062 declaraciones theorem/lemma (cero sorry/axiom) |
 | **Crates de Rust** | `sele4n-types`, `sele4n-abi`, `sele4n-sys` (envoltorios en espacio de usuario), `sele4n-hal` (la capa de hardware del núcleo) y la prueba de host `sele4n-lean-boundary` |
 | **Hardware objetivo** | Raspberry Pi 5 (BCM2712 / ARM Cortex-A76 / ARMv8-A) |
-| **Carriles de arranque** | Cada carril de QEMU arranca primero la imagen de Raspberry Pi 5 en la máquina `raspi5b` de [rpi5_machine](https://github.com/swva-technologies/rpi5_machine) y después la imagen `virt` en la máquina `virt` de QEMU |
+| **Carriles de arranque** | Cada carril de QEMU arranca primero la imagen de Raspberry Pi 5 en la máquina `raspi5b` de [rpi5_machine](https://github.com/hatter6822/rpi5_machine) y después la imagen `virt` en la máquina `virt` de QEMU |
 | **Flujos de trabajo** | Estado de cada flujo de trabajo abierto: [`docs/agent_guide/WORKSTREAM_CONTEXT.md`](../../../docs/agent_guide/WORKSTREAM_CONTEXT.md); índice y registro de deuda: [`docs/REGISTERED_DEBT.md`](../../../docs/REGISTERED_DEBT.md) |
 | **Auditorías** | [`docs/audits/`](../../../docs/audits/README.md) — los artefactos de la auditoría activa; las anteriores están archivadas |
 | **Mapa del código** | [`docs/codebase_map.json`](../../../docs/codebase_map.json) — inventario de declaraciones legible por máquina |

@@ -13,11 +13,11 @@ members = [
 ]
 
 [workspace.package]
-# Version tracks the Lean lakefile.toml version (currently 0.37.140)
-version = "0.37.140"
+# Version tracks the Lean lakefile.toml version (currently 0.37.142)
+version = "0.37.142"
 edition = "2021"
 license = "GPL-3.0-or-later"
-repository = "https://github.com/hatter6822/seLe4n"
+repository = "https://github.com/swva-technologies/seLe4n"
 # MSRV — minimum supported Rust version.  Must be kept in lockstep with:
 #   - `rust/rust-toolchain.toml` (`channel`)
 #   - `.github/workflows/lean_action_ci.yml` (`toolchain:` field of the

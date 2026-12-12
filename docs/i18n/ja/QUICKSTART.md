@@ -20,7 +20,7 @@ Lean 4 で記述され、機械検証済み証明を備えた本番志向のマ�
 ### 手順 1: リポジトリのクローン
 
 ```bash
-git clone https://github.com/hatter6822/seLe4n.git
+git clone https://github.com/swva-technologies/seLe4n.git
 cd seLe4n
 ```
 

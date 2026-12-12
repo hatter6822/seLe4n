@@ -629,7 +629,7 @@ If any test in §4 fails:
 
 1. Capture the failing test's full output.
 2. Capture the QEMU `-d in_asm,exec,int` trace if applicable.
-3. File a GitHub issue against `hatter6822/seLe4n` with:
+3. File a GitHub issue against `swva-technologies/seLe4n` with:
    - Test ID (e.g., "AN9-A §4.1")
    - Hardware target (QEMU virt / RPi 5 / other)
    - Expected vs. observed behaviour

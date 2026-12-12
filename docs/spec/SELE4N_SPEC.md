@@ -49,7 +49,7 @@ enforcement, and scheduling.
 
 | Attribute | Value |
 |-----------|-------|
-| **Package version** | `0.37.140` (`lakefile.toml`) |
+| **Package version** | `0.37.142` (`lakefile.toml`) |
 | **Lean toolchain** | `v4.28.0` (`lean-toolchain`) |
 | **Production LoC** | 747,695 across 773 Lean files |
 | **Test LoC** | 97,106 across 74 Lean test suites |
@@ -8174,7 +8174,7 @@ Every kernel object has a decidable well-formedness predicate:
   No frozen map carries a Robin Hood index: `freezeMap` inserts a table's
   entries in turn, and the freeze lemmas read that fold
   (`freezeMap_get?_eq`, `freezeMap_data_size`, `freezeMap_keys_ascending`).
-- **The object store has an interface** (`v0.37.137`, SX53.3 part
+- **The object store has an interface** (`v0.37.139`, SX53.3 part
   3.7.4.7).  `SystemState.objects` has the type `ObjectStore`
   (`Model/ObjectStore.lean`): a lookup `objects[oid]?`, a write
   `objects.insert`, the store's well-formedness `objects.invExt`, a lookup
@@ -8194,11 +8194,11 @@ Every kernel object has a decidable well-formedness predicate:
   state's store hold no object (`SystemState.bootEmpty_objects_getElem?`,
   `SystemState.default_objects_getElem?`).
 - **Capability and Lifecycle read the store through its interface**
-  (`v0.37.139`, SX53.3 part 3.7.4.9).  The interface states a lookup after a
+  (`v0.37.141`, SX53.3 part 3.7.4.9).  The interface states a lookup after a
   write as one case split (`ObjectStore.getElem?_insert`), after an in-place
   update (`ObjectStore.getElem?_mapValueAt`) and after a removal of the same id
   (`ObjectStore.getElem?_erase_self`).
-- **IPC reads the store through its interface** (`v0.37.140`, SX53.3 part
+- **IPC reads the store through its interface** (`v0.37.142`, SX53.3 part
   3.7.4.10).  `Kernel/IPC`'s lookup-after-write proofs use the interface's
   lemmas; the table's own mechanics stay until the swap.
 - **Every refusal is read exactly** (`v0.37.130`, SX53.3 part 3.7.3).  An
