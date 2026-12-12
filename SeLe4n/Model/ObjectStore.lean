@@ -82,8 +82,8 @@ theorem getElem?_eq_get? (s : ObjectStore) (id : SeLe4n.ObjId) : s[id]? = s.get?
   | none => false
 
 /-- Rewrite the object at `id` by `f` in its cell, if one is stored there.
-Compiled as `mapValueAtImpl`. -/
-@[specialize] def mapValueAt (s : ObjectStore) (id : SeLe4n.ObjId)
+Compiled as `mapValueAtImpl`; this form is the specification only. -/
+noncomputable def mapValueAt (s : ObjectStore) (id : SeLe4n.ObjId)
     (f : KernelObject → KernelObject) : ObjectStore :=
   ⟨s.slots.modify id.val (Option.map f), s.count, s.cap, by simp [s.hCap]⟩
 
@@ -151,9 +151,9 @@ private theorem modify_eq_self {a : Array (Option KernelObject)} {i : Nat}
 /-- Write `obj` at `id` without growing the store: a present id's cell is
 rewritten in place, an empty slot below the capacity takes a new cell, and an id
 past the capacity is left unwritten (`insert_eq_insertNoResize_of_room` says
-when a write is this one).  Out of line, so the array write stays in the
-store's own code. -/
-@[noinline] def insertNoResize (s : ObjectStore) (id : SeLe4n.ObjId) (obj : KernelObject) :
+when a write is this one).  Compiled as `insertNoResizeImpl`; this form is the
+specification only. -/
+noncomputable def insertNoResize (s : ObjectStore) (id : SeLe4n.ObjId) (obj : KernelObject) :
     ObjectStore :=
   if h : id.val < s.slots.size then
     match s.slots[id.val] with

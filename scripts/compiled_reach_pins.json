@@ -4810,14 +4810,6 @@
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
   {
-   "constant": "SeLe4n.Kernel.RobinHood.RHTable.mapValueAtImpl",
-   "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
-  },
-  {
-   "constant": "SeLe4n.Kernel.RobinHood.RHTable.modifyImpl",
-   "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
-  },
-  {
    "constant": "SeLe4n.Kernel.RobinHood.RHTable.resize",
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
@@ -7362,6 +7354,10 @@
    "reason": "a range's membership bytes over a caller's presence test, built for the test state builder's pool (`ObjIdPool.ofRange`); the boot fills its bytes by a closure-free loop (`bootMemberInto`)"
   },
   {
+   "constant": "SeLe4n.Model.ObjectStore.mapValueAtImpl",
+   "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
+  },
+  {
    "constant": "SeLe4n.Model.PagePermissions.readOnly",
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
@@ -8259,6 +8255,10 @@
   },
   {
    "constant": "_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map",
+   "reason": "a library function specialised into kernel code that only a suite, the harness or a probe calls; KERNEL_IMAGE_PLAN.md moves the caller out of the image"
+  },
+  {
+   "constant": "_private.Init.Data.Fin.Fold.0.Fin.foldl.loop",
    "reason": "a library function specialised into kernel code that only a suite, the harness or a probe calls; KERNEL_IMAGE_PLAN.md moves the caller out of the image"
   },
   {

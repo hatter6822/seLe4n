@@ -499,8 +499,9 @@ def drawableObjIds (pools : Array ObjIdPool) (untypedId : SeLe4n.ObjId) : Nat :=
 of the range of the pool that holds the untyped's id, and at least `1`, past
 the sentinel (id 0) a window reads beyond the pool's free ids
 (`windowObjId_lt_windowIdBound`).  What a window's carves can grow the object
-store to is measured against it (`CarveRequest.windowHeapBytes`). -/
-def windowIdBound (pools : Array ObjIdPool) (untypedId : SeLe4n.ObjId) : Nat :=
+store to is measured against it (`CarveRequest.windowHeapBytes`).  Compiled as
+`windowIdBoundCode`. -/
+noncomputable def windowIdBound (pools : Array ObjIdPool) (untypedId : SeLe4n.ObjId) : Nat :=
   match poolIndexOf? pools untypedId with
   | none => 1
   | some k => match pools[k]? with
