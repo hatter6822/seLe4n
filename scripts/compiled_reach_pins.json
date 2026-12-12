@@ -989,7 +989,6 @@
   "SeLe4n.Kernel.ReplyStackLink.head.elim",
   "SeLe4n.Kernel.RobinHood.RHTable.empty._auto_5",
   "SeLe4n.Kernel.RobinHood.RHTable.ofList._auto_1",
-  "SeLe4n.Kernel.RobinHood.RHTable.probe",
   "SeLe4n.Kernel.RobinHood.countOccupied",
   "SeLe4n.Kernel.RobinHood.findLoop",
   "SeLe4n.Kernel.RobinHood.getLoop",
