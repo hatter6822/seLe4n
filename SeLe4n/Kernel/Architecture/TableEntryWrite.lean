@@ -7,7 +7,7 @@
   under certain conditions. See: https://github.com/hatter6822/seLe4n/blob/main/LICENSE
 -/
 import SeLe4n.Model.State
-import SeLe4n.Kernel.RobinHood.Invariant.InPlaceCommute
+import SeLe4n.Kernel.RobinHood.Invariant.Preservation
 
 /-!
 # The write of one table entry

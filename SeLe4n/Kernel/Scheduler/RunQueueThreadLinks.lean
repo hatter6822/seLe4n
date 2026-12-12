@@ -9,7 +9,7 @@
 
 import SeLe4n.Model.State
 import SeLe4n.Model.TableReferences
-import SeLe4n.Kernel.RobinHood.Invariant.MapValueAt
+import SeLe4n.Kernel.RobinHood.Invariant.Preservation
 import SeLe4n.Kernel.Scheduler.IdleThread
 import SeLe4n.Kernel.SchedContext.ReleaseLinks
 import SeLe4n.Kernel.SchedContext.RefillState
@@ -209,7 +209,7 @@ theorem runLinkOn_of_objects {st st' : SystemState} (h : st'.objects = st.object
   | o => o
 
 /-- WS-ZA ZA4.5: rewrite thread `t`'s TCB through `g` **in its slot**
-(`RHTable.mapValueAt`): no probe, no resize, no key moved, so the frame holds
+(`ObjectStore.mapValueAt`): one cell is rewritten and no other moves, so the frame holds
 on every object table (`objects_mapTcbInPlace`).  The run queue's link writes
 go through it; a key holding no TCB is left as it is. -/
 @[inline] def mapTcbInPlace (st : SystemState) (t : SeLe4n.ThreadId) (g : TCB → TCB) : SystemState :=

@@ -8,7 +8,7 @@
 -/
 
 import SeLe4n.Model.State
-import SeLe4n.Kernel.RobinHood.Invariant.MapValueAt
+import SeLe4n.Kernel.RobinHood.Invariant.Preservation
 import SeLe4n.Kernel.SchedContext.ReleaseChain
 import SeLe4n.Kernel.SchedContext.Budget
 import SeLe4n.Kernel.SchedContext.Invariant.BindingLabels
@@ -75,7 +75,7 @@ open SeLe4n.Kernel.ReleaseChain
 open SeLe4n.Kernel.Concurrency (CoreId)
 
 /-- WS-ZA ZA6.3: rewrite context `s` through `g` **in its slot**
-(`RHTable.mapValueAt`): no probe, no resize, no key moved, so the frame holds
+(`ObjectStore.mapValueAt`): one cell is rewritten and no other moves, so the frame holds
 on every object table.  The release queue's link writes go through it; a key
 holding no context is left as it is. -/
 @[inline] def mapSchedContextInPlace (st : SystemState) (s : SeLe4n.SchedContextId)

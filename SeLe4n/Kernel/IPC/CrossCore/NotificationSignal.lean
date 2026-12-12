@@ -121,7 +121,7 @@ def notificationSignalOnCore (notificationId : SeLe4n.ObjId) (badge : SeLe4n.Bad
 
 /-- WS-ZA ZA1.6: a signal with no waiter, as an update of the notification's
 cell: the badge merged into the pending one, the state `.active`, the queue
-empty.  `RHTable.modify` hands it the cell exclusively, and the pending flag and
+empty.  `ObjectStore.modify` hands it the cell exclusively, and the pending flag and
 word are scalar fields of the notification, so one constructor rewrites the
 cell where it is and nothing is allocated. -/
 @[inline] def signalPendingObject (badge : SeLe4n.Badge) : KernelObject → KernelObject
@@ -375,7 +375,7 @@ def notificationWaitOnCore (notificationId : SeLe4n.ObjId) (waiter : SeLe4n.Thre
 
 /-- WS-ZA ZA4: a wait consuming its notification's pending badge, as an update
 of the notification's cell: idle, no waiters, no badge.  One constructor, so
-`RHTable.modify` rewrites the cell where it stands. -/
+`ObjectStore.modify` rewrites the cell where it stands. -/
 @[inline] def waitConsumedObject : KernelObject → KernelObject
   | .notification n =>
       .notification { n with

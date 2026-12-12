@@ -3420,7 +3420,6 @@ def modelGuarantees : List Name := [
   ``SeLe4n.Kernel.RobinHood.RHTable.invExtK_size_lt_capacity,
   ``SeLe4n.Kernel.RobinHood.RHTable.mem_iff_isSome_getElem?,
   ``SeLe4n.Kernel.RobinHood.RHTable.mk_invExtK,
-  ``SeLe4n.Kernel.RobinHood.RHTable.modifyInPlace_capacity,
   ``SeLe4n.Kernel.RobinHood.RHTable.resize_preserves_len,
   ``SeLe4n.Kernel.RobinHood.cnode_capacity_always_ge4,
   ``SeLe4n.Kernel.RobinHood.insertLoop_output_source,

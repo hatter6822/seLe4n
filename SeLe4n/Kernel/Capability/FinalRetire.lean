@@ -11,7 +11,7 @@ import SeLe4n.Kernel.Lifecycle.Operations.CarvedObjectErase
 import SeLe4n.Model.CapabilityFinality
 import SeLe4n.Kernel.Architecture.PageTeardownClears
 import SeLe4n.Kernel.Architecture.InterruptMask
-import SeLe4n.Kernel.RobinHood.Invariant.InPlaceCommute
+import SeLe4n.Kernel.RobinHood.Invariant.Preservation
 
 /-!
 # Retiring an object with its final capability

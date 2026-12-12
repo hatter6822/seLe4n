@@ -1814,7 +1814,7 @@ noncomputable def enqueueRunnableOnCore (st : SystemState) (c : CoreId)
   | none => st
 
 /-- WS-ZA ZA4.7: the compiled `enqueueRunnableOnCore`.  The `.ready` mark is
-written into the thread's own slot (`RHTable.modify`), with the priority read
+written into the thread's own slot (`ObjectStore.modify`), with the priority read
 first, so on an exclusively owned state the TCB is not copied
 (`enqueueRunnableOnCore_eq_impl`). -/
 def enqueueRunnableOnCoreImpl (st : SystemState) (c : CoreId)

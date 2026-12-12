@@ -835,17 +835,6 @@ table write, so `simp` closes a floor goal on a chain of writes
     n ≤ (t.insert k v).capacity :=
   Nat.le_trans h (t.capacity_le_insert k v)
 
-@[simp] theorem RHTable.le_capacity_modify [BEq α] [Hashable α] [LawfulBEq α]
-    {n : Nat} (t : RHTable α β) (k : α) (f : β → β) (h : n ≤ t.capacity) :
-    n ≤ (t.modify k f).capacity := by
-  unfold RHTable.modify; split
-  · exact t.le_capacity_insert k _ h
-  · exact h
-
-@[simp] theorem RHTable.modifyInPlace_capacity [BEq α] [Hashable α]
-    (t : RHTable α β) (k : α) (f : β → β) : (t.modifyInPlace k f).capacity = t.capacity := by
-  unfold RHTable.modifyInPlace; dsimp only; split <;> rfl
-
 /-- WS-UC UC3: an empty table lists nothing, at any capacity. -/
 theorem RHTable.toList_empty [BEq α] [Hashable α] [LawfulBEq α] (cap : Nat) (hCapGe4 : 4 ≤ cap) :
     (RHTable.empty cap hCapGe4 : RHTable α β).toList = [] := by

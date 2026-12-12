@@ -11,7 +11,7 @@ import SeLe4n.Kernel.SchedContext.Operations
 import SeLe4n.Kernel.SchedContext.ReplenishAffinity
 import SeLe4n.Kernel.Scheduler.SchedulerLinkFrame
 import SeLe4n.Kernel.IPC.Operations.Endpoint
-import SeLe4n.Kernel.RobinHood.Invariant.InPlaceCommute
+import SeLe4n.Kernel.RobinHood.Invariant.Preservation
 
 /-!
 # Configure through a core's scheduling control

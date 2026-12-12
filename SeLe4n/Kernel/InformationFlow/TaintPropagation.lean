@@ -1483,7 +1483,7 @@ The taint lives in the object it describes: a thread's or a notification's
 taint words (`TCB.taintWords`, `Notification.taintWords`), and since ZA5.12 it
 lives nowhere else — `SystemState.declassificationTaint` reads it off the
 store.  The step is a fold of per-key joins and clears on the words, each
-written in the key's slot (`RHTable.mapValueAt`): a join's words are the join
+written in the key's slot (`ObjectStore.mapValueAt`): a join's words are the join
 of the slot's words and the source's (`KernelObject.joinTaintWords`, compiled
 on scalars, `TaintWords.join_eq_flat`), a clear writes the carved words.  A
 join whose source words name no provenance and a clear of words naming none
@@ -1558,7 +1558,7 @@ def taintStepTable (plan : TaintPlan) (origins : List (SeLe4n.ObjId × Nat))
         (liveTaintEdges post plan.edges) post.declassificationTaint))
 
 /-- WS-ZA ZA5.11: **one key's slot rewritten in place** by `f`, the store's
-in-place slot write (`RHTable.mapValueAt`, the run queue's link write) — no
+in-place slot write (`ObjectStore.mapValueAt`, the run queue's link write) — no
 probe for a free slot, no resize, and a frame that holds on every table.  An
 absent key is left as it is. -/
 @[inline] def _root_.SeLe4n.Model.SystemState.mapObjectAt (s : SystemState)

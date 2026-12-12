@@ -1733,9 +1733,9 @@ WRITE_PRIMITIVE_BODIES = {
     ("SeLe4n/Model/State.lean", "storeObjectImpl"):
         "`storeObject`'s compiled form (`@[csimp]`): the insert, and the index and type rows only when they change",
     ("SeLe4n/Model/State.lean", "modifyObject"):
-        "the in-place object update (`RHTable.modify`) the compiled `updateTcb` and in-place stores run through",
+        "the in-place object update (`ObjectStore.modify`) the compiled `updateTcb` and in-place stores run through",
     ("SeLe4n/Model/State.lean", "modifyObjectInPlace"):
-        "the in-place slot write of an update that leaves every object as it is (`RHTable.modifyInPlace`)",
+        "the in-place slot write of an update that leaves every object as it is (`ObjectStore.modifyInPlace`)",
     ("SeLe4n/Model/State.lean", "rewriteObject"):
         "the proof-carrying in-place rewrite: the bare insert under `rewriteAdmissible`",
     ("SeLe4n/Model/State.lean", "withObjectInserted"):

@@ -462,7 +462,7 @@ other ends kept. -/
 /-- **`removeFromBlockingEndpoint`, each write in its slot**: the neighbours'
 link words (`spliceOutMidQueueNodeImpl`), then, when one of the endpoint's four
 ends names the thread, the endpoint's ends rewritten where it stands
-(`endpointEndsRemoved`, through `RHTable.modify`).  The guard and the ends are
+(`endpointEndsRemoved`, through `ObjectStore.modify`).  The guard and the ends are
 read as codes, so no queue record and no `some` cell is built. -/
 @[inline] def removeFromBlockingEndpointImpl (st : SystemState) (tid : SeLe4n.ThreadId)
     (endpointId : SeLe4n.ObjId) : SystemState :=

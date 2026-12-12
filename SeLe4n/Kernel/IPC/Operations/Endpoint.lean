@@ -675,7 +675,7 @@ def modifyTcb (st : SystemState) (tid : SeLe4n.ThreadId) (f : TCB → TCB) :
 
 /-- WS-ZA ZA4.7: the compiled `modifyTcb`.  When the store changes only
 `objects` (`storeLeavesIndexAndTypes`, the case of every write to an existing
-TCB), the TCB is rewritten in its slot (`modifyObject`, `RHTable.modify`), so on
+TCB), the TCB is rewritten in its slot (`modifyObject`, `ObjectStore.modify`), so on
 an exclusively owned state neither the table entry nor the TCB is rebuilt and
 no `Option` carries the looked-up record; otherwise the specification's body. -/
 @[specialize] def modifyTcbImpl (st : SystemState) (tid : SeLe4n.ThreadId) (f : TCB → TCB) :

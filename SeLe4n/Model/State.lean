@@ -2282,7 +2282,7 @@ theorem default_allTablesInvExtK : (default : SystemState).allTablesInvExtK :=
 /-- WS-UC UC3: **the boot's empty state**: the default state with its object and
 ASID tables built at `bootTableCapacity`, the state the boot builder starts from
 (`mkEmptyIntermediateState`).  The tables are built when it is called
-(`RHTable.emptyFresh`), and it is never a module constant (`never_extract`), so
+(`ObjectStore.emptyFresh`), and it is never a module constant (`never_extract`), so
 the boot that calls it owns both tables and fills them in place, and no module
 initializer builds a boot-sized table.  The default state keeps 16-slot tables:
 it seeds every model and test state that is not a boot, and Lean builds each
@@ -8049,7 +8049,7 @@ theorem modifyObjectInPlace_of_id (st : SystemState) (id : SeLe4n.ObjId)
   | o => o
 
 /-- WS-ZA ZA1.6: the compiled `updateTcb` — the TCB updated in its slot
-(`RHTable.modify`), so on an exclusively owned state neither the TCB nor its
+(`ObjectStore.modify`), so on an exclusively owned state neither the TCB nor its
 `KernelObject` cell is rebuilt.  Specialised, so the update is compiled in and
 no closure carries it; a call, so the caller's state arrives exclusive. -/
 @[specialize] def updateTcbImpl (st : SystemState) (tid : SeLe4n.ThreadId) (f : TCB → TCB) :
@@ -8288,7 +8288,7 @@ theorem storeVSpaceRootWith_objects {st : SystemState} {id : SeLe4n.ObjId} {r : 
   | o => o
 
 /-- WS-SX SX53.2 part 8: **`f` of the ASID pool at `id`, written in its slot**:
-the object table's slot for `id` is mapped in place (`RHTable.mapValueAt`), so
+the object table's slot for `id` is mapped in place (`ObjectStore.mapValueAt`), so
 on an exclusively owned state neither the table, the pool nor its binding array
 is copied, and no other field of the state is written.  An object at `id` that
 is no pool is left as it is. -/
@@ -8877,7 +8877,7 @@ theorem updateSchedContext_eq_self_of_none {st : SystemState} {scId : SeLe4n.Sch
   | o => o
 
 /-- WS-ZA ZA5.2: the compiled `updateSchedContext` — the SchedContext updated in
-its slot (`RHTable.modify`), as `updateTcbImpl` is a TCB's. -/
+its slot (`ObjectStore.modify`), as `updateTcbImpl` is a TCB's. -/
 @[specialize] def updateSchedContextImpl (st : SystemState) (scId : SeLe4n.SchedContextId)
     (f : SeLe4n.Kernel.SchedContext → SeLe4n.Kernel.SchedContext) : SystemState :=
   match st.getSchedContext? scId with

@@ -19,8 +19,8 @@ on a state nothing else holds (`storeCallRendezvous`), proven equal to the
 specification (`callRendezvous_inPlace_eq`).
 
 What makes the proof go without a table invariant is that each write either
-rewrites a key where it stands (`RHTable.findsKey`) or maps one slot's value
-(`RHTable.mapValueAt`): neither moves a key, so the in-place question asked of
+rewrites a present id in its cell (`ObjectStore.findsKey`) or maps one cell's value
+(`ObjectStore.mapValueAt`): neither touches another cell, so the in-place question asked of
 the pre-state stays answered along the chain (`objectsKeepFinds`).
 -/
 
