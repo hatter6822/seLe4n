@@ -148,7 +148,7 @@ scheduling context's budget and period. -/
 slot: each slot's key and what `configureAdmissionView` reads of its object.
 The admission sum walks the table's slots, so two tables with one slot view sum
 alike — with no invariant on either (`admissionUtilizationFrom_eq_of_slotView`). -/
-def admissionSlotView (t : SeLe4n.Model.ObjectStore) :
+noncomputable def admissionSlotView (t : SeLe4n.Model.ObjectStore) :
     List (Option (SeLe4n.ObjId × (KernelObjectType × Option (Budget × Period)))) :=
   t.slotView configureAdmissionView
 

@@ -120,7 +120,7 @@ makes: `SystemState.objects_insert_eq_insertNoResize`). -/
 @[inline] def toList (s : ObjectStore) : List (SeLe4n.ObjId × KernelObject) := s.table.toList
 
 /-- The ids of the stored objects. -/
-def keys (s : ObjectStore) : List SeLe4n.ObjId :=
+noncomputable def keys (s : ObjectStore) : List SeLe4n.ObjId :=
   s.table.slots.toList.filterMap fun o => o.map (·.key)
 
 /-- The store's well-formedness. -/
@@ -139,15 +139,6 @@ def empty (cap : Nat) (h : 4 ≤ cap) : ObjectStore := ⟨RHTable.empty cap h⟩
 instance : EmptyCollection ObjectStore := ⟨⟨{}⟩⟩
 
 instance : Inhabited ObjectStore := ⟨{}⟩
-
-/-- Two stores are equal as maps: each holds the same objects under the same
-ids, whatever their layout.  Tests compare a refused transition's store with
-the store it started from this way. -/
-instance : BEq ObjectStore := ⟨fun a b => a.table == b.table⟩
-
-/-- A fresh empty store is the empty store. -/
-@[simp] theorem emptyFresh_eq (cap : Nat) (h : 4 ≤ cap) : emptyFresh cap h = empty cap h := by
-  unfold emptyFresh empty; rw [RHTable.emptyFresh_eq]
 
 end ObjectStore
 
@@ -197,8 +188,7 @@ theorem ObjectStore.modify_of_getElem?_none {s : ObjectStore} {id : SeLe4n.ObjId
 theorem ObjectStore.insert_eq_self_of_getElem? {s : ObjectStore} {id : SeLe4n.ObjId}
     {obj : KernelObject} (h : s[id]? = some obj) : s.insert id obj = s := by
   show ObjectStore.mk (s.table.insert id obj) = s
-  rw [RHTable.insert_of_findsKey _ _ (RHTable.findsKey_of_get? h),
-    RHTable.insertNoResize_eq_self_of_get? _ _ _ h]
+  rw [RHTable.insert_eq_self_of_get? _ _ _ h]
 
 /-- A lookup after an in-place update maps the updated id's object and reads
 every other id unchanged. -/
@@ -402,9 +392,6 @@ theorem ObjectStore.getElem?_empty (cap : Nat) (h : 4 ≤ cap) (k : SeLe4n.ObjId
 theorem ObjectStore.getElem?_emptyCollection (k : SeLe4n.ObjId) : ({} : ObjectStore)[k]? = none :=
   RHTable.getElem?_empty _ _ k
 
-/-- The empty store holds no object. -/
-theorem ObjectStore.size_emptyCollection : ({} : ObjectStore).size = 0 := rfl
-
 /-- An empty store is well-formed with room to spare. -/
 theorem ObjectStore.invExtK_empty (cap : Nat) (h : 4 ≤ cap) : (ObjectStore.empty cap h).invExtK :=
   RHTable.empty_invExtK cap h
@@ -412,10 +399,6 @@ theorem ObjectStore.invExtK_empty (cap : Nat) (h : 4 ≤ cap) : (ObjectStore.emp
 /-- The empty store lists nothing. -/
 theorem ObjectStore.toList_emptyCollection : ({} : ObjectStore).toList = [] :=
   RHTable.toList_empty _ _
-
-/-- An empty store has the room it was made with. -/
-theorem ObjectStore.capacity_empty (cap : Nat) (h : 4 ≤ cap) :
-    (ObjectStore.empty cap h).capacity = cap := rfl
 
 /-! ### The compiled forms -/
 
@@ -570,7 +553,7 @@ theorem ObjectStore.size_eq_of_present_iff (s s' : ObjectStore) (hExt : s.invExt
 each slot, the id stored there and the view of its object.  Two stores with one
 slot view fold alike under any step that reads only the view
 (`fold_eq_foldl_slotView`). -/
-def ObjectStore.slotView {δ : Type} (s : ObjectStore) (view : KernelObject → δ) :
+noncomputable def ObjectStore.slotView {δ : Type} (s : ObjectStore) (view : KernelObject → δ) :
     List (Option (SeLe4n.ObjId × δ)) :=
   s.table.slots.toList.map (Option.map fun e => (e.key, view e.value))
 

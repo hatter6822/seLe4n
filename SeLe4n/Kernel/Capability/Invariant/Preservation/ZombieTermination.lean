@@ -446,7 +446,7 @@ theorem zombieObjectSlots_bound (st : SystemState) (x : SeLe4n.ObjId) :
 -- ============================================================================
 
 /-- **The store's keys**, one per stored object. -/
-def objectKeys (st : SystemState) : List SeLe4n.ObjId := st.objects.keys
+noncomputable def objectKeys (st : SystemState) : List SeLe4n.ObjId := st.objects.keys
 
 /-- There are as many keys as the store holds objects. -/
 theorem objectKeys_length {st : SystemState} (hInv : st.objects.invExt) :

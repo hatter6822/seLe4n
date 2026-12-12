@@ -2715,7 +2715,7 @@ theorem default_objectCount_le_maxObjects :
     objectCount_le_maxObjects (default : SystemState) := by
   unfold objectCount_le_maxObjects objectCountBounded maxObjects
   show ({} : ObjectStore).size ≤ 65536
-  simp [ObjectStore.size_emptyCollection]
+  exact Nat.zero_le 65536
 
 /-- WS-SX SX53.2 part 8: **the ASID pool object at `oid`**, `none` when `oid`
 holds no pool. -/
@@ -9386,7 +9386,7 @@ write, so `capacity_kept` closes the capacity fields of `ghostsKept` and of
 @[simp] theorem modifyObjectInPlace_objects_capacity (st : SystemState) (id : SeLe4n.ObjId)
     (f : KernelObject → KernelObject) :
     (st.modifyObjectInPlace id f).objects.capacity = st.objects.capacity :=
-  RHTable.modifyInPlace_capacity _ _ _
+  ObjectStore.modifyInPlace_capacity _ _ _
 
 @[simp] theorem modifyObjectInPlace_asidPools (st : SystemState) (id : SeLe4n.ObjId)
     (f : KernelObject → KernelObject) :

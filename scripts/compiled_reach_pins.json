@@ -1027,7 +1027,6 @@
   "SeLe4n.Kernel.SchedContextBinding.ctorIdx",
   "SeLe4n.Kernel.SchedContextBinding.donated.elim",
   "SeLe4n.Kernel.SchedContextBinding.unbound.elim",
-  "SeLe4n.Kernel.SchedContextOps.admissionSlotView",
   "SeLe4n.Kernel.SchedContextOps.collectSchedContexts",
   "SeLe4n.Kernel.SchedLinkFrame.modifyTcb._auto_1",
   "SeLe4n.Kernel.SchedLinkFrame.updateSchedContext._auto_1",
@@ -1413,7 +1412,6 @@
   "SeLe4n.Kernel.objStackHead",
   "SeLe4n.Kernel.objStackPrev",
   "SeLe4n.Kernel.objYieldCodes",
-  "SeLe4n.Kernel.objectKeys",
   "SeLe4n.Kernel.originationPass",
   "SeLe4n.Kernel.overflowedDecode",
   "SeLe4n.Kernel.placedThenOffWrite_runQueueEntryStage._auto_1",
@@ -1767,6 +1765,7 @@
   "SeLe4n.Model.NotificationState.ofNat",
   "SeLe4n.Model.NotificationState.toCtorIdx",
   "SeLe4n.Model.NotificationState.waiting.elim",
+  "SeLe4n.Model.ObjectStore.instInhabited",
   "SeLe4n.Model.PerCoreFlags.instInhabited",
   "SeLe4n.Model.QueuePPrev.ctorElim",
   "SeLe4n.Model.QueuePPrev.ctorIdx",
@@ -2001,8 +2000,8 @@
   "SeLe4n.Model.SystemState.ghostsKept.asidPools._autoParam",
   "SeLe4n.Model.SystemState.ghostsKept.pools._autoParam",
   "SeLe4n.Model.SystemState.ghostsKept.storeObject_sameKind._auto_1",
-  "SeLe4n.Model.SystemState.instCoeFunRunQueueLinkFrameForallInvExtObjIdKernelObjectObjectsForallRunQueueRefinedAnd",
-  "SeLe4n.Model.SystemState.instCoeFunRunQueueLinkStageForallInvExtObjIdKernelObjectObjectsForallRunQueueRefinedAnd",
+  "SeLe4n.Model.SystemState.instCoeFunRunQueueLinkFrameForallInvExtObjectsForallRunQueueRefinedAnd",
+  "SeLe4n.Model.SystemState.instCoeFunRunQueueLinkStageForallInvExtObjectsForallRunQueueRefinedAnd",
   "SeLe4n.Model.SystemState.linksOnlyWrite.obj_back._auto_1",
   "SeLe4n.Model.SystemState.mappingFactsKept_storeObject._auto_1",
   "SeLe4n.Model.SystemState.mappingFactsKept_storeObject._auto_3",
@@ -7556,10 +7555,6 @@
   },
   {
    "constant": "SeLe4n.Model.instBEqICacheLine.beq",
-   "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
-  },
-  {
-   "constant": "SeLe4n.Model.instBEqKernelObject",
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
   {
