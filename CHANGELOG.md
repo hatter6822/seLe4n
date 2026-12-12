@@ -26,9 +26,16 @@ Hood table's object-store code is deleted.
   `RetypeWindowChecks.idBound`).
 - **Compiled forms.** The in-place update and the no-resize insert compile
   through unconditional `@[csimp]` equalities (`mapValueAtImpl`,
-  `insertNoResizeImpl`) that match the cell for reset and reuse; the
-  specifications `mapValueAt`, `insertNoResize` and `windowIdBound` are
-  `noncomputable`.
+  `insertNoResizeImpl`); the specifications `mapValueAt`, `insertNoResize`
+  and `windowIdBound` are `noncomputable`. Each takes the cell out of its
+  slot (the slot holds `none` meanwhile) before rewriting it, and the update
+  runs as one out-of-line call specialised to it (`applyObjectUpdate`), so
+  the rebuilt cell reuses the old one: an overwrite allocates nothing. The
+  QEMU heap gate read 3 to 16 cells per kernel entry before this; it reads 0.
+- **A carve is one cell cheaper.** An object's entry in the store is its
+  slot's `some` cell (16 B), not the table's `some` and entry record
+  (16 + 32 B): every kind's carve pin in the heap gate is one cell and 32
+  bytes lower.
 - **The table's object-store code deleted.** `RHTable.mapValueAt`, `modify`,
   `modifyInPlace`, `emptyFresh` and their lemmas go, with the modules
   `RobinHood/Invariant/MapValueAt.lean` and `InPlaceCommute.lean`. The
@@ -40,10 +47,17 @@ Hood table's object-store code is deleted.
   (`SeLe4n.nodup_length_le`), one helper's uses read the store's lemma, and
   one equation retired with `harnessDeploymentLabeling`. The Robin Hood table
   remains only as the per-root mapping maps, which 3.8 retires.
-- **Gates.** The state-hold gate is re-pinned at 4,074 holds by the owner's
-  choice (row 3.7.8 shrinks it below 3,794). The compiled-reach pins, the
+- **Gates.** The state-hold gate is re-pinned at 3,913 holds (4,074 earlier
+  in this PR by the owner's choice; row 3.7.8 shrinks it below 3,794): the
+  cell rewrite's `Array.set` alias holds went with the in-place form, and one
+  entry (3 holds) passes the taken object to `applyObjectUpdate`. The compiled-reach pins, the
   store-read census (it resolves `namespace ObjectStore` declarations) and the
   de-threading gate (it reads `unseal … in`) follow the new store.
+- **Exercisers.** The busy and stashed reply scenarios run with the boot
+  core's IRQs masked: each step is issued as whichever thread is current, and
+  with the partner resumed beside the root task a tick between steps could
+  end the root task's timeslice, so a step meant for it ran as the partner
+  and was refused. The step it hit moved with the kernel's speed.
 - **Tests.** Fixture ids stay small, because the array holds a cell for every
   id below the largest (the sender's capability-address frame moved to
   `builderSenderFrameId`). Fixture states still hold ids past `0x10_0000`, so

@@ -637,7 +637,9 @@ attributed by disassembling the traced image.
   `v0.37.15` (UC2): every pin is 5 / 120 below this table's.
 - **Entry**: the object table's `some` cell and `RHEntry` (`withObjectInserted`).
   A VSpace root also has an entry of the same shape in the ASID table
-  (`withAsidRegistered`).
+  (`withAsidRegistered`).  Since WS-SX SX53.3 part 3.7.4.13 (`v0.37.145`) the
+  object table is an array indexed by id, and an object's entry is its slot's
+  `some` cell alone (16 B): every pin is 1 / 32 below the figures above.
 - **Child record**: a 24 B cell and a 32 B cell built in the untyped's update
   (`storeUntypedWith`).
 - **Object**: the kernel-object cell (16 B) and what the kind is built of. A

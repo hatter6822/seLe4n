@@ -299,12 +299,16 @@ for driver in drivers:
         # cell is now 64, the root's grows by 8 likewise): the page table 9
         # cells, 12528 bytes (was 8, 232), the root 100 cells, 15816 bytes
         # (was 99, 3520).
+        # WS-SX SX53.3 part 3.7.4.13: the object table is an array indexed by
+        # id, so an object's entry in it is its slot's `some` cell (16), not
+        # the hash table's `some` and entry record (16 + 32): every kind is
+        # one cell and 32 bytes fewer than above.
         carve_cells = {
-            "endpoint/0": (6, 248), "notification/0": (6, 248), "reply/0": (10, 256),
-            "tcb/0": (24, 2336), "sched-context/7": (8, 432), "cnode/2": (23, 1136),
-            "frame/0": (6, 152), "page-table/0": (9, 12528), "vspace-root/0": (100, 15816),
-            "untyped/12": (7, 184), "untyped/13": (7, 184),
-            "asid-pool/0": (7, 8336),
+            "endpoint/0": (5, 216), "notification/0": (5, 216), "reply/0": (9, 224),
+            "tcb/0": (23, 2304), "sched-context/7": (7, 400), "cnode/2": (22, 1104),
+            "frame/0": (5, 120), "page-table/0": (8, 12496), "vspace-root/0": (99, 15784),
+            "untyped/12": (6, 152), "untyped/13": (6, 152),
+            "asid-pool/0": (6, 8304),
         }
         # The scenario set is pinned: a round trip renamed or dropped from
         # the exerciser (smp_exercisers.rs) must change this set too, so the
