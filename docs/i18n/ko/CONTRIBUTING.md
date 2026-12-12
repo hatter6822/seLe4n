@@ -36,7 +36,7 @@ seLe4n은 [GNU General Public License v3.0 이상](../../../LICENSE)에 따라 �
 
 ```bash
 # 1. 저장소 클론
-git clone https://github.com/hatter6822/seLe4n.git
+git clone https://github.com/swva-technologies/seLe4n.git
 cd seLe4n
 
 # 2. Lean 툴체인 설치 (elan이 없는 경우)
