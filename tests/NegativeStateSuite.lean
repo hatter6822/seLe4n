@@ -2296,10 +2296,11 @@ def runRetypeHeapCapacityChecks : IO Unit := do
   expectCond "heap" "a CNode's need grows with its slots"
     (SeLe4n.Kernel.CarveRequest.heapBytes roomy (.cnode 4 (by decide)) ⟨155⟩ <
       SeLe4n.Kernel.CarveRequest.heapBytes roomy (.cnode 8 (by decide)) ⟨155⟩)
-  -- A child id past the store's capacity grows the array, and its need says so.
+  -- A child id far past the store's capacity grows the array to the id, and its
+  -- need says so: more than a write at the next free id asks.
   expectCond "heap" "a child id past the store's capacity needs the grown array"
     (SeLe4n.Kernel.CarveRequest.heapBytes roomy .notification ⟨155⟩ <
-      SeLe4n.Kernel.CarveRequest.heapBytes roomy .notification ⟨roomy.objects.capacity⟩)
+      SeLe4n.Kernel.CarveRequest.heapBytes roomy .notification ⟨4 * roomy.objects.capacity⟩)
 
 /-- A heap refusal's payload is the issuing untyped's own bytes left (seL4's
 `memoryLeft`) and does not read the kernel heap's free bytes: after one carve
@@ -2350,7 +2351,7 @@ def runRetypeHeapPayloadChecks : IO Unit := do
      | .error _ => false)
 
 /-- WS-UC UC2 / WS-SX SX53.1 part 3: the object store fills to its capacity
-(`maxObjects`) without a resize, and no global count refuses a carve: the
+(`maxObjects`) without growing, and no global count refuses a carve: the
 range the carve's untyped lies in does.  With the store one short of capacity
 and its range holding one free id, a window of one carve succeeds and fills
 the store; the next window finds the range empty and is refused with
@@ -2376,24 +2377,24 @@ def runObjectStoreCapacityBoundaryChecks : IO Unit := do
   let presized : SeLe4n.Model.ObjectStore :=
     base.objects.fold (SeLe4n.Model.ObjectStore.empty SeLe4n.Model.bootTableCapacity
       SeLe4n.Model.four_le_bootTableCapacity) (fun t k v => t.insert k v)
-  -- Pad the store with notifications at identifiers far from the carve's, to
-  -- one short of capacity.
+  -- Pad the store with notifications at identifiers far from the carve's and
+  -- inside the boot-sized array, to one short of capacity.
   let pad := SeLe4n.Model.maxObjects - 1 - presized.size
   let padded : SystemState := { base with
     objects := (List.range pad).foldl
-      (fun t i => t.insert ⟨1000000 + i⟩ (.notification { state := .idle })) presized }
+      (fun t i => t.insert ⟨0x1_0000 + i⟩ (.notification { state := .idle })) presized }
   expectCond "capacity" "the padded store is one short of capacity"
     (padded.objects.size == SeLe4n.Model.maxObjects - 1)
-  -- WS-UC UC3: filling a boot-sized table to maxObjects - 1 never resized it.
+  -- WS-UC UC3: filling a boot-sized store to maxObjects - 1 never grew it.
   expectCond "capacity" "the padded store is still boot-sized"
     (padded.objects.capacity == SeLe4n.Model.bootTableCapacity)
-  -- WS-UC UC3: the boundary insert — at size 65535 into capacity 131072 — is
-  -- below the resize load (4 · 65535 < 3 · 131072): `insert` keeps the slot
-  -- array's size and agrees with `insertNoResize`.
+  -- WS-UC UC3: the boundary insert — at size 65535 into capacity 131072 —
+  -- fits (its id below the capacity, a free slot left after it): `insert` keeps
+  -- the array's size and agrees with `insertNoResize`.
   let boundary := padded.objects.insert ⟨155⟩ (.notification { state := .idle })
   let noResize := padded.objects.insertNoResize ⟨155⟩ (.notification { state := .idle })
-  expectCond "capacity" "the boundary insert does not resize"
-    (padded.objects.size * 4 < padded.objects.capacity * 3 &&
+  expectCond "capacity" "the boundary insert does not grow the store"
+    (padded.objects.fits ⟨155⟩ &&
       boundary.capacity == SeLe4n.Model.bootTableCapacity &&
       boundary.capacity == noResize.capacity && boundary.size == noResize.size)
   match SeLe4n.Kernel.untypedRetypeWindow (slotAt 0) (slotAt 1) .notification 1
@@ -2403,8 +2404,8 @@ def runObjectStoreCapacityBoundaryChecks : IO Unit := do
     expectCond "capacity" "the carve at maxObjects - 1 fills the store"
       (full.objects.size == SeLe4n.Model.maxObjects &&
         (full.objects[(⟨155⟩ : SeLe4n.ObjId)]?).isSome)
-    -- WS-UC UC3: the carve's own insert, at the boundary, kept the table.
-    expectCond "capacity" "the carve at maxObjects - 1 does not resize the store"
+    -- WS-UC UC3: the carve's own insert, at the boundary, kept the array.
+    expectCond "capacity" "the carve at maxObjects - 1 does not grow the store"
       (full.objects.capacity == SeLe4n.Model.bootTableCapacity)
     let next := SeLe4n.Kernel.untypedRetypeWindow (slotAt 0) (slotAt 2) .notification 1
     expectErr "the next carve finds its range empty" (next full) .objectStoreCapacityExceeded
