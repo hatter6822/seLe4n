@@ -1186,7 +1186,6 @@ theorem linkCallerReply_tcb_ipcState_backward
           have hStoreLk := storeObject_inserted_object_lookup st1 caller.toObjId
             (.tcb { tcb with replyObjectCode := SeLe4n.ReplyId.optCode (some rid) }) hInv1 st' hStep
           rw [hyC] at hTcb
-          simp only [RHTable_getElem?_eq_get?] at hTcb
           rw [hStoreLk] at hTcb
           have htcbY' : tcbY' = { tcb with replyObjectCode := SeLe4n.ReplyId.optCode (some rid) } :=
             KernelObject.tcb.inj (Option.some.inj hTcb.symm)
@@ -1291,7 +1290,6 @@ theorem linkServerStashedReply_tcb_ipcState_backward
             have hStoreLk := storeObject_inserted_object_lookup st1 server.toObjId
               (.tcb { sTcb with pendingReceiveReplyCode := 0 }) hObjInv1 st' hStep
             rw [hyS] at hTcb
-            simp only [RHTable_getElem?_eq_get?] at hTcb
             rw [hStoreLk] at hTcb
             have htcbY' : tcbY' = { sTcb with pendingReceiveReplyCode := 0 } :=
               KernelObject.tcb.inj (Option.some.inj hTcb.symm)

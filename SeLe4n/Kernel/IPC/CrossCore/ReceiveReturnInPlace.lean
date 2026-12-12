@@ -374,8 +374,7 @@ theorem schedContextReturnLinks_objects_off (st : SystemState) (vS : SeLe4n.Vali
     split
     · rw [SystemState.modifyObject_eq_mapValueAt _ _ _]
       show (S.objects.mapValueAt _ _)[oid]? = _
-      simp only [RHTable_getElem?_eq_get?]
-      rw [RHTable.get?_mapValueAt, if_neg (by simpa using hS0)]
+      rw [ObjectStore.getElem?_mapValueAt, if_neg (by simpa using hS0)]
     · rfl
   rw [schedContextReturnLinks_eq_impl]
   unfold schedContextReturnLinksImpl

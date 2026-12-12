@@ -486,7 +486,7 @@ theorem callRendezvous_inPlace_facts (st : SystemState) (endpointId : SeLe4n.Obj
       { S4 with objects := (S4.objects.insert rid.toObjId
           (.reply { rp with callerCode := SeLe4n.ThreadId.optCode (some caller) })) } := by
     unfold SystemState.modifyObject
-    rw [SeLe4n.Kernel.RobinHood.RHTable.modify_of_get? (by exact hO4q)]
+    rw [ObjectStore.modify_of_getElem? (by exact hO4q)]
     rfl
   have hStR : storeObject rid.toObjId (.reply { rp with callerCode := SeLe4n.ThreadId.optCode (some caller) }) S4 =
       .ok ((), { S4 with objects := (S4.objects.insert rid.toObjId

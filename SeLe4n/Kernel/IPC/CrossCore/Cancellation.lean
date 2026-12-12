@@ -3508,14 +3508,12 @@ theorem tcbInsert_notification_backward (st : SystemState) (tid : SeLe4n.ThreadI
     (h : ({ st with objects := st.objects.insert tid.toObjId (.tcb t) } :
       SystemState).objects[oid]? = some (.notification ntfn)) :
     st.objects[oid]? = some (.notification ntfn) := by
-  simp only [RHTable_getElem?_eq_get?] at h ⊢
-  by_cases hEq : (tid.toObjId == oid) = true
+  by_cases hEq : tid.toObjId = oid
   · exfalso
-    obtain rfl : tid.toObjId = oid := eq_of_beq hEq
-    rw [SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq st.objects tid.toObjId _ hInv] at h
+    subst hEq
+    rw [ObjectStore.getElem?_insert_self st.objects tid.toObjId _ hInv] at h
     cases h
-  · rw [SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_ne st.objects tid.toObjId oid _
-      hEq hInv] at h
+  · rw [ObjectStore.getElem?_insert_ne st.objects _ (Ne.symm hEq) hInv] at h
     exact h
 
 /-- WS-RR RR2.17: `clearPendingState` writes one TCB, so it preserves the
@@ -3957,7 +3955,7 @@ theorem tcbStore_ipcInvariantStage (st st' : SystemState) (tid : SeLe4n.ThreadId
     IpcInvariantStage st st' := by
   subst hEq
   exact IpcInvariantStage.of_notification_backward
-    (fun h => RobinHood.RHTable.insert_preserves_invExt st.objects tid.toObjId _ h)
+    (fun h => ObjectStore.invExt_insert st.objects tid.toObjId _ h)
     (fun oid ntfn hInv hObj => tcbInsert_notification_backward st tid t hInv oid ntfn hObj)
 
 /-- WS-RR RR2.17: the suspend's local scheduling point is a stage. -/

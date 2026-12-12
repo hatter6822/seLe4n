@@ -334,7 +334,7 @@ theorem bindNotification_of_inPlace (st : SystemState) (notificationId : SeLe4n.
   simp only
   rw [storeObject_eq_of_leaves (obj := .tcb _) hLT1]
   unfold storeBindNotification SystemState.modifyObject
-  rw [SeLe4n.Kernel.RobinHood.RHTable.modify_of_get? hnObj]
+  rw [ObjectStore.modify_of_getElem? hnObj]
   simp only [mapNotificationObject]
   rw [SystemState.updateTcb_eq_of_some hT1]
 
@@ -400,7 +400,7 @@ theorem unbindNotification_of_inPlace (st : SystemState) (tcbId : SeLe4n.ThreadI
   simp only
   rw [storeObject_eq_of_leaves (obj := .notification _) hLN1]
   unfold storeUnbindNotification SystemState.modifyObject
-  rw [SeLe4n.Kernel.RobinHood.RHTable.modify_of_get? hn1]
+  rw [ObjectStore.modify_of_getElem? hn1]
   rfl
 
 /-- **seL4's `UnbindNotification` checks**, read before any write: the thread
@@ -446,7 +446,7 @@ theorem unbindNotification_of_admitted (st : SystemState) (tcbId : SeLe4n.Thread
     simp only
     rw [storeObject_eq_of_leaves (obj := .notification _) hLN1]
     unfold storeUnbindNotification SystemState.modifyObject
-    rw [SeLe4n.Kernel.RobinHood.RHTable.modify_of_get? hn1]
+    rw [ObjectStore.modify_of_getElem? hn1]
     rfl
   | none =>
     simp only
@@ -464,7 +464,7 @@ theorem unbindNotification_of_admitted (st : SystemState) (tcbId : SeLe4n.Thread
           rw [(SystemState.getNotification?_eq_some_iff _ _ n0).mpr this] at hn
           cases hn
         | _ => rfl
-      rw [SeLe4n.Kernel.RobinHood.RHTable.modify_of_get? ho, hfo,
+      rw [ObjectStore.modify_of_getElem? ho, hfo,
         SeLe4n.Kernel.RobinHood.RHTable.insert_of_findsKey _ _
           (SeLe4n.Kernel.RobinHood.RHTable.findsKey_of_get? ho),
         SeLe4n.Kernel.RobinHood.RHTable.insertNoResize_eq_self_of_get? _ _ _ ho]

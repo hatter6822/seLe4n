@@ -191,7 +191,7 @@ theorem donateSchedContext_eq_inPlace (st : SystemState) (client server : SeLe4n
         { r with prev := sc.scReply, next := some (.head scId) }) =
       { S1 with objects := S1.objects.insert rid.toObjId (.reply { pr with prev := sc.scReply, next := some (.head scId) }) } := by
     unfold SystemState.modifyObject
-    rw [SeLe4n.Kernel.RobinHood.RHTable.modify_of_get? (by exact hR1)]
+    rw [ObjectStore.modify_of_getElem? (by exact hR1)]
     rfl
   rw [hM2]
   have hFr1 := (hK1 _).trans hFr
@@ -264,7 +264,7 @@ theorem donateSchedContext_eq_inPlace (st : SystemState) (client server : SeLe4n
           { r with next := some (.frame rid) }) =
         { S2 with objects := S2.objects.insert old.toObjId (.reply { oR with next := some (.frame rid) }) } := by
       unfold SystemState.modifyObject
-      rw [SeLe4n.Kernel.RobinHood.RHTable.modify_of_get? (by exact hO2q)]
+      rw [ObjectStore.modify_of_getElem? (by exact hO2q)]
       rfl
     rw [hM3]
     have hFo2 := (hK2 _).trans hFo

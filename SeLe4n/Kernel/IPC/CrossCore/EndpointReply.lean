@@ -968,7 +968,7 @@ theorem storeReplyStasher_eq_record {S : SystemState} {code : Nat} (recv : SeLe4
     rw [hE]
     unfold storeReplyStasher SystemState.modifyObject
     dsimp only
-    rw [SeLe4n.Kernel.RobinHood.RHTable.modify_of_get? hS.2.2]
+    rw [ObjectStore.modify_of_getElem? hS.2.2]
     rfl
 
 /-- WS-ZA ZA4.7: the blocking receive's writes, each in its slot: the enqueue,

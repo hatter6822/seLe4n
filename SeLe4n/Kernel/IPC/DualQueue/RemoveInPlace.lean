@@ -294,7 +294,7 @@ theorem modifyObject_inPlace {st : SystemState} {k : SeLe4n.ObjId} {o : KernelOb
     (∀ {id ty}, storeLeavesIndexAndTypes st id ty = true →
       storeLeavesIndexAndTypes (st.modifyObject k f) id ty = true) := by
   have hEq : st.modifyObject k f = { st with objects := st.objects.insert k (f o) } := by
-    unfold SystemState.modifyObject; rw [RHTable.modify_of_get? hO]
+    unfold SystemState.modifyObject; rw [ObjectStore.modify_of_getElem? hO]
   refine ⟨hEq, fun k' => ?_, fun k' hk => ?_, ?_, fun h => ?_⟩
   · rw [hEq]; exact RHTable.findsKey_insert_of_findsKey k' _ hF
   · rw [hEq]; exact RHTable.get?_insert_ne_of_findsKey k' _ hF hk
@@ -311,7 +311,7 @@ theorem storeObject_endpoint_eq_modifyObject {st : SystemState} {k : SeLe4n.ObjI
     (hL : storeLeavesIndexAndTypes st k .endpoint = true) :
     storeObject k (.endpoint ep') st = .ok ((), st.modifyObject k f) := by
   rw [storeObject_eq_of_leaves (by simpa only [KernelObject.objectType] using hL)]
-  unfold SystemState.modifyObject; rw [RHTable.modify_of_get? hO, hf]
+  unfold SystemState.modifyObject; rw [ObjectStore.modify_of_getElem? hO, hf]
 
 /-- A link store of a present, unreserved thread that changes only `objects` is
 the rewrite of its slot by any update giving those links. -/

@@ -67,9 +67,9 @@ theorem KeepsBindings.mapValueAt {B s : SystemState} (h : KeepsBindings B s) (k 
       rw [hg] at hO
       simp only [Option.map_some, Option.some.injEq] at hO
       obtain ⟨t, rfl, hb⟩ := hF o tcb' hO
-      obtain ⟨t0, h0, e0⟩ := h tid t (by simpa only [RHTable_getElem?_eq_get?] using hg)
+      obtain ⟨t0, h0, e0⟩ := h tid t hg
       exact ⟨t0, h0, hb.trans e0⟩
-  · exact h tid tcb' (by simpa only [RHTable_getElem?_eq_get?] using hO)
+  · exact h tid tcb' hO
 
 theorem KeepsBindings.setSlotLinkWords {B s : SystemState} (h : KeepsBindings B s)
     (o : SeLe4n.ObjId) (sl : SeLe4n.Slot) (f : LinkField) (c w : Nat) :

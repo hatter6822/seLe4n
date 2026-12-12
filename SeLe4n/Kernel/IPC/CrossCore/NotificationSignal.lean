@@ -223,7 +223,7 @@ theorem notificationSignalOnCore_wake_inPlace_eq (notificationId : SeLe4n.ObjId)
     rw [hT1]; rw [hT] at hLeaveT; exact hLeaveT)]
   simp only [Option.some.injEq]
   unfold storeSignalWoken SystemState.modifyObject
-  rw [SeLe4n.Kernel.RobinHood.RHTable.modify_of_get? hNo]
+  rw [ObjectStore.modify_of_getElem? hNo]
   rw [SystemState.updateTcb_eq_of_some ((SystemState.getTcb?_eq_some_iff _ _ _).mpr hT1)]
   rfl
 
@@ -301,7 +301,7 @@ the waiter path is the specification's. -/
       · rw [if_neg hG]
     · by_cases hL : storeLeavesIndexAndTypes st notificationId .notification = true
       · rw [if_pos hL, storeSignalPending, SystemState.modifyObject,
-          SeLe4n.Kernel.RobinHood.RHTable.modify_of_get? ((SystemState.getNotification?_eq_some_iff _ _ _).mp hN)]
+          ObjectStore.modify_of_getElem? ((SystemState.getNotification?_eq_some_iff _ _ _).mp hN)]
         simp only [storeObject_eq_impl, storeObjectImpl, KernelObject.objectType, hL, ↓reduceIte]
         cases hp : ntfn.hasPendingBadge <;>
           simp only [signalPendingObject, Notification.pendingBadge, hp, ↓reduceIte,
@@ -547,7 +547,7 @@ theorem notificationWaitOnCore_consume_eq (notificationId : SeLe4n.ObjId)
     rw [hT1]; rw [hT] at hLeaveT; exact hLeaveT)]
   simp only [Option.some.injEq]
   unfold storeWaitConsumed SystemState.modifyObject
-  rw [SeLe4n.Kernel.RobinHood.RHTable.modify_of_get? hNo]
+  rw [ObjectStore.modify_of_getElem? hNo]
   rw [SystemState.updateTcb_eq_of_some ((SystemState.getTcb?_eq_some_iff _ _ _).mpr hT1)]
   rfl
 
@@ -625,7 +625,7 @@ theorem notificationWaitOnCore_block_inPlace_eq (notificationId : SeLe4n.ObjId)
   have hR1 : (st.modifyObject notificationId (waitAppendedObject waiter))
       = { st with objects := O1 } := by
     unfold SystemState.modifyObject
-    rw [SeLe4n.Kernel.RobinHood.RHTable.modify_of_get? hNo]
+    rw [ObjectStore.modify_of_getElem? hNo]
     rfl
   have hR2 : ({ st with objects := O1 } : SystemState).updateTcb waiter (fun t => (TCB.setIpcState { t with
       pendingMessage := none } (.blockedOnNotification notificationId)))

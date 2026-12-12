@@ -3164,24 +3164,23 @@ theorem storeTcbQueueLinks_agrees_insert {st st' : SystemState}
 open SeLe4n.Kernel.RobinHood in
 /-- WS-OD OD1.3: one insert's lookup, as a conditional — the shape a chain of
 inserts is normalised to when the two removals are compared key by key. -/
-theorem objects_insert_lookup {t : RHTable SeLe4n.ObjId KernelObject}
+theorem objects_insert_lookup {t : ObjectStore}
     (hExt : t.invExt) (k x : SeLe4n.ObjId) (v : KernelObject) :
     (t.insert k v)[x]? = if x = k then some v else t[x]? := by
   by_cases hx : x = k
   · subst hx
     rw [if_pos rfl]
-    exact RobinHood.RHTable.get_after_insert_eq t x v hExt
+    exact ObjectStore.getElem?_insert_self t x v hExt
   · rw [if_neg hx]
-    exact RobinHood.RHTable.get_after_insert_ne t k x v
-      (by intro h; exact hx (eq_of_beq h).symm) hExt
+    exact ObjectStore.getElem?_insert_ne t v hx hExt
 
 open SeLe4n.Kernel.RobinHood in
 /-- WS-OD OD1.3: `invExt` survives an insert, so a chain of them can be read
 one step at a time. -/
-theorem objects_insert_invExt {t : RHTable SeLe4n.ObjId KernelObject}
+theorem objects_insert_invExt {t : ObjectStore}
     (hExt : t.invExt) (k : SeLe4n.ObjId) (v : KernelObject) :
     (t.insert k v).invExt :=
-  RHTable.insert_preserves_invExt t k v hExt
+  ObjectStore.invExt_insert t k v hExt
 
 open SeLe4n.Kernel.RobinHood in
 /-- WS-OD OD1.3: `st` with its object store replaced.
@@ -3189,16 +3188,16 @@ open SeLe4n.Kernel.RobinHood in
 The single removal writes exactly this field, and naming the update keeps the
 four branch equations readable — a nested record-update literal inside a
 theorem statement does not parse. -/
-def withObjects (st : SystemState) (objs : RHTable SeLe4n.ObjId KernelObject) :
+def withObjects (st : SystemState) (objs : ObjectStore) :
     SystemState :=
   { st with objects := objs }
 
 @[simp] theorem withObjects_objects (st : SystemState)
-    (objs : RobinHood.RHTable SeLe4n.ObjId KernelObject) :
+    (objs : ObjectStore) :
     (withObjects st objs).objects = objs := rfl
 
 @[simp] theorem withObjects_scheduler (st : SystemState)
-    (objs : RobinHood.RHTable SeLe4n.ObjId KernelObject) :
+    (objs : ObjectStore) :
     (withObjects st objs).scheduler = st.scheduler := rfl
 
 /-- WS-OD OD1.3: `lookupTcb` reads one thread, so an agreement on that thread's

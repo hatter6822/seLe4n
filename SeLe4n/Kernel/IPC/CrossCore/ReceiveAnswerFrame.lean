@@ -643,7 +643,7 @@ theorem mapValueAt (h : answerReadsKept c Z s) (k : SeLe4n.ObjId) (F : KernelObj
     | none => rfl
     | some o =>
       simp only [Option.map_some]
-      exact hF o (by simpa only [RHTable_getElem?_eq_get?] using hg)
+      exact hF o hg
   · rfl
 
 theorem setSlotLinkWords (h : answerReadsKept c Z s) (o : SeLe4n.ObjId) (sl : SeLe4n.Slot) (f : LinkField)

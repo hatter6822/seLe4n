@@ -1019,11 +1019,10 @@ theorem insert {st st' : SystemState} {k : SeLe4n.ObjId} {o : KernelObject}
   by_cases hx : x = k
   · subst hx
     have e : (st.objects.insert x o)[x]? = some o :=
-      RobinHood.RHTable.get_after_insert_eq st.objects x o hInv
+      ObjectStore.getElem?_insert_self st.objects x o hInv
     rw [e]; exact h
   · have e : (st.objects.insert k o)[x]? = st.objects[x]? :=
-      RobinHood.RHTable.get_after_insert_ne st.objects k x o
-        (by intro h'; exact hx (eq_of_beq h').symm) hInv
+      ObjectStore.getElem?_insert_ne st.objects o hx hInv
     rw [e]
 
 /-- A context's notification code rewritten. -/
@@ -1110,7 +1109,7 @@ theorem unbindSchedContextNotification_runQueueStage (st : SystemState)
     rcases unbindSchedContextNotification_shape st s hInv with h | ⟨sc, hS, h | ⟨n, ntfn, h1, h⟩⟩
     · rw [h]; exact hInv
     · rw [h]; exact hI1
-    · rw [h]; exact RobinHood.RHTable.insert_preserves_invExt _ _ _ hI1
+    · rw [h]; exact ObjectStore.invExt_insert _ _ _ hI1
 
 /-- **The finalisation is a kernel entry's worth of run-queue steps**, every
 step of it (`finaliseFinalObject_closed`): each cancel's and each unbind's

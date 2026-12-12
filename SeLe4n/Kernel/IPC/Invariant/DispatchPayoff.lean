@@ -1092,7 +1092,7 @@ theorem dispatchWithCapChecked_preserves_ipcInvariantFull
                                   rw [hTcb2] at hClear
                                   simp only at hClear
                                   split at hClear <;> cases hClear
-                                  · exact RobinHood.RHTable.insert_preserves_invExt _ _ _ hObjInv1
+                                  · exact ObjectStore.invExt_insert _ _ _ hObjInv1
                                   · exact hObjInv1
                         rw [← hStep]
                         exact stageWokenDelivery_preserves_ipcInvariantFull pair2.2 _ _
@@ -1715,8 +1715,8 @@ private def witnessSt3 : SystemState :=
       witnessScBound)
 
 private theorem witnessObjInv3 : witnessSt3.objects.invExt :=
-  RobinHood.RHTable.insert_preserves_invExt _ _ _
-    (RobinHood.RHTable.insert_preserves_invExt _ _ _ witnessObjInv2)
+  ObjectStore.invExt_insert _ _ _
+    (ObjectStore.invExt_insert _ _ _ witnessObjInv2)
 
 private theorem witnessSt3_lookup (oid : SeLe4n.ObjId) :
     witnessSt3.objects[oid]?
@@ -1727,7 +1727,7 @@ private theorem witnessSt3_lookup (oid : SeLe4n.ObjId) :
       (.tcb witnessTcbBound)).insert witnessScId.toObjId
         (.schedContext witnessScBound)))[oid]? = _
   rw [RHTable_getElem?_eq_get?,
-    RHTable_getElem?_insert _ _ _ (RobinHood.RHTable.insert_preserves_invExt _ _ _ witnessObjInv2)]
+    RHTable_getElem?_insert _ _ _ (ObjectStore.invExt_insert _ _ _ witnessObjInv2)]
   split
   · rfl
   · rw [RHTable_getElem?_insert _ _ _ witnessObjInv2]

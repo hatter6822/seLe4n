@@ -357,14 +357,13 @@ theorem restoreToReadyStaging_getSchedContext?_eq (st : SystemState)
               st.objects.insert tid.toObjId (.tcb (restoredTcb tcb restart)) } :
               SystemState).objects[tid.toObjId]?)
             = some (.tcb (restoredTcb tcb restart)) from
-          SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq st.objects tid.toObjId _
+          ObjectStore.getElem?_insert_self st.objects tid.toObjId _
             hInv]
       simp
     · rw [show (({ st with objects :=
               st.objects.insert tid.toObjId (.tcb (restoredTcb tcb restart)) } :
               SystemState).objects[scId.toObjId]?) = st.objects[scId.toObjId]? from
-        SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_ne st.objects tid.toObjId
-          scId.toObjId _ (by simpa using Ne.symm hk) hInv]
+        ObjectStore.getElem?_insert_ne st.objects _ hk hInv]
 
 /-- WS-RR RR8.11: the frame cut writes Reply objects only. -/
 theorem cutThreadReplyFrameOut_getSchedContext?_eq (st : SystemState)

@@ -1016,7 +1016,7 @@ theorem endpointQueueRemove_machine
 
 The operation performs up to 4 `RHTable.insert` calls (predecessor patch,
 successor patch, endpoint update, TCB link clear). Each insert preserves
-`invExt` by `RHTable.insert_preserves_invExt`. -/
+`invExt` by `ObjectStore.invExt_insert`. -/
 theorem endpointQueueRemove_preserves_objects_invExt
     (endpointId : SeLe4n.ObjId) (isReceiveQ : Bool)
     (tid : SeLe4n.ThreadId) (st st' : SystemState)
@@ -1040,7 +1040,7 @@ theorem endpointQueueRemove_preserves_objects_invExt
         -- Result objects = st.objects with up to 4 conditional inserts.
         -- Each insert preserves invExt via RobinHood.insert_preserves_invExt.
         -- Chain through all branch combinations:
-        have ins := @SeLe4n.Kernel.RobinHood.RHTable.insert_preserves_invExt
+        have ins := @ObjectStore.invExt_insert
         repeat (first | exact hObjInv | apply ins | split)
 
 -- ============================================================================
@@ -1073,12 +1073,12 @@ open SeLe4n.Kernel.RobinHood
     field.  The two instances are `endpointQueueRemove_getTcb_upToReg` and
     `endpointQueueRemove_getTcb_upToPlacement` below. -/
 private def FieldRefines {α : Type} (f : TCB → α)
-    (base T : RHTable SeLe4n.ObjId KernelObject) : Prop :=
+    (base T : ObjectStore) : Prop :=
   ∀ k x, base.get? k = some (.tcb x) →
     ∃ x', T.get? k = some (.tcb x') ∧ f x = f x'
 
 private theorem FieldRefines.rfl_self {α : Type} (f : TCB → α)
-    (base : RHTable SeLe4n.ObjId KernelObject) : FieldRefines f base base :=
+    (base : ObjectStore) : FieldRefines f base base :=
   fun _ x h => ⟨x, h, rfl⟩
 
 /-- Inserting a FIXED value preserves refinement, given: if `base` holds a TCB
@@ -1086,7 +1086,7 @@ private theorem FieldRefines.rfl_self {α : Type} (f : TCB → α)
     Used for the removed-TCB link clear; the endpoint head/tail update is
     vacuous (base holds a non-TCB at `endpointId`). -/
 private theorem FieldRefines.insert_step {α : Type} (f : TCB → α)
-    (base T : RHTable SeLe4n.ObjId KernelObject)
+    (base T : ObjectStore)
     (k₀ : SeLe4n.ObjId) (v₀ : KernelObject)
     (hT : T.invExt) (hR : FieldRefines f base T)
     (hSide : ∀ x, base.get? k₀ = some (.tcb x) →
@@ -1106,7 +1106,7 @@ private theorem FieldRefines.insert_step {α : Type} (f : TCB → α)
     (`registerContext` unchanged).  Used for the predecessor / successor queue
     patches; `hR` + `hTk` absorb any key collision with a prior insert. -/
 private theorem FieldRefines.insert_link_update {α : Type} (f : TCB → α)
-    (base T : RHTable SeLe4n.ObjId KernelObject)
+    (base T : ObjectStore)
     (k₀ : SeLe4n.ObjId) (w w' : TCB)
     (hT : T.invExt) (hR : FieldRefines f base T)
     (hTk : T.get? k₀ = some (.tcb w))
@@ -1160,10 +1160,10 @@ theorem endpointQueueRemove_getTcb_upToField {α : Type} (f : TCB → α)
         refine (?_ : FieldRefines f st.objects _) a ot ha
         -- Step 4 (outermost): removed-TCB link clear.
         apply FieldRefines.insert_step f st.objects _ tid.toObjId _
-        · repeat (first | exact hInv | apply RHTable.insert_preserves_invExt | split)
+        · repeat (first | exact hInv | apply ObjectStore.invExt_insert | split)
         · -- Step 3: endpoint head/tail update.
           apply FieldRefines.insert_step f st.objects _ endpointId _
-          · repeat (first | exact hInv | apply RHTable.insert_preserves_invExt | split)
+          · repeat (first | exact hInv | apply ObjectStore.invExt_insert | split)
           · -- Steps 1 & 2: predecessor / successor link patches.
             -- `simp only [hX]` reduces each patch match in the goal (and
             -- substitutes the projection into the goal's record values), so the
@@ -1227,7 +1227,7 @@ theorem endpointQueueRemove_getTcb_upToField {α : Type} (f : TCB → α)
                         pt _ hInv (FieldRefines.rfl_self f st.objects) hP1 (hLinkFree _ _ _ _).symm
                     have hT1 : (st.objects.insert prevTid.toObjId
                         (.tcb { pt with queueNextCode := tcb.queueNextCode })).invExt :=
-                      RHTable.insert_preserves_invExt _ _ _ hInv
+                      ObjectStore.invExt_insert _ _ _ hInv
                     cases hN1 : (st.objects.insert prevTid.toObjId
                         (.tcb { pt with queueNextCode := tcb.queueNextCode }))[nextTid.toObjId]? with
                     | none => (try simp only []); exact hR1
@@ -1301,23 +1301,23 @@ theorem endpointQueueRemove_getTcb_upToPlacement
     steps discharge them differently: forward, the inserted value's field is
     compared to the key's *pre-state* TCB; backward, to whatever `T` holds. -/
 private def FieldRefinesBack {α : Type} (f : TCB → α)
-    (base T : RHTable SeLe4n.ObjId KernelObject) : Prop :=
+    (base T : ObjectStore) : Prop :=
   T.invExt ∧ ∀ k x', T.get? k = some (.tcb x') →
     ∃ x, base.get? k = some (.tcb x) ∧ f x = f x'
 
 private theorem FieldRefinesBack.rfl_self {α : Type} {f : TCB → α}
-    {base : RHTable SeLe4n.ObjId KernelObject} (h : base.invExt) :
+    {base : ObjectStore} (h : base.invExt) :
     FieldRefinesBack f base base :=
   ⟨h, fun _ x' hk => ⟨x', hk, rfl⟩⟩
 
 /-- Inserting a value whose TCB (if any) has a `base` pre-image at the key. -/
 private theorem FieldRefinesBack.insert_step {α : Type} {f : TCB → α}
-    {base T : RHTable SeLe4n.ObjId KernelObject}
+    {base T : ObjectStore}
     {k₀ : SeLe4n.ObjId} {v₀ : KernelObject}
     (hB : FieldRefinesBack f base T)
     (hSide : ∀ y, v₀ = .tcb y → ∃ x, base.get? k₀ = some (.tcb x) ∧ f x = f y) :
     FieldRefinesBack f base (T.insert k₀ v₀) := by
-  refine ⟨SeLe4n.Kernel.RobinHood.RHTable.insert_preserves_invExt T k₀ v₀ hB.1, ?_⟩
+  refine ⟨ObjectStore.invExt_insert T k₀ v₀ hB.1, ?_⟩
   intro k x' hk
   rw [RHTable_getElem?_insert _ _ _ hB.1 k] at hk
   split at hk
@@ -1328,7 +1328,7 @@ private theorem FieldRefinesBack.insert_step {α : Type} {f : TCB → α}
 
 /-- Inserting a link-only update of `T`'s own TCB at `k₀`. -/
 private theorem FieldRefinesBack.insert_link_update {α : Type} {f : TCB → α}
-    {base T : RHTable SeLe4n.ObjId KernelObject}
+    {base T : ObjectStore}
     {k₀ : SeLe4n.ObjId} {w w' : TCB}
     (hB : FieldRefinesBack f base T)
     (hTk : T.get? k₀ = some (.tcb w))
@@ -1349,7 +1349,6 @@ theorem endpointQueueRemove_getTcb_backward_upToField {α : Type} (f : TCB → �
     (h : endpointQueueRemove endpointId isReceiveQ tid st = .ok st')
     (a : SeLe4n.ObjId) (ot' : TCB) (ha : st'.objects[a]? = some (.tcb ot')) :
     ∃ ot, st.objects[a]? = some (.tcb ot) ∧ f ot = f ot' := by
-  rw [RHTable_getElem?_eq_get?] at ha
   have hmain : FieldRefinesBack f st.objects st'.objects := by
     unfold endpointQueueRemove SystemState.getObject? at h
     cases hObj : st.objects[endpointId]? with
@@ -1396,22 +1395,22 @@ theorem endpointQueueRemove_getTcb_backward_upToField {α : Type} (f : TCB → �
     `invExt` travels in the same conjunction because each insert step needs it to
     read the previous table. -/
 private def UnwrittenKindBack (P : KernelObject → Prop)
-    (base T : RHTable SeLe4n.ObjId KernelObject) : Prop :=
+    (base T : ObjectStore) : Prop :=
   T.invExt ∧ ∀ k o, P o → T.get? k = some o → base.get? k = some o
 
 private theorem UnwrittenKindBack.rfl_self {P : KernelObject → Prop}
-    {base : RHTable SeLe4n.ObjId KernelObject} (h : base.invExt) :
+    {base : ObjectStore} (h : base.invExt) :
     UnwrittenKindBack P base base :=
   ⟨h, fun _ _ _ hk => hk⟩
 
 /-- Inserting a value outside `P` preserves the backward map. -/
 private theorem UnwrittenKindBack.insert_step {P : KernelObject → Prop}
-    {base T : RHTable SeLe4n.ObjId KernelObject}
+    {base T : ObjectStore}
     {k₀ : SeLe4n.ObjId} {v₀ : KernelObject}
     (hB : UnwrittenKindBack P base T)
     (hNot : ¬ P v₀) :
     UnwrittenKindBack P base (T.insert k₀ v₀) := by
-  refine ⟨SeLe4n.Kernel.RobinHood.RHTable.insert_preserves_invExt T k₀ v₀ hB.1, ?_⟩
+  refine ⟨ObjectStore.invExt_insert T k₀ v₀ hB.1, ?_⟩
   intro k o hP hk
   rw [RHTable_getElem?_insert _ _ _ hB.1 k] at hk
   split at hk
@@ -1429,7 +1428,6 @@ theorem endpointQueueRemove_unwritten_kind_backward
     (oid : SeLe4n.ObjId) (o : KernelObject) (hP : P o)
     (hPost : st'.objects[oid]? = some o) :
     st.objects[oid]? = some o := by
-  rw [RHTable_getElem?_eq_get?] at hPost ⊢
   refine (?_ : UnwrittenKindBack P st.objects st'.objects).2 oid o hP hPost
   unfold endpointQueueRemove SystemState.getObject? at h
   cases hObj : st.objects[endpointId]? with
@@ -1495,23 +1493,23 @@ theorem endpointQueueRemove_schedContext_backward
     table *being* extended, while the endpoint and the removed thread's own key
     are known non-`P` in `base`. -/
 private def UnwrittenKindFwd (P : KernelObject → Prop)
-    (base T : RHTable SeLe4n.ObjId KernelObject) : Prop :=
+    (base T : ObjectStore) : Prop :=
   T.invExt ∧ ∀ k o, P o → base.get? k = some o → T.get? k = some o
 
 private theorem UnwrittenKindFwd.rfl_self {P : KernelObject → Prop}
-    {base : RHTable SeLe4n.ObjId KernelObject} (h : base.invExt) :
+    {base : ObjectStore} (h : base.invExt) :
     UnwrittenKindFwd P base base :=
   ⟨h, fun _ _ _ hk => hk⟩
 
 /-- Inserting at a key no `P`-object of `base` occupies preserves the forward
     map. -/
 private theorem UnwrittenKindFwd.insert_step {P : KernelObject → Prop}
-    {base T : RHTable SeLe4n.ObjId KernelObject}
+    {base T : ObjectStore}
     {k₀ : SeLe4n.ObjId} {v₀ : KernelObject}
     (hF : UnwrittenKindFwd P base T)
     (hNe : ∀ k o, P o → base.get? k = some o → k₀ ≠ k) :
     UnwrittenKindFwd P base (T.insert k₀ v₀) := by
-  refine ⟨SeLe4n.Kernel.RobinHood.RHTable.insert_preserves_invExt T k₀ v₀ hF.1, ?_⟩
+  refine ⟨ObjectStore.invExt_insert T k₀ v₀ hF.1, ?_⟩
   intro k o hP hk
   rw [RHTable_getElem?_insert _ _ _ hF.1 k,
     if_neg (by intro hc; exact hNe k o hP hk (eq_of_beq hc))]
@@ -1521,7 +1519,7 @@ private theorem UnwrittenKindFwd.insert_step {P : KernelObject → Prop}
     holds a TCB in the table the patch extends, and the forward map already
     places `base`'s `P`-object there, so the two keys are distinct. -/
 private theorem UnwrittenKindFwd.insert_tcb_step {P : KernelObject → Prop}
-    {base T : RHTable SeLe4n.ObjId KernelObject}
+    {base T : ObjectStore}
     {k₀ : SeLe4n.ObjId} {t : TCB} {v₀ : KernelObject}
     (hF : UnwrittenKindFwd P base T) (hTcb : ∀ t, ¬ P (.tcb t))
     (hAt : T.get? k₀ = some (.tcb t)) :
@@ -1534,7 +1532,7 @@ private theorem UnwrittenKindFwd.insert_tcb_step {P : KernelObject → Prop}
 /-- The distinctness the endpoint write and the removed thread's own write
     supply: `base` holds a non-`P` object at the key. -/
 private theorem UnwrittenKindFwd.ne_of_base_not {P : KernelObject → Prop}
-    {base : RHTable SeLe4n.ObjId KernelObject} {k₀ : SeLe4n.ObjId}
+    {base : ObjectStore} {k₀ : SeLe4n.ObjId}
     {o₀ : KernelObject} (hAt : base.get? k₀ = some o₀) (hNot : ¬ P o₀) :
     ∀ k o, P o → base.get? k = some o → k₀ ≠ k := by
   intro k o hP hk hEq
@@ -1552,7 +1550,6 @@ theorem endpointQueueRemove_unwritten_kind_forward
     (oid : SeLe4n.ObjId) (o : KernelObject) (hP : P o)
     (hPre : st.objects[oid]? = some o) :
     st'.objects[oid]? = some o := by
-  rw [RHTable_getElem?_eq_get?] at hPre ⊢
   refine (?_ : UnwrittenKindFwd P st.objects st'.objects).2 oid o hP hPre
   unfold endpointQueueRemove SystemState.getObject? at h
   cases hObj : st.objects[endpointId]? with
@@ -1584,16 +1581,16 @@ theorem endpointQueueRemove_unwritten_kind_forward
           | split)
 
 /-- `T` holds `base`'s table back-links at every key, and is well-formed. -/
-private def BackLinksKept (base T : RHTable SeLe4n.ObjId KernelObject) : Prop :=
+private def BackLinksKept (base T : ObjectStore) : Prop :=
   T.invExt ∧ ∀ k, (T.get? k).map KernelObject.tableBackLinks =
     (base.get? k).map KernelObject.tableBackLinks
 
 /-- Inserting an object holding the back-links the key held keeps them. -/
-private theorem BackLinksKept.insert_step {base T : RHTable SeLe4n.ObjId KernelObject}
+private theorem BackLinksKept.insert_step {base T : ObjectStore}
     {k₀ : SeLe4n.ObjId} {v₀ : KernelObject} (hF : BackLinksKept base T)
     (hB : (T.get? k₀).map KernelObject.tableBackLinks = some v₀.tableBackLinks) :
     BackLinksKept base (T.insert k₀ v₀) := by
-  refine ⟨SeLe4n.Kernel.RobinHood.RHTable.insert_preserves_invExt T k₀ v₀ hF.1, fun k => ?_⟩
+  refine ⟨ObjectStore.invExt_insert T k₀ v₀ hF.1, fun k => ?_⟩
   rw [RHTable_getElem?_insert _ _ _ hF.1 k]
   split
   · rename_i hk; have := eq_of_beq hk; subst this; rw [← hF.2 k₀, hB]; rfl
@@ -1601,7 +1598,7 @@ private theorem BackLinksKept.insert_step {base T : RHTable SeLe4n.ObjId KernelO
 
 /-- A thread written over a thread of `T` keeping its taint words keeps the
 back-links (its taint words are a thread's only one). -/
-private theorem BackLinksKept.insert_tcb_step {base T : RHTable SeLe4n.ObjId KernelObject}
+private theorem BackLinksKept.insert_tcb_step {base T : ObjectStore}
     {k₀ : SeLe4n.ObjId} {t t' : TCB} (hF : BackLinksKept base T)
     (hAt : T.get? k₀ = some (.tcb t))
     (hW : t'.taintWords = t.taintWords := by taint_words_kept) :
@@ -1698,21 +1695,21 @@ theorem endpointQueueRemove_releaseStateAgree
     was complete for `base`'s keys is complete for a table with no new ones —
     across an operation that writes `objects` directly rather than through
     `storeObject`. -/
-private def KeyPresenceBack (base T : RHTable SeLe4n.ObjId KernelObject) : Prop :=
+private def KeyPresenceBack (base T : ObjectStore) : Prop :=
   T.invExt ∧ ∀ k, T.get? k ≠ none → base.get? k ≠ none
 
 private theorem KeyPresenceBack.rfl_self
-    {base : RHTable SeLe4n.ObjId KernelObject} (h : base.invExt) :
+    {base : ObjectStore} (h : base.invExt) :
     KeyPresenceBack base base :=
   ⟨h, fun _ hk => hk⟩
 
 /-- Inserting at a key `base` occupies preserves the presence map. -/
 private theorem KeyPresenceBack.insert_base_step
-    {base T : RHTable SeLe4n.ObjId KernelObject}
+    {base T : ObjectStore}
     {k₀ : SeLe4n.ObjId} {o₀ v₀ : KernelObject}
     (hB : KeyPresenceBack base T) (hAt : base.get? k₀ = some o₀) :
     KeyPresenceBack base (T.insert k₀ v₀) := by
-  refine ⟨SeLe4n.Kernel.RobinHood.RHTable.insert_preserves_invExt T k₀ v₀ hB.1, ?_⟩
+  refine ⟨ObjectStore.invExt_insert T k₀ v₀ hB.1, ?_⟩
   intro k hk
   rw [RHTable_getElem?_insert _ _ _ hB.1 k] at hk
   split at hk
@@ -1726,7 +1723,7 @@ private theorem KeyPresenceBack.insert_base_step
     conditional link patches use: each is guarded by a lookup in the table it
     extends, not in `base`. -/
 private theorem KeyPresenceBack.insert_here_step
-    {base T : RHTable SeLe4n.ObjId KernelObject}
+    {base T : ObjectStore}
     {k₀ : SeLe4n.ObjId} {o₀ v₀ : KernelObject}
     (hB : KeyPresenceBack base T) (hAt : T.get? k₀ = some o₀) :
     KeyPresenceBack base (T.insert k₀ v₀) := by
@@ -1748,7 +1745,6 @@ theorem endpointQueueRemove_objects_present_backward
     (h : endpointQueueRemove endpointId isReceiveQ tid st = .ok st')
     (oid : SeLe4n.ObjId) (hPost : st'.objects[oid]? ≠ none) :
     st.objects[oid]? ≠ none := by
-  rw [RHTable_getElem?_eq_get?] at hPost ⊢
   refine (?_ : KeyPresenceBack st.objects st'.objects).2 oid hPost
   unfold endpointQueueRemove SystemState.getObject? at h
   cases hObj : st.objects[endpointId]? with

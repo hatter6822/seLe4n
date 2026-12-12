@@ -65,11 +65,11 @@ theorem modifyObject_objects_getElem {st : SystemState} {k : SeLe4n.ObjId}
     · rfl
   | some o =>
     show (st.objects.modify k f)[x]? = _
-    rw [RobinHood.RHTable.modify_of_get? hG]
+    rw [ObjectStore.modify_of_getElem? hG]
     split
-    · next h => subst h; exact RobinHood.RHTable.get_after_insert_eq st.objects k (f o) hInv
+    · next h => subst h; exact ObjectStore.getElem?_insert_self st.objects k (f o) hInv
     · next h =>
-      exact RobinHood.RHTable.get_after_insert_ne st.objects k x (f o) (fun hb => h (eq_of_beq hb)) hInv
+      exact ObjectStore.getElem?_insert_ne st.objects (f o) (Ne.symm h) hInv
 
 /-- A thread rewritten keeping its IPC state and its notification links keeps the
 notification queues. -/
@@ -554,9 +554,9 @@ theorem notificationWaiterConsistent_headDetached {st st1 : SystemState} {n : Se
   let s4 : SystemState :=
     { s3 with objects := s3.objects.insert n (.notification (ntfn.withHeadPopped tcb.ntfnNext)) }
   have h4N : s4.objects[n]? = some (.notification (ntfn.withHeadPopped tcb.ntfnNext)) :=
-    RobinHood.RHTable.get_after_insert_eq s3.objects n _ hI3
+    ObjectStore.getElem?_insert_self s3.objects n _ hI3
   have h4O : ∀ x, n ≠ x → s4.objects[x]? = s3.objects[x]? := fun x hx =>
-    RobinHood.RHTable.get_after_insert_ne s3.objects n x _ (fun hb => hx (eq_of_beq hb)) hI3
+    ObjectStore.getElem?_insert_ne s3.objects _ (Ne.symm hx) hI3
   have h4 : notificationWaiterConsistent s4 := by
     refine notificationWaiterConsistent_of_headPop hC hNo hH hTo h4N ?_ ?_ ?_
     · refine ⟨g th, by rw [h4O _ hnt, hS3], fun oid h => ?_, ?_, ?_⟩
@@ -970,10 +970,10 @@ theorem updateSchedContext (st : SystemState) (s : SeLe4n.SchedContextId)
     have hT := (SystemState.getSchedContext?_eq_some_iff st s x).mp hG
     rw [SystemState.updateSchedContext_eq_of_some hG]
     have hS : (st.objects.insert s.toObjId (.schedContext (f x)))[s.toObjId]? =
-        some (.schedContext (f x)) := RobinHood.RHTable.get_after_insert_eq _ _ _ hInv
+        some (.schedContext (f x)) := ObjectStore.getElem?_insert_self _ _ _ hInv
     have hO : ∀ k, s.toObjId ≠ k →
         (st.objects.insert s.toObjId (.schedContext (f x)))[k]? = st.objects[k]? :=
-      fun k hk => RobinHood.RHTable.get_after_insert_ne _ _ _ _ (fun h => hk (eq_of_beq h)) hInv
+      fun k hk => ObjectStore.getElem?_insert_ne _ _ (Ne.symm hk) hInv
     refine ⟨fun k n => ?_, fun k ty hy => ?_, fun k tx hx => ?_⟩
     · show (st.objects.insert s.toObjId _)[k]? = _ ↔ _
       by_cases e : s.toObjId = k
@@ -1456,10 +1456,9 @@ theorem finaliseUnstack_objects {s s1 : SystemState} {x : SeLe4n.ObjId} {sc : Sc
   rw [SystemState.updateSchedContext_eq_of_some hSc1]
   show (s1.objects.insert _ _)[k]? = _
   by_cases e1 : k = (⟨x.val⟩ : SeLe4n.SchedContextId).toObjId
-  · subst e1; rw [if_pos rfl, RHTable_getElem?_eq_get?]
-    exact RobinHood.RHTable.get_after_insert_eq _ _ _ hI1
-  · rw [if_neg e1, RHTable_getElem?_eq_get?, RobinHood.RHTable.get_after_insert_ne _ _ _ _
-      (fun h => e1 (eq_of_beq h).symm) hI1, ← RHTable_getElem?_eq_get?]
+  · subst e1; rw [if_pos rfl]
+    exact ObjectStore.getElem?_insert_self _ _ _ hI1
+  · rw [if_neg e1, ObjectStore.getElem?_insert_ne _ _ e1 hI1]
     by_cases e2 : k = rid.toObjId
     · subst e2; rw [if_pos rfl]; exact storeObject_objects_eq s s1 _ _ hInv hS
     · rw [if_neg e2]; exact storeObject_objects_ne s s1 _ _ _ e2 hInv hS
@@ -1608,10 +1607,9 @@ theorem donationChainFrame_updateSchedContext_sameHead (s : SystemState)
       intro o k
       by_cases hk : k = scId.toObjId
       · subst hk; rw [if_pos rfl]
-        exact RobinHood.RHTable.get_after_insert_eq s.objects _ o hInv
+        exact ObjectStore.getElem?_insert_self s.objects _ o hInv
       · rw [if_neg hk]
-        exact RobinHood.RHTable.get_after_insert_ne s.objects _ k o
-          (by simpa using fun h => hk h.symm) hInv
+        exact ObjectStore.getElem?_insert_ne s.objects o hk hInv
     refine ⟨fun k => ?_, fun k => ?_, fun k r' hR hC => ?_⟩
     · show replyStackLinks? ((s.objects.insert _ _)[k]?) =
         replyStackLinks? ((s.objects.insert _ _)[k]?)
@@ -2239,10 +2237,10 @@ theorem notificationLink {s : SystemState} (h : finaliseStepInvariant s)
     generalize s.updateSchedContext c (fun c => { c with notificationCode := 0 }) = s1 at hInv1 h1 q
     have hSelf : (s1.objects.insert n (.notification { ntfn with schedContextCode := 0 }))[n]? =
         some (.notification { ntfn with schedContextCode := 0 }) :=
-      RobinHood.RHTable.get_after_insert_eq _ _ _ hInv1
+      ObjectStore.getElem?_insert_self _ _ _ hInv1
     have hNe : ∀ x, x ≠ n →
         (s1.objects.insert n (.notification { ntfn with schedContextCode := 0 }))[x]? = s1.objects[x]? :=
-      fun x hx => RobinHood.RHTable.get_after_insert_ne _ _ _ _ (fun h => hx (eq_of_beq h).symm) hInv1
+      fun x hx => ObjectStore.getElem?_insert_ne _ _ hx hInv1
     refine ⟨notificationWaiterConsistent_of_queueEnds_write q.1 h1 hSelf rfl rfl hNe,
       fun tid tcb' hx => ?_, ?_⟩
     · by_cases hk : tid.toObjId = n

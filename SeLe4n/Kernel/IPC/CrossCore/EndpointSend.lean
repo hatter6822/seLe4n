@@ -182,7 +182,7 @@ theorem sendRendezvous_inPlace_eq (st : SystemState) (endpointId : SeLe4n.ObjId)
   have hMo : st.modifyObject endpointId (popEndpoint true (ThreadId.optCode ht.queueNext)) =
       S1 := by
     rw [hS1]; unfold SystemState.modifyObject
-    rw [SeLe4n.Kernel.RobinHood.RHTable.modify_of_get? hE]
+    rw [ObjectStore.modify_of_getElem? hE]
   have hNotV : ∀ o, st.objects[endpointId]? = some o → o.objectType =
       (popEndpoint true (ThreadId.optCode ht.queueNext) (.endpoint ep)).objectType := by
     intro o ho; rw [hE] at ho; cases ho; simp only [popEndpoint]; split <;> rfl
@@ -479,7 +479,6 @@ theorem wakeThread_bootCore_eq_ensureRunnable (st : SystemState) (tid : SeLe4n.T
       = st.objects := by
     refine SeLe4n.Kernel.RobinHood.RHTable.insert_eq_self_of_get? _ _ _ ?_
     have hRaw := (SystemState.getTcb?_eq_some_iff st tid tcb).mp hTcb
-    rw [RHTable_getElem?_eq_get?] at hRaw
     rw [hEta]
     exact hRaw
   have hSt : ({ st with objects :=
