@@ -82,11 +82,43 @@ theorem getElem?_eq_get? (s : ObjectStore) (id : SeLe4n.ObjId) : s[id]? = s.get?
   | none => false
 
 /-- Rewrite the object at `id` by `f` in its cell, if one is stored there.
-Specialised to each `f` it is called with, so the closure is never built and
-the array write stays in the store's own code. -/
+Compiled as `mapValueAtImpl`. -/
 @[specialize] def mapValueAt (s : ObjectStore) (id : SeLe4n.ObjId)
     (f : KernelObject → KernelObject) : ObjectStore :=
   ⟨s.slots.modify id.val (Option.map f), s.count, s.cap, by simp [s.hCap]⟩
+
+/-- **`mapValueAt` as compiled**: the slot holds `none` while `f` runs, so `f`
+receives the cell's only reference on an exclusively owned store and rewrites
+it in place.  `Array.modify` would build a monadic closure around the update;
+this applies it directly, and is specialised to each `f`, so a capturing `f`
+builds no closure (`mapValueAt_eq_impl`). -/
+@[specialize] def mapValueAtImpl (s : ObjectStore) (id : SeLe4n.ObjId)
+    (f : KernelObject → KernelObject) : ObjectStore :=
+  if h : id.val < s.slots.size then
+    let v := s.slots[id.val]
+    ⟨(s.slots.set id.val none h).set id.val (v.map f) (by simp [h]), s.count, s.cap,
+      by simp [s.hCap]⟩
+  else s
+
+@[csimp] theorem mapValueAt_eq_impl : @mapValueAt = @mapValueAtImpl := by
+  funext s id f
+  unfold mapValueAt mapValueAtImpl
+  split
+  · next h =>
+    congr 1
+    apply Array.ext
+    · simp
+    · intro j h1 h2
+      simp only [Array.getElem_set, Array.getElem_modify]
+      split <;> simp_all
+  · next h =>
+    have : s.slots.modify id.val (Option.map f) = s.slots := by
+      apply Array.ext
+      · simp
+      · intro j h1 h2
+        simp only [Array.getElem_modify]
+        split <;> simp_all
+    simp only [this]
 
 /-- Rewrite the object at `id` by `f`, if one is stored there (`mapValueAt`). -/
 @[inline] def modify (s : ObjectStore) (id : SeLe4n.ObjId) (f : KernelObject → KernelObject) :
@@ -111,6 +143,38 @@ store's own code. -/
     | some _ => ⟨s.slots.modify id.val (Option.map fun _ => obj), s.count, s.cap, by simp [s.hCap]⟩
     | none => ⟨s.slots.set id.val (some obj), s.count + 1, s.cap, by simp [s.hCap]⟩
   else s
+
+/-- **`insertNoResize` as compiled**: a present id's cell is taken out of its
+slot (the slot holds `none` meanwhile) and rewritten, so on an exclusively
+owned store the cell is reused; `Array.modify` would build a monadic closure
+around the update (`insertNoResize_eq_impl`). -/
+@[noinline] def insertNoResizeImpl (s : ObjectStore) (id : SeLe4n.ObjId) (obj : KernelObject) :
+    ObjectStore :=
+  if h : id.val < s.slots.size then
+    let v := s.slots[id.val]
+    match v with
+    | some _ =>
+      ⟨(s.slots.set id.val none h).set id.val (v.map fun _ => obj) (by simp [h]), s.count, s.cap,
+        by simp [s.hCap]⟩
+    | none => ⟨s.slots.set id.val (some obj), s.count + 1, s.cap, by simp [s.hCap]⟩
+  else s
+
+@[csimp] theorem insertNoResize_eq_impl : @insertNoResize = @insertNoResizeImpl := by
+  funext s id obj
+  unfold insertNoResize insertNoResizeImpl
+  by_cases h : id.val < s.slots.size
+  · simp only [dif_pos h]
+    split
+    · next o hv =>
+      simp only [hv, Option.map_some]
+      congr 1
+      apply Array.ext
+      · simp
+      · intro j h1 h2
+        simp only [Array.getElem_set, Array.getElem_modify]
+        split <;> simp_all
+    · next hv => simp only [hv]
+  · simp only [dif_neg h]
 
 /-- The store with its array extended to `n` slots (no shorter than it was). -/
 def grow (s : ObjectStore) (n : Nat) : ObjectStore :=
