@@ -3530,6 +3530,7 @@ def modelGuarantees : List Name := [
   ``SeLe4n.Model.MessageInfo.mkChecked_bounded,
   ``SeLe4n.Model.MessageInfo.mkChecked_isSome_iff,
   ``SeLe4n.Model.MessageInfo.mkChecked_wellFormed,
+  ``SeLe4n.Model.ObjectStore.modifyInPlace_capacity,
   ``SeLe4n.Model.PagePermissions.ofNat_toNat_roundtrip,
   ``SeLe4n.Model.PagePermissions.toNat_ofNat_roundtrip,
   ``SeLe4n.Model.SameTaintWords.insert,
