@@ -10676,7 +10676,7 @@ run_negative_check "INVARIANT" rg -n 'objects\.size ≥ maxObjects' SeLe4n/Kerne
 # state and the tables it holds are `never_extract` calls.
 run_check "INVARIANT" rg -n -U '^@\[noinline, never_extract\]\ndef SystemState\.bootEmpty \(_ : Unit\) : SystemState :=$' SeLe4n/Model/State.lean
 run_check "INVARIANT" rg -n -U '^@\[noinline, never_extract\]\ndef mkEmptyIntermediateState \(_ : Unit\) : IntermediateState where$' SeLe4n/Model/IntermediateState.lean
-run_check "INVARIANT" rg -n -U '^@\[noinline, never_extract\]\ndef RHTable\.emptyFresh ' SeLe4n/Kernel/RobinHood/Core.lean
+run_check "INVARIANT" rg -n -U '^@\[noinline, never_extract\]\ndef emptyFresh ' SeLe4n/Model/ObjectStore.lean
 run_check "INVARIANT" rg -n '^theorem emptyBoot_bootLinkedShape($|[ ({:\[\]])' SeLe4n/Platform/Boot.lean
 run_check "INVARIANT" rg -n -U '^def MappingStage \(st st. : SystemState\) : Prop :=\n[^\n]*\n    \(st\.bookkeepingAgrees → st.\.bookkeepingAgrees\)$' SeLe4n/Kernel/MappingRecordStage/Basic.lean
 run_check "INVARIANT" rg -n '^theorem syscallDispatchEntryState_preserves_bookkeepingAgrees($|[ ({:\[\]])' SeLe4n/Kernel/MappingRecordStage/Entry.lean
