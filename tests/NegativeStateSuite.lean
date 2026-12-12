@@ -2240,8 +2240,9 @@ modelled heap cannot hold (`MachineState.kernelHeapFreeBytes` below
 `CarveRequest.heapBytes`) is refused with `untypedRegionExhausted` before any
 write and after every other check, answered in the state it was handed; the
 same carve at exactly its need,
-and on the default capacity (the whole arena), succeeds; and a CNode's need
-grows with its slots.  The refusal's payload is the issuing untyped's own bytes
+and on the default capacity (the whole arena), succeeds; a CNode's need
+grows with its slots; and a child id past the object store's capacity needs
+the grown array.  The refusal's payload is the issuing untyped's own bytes
 left (seL4's `memoryLeft`), never the heap's free bytes: the heap is shared by
 every security label, so its count must not reach a caller
 (`runRetypeHeapPayloadChecks`). -/
@@ -2262,7 +2263,7 @@ def runRetypeHeapCapacityChecks : IO Unit := do
       |>.buildChecked)
   let carve (st : SystemState) :=
     SeLe4n.Kernel.untypedRetypeObject (slotAt 0) ⟨155⟩ (slotAt 1) .notification st
-  let need := SeLe4n.Kernel.CarveRequest.heapBytes roomy .notification
+  let need := SeLe4n.Kernel.CarveRequest.heapBytes roomy .notification ⟨155⟩
   let low := roomy.withKernelHeapFreeBytes 4096
   expectCond "heap" "the default capacity is the whole arena"
     (roomy.machine.kernelHeapFreeBytes == kernelHeapArenaBytes)
@@ -2293,8 +2294,12 @@ def runRetypeHeapCapacityChecks : IO Unit := do
      | .ok _ => true
      | .error _ => false)
   expectCond "heap" "a CNode's need grows with its slots"
-    (SeLe4n.Kernel.CarveRequest.heapBytes roomy (.cnode 4 (by decide)) <
-      SeLe4n.Kernel.CarveRequest.heapBytes roomy (.cnode 8 (by decide)))
+    (SeLe4n.Kernel.CarveRequest.heapBytes roomy (.cnode 4 (by decide)) ⟨155⟩ <
+      SeLe4n.Kernel.CarveRequest.heapBytes roomy (.cnode 8 (by decide)) ⟨155⟩)
+  -- A child id past the store's capacity grows the array, and its need says so.
+  expectCond "heap" "a child id past the store's capacity needs the grown array"
+    (SeLe4n.Kernel.CarveRequest.heapBytes roomy .notification ⟨155⟩ <
+      SeLe4n.Kernel.CarveRequest.heapBytes roomy .notification ⟨roomy.objects.capacity⟩)
 
 /-- A heap refusal's payload is the issuing untyped's own bytes left (seL4's
 `memoryLeft`) and does not read the kernel heap's free bytes: after one carve
@@ -2325,7 +2330,7 @@ def runRetypeHeapPayloadChecks : IO Unit := do
   let carveAt (free : Nat) :=
     SeLe4n.Kernel.untypedRetypeObject (slotAt 0) ⟨156⟩ (slotAt 2) .notification
       (carved.withKernelHeapFreeBytes free)
-  let need := SeLe4n.Kernel.CarveRequest.heapBytes carved .notification
+  let need := SeLe4n.Kernel.CarveRequest.heapBytes carved .notification ⟨156⟩
   expectErr "heap refusal at 4096 free bytes" (carveAt 4096) (.untypedRegionExhausted left)
   expectErr "heap refusal one byte short" (carveAt (need - 1)) (.untypedRegionExhausted left)
   expectErr "heap refusal with no free bytes" (carveAt 0) (.untypedRegionExhausted left)

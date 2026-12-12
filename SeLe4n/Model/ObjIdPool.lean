@@ -495,6 +495,18 @@ def drawableObjIds (pools : Array ObjIdPool) (untypedId : SeLe4n.ObjId) : Nat :=
     | none => 0
     | some p => p.available
 
+/-- **A bound on every id a window carved out of `untypedId` draws**: the end
+of the range of the pool that holds the untyped's id, and at least `1`, past
+the sentinel (id 0) a window reads beyond the pool's free ids
+(`windowObjId_lt_windowIdBound`).  What a window's carves can grow the object
+store to is measured against it (`CarveRequest.windowHeapBytes`). -/
+def windowIdBound (pools : Array ObjIdPool) (untypedId : SeLe4n.ObjId) : Nat :=
+  match poolIndexOf? pools untypedId with
+  | none => 1
+  | some k => match pools[k]? with
+    | none => 1
+    | some p => max 1 (p.base + p.size)
+
 /-- **The id object `i` of a window carved out of `untypedId` takes**: its draw
 (`drawnObjId?`), read only below `drawableObjIds`, where it is always some id
 (`drawnObjId?_eq_windowObjId`). -/
@@ -529,6 +541,25 @@ theorem windowObjId_injective {pools : Array ObjIdPool} {untypedId : SeLe4n.ObjI
     (h : windowObjId pools untypedId i = windowObjId pools untypedId j) : i = j :=
   drawnObjId?_injective (drawnObjId?_eq_windowObjId hi)
     ((drawnObjId?_eq_windowObjId hj).trans (congrArg some h.symm))
+
+/-- **Every id a window draws is below `windowIdBound`**: a draw is a free id
+of the pool, inside its range (`ObjIdPool.inRange`); past the pool's free ids
+the window reads the sentinel, id 0. -/
+theorem windowObjId_lt_windowIdBound (pools : Array ObjIdPool) (untypedId : SeLe4n.ObjId)
+    (i : Nat) : (windowObjId pools untypedId i).toNat < windowIdBound pools untypedId := by
+  have h0 : SeLe4n.ObjId.sentinel.toNat = 0 := rfl
+  unfold windowObjId drawnObjId? windowIdBound
+  split
+  · simp only [Option.getD_none, h0]; omega
+  · split
+    · simp only [Option.getD_none, h0]; omega
+    · next p _ =>
+      cases hy : p.peek i with
+      | none => simp only [Option.getD_none, h0]; omega
+      | some y =>
+        have hR := p.inRange y (ObjIdPool.peek_mem hy)
+        simp only [Option.getD_some]
+        omega
 
 -- ============================================================================
 -- The compiled forms: closure-free and `Option`-free
@@ -566,6 +597,19 @@ the top read in place, the sentinel past either end (`windowObjId_eq_code`). -/
   rw [poolIndexOf?_eq_word]
   by_cases hk : poolIndexWord pools u pools.size 0 < pools.size
   · simp only [if_pos hk, dif_pos hk, Array.getElem?_eq_getElem hk]; rfl
+  · simp only [if_neg hk, dif_neg hk]
+
+/-- **`windowIdBound` as compiled.** -/
+@[inline] def windowIdBoundCode (pools : Array ObjIdPool) (untypedId : SeLe4n.ObjId) : Nat :=
+  let k := poolIndexWord pools untypedId pools.size 0
+  if hk : k < pools.size then max 1 (pools[k].base + pools[k].size) else 1
+
+@[csimp] theorem windowIdBound_eq_code : @windowIdBound = @windowIdBoundCode := by
+  funext pools u
+  unfold windowIdBound windowIdBoundCode
+  rw [poolIndexOf?_eq_word]
+  by_cases hk : poolIndexWord pools u pools.size 0 < pools.size
+  · simp only [if_pos hk, dif_pos hk, Array.getElem?_eq_getElem hk]
   · simp only [if_neg hk, dif_neg hk]
 
 /-- **`drawObjIds` as compiled.** -/

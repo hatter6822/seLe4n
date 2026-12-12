@@ -61,28 +61,32 @@ open SeLe4n.Model
 -- The kernel heap a window takes
 -- ============================================================================
 
-/-- **The heap the resizes of a Robin Hood table take over `inserts` new keys**,
-over-approximated from its size `size` and capacity `capacity`: none while the
-load after the last new key stays below the insert's 75% check; otherwise, for
-each of the `size + inserts` keys, eight slots.  An insert resizes a table only
-at that load and a resize doubles it (`rhInsertResizeHeapBytes`), so the last
-table a window builds has under `8/3` slots per key and the tables it builds
-total at most twice the last — under `16/3` slots per key.  The bound reads
-only the window's own counts, so it is at least what any one carve's insert
-resizes (`rhInsertResizeHeapBytes_le_window`), whatever the table's capacity
-has grown to. -/
-def rhWindowResizeHeapBytes (size capacity inserts : Nat) : Nat :=
-  if (size + inserts) * 4 ≥ capacity * 3 then (size + inserts) * 8 * rhSlotHeapBytes else 0
+/-- **The heap the object store's growth takes over `inserts` new objects
+whose ids are all below `idBound`**, over-approximated from its size `size` and
+capacity `capacity`: none while every write fits (each id below the capacity,
+and a free slot left after the last new object); otherwise four slots for each
+of `max (size + inserts) idBound`.  A write that does not fit grows the array
+to at least twice its capacity and to no more than twice that bound
+(`ObjectStore.grownCapacity`), so the arrays a window's growths build total at
+most twice the last.  The bound reads only the window's own counts, so it is at
+least what any one carve's insert grows the store by
+(`storeInsertGrowHeapBytes_le_window`), whatever the capacity has grown to. -/
+def storeWindowGrowHeapBytes (size capacity inserts idBound : Nat) : Nat :=
+  if capacity ≤ size + inserts ∨ capacity < idBound then
+    4 * max (size + inserts) idBound * storeSlotHeapBytes
+  else 0
 
 /-- **What a window of `count` objects needs of the kernel heap**,
 over-approximated once for all of them: the reserve, `count` carved objects,
-and the resizes of the object table over `count` new objects (WS-SX SX53.2
-part 4: a carved VSpace root is unassigned, so no carve inserts an ASID).  It is at least what each carve
-of the window asks (`CarveRequest.heapBytes`), so the heap admits every carve
-of an admitted window. -/
-def CarveRequest.windowHeapBytes (st : SystemState) (req : CarveRequest) (count : Nat) : Nat :=
+and the object store's growth over `count` new objects, each id below
+`idBound` (WS-SX SX53.2 part 4: a carved VSpace root is unassigned, so no carve
+inserts an ASID).  It is at least what each carve of the window asks
+(`CarveRequest.heapBytes`), so the heap admits every carve of an admitted
+window. -/
+def CarveRequest.windowHeapBytes (st : SystemState) (req : CarveRequest) (count idBound : Nat) :
+    Nat :=
   retypeHeapReserveBytes + count * req.objectHeapBytes
-    + rhWindowResizeHeapBytes st.objects.size st.objects.capacity count
+    + storeWindowGrowHeapBytes st.objects.size st.objects.capacity count idBound
 
 /-- `CarveRequest.objectHeapBytes` of the words. -/
 @[inline] def CarveRequest.objectHeapBytesW (k n : Nat) : Nat :=
@@ -96,14 +100,14 @@ def CarveRequest.windowHeapBytes (st : SystemState) (req : CarveRequest) (count 
   | _ => carvedObjectHeapBytes
 
 /-- `CarveRequest.windowHeapBytes` of the words. -/
-@[inline] def CarveRequest.windowHeapBytesW (st : SystemState) (k n count : Nat) : Nat :=
+@[inline] def CarveRequest.windowHeapBytesW (st : SystemState) (k n count idBound : Nat) : Nat :=
   retypeHeapReserveBytes + count * CarveRequest.objectHeapBytesW k n
-    + rhWindowResizeHeapBytes st.objects.size st.objects.capacity count
+    + storeWindowGrowHeapBytes st.objects.size st.objects.capacity count idBound
 
-theorem CarveRequest.windowHeapBytesW_eq (st : SystemState) (k n count : Nat)
+theorem CarveRequest.windowHeapBytesW_eq (st : SystemState) (k n count idBound : Nat)
     (dom : SeLe4n.DomainId) (core : SeLe4n.Kernel.Concurrency.CoreId) :
-    CarveRequest.windowHeapBytesW st k n count =
-      (CarveRequest.ofWords k n dom core).windowHeapBytes st count := by
+    CarveRequest.windowHeapBytesW st k n count idBound =
+      (CarveRequest.ofWords k n dom core).windowHeapBytes st count idBound := by
   match k with
   | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 => rfl
   | _ + 11 => rfl
@@ -149,6 +153,17 @@ def retypeWindowAddressRefusal (st : SystemState) (untypedId : SeLe4n.ObjId) :
     if !objectIdInAddressSpace st.machine (windowObjId st.idPools untypedId i) then
       some .addressOutOfBounds
     else retypeWindowAddressRefusal st untypedId (i + 1) k
+
+/-- **The untyped the capability in `src` names**, whose id range the window's
+ids are drawn from (the sentinel when it names none, which the window's
+refusal answers first). -/
+@[inline] def windowUntypedId (st : SystemState) (src : CSpaceAddr) : SeLe4n.ObjId :=
+  match SystemState.lookupSlotCap st src with
+  | some cap =>
+    match cap.target with
+    | .object untypedId => untypedId
+    | _ => SeLe4n.ObjId.sentinel
+  | none => SeLe4n.ObjId.sentinel
 
 /-- **Every refusal of a window of `count` objects of kind `ty` and `size`
 bytes**, read from the state it is handed, before any write: the invoked
@@ -204,14 +219,16 @@ heap). -/
 def untypedRetypeWindowRefusal (st : SystemState) (src dst : CSpaceAddr)
     (req : CarveRequest) (count : Nat) : Option KernelError :=
   untypedRetypeWindowRefusalWith st src dst req.objectType req.size
-    (decide (req.windowHeapBytes st count ≤ st.machine.kernelHeapFreeBytes)) count
+    (decide (req.windowHeapBytes st count (windowIdBound st.idPools (windowUntypedId st src)) ≤
+      st.machine.kernelHeapFreeBytes)) count
 
 /-- `untypedRetypeWindowRefusal` read off the request's words. -/
 @[inline] def untypedRetypeWindowRefusalCode (st : SystemState) (src dst : CSpaceAddr)
     (k n count : Nat) : Option KernelError :=
   untypedRetypeWindowRefusalWith st src dst (CarveRequest.objectTypeW k)
     (CarveRequest.sizeW k n)
-    (decide (CarveRequest.windowHeapBytesW st k n count ≤ st.machine.kernelHeapFreeBytes)) count
+    (decide (CarveRequest.windowHeapBytesW st k n count
+        (windowIdBound st.idPools (windowUntypedId st src)) ≤ st.machine.kernelHeapFreeBytes)) count
 
 theorem untypedRetypeWindowRefusalCode_eq (st : SystemState) (src dst : CSpaceAddr)
     (k n count : Nat) (dom : SeLe4n.DomainId)
@@ -221,7 +238,7 @@ theorem untypedRetypeWindowRefusalCode_eq (st : SystemState) (src dst : CSpaceAd
         count := by
   unfold untypedRetypeWindowRefusalCode untypedRetypeWindowRefusal
   rw [CarveRequest.objectTypeW_eq k n dom core, CarveRequest.sizeW_eq k n dom core,
-    CarveRequest.windowHeapBytesW_eq st k n count dom core]
+    CarveRequest.windowHeapBytesW_eq st k n count _ dom core]
 
 /-- **A window's refusal reads the kernel heap's free bytes only through its
 admission bit** `heapOk`: two states that differ only in the heap's free bytes
@@ -258,8 +275,10 @@ refuses both: the heap refusal's payload is the untyped's own bytes left
 theorem untypedRetypeWindowRefusal_heapFree (st : SystemState) (src dst : CSpaceAddr)
     (req : CarveRequest) (count free : Nat)
     (hBit : decide (req.windowHeapBytes
-          { st with machine := { st.machine with kernelHeapFreeBytes := free } } count ≤ free) =
-        decide (req.windowHeapBytes st count ≤ st.machine.kernelHeapFreeBytes)) :
+          { st with machine := { st.machine with kernelHeapFreeBytes := free } } count
+          (windowIdBound st.idPools (windowUntypedId st src)) ≤ free) =
+        decide (req.windowHeapBytes st count (windowIdBound st.idPools (windowUntypedId st src)) ≤
+          st.machine.kernelHeapFreeBytes)) :
     untypedRetypeWindowRefusal
         { st with machine := { st.machine with kernelHeapFreeBytes := free } } src dst req count =
       untypedRetypeWindowRefusal st src dst req count :=
@@ -289,17 +308,6 @@ def untypedRetypeWindowWrites (src dst : CSpaceAddr) (ids : Nat → SeLe4n.ObjId
         (untypedRetypePerformAt src (retypeChildSlot dst i) (ids i)
           req st)
     else st
-
-/-- **The untyped the capability in `src` names**, whose id range the window's
-ids are drawn from (the sentinel when it names none, which the window's
-refusal answers first). -/
-@[inline] def windowUntypedId (st : SystemState) (src : CSpaceAddr) : SeLe4n.ObjId :=
-  match SystemState.lookupSlotCap st src with
-  | some cap =>
-    match cap.target with
-    | .object untypedId => untypedId
-    | _ => SeLe4n.ObjId.sentinel
-  | none => SeLe4n.ObjId.sentinel
 
 /-- **The state an admitted window leaves**: its carves, object `i` at the
 `i`-th free id of its untyped's range (`windowObjId`, read at the state the
@@ -488,7 +496,7 @@ theorem untypedRetypeAdmittedCode_eq_ofWords (st : SystemState) (src dst : CSpac
     untypedRetypeAdmittedCode st src dst childId k n =
       untypedRetypeAdmittedAt st src dst childId (CarveRequest.ofWords k n dom core) := by
   unfold untypedRetypeAdmittedCode untypedRetypeAdmittedAt
-  rw [CarveRequest.heapAdmittedW_eq k n dom core,
+  rw [CarveRequest.heapAdmittedW_eq k n dom core st childId,
     CarveRequest.objectTypeW_eq k n dom core, CarveRequest.sizeW_eq k n dom core]
   cases SystemState.lookupSlotCap st src with
   | none => rfl

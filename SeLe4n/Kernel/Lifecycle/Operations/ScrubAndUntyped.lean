@@ -1116,27 +1116,35 @@ link and occupancy words and its spare capability record with that record's
 `some` cell and target. -/
 def cnodeSlotHeapBytes : Nat := 256
 
-/-- Bytes per slot of a Robin Hood table the heap holds after a resize,
-over-approximated: the slot's pointer, its `some` cell and the entry record. -/
-def rhSlotHeapBytes : Nat := 64
+/-- Bytes per slot of the object store's array the heap holds while the store
+grows, over-approximated: the slot's pointer word, the run of empty slots the
+growth appends (`ObjectStore.grow`) and the buffers the append reallocates as it
+pushes them, with the array's header. -/
+def storeSlotHeapBytes : Nat := 64
 
-/-- **The heap an insert into the object store `t` takes for its growth**: the doubled table,
-`2 · capacity` slots, when the insert's load check (`RHTable.resizeDue`: the
-insert would bring the load to 75%) can resize it, and nothing otherwise.  The
-check's other half, that the key is absent, is not asked, so the bound
-over-approximates. -/
-def rhInsertResizeHeapBytes (t : SeLe4n.Model.ObjectStore) : Nat :=
-  if (t.size + 1) * 4 ≥ t.capacity * 3 then t.capacity * 2 * rhSlotHeapBytes else 0
+/-- **The heap an insert at `id` into the object store `t` takes for its
+growth**: the grown array, `grownCapacity` slots, when the write does not fit
+the store as it is (`ObjectStore.fits`: the id past the capacity, or no free
+slot left after it), and nothing otherwise. -/
+def storeInsertGrowHeapBytes (t : SeLe4n.Model.ObjectStore) (id : SeLe4n.ObjId) : Nat :=
+  if t.fits id then 0 else t.grownCapacity id * storeSlotHeapBytes
 
-/-- WS-UC UC3: **a boot-sized store's insert takes no resize heap**: on a store
-at least the boot capacity, holding at most `maxObjects` objects, the load check
-reads `4 · (size + 1) < 3 · capacity`, so the resize term is 0. -/
-theorem rhInsertResizeHeapBytes_objects_eq_zero {st : SystemState} (hP : st.tablesPresized)
-    (hS : st.objects.size ≤ SeLe4n.Model.maxObjects) : rhInsertResizeHeapBytes st.objects = 0 := by
-  unfold rhInsertResizeHeapBytes
+/-- WS-UC UC3: **a boot-sized store's insert takes no growth heap**: on a store
+at least the boot capacity, holding at most `maxObjects` objects, an insert at
+an id below `maxObjects` (what every id a deployed boot stores is,
+`SystemState.objectIndexBounded`, and every id a window draws,
+`idPoolsPlaced.windowObjId_lt`) fits, so the growth term is 0. -/
+theorem storeInsertGrowHeapBytes_objects_eq_zero {st : SystemState} (hP : st.tablesPresized)
+    (hS : st.objects.size ≤ SeLe4n.Model.maxObjects) {id : SeLe4n.ObjId}
+    (hId : id.toNat < SeLe4n.Model.maxObjects) : storeInsertGrowHeapBytes st.objects id = 0 := by
+  unfold storeInsertGrowHeapBytes
   have := hP.objectsBootSized
-  unfold SeLe4n.Model.bootTableCapacity at this; unfold SeLe4n.Model.maxObjects at hS
-  rw [if_neg (by omega)]
+  unfold SeLe4n.Model.bootTableCapacity at this; unfold SeLe4n.Model.maxObjects at hS hId
+  cases hF : st.objects.fits id with
+  | true => rfl
+  | false =>
+    have := SeLe4n.Model.ObjectStore.capacity_le_of_fits_eq_false hF
+    exact absurd this (by simp only [SeLe4n.ObjId.toNat] at hId; omega)
 
 /-- The bytes of kernel heap the object a request carves takes: a CNode's
 scale with its slot count, every other kind's are fixed. -/
@@ -1156,13 +1164,14 @@ theorem CarveRequest.objectHeapBytes_pageTable :
   carvedPageTableHeapBytes_eq.symm
 
 /-- **What a carve needs of the kernel heap**, over-approximated: the reserve,
-the carved object, and the doubled object table, when the store's insert would
-resize it.  WS-SX SX53.2 part 4: a carved VSpace root is unassigned, so its
+the carved object, and the grown object store, when the store's insert at the
+child's id `childId` would grow it.  WS-SX SX53.2 part 4: a carved VSpace root is unassigned, so its
 store inserts nothing into the ASID table.  WS-UC UC2: the index set and the type table are ghost state, so
 no insert into them allocates. -/
-def CarveRequest.heapBytes (st : SystemState) (req : CarveRequest) : Nat :=
+def CarveRequest.heapBytes (st : SystemState) (req : CarveRequest) (childId : SeLe4n.ObjId) :
+    Nat :=
   retypeHeapReserveBytes + req.objectHeapBytes
-    + rhInsertResizeHeapBytes st.objects
+    + storeInsertGrowHeapBytes st.objects childId
 
 /-- **Can the kernel heap hold what the carve makes?**  The request's bytes
 (`CarveRequest.heapBytes`) against the heap's free bytes the syscall entry
@@ -1171,8 +1180,9 @@ refused before any write, as seL4's `Untyped_Retype` answers
 `seL4_NotEnoughMemory`: the Lean runtime cannot recover from a failed
 allocation (`lean_heap::heap_halt`), so a carve that ran out of heap would
 halt the system instead of answering its caller. -/
-def CarveRequest.heapAdmitted (st : SystemState) (req : CarveRequest) : Bool :=
-  decide (req.heapBytes st ≤ st.machine.kernelHeapFreeBytes)
+def CarveRequest.heapAdmitted (st : SystemState) (req : CarveRequest) (childId : SeLe4n.ObjId) :
+    Bool :=
+  decide (req.heapBytes st childId ≤ st.machine.kernelHeapFreeBytes)
 
 /-- WS-ZA ZA5.4: **every refusal of `untypedRetypeObject`**, read from the state
 it is handed: the kernel heap's capacity for what the carve makes
@@ -1182,7 +1192,7 @@ conjunction; which refusal a refused carve answers is
 `untypedRetypeRefusalWith`'s order, where the heap comes last. -/
 @[inline] def untypedRetypeAdmittedAt (st : SystemState) (src dst : CSpaceAddr)
     (childId : SeLe4n.ObjId) (req : CarveRequest) : Bool :=
-  req.heapAdmitted st &&
+  req.heapAdmitted st childId &&
   match SystemState.lookupSlotCap st src with
   | some utCap =>
     match utCap.target with
@@ -1329,7 +1339,7 @@ def untypedRetypeObject (src : CSpaceAddr) (childId : SeLe4n.ObjId)
     if untypedRetypeAdmittedAt st src dst childId req then
       .ok ((), untypedRetypePerformAt src dst childId req st)
     else
-      .error (untypedRetypeRefusalWith st src dst childId (req.heapAdmitted st)
+      .error (untypedRetypeRefusalWith st src dst childId (req.heapAdmitted st childId)
         req.objectType req.size)
 
 /-- WS-ZA ZA5.4: **an admitted carve is its writes.** -/
@@ -1347,7 +1357,7 @@ theorem untypedRetypeObject_refused {src dst : CSpaceAddr} {childId : SeLe4n.Obj
     {req : CarveRequest} {st : SystemState}
     (hA : untypedRetypeAdmittedAt st src dst childId req = false) :
     untypedRetypeObject src childId dst req st =
-      .error (untypedRetypeRefusalWith st src dst childId (req.heapAdmitted st)
+      .error (untypedRetypeRefusalWith st src dst childId (req.heapAdmitted st childId)
         req.objectType req.size) := by
   unfold untypedRetypeObject; rw [if_neg (by rw [hA]; decide)]
 
@@ -1603,7 +1613,7 @@ theorem untypedRetypeObject_ok_heapAdmitted
     (src dst : CSpaceAddr) (childId : SeLe4n.ObjId) (req : CarveRequest)
     (st st' : SystemState)
     (hStep : untypedRetypeObject src childId dst req st = .ok ((), st')) :
-    req.heapAdmitted st = true := by
+    req.heapAdmitted st childId = true := by
   unfold untypedRetypeObject at hStep
   split at hStep
   · next hA =>
@@ -1646,7 +1656,7 @@ theorem untypedRetypeObject_heapRefused {src dst : CSpaceAddr}
     (hReset : retypeResetAdmitted st src ut = true)
     (hRoom : ut.canAllocate (alignedCarveIndex req.objectType req.size ut
       (retypeFreeIndex st src cap)) req.size = true)
-    (hHeap : req.heapAdmitted st = false) :
+    (hHeap : req.heapAdmitted st childId = false) :
     untypedRetypeObject src childId dst req st =
       .error (.untypedRegionExhausted (untypedMemoryLeft st src cap ut)) := by
   rw [untypedRetypeObject_refused (by simp [untypedRetypeAdmittedAt, hHeap])]
@@ -1669,7 +1679,7 @@ theorem untypedRetypeObject_heapRefused_stateUnchanged {src dst : CSpaceAddr}
     (hReset : retypeResetAdmitted st src ut = true)
     (hRoom : ut.canAllocate (alignedCarveIndex req.objectType req.size ut
       (retypeFreeIndex st src cap)) req.size = true)
-    (hHeap : req.heapAdmitted st = false) :
+    (hHeap : req.heapAdmitted st childId = false) :
     RefusalCarrying.ofKernel (untypedRetypeObject src childId dst req) st =
       .error (.untypedRegionExhausted (untypedMemoryLeft st src cap ut), st) := by
   unfold RefusalCarrying.ofKernel
@@ -1681,13 +1691,13 @@ agrees — whatever else the states hold, so no check before the heap's reads
 the count either. -/
 theorem untypedRetypeObject_heapRefused_heapFree
     (src dst : CSpaceAddr) (childId : SeLe4n.ObjId) (req : CarveRequest)
-    (st : SystemState) (free : Nat) (hHeap : req.heapAdmitted st = false)
+    (st : SystemState) (free : Nat) (hHeap : req.heapAdmitted st childId = false)
     (hHeap' : req.heapAdmitted
-      { st with machine := { st.machine with kernelHeapFreeBytes := free } } = false) :
+      { st with machine := { st.machine with kernelHeapFreeBytes := free } } childId = false) :
     untypedRetypeObject src childId dst req
         { st with machine := { st.machine with kernelHeapFreeBytes := free } } =
       untypedRetypeObject src childId dst req st := by
-  have hA : ∀ s : SystemState, req.heapAdmitted s = false →
+  have hA : ∀ s : SystemState, req.heapAdmitted s childId = false →
       untypedRetypeAdmittedAt s src dst childId req = false := by
     intro s h; unfold untypedRetypeAdmittedAt; simp only [h, Bool.false_and]
   rw [untypedRetypeObject_refused (hA _ hHeap'), untypedRetypeObject_refused (hA _ hHeap),

@@ -5347,7 +5347,8 @@ hardware target, the expected maximum object count is `maxObjects = 65536`.
   kernel entry keeps it: no step shrinks the table (`ghostsKept`'s
   `objectsCapacity`).  Corollary
   `proofLayerInvariantBundle.objects_insert_eq_insertNoResize`; the carve's heap
-  model reads no resize there (`rhInsertResizeHeapBytes_objects_eq_zero`).
+  model reads no growth there for any child id below `maxObjects`
+  (`storeInsertGrowHeapBytes_objects_eq_zero`).
   The ASID pool table is a fixed-size vector, so it never resizes (since
   v0.37.108, when it replaced the ASID Robin Hood table).  Only the boot's
   own state holds a boot-sized table: the boot starts from

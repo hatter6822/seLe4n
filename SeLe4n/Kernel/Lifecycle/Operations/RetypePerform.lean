@@ -28,7 +28,7 @@ open SeLe4n.Model
 never run and the carve answers its own refusal
 (`untypedRetypeObject_heapRefused`). -/
 theorem untypedRetypeAdmittedAt_heapRefused {src dst : CSpaceAddr} {childId : SeLe4n.ObjId}
-    {req : CarveRequest} {st : SystemState} (hHeap : req.heapAdmitted st = false) :
+    {req : CarveRequest} {st : SystemState} (hHeap : req.heapAdmitted st childId = false) :
     untypedRetypeAdmittedAt st src dst childId req = false := by
   unfold untypedRetypeAdmittedAt
   simp only [hHeap, Bool.false_and]
@@ -283,7 +283,8 @@ theorem CarveRequest.ofWords_words (dom0 : SeLe4n.DomainId)
   | _ => st
 
 /-- `CarveRequest.heapAdmitted` of the words. -/
-@[inline] def CarveRequest.heapAdmittedW (st : SystemState) (k n : Nat) : Bool :=
+@[inline] def CarveRequest.heapAdmittedW (st : SystemState) (childId : SeLe4n.ObjId) (k n : Nat) :
+    Bool :=
   decide (retypeHeapReserveBytes +
       (match k with
        | 2 => carvedVSpaceRootHeapBytes
@@ -293,7 +294,7 @@ theorem CarveRequest.ofWords_words (dom0 : SeLe4n.DomainId)
        | 7 => carvedObjectHeapBytes + cnodeSlotHeapBytes * 2 ^ (min n maxCSpaceDepth)
        | 10 => carvedAsidPoolHeapBytes
        | _ => carvedObjectHeapBytes)
-      + rhInsertResizeHeapBytes st.objects ≤ st.machine.kernelHeapFreeBytes)
+      + storeInsertGrowHeapBytes st.objects childId ≤ st.machine.kernelHeapFreeBytes)
 
 section CarveWords
 variable (k n : Nat) (dom : SeLe4n.DomainId) (core : SeLe4n.Kernel.Concurrency.CoreId)
@@ -365,8 +366,9 @@ theorem CarveRequest.storeCapW_eq (st : SystemState) (cnode : SeLe4n.ObjId)
     · exact absurd rfl hk
     · rfl
 
-theorem CarveRequest.heapAdmittedW_eq (st : SystemState) :
-    CarveRequest.heapAdmittedW st k n = (CarveRequest.ofWords k n dom core).heapAdmitted st := by
+theorem CarveRequest.heapAdmittedW_eq (st : SystemState) (childId : SeLe4n.ObjId) :
+    CarveRequest.heapAdmittedW st childId k n =
+      (CarveRequest.ofWords k n dom core).heapAdmitted st childId := by
   match k with
   | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 => rfl
   | _ + 11 => rfl
@@ -426,7 +428,7 @@ theorem untypedRetypePerformCode_eq (src dst : CSpaceAddr) (childId : SeLe4n.Obj
 /-- **`untypedRetypeAdmittedAt` read off the request's words.** -/
 @[inline] def untypedRetypeAdmittedCode (st : SystemState) (src dst : CSpaceAddr)
     (childId : SeLe4n.ObjId) (k n : Nat) : Bool :=
-  CarveRequest.heapAdmittedW st k n &&
+  CarveRequest.heapAdmittedW st childId k n &&
   match SystemState.lookupSlotCap st src with
   | some utCap =>
     match utCap.target with
@@ -463,14 +465,14 @@ theorem untypedRetypeAdmittedCode_eq (st : SystemState) (src dst : CSpaceAddr)
 /-- **`untypedRetypeRefusalWith` read off the request's words.** -/
 @[inline] def untypedRetypeRefusalCode (st : SystemState) (src dst : CSpaceAddr)
     (childId : SeLe4n.ObjId) (k n : Nat) : KernelError :=
-  untypedRetypeRefusalWith st src dst childId (CarveRequest.heapAdmittedW st k n)
+  untypedRetypeRefusalWith st src dst childId (CarveRequest.heapAdmittedW st childId k n)
     (CarveRequest.objectTypeW k) (CarveRequest.sizeW k n)
 
 theorem untypedRetypeRefusalCode_eq (st : SystemState) (src dst : CSpaceAddr)
     (childId : SeLe4n.ObjId) (dom0 : SeLe4n.DomainId) (core0 : SeLe4n.Kernel.Concurrency.CoreId)
     (req : CarveRequest) :
     untypedRetypeRefusalCode st src dst childId req.kindWord req.sizeWord =
-      untypedRetypeRefusalWith st src dst childId (req.heapAdmitted st)
+      untypedRetypeRefusalWith st src dst childId (req.heapAdmitted st childId)
         req.objectType req.size := by
   conv => rhs; rw [← CarveRequest.ofWords_words dom0 core0 req]
   unfold untypedRetypeRefusalCode
@@ -482,8 +484,9 @@ theorem untypedRetypeRefusalCode_eq (st : SystemState) (src dst : CSpaceAddr)
       (req.coreWord core0)]
 
 /-- The carve's heap check, read off the request's words. -/
-theorem CarveRequest.heapAdmittedW_words (st : SystemState) (dom0 : SeLe4n.DomainId)
-    (core0 : SeLe4n.Kernel.Concurrency.CoreId) (req : CarveRequest) :
-    CarveRequest.heapAdmittedW st req.kindWord req.sizeWord = req.heapAdmitted st := by
+theorem CarveRequest.heapAdmittedW_words (st : SystemState) (childId : SeLe4n.ObjId)
+    (dom0 : SeLe4n.DomainId) (core0 : SeLe4n.Kernel.Concurrency.CoreId) (req : CarveRequest) :
+    CarveRequest.heapAdmittedW st childId req.kindWord req.sizeWord =
+      req.heapAdmitted st childId := by
   rw [CarveRequest.heapAdmittedW_eq req.kindWord req.sizeWord (req.domainWord dom0)
     (req.coreWord core0), CarveRequest.ofWords_words]

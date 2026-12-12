@@ -837,6 +837,15 @@ theorem insert_eq_insertNoResize_of_room (s : ObjectStore) (id : SeLe4n.ObjId)
   simp only [Bool.and_eq_true, decide_eq_true_eq, Bool.or_eq_true]
   exact ⟨hId, Or.inr h⟩
 
+/-- **A write that does not fit** (`fits`) has its id at or past the capacity,
+or would leave the store no free slot. -/
+theorem capacity_le_of_fits_eq_false {s : ObjectStore} {id : SeLe4n.ObjId}
+    (h : s.fits id = false) : s.capacity ≤ id.val ∨ s.capacity ≤ s.size + 1 := by
+  unfold fits at h
+  simp only [Bool.and_eq_false_iff, decide_eq_false_iff_not, Bool.or_eq_false_iff] at h
+  unfold capacity size
+  omega
+
 /-- A write adds at most one object to the count. -/
 theorem size_insert_le (s : ObjectStore) (id : SeLe4n.ObjId) (obj : KernelObject)
     (_hExt : s.invExt) : (s.insert id obj).size ≤ s.size + 1 := by
