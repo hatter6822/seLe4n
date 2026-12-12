@@ -7046,8 +7046,10 @@ theorem SystemState.bookkeepingAgreesUnbounded.withIdPools {st : SystemState}
     ({ st with idPools := pools } : SystemState).bookkeepingAgreesUnbounded :=
   ⟨h.index, h.nodup, h.indexSet, h.types, ⟨h.presized.objectsBootSized⟩⟩
 
-/-- **WS-SX SX53.1 (D87): the id pools' ranges are placed** — no two meet, and
-none holds the sentinel or an interrupt node's reserved id.  It reads the
+/-- **WS-SX SX53.1 (D87): the id pools' ranges are placed** — no two meet,
+none holds the sentinel or an interrupt node's reserved id, and (SX53.3 part
+3.7.4.12, the dense id layout) every range ends at or below `maxObjects`, so
+every id a retype draws is an index of the object store.  It reads the
 ranges alone, which a draw and a return keep (`drawObjIds_extent`,
 `returnObjId_extent`); the boot checks it of the configured ranges
 (`objIdRangesPlaced`). -/
@@ -7057,6 +7059,7 @@ structure idPoolsPlaced (pools : Array ObjIdPool) : Prop where
   clear : ∀ (k : Nat) (p : ObjIdPool), pools[k]? = some p → 0 < p.base ∧
     ∀ x : SeLe4n.ObjId, p.base ≤ x.toNat → x.toNat < p.base + p.size →
       isIrqNodeObjId InterruptLineSet.capacity x = false
+  dense : ∀ (k : Nat) (p : ObjIdPool), pools[k]? = some p → p.base + p.size ≤ maxObjects
 
 /-- Pools with the ranges of placed pools are placed. -/
 theorem idPoolsPlaced.of_extent {pools pools' : Array ObjIdPool} (h : idPoolsPlaced pools)
@@ -7073,12 +7076,14 @@ theorem idPoolsPlaced.of_extent {pools pools' : Array ObjIdPool} (h : idPoolsPla
       rw [hq] at e
       simp only [Option.map_some, Option.some.injEq, ObjIdPool.extent, Prod.mk.injEq] at e
       exact ⟨p, rfl, e.1, e.2⟩
-  refine ⟨fun k l p' q' hp hq hkl => ?_, fun k p' hp => ?_⟩
+  refine ⟨fun k l p' q' hp hq hkl => ?_, fun k p' hp => ?_, fun k p' hp => ?_⟩
   · obtain ⟨p, hpOld, hb, hs⟩ := get k p' hp
     obtain ⟨q, hqOld, hb', hs'⟩ := get l q' hq
     rw [hb, hs, hb', hs']; exact h.disjoint k l p q hpOld hqOld hkl
   · obtain ⟨p, hpOld, hb, hs⟩ := get k p' hp
     rw [hb, hs]; exact h.clear k p hpOld
+  · obtain ⟨p, hpOld, hb, hs⟩ := get k p' hp
+    rw [hb, hs]; exact h.dense k p hpOld
 
 /-- **WS-SX SX53.1 (D87): every free id is held by no object** — what lets a
 retype window take the ids it draws without checking them. -/
@@ -7152,7 +7157,8 @@ theorem SystemState.bootEmpty_bookkeepingAgrees :
     rw [this] at hp; simp at hp
   poolsPlaced := by
     have : (SystemState.bootEmpty ()).idPools = #[] := rfl
-    refine ⟨fun _ _ _ _ hp _ _ => ?_, fun _ _ hp => ?_⟩ <;> rw [this] at hp <;> simp at hp
+    refine ⟨fun _ _ _ _ hp _ _ => ?_, fun _ _ hp => ?_, fun _ _ hp => ?_⟩ <;> rw [this] at hp <;>
+      simp at hp
   poolsCounted := by
     have hI : (SystemState.bootEmpty ()).objectIndex = [] := default_objectIndex
     have : (SystemState.bootEmpty ()).idPools = #[] := rfl

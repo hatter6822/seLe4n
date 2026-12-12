@@ -46,11 +46,13 @@ open SeLe4n.Kernel.Concurrency (CoreId)
 
 /-- **WS-SM SM4.G** (plan §3.7): reserved base ObjId for per-core idle
     threads.  The idle thread for core `c` lives at the `ObjId`
-    `idleThreadIdBase + c.val`.  The value sits above the 16-bit ObjId space
-    (`0x1_0000 = 65536`) that platform configs assign their objects from, so
-    on the canonical platforms the per-core idle range
+    `idleThreadIdBase + c.val`.  WS-SX SX53.3 part 3.7.4.12 (the dense id
+    layout, where an object's id is its index in the object store): the value
+    sits just above the lower label's id range `[2, 0x7002)` and below the
+    interrupt nodes and the upper label's range, so on the canonical
+    platforms the per-core idle range
     `[idleThreadIdBase, idleThreadIdBase + numCores)` is disjoint from the
-    config objects.
+    config objects and every id stays below `maxObjects`.
 
     The boot-install theorems (`bootFromPlatformWithIdleThreads_all_cores_have_idle`
     and the scheduler-bundle theorems) hold **unconditionally** — the idle TCB
@@ -62,7 +64,7 @@ open SeLe4n.Kernel.Concurrency (CoreId)
     `idleSlotsFreshAt_of_initialObjects_below_base` discharges freshness for any
     config whose objects live below `idleThreadIdBase` (the canonical case).
     The bound is **not** assumed for arbitrary configs. -/
-def idleThreadIdBase : Nat := 0x1_0000
+def idleThreadIdBase : Nat := 0x7002
 
 /-- **WS-SM SM4.G** (plan §3.7): the per-core idle thread's `ThreadId`.  Idle
     threads are injective in the core (`idleThreadId_injective`), so the

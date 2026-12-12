@@ -1139,7 +1139,8 @@ theorem two_le_separationBoundary (upperDomainBase : Nat) :
     2 ≤ separationBoundary upperDomainBase := Nat.le_max_left 2 upperDomainBase
 
 /-- WS-RR RR5.1: the index of the upper-domain witness — the boundary itself,
-    lifted past the idle range when the boundary falls inside it.
+    lifted past the kernel's reserved ids (the idle threads and, above them,
+    the interrupt nodes) when the boundary falls inside them.
 
     Any index at or above the boundary is in the upper domain
     (`separationBoundary_le_upperWitnessIndex`), so the witness stays separated
@@ -1150,7 +1151,7 @@ theorem two_le_separationBoundary (upperDomainBase : Nat) :
     the guard refuses. -/
 def upperWitnessIndex (upperDomainBase : Nat) : Nat :=
   max (separationBoundary upperDomainBase)
-    (idleThreadIdBase + SeLe4n.Kernel.Concurrency.numCores)
+    (irqNodeIdBase + SeLe4n.InterruptLineSet.capacity)
 
 theorem separationBoundary_le_upperWitnessIndex (upperDomainBase : Nat) :
     separationBoundary upperDomainBase ≤ upperWitnessIndex upperDomainBase :=
@@ -1161,7 +1162,7 @@ theorem separationWitnessAdmissible_upperWitnessIndex (upperDomainBase : Nat) :
     separationWitnessAdmissible ⟨upperWitnessIndex upperDomainBase⟩ = true := by
   rw [separationWitnessAdmissible_iff]
   simp only [SeLe4n.ThreadId.toNat, upperWitnessIndex, separationBoundary, idleThreadIdBase,
-    SeLe4n.Kernel.Concurrency.numCores]
+    SeLe4n.Kernel.Concurrency.numCores, irqNodeIdBase, SeLe4n.InterruptLineSet.capacity]
   omega
 
 /-- WS-RR RR5.1: the two-domain index partition — entities whose index is below
@@ -1400,9 +1401,10 @@ theorem confinedLabelingContext_confines
 /-- WS-RR RR5.1: the index every entity of the simulation harness and the test
     fixtures lives below.
 
-    `idleThreadIdBase` is `0x1_0000`, so per-core idle threads are the highest
-    ids any fixture allocates; this boundary clears them by four bits and leaves
-    room for fixtures that allocate above idle. -/
+    The fixtures allocate their objects below it, and it clears the per-core
+    idle threads and the interrupt nodes (`idleThreadIdBase`, `irqNodeIdBase`)
+    and leaves room for fixtures that allocate above them.  It is a fixture
+    parameter, independent of the deployments' boundaries. -/
 def harnessSeparationBoundary : Nat := 0x10_0000
 
 /-- PR #889 review round 5: the harness labeling's lower separation witness.

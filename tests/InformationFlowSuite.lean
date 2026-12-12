@@ -460,12 +460,13 @@ private def runSeparationWitnessAdmissibilityChecks : IO Unit := do
      SeLe4n.Kernel.separationWitnessAdmissible idle0 = false)
   expect "the first non-sentinel id is admissible"
     (SeLe4n.Kernel.separationWitnessAdmissible ⟨1⟩ = true)
-  -- The index-partitioned family stays total across the idle range: a
-  -- boundary INSIDE the range lifts its upper witness past it
-  -- (`upperWitnessIndex`), and the result is still admitted.
-  expect "a boundary inside the idle range lifts the upper witness past it"
+  -- The index-partitioned family stays total across the reserved ids: a
+  -- boundary INSIDE the idle range lifts its upper witness past it and past
+  -- the interrupt nodes above it (`upperWitnessIndex`), and the result is
+  -- still admitted.
+  expect "a boundary inside the idle range lifts the upper witness past the reserved ids"
     (SeLe4n.Kernel.upperWitnessIndex (SeLe4n.Kernel.idleThreadIdBase + 1) =
-      SeLe4n.Kernel.idleThreadIdBase + SeLe4n.Kernel.Concurrency.numCores)
+      SeLe4n.Model.irqNodeIdBase + SeLe4n.InterruptLineSet.capacity)
   expect "a boundary outside the idle range keeps its own witness"
     (SeLe4n.Kernel.upperWitnessIndex SeLe4n.Kernel.harnessSeparationBoundary =
       SeLe4n.Kernel.harnessSeparationBoundary)

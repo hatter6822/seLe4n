@@ -2000,7 +2000,8 @@ def objIdRangesPlaced (config : PlatformConfig) : Bool :=
         extentsDisjoint r (irqNodeIdBase, InterruptLineSet.capacity) &&
         config.bootVSpaceRoot.all (fun v => !objIdInRange r v.id.toNat) &&
         decide (r.1 + r.2 ≤
-          2 ^ config.machineConfig.physicalAddressWidth / SeLe4n.Kernel.maxObjectAllocSize)) &&
+          2 ^ config.machineConfig.physicalAddressWidth / SeLe4n.Kernel.maxObjectAllocSize) &&
+        decide (r.1 + r.2 ≤ maxObjects)) &&
     (config.objIdRanges.isEmpty ||
       (labelledBootObjIds config).all fun x => config.objIdRanges.any fun r => objIdInRange r x)
 
@@ -9627,7 +9628,8 @@ theorem emptyBoot_proofLayerInvariantBundle :
   have hP : (bootFromPlatform { initialObjects := [] }).state.idPools = #[] := rfl
   proofLayerInvariantBundle_of_bootLinkedShape _ emptyBoot_bootLinkedShape
     (fun _ _ hp => by rw [hP] at hp; simp at hp)
-    ⟨fun _ _ _ _ hp => by rw [hP] at hp; simp at hp, fun _ _ hp => by rw [hP] at hp; simp at hp⟩
+    ⟨fun _ _ _ _ hp => by rw [hP] at hp; simp at hp, fun _ _ hp => by rw [hP] at hp; simp at hp,
+      fun _ _ hp => by rw [hP] at hp; simp at hp⟩
     (by
       unfold SystemState.idPoolsCounted idPoolsFreeCount
       rw [hP]

@@ -6032,10 +6032,10 @@ WS-ZA ZA6.32: seL4's `interrupt_irq_node line`, a CNode of one slot per
 interrupt line that the kernel owns; no user capability names one
 (`SeLe4n.Kernel.capTargetsReservedKernelObject`). -/
 
-/-- The first interrupt node's object id: above the idle threads' reserved
-range (`idleThreadIdBase`) and the 16-bit range platform configurations assign
-their objects from. -/
-def irqNodeIdBase : Nat := 0x2_0000
+/-- The first interrupt node's object id: just above the idle threads' reserved
+range (`idleThreadIdBase`) and below the upper label's id range, so the
+interrupt nodes are dense ids below `maxObjects` (WS-SX SX53.3 part 3.7.4.12). -/
+def irqNodeIdBase : Nat := 0x7006
 
 /-- **Line `line`'s interrupt node**, seL4's `interrupt_irq_node line`. -/
 @[inline] def irqNodeId (line : Nat) : SeLe4n.ObjId := SeLe4n.ObjId.ofNat (irqNodeIdBase + line)

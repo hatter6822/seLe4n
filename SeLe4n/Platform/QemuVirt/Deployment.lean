@@ -31,7 +31,7 @@ but the root server's four pages and the region map at its top.
 | exerciser reply object | `9` | boot |
 | exerciser scheduling context (unconfigured, unbound) | `10` | boot |
 | root server (WS-SX SX5.1): the root task's IPC-buffer frame at `0x7FE7_C000` and its three page tables, built by the boot; the mapped frame capability at root CNode slot `10`, a derived copy in the TCB's buffer slot | `11`–`14` | boot |
-| untrusted initial TCB (the upper witness, pinned to core 1) | `0x10_0000` | untrusted |
+| untrusted initial TCB (the upper witness, pinned to core 1) | `0x7200` | untrusted |
 | its CNode | `0x10_0001` | untrusted |
 | its VSpace (ASID 32768, pool 64, page 1) | `0x10_0002` | untrusted |
 

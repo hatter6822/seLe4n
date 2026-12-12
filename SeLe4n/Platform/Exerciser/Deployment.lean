@@ -74,7 +74,7 @@ its scenarios need, and in nothing else.
 | scheduling context (unconfigured, unbound) | `10` |
 | the root task's IPC buffer frame and the three tables that reach it, which the boot builds (`rootServer`) | `11` to `14` |
 | one untyped per further extension (boards past their first gigabyte) | `0x7000`, … |
-| untrusted initial TCB (the upper witness, pinned to core 1) | `0x10_0000` |
+| untrusted initial TCB (the upper witness, pinned to core 1) | `0x7200` |
 | its CNode | `0x10_0001` |
 | its VSpace (ASID 32768, pool 64, page 1) | `0x10_0002` |
 | the root task's untrusted-domain untyped: the rest of the first extension's untyped part (`upperLabelPartOf`) | `0x10_0003` |
@@ -113,7 +113,7 @@ open SeLe4n.Platform.RPi5 (rpi5InitialThread rpi5InitialCap rpi5InitialCNode rpi
 
 /-- The index the untrusted domain begins at: the boundary both boards' shipped
     deployments draw (`rpi5UpperDomainBase`, `qemuVirtUpperDomainBase`). -/
-def upperDomainBase : Nat := 0x10_0000
+def upperDomainBase : Nat := 0x7200
 
 /-- The lower separation witness, the root task's TCB: the shipped one on both
     boards (`rpi5LowerWitnessIndex`, `qemuVirtLowerWitnessIndex`). -/

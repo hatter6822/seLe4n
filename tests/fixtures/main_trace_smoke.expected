@@ -190,11 +190,11 @@
 [Z8J-004] budget after 4 ticks: remaining=1 preempted=false
 [Z8J-005] budget exhausted: remaining=0 preempted=true
 [Z8J-006] after replenishment: remaining=5 restored=true
-[IDLE-001] boot-core idle thread installed (id): 65536
+[IDLE-001] boot-core idle thread installed (id): 28674
 [IDLE-002] pre-dispatch current: none
 [IDLE-003] idle dispatchable on boot core: true
-[IDLE-004] live schedule current (folded idle dispatch): some 65536
-[IDLE-005] idle-aware dispatch current (idle runs): some 65536
+[IDLE-004] live schedule current (folded idle dispatch): some 28674
+[IDLE-005] idle-aware dispatch current (idle runs): some 28674
 [IDLE-006] dispatched idle absent from run queue (dequeue-on-dispatch): true
 [ITR-001] inter-transition invariant checks: 33 passed
 [PTY-001] parameterized topology ok: minimal (threads=1 prio=50 radix=4 asids=1)

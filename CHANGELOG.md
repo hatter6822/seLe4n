@@ -1,3 +1,44 @@
+## v0.37.144 — object ids are dense
+
+WS-SX SX53.3 part 3.7.4.12. An object's id becomes its index in the object
+store at the swap (3.7.4.13), so every id the kernel uses must lie below
+`maxObjects`. This part moves the fixed ids and the deployments' label ranges
+there, and makes the boot check the bound.
+
+- **The layout.** On both shipped boards and the exerciser:
+
+  | Ids | What |
+  |---|---|
+  | 0 | sentinel |
+  | 1 | boot VSpace root |
+  | [2, 0x7002) | lower label's range (unchanged) |
+  | [0x7002, 0x7006) | idle threads (`idleThreadIdBase`, was `0x1_0000`) |
+  | [0x7006, 0x7146) | interrupt nodes (`irqNodeIdBase`, was `0x2_0000`) |
+  | [0x7200, 0xE200) | upper label's range (`rpi5UpperDomainBase`, `qemuVirtUpperDomainBase`, the exerciser's `upperDomainBase`, were `0x10_0000`) |
+
+  That is 57,856 ids against `maxObjects = 65536`. The idle threads and the
+  interrupt nodes stay below the separation boundary, so they keep the boot
+  domain's label. The lower witness stays at `2`. The harness boundary
+  (`harnessSeparationBoundary`) is a fixture parameter and stays at
+  `0x10_0000`.
+- **The boot checks the bound.** `objIdRangesPlaced` refuses a range whose end
+  passes `maxObjects`, and `idPoolsPlaced` gains `dense`: every pool ends at or
+  below `maxObjects`. The boot establishes it from the check
+  (`linkBootCapabilities_idPoolsSound`), and draws and returns keep it
+  (`idPoolsPlaced.of_extent`), so every id a retype draws is an index of the
+  store.
+- **The upper witness clears every reserved id.** `upperWitnessIndex` lifts a
+  boundary that falls among the reserved ids past the interrupt nodes, not
+  only past the idle threads: with the nodes now directly above the idle
+  threads, the old lift landed on the first node.
+- **Tests and fixture.** The trace fixture's idle thread id moves from `65536`
+  to `28674` (`0x7002`), the only id the trace prints. The platform suite's
+  range-growth check grows the upper range to the last id both bounds admit.
+  The object-budget check in the idle suite places its filler past the
+  interrupt nodes. The witness-lift check expects the lift past the nodes.
+- **Left for the swap.** The bound on every stored id of a deployed boot, which
+  the array's writes need, is proved with the swap (3.7.4.13).
+
 ## v0.37.143 — the rest of the kernel reads the object store through its interface
 
 WS-SX SX53.3 part 3.7.4.11, the last of the four parts that move the proofs

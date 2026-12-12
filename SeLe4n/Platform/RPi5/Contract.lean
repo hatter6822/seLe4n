@@ -114,11 +114,12 @@ def rpi5BootVSpaceRootEntry : SeLe4n.Platform.BootVSpaceRootEntry where
     system creates at or above it is `highUntrusted`, and the two domains cannot
     reach each other in either direction (`confinedLabelingContext_confines`).
 
-    Numerically equal to `Kernel.harnessSeparationBoundary`, and deliberately
-    **not** defined as it: the harness boundary is a fixture parameter that may
-    move with the fixtures, while this one is the hardware deployment's choice
-    and moves only with the deployment. -/
-def rpi5UpperDomainBase : Nat := 0x10_0000
+    Deliberately **not** defined as `Kernel.harnessSeparationBoundary`: the
+    harness boundary is a fixture parameter that moves with the fixtures, while
+    this one is the hardware deployment's choice (WS-SX SX53.3 part 3.7.4.12:
+    the start of the upper label's dense id range, so every id stays below
+    `maxObjects`) and moves only with the deployment. -/
+def rpi5UpperDomainBase : Nat := 0x7200
 
 /-- **WS-RR RR5.1**: the per-core idle threads sit below the RPi5 domain
     boundary, so they carry the boot domain's label. -/
