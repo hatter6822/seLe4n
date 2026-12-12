@@ -5,9 +5,9 @@
     "url": "https://github.com/swva-technologies/seLe4n",
     "head": {
       "branch": "claude/project-thread-9u4ak6-swap",
-      "commit_sha": "d7edf31e9e8d896534d43608f0b1f4ca769f85ec",
-      "tree_sha": "01b6a6f537e2e1dbf58c55195939214a28d025b3",
-      "committed_at_utc": "2026-12-12T09:07:23+00:00"
+      "commit_sha": "6a7aa84c488d165b3b5cac6558ca4015b3c7949c",
+      "tree_sha": "d605768c6efe98dc6aa0a7d84d4910c4c6bef855",
+      "committed_at_utc": "2026-12-12T19:47:11+00:00"
     }
   },
   "source_sync": {
@@ -17,17 +17,17 @@
       "tests/**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "ac15b10d708b8bba5ed410a02a2256fd87502ebfb1b50f5c45c6f9ffcb1b8eff"
+    "source_digest": "58b4879061d7aec11766c342e2b5f1690b9befbdb779237b3f419bfa3a70ad91"
   },
   "summary": {
     "module_count": 845,
-    "declaration_count": 42312
+    "declaration_count": 42313
   },
   "readme_sync": {
     "version": "0.37.145",
     "lean_toolchain": "v4.28.0",
     "production_files": 771,
-    "production_loc": 747893,
+    "production_loc": 747784,
     "test_files": 74,
     "test_loc": 97154,
     "proved_theorem_lemma_decls": 28098,
@@ -551889,7 +551889,7 @@
     {
       "module": "SeLe4n.Model.ObjectStore",
       "path": "SeLe4n/Model/ObjectStore.lean",
-      "declaration_count": 145,
+      "declaration_count": 146,
       "declarations": [
         {
           "kind": "structure",
@@ -551962,12 +551962,22 @@
         },
         {
           "kind": "def",
+          "name": "applyObjectUpdate",
+          "full_name": "SeLe4n.Model.ObjectStore.applyObjectUpdate",
+          "line": 94,
+          "called": [
+            "SeLe4n.Model.KernelObject"
+          ]
+        },
+        {
+          "kind": "def",
           "name": "mapValueAtImpl",
           "full_name": "SeLe4n.Model.ObjectStore.mapValueAtImpl",
-          "line": 95,
+          "line": 103,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
+            "SeLe4n.Model.ObjectStore.applyObjectUpdate",
             "SeLe4n.Model.ObjectStore.size",
             "SeLe4n.ObjId"
           ]
@@ -551976,7 +551986,7 @@
           "kind": "theorem",
           "name": "modify_eq_self",
           "full_name": "SeLe4n.Model.ObjectStore.modify_eq_self",
-          "line": 107,
+          "line": 119,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore.modify",
@@ -551988,9 +551998,10 @@
           "kind": "theorem",
           "name": "mapValueAt_eq_impl",
           "full_name": "SeLe4n.Model.ObjectStore.mapValueAt_eq_impl",
-          "line": 118,
+          "line": 130,
           "called": [
             "SeLe4n.Model.ObjectStore",
+            "SeLe4n.Model.ObjectStore.applyObjectUpdate",
             "SeLe4n.Model.ObjectStore.mapValueAt",
             "SeLe4n.Model.ObjectStore.mapValueAtImpl",
             "SeLe4n.Model.ObjectStore.modify_eq_self",
@@ -552001,7 +552012,7 @@
           "kind": "def",
           "name": "modify",
           "full_name": "SeLe4n.Model.ObjectStore.modify",
-          "line": 141,
+          "line": 156,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -552013,7 +552024,7 @@
           "kind": "def",
           "name": "modifyInPlace",
           "full_name": "SeLe4n.Model.ObjectStore.modifyInPlace",
-          "line": 147,
+          "line": 162,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -552025,7 +552036,7 @@
           "kind": "def",
           "name": "insertNoResize",
           "full_name": "SeLe4n.Model.ObjectStore.insertNoResize",
-          "line": 156,
+          "line": 171,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -552038,7 +552049,7 @@
           "kind": "def",
           "name": "insertNoResizeImpl",
           "full_name": "SeLe4n.Model.ObjectStore.insertNoResizeImpl",
-          "line": 168,
+          "line": 183,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -552050,7 +552061,7 @@
           "kind": "theorem",
           "name": "insertNoResize_eq_impl",
           "full_name": "SeLe4n.Model.ObjectStore.insertNoResize_eq_impl",
-          "line": 178,
+          "line": 197,
           "called": [
             "SeLe4n.Model.ObjectStore",
             "SeLe4n.Model.ObjectStore.insertNoResize",
@@ -552062,7 +552073,7 @@
           "kind": "def",
           "name": "grow",
           "full_name": "SeLe4n.Model.ObjectStore.grow",
-          "line": 195,
+          "line": 223,
           "called": [
             "SeLe4n.Model.ObjectStore"
           ]
@@ -552071,7 +552082,7 @@
           "kind": "def",
           "name": "fits",
           "full_name": "SeLe4n.Model.ObjectStore.fits",
-          "line": 200,
+          "line": 228,
           "called": [
             "SeLe4n.Model.ObjectStore",
             "SeLe4n.Model.ObjectStore.findsKey",
@@ -552082,7 +552093,7 @@
           "kind": "def",
           "name": "grownCapacity",
           "full_name": "SeLe4n.Model.ObjectStore.grownCapacity",
-          "line": 204,
+          "line": 232,
           "called": [
             "SeLe4n.Model.ObjectStore",
             "SeLe4n.ObjId"
@@ -552092,7 +552103,7 @@
           "kind": "def",
           "name": "insert",
           "full_name": "SeLe4n.Model.ObjectStore.insert",
-          "line": 209,
+          "line": 237,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -552107,7 +552118,7 @@
           "kind": "def",
           "name": "erase",
           "full_name": "SeLe4n.Model.ObjectStore.erase",
-          "line": 215,
+          "line": 243,
           "called": [
             "SeLe4n.Model.ObjectStore",
             "SeLe4n.Model.ObjectStore.size",
@@ -552118,7 +552129,7 @@
           "kind": "def",
           "name": "size",
           "full_name": "SeLe4n.Model.ObjectStore.size",
-          "line": 223,
+          "line": 251,
           "called": [
             "SeLe4n.Model.ObjectStore"
           ]
@@ -552127,7 +552138,7 @@
           "kind": "def",
           "name": "capacity",
           "full_name": "SeLe4n.Model.ObjectStore.capacity",
-          "line": 226,
+          "line": 254,
           "called": [
             "SeLe4n.Model.ObjectStore"
           ]
@@ -552136,7 +552147,7 @@
           "kind": "def",
           "name": "foldStep",
           "full_name": "SeLe4n.Model.ObjectStore.foldStep",
-          "line": 229,
+          "line": 257,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -552148,7 +552159,7 @@
           "kind": "def",
           "name": "fold",
           "full_name": "SeLe4n.Model.ObjectStore.fold",
-          "line": 237,
+          "line": 265,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -552161,7 +552172,7 @@
           "kind": "def",
           "name": "toList",
           "full_name": "SeLe4n.Model.ObjectStore.toList",
-          "line": 243,
+          "line": 271,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -552173,7 +552184,7 @@
           "kind": "def",
           "name": "entries",
           "full_name": "SeLe4n.Model.ObjectStore.entries",
-          "line": 247,
+          "line": 275,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -552186,7 +552197,7 @@
           "kind": "def",
           "name": "keys",
           "full_name": "SeLe4n.Model.ObjectStore.keys",
-          "line": 251,
+          "line": 279,
           "called": [
             "SeLe4n.Model.ObjectStore",
             "SeLe4n.Model.ObjectStore.entries",
@@ -552197,7 +552208,7 @@
           "kind": "def",
           "name": "invExt",
           "full_name": "SeLe4n.Model.ObjectStore.invExt",
-          "line": 254,
+          "line": 282,
           "called": [
             "SeLe4n.Model.ObjectStore",
             "SeLe4n.Model.ObjectStore.entries"
@@ -552207,7 +552218,7 @@
           "kind": "def",
           "name": "invExtK",
           "full_name": "SeLe4n.Model.ObjectStore.invExtK",
-          "line": 258,
+          "line": 286,
           "called": [
             "SeLe4n.Model.ObjectStore",
             "SeLe4n.Model.ObjectStore.capacity",
@@ -552219,7 +552230,7 @@
           "kind": "def",
           "name": "empty",
           "full_name": "SeLe4n.Model.ObjectStore.empty",
-          "line": 261,
+          "line": 289,
           "called": [
             "SeLe4n.Model.ObjectStore"
           ]
@@ -552228,7 +552239,7 @@
           "kind": "def",
           "name": "emptyFresh",
           "full_name": "SeLe4n.Model.ObjectStore.emptyFresh",
-          "line": 270,
+          "line": 298,
           "called": [
             "SeLe4n.Model.ObjectStore",
             "SeLe4n.Model.ObjectStore.empty"
@@ -552238,7 +552249,7 @@
           "kind": "instance",
           "name": "instEmptyCollection",
           "full_name": "SeLe4n.Model.ObjectStore.instEmptyCollection",
-          "line": 273,
+          "line": 301,
           "called": [
             "SeLe4n.Model.ObjectStore",
             "SeLe4n.Model.ObjectStore.empty"
@@ -552248,7 +552259,7 @@
           "kind": "instance",
           "name": "instInhabited",
           "full_name": "SeLe4n.Model.ObjectStore.instInhabited",
-          "line": 275,
+          "line": 303,
           "called": [
             "SeLe4n.Model.ObjectStore"
           ]
@@ -552257,7 +552268,7 @@
           "kind": "theorem",
           "name": "objId_val_eq_iff",
           "full_name": "SeLe4n.Model.ObjectStore.objId_val_eq_iff",
-          "line": 282,
+          "line": 310,
           "called": [
             "SeLe4n.ObjId"
           ],
@@ -552267,7 +552278,7 @@
           "kind": "theorem",
           "name": "getElem?_slots",
           "full_name": "SeLe4n.Model.ObjectStore.getElem?_slots",
-          "line": 286,
+          "line": 314,
           "called": [
             "SeLe4n.Model.ObjectStore",
             "SeLe4n.Model.ObjectStore.get?",
@@ -552281,7 +552292,7 @@
           "kind": "theorem",
           "name": "capacity_eq",
           "full_name": "SeLe4n.Model.ObjectStore.capacity_eq",
-          "line": 294,
+          "line": 322,
           "called": [
             "SeLe4n.Model.ObjectStore",
             "SeLe4n.Model.ObjectStore.capacity",
@@ -552293,7 +552304,7 @@
           "kind": "theorem",
           "name": "getElem?_mapValueAt",
           "full_name": "SeLe4n.Model.ObjectStore.getElem?_mapValueAt",
-          "line": 298,
+          "line": 326,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -552307,7 +552318,7 @@
           "kind": "theorem",
           "name": "insertNoResize_of_some",
           "full_name": "SeLe4n.Model.ObjectStore.insertNoResize_of_some",
-          "line": 309,
+          "line": 337,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -552321,7 +552332,7 @@
           "kind": "theorem",
           "name": "insertNoResize_of_none",
           "full_name": "SeLe4n.Model.ObjectStore.insertNoResize_of_none",
-          "line": 319,
+          "line": 347,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -552337,7 +552348,7 @@
           "kind": "theorem",
           "name": "getElem?_insertNoResize",
           "full_name": "SeLe4n.Model.ObjectStore.getElem?_insertNoResize",
-          "line": 330,
+          "line": 358,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -552357,7 +552368,7 @@
           "kind": "def",
           "name": "entryAt",
           "full_name": "SeLe4n.Model.ObjectStore.entryAt",
-          "line": 353,
+          "line": 381,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -552370,7 +552381,7 @@
           "kind": "theorem",
           "name": "entries_eq",
           "full_name": "SeLe4n.Model.ObjectStore.entries_eq",
-          "line": 357,
+          "line": 385,
           "called": [
             "SeLe4n.Model.ObjectStore",
             "SeLe4n.Model.ObjectStore.capacity",
@@ -552384,7 +552395,7 @@
           "kind": "theorem",
           "name": "entryAt_of_le",
           "full_name": "SeLe4n.Model.ObjectStore.entryAt_of_le",
-          "line": 362,
+          "line": 390,
           "called": [
             "SeLe4n.Model.ObjectStore",
             "SeLe4n.Model.ObjectStore.capacity",
@@ -552400,7 +552411,7 @@
           "kind": "theorem",
           "name": "entries_eq_range",
           "full_name": "SeLe4n.Model.ObjectStore.entries_eq_range",
-          "line": 369,
+          "line": 397,
           "called": [
             "SeLe4n.Model.ObjectStore",
             "SeLe4n.Model.ObjectStore.capacity",
@@ -552415,7 +552426,7 @@
           "kind": "theorem",
           "name": "entries_eq_of_getElem?",
           "full_name": "SeLe4n.Model.ObjectStore.entries_eq_of_getElem?",
-          "line": 382,
+          "line": 410,
           "called": [
             "SeLe4n.Model.ObjectStore",
             "SeLe4n.Model.ObjectStore.capacity",
@@ -552428,7 +552439,7 @@
           "kind": "theorem",
           "name": "mem_entries",
           "full_name": "SeLe4n.Model.ObjectStore.mem_entries",
-          "line": 391,
+          "line": 419,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -552444,7 +552455,7 @@
           "kind": "theorem",
           "name": "entries_keys_lt",
           "full_name": "SeLe4n.Model.ObjectStore.entries_keys_lt",
-          "line": 410,
+          "line": 438,
           "called": [
             "SeLe4n.Model.ObjectStore",
             "SeLe4n.Model.ObjectStore.entries",
@@ -552456,7 +552467,7 @@
           "kind": "theorem",
           "name": "entries_keys_nodup",
           "full_name": "SeLe4n.Model.ObjectStore.entries_keys_nodup",
-          "line": 421,
+          "line": 449,
           "called": [
             "SeLe4n.Model.ObjectStore",
             "SeLe4n.Model.ObjectStore.entries",
@@ -552468,7 +552479,7 @@
           "kind": "theorem",
           "name": "fold_eq_foldl_entries",
           "full_name": "SeLe4n.Model.ObjectStore.fold_eq_foldl_entries",
-          "line": 426,
+          "line": 454,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -552488,7 +552499,7 @@
           "kind": "theorem",
           "name": "count_of_nodup",
           "full_name": "SeLe4n.Model.ObjectStore.count_of_nodup",
-          "line": 457,
+          "line": 485,
           "called": [
             "SeLe4n.Model.ObjectStore"
           ],
@@ -552498,7 +552509,7 @@
           "kind": "theorem",
           "name": "perm_of_nodup_of_mem_iff",
           "full_name": "SeLe4n.Model.ObjectStore.perm_of_nodup_of_mem_iff",
-          "line": 470,
+          "line": 498,
           "called": [
             "SeLe4n.Model.ObjectStore.count_of_nodup"
           ],
@@ -552508,7 +552519,7 @@
           "kind": "theorem",
           "name": "mem_keys_iff",
           "full_name": "SeLe4n.Model.ObjectStore.mem_keys_iff",
-          "line": 482,
+          "line": 510,
           "called": [
             "SeLe4n.Model.ObjectStore",
             "SeLe4n.Model.ObjectStore.keys",
@@ -552520,7 +552531,7 @@
           "kind": "theorem",
           "name": "keys_nodup'",
           "full_name": "SeLe4n.Model.ObjectStore.keys_nodup'",
-          "line": 493,
+          "line": 521,
           "called": [
             "SeLe4n.Model.ObjectStore",
             "SeLe4n.Model.ObjectStore.entries_keys_nodup",
@@ -552531,7 +552542,7 @@
           "kind": "theorem",
           "name": "keys_perm_of_present",
           "full_name": "SeLe4n.Model.ObjectStore.keys_perm_of_present",
-          "line": 496,
+          "line": 524,
           "called": [
             "SeLe4n.Model.ObjectStore",
             "SeLe4n.Model.ObjectStore.keys",
@@ -552546,7 +552557,7 @@
           "kind": "theorem",
           "name": "entries_length_eq_keys",
           "full_name": "SeLe4n.Model.ObjectStore.entries_length_eq_keys",
-          "line": 501,
+          "line": 529,
           "called": [
             "SeLe4n.Model.ObjectStore",
             "SeLe4n.Model.ObjectStore.entries",
@@ -552558,7 +552569,7 @@
           "kind": "theorem",
           "name": "entries_length_of_present",
           "full_name": "SeLe4n.Model.ObjectStore.entries_length_of_present",
-          "line": 505,
+          "line": 533,
           "called": [
             "SeLe4n.Model.ObjectStore",
             "SeLe4n.Model.ObjectStore.entries",
@@ -552572,7 +552583,7 @@
           "kind": "theorem",
           "name": "entries_length_of_present_add",
           "full_name": "SeLe4n.Model.ObjectStore.entries_length_of_present_add",
-          "line": 512,
+          "line": 540,
           "called": [
             "SeLe4n.Model.ObjectStore",
             "SeLe4n.Model.ObjectStore.entries",
@@ -552589,7 +552600,7 @@
           "kind": "theorem",
           "name": "getElem?_grow",
           "full_name": "SeLe4n.Model.ObjectStore.getElem?_grow",
-          "line": 532,
+          "line": 560,
           "called": [
             "SeLe4n.Model.ObjectStore",
             "SeLe4n.Model.ObjectStore.getElem?_slots",
@@ -552603,7 +552614,7 @@
           "kind": "theorem",
           "name": "capacity_grow",
           "full_name": "SeLe4n.Model.ObjectStore.capacity_grow",
-          "line": 543,
+          "line": 571,
           "called": [
             "SeLe4n.Model.ObjectStore",
             "SeLe4n.Model.ObjectStore.capacity",
@@ -552615,7 +552626,7 @@
           "kind": "theorem",
           "name": "insert_spec",
           "full_name": "SeLe4n.Model.ObjectStore.insert_spec",
-          "line": 548,
+          "line": 576,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -552635,7 +552646,7 @@
           "kind": "theorem",
           "name": "getElem?_insert'",
           "full_name": "SeLe4n.Model.ObjectStore.getElem?_insert'",
-          "line": 570,
+          "line": 598,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -552649,7 +552660,7 @@
           "kind": "theorem",
           "name": "getElem?_insert",
           "full_name": "SeLe4n.Model.ObjectStore.getElem?_insert",
-          "line": 578,
+          "line": 606,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -552663,7 +552674,7 @@
           "kind": "theorem",
           "name": "getElem?_insert_self",
           "full_name": "SeLe4n.Model.ObjectStore.getElem?_insert_self",
-          "line": 584,
+          "line": 612,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -552677,7 +552688,7 @@
           "kind": "theorem",
           "name": "getElem?_insert_ne",
           "full_name": "SeLe4n.Model.ObjectStore.getElem?_insert_ne",
-          "line": 589,
+          "line": 617,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -552691,7 +552702,7 @@
           "kind": "theorem",
           "name": "findsKey_iff",
           "full_name": "SeLe4n.Model.ObjectStore.findsKey_iff",
-          "line": 594,
+          "line": 622,
           "called": [
             "SeLe4n.Model.ObjectStore",
             "SeLe4n.Model.ObjectStore.findsKey",
@@ -552703,7 +552714,7 @@
           "kind": "theorem",
           "name": "findsKey_of_getElem?",
           "full_name": "SeLe4n.Model.ObjectStore.findsKey_of_getElem?",
-          "line": 599,
+          "line": 627,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -552716,7 +552727,7 @@
           "kind": "theorem",
           "name": "fits_of_findsKey",
           "full_name": "SeLe4n.Model.ObjectStore.fits_of_findsKey",
-          "line": 604,
+          "line": 632,
           "called": [
             "SeLe4n.Model.ObjectStore",
             "SeLe4n.Model.ObjectStore.findsKey",
@@ -552731,7 +552742,7 @@
           "kind": "theorem",
           "name": "insert_eq_mapValueAt_of_findsKey",
           "full_name": "SeLe4n.Model.ObjectStore.insert_eq_mapValueAt_of_findsKey",
-          "line": 617,
+          "line": 645,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -552748,7 +552759,7 @@
           "kind": "theorem",
           "name": "ext'",
           "full_name": "SeLe4n.Model.ObjectStore.ext'",
-          "line": 630,
+          "line": 658,
           "called": [
             "SeLe4n.Model.ObjectStore",
             "SeLe4n.Model.ObjectStore.size"
@@ -552759,7 +552770,7 @@
           "kind": "theorem",
           "name": "count_insertNoResize",
           "full_name": "SeLe4n.Model.ObjectStore.count_insertNoResize",
-          "line": 639,
+          "line": 667,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -552775,7 +552786,7 @@
           "kind": "theorem",
           "name": "invExt_insert",
           "full_name": "SeLe4n.Model.ObjectStore.invExt_insert",
-          "line": 647,
+          "line": 675,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -552794,7 +552805,7 @@
           "kind": "theorem",
           "name": "invExtK_insert",
           "full_name": "SeLe4n.Model.ObjectStore.invExtK_insert",
-          "line": 670,
+          "line": 698,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -552814,7 +552825,7 @@
           "kind": "theorem",
           "name": "mapValueAt_capacity",
           "full_name": "SeLe4n.Model.ObjectStore.mapValueAt_capacity",
-          "line": 706,
+          "line": 734,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -552827,7 +552838,7 @@
           "kind": "theorem",
           "name": "mapValueAt_size",
           "full_name": "SeLe4n.Model.ObjectStore.mapValueAt_size",
-          "line": 711,
+          "line": 739,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -552840,7 +552851,7 @@
           "kind": "theorem",
           "name": "mapValueAt_comm",
           "full_name": "SeLe4n.Model.ObjectStore.mapValueAt_comm",
-          "line": 715,
+          "line": 743,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -552854,7 +552865,7 @@
           "kind": "theorem",
           "name": "mapValueAt_mapValueAt",
           "full_name": "SeLe4n.Model.ObjectStore.mapValueAt_mapValueAt",
-          "line": 725,
+          "line": 753,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -552867,7 +552878,7 @@
           "kind": "theorem",
           "name": "mapValueAt_of_getElem?_none",
           "full_name": "SeLe4n.Model.ObjectStore.mapValueAt_of_getElem?_none",
-          "line": 734,
+          "line": 762,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -552881,7 +552892,7 @@
           "kind": "theorem",
           "name": "mapValueAt_congr",
           "full_name": "SeLe4n.Model.ObjectStore.mapValueAt_congr",
-          "line": 745,
+          "line": 773,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -552895,7 +552906,7 @@
           "kind": "theorem",
           "name": "mapValueAt_id",
           "full_name": "SeLe4n.Model.ObjectStore.mapValueAt_id",
-          "line": 757,
+          "line": 785,
           "called": [
             "SeLe4n.Model.ObjectStore",
             "SeLe4n.Model.ObjectStore.ext'",
@@ -552907,7 +552918,7 @@
           "kind": "theorem",
           "name": "modify_eq_mapValueAt",
           "full_name": "SeLe4n.Model.ObjectStore.modify_eq_mapValueAt",
-          "line": 764,
+          "line": 792,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -552920,7 +552931,7 @@
           "kind": "theorem",
           "name": "modifyInPlace_of_id",
           "full_name": "SeLe4n.Model.ObjectStore.modifyInPlace_of_id",
-          "line": 769,
+          "line": 797,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -552934,7 +552945,7 @@
           "kind": "theorem",
           "name": "modifyInPlace_capacity",
           "full_name": "SeLe4n.Model.ObjectStore.modifyInPlace_capacity",
-          "line": 775,
+          "line": 803,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -552948,7 +552959,7 @@
           "kind": "theorem",
           "name": "modify_of_getElem?",
           "full_name": "SeLe4n.Model.ObjectStore.modify_of_getElem?",
-          "line": 780,
+          "line": 808,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -552965,7 +552976,7 @@
           "kind": "theorem",
           "name": "modify_of_getElem?_none",
           "full_name": "SeLe4n.Model.ObjectStore.modify_of_getElem?_none",
-          "line": 787,
+          "line": 815,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -552978,7 +552989,7 @@
           "kind": "theorem",
           "name": "insert_eq_self_of_getElem?",
           "full_name": "SeLe4n.Model.ObjectStore.insert_eq_self_of_getElem?",
-          "line": 792,
+          "line": 820,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -552994,7 +553005,7 @@
           "kind": "theorem",
           "name": "invExt_mapValueAt",
           "full_name": "SeLe4n.Model.ObjectStore.invExt_mapValueAt",
-          "line": 798,
+          "line": 826,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -553009,7 +553020,7 @@
           "kind": "theorem",
           "name": "invExtK_mapValueAt",
           "full_name": "SeLe4n.Model.ObjectStore.invExtK_mapValueAt",
-          "line": 807,
+          "line": 835,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -553023,7 +553034,7 @@
           "kind": "theorem",
           "name": "findsKey_mapValueAt",
           "full_name": "SeLe4n.Model.ObjectStore.findsKey_mapValueAt",
-          "line": 812,
+          "line": 840,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -553038,7 +553049,7 @@
           "kind": "theorem",
           "name": "getElem?_insert_self_of_findsKey",
           "full_name": "SeLe4n.Model.ObjectStore.getElem?_insert_self_of_findsKey",
-          "line": 819,
+          "line": 847,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -553052,7 +553063,7 @@
           "kind": "theorem",
           "name": "getElem?_insert_ne_of_findsKey",
           "full_name": "SeLe4n.Model.ObjectStore.getElem?_insert_ne_of_findsKey",
-          "line": 824,
+          "line": 852,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -553066,7 +553077,7 @@
           "kind": "theorem",
           "name": "findsKey_insert_of_findsKey",
           "full_name": "SeLe4n.Model.ObjectStore.findsKey_insert_of_findsKey",
-          "line": 830,
+          "line": 858,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -553081,7 +553092,7 @@
           "kind": "theorem",
           "name": "insert_mapValueAt_comm",
           "full_name": "SeLe4n.Model.ObjectStore.insert_mapValueAt_comm",
-          "line": 841,
+          "line": 869,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -553099,7 +553110,7 @@
           "kind": "theorem",
           "name": "insert_mapValueAt_comm_ne",
           "full_name": "SeLe4n.Model.ObjectStore.insert_mapValueAt_comm_ne",
-          "line": 856,
+          "line": 884,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -553116,7 +553127,7 @@
           "kind": "theorem",
           "name": "capacity_insertNoResize",
           "full_name": "SeLe4n.Model.ObjectStore.capacity_insertNoResize",
-          "line": 866,
+          "line": 894,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -553130,7 +553141,7 @@
           "kind": "theorem",
           "name": "capacity_le_insert",
           "full_name": "SeLe4n.Model.ObjectStore.capacity_le_insert",
-          "line": 873,
+          "line": 901,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -553145,7 +553156,7 @@
           "kind": "theorem",
           "name": "le_capacity_insert",
           "full_name": "SeLe4n.Model.ObjectStore.le_capacity_insert",
-          "line": 879,
+          "line": 907,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -553159,7 +553170,7 @@
           "kind": "theorem",
           "name": "le_capacity_modify",
           "full_name": "SeLe4n.Model.ObjectStore.le_capacity_modify",
-          "line": 884,
+          "line": 912,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -553174,7 +553185,7 @@
           "kind": "theorem",
           "name": "insert_eq_insertNoResize_of_room",
           "full_name": "SeLe4n.Model.ObjectStore.insert_eq_insertNoResize_of_room",
-          "line": 890,
+          "line": 918,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -553190,7 +553201,7 @@
           "kind": "theorem",
           "name": "capacity_le_of_fits_eq_false",
           "full_name": "SeLe4n.Model.ObjectStore.capacity_le_of_fits_eq_false",
-          "line": 901,
+          "line": 929,
           "called": [
             "SeLe4n.Model.ObjectStore",
             "SeLe4n.Model.ObjectStore.capacity",
@@ -553203,7 +553214,7 @@
           "kind": "theorem",
           "name": "size_insert_le",
           "full_name": "SeLe4n.Model.ObjectStore.size_insert_le",
-          "line": 909,
+          "line": 937,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -553220,7 +553231,7 @@
           "kind": "theorem",
           "name": "size_insert_le_of_getElem?",
           "full_name": "SeLe4n.Model.ObjectStore.size_insert_le_of_getElem?",
-          "line": 918,
+          "line": 946,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -553237,7 +553248,7 @@
           "kind": "theorem",
           "name": "insert_size_lt_capacity",
           "full_name": "SeLe4n.Model.ObjectStore.insert_size_lt_capacity",
-          "line": 925,
+          "line": 953,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -553258,7 +553269,7 @@
           "kind": "theorem",
           "name": "getElem?_erase",
           "full_name": "SeLe4n.Model.ObjectStore.getElem?_erase",
-          "line": 953,
+          "line": 981,
           "called": [
             "SeLe4n.Model.ObjectStore",
             "SeLe4n.Model.ObjectStore.erase",
@@ -553272,7 +553283,7 @@
           "kind": "theorem",
           "name": "getElem?_erase_self",
           "full_name": "SeLe4n.Model.ObjectStore.getElem?_erase_self",
-          "line": 976,
+          "line": 1004,
           "called": [
             "SeLe4n.Model.ObjectStore",
             "SeLe4n.Model.ObjectStore.erase",
@@ -553285,7 +553296,7 @@
           "kind": "theorem",
           "name": "getElem?_erase_ne",
           "full_name": "SeLe4n.Model.ObjectStore.getElem?_erase_ne",
-          "line": 981,
+          "line": 1009,
           "called": [
             "SeLe4n.Model.ObjectStore",
             "SeLe4n.Model.ObjectStore.capacity",
@@ -553300,7 +553311,7 @@
           "kind": "theorem",
           "name": "erase_capacity",
           "full_name": "SeLe4n.Model.ObjectStore.erase_capacity",
-          "line": 987,
+          "line": 1015,
           "called": [
             "SeLe4n.Model.ObjectStore",
             "SeLe4n.Model.ObjectStore.capacity",
@@ -553312,7 +553323,7 @@
           "kind": "theorem",
           "name": "count_erase",
           "full_name": "SeLe4n.Model.ObjectStore.count_erase",
-          "line": 994,
+          "line": 1022,
           "called": [
             "SeLe4n.Model.ObjectStore",
             "SeLe4n.Model.ObjectStore.erase",
@@ -553325,7 +553336,7 @@
           "kind": "theorem",
           "name": "invExt_erase",
           "full_name": "SeLe4n.Model.ObjectStore.invExt_erase",
-          "line": 1005,
+          "line": 1033,
           "called": [
             "SeLe4n.Model.ObjectStore",
             "SeLe4n.Model.ObjectStore.capacity",
@@ -553344,7 +553355,7 @@
           "kind": "theorem",
           "name": "erase_size_lt_capacity",
           "full_name": "SeLe4n.Model.ObjectStore.erase_size_lt_capacity",
-          "line": 1025,
+          "line": 1053,
           "called": [
             "SeLe4n.Model.ObjectStore",
             "SeLe4n.Model.ObjectStore.capacity",
@@ -553359,7 +553370,7 @@
           "kind": "theorem",
           "name": "erase_mapValueAt",
           "full_name": "SeLe4n.Model.ObjectStore.erase_mapValueAt",
-          "line": 1034,
+          "line": 1062,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -553375,7 +553386,7 @@
           "kind": "theorem",
           "name": "getElem?_empty",
           "full_name": "SeLe4n.Model.ObjectStore.getElem?_empty",
-          "line": 1056,
+          "line": 1084,
           "called": [
             "SeLe4n.Model.ObjectStore.empty",
             "SeLe4n.Model.ObjectStore.getElem?_slots",
@@ -553386,7 +553397,7 @@
           "kind": "theorem",
           "name": "capacity_empty",
           "full_name": "SeLe4n.Model.ObjectStore.capacity_empty",
-          "line": 1061,
+          "line": 1089,
           "called": [
             "SeLe4n.Model.ObjectStore.capacity",
             "SeLe4n.Model.ObjectStore.empty"
@@ -553396,7 +553407,7 @@
           "kind": "theorem",
           "name": "getElem?_emptyCollection",
           "full_name": "SeLe4n.Model.ObjectStore.getElem?_emptyCollection",
-          "line": 1065,
+          "line": 1093,
           "called": [
             "SeLe4n.Model.ObjectStore",
             "SeLe4n.Model.ObjectStore.getElem?_empty",
@@ -553407,7 +553418,7 @@
           "kind": "theorem",
           "name": "entries_empty",
           "full_name": "SeLe4n.Model.ObjectStore.entries_empty",
-          "line": 1068,
+          "line": 1096,
           "called": [
             "SeLe4n.Model.ObjectStore.empty",
             "SeLe4n.Model.ObjectStore.entries",
@@ -553421,7 +553432,7 @@
           "kind": "theorem",
           "name": "invExtK_empty",
           "full_name": "SeLe4n.Model.ObjectStore.invExtK_empty",
-          "line": 1075,
+          "line": 1103,
           "called": [
             "SeLe4n.Model.ObjectStore.empty",
             "SeLe4n.Model.ObjectStore.entries_empty",
@@ -553433,7 +553444,7 @@
           "kind": "theorem",
           "name": "fold_preserves",
           "full_name": "SeLe4n.Model.ObjectStore.fold_preserves",
-          "line": 1088,
+          "line": 1116,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -553447,7 +553458,7 @@
           "kind": "theorem",
           "name": "fold_preserves_of_lookup",
           "full_name": "SeLe4n.Model.ObjectStore.fold_preserves_of_lookup",
-          "line": 1099,
+          "line": 1127,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -553463,7 +553474,7 @@
           "kind": "theorem",
           "name": "fold_pointwise",
           "full_name": "SeLe4n.Model.ObjectStore.fold_pointwise",
-          "line": 1114,
+          "line": 1142,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -553480,7 +553491,7 @@
           "kind": "theorem",
           "name": "fold_or_false_iff",
           "full_name": "SeLe4n.Model.ObjectStore.fold_or_false_iff",
-          "line": 1161,
+          "line": 1189,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -553495,7 +553506,7 @@
           "kind": "theorem",
           "name": "foldl_and_true_iff",
           "full_name": "SeLe4n.Model.ObjectStore.foldl_and_true_iff",
-          "line": 1177,
+          "line": 1205,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.ObjId"
@@ -553506,7 +553517,7 @@
           "kind": "theorem",
           "name": "fold_and_true_of_getElem?",
           "full_name": "SeLe4n.Model.ObjectStore.fold_and_true_of_getElem?",
-          "line": 1187,
+          "line": 1215,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -553521,7 +553532,7 @@
           "kind": "theorem",
           "name": "fold_and_true_of_forall_getElem?",
           "full_name": "SeLe4n.Model.ObjectStore.fold_and_true_of_forall_getElem?",
-          "line": 1195,
+          "line": 1223,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -553537,7 +553548,7 @@
           "kind": "theorem",
           "name": "mem_foldl_elim_cons",
           "full_name": "SeLe4n.Model.ObjectStore.mem_foldl_elim_cons",
-          "line": 1202,
+          "line": 1230,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.ObjId"
@@ -553548,7 +553559,7 @@
           "kind": "theorem",
           "name": "mem_fold_elim_cons_iff",
           "full_name": "SeLe4n.Model.ObjectStore.mem_fold_elim_cons_iff",
-          "line": 1238,
+          "line": 1266,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -553564,7 +553575,7 @@
           "kind": "theorem",
           "name": "exists_of_mem_fold_elim_cons",
           "full_name": "SeLe4n.Model.ObjectStore.exists_of_mem_fold_elim_cons",
-          "line": 1250,
+          "line": 1278,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -553578,7 +553589,7 @@
           "kind": "theorem",
           "name": "fold_elim_cons_eq_nil",
           "full_name": "SeLe4n.Model.ObjectStore.fold_elim_cons_eq_nil",
-          "line": 1260,
+          "line": 1288,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -553591,7 +553602,7 @@
           "kind": "theorem",
           "name": "toList_eq_entries_reverse",
           "full_name": "SeLe4n.Model.ObjectStore.toList_eq_entries_reverse",
-          "line": 1273,
+          "line": 1301,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -553605,7 +553616,7 @@
           "kind": "theorem",
           "name": "toList_emptyCollection",
           "full_name": "SeLe4n.Model.ObjectStore.toList_emptyCollection",
-          "line": 1284,
+          "line": 1312,
           "called": [
             "SeLe4n.Model.ObjectStore",
             "SeLe4n.Model.ObjectStore.empty",
@@ -553618,7 +553629,7 @@
           "kind": "theorem",
           "name": "fold_eq_toList_reverse_foldl",
           "full_name": "SeLe4n.Model.ObjectStore.fold_eq_toList_reverse_foldl",
-          "line": 1289,
+          "line": 1317,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -553633,7 +553644,7 @@
           "kind": "theorem",
           "name": "toList_keys_nodup",
           "full_name": "SeLe4n.Model.ObjectStore.toList_keys_nodup",
-          "line": 1295,
+          "line": 1323,
           "called": [
             "SeLe4n.Model.ObjectStore",
             "SeLe4n.Model.ObjectStore.entries_keys_nodup",
@@ -553646,7 +553657,7 @@
           "kind": "theorem",
           "name": "mem_toList_keys_iff",
           "full_name": "SeLe4n.Model.ObjectStore.mem_toList_keys_iff",
-          "line": 1301,
+          "line": 1329,
           "called": [
             "SeLe4n.Model.ObjectStore",
             "SeLe4n.Model.ObjectStore.invExt",
@@ -553660,7 +553671,7 @@
           "kind": "theorem",
           "name": "toList_length",
           "full_name": "SeLe4n.Model.ObjectStore.toList_length",
-          "line": 1307,
+          "line": 1335,
           "called": [
             "SeLe4n.Model.ObjectStore",
             "SeLe4n.Model.ObjectStore.invExt",
@@ -553673,7 +553684,7 @@
           "kind": "theorem",
           "name": "toList_contains_of_getElem?",
           "full_name": "SeLe4n.Model.ObjectStore.toList_contains_of_getElem?",
-          "line": 1311,
+          "line": 1339,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -553688,7 +553699,7 @@
           "kind": "theorem",
           "name": "toList_absent_of_getElem?_none",
           "full_name": "SeLe4n.Model.ObjectStore.toList_absent_of_getElem?_none",
-          "line": 1316,
+          "line": 1344,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -553703,7 +553714,7 @@
           "kind": "theorem",
           "name": "toList_pairwise_keys_ne",
           "full_name": "SeLe4n.Model.ObjectStore.toList_pairwise_keys_ne",
-          "line": 1321,
+          "line": 1349,
           "called": [
             "SeLe4n.Model.ObjectStore",
             "SeLe4n.Model.ObjectStore.invExt",
@@ -553715,7 +553726,7 @@
           "kind": "theorem",
           "name": "keys_length",
           "full_name": "SeLe4n.Model.ObjectStore.keys_length",
-          "line": 1326,
+          "line": 1354,
           "called": [
             "SeLe4n.Model.ObjectStore",
             "SeLe4n.Model.ObjectStore.entries_length_eq_keys",
@@ -553728,7 +553739,7 @@
           "kind": "theorem",
           "name": "mem_keys",
           "full_name": "SeLe4n.Model.ObjectStore.mem_keys",
-          "line": 1330,
+          "line": 1358,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -553741,7 +553752,7 @@
           "kind": "theorem",
           "name": "keys_nodup",
           "full_name": "SeLe4n.Model.ObjectStore.keys_nodup",
-          "line": 1335,
+          "line": 1363,
           "called": [
             "SeLe4n.Model.ObjectStore",
             "SeLe4n.Model.ObjectStore.invExt",
@@ -553753,7 +553764,7 @@
           "kind": "theorem",
           "name": "length_le_size_of_nodup_present",
           "full_name": "SeLe4n.Model.ObjectStore.length_le_size_of_nodup_present",
-          "line": 1338,
+          "line": 1366,
           "called": [
             "SeLe4n.Model.ObjectStore",
             "SeLe4n.Model.ObjectStore.invExt",
@@ -553768,7 +553779,7 @@
           "kind": "theorem",
           "name": "size_le_length_of_keys_mem",
           "full_name": "SeLe4n.Model.ObjectStore.size_le_length_of_keys_mem",
-          "line": 1345,
+          "line": 1373,
           "called": [
             "SeLe4n.Model.ObjectStore",
             "SeLe4n.Model.ObjectStore.capacity",
@@ -553785,7 +553796,7 @@
           "kind": "theorem",
           "name": "size_eq_of_present_iff",
           "full_name": "SeLe4n.Model.ObjectStore.size_eq_of_present_iff",
-          "line": 1359,
+          "line": 1387,
           "called": [
             "SeLe4n.Model.ObjectStore",
             "SeLe4n.Model.ObjectStore.entries_length_of_present",
@@ -553798,7 +553809,7 @@
           "kind": "theorem",
           "name": "fold_eq_foldl_of_keys",
           "full_name": "SeLe4n.Model.ObjectStore.fold_eq_foldl_of_keys",
-          "line": 1366,
+          "line": 1394,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -553818,7 +553829,7 @@
           "kind": "def",
           "name": "slotView",
           "full_name": "SeLe4n.Model.ObjectStore.slotView",
-          "line": 1393,
+          "line": 1421,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -553831,7 +553842,7 @@
           "kind": "theorem",
           "name": "slotView_mapValueAt",
           "full_name": "SeLe4n.Model.ObjectStore.slotView_mapValueAt",
-          "line": 1399,
+          "line": 1427,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
@@ -553846,7 +553857,7 @@
           "kind": "theorem",
           "name": "fold_eq_foldl_slotView",
           "full_name": "SeLe4n.Model.ObjectStore.fold_eq_foldl_slotView",
-          "line": 1418,
+          "line": 1446,
           "called": [
             "SeLe4n.Model.KernelObject",
             "SeLe4n.Model.ObjectStore",
