@@ -521,7 +521,7 @@ theorem storeThenWriteEntry_field {β : Sort _} (f : SystemState → β)
 
 /-- **A key holding no page table is unchanged by a write below the top level**:
 the table store is an insert over a present key, which never resizes
-(`RHTable.get?_insert_ne_of_findsKey`), on every object table. -/
+(`ObjectStore.getElem?_insert_ne_of_findsKey`), on every object table. -/
 theorem writeSlotEntryState_get?_of_not_table {rootId : SeLe4n.ObjId} {level index : Nat}
     {d e : UInt64} {st : SystemState} {x : SeLe4n.ObjId} (hL : 1 < level)
     (hX : ∀ t, st.objects[x]? ≠ some (.pageTable t)) :

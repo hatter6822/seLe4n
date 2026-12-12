@@ -1208,7 +1208,6 @@ run_check "INVARIANT" rg -n '^def endpointQueueLinksOnlyBlocked \(st : SystemSta
 run_check "INVARIANT" bash -lc 'rg -U -n "queueNextTargetBlocked st ∧ notificationBindingReciprocal st ∧\n  endpointQueueLinksOnlyBlocked st\n" SeLe4n/Kernel/IPC/Invariant/Defs.lean'
 run_check "INVARIANT" rg -n '^theorem endpointQueues_empty_noneBlocked($|[ ({:\[\]])' SeLe4n/Kernel/IPC/Invariant/QueueNextBlocking.lean
 run_check "INVARIANT" rg -n '^theorem endpointQueueLinksOnlyBlocked\.not_ipcInvariantFull($|[ ({:\[\]])' SeLe4n/Kernel/IPC/Invariant/QueueNextBlocking.lean
-run_check "INVARIANT" rg -n '^theorem RHTable\.length_le_size_of_nodup_present($|[ ({:\[\]])' SeLe4n/Kernel/RobinHood/Bridge.lean
 run_check "INVARIANT" rg -n '^def endpointQueueLinksOnlyBlockedChecks \(' SeLe4n/Testing/InvariantChecks.lean
 run_check "INVARIANT" bash -lc 'rg -U -n "def stateInvariantChecksFor[^\n]*(\n([ \t][^\n]*)?)*endpointQueueLinksOnlyBlockedChecks objectIds st" SeLe4n/Testing/InvariantChecks.lean'
 run_check "INVARIANT" rg -n '^  runEndpointQueueLinksOnlyBlockedChecks\b' tests/NegativeStateSuite.lean

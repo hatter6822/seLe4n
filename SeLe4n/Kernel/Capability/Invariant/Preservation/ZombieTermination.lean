@@ -477,19 +477,6 @@ theorem namesAt_unique {cap : SlotRef → Option Capability} {r : SlotRef} {a b 
 -- §8  The way down's bound never binds
 -- ============================================================================
 
-/-- A list without repeats inside another is no longer than it. -/
-theorem nodup_length_le {α : Type} [DecidableEq α] :
-    ∀ {l k : List α}, l.Nodup → (∀ a ∈ l, a ∈ k) → l.length ≤ k.length
-  | [], _, _, _ => Nat.zero_le _
-  | a :: l, k, hn, hs => by
-    obtain ⟨ha, hl⟩ := List.nodup_cons.1 hn
-    have hk : a ∈ k := hs a List.mem_cons_self
-    have := nodup_length_le (k := k.erase a) hl fun b hb =>
-      (List.mem_erase_of_ne (fun (e : b = a) => ha (e ▸ hb))).2 (hs b (List.mem_cons_of_mem a hb))
-    rw [List.length_erase_of_mem hk] at this
-    have := List.length_pos_of_mem hk
-    simp only [List.length_cons]; omega
-
 /-- **The way a pass has come down**: the objects it went down to, the one it
 stands on (`x`) first, each once and each under a key; the slot it stands on
 names `x` while its class is not `0`; and each of them is named by the loop's

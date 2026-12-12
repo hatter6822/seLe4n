@@ -3775,8 +3775,8 @@ theorem SystemState.ghostsKept.of_objectsOnly {st st' : SystemState}
   ⟨by rw [h], by rw [h], by rw [h], hC, by rw [h], by rw [h], hP⟩
 
 /-- WS-UC UC3: closes a goal that a step does not shrink a table: the table is
-kept, or written by the `RHTable` writes, each of which never shrinks it
-(`RHTable.le_capacity_insert` and its siblings, `simp` lemmas). -/
+kept, or written by the store's writes, each of which never shrinks it
+(`ObjectStore.le_capacity_insert` and its siblings, `simp` lemmas). -/
 macro "capacity_kept" : tactic => `(tactic| first
   | exact Nat.le_refl _
   | (simp <;> done))

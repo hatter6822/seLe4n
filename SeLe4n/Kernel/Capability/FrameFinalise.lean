@@ -1211,7 +1211,7 @@ so neither copies a table (`vspaceUnmapFrameCap_eq_performAt`). -/
 /-- **The teardown leaves every object but the root and the leaf table it
 rewrites as it was**: one page's unmap stores the root
 over a present key and writes its leaf table's entry, each an in-place insert
-(`RHTable.get?_insert_ne_of_findsKey`), on every table. -/
+(`ObjectStore.getElem?_insert_ne_of_findsKey`), on every table. -/
 theorem vspaceUnmapFrameCapTeardownAt_objects_ne (ec : Concurrency.CoreId)
     (cnode : SeLe4n.ObjId) (slot : SeLe4n.Slot) (st : SystemState) (x : SeLe4n.ObjId)
     (hX : ∀ r, st.objects[x]? ≠ some (.vspaceRoot r))

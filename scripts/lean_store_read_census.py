@@ -112,7 +112,8 @@ _TABLE_OPS = {
     "insertNoResize": "write",
     "insertNoResizeImpl": "write",
     "modify": "write",
-    "modifyImpl": "write",
+    # `mapValueAt`'s compiled form (`@[csimp]`).
+    "mapValueAtImpl": "write",
     # The in-place form of `modify` whose update leaves the key's slot as it
     # finds it when the key is absent.
     "modifyInPlace": "write",

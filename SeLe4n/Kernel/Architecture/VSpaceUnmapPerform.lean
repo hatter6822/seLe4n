@@ -201,7 +201,7 @@ noncomputable def vspaceUnmapPerformAt (ec : Concurrency.CoreId) (asid : SeLe4n.
 invoked capability names carries `asid` and maps `vaddr` (`.translationFault`
 otherwise), and the ASID bindings name that root for `asid`.  The root's
 store rewrites a present key, so it is written in its slot at any load
-(`RHTable.get?_insert_self_of_findsKey`). -/
+(`ObjectStore.getElem?_insert_self_of_findsKey`). -/
 def vspaceUnmapAdmittedAt (st : SystemState) (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
     (rootId : SeLe4n.ObjId) : Bool :=
   (match st.getVSpaceRoot? rootId with

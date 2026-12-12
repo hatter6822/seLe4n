@@ -3141,7 +3141,7 @@ Every thread blocked on it has a predecessor blocked on it
 (`endpointQueue_predecessor_blocked`), so a chain of them runs back without
 end; the chain never revisits a thread (`tcbQueueChainAcyclic`), and the store
 holds no more distinct threads than it has entries
-(`RHTable.length_le_size_of_nodup_present`). -/
+(`ObjectStore.length_le_size_of_nodup_present`). -/
 theorem endpointQueues_empty_noneBlocked {st : SystemState} (hInv : ipcInvariantFull st)
     (hObjInv : st.objects.invExt)
     {epId : SeLe4n.ObjId} {ep : Endpoint} (hEp : st.objects[epId]? = some (.endpoint ep))

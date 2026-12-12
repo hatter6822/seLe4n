@@ -192,22 +192,6 @@ theorem RHTable.getElem?_empty [BEq α] [Hashable α] [LawfulBEq α]
     rw [hSlot]
 
 -- ============================================================================
--- N3-B1: getElem?_insert_self
--- ============================================================================
-
--- ============================================================================
--- N3-B2: getElem?_insert_ne
--- ============================================================================
-
--- ============================================================================
--- N3-B3: getElem?_erase_self
--- ============================================================================
-
--- ============================================================================
--- N3-B4: getElem?_erase_ne
--- ============================================================================
-
--- ============================================================================
 -- N3-B6: size_erase_le
 -- ============================================================================
 
@@ -272,39 +256,6 @@ private theorem resize_size_le [BEq α] [Hashable α] [LawfulBEq α]
   rw [hwf.sizeCount]; unfold countOccupied; exact h
 
 -- ============================================================================
--- N3-B7: size_insert_le
--- ============================================================================
-
-/-- N3-B7: Inserting a key increases the table size by at most 1.
-    Requires well-formedness because the resize path must preserve the size
-    bound (resize rebuilds all entries via fold, adding at most `countOccupied`
-    = `t.size` entries). -/
-theorem RHTable.size_insert_le [BEq α] [Hashable α] [LawfulBEq α]
-    (t : RHTable α β) (k : α) (v : β) (hwf : t.WF) :
-    (t.insert k v).size ≤ t.size + 1 := by
-  unfold RHTable.insert
-  split
-  · exact Nat.le_trans (RHTable.insertNoResize_size_le _ _ _)
-      (Nat.add_le_add_right (resize_size_le t hwf) 1)
-  · exact RHTable.insertNoResize_size_le _ _ _
-
-/-- **WS-BP BP7.1 (`v0.36.7`): overwriting a present key does not grow the
-table**, through `insert`'s resize branch as well — a resize keeps the key
-(`get?_resize_of_get?`) and never grows the table (`resize_size_le`), and the
-overwrite then reports "not new".  What lets an in-place rewrite of an occupied
-CNode slot keep the slot-count bound. -/
-theorem RHTable.size_insert_le_of_get? [BEq α] [Hashable α] [LawfulBEq α]
-    (t : RHTable α β) (k : α) (v w : β) (hExt : t.invExt) (h : t.get? k = some w) :
-    (t.insert k v).size ≤ t.size := by
-  unfold RHTable.insert
-  split
-  · rw [RHTable.insertNoResize_size_of_get? t.resize k v w
-      (RHTable.get?_resize_of_get? t k w hExt h)]
-    exact resize_size_le t hExt.1
-  · rw [RHTable.insertNoResize_size_of_get? t k v w h]
-    exact Nat.le_refl _
-
--- ============================================================================
 -- N3-B8: mem_iff_isSome_getElem?
 -- ============================================================================
 
@@ -348,10 +299,6 @@ def RHTable.ofList [BEq α] [Hashable α] [LawfulBEq α]
     (entries : List (α × β)) (cap : Nat := 16) (hCapGe4 : 4 ≤ cap := by omega)
     : RHTable α β :=
   entries.foldl (fun acc ⟨k, v⟩ => acc.insert k v) (RHTable.empty cap hCapGe4)
-
--- ============================================================================
--- N4 bridge: insert preserves size < capacity
--- ============================================================================
 
 -- ============================================================================
 -- N4 bridge: insert preserves size < capacity
@@ -712,61 +659,6 @@ theorem cnode_capacity_always_ge4 [BEq α] [Hashable α] [LawfulBEq α] :
     4 ≤ (RHTable.empty 16 (by omega) : RHTable α β).capacity := by
   simp [RHTable.empty]
 
-/-- WS-ZA ZA5.3: erasing a key lowers the size by at most one. -/
-theorem RHTable.size_le_size_erase_succ [BEq α] [Hashable α] [LawfulBEq α]
-    (t : RHTable α β) (k : α) :
-    t.size ≤ (t.erase k).size + 1 := by
-  unfold RHTable.erase
-  simp only
-  split
-  · omega
-  · dsimp only; omega
-
-/-- WS-ZA ZA5.3: a table whose keys an injective `f` sends into a duplicate-free
-list `S` holds at most `S.length` entries (pigeonhole).  Each step erases one
-present key and its image from `S`. -/
-theorem RHTable.size_le_length_of_keys_mem [BEq α] [Hashable α] [LawfulBEq α]
-    (f : α → Nat) (hf : ∀ a b, f a = f b → a = b) (S : List Nat) (hS : S.Nodup)
-    (t : RHTable α β) (hExt : t.invExt) (hLt : t.size < t.capacity)
-    (hKeys : ∀ k v, t.get? k = some v → f k ∈ S) :
-    t.size ≤ S.length := by
-  by_cases h0 : t.size = 0
-  · omega
-  have hCount : 0 < countOccupied t.slots := by rw [← hExt.1.sizeCount]; omega
-  unfold countOccupied at hCount
-  obtain ⟨o, hMem, hSome⟩ := List.countP_pos_iff.mp hCount
-  obtain ⟨e, rfl⟩ := Option.isSome_iff_exists.mp (by simpa using hSome)
-  obtain ⟨j, hj, hjEq⟩ := List.getElem_of_mem hMem
-  have hjCap : j < t.capacity := by
-    rw [← t.hSlotsLen]; simpa using hj
-  have hSlot : t.slots[j]'(t.hSlotsLen ▸ hjCap) = some e := by
-    simpa using hjEq
-  have hGet := RHTable.slot_entry_implies_get t j hjCap e hSlot hExt
-  have hIn : f e.key ∈ S := hKeys _ _ hGet
-  have hExt' := RHTable.erase_preserves_invExt t e.key hExt hLt
-  have hLt' := RHTable.erase_size_lt_capacity t e.key hLt
-  have hKeys' : ∀ k v, (t.erase e.key).get? k = some v → f k ∈ S.erase (f e.key) := by
-    intro k v hk
-    by_cases hke : (e.key == k) = true
-    · have hEq : e.key = k := eq_of_beq hke
-      subst hEq
-      rw [RHTable.get_after_erase_eq t _ hExt] at hk
-      cases hk
-    · rw [RHTable.get_after_erase_ne t e.key k hke hExt hLt] at hk
-      have hNe : f k ≠ f e.key := fun hfe => hke (by rw [hf _ _ hfe]; exact beq_self_eq_true _)
-      exact (List.mem_erase_of_ne hNe).mpr (hKeys _ _ hk)
-  have ih := RHTable.size_le_length_of_keys_mem f hf (S.erase (f e.key)) (hS.erase _)
-    (t.erase e.key) hExt' hLt' hKeys'
-  have hLen := List.length_erase_of_mem hIn
-  have hPos : 0 < S.length := List.length_pos_of_mem hIn
-  have hStep := RHTable.size_le_size_erase_succ t e.key
-  omega
-  termination_by S.length
-  decreasing_by
-    rw [List.length_erase_of_mem (hKeys _ _ (RHTable.slot_entry_implies_get t j hjCap e hSlot hExt))]
-    have := List.length_pos_of_mem (hKeys _ _ (RHTable.slot_entry_implies_get t j hjCap e hSlot hExt))
-    omega
-
 /-- **A duplicate-free list inside another is no longer than it**: each step
 removes its head's one occurrence from the outer list. -/
 theorem List.length_le_of_nodup_subset {γ : Type} [BEq γ] [LawfulBEq γ] :
@@ -781,33 +673,6 @@ theorem List.length_le_of_nodup_subset {γ : Type} [BEq γ] [LawfulBEq γ] :
     have := List.length_pos_of_mem hA
     simp only [List.length_cons]; omega
 
-/-- **A table holds at least as many entries as any duplicate-free list of keys
-it resolves** (pigeonhole): each present key sits in an occupied slot of its
-own, and the occupied slots number `size`.  What bounds a chain of distinct
-keys a walk through the table can follow. -/
-theorem RHTable.length_le_size_of_nodup_present [BEq α] [Hashable α] [LawfulBEq α]
-    (t : RHTable α β) (hExt : t.invExt) (L : List α) (hL : L.Nodup)
-    (hP : ∀ k ∈ L, t.get? k ≠ none) : L.length ≤ t.size := by
-  let S := t.slots.toList.filterMap (fun o => o.map (·.key))
-  have hSub : ∀ k ∈ L, k ∈ S := by
-    intro k hk
-    cases hG : t.get? k with
-    | none => exact absurd hG (hP k hk)
-    | some v =>
-      obtain ⟨p, hp, e, hSlot, hKey, -⟩ := t.get_some_slot_entry k v hG
-      refine List.mem_filterMap.mpr ⟨some e, ?_, by simp [eq_of_beq hKey]⟩
-      rw [← hSlot]; exact Array.getElem_mem_toList _
-  have hLen : S.length = t.size := by
-    rw [hExt.1.sizeCount]
-    unfold countOccupied
-    show (t.slots.toList.filterMap (fun o => o.map (·.key))).length = _
-    generalize t.slots.toList = xs
-    induction xs with
-    | nil => rfl
-    | cons o xs ih => cases o <;> simp [ih]
-  rw [← hLen]
-  exact List.length_le_of_nodup_subset hL hSub
-
 -- ============================================================================
 -- WS-UC UC3: a table never shrinks, and below its load it never resizes
 -- ============================================================================
@@ -817,37 +682,5 @@ theorem RHTable.insert_capacity_of_load [BEq α] [Hashable α] [LawfulBEq α]
     (t : RHTable α β) (k : α) (v : β) (h : (t.size + 1) * 4 < t.capacity * 3) :
     (t.insert k v).capacity = t.capacity := by
   rw [t.insert_eq_insertNoResize_of_load k v h, RHTable.insertNoResize_capacity]
-
-/-- WS-UC UC3: an insert never shrinks the table: it keeps the capacity or
-doubles it. -/
-theorem RHTable.capacity_le_insert [BEq α] [Hashable α] [LawfulBEq α]
-    (t : RHTable α β) (k : α) (v : β) : t.capacity ≤ (t.insert k v).capacity := by
-  unfold RHTable.insert; split
-  · rw [RHTable.insertNoResize_capacity, t.resize_fold_capacity]; omega
-  · rw [RHTable.insertNoResize_capacity]; exact Nat.le_refl _
-
-/-! The floor lemmas below carry a lower bound on the capacity through each
-table write, so `simp` closes a floor goal on a chain of writes
-(`SystemState.tablesGrow`). -/
-
-@[simp] theorem RHTable.le_capacity_insert [BEq α] [Hashable α] [LawfulBEq α]
-    {n : Nat} (t : RHTable α β) (k : α) (v : β) (h : n ≤ t.capacity) :
-    n ≤ (t.insert k v).capacity :=
-  Nat.le_trans h (t.capacity_le_insert k v)
-
-/-- WS-UC UC3: an empty table lists nothing, at any capacity. -/
-theorem RHTable.toList_empty [BEq α] [Hashable α] [LawfulBEq α] (cap : Nat) (hCapGe4 : 4 ≤ cap) :
-    (RHTable.empty cap hCapGe4 : RHTable α β).toList = [] := by
-  unfold RHTable.toList RHTable.fold
-  simp only [RHTable.empty]
-  rw [← Array.foldl_toList]
-  suffices h : ∀ (n : Nat) (init : List (α × β)),
-      (List.replicate n (none : Option (RHEntry α β))).foldl
-        (fun acc slot => match slot with | none => acc | some e => (e.key, e.value) :: acc)
-        init = init from h cap []
-  intro n
-  induction n with
-  | zero => intro init; rfl
-  | succ k ih => intro init; simp [List.replicate_succ, List.foldl_cons]; exact ih init
 
 end SeLe4n.Kernel.RobinHood

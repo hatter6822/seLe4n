@@ -476,23 +476,6 @@ private theorem perm_of_nodup_of_mem_iff {α : Type} [DecidableEq α] {l l' : Li
   · rw [if_pos ha, if_pos ((hm a).1 ha)]
   · rw [if_neg ha, if_neg (fun e => ha ((hm a).2 e))]
 
-/-- A duplicate-free list inside a duplicate-free list is no longer. -/
-private theorem length_le_of_nodup_subset {α : Type} [DecidableEq α] {l m : List α}
-    (h : l.Nodup) (hs : ∀ a ∈ l, a ∈ m) : l.length ≤ m.length := by
-  induction l generalizing m with
-  | nil => simp
-  | cons a t ih =>
-    rw [List.nodup_cons] at h
-    have ham : a ∈ m := hs a (List.mem_cons_self ..)
-    have ht : ∀ b ∈ t, b ∈ m.erase a := by
-      intro b hb
-      have hba : b ≠ a := fun e => h.1 (e ▸ hb)
-      exact (List.mem_erase_of_ne hba).2 (hs b (List.mem_cons_of_mem _ hb))
-    have := ih h.2 ht
-    rw [List.length_erase_of_mem ham] at this
-    have : 0 < m.length := List.length_pos_of_mem ham
-    simp only [List.length_cons]; omega
-
 /-! ### The stored ids -/
 
 /-- An id is listed exactly when the store holds it. -/
@@ -718,13 +701,6 @@ theorem invExtK_insert (s : ObjectStore) (id : SeLe4n.ObjId) (obj : KernelObject
 end ObjectStore
 
 namespace ObjectStore
-
-private theorem mapValueAt_slot (s : ObjectStore) (id : SeLe4n.ObjId)
-    (f : KernelObject → KernelObject) (i : Nat) (h : i < (s.mapValueAt id f).slots.size) :
-    (s.mapValueAt id f).slots[i] =
-      if id.val = i then (s.slots[i]'(by simpa [mapValueAt] using h)).map f
-      else s.slots[i]'(by simpa [mapValueAt] using h) := by
-  simp only [mapValueAt, Array.getElem_modify]
 
 /-- An in-place update keeps the store's capacity. -/
 @[simp] theorem mapValueAt_capacity (s : ObjectStore) (id : SeLe4n.ObjId)
@@ -1362,7 +1338,7 @@ theorem keys_nodup {s : ObjectStore} (_hInv : s.invExt) : s.keys.Nodup := s.keys
 theorem length_le_size_of_nodup_present (s : ObjectStore) (hExt : s.invExt)
     (L : List SeLe4n.ObjId) (hL : L.Nodup) (hP : ∀ k ∈ L, s[k]? ≠ none) : L.length ≤ s.size := by
   rw [← s.keys_length hExt]
-  exact length_le_of_nodup_subset hL fun k hk => mem_keys_iff.2 (hP k hk)
+  exact nodup_length_le hL fun k hk => mem_keys_iff.2 (hP k hk)
 
 /-- The count is at most the length of a duplicate-free list naming (through an
 injective `f`) every stored id. -/
@@ -1371,7 +1347,7 @@ theorem size_le_length_of_keys_mem (f : SeLe4n.ObjId → Nat)
     (hExt : s.invExt) (_hLt : s.size < s.capacity) (hKeys : ∀ k v, s[k]? = some v → f k ∈ S) :
     s.size ≤ S.length := by
   rw [← s.keys_length hExt, ← List.length_map (f := f)]
-  refine length_le_of_nodup_subset ?_ ?_
+  refine nodup_length_le ?_ ?_
   · rw [List.Nodup, List.pairwise_map]
     exact s.keys_nodup'.imp fun hne e => hne (hf _ _ e)
   · intro n hn
