@@ -91,7 +91,7 @@ noncomputable def mapValueAt (s : ObjectStore) (id : SeLe4n.ObjId)
 between taking the cell out of its slot and putting it back, so the cell's
 rebuild follows no branch of `f` and reuses the cell (a join after an inlined
 `f`'s branches made a fresh cell on every rewrite). -/
-@[noinline, specialize] def rewriteObject (f : KernelObject → KernelObject) (o : KernelObject) :
+@[noinline, specialize] def applyObjectUpdate (f : KernelObject → KernelObject) (o : KernelObject) :
     KernelObject :=
   f o
 
@@ -108,7 +108,7 @@ builds no closure (`mapValueAt_eq_impl`). -/
       let slots := s.slots.set id.val none h
       match cell with
       | some o =>
-        ⟨slots.set id.val (some (rewriteObject f o)) (by simp [slots, h]), s.count, s.cap,
+        ⟨slots.set id.val (some (applyObjectUpdate f o)) (by simp [slots, h]), s.count, s.cap,
           by simp [slots, s.hCap]⟩
       | none => ⟨slots, s.count, s.cap, by simp [slots, s.hCap]⟩
     else s
@@ -129,7 +129,7 @@ private theorem modify_eq_self {a : Array (Option KernelObject)} {i : Nat}
 
 @[csimp] theorem mapValueAt_eq_impl : @mapValueAt = @mapValueAtImpl := by
   funext s id f
-  unfold mapValueAt mapValueAtImpl rewriteObject
+  unfold mapValueAt mapValueAtImpl applyObjectUpdate
   by_cases h : id.val < s.slots.size
   · simp only [dif_pos h]
     generalize hv : s.slots[id.val] = cell

@@ -114,6 +114,9 @@ _TABLE_OPS = {
     "modify": "write",
     # `mapValueAt`'s compiled form (`@[csimp]`).
     "mapValueAtImpl": "write",
+    # The update `mapValueAtImpl` applies between taking a cell out of its
+    # slot and putting it back: an object in, an object out, no table access.
+    "applyObjectUpdate": "other",
     # The in-place form of `modify` whose update leaves the key's slot as it
     # finds it when the key is absent.
     "modifyInPlace": "write",

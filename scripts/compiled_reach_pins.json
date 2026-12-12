@@ -7353,12 +7353,12 @@
    "reason": "a range's membership bytes over a caller's presence test, built for the test state builder's pool (`ObjIdPool.ofRange`); the boot fills its bytes by a closure-free loop (`bootMemberInto`)"
   },
   {
-   "constant": "SeLe4n.Model.ObjectStore.mapValueAtImpl",
-   "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
+   "constant": "SeLe4n.Model.ObjectStore.applyObjectUpdate",
+   "reason": "kernel code a suite, the harness or a probe calls directly (through ObjectStore.mapValueAtImpl's unspecialised copy); KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
   {
-   "constant": "SeLe4n.Model.ObjectStore.rewriteObject",
-   "reason": "kernel code a suite, the harness or a probe calls directly (through ObjectStore.mapValueAtImpl's unspecialised copy); KERNEL_IMAGE_PLAN.md moves it out of the image"
+   "constant": "SeLe4n.Model.ObjectStore.mapValueAtImpl",
+   "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
   {
    "constant": "SeLe4n.Model.PagePermissions.readOnly",
