@@ -1,4 +1,57 @@
-## v0.37.142 — object ids are dense
+## v0.37.145 — the object store is an array indexed by id
+
+WS-SX SX53.3 part 3.7.4.13, the last part of row 3.7.4's object-store work.
+The store behind the interface parts 3.7.4.7 to 3.7.4.11 put in front of
+every caller becomes an array with one cell per object id, and the Robin
+Hood table's object-store code is deleted.
+
+- **The store.** `ObjectStore` holds `slots : Array (Option KernelObject)`
+  with its count and capacity. A lookup and a write each touch one cell: no
+  hash, no probe sequence, no load-factor reserve. An insert past the
+  capacity grows the array to `max (2·capacity) (id+1)` cells. `invExt` keeps
+  its name as the store's well-formedness (its count is the number of stored
+  objects), so no theorem naming it changes its statement text.
+- **No deployed insert grows the array.** Every id the object index holds is
+  below `maxObjects` (`SystemState.objectIndexBounded`, a field of
+  `bookkeepingAgrees`). The boot checks its own ids (`bootObjIdsIndexed`, the
+  last conjunct of `objIdRangesPlaced`), and every id a retype draws lies in
+  its pool's range (`idPoolsPlaced.windowObjId_lt`). The simulation bindings
+  boot under `simDeploymentLabeling` (boundary `0xFF00`, an upper witness
+  inside the store); `harnessDeploymentLabeling` is retired, and the harness
+  labeling keeps `0x10_0000` for fixture states.
+- **The carve's heap charge counts the array's growth.** A retype's insert is
+  charged the grown array where it does not fit (`storeInsertGrowHeapBytes`),
+  and a window's check bounds every carve's charge
+  (`storeWindowGrowHeapBytes`, over the pools' id bound `windowIdBound`;
+  `RetypeWindowChecks.idBound`).
+- **Compiled forms.** The in-place update and the no-resize insert compile
+  through unconditional `@[csimp]` equalities (`mapValueAtImpl`,
+  `insertNoResizeImpl`) that match the cell for reset and reuse; the
+  specifications `mapValueAt`, `insertNoResize` and `windowIdBound` are
+  `noncomputable`.
+- **The table's object-store code deleted.** `RHTable.mapValueAt`, `modify`,
+  `modifyInPlace`, `emptyFresh` and their lemmas go, with the modules
+  `RobinHood/Invariant/MapValueAt.lean` and `InPlaceCommute.lean`. The
+  deletion audit (in the PR) decides all 77 theorem names that left: 72 are
+  the table's own lemmas, helpers under the row's rule, one of them a claim
+  restated over the store (`ObjectStore.modifyInPlace_capacity`, which takes
+  its `KernelGuaranteeCensus` line); the two retype heap claims are restated
+  (`storeInsertGrowHeapBytes_objects_eq_zero`, `_le_window`); one lemma moved
+  (`SeLe4n.nodup_length_le`), one helper's uses read the store's lemma, and
+  one equation retired with `harnessDeploymentLabeling`. The Robin Hood table
+  remains only as the per-root mapping maps, which 3.8 retires.
+- **Gates.** The state-hold gate is re-pinned at 4,074 holds by the owner's
+  choice (row 3.7.8 shrinks it below 3,794). The compiled-reach pins, the
+  store-read census (it resolves `namespace ObjectStore` declarations) and the
+  de-threading gate (it reads `unseal … in`) follow the new store.
+- **Tests.** Fixture ids stay small, because the array holds a cell for every
+  id below the largest (the sender's capability-address frame moved to
+  `builderSenderFrameId`). Fixture states still hold ids past `0x10_0000`, so
+  their facts are proved by the store's lemmas, not by evaluation.
+- **Docs.** Comments that called the object store a hash table now name the
+  array.
+
+## v0.37.144 — object ids are dense
 
 WS-SX SX53.3 part 3.7.4.12. An object's id becomes its index in the object
 store at the swap (3.7.4.13), so every id the kernel uses must lie below
@@ -39,7 +92,7 @@ there, and makes the boot check the bound.
 - **Left for the swap.** The bound on every stored id of a deployed boot, which
   the array's writes need, is proved with the swap (3.7.4.13).
 
-## v0.37.141 — the rest of the kernel reads the object store through its interface
+## v0.37.143 — the rest of the kernel reads the object store through its interface
 
 WS-SX SX53.3 part 3.7.4.11, the last of the four parts that move the proofs
 onto the object store's interface. This part covers every `Kernel/` directory
@@ -69,7 +122,7 @@ labels, slot confinement and the cross-subsystem invariants.
 - One proof in `PerCoreCbs` keeps the `.get?` method form on purpose, as its
   comment says, so the store-read census counts it as before.
 
-## v0.37.140 — IPC reads the object store through its interface
+## v0.37.142 — IPC reads the object store through its interface
 
 WS-SX SX53.3 part 3.7.4.10, the third of the four parts that move the proofs
 onto the object store's interface. This part covers `Kernel/IPC`.
@@ -90,7 +143,7 @@ onto the object store's interface. This part covers `Kernel/IPC`.
   frame, the reply pop and the reply-receive frames), keep their detour through
   `get?`; the swap replaces each of them.
 
-## v0.37.139 — Capability and Lifecycle read the object store through its interface
+## v0.37.141 — Capability and Lifecycle read the object store through its interface
 
 WS-SX SX53.3 part 3.7.4.9, the second of the four parts that move the proofs
 onto the object store's interface. This part covers `Kernel/Capability` and
@@ -121,7 +174,7 @@ onto the object store's interface. This part covers `Kernel/Capability` and
   - the `fold` lemmas of the cleanup and the frame finalisation;
   - the size and capacity facts.
 
-## v0.37.138 — Model and Boot read the object store through its interface
+## v0.37.140 — Model and Boot read the object store through its interface
 
 WS-SX SX53.3 part 3.7.4.8, the first of the four parts that move the proofs
 onto the object store's interface (3.7.4.8 to 3.7.4.11). This part covers
@@ -161,7 +214,7 @@ onto the object store's interface (3.7.4.8 to 3.7.4.11). This part covers
   `RHTable.empty` construction. The swap replaces or deletes each of them.
   The per-root `mappings` and `mappingEpochs` tables are 3.8's.
 
-## v0.37.137 — the object store has an interface
+## v0.37.139 — the object store has an interface
 
 WS-SX SX53.3 part 3.7.4.7, the seventh part of the direct-indexed object store.
 This part adds the object store's interface. The proofs move onto it in parts
@@ -204,6 +257,36 @@ table under it in 3.7.4.13.
 No theorem statement changes and nothing is deleted, so there are no D76 rows
 and no deletion audit. Pins: unchanged. The new type and lemmas compile to
 nothing.
+## v0.37.138 — the repository links name swva-technologies/seLe4n
+
+The kernel repository moved from `hatter6822/seLe4n` to
+`swva-technologies/seLe4n`. Every live reference now names the new home:
+
+- **License headers.** The `See: …/LICENSE` line in every Lean, Rust, C,
+  assembly, shell, Python, TOML and YAML source.
+- **Badges and links.** The CI and security badges in the root README and
+  all eleven translated READMEs, the issue links, and the GitBook links into
+  `docs/`.
+- **Clone commands.** The translated QUICKSTART and CONTRIBUTING guides clone
+  `swva-technologies/seLe4n.git`.
+- **Metadata.** `repository` in `rust/Cargo.toml` and the `repository` block
+  `scripts/generate_codebase_map.py` writes into `docs/codebase_map.json`
+  (regenerated), with its unit test.
+
+The rpi5_machine links (moved to `swva-technologies/rpi5_machine`) change
+with #1197. The website (`hatter6822/hatter6822.github.io`) and Odo
+(`hatter6822/Odo`) have not moved, and their links stay. Historical CHANGELOG
+entries and `docs/dev_history/` keep the names they were written with; GitHub
+redirects the old URLs.
+
+## v0.37.137 — the secret scan has its license key
+
+The repository moved to the `swva-technologies` organization, and
+`gitleaks/gitleaks-action` refuses to scan an organization-owned repository
+without a license key ("[swva-technologies] is an organization. License key
+is required."), so the Security Signal job failed on every PR. The
+Gitleaks step in `platform_security_baseline.yml` now passes the
+`GITLEAKS_LICENSE` secret to the action.
 
 ## v0.37.136 — a frozen map is a sorted key array
 
