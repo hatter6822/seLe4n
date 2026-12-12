@@ -189,7 +189,7 @@ def objectIdsUniqueTransparent (objs : List ObjectEntry) : Bool :=
   listAllDistinct (objs.map (·.id.toNat))
 
 -- U6-F (U-M13): Duplicate object ID detection.
--- `createObject` uses `RHTable.insert` (last-wins, losing earlier objects).
+-- `createObject` uses `ObjectStore.insert` (last-wins, losing earlier objects).
 -- `objectIdsUnique` detects duplicates to prevent silent data loss.
 -- V7-I: O(n) via HashSet, replacing O(n²) naive scan.
 
@@ -304,7 +304,7 @@ def createBootObject (ist : IntermediateState) (entry : ObjectEntry) : Intermedi
 /-- Q3-C: Fold initial objects into the builder state.
 
     **U6-F (U-M13) — Duplicate object ID semantics**: `createObject` uses
-    `RHTable.insert` which implements last-wins on duplicate keys. If the same
+    `ObjectStore.insert` which implements last-wins on duplicate keys. If the same
     ObjId appears multiple times in `objs`, only the final object is retained
     and earlier objects are silently lost. Use `objectIdsUnique` to validate
     before folding to prevent silent object loss.
@@ -3282,7 +3282,7 @@ theorem bootSafeObjectCheck_refuses_rpi5BootVSpaceRoot :
     The collision check is necessary because `installBootVSpaceRoot`
     runs AFTER the `foldObjects` step.  Without this gate, a colliding
     ObjId would silently overwrite the prior `initialObjects` entry
-    (last-wins on `RHTable.insert`), losing kernel state.  Returns
+    (last-wins on `ObjectStore.insert`), losing kernel state.  Returns
     `true` vacuously when `bootVSpaceRoot = none`. -/
 def bootVSpaceRootObjIdDistinct (config : PlatformConfig) : Bool :=
   match config.bootVSpaceRoot with
@@ -4278,7 +4278,7 @@ theorem bootFromPlatformWithIdleThreads_all_cores_have_idle (config : PlatformCo
     (unoccupied) in intermediate state `ist` — no object already lives at any
     idle thread's `ObjId`.  This is the precondition under which the idle-thread
     install is purely additive (overwrites nothing): `createObject` uses
-    `RHTable.insert`, which overwrites on key collision, so installing an idle
+    `ObjectStore.insert`, which overwrites on key collision, so installing an idle
     thread at an already-occupied slot would silently clobber the prior object.
     The canonical platforms discharge `idleSlotsFreshAt` because their config
     objects live below `idleThreadIdBase` (witnessed generally by
@@ -7248,7 +7248,7 @@ theorem bootFromPlatformCheckedWithIdleThreads_not_mem_runQueueOnCore (config : 
 /-- **WS-RR RR5.13** (purely additive): the idle store overwrites **no**
     platform object.
 
-    `Builder.createObject` inserts, and `RHTable.insert` overwrites on key
+    `Builder.createObject` inserts, and `ObjectStore.insert` overwrites on key
     collision, so a config object placed in the idle `ObjId` range would be
     silently clobbered by the boot fold.  The first cut of this theorem took an
     `idleSlotsFreshAt` hypothesis that nothing on the live path discharged (PR

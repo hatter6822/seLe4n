@@ -3662,7 +3662,7 @@ def endpointSpliceHigh (ctx : LabelingContext) (observer : IfObserver)
     Only `st.objects` differs between the two states; all other fields are
     definitionally equal. Most projection components are therefore `rfl`;
     only `projectObjects` needs the per-key analysis using
-    `RHTable.getElem?_insert_ne` at a different observable key. -/
+    `ObjectStore.getElem?_insert_ne` at a different observable key. -/
 theorem objects_insert_preserves_projection_high
     (ctx : LabelingContext) (observer : IfObserver)
     (st : SystemState) (oid : SeLe4n.ObjId) (obj : KernelObject)
@@ -3795,7 +3795,7 @@ labelling layer under it: `abortPendingIpcOnEndpoint`'s removal is the
 
 Three differences from the dual's lemma, all of them consequences of the two
 removals being written differently rather than of the property differing.  (1)
-The writes are raw `RHTable.insert`s rather than `storeObject` /
+The writes are raw `ObjectStore.insert`s rather than `storeObject` /
 `storeTcbQueueLinks`, so the chain is built from
 `objects_insert_preserves_projection_high` rather than from the two store
 primitives' frames.  (2) The four writes land in **one** record update, not four

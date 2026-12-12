@@ -1334,8 +1334,8 @@ def adapterFlushTlbByVAddr (tlb : TlbState) (asid : SeLe4n.ASID) (vaddr : SeLe4n
 
 structure SystemState where
   machine : SeLe4n.MachineState
-  /-- Q2-C: Object store backed by `RHTable` (verified Robin Hood hash table)
-      for O(1) amortized lookup with machine-checked invariants.
+  /-- The object store: an array indexed by object id (WS-SX SX53.3 part
+      3.7.4.13), so a lookup and a write each touch one cell.
 
       WS-SX SX53.3 part 3.7.4.7: its type is `ObjectStore`, the store's
       interface (`Model/ObjectStore.lean`): a lookup `objects[oid]?`, a write
@@ -2260,12 +2260,12 @@ def setDomainScheduleChecked (st : SystemState) (schedule : List DomainScheduleE
   else
     .error "setDomainScheduleChecked: domain schedule contains zero-length entry"
 
-/-- Q2-J: Predicate asserting that every Robin Hood table in the system state
-satisfies the kernel-level invariant extension (WF ∧ distCorrect ∧ noDupKeys ∧
-probeChainDominant, with the capacity bounds). This is the global
+/-- Q2-J: Predicate asserting that the system state's object store satisfies
+its invariant with room to spare (its count is the number of stored objects, a
+free slot, at least four slots). This is the global
 well-formedness condition for the builder-phase state representation.
 
-AI6-D (L-02): the object table is the state's one Robin Hood table, so the
+AI6-D (L-02): the object store is the state's one object table, so the
 predicate is its `invExtK` (the ghost type map and index set are functions,
 `GhostMap`/`GhostSet`, since WS-SX SX53.3 part 3.7.4.3; the run queue carries
 its tables' invariants as its own fields, WS-ZA ZA4.5).  Consumers read it
@@ -3660,7 +3660,7 @@ theorem storeObject_cdt_eq
 /-- WS-SX SX53.2 part 8: **a step that keeps every ASID pool object**, read off
 the object table's invariant: when the table before is well formed, so is the
 table after, and every pool object reads as it did.  Stated under the invariant
-because a store into the hashed table keeps its other keys only there; a step
+because a store into the object array keeps its other entries only there; a step
 that keeps the table, or writes it in place, keeps both outright. -/
 def SystemState.poolsKeptFrom (st' st : SystemState) : Prop :=
   st.objects.invExt → st'.objects.invExt ∧ ∀ oid, st'.asidPoolAt? oid = st.asidPoolAt? oid
@@ -6883,7 +6883,7 @@ theorem storeObject_preserves_objectTypeMetadataConsistent
 
 /-- T2-G (M-NEW-2): Bundled preservation theorem for `storeObject`.
 
-    The object table is the state's one Robin Hood table, and `storeObject`
+    The object store is the state's one object table, and `storeObject`
     writes it by `insert`, which preserves `invExtK`. -/
 theorem storeObject_preserves_allTablesInvExtK
     (st st' : SystemState)

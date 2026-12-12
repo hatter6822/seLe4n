@@ -84,7 +84,7 @@ and the thread is unlinked. -/
 /-- **Whether the removal of `tid` writes only its slots**: the specification's
 own checks pass (`dualQueueRemovalEnabled`, and a predecessor names the thread,
 `queuePredecessorNamesSuccessor`), and the endpoint, the thread, its predecessor
-and its successor are each rewritten where they stand (`RHTable.findsKey`),
+and its successor are each rewritten where they stand (`ObjectStore.findsKey`),
 each store changing only `objects` (`storeLeavesIndexAndTypes`), the three
 threads distinct unreserved TCBs. -/
 @[inline] def queueRemoveInPlace (st : SystemState) (endpointId : SeLe4n.ObjId) (isReceiveQ : Bool)

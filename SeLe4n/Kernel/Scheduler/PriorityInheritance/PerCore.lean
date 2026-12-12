@@ -385,7 +385,7 @@ theorem propagatePipChainCrossCore_head_sgi_remote (st : SystemState) (tid : Thr
 
 /-- WS-SM SM5.F.5: `restoreToReadyOnCore` preserves the object-store invariant —
 each of the three steps (restore IPC clear, pipBoost recompute insert, per-core
-enqueue) is an `invExt`-preserving `RHTable.insert` (or identity). -/
+enqueue) is an `invExt`-preserving `ObjectStore.insert` (or identity). -/
 theorem restoreToReadyOnCore_preserves_objects_invExt (st : SystemState) (c : CoreId)
     (tid : ThreadId) (hInv : st.objects.invExt) :
     (restoreToReadyOnCore st c tid).objects.invExt := by

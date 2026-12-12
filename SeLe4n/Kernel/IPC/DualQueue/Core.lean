@@ -870,7 +870,7 @@ head of the wait queue.
 
 This is the pure-function counterpart to `endpointQueueRemoveDual` (Transport.lean).
 `endpointQueueRemoveDual` uses `queuePPrev` back-pointers and `storeObject` with
-full consistency validation. This function uses direct `RHTable.insert` for simpler
+full consistency validation. This function uses direct `ObjectStore.insert` for simpler
 proof obligations (see `endpointQueueRemove_preserves_objects_invExt`).
 
 The operation:
@@ -903,7 +903,7 @@ def endpointQueueRemove
     | none => .error .objectNotFound
     | some tcb =>
       let q := if isReceiveQ then ep.receiveQ else ep.sendQ
-      -- AF5-C (AF-06): Direct RHTable.insert (bypassing storeObject) is
+      -- AF5-C (AF-06): Direct ObjectStore.insert (bypassing storeObject) is
       -- intentional for the queue-remove path where only queue links and
       -- ipcState are modified, not object lifecycle. Fallback unreachability
       -- proven by `queueRemove_predecessor_exists` and
@@ -1014,7 +1014,7 @@ theorem endpointQueueRemove_machine
 
 /-- Z6-D: `endpointQueueRemove` preserves `objects.invExt`.
 
-The operation performs up to 4 `RHTable.insert` calls (predecessor patch,
+The operation performs up to 4 `ObjectStore.insert` calls (predecessor patch,
 successor patch, endpoint update, TCB link clear). Each insert preserves
 `invExt` by `ObjectStore.invExt_insert`. -/
 theorem endpointQueueRemove_preserves_objects_invExt
@@ -1038,7 +1038,7 @@ theorem endpointQueueRemove_preserves_objects_invExt
         simp only [Except.ok.injEq] at hStep
         rw [← hStep]; simp only []
         -- Result objects = st.objects with up to 4 conditional inserts.
-        -- Each insert preserves invExt via RobinHood.insert_preserves_invExt.
+        -- Each insert preserves invExt via `ObjectStore.invExt_insert`.
         -- Chain through all branch combinations:
         have ins := @ObjectStore.invExt_insert
         repeat (first | exact hObjInv | apply ins | split)
@@ -1048,7 +1048,7 @@ theorem endpointQueueRemove_preserves_objects_invExt
 --
 -- `timeoutThread` (the IPC timeout path the per-core timer tick drives) needs
 -- that the queue-remove leaves every pre-existing TCB present with an unchanged
--- `registerContext`.  The four conditional `RHTable.insert`s only touch queue
+-- `registerContext`.  The four conditional `ObjectStore.insert`s only touch queue
 -- link fields (or clear them), so `registerContext` (a separate TCB field) is
 -- preserved by `rfl` on every insert; no queue-distinctness hypothesis is
 -- required (key collisions are absorbed by the refinement reasoning below).
@@ -1769,7 +1769,7 @@ theorem endpointQueueRemove_objects_present_backward
 
 /-- WS-OD OD1.4: the splice leaves the identity registry alone.
 
-    It writes `objects` through `RHTable.insert` rather than `storeObject`
+    It writes `objects` through `ObjectStore.insert` rather than `storeObject`
     (`AF5-C`), so the registry is not extended alongside it — which is sound
     only because the removal creates no key
     (`endpointQueueRemove_objects_present_backward`). -/

@@ -224,11 +224,11 @@ theorem cleanupTcbReferences_tlbShootdown_eq
 -- ============================================================================
 -- WS-SM SM6.E: cleanup primitives preserve `objects.invExt`
 -- ============================================================================
--- The per-step Robin-Hood external invariant, needed by the SM6.E
+-- The per-step object-store invariant, needed by the SM6.E
 -- cancellation invariant surface (`cancelIpcBlocking_preserves_objects_invExt`
 -- composes these with `restoreToReady_invExt`).  Every mutation below is an
 -- `objects.insert`, so each step is `ObjectStore.invExt_insert` and the
--- store-wide sweeps compose via `RHTable.fold_preserves`.
+-- store-wide sweeps compose via `ObjectStore.fold_preserves`.
 
 /-- WS-SM SM6.E: `spliceOutMidQueueNode` preserves `objects.invExt` — the two
 link patches (predecessor `queueNext`, successor `queuePrev`) are each a
@@ -648,7 +648,7 @@ theorem removeFromNotificationWaitQueue_objects_off (st : SystemState)
 -- `cpuAffinity`** afterwards (the sweeps rewrite endpoints/notifications and
 -- patch queue-link fields only), and a key holding no TCB never acquires
 -- one.  Built on the SM6.E fold keystone
--- (`RHTable.fold_preserves_of_lookup`): the fold step learns the visited
+-- (`ObjectStore.fold_preserves_of_lookup`): the fold step learns the visited
 -- key's stored value, so an endpoint-valued visit can never alias a
 -- TCB-holding key.
 
@@ -804,7 +804,7 @@ theorem spliceOutMidQueueNode_tcb_lookup
 /-- WS-SM SM6.E: the endpoint sweep preserves TCB-kind and `TCB.placement` (home core and
 run-queue links) at every key (and `objects.invExt`) — every fold step rewrites an
 `.endpoint`-valued key, which can never alias a TCB-holding key (the fold
-keystone `RHTable.fold_preserves_of_lookup` supplies the visited key's
+keystone `ObjectStore.fold_preserves_of_lookup` supplies the visited key's
 stored value, so the kind clash discharges the disequality). -/
 theorem removeFromAllEndpointQueues_tcb_lookup
     (st : SystemState) (tid : SeLe4n.ThreadId) (k : SeLe4n.ObjId) (t0 : TCB)

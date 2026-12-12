@@ -4606,7 +4606,7 @@ the inserted object carries the same reply-stack data as the object it replaces
 and consumes no caller.
 
 The `storeObject`-free sibling of `donationChainFrame_of_storeObject`: several
-transitions write the object store with a direct `RHTable.insert` rather than
+transitions write the object store with a direct `ObjectStore.insert` rather than
 through `storeObject`, and stating the frame once is what keeps each of them
 from re-deriving the same two-case lookup split.
 
@@ -6032,12 +6032,10 @@ def ipcInvariantFull (st : SystemState) : Prop :=
 /-- WS-OD OD1.3: two states hold the same object at every key.
 
 This is the pointwise reading of "the object store is unchanged", and it is
-strictly weaker than `st'.objects = st.objects`.  The difference is
-load-bearing rather than stylistic: the store is a Robin Hood hash table whose
-*value* records the probe displacement its insertion order produced, so two
-runs that write the same objects to the same keys in a different order agree
-here and are **not** equal.  That is exactly the relation between this tree's
-two endpoint-queue removals (`endpointQueueRemove_agrees_with_dual`), whose
+weaker than `st'.objects = st.objects`: the store's capacity records how far
+it has grown, which no lookup reads, so two runs that write the same objects to
+the same keys agree here whatever their growth.  It is the relation between this
+tree's two endpoint-queue removals (`endpointQueueRemove_agrees_with_dual`), whose
 head branches write the endpoint a different number of times in a different
 order.
 
@@ -7043,7 +7041,7 @@ theorem cleanupPreReceiveDonation_preserves_objects_invExt
 -- For any invariant quantified over non-TCB/non-SchedContext objects (endpoints,
 -- notifications), the invariant is trivially preserved because those objects
 -- are unchanged by storeObject on different-typed ObjIds.
--- This is proven via storeObject's insert semantics on the RHTable.
+-- This is proven via storeObject's insert semantics on the object store.
 
 /-- AI4-A: returnDonatedSchedContext preserves objects.invExt.
 (WS-SM SM6.E: promoted from `private`; the reply path's return consumes

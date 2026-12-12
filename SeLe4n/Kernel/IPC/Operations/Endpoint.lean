@@ -137,8 +137,8 @@ consumer inherited that.
 
 Same discipline as the v0.32.65 cancellation sweeps (insert-only-on-change).
 Proving the unguarded form inert instead would need "erasing an absent key from
-a Robin Hood table is the identity", a real theorem about backward-shift
-deletion that is not on file and that nothing else wants. -/
+the object store is the identity", a theorem that is not on file and that
+nothing else wants. -/
 def removeRunnableStepOnCore (tid : SeLe4n.ThreadId) (st : SystemState)
     (c : SeLe4n.Kernel.Concurrency.CoreId) : SystemState :=
   if threadOccupiesCore st tid c then

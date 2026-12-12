@@ -345,7 +345,7 @@ def schedContextRunQueueConsistent (st : SystemState) : Prop :=
 
 /-- AJ2-D (M-09): Typed ID namespace disjointness — the object store maps each
     ObjId to at most one `KernelObject` variant. This is structurally guaranteed
-    by the `RHTable` (functional map: `ObjId → Option KernelObject`), so the
+    by the object store (one cell per id: `ObjId → Option KernelObject`), so the
     predicate is trivially true. Its purpose is to document that `ThreadId.toObjId`
     and `SchedContextId.toObjId` (both identity mappings to the same `ObjId`
     namespace in `Prelude.lean`) cannot cause type confusion: the same ObjId

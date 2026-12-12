@@ -103,11 +103,11 @@ lock-set naming only `tid` would under-lock the preempted thread — exactly the
 cross-domain under-locking class SM5.A's audit (PR #804) closed for
 `chooseThreadOnCore`.
 
-Crucially, the save is an `RHTable.insert`, and **SM3.A.10 guards the RobinHood
+Crucially, the save is an `ObjectStore.insert`, and **SM3.A.10 guards the
 object store's structural concurrency-safety at *table* granularity, not
 per-object** (the `LockKey.objStore` table key, level 0): a
-concurrent insert can relocate slots along the probe sequence, so per-object
-TCB locks would not protect the table structure.  The object-store **table**
+concurrent insert past the store's capacity replaces its whole array, so
+per-object TCB locks would not protect the store's structure.  The object-store **table**
 write lock is therefore the *sound* discipline (and it subsumes the dynamic
 preempted-TCB write that a static `LockId.tcb tid`-only set would miss).
 
@@ -257,7 +257,7 @@ write is the *previous* current thread's register-context save, at key
 `prevTid.toObjId` with `prevTid ≠ incoming` (the `prevTid == incoming` no-op
 branch already discharged the equal case); so the lookup at `incoming` is
 framed out.  Proved through the typed `getTcb?` accessor + the `.get?`-method
-form of `RHTable.getElem?_insert_ne` (no raw object-store `[·]?` bracket in the
+form of `ObjectStore.getElem?_insert_ne` (no raw object-store `[·]?` bracket in the
 proof source), so it composes the `currentThreadValidOnCore` establishment
 below without adding to the AK7 store-read census. -/
 theorem preemptCurrentOnCore_getTcb?_incoming (st : SystemState) (c : CoreId)
@@ -587,7 +587,7 @@ thread that is not core `c`'s current thread — its only object-store write is 
 lookup at every other `tid` is unchanged.  Generalises `_getTcb?_incoming` (which
 frames the *incoming* thread, also `≠ prevTid` via the `prevTid == incoming` no-op
 guard) to any `tid` with `currentOnCore c ≠ some tid`.  Routes through the typed
-`getTcb?` accessor + the `.get?`-method-form `RHTable.getElem?_insert_ne` (no raw
+`getTcb?` accessor + the `.get?`-method-form `ObjectStore.getElem?_insert_ne` (no raw
 object-store `[·]?` bracket — AK7-clean). -/
 theorem preemptCurrentOnCore_getTcb?_ne_current (st : SystemState) (c : CoreId)
     (incoming tid : SeLe4n.ThreadId) (hInv : st.objects.invExt)

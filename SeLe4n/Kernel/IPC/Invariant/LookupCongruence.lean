@@ -28,8 +28,8 @@ Every conjunct of `ipcInvariantFull` reads the system state **only** through
   conjuncts).  Pointwise (rather
   than structural `objects`-equality) matters because the cross-core wake
   (`enqueueRunnableOnCore`) re-inserts the woken TCB with an identical
-  value: every lookup is unchanged while the Robin-Hood array
-  representation may differ.  (The first eight members were landed with
+  value: every lookup is unchanged, which is all the bundle's conjuncts
+  observe.  (The first eight members were landed with
   SM6.A inside the staged `CrossCore/EndpointCallInvariant.lean`; they
   live here — production — so the SM6.D whole-bundle closures for every
   cross-core transition share one family.)

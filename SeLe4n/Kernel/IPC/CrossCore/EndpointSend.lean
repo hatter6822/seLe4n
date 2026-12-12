@@ -526,9 +526,9 @@ This is the leg that needed real work. The two transitions run the same pop and
 the same receive-complete store, and then diverge: the single-core one calls
 `ensureRunnable`, the per-core one calls `wakeThread`, and those are genuinely
 different functions. `wakeThread_bootCore_eq_ensureRunnable` is what closes the
-gap, and its object-store half rests in turn on the Robin Hood insert-identity
-lemma — a hash table has no extensionality principle, so "re-inserting the value
-already present changes nothing" had to be proved by walking the probe sequence.
+gap, and its object-store half rests in turn on the store's insert-identity
+lemma: re-inserting the value already present changes nothing
+(`ObjectStore.insert_eq_self_of_getElem?`).
 
 The mid-states are named by the theorem, as everywhere else on this surface: the
 wake's four side conditions are conditions on the state the wake actually sees,

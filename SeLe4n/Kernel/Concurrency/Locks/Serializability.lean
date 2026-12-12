@@ -958,9 +958,9 @@ theorem serializability_under_2pl_of_conflicts_ordered
 --
 -- * **Observational** `objStoreEquiv` (the two orders agree on every object-store
 --   lookup) — the correct notion for two writes to *different objects*.  The
---   object store is a Robin-Hood hash table whose internal slot layout depends on
---   insertion order, so two inserts at distinct keys are observationally — but
---   not structurally — equal.  Conflict-serializability is an observational
+--   object store's array grows on an insert past its capacity, by an amount that
+--   depends on insertion order, so two inserts at distinct keys are
+--   observationally — but not structurally — equal.  Conflict-serializability is an observational
 --   property (Bernstein: equivalent schedules agree on the *database state*), so
 --   `objStoreEquiv` is the faithful equivalence for the write/write case.
 
@@ -1112,7 +1112,7 @@ agree on every lookup.
 Two transitions writing different TCBs (the canonical non-conflicting write pair:
 disjoint footprints, no shared lock) have actions of exactly this shape, so they
 commute observationally.  The result is observational (`objStoreEquiv`) rather
-than structural because the Robin-Hood probe order depends on insertion order;
+than structural because the store's array growth depends on insertion order;
 conflict-serializability is an observational property, so this is the faithful
 statement. -/
 theorem updateObjectAt_objStoreEquiv_comm (s : SystemState)
@@ -1250,7 +1250,7 @@ theorem applySequentialWithLockSet_observation {β : Type} (π : SystemState →
 -- §6b's `serializability_under_2pl` proves *structural* state equality, which
 -- holds for the read-only / disjoint-subsystem actions that commute structurally.
 -- Two writes to *different objects* commute only OBSERVATIONALLY (`objStoreEquiv`,
--- §7c) because the Robin-Hood store's slot layout is insertion-order-dependent.
+-- §7c) because the store's array growth is insertion-order-dependent.
 -- This section closes that coverage gap: it re-derives the full serializability
 -- result up to `objStoreEquiv`, so it applies to the realistic write-heavy
 -- workload (transitions whose business action is `updateObjectAt`).  The price is

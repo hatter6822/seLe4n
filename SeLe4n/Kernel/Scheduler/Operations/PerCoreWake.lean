@@ -118,10 +118,10 @@ first):
 
 **Why the table lock rather than `(LockId.tcb tid, .write)` (plan §3.3's
 sketch).**  Identical to the SM5.B rationale: the `ipcState := .ready` save is an
-`RHTable.insert`, and SM3.A.10 guards the object store's structural
-concurrency-safety at *table* granularity (a concurrent insert can relocate
-slots along the probe sequence), so a per-object TCB lock would not protect the
-table.  The object-store **table** write lock is the *sound* discipline.
+`ObjectStore.insert`, and SM3.A.10 guards the object store's structural
+concurrency-safety at *table* granularity (a concurrent insert past the store's
+capacity replaces its whole array), so a per-object TCB lock would not protect
+the store.  The object-store **table** write lock is the *sound* discipline.
 
 The cross-domain order is `wakeThreadLockSet_object_before_runQueue`; the runtime
 `withLockSet` acquisition (in the ascending order certified by
@@ -364,7 +364,7 @@ theorem enqueueRunnableOnCore_currentOnCore (st : SystemState) (c : CoreId)
 other object write is the `.ready` mark at key `tid.toObjId`; the run-queue
 link writes touch the woken thread's queue neighbours' links alone (WS-ZA
 ZA4.5).  Proved through the typed `getTcb?` accessor + the `.get?`-method form
-of `RHTable.getElem?_insert_ne`. -/
+of `ObjectStore.getElem?_insert_ne`. -/
 theorem enqueueRunnableOnCore_getTcb?_ne (st : SystemState) (c : CoreId)
     (tid other : SeLe4n.ThreadId) (hInv : st.objects.invExt) (hNe : other ≠ tid) :
     ((enqueueRunnableOnCore st c tid).getTcb? other).map TCB.withoutRunLinks

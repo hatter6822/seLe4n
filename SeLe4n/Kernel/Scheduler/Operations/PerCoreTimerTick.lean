@@ -708,7 +708,7 @@ theorem processOneReplenishmentOnCore_wake_eq (st : SystemState) (execCore : Cor
 -- proved), this section first establishes the (reusable, previously-missing)
 -- preservation lemmas for that IPC-timeout chain: `revertPriorityInheritance` →
 -- `timeoutThread` → `timeoutBlockedThreads`.  Each step's only object writes are
--- `RHTable.insert`s (TCB / endpoint / SchedContext), all `invExt`-preserving.
+-- `ObjectStore.insert`s (TCB / endpoint / SchedContext), all `invExt`-preserving.
 -- The timeout wakes are target-aware since PR #880 round 8 (`timeoutThread`
 -- wakes through `wakeThread` on the thread's home core), and since WS-ZA ZA6.2
 -- each woken thread's home core is flagged (`markRescheduleTargets`), so its
@@ -786,7 +786,7 @@ theorem timeoutBlockedThreads_preserves_objects_invExt (st : SystemState)
       · exact hAccInv
 
 /-- WS-SM SM5.D.5 (preservation): the per-core budget tick preserves the
-object-store invariant in every OK branch — each writes only `RHTable.insert`s
+object-store invariant in every OK branch — each writes only `ObjectStore.insert`s
 (TCB reset / SchedContext budget) plus, in the budget-exhausted branch, the
 `timeoutBlockedThreads` call (preserved above). -/
 theorem timerTickBudgetOnCore_preserves_objects_invExt (st : SystemState) (c : CoreId)

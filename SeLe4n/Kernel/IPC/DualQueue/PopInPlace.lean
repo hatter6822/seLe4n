@@ -80,7 +80,7 @@ theorem tcbAsQueueHead_eq (t : TCB) :
 
 /-- WS-ZA ZA4.7: **the send rendezvous writes only its slots** — the endpoint,
 the popped receiver and its successor each rewritten where it stands
-(`RHTable.findsKey`), each store changing only `objects`
+(`ObjectStore.findsKey`), each store changing only `objects`
 (`storeLeavesIndexAndTypes`), the receiver and its successor distinct,
 unreserved TCBs. -/
 @[inline] def sendWakesInPlace (st : SystemState) (endpointId : SeLe4n.ObjId)

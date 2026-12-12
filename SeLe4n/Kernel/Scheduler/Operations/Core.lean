@@ -253,7 +253,7 @@ theorem saveOutgoingContext_preserves_timeSlicePositive
             rw [hEq'] at hOutRaw; simp [hOutRaw] at hOrig; exact hOrig
           · simp [hEq]; exact hOrig
 /-- `saveOutgoingContext` preserves `objects.invExt`. The context save
-inserts a TCB at an existing key, which preserves the Robin Hood invariant. -/
+inserts a TCB at an existing key, which preserves the store's invariant. -/
 theorem saveOutgoingContext_preserves_objects_invExt
     (st : SystemState) (hObjInv : st.objects.invExt) :
     (saveOutgoingContext st).objects.invExt := by
@@ -928,7 +928,7 @@ theorem switchDomain_index_in_bounds
 
 /-- `switchDomain` preserves `objects.invExt`. In no-op branches the state is
 unchanged; in the active branch the objects come from `saveOutgoingContext`,
-which preserves the Robin Hood invariant. -/
+which preserves the store's invariant. -/
 theorem switchDomain_preserves_objects_invExt
     (st st' : SystemState) (hObjInv : st.objects.invExt)
     (hStep : switchDomain st = .ok ((), st')) :

@@ -770,7 +770,7 @@ theorem thread_store_commutes_at_key (ist : IntermediateState)
   rfl
 
 /-- Thread store preserves non-object fields: modifying the objects table
-(via `RHTable.insert`) does not affect the frozen interrupt line states, because
+(via `ObjectStore.insert`) does not affect the frozen interrupt line states, because
 `freeze` copies them from `st.irqSignalLines`. If the pre- and post-update states
 share the same `irqSignalLines`, the frozen states agree. -/
 theorem thread_store_preserves_irqSignalLines_freeze

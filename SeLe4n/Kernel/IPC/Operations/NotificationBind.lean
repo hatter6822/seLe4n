@@ -282,7 +282,7 @@ def storeBindNotificationImpl (st : SystemState) (notificationId : SeLe4n.ObjId)
 /-- WS-ZA ZA5.2: **a bind that writes only its slots**: both ends present and
 unbound (`bindNotification`'s own checks), the thread unreserved, and both
 stores changing only `objects` (`storeLeavesIndexAndTypes`).  The notification
-is held, so it is rewritten where it stands at any load (`RHTable.findsKey`) and
+is held, so it is rewritten where it stands at any load (`ObjectStore.findsKey`) and
 the thread's store after it still finds its slot. -/
 @[inline] def bindNotificationInPlace (st : SystemState) (notificationId : SeLe4n.ObjId)
     (tcbId : SeLe4n.ThreadId) : Bool :=

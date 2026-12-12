@@ -900,9 +900,8 @@ wake (invisible off run-queue links on a `.ready` thread) and `removeRunnableOnC
 (object-store frame) carry the dual-queue invariant for free: neither touches
 an object lookup, so neither can disturb a lookup-only predicate.  (Distinct
 from the existing `*_of_objects_eq` family, which needs *structural* object
-equality; the cross-core wake only delivers pointwise lookup equality, since a
-Robin-Hood re-insert of an identical value may differ in array representation
-while agreeing on every lookup.)
+equality; the cross-core wake's proof delivers pointwise lookup equality, which
+is all a lookup-only predicate needs.)
 
 The congruence lemmas themselves (`QueueNextPath_of_getElem_eq` …
 `dualQueueSystemInvariant_of_readViewAgreement`, and the full per-conjunct family

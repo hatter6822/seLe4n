@@ -173,7 +173,7 @@ so each update is specialised in. -/
     (TCB.signalWoken badge)) waiter next
 
 /-- WS-ZA ZA4.4: **the wake path writes only its two objects' slots** — the
-notification rewritten where it stands (`RHTable.findsKey`), the woken
+notification rewritten where it stands (`ObjectStore.findsKey`), the woken
 waiter an unreserved TCB, and both stores changing only `objects`
 (`storeLeavesIndexAndTypes`). -/
 @[inline] def signalWakesInPlace (st : SystemState) (notificationId : SeLe4n.ObjId)
@@ -394,7 +394,7 @@ so each update is specialised in rather than carried as a closure. -/
 /-- WS-ZA ZA4: **the badge-consume path writes only the two objects' slots.**
 The waiter is an unreserved TCB, both stores change only `objects`
 (`storeLeavesIndexAndTypes`), and the notification's store rewrites its key
-where it stands (`RHTable.findsKey`), so the waiter's lookup after it is
+where it stands (`ObjectStore.findsKey`), so the waiter's lookup after it is
 its lookup before. -/
 @[inline] def waitConsumesInPlace (st : SystemState) (notificationId : SeLe4n.ObjId)
     (waiter : SeLe4n.ThreadId) : Bool :=
@@ -430,7 +430,7 @@ function so each update is specialised in rather than carried as a closure. -/
 
 /-- WS-ZA ZA4.4: **the blocking path writes only its objects' slots.**  The
 notification and the waiter are rewritten where they stand
-(`RHTable.findsKey`, which every later in-place write leaves as it was), so
+(`ObjectStore.findsKey`, which every later in-place write leaves as it was), so
 each lookup after a write is its lookup before; the old tail is an unreserved
 TCB other than the waiter, and every store changes only `objects`
 (`storeLeavesIndexAndTypes`). -/

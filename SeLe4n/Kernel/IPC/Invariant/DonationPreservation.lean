@@ -696,7 +696,7 @@ one TCB, leaving every field the fifteen binding-free conjuncts read intact and
 every other object alone, agrees.
 
 Stated over the post-state *readings* rather than over `storeObject`, so a
-transition that writes through `RHTable.insert` directly (the PIP boost) or that
+transition that writes through `ObjectStore.insert` directly (the PIP boost) or that
 frames by construction can instantiate it too. -/
 theorem donationReadAgreement_of_tcbFieldUpdateAgree
     (st st' : SystemState) (key : SeLe4n.ObjId) (oldTcb newTcb : TCB)

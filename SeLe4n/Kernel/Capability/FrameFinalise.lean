@@ -2000,7 +2000,7 @@ theorem mappedPageLive_of_rootMapsAt {st : SystemState} {asid : SeLe4n.ASID}
 open SeLe4n.Kernel.RobinHood in
 /-- **An admitted unmap leaves the root without the page in its slot**: the
 root's store rewrites a present key, so it lands in its slot
-(`RHTable.findsKey_of_get?`), and the leaf entry write below it stores a page
+(`ObjectStore.findsKey_of_getElem?`), and the leaf entry write below it stores a page
 table alone. -/
 theorem unmapPageState_root_of_admitted {ec : Concurrency.CoreId} {asid : SeLe4n.ASID}
     {vaddr : SeLe4n.VAddr} {rootId : SeLe4n.ObjId} {st : SystemState} {root : VSpaceRoot}
@@ -2139,7 +2139,7 @@ theorem unmapBeneathLoop_eq (ec : Concurrency.CoreId) (asid : SeLe4n.ASID) (root
 
 open SeLe4n.Kernel.RobinHood in
 /-- **The detach leaves the root's translations as they were, in its slot**:
-the root's store lands in place (`RHTable.findsKey`), and the parent
+the root's store lands in place (`ObjectStore.findsKey`), and the parent
 entry's write rewrites the root's top-level entry or stores a page table. -/
 theorem detachTableAt_root (inst : PageTableInstall) (table : SeLe4n.ObjId) (st : SystemState)
     (root : VSpaceRoot) (hR : st.getVSpaceRoot? inst.root = some root)

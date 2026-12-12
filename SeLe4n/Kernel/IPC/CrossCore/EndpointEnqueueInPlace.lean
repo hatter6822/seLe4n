@@ -99,7 +99,7 @@ theorem storeEndpointEnqueueCode_eq (st : SystemState) (endpointId : SeLe4n.ObjI
   rcases tailCode with _ | c <;> rfl
 
 /-- **An enqueue writes only its slots**: the endpoint, the appended thread and
-the old tail each rewritten where it stands (`RHTable.findsKey`), each
+the old tail each rewritten where it stands (`ObjectStore.findsKey`), each
 store changing only `objects` (`storeLeavesIndexAndTypes`), the thread and the
 tail distinct unreserved TCBs. -/
 @[inline] def enqueuesInPlace (st : SystemState) (endpointId : SeLe4n.ObjId)

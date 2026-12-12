@@ -940,7 +940,7 @@ theorem clearWokenReceiverStash_preserves_ipcInvariantFull
         exact storeObject_stashCleared_preserves_ipcInvariantFull st st' receiver rTcb hObjInv
           hInv hTcb hStep
 
-/-- WS-RR RR2.16: `clearWokenReceiverStash` preserves the Robin Hood object-store
+/-- WS-RR RR2.16: `clearWokenReceiverStash` preserves the object-store
 invariant — every arm is the identity or a single `storeObject`. -/
 theorem clearWokenReceiverStash_preserves_objects_invExt
     (receiver? : Option SeLe4n.ThreadId) (st : SystemState) (pair : Unit × SystemState)

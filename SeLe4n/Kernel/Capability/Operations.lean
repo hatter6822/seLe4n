@@ -3062,7 +3062,7 @@ theorem cspaceCopy_of_admitted {src dst : CSpaceAddr} {mask : AccessRightSet}
 
 /-- WS-ZA ZA5.3: **`cspaceMove`'s checks**, read before any write: two distinct
 slots, the source holding a capability that is not null, and an admitted
-destination.  The destination CNode is held, so the object table rewrites it
+destination.  The destination CNode is held, so the object store rewrites it
 where it stands at any load (`RHTable.findsKey`), and the source's CNode is read
 back unchanged, or as just written, by the source's write
 (`cspaceMove_of_admitted`); the checks are exactly the move's refusals
