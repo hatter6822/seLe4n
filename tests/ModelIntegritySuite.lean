@@ -1383,36 +1383,6 @@ def checkCrossSubsystemInvariant_covers_all_predicates : IO Unit := do
   | some (_, ok) =>
     expect "lockstep check passes on default state" ok
 
-/-- (audit remediation): The runtime checker actually detects
-a violation of the lockstep check — build a deliberately corrupted store
-whose one entry carries a key it is not filed under (so the table enumerates
-an object its own lookup cannot find), and confirm the runtime check returns
-`false` (proving the checker is not vacuously passing).  Since WS-UC UC2 the
-recorded type table is a proof-only ghost, so the runtime check compares the
-store's enumeration with its type reader. -/
-def checkCrossSubsystemInvariant_detects_lockstep_violation : IO Unit := do
-  let id : ObjId := ⟨410⟩
-  let t := minimalTcb ⟨410⟩
-  let base : SystemState := default
-  -- Store a TCB, then re-key its entry in place to an id it is not filed
-  -- under (deliberately inconsistent: the lookup of that id misses it).
-  let good := base.objects.insert id (.tcb t)
-  let misfiledId : ObjId := ⟨411⟩
-  let bad : SystemState :=
-    { base with
-        objects := { table := { good.table with
-          slots := good.table.slots.map (·.map fun e => { e with key := misfiledId })
-          hSlotsLen := by simp only [Array.size_map]; exact good.table.hSlotsLen } } }
-  let checks := SeLe4n.Testing.checkCrossSubsystemInvariant bad
-  let lockstepEntry := checks.find? (fun (n, _) =>
-    n = "crossSub:lifecycleObjectTypeLockstep")
-  match lockstepEntry with
-  | none =>
-    throw <| IO.userError "am4-05: lifecycleObjectTypeLockstep check missing"
-  | some (_, ok) =>
-    -- ok must be FALSE because the state violates lockstep
-    expect "lockstep violation detected" (!ok)
-
 /-- After storing a TCB in a seeded state that satisfies the
 extended bundle, the post-state also satisfies `lifecycleObjectTypeLockstep`
 via the standalone storeObject preservation proof. Runtime witness for the cross-subsystem transport. -/
@@ -2400,7 +2370,6 @@ def main : IO Unit := do
   storeObject_preserves_lockstep_under_crossSubsystemInvariant
   -- crossSubsystemInvariant integration audit remediation: runtime check covers its 9 predicates + detects violations
   checkCrossSubsystemInvariant_covers_all_predicates
-  checkCrossSubsystemInvariant_detects_lockstep_violation
   -- cross-cutting integration — defense-in-depth covering
   -- Valid*Id subtypes + kind-guard + null-cap closures
   integration_validThreadId_rejects_sentinel

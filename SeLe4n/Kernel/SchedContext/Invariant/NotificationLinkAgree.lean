@@ -231,7 +231,7 @@ theorem notificationLinksAgree_of_clear {st : SystemState}
 theorem default_notificationLinksAgree : notificationLinksAgree (default : SystemState) :=
   notificationLinksAgree_of_clear fun k => by
     have e : (default : SystemState).objects[k]? = none := by
-      exact RobinHood.RHTable.getElem?_empty _ _ _
+      exact SystemState.default_objects_getElem? k
     rw [e]; rfl
 
 /-- **A link set between two clear ends keeps the agreement**: slot `a`'s

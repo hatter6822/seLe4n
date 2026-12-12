@@ -2318,6 +2318,7 @@ private theorem witnessCapOnlyEndpointOf (decoded : SyscallDecodeResult) :
     all_goals rw [witnessSt3_getTcb_seven] at hLk
     all_goals cases hLk
 
+unseal SeLe4n.Model.ObjectStore.get? in
 /-- **The send stage is exercised**: the `.send` decode and the object target
 both fire, and the staged transition's `invExt` conclusion is discharged by
 evaluating the transition on the witness state -- the refusal path returns
@@ -2370,6 +2371,7 @@ private def witnessGateRecv : SyscallGate :=
     capAddr := SeLe4n.CPtr.ofNat 0,
     requiredRight := syscallRequiredRight .receive }
 
+unseal SeLe4n.Model.ObjectStore.get? in
 /-- **The receive stage is exercised**: the resolver computes `.ok none` and
 the transition's `invExt` conclusion is discharged by evaluation on the witness
 state. -/
@@ -2443,6 +2445,7 @@ private theorem witnessSt3_getEndpoint_seven :
   unfold SystemState.getEndpoint?
   rw [witnessSt3_lookup_seven]
 
+unseal SeLe4n.Model.ObjectStore.get? in
 /-- **The call stage is exercised**: both call fields fire on the endpoint
 target -- the cross-core dispatch's `invExt` conclusion by evaluation, and
 the rendezvous field on the computed absent-endpoint lookup. -/

@@ -3236,14 +3236,14 @@ def runWSM3CapTransferNegativeChecks : IO Unit := do
   | .ok (summary, st') =>
     if summary.results.size != 0 || summary.capInfo != 0 then
       throw <| IO.userError "a refused install still reported a capability"
-    if st'.objects.table != st0.objects.table then
+    if st'.objects.toList != st0.objects.toList then
       throw <| IO.userError "a refused install changed the objects"
     IO.println "check passed [a refused install stops the transfer: nothing reported, nothing written]"
   | .error e => throw <| IO.userError s!"ipcUnwrapCaps returned error: {toString e}"
 
   match SeLe4n.Kernel.ipcUnwrapCaps caps endpointObj rtcb none st0 with
   | .ok (summary, st') =>
-    if summary.results.size != 0 || st'.objects.table != st0.objects.table then
+    if summary.results.size != 0 || st'.objects.toList != st0.objects.toList then
       throw <| IO.userError "a transfer with no receive slot installed something"
     IO.println "check passed [no receive slot: the transfer stops, nothing written]"
   | .error e => throw <| IO.userError s!"ipcUnwrapCaps returned error: {toString e}"
@@ -3262,7 +3262,7 @@ def runWSM3CapTransferNegativeChecks : IO Unit := do
       throw <| IO.userError s!"expected one unwrapped badge, got {reprStr summary.results}"
     if summary.capInfo != 1 + 4 * 1 then
       throw <| IO.userError s!"expected capInfo 5 (one processed, bit 0 unwrapped), got {summary.capInfo}"
-    if st'.objects.table != st0.objects.table then
+    if st'.objects.toList != st0.objects.toList then
       throw <| IO.userError "an unwrap changed the objects"
     IO.println "check passed [an unwrap reports its badge and bit, installs nothing]"
   | .error e => throw <| IO.userError s!"ipcUnwrapCaps returned error: {toString e}"
@@ -3330,7 +3330,7 @@ def runL13CapTransferShortCircuitChecks : IO Unit := do
       throw <| IO.userError s!"expected no results, got {summary.results.size}"
     IO.println "check passed [3 caps, the receive slot's CNode is a TCB → nothing reported]"
     -- L13-02: State unchanged after the stop
-    if st'.objects.table != st0.objects.table then
+    if st'.objects.toList != st0.objects.toList then
       throw <| IO.userError "objects should be unchanged after the stop"
     IO.println "check passed [state unchanged after the stop]"
   | .error e =>
@@ -3342,7 +3342,7 @@ def runL13CapTransferShortCircuitChecks : IO Unit := do
       #[TransferCap.fromSlot cap { cnode := senderRoot, slot := SeLe4n.Slot.ofNat 0 }]
       endpointObj tcbObj (some missing) st0 with
   | .ok (summary1, st1') =>
-    if summary1.results.size != 0 || st1'.objects.table != st0.objects.table then
+    if summary1.results.size != 0 || st1'.objects.toList != st0.objects.toList then
       throw <| IO.userError "a missing receive CNode installed something"
     IO.println "check passed [1 cap, missing receive CNode → nothing, state unchanged]"
   | .error e =>

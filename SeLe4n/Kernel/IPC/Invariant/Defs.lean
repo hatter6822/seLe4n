@@ -2371,7 +2371,7 @@ theorem default_notificationWaiterConsistent :
     notificationWaiterConsistent (default : SystemState) := by
   have h : ∀ oid : SeLe4n.ObjId, (default : SystemState).objects[oid]? = none := by
     intro oid
-    exact RobinHood.RHTable.getElem?_empty _ _ _
+    exact SystemState.default_objects_getElem? oid
   refine ⟨fun oid ntfn hObj => ?_, fun tid tcb _ hObj _ => ?_, fun tid tcb _ hObj _ => ?_,
     fun oid _ _ _ hObj _ _ => ?_, fun tid tcb hObj _ => ?_⟩
   all_goals (rw [h] at hObj; exact absurd hObj (by simp))

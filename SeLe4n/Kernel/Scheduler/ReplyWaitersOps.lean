@@ -103,7 +103,7 @@ open SeLe4n.Kernel.LinkedQueue
 /-- `s`'s head code, read in its slot through `objectEntry?`; `0` off a TCB. -/
 @[inline] def replyHeadCode (st : SystemState) (s : ThreadId) : Nat :=
   match st.objectEntry? s.toObjId with
-  | some e => match e.value with
+  | some e => match e with
     | .tcb t => t.replyWaitersHeadCode
     | _ => 0
   | none => 0
@@ -111,7 +111,7 @@ open SeLe4n.Kernel.LinkedQueue
 /-- `w`'s predecessor code, read in its slot through `objectEntry?`; `0` off a TCB. -/
 @[inline] def replyPrevCode (st : SystemState) (w : ThreadId) : Nat :=
   match st.objectEntry? w.toObjId with
-  | some e => match e.value with
+  | some e => match e with
     | .tcb t => t.replyWaiterPrevCode
     | _ => 0
   | none => 0
@@ -119,7 +119,7 @@ open SeLe4n.Kernel.LinkedQueue
 /-- `w`'s successor code, read in its slot through `objectEntry?`; `0` off a TCB. -/
 @[inline] def replyNextCode (st : SystemState) (w : ThreadId) : Nat :=
   match st.objectEntry? w.toObjId with
-  | some e => match e.value with
+  | some e => match e with
     | .tcb t => t.replyWaiterNextCode
     | _ => 0
   | none => 0
@@ -263,7 +263,7 @@ theorem replyHeadCode_eq (st : SystemState) (s : ThreadId) :
   rw [objects_get?_eq_objectEntry?]
   cases st.objectEntry? s.toObjId with
   | none => rfl
-  | some e => cases h : e.value <;> simp [h, objReplyView, TCB.replyView]
+  | some e => cases e <;> simp [objReplyView, TCB.replyView]
 
 theorem replyPrevCode_eq (st : SystemState) (w : ThreadId) :
     st.replyPrevCode w = ReplyViews.prevCodeOf st.replyViews w := by
@@ -271,7 +271,7 @@ theorem replyPrevCode_eq (st : SystemState) (w : ThreadId) :
   rw [objects_get?_eq_objectEntry?]
   cases st.objectEntry? w.toObjId with
   | none => rfl
-  | some e => cases h : e.value <;> simp [h, objReplyView, TCB.replyView]
+  | some e => cases e <;> simp [objReplyView, TCB.replyView]
 
 theorem replyNextCode_eq (st : SystemState) (w : ThreadId) :
     st.replyNextCode w = ReplyViews.nextCodeOf st.replyViews w := by
@@ -279,7 +279,7 @@ theorem replyNextCode_eq (st : SystemState) (w : ThreadId) :
   rw [objects_get?_eq_objectEntry?]
   cases st.objectEntry? w.toObjId with
   | none => rfl
-  | some e => cases h : e.value <;> simp [h, objReplyView, TCB.replyView]
+  | some e => cases e <;> simp [objReplyView, TCB.replyView]
 
 /-- The link reads and writes reply views alone. -/
 theorem replyViews_linkReplyWaiter (st : SystemState) (w s : ThreadId) :
@@ -510,7 +510,7 @@ theorem replyPrevCode_eq_getTcb? (st : SystemState) (w : ThreadId) :
   rw [objects_get?_eq_objectEntry?]
   cases st.objectEntry? w.toObjId with
   | none => rfl
-  | some e => cases h : e.value <;> simp [h]
+  | some e => cases e <;> simp
 
 /-- `w`'s successor code, read through its TCB lookup. -/
 theorem replyNextCode_eq_getTcb? (st : SystemState) (w : ThreadId) :
@@ -519,7 +519,7 @@ theorem replyNextCode_eq_getTcb? (st : SystemState) (w : ThreadId) :
   rw [objects_get?_eq_objectEntry?]
   cases st.objectEntry? w.toObjId with
   | none => rfl
-  | some e => cases h : e.value <;> simp [h]
+  | some e => cases e <;> simp
 
 /-- A code-addressed write leaves every key but the one its code names. -/
 theorem updateTcbAtCode_objects_ne (st : SystemState) (c : Nat) (g : TCB → TCB)
