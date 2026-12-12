@@ -116,6 +116,9 @@ _TABLE_OPS = {
     # The in-place form of `modify` whose update leaves the key's slot as it
     # finds it when the key is absent.
     "modifyInPlace": "write",
+    # The object store's one rewrite of a present object in its cell, which
+    # `modify` and `modifyInPlace` both are.
+    "mapValueAt": "write",
     "erase": "write",
     # The cell-placing forms the insert and erase compile to (a given entry
     # cell placed, an entry erased at a found index).
@@ -127,8 +130,15 @@ _TABLE_OPS = {
     "set": "write",
     "fold": "sweep",
     "toList": "sweep",
-    # What a walk sees of the object store through a view, slot by slot.
+    # What a walk sees of the object store through a view, slot by slot; the
+    # store's entries in id order (a proof-only view); and the step a fold over
+    # the slots takes at one slot.
     "slotView": "sweep",
+    "entries": "sweep",
+    "foldStep": "sweep",
+    # The store's entry at one slot index (a proof-only view the entries are
+    # built from): a keyed read.
+    "entryAt": "read",
     "contains": "other",
     # Whether the key is present (the insert then writes its slot in place and
     # never resizes), and whether an insert of an absent key is due a resize:
@@ -143,6 +153,13 @@ _TABLE_OPS = {
     "emptyFresh": "other",
     "ofList": "other",
     "resize": "other",
+    # The array store's growth: whether a write fits, the capacity a write that
+    # does not fit grows to, and the store extended to it.  A predicate, a
+    # number and a constructor over the slots, yielding no object.
+    "fits": "other",
+    "grownCapacity": "other",
+    "grow": "other",
+    "invExt": "other",
     "invExtK": "other",
     "vacant": "other",
     "wellFormed": "other",
@@ -163,8 +180,12 @@ _TABLE_OPS = {
     "keys": "other",
     "size_eq": "other",
     "ascending": "other",
-    # `ObjectStore`'s one field, its representation: a projection.
-    "table": "other",
+    # `ObjectStore`'s other fields beside `slots`: the occupied-slot count, the
+    # capacity word and the proof that the array has that many slots.
+    # Projections, so they yield no object.
+    "count": "other",
+    "cap": "other",
+    "hCap": "other",
 }
 
 
@@ -487,6 +508,68 @@ _TABLE_STRUCT = re.compile(
 _STRUCT_FIELD = re.compile(r"^\s{2}(?P<name>[A-Za-z0-9_?'!]+)\s*:")
 
 
+#: A declaration written inside a `namespace` block, its name undotted:
+#: optional attributes, modifiers, then the keyword and the name.  Read only
+#: inside a block named for a table (`_namespaced_table_declarations`).
+_NS_DECL = re.compile(
+    r"^(?:@\[[^\]]*\]\s*)?"
+    r"(?:(?:private|protected|partial|unsafe|noncomputable|scoped|local)\s+)*"
+    r"(?P<kw>[A-Za-z_#][A-Za-z_0-9]*)(?:\s+(?P<op>[A-Za-z0-9_?'!]+))?")
+
+#: The commands a namespace block holds that declare nothing a call site can
+#: name: they open, scope, configure or annotate.  A line-initial word in none
+#: of these nor in either kind set is refused, as an unknown kind is.
+_NS_NON_DECL_COMMANDS = frozenset({
+    "open", "variable", "universe", "attribute", "set_option", "section",
+    "namespace", "end", "export", "mutual", "omit", "include", "unseal", "seal",
+    "#check", "#eval", "#print", "#guard", "#guard_msgs", "deriving",
+})
+
+
+def _namespaced_table_declarations(text: str):
+    """`(kw, ns, op)` for every declaration inside a `namespace <Table>` block.
+
+    A table's operations may be written inside `namespace ObjectStore ...
+    end ObjectStore` with undotted names, which `_TABLE_DECL` (a dotted name at
+    the line's start) cannot see: `def findsKey` there IS `ObjectStore.findsKey`.
+    The namespace stack is resolved line by line (`namespace A.B` pushes two
+    components, `end A.B` pops two, a `section` pushes a marker its `end`
+    pops), and a line-initial declaration whose innermost component names a
+    table is that table's.  A dotted name inside the block names something
+    else, and an anonymous instance names nothing, so neither is yielded.
+    """
+    stack: list[str] = []
+    tables = ("RHTable", "FrozenMap", "ObjectStore")
+    for line in text.splitlines():
+        if not line or line[0].isspace():
+            continue
+        words = line.split()
+        if words[0] == "namespace" and len(words) > 1:
+            stack.extend(words[1].split("."))
+            continue
+        if words[0] == "section":
+            stack.append("")
+            continue
+        if words[0] == "end":
+            n = len(words[1].split(".")) if len(words) > 1 else 1
+            del stack[len(stack) - min(n, len(stack)):]
+            continue
+        if not stack or stack[-1] not in tables:
+            continue
+        m = _NS_DECL.match(line)
+        if m is None:
+            continue
+        kw, op = m.group("kw"), m.group("op")
+        if kw in _NS_NON_DECL_COMMANDS:
+            continue
+        if kw not in _TABLE_OP_KINDS and kw not in _TABLE_NON_OP_KINDS:
+            yield kw, stack[-1], op or ""
+            continue
+        if op is None or "." in op:
+            continue
+        yield kw, stack[-1], op
+
+
 def classify_table_declarations(text: str) -> tuple[set[str], set[tuple[str, str]]]:
     """One table source's operations, and the declarations it could not classify.
 
@@ -501,12 +584,13 @@ def classify_table_declarations(text: str) -> tuple[set[str], set[tuple[str, str
     """
     ops: set[str] = set()
     unclassified: set[tuple[str, str]] = set()
-    for m in _TABLE_DECL.finditer(text):
-        kw = m.group("kw")
+    found = [(m.group("kw"), m.group("ns"), m.group("op")) for m in _TABLE_DECL.finditer(text)]
+    found += list(_namespaced_table_declarations(text))
+    for kw, ns, op in found:
         if kw in _TABLE_OP_KINDS:
-            ops.add(m.group("op"))
+            ops.add(op)
         elif kw not in _TABLE_NON_OP_KINDS:
-            unclassified.add((kw, f"{m.group('ns')}.{m.group('op')}"))
+            unclassified.add((kw, f"{ns}.{op}"))
     for m in _TABLE_STRUCT.finditer(text):
         # Fields run from the `where` to the first line that is not an
         # indented `name :` binding.
@@ -1668,6 +1752,21 @@ WRITE_PRIMITIVE_BODIES = {
         "`retireCarvedObject`'s compiled object-table erase (`@[csimp]`), out of line so the table is erased in place",
     ("SeLe4n/Testing/ReplyStackWriteCensus.lean", "censusWitnessRawTableWrite"):
         "the reply-stack write census's planted raw-table witness",
+    # The store's cell rewrite, `ObjectStore.mapValueAt`, each mapping one
+    # kind's object to the same kind in its slot (no other kind, no absent id
+    # filled), so the index and type rows stay as they are.  Classified since
+    # WS-SX SX53.3 3.7.4.13; before it the operation was in no pattern.
+    ("SeLe4n/Kernel/Scheduler/RunQueueThreadLinks.lean", "mapTcbInPlace"):
+        "a TCB rewritten in its slot: the run queue's link writes",
+    ("SeLe4n/Kernel/SchedContext/ReleaseLinks.lean", "mapSchedContextInPlace"):
+        "a scheduling context rewritten in its slot: the release queue's link writes",
+    ("SeLe4n/Model/State.lean", "storeAsidPoolWith"):
+        "an ASID pool rewritten in its slot: the assign's and the release's entry writes",
+    ("SeLe4n/Kernel/Capability/FinalRetire.lean", "clearRetiredChildren"):
+        "an untyped's child list taken out in its slot before the retire erases it",
+    ("SeLe4n/Kernel/InformationFlow/TaintPropagation.lean",
+     "_root_.SeLe4n.Model.SystemState.mapObjectAt"):
+        "one id's object rewritten in its slot: its callers write only its taint words",
 }
 
 
@@ -1961,6 +2060,11 @@ def table_primitive_declarations() -> set:
             for m in _TABLE_DECL.finditer(text):
                 if m.group("kw") in _TABLE_OP_KINDS:
                     out.add((rel, f"{m.group('ns')}.{m.group('op')}"))
+            # A namespaced declaration is keyed by the name it is written
+            # with, as the census keys every declaration.
+            for kw, _ns, op in _namespaced_table_declarations(text):
+                if kw in _TABLE_OP_KINDS:
+                    out.add((rel, op))
     return out
 
 
@@ -2055,6 +2159,27 @@ INDIRECT_BASELINE = {
     # definitional equality with an explicit rewrite at every one of them, which
     # is a worse trade than recording the site.
     ("SeLe4n/Kernel/CrossSubsystem.lean", "collectQueueMembers", "param", "read"): 1,
+    # The compiled object writes of the run-queue, release-queue and reply-waiter
+    # link and unlink steps: each is handed the object store apart from the
+    # scheduler state, so the store is written while it is the only reference
+    # (in place, `@[noinline]`), and the step over the state is joined to its
+    # specification by a proof.  Visible since the census learned the store's
+    # cell rewrite, `mapValueAt` (WS-SX SX53.3 3.7.4.13): the operation was
+    # unclassified, so neither pattern looked for it.
+    ("SeLe4n/Kernel/SchedContext/ReleaseLinks.lean",
+     "releaseLinkObjects", "param", "write"): 1,
+    ("SeLe4n/Kernel/SchedContext/ReleaseLinks.lean",
+     "releaseUnlinkObjects", "param", "write"): 1,
+    ("SeLe4n/Kernel/Scheduler/ReplyWaitersOps.lean",
+     "linkReplyObjects", "param", "write"): 1,
+    ("SeLe4n/Kernel/Scheduler/ReplyWaitersOps.lean",
+     "unlinkReplyObjects", "param", "write"): 1,
+    ("SeLe4n/Kernel/Scheduler/RunQueueHeadEnqueue.lean",
+     "prependLinkObjects", "param", "write"): 1,
+    ("SeLe4n/Kernel/Scheduler/RunQueueThreadLinks.lean",
+     "appendLinkObjects", "param", "write"): 1,
+    ("SeLe4n/Kernel/Scheduler/RunQueueThreadLinks.lean",
+     "mapTcbAtCodeObjects", "param", "write"): 1,
 }
 
 #: The exemptions `table_primitive_declarations` is expected to match, so a
@@ -2062,6 +2187,15 @@ INDIRECT_BASELINE = {
 #: and pinned on the other, the shape `WRITE_PRIMITIVE_BODIES` already has.
 INDIRECT_PRIMITIVES = {
     ("SeLe4n/Model/FrozenState.lean", "FrozenMap.insert"): 1,
+    # The object store's own operations, written inside `namespace ObjectStore`,
+    # each keying into the store it is handed.
+    ("SeLe4n/Model/ObjectStore.lean", "entries"): 1,
+    ("SeLe4n/Model/ObjectStore.lean", "entryAt"): 1,
+    ("SeLe4n/Model/ObjectStore.lean", "findsKey"): 1,
+    ("SeLe4n/Model/ObjectStore.lean", "insert"): 1,
+    ("SeLe4n/Model/ObjectStore.lean", "modify"): 1,
+    ("SeLe4n/Model/ObjectStore.lean", "modifyInPlace"): 1,
+    ("SeLe4n/Model/ObjectStore.lean", "slotView"): 1,
 }
 
 
@@ -3190,6 +3324,20 @@ def self_test() -> int:
         ("a kind in NEITHER set is REFUSED rather than skipped",
          "macro RHTable.smuggle : Nat := 0\n",
          set(), {("macro", "RHTable.smuggle")}),
+        # WS-SX SX53.3 3.7.4.13: the array store writes its operations inside
+        # `namespace ObjectStore` with undotted names, which the dotted pattern
+        # cannot see; `mapValueAt` stayed unclassified that way.  The block is
+        # resolved, a section inside it does not end it, and a declaration
+        # after its `end` is no operation.
+        ("an operation written inside the table's NAMESPACE is discovered",
+         "namespace SeLe4n.Model\nnamespace ObjectStore\nsection\nend\n"
+         "@[inline] def mapValueAt (s : ObjectStore) : ObjectStore := s\n"
+         "theorem mapValueAt_eq : True := trivial\ninstance : Inhabited Nat := ⟨0⟩\n"
+         "end ObjectStore\ndef outside := 1\nend SeLe4n.Model\n",
+         {"mapValueAt"}, set()),
+        ("...and an unknown kind inside it is REFUSED",
+         "namespace ObjectStore\nmacro smuggle : Nat := 0\nend ObjectStore\n",
+         set(), {("macro", "ObjectStore.smuggle")}),
     ]:
         got_ops, got_unclassified = classify_table_declarations(src)
         if got_ops != want_ops or got_unclassified != want_unclassified:

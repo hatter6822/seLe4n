@@ -81,8 +81,10 @@ theorem getElem?_eq_get? (s : ObjectStore) (id : SeLe4n.ObjId) : s[id]? = s.get?
   | some _ => true
   | none => false
 
-/-- Rewrite the object at `id` by `f` in its cell, if one is stored there. -/
-@[inline] def mapValueAt (s : ObjectStore) (id : SeLe4n.ObjId)
+/-- Rewrite the object at `id` by `f` in its cell, if one is stored there.
+Specialised to each `f` it is called with, so the closure is never built and
+the array write stays in the store's own code. -/
+@[specialize] def mapValueAt (s : ObjectStore) (id : SeLe4n.ObjId)
     (f : KernelObject → KernelObject) : ObjectStore :=
   ⟨s.slots.modify id.val (Option.map f), s.count, s.cap, by simp [s.hCap]⟩
 
@@ -100,8 +102,9 @@ theorem getElem?_eq_get? (s : ObjectStore) (id : SeLe4n.ObjId) : s[id]? = s.get?
 /-- Write `obj` at `id` without growing the store: a present id's cell is
 rewritten in place, an empty slot below the capacity takes a new cell, and an id
 past the capacity is left unwritten (`insert_eq_insertNoResize_of_room` says
-when a write is this one). -/
-@[inline] def insertNoResize (s : ObjectStore) (id : SeLe4n.ObjId) (obj : KernelObject) :
+when a write is this one).  Out of line, so the array write stays in the
+store's own code. -/
+@[noinline] def insertNoResize (s : ObjectStore) (id : SeLe4n.ObjId) (obj : KernelObject) :
     ObjectStore :=
   if h : id.val < s.slots.size then
     match s.slots[id.val] with
@@ -123,13 +126,14 @@ def grownCapacity (s : ObjectStore) (id : SeLe4n.ObjId) : Nat :=
   max (2 * s.cap) (id.val + 1)
 
 /-- Write `obj` at `id`, growing the store first when the write does not fit
-(`fits`). -/
-@[inline] def insert (s : ObjectStore) (id : SeLe4n.ObjId) (obj : KernelObject) : ObjectStore :=
+(`fits`).  Out of line, as `insertNoResize` is. -/
+@[noinline] def insert (s : ObjectStore) (id : SeLe4n.ObjId) (obj : KernelObject) : ObjectStore :=
   if s.fits id then s.insertNoResize id obj
   else (s.grow (s.grownCapacity id)).insertNoResize id obj
 
-/-- Remove the object at `id`, if one is stored there. -/
-@[inline] def erase (s : ObjectStore) (id : SeLe4n.ObjId) : ObjectStore :=
+/-- Remove the object at `id`, if one is stored there.  Out of line, as
+`insertNoResize` is. -/
+@[noinline] def erase (s : ObjectStore) (id : SeLe4n.ObjId) : ObjectStore :=
   if h : id.val < s.slots.size then
     match s.slots[id.val] with
     | some _ => ⟨s.slots.set id.val none, s.count - 1, s.cap, by simp [s.hCap]⟩

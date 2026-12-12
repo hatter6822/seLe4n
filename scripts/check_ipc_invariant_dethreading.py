@@ -538,6 +538,11 @@ _COMMANDS = (
     "mutual",
     "section",
     "set_option",
+    # `unseal X in <decl>` / `seal X in <decl>`: an irreducible definition made
+    # reducible (or the reverse) for the one declaration behind it, a composite
+    # prefix like `open … in` (`_COMPOSITE_PREFIX`).
+    "unseal",
+    "seal",
     "export",
     "import",
     "initialize",
@@ -565,8 +570,8 @@ _MODIFIER_RUN = r"(?:(?:" + _MODIFIER_ALT + r")\s+)*"
 # `open … in <decl>`, `set_option … in <decl>`, `include … in <decl>` and
 # `omit … in <decl>` wrap a declaration on one line (PR #886 review sweep,
 # toolchain-verified): a census blind to the composite prefix missed the
-# declaration behind it.
-_COMPOSITE_PREFIX = r"(?:(?:open|set_option|include|omit)[^\n]*?\s+in\s+)*"
+# declaration behind it.  `unseal … in` and `seal … in` are the same form.
+_COMPOSITE_PREFIX = r"(?:(?:open|set_option|include|omit|unseal|seal)[^\n]*?\s+in\s+)*"
 
 # The forms a *family conclusion* may take: every full-invariant view, and
 # deliberately not `ipcInvariantCore` (PR #886 review): a marker-named
@@ -6260,6 +6265,29 @@ theorem dispatchSyscallChecked_preserves_ipcInvariantFull
         _Case(
             "a declaration behind a one-line open-in prefix is censused",
             inline_composite,
+            True,
+            check="no_post_state_binding",
+            mutation="preserving",
+        )
+    )
+
+    # ...and behind `unseal … in` (WS-SX SX53.3 3.7.4.13: the object store's
+    # lookup is irreducible, and a witness proof unseals it).
+    unseal_composite = _fixture()
+    unseal_composite["SeLe4n/Kernel/IPC/Invariant/Structural/Bundles.lean"] = (
+        CLEAN_BUNDLE.replace(
+            "theorem endpointSendDual_preserves_ipcInvariantFull",
+            "unseal Nat.add in theorem endpointSendDual_preserves_ipcInvariantFull",
+        ).replace(
+            "    (hInv : ipcInvariantFull st)\n",
+            "    (hInv : ipcInvariantFull st)\n"
+            "    (hT : blockedThreadsPendingMessageConsistent st')\n",
+        )
+    )
+    cases.append(
+        _Case(
+            "a declaration behind a one-line unseal-in prefix is censused",
+            unseal_composite,
             True,
             check="no_post_state_binding",
             mutation="preserving",
