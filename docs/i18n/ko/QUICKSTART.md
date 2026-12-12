@@ -32,7 +32,7 @@
 ### 1단계: 저장소 클론
 
 ```bash
-git clone https://github.com/hatter6822/seLe4n.git
+git clone https://github.com/swva-technologies/seLe4n.git
 cd seLe4n
 ```
 

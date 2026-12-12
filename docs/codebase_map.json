@@ -1,13 +1,13 @@
 {
   "schema_version": "2.0.0",
   "repository": {
-    "name": "hatter6822/seLe4n",
-    "url": "https://github.com/hatter6822/seLe4n",
+    "name": "swva-technologies/seLe4n",
+    "url": "https://github.com/swva-technologies/seLe4n",
     "head": {
-      "branch": "claude/project-thread-9u4ak6-dense",
-      "commit_sha": "81f6261f1c3235aac18985e164738243fde7f42f",
-      "tree_sha": "354166bd9f94e248312d6047c2bebb4d82bd83a1",
-      "committed_at_utc": "2026-12-11T07:13:57+00:00"
+      "branch": "wt12-dense",
+      "commit_sha": "6aec075ee07debd4ee643667a707bd857439a4e4",
+      "tree_sha": "57c5973bb907f692a10238fe15d25bad12551dac",
+      "committed_at_utc": "2026-12-11T07:14:42+00:00"
     }
   },
   "source_sync": {
@@ -17,14 +17,14 @@
       "tests/**/*.lean"
     ],
     "digest_algorithm": "sha256",
-    "source_digest": "dd4514f683cf5959f94b04e6a77bbe850bf209f09b7d4fbf1458133cfd8b1eaf"
+    "source_digest": "2d82bc004599c259a021f2b89c60765bf82bcb5130faf55a05ba23ec4f409e5f"
   },
   "summary": {
     "module_count": 847,
     "declaration_count": 42243
   },
   "readme_sync": {
-    "version": "0.37.142",
+    "version": "0.37.144",
     "lean_toolchain": "v4.28.0",
     "production_files": 773,
     "production_loc": 747600,

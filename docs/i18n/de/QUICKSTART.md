@@ -25,7 +25,7 @@ maschinengeprüften Beweisen (Machine-Checked Proofs).
 ## Schritt 1: Repository klonen
 
 ```bash
-git clone https://github.com/hatter6822/seLe4n.git
+git clone https://github.com/swva-technologies/seLe4n.git
 cd seLe4n
 ```
 
