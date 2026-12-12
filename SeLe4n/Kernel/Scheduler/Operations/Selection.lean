@@ -1849,7 +1849,7 @@ def enqueueRunnableOnCoreImpl (st : SystemState) (c : CoreId)
       simp only [SystemState.getTcb?, hx]
       split
       · rfl
-      · rw [SystemState.modifyObject, SeLe4n.Kernel.RobinHood.RHTable.modify_of_get? hx]
+      · rw [SystemState.modifyObject, ObjectStore.modify_of_getElem? hx]
         rfl
     | _ => rw [hNone (by intro t h; rw [hx] at h; cases h)]; simp only [SystemState.getTcb?, hx]
 
@@ -1960,10 +1960,9 @@ theorem enqueueRunnableOnCore_queuedOn (st : SystemState) (c : CoreId) (tid : Se
       · rw [if_pos hy, if_pos hy]; rfl
       · rw [if_neg hy, if_neg hy]
         apply SystemState.queuedOn_of_getTcb?
-        have hNe : ¬ (tid.toObjId == y.toObjId) = true :=
-          fun hh => hy (SeLe4n.ThreadId.toObjId_injective _ _ (eq_of_beq hh)).symm
-        simp only [SystemState.rewriteObject, SystemState.getTcb?, RHTable_getElem?_eq_get?]
-        rw [RobinHood.RHTable.get_after_insert_ne st.objects tid.toObjId y.toObjId _ hNe hInv]
+        simp only [SystemState.rewriteObject, SystemState.getTcb?]
+        rw [ObjectStore.getElem?_insert_ne st.objects _
+          (fun hh => hy (SeLe4n.ThreadId.toObjId_injective _ _ hh)) hInv]
     · rw [if_pos rfl, if_neg (fun h => Bool.noConfusion h.2)]
 
 /-- WS-ZA ZA4.5: on a thread that resolves to a TCB and is not yet runnable, the
@@ -2007,7 +2006,7 @@ theorem enqueueRunnableOnCore_preserves_objects_invExt (st : SystemState)
       split
       · exact hInv
       · exact SystemState.runEnqueueAdmitted_objects_invExt _ c tid _
-          (SeLe4n.Kernel.RobinHood.RHTable.insert_preserves_invExt st.objects _ _ hInv)
+          (ObjectStore.invExt_insert st.objects _ _ hInv)
 
 /-- WS-ZA ZA4.5: the enqueue keeps the object store's kernel-level table
 invariant — the `.ready` mark is an insert at a resident key and the link
@@ -2020,7 +2019,7 @@ theorem enqueueRunnableOnCore_objects_invExtK (st : SystemState) (c : CoreId)
   · split
     · exact hK
     · exact SystemState.runEnqueueAdmitted_objects_invExtK _ c tid _
-        (SeLe4n.Kernel.RobinHood.RHTable.insert_preserves_invExtK _ _ _ hK)
+        (ObjectStore.invExtK_insert _ _ _ hK)
   · exact hK
 
 /-- **WS-RR RR8.16** (`v0.35.199`): the enqueue is a `kindPreservingWrite` — its

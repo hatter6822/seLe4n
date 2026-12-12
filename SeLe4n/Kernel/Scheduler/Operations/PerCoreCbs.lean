@@ -517,7 +517,7 @@ theorem setThreadCpuAffinity_getSchedContext? (st : SystemState)
     have hPostNone : st'.getSchedContext? scId'' = none := by
       apply SystemState.getSchedContext?_none_of_tcb _ scId'' { tcb with cpuAffinity := affinity }
       rw [RHTable_getElem?_eq_get?, hObjEq, hKey]
-      exact RobinHood.RHTable.get_after_insert_eq st.objects targetTid.toObjId _ hInv
+      exact ObjectStore.getElem?_insert_self st.objects targetTid.toObjId _ hInv
     have hPreNone : st.getSchedContext? scId'' = none := by
       apply SystemState.getSchedContext?_none_of_tcb _ scId'' tcb
       rw [RHTable_getElem?_eq_get?, hKey]; exact hTcbGet
@@ -525,8 +525,7 @@ theorem setThreadCpuAffinity_getSchedContext? (st : SystemState)
   · -- different object id: the lookup is framed (`.get?` method form).
     have hframe : (st.objects.insert targetTid.toObjId (.tcb { tcb with cpuAffinity := affinity })).get? scId''.toObjId
         = st.objects.get? scId''.toObjId :=
-      RobinHood.RHTable.get_after_insert_ne st.objects targetTid.toObjId scId''.toObjId _
-        (fun he => hKey (eq_of_beq he).symm) hInv
+      ObjectStore.getElem?_insert_ne st.objects _ hKey hInv
     unfold SystemState.getSchedContext?
     rw [hObjEq]
     simp only [RHTable_getElem?_eq_get?]

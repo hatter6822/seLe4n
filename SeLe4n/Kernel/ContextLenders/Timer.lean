@@ -38,10 +38,9 @@ theorem contextStackViewsAgree_insert {st : SystemState} {k : SeLe4n.ObjId} {o :
     (hB : objBindingWords (some o) = objBindingWords st.objects[k]?) :
     contextStackViewsAgree st { st with objects := st.objects.insert k o } := by
   have hIns : (st.objects.insert k o)[k]? = some o := by
-    simp only [RHTable_getElem?_eq_get?]; exact RobinHood.RHTable.get_after_insert_eq _ _ _ hInv
+    simp only [RHTable_getElem?_eq_get?]; exact ObjectStore.getElem?_insert_self _ _ _ hInv
   have hNe : ∀ x, ¬ k = x → (st.objects.insert k o)[x]? = st.objects[x]? := fun x hx => by
-    simp only [RHTable_getElem?_eq_get?]
-    exact RobinHood.RHTable.get_after_insert_ne _ _ _ _ (fun hb => hx (eq_of_beq hb)) hInv
+    exact ObjectStore.getElem?_insert_ne _ _ (Ne.symm hx) hInv
   refine ⟨fun s => ?_, fun r => ?_, fun r => ?_, fun x => ?_⟩
   · rw [contextStackHead_eq_obj, contextStackHead_eq_obj]
     show objStackHead (st.objects.insert k o)[s.toObjId]? = _
@@ -297,10 +296,10 @@ theorem of_insert {st st' : SystemState} {k : SeLe4n.ObjId} {o : KernelObject}
     (hG : bindingViewsGrow ctx st st') (hI : st'.objects.invExt) : LendersStep ctx st st' := by
   have hIns : st'.objects[k]? = some o := by
     rw [hObj]; simp only [RHTable_getElem?_eq_get?]
-    exact RobinHood.RHTable.get_after_insert_eq _ _ _ hInv
+    exact ObjectStore.getElem?_insert_self _ _ _ hInv
   have hNe : ∀ x, x ≠ k → st'.objects[x]? = st.objects[x]? := fun x hx => by
     rw [hObj]; simp only [RHTable_getElem?_eq_get?]
-    exact RobinHood.RHTable.get_after_insert_ne _ _ _ _ (fun hb => hx (eq_of_beq hb).symm) hInv
+    exact ObjectStore.getElem?_insert_ne _ _ hx hInv
   refine ⟨fun hL => lendingLabelsEqual_of_grow hL (contextStacksShrink_of_slot k hNe ?_ ?_ ?_) hG, hI⟩
   · intro s r hs hr
     rw [hIns, hH] at hr
@@ -328,14 +327,12 @@ theorem updateTcb_grow (st : SystemState) (t : SeLe4n.ThreadId) (f : TCB → TCB
         = st.objects.insert t.toObjId (.tcb (f x)) := rfl
     have hIns : ({ st with objects := st.objects.insert t.toObjId (.tcb (f x)) } : SystemState).objects[t.toObjId]?
         = some (.tcb (f x)) := by
-      simp only [RHTable_getElem?_eq_get?]
-      exact RobinHood.RHTable.get_after_insert_eq _ _ _ hInv
+      exact ObjectStore.getElem?_insert_self _ _ _ hInv
     refine of_insert hInv hObj (by rw [hO0]; rfl) (by rw [hO0]; rfl) (by rw [hO0]; rfl)
       (bindingViewsGrow_of_tcbSlot (fun y hy => ?_) hIns (fun s hs => hT x s hG hs)
         (fun s o hs ho => hO x s o hG hs ho)) hI
     show objBindingWords (st.objects.insert t.toObjId _)[y]? = _
-    simp only [RHTable_getElem?_eq_get?]
-    rw [RobinHood.RHTable.get_after_insert_ne _ _ _ _ (fun hb => hy (eq_of_beq hb).symm) hInv]
+    rw [ObjectStore.getElem?_insert_ne _ _ hy hInv]
 
 /-- **A context rewritten keeping its stack head**, its thread word naming a
 thread labelled as the context. -/
@@ -351,12 +348,11 @@ theorem rewriteObject_schedContext_grow {st : SystemState} {scId : SeLe4n.SchedC
   have hIns : (st.rewriteObject scId.toObjId (.schedContext sc') hA).objects[scId.toObjId]?
       = some (.schedContext sc') := by
     rw [hObj]; simp only [RHTable_getElem?_eq_get?]
-    exact RobinHood.RHTable.get_after_insert_eq _ _ _ hInv
+    exact ObjectStore.getElem?_insert_self _ _ _ hInv
   refine of_insert hInv hObj (by rw [hRaw]; exact hR) (by rw [hRaw]; rfl) (by rw [hRaw]; rfl)
     (bindingViewsGrow_of_schedContextSlot (fun y hy => ?_) hIns hC)
     (RecordsFrame.rewriteObject_schedContext h sc' hA hInv).invExt
-  rw [hObj]; simp only [RHTable_getElem?_eq_get?]
-  rw [RobinHood.RHTable.get_after_insert_ne _ _ _ _ (fun hb => hy (eq_of_beq hb).symm) hInv]
+  rw [hObj, ObjectStore.getElem?_insert_ne _ _ hy hInv]
 
 end LendersStep
 

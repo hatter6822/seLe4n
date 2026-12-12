@@ -1,3 +1,33 @@
+## v0.37.143 — the rest of the kernel reads the object store through its interface
+
+WS-SX SX53.3 part 3.7.4.11, the last of the four parts that move the proofs
+onto the object store's interface. This part covers every `Kernel/` directory
+the first three parts did not: the scheduler, scheduling contexts, context
+lenders, information flow, the service registry, the kernel records, queue
+labels, slot confinement and the cross-subsystem invariants.
+
+- **Lookups after writes go through the interface.** These proofs use
+  `ObjectStore.getElem?_insert_self`, `getElem?_insert_ne`,
+  `getElem?_insert`, `invExt_insert`, `invExtK_insert`, `modify_of_getElem?`
+  and `invExt_mapValueAt` in bracket form, with plain equalities where they
+  split on `BEq`. Where a `BEq` hypothesis is still stated, the lookup takes
+  it through `beq_iff_eq`.
+- **The time-slice agreement is stated over the store.** `tsAgree` in the
+  per-core invariant suite now relates two `ObjectStore`s by their bracket
+  lookups. `untypedRegionsDisjoint`'s same-region proof reads the pre-state
+  through brackets too.
+- **No interface lemma is added**: the lemmas from the first two parts cover
+  every site.
+- **What stays on the table**:
+  - the per-root mapping tables (`mappings`, `mappingEpochs`), which are row
+    3.8's;
+  - the run queue's own tables;
+  - the sites that use the table's own mechanics (the `mapValueAt` algebra over
+    `get?`, `findsKey`, the empty table). The swap (3.7.4.13) replaces each of
+    these.
+- One proof in `PerCoreCbs` keeps the `.get?` method form on purpose, as its
+  comment says, so the store-read census counts it as before.
+
 ## v0.37.142 — IPC reads the object store through its interface
 
 WS-SX SX53.3 part 3.7.4.10, the third of the four parts that move the proofs

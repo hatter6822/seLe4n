@@ -2404,14 +2404,14 @@ theorem schedContextUnbind_runQueueStage_of_dequeued (vScId : SeLe4n.ValidObjId)
           exact (((SystemState.StateMono.of_objects rfl).trans
             ((SystemState.StateMono.insert hInv rfl
               (SystemState.objStateMono_nonTcb (by rw [show st.objects[vScId.val]? = _ from hScRaw]; rfl) rfl)).trans
-            (SystemState.StateMono.updateTcb (RobinHood.RHTable.insert_preserves_invExt _ _ _ hInv) tid (by tcb_state_mono)))) tid).1 hR0
+            (SystemState.StateMono.updateTcb (ObjectStore.invExt_insert _ _ _ hInv) tid (by tcb_state_mono)))) tid).1 hR0
         case hHome =>
           obtain ⟨r, hRC⟩ := Option.isSome_iff_exists.mp hW
           have hR0 := hD.runnable (runningCoreOf?_some_currentOnCore hRC)
           exact ((SystemState.StateMono.of_objects rfl).trans
             ((SystemState.StateMono.insert hInv rfl
               (SystemState.objStateMono_nonTcb (by rw [show st.objects[vScId.val]? = _ from hScRaw]; rfl) rfl)).trans
-            (SystemState.StateMono.updateTcb (RobinHood.RHTable.insert_preserves_invExt _ _ _ hInv) tid (by tcb_state_mono)))).homedOn
+            (SystemState.StateMono.updateTcb (ObjectStore.invExt_insert _ _ _ hInv) tid (by tcb_state_mono)))).homedOn
             hR0.activeAt (homedOn_determineTargetCore st tid)
       · dsimp only [] at hStep
         cases hStep

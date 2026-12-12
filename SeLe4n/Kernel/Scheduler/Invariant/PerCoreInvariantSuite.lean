@@ -2266,13 +2266,13 @@ theorem objects_insert_tcb_sameReg_preserves_schedulerInvariantStructuralRegNodu
       { st with objects := st.objects.insert tid.toObjId (.tcb tcb') } := by
   -- getTcb? at the inserted key, and the frame for every other key.
   have hself : ({ st with objects := st.objects.insert tid.toObjId (.tcb tcb') } : SystemState).getTcb? tid = some tcb' := by
-    simp only [SystemState.getTcb?, RHTable_getElem?_eq_get?]
-    rw [RobinHood.RHTable.get_after_insert_eq st.objects tid.toObjId _ hInv]
+    simp only [SystemState.getTcb?]
+    rw [ObjectStore.getElem?_insert_self st.objects tid.toObjId _ hInv]
   have hne : ∀ x : SeLe4n.ThreadId, x ≠ tid → ({ st with objects := st.objects.insert tid.toObjId (.tcb tcb') } : SystemState).getTcb? x = st.getTcb? x := by
     intro x hx
     have hNe : ¬ (tid.toObjId == x.toObjId) = true := fun h => hx (SeLe4n.ThreadId.toObjId_injective _ _ (eq_of_beq h)).symm
-    simp only [SystemState.getTcb?, RHTable_getElem?_eq_get?]
-    rw [RobinHood.RHTable.get_after_insert_ne st.objects tid.toObjId x.toObjId _ hNe hInv]
+    simp only [SystemState.getTcb?]
+    rw [ObjectStore.getElem?_insert_ne st.objects _ (fun e => hNe (beq_iff_eq.mpr e.symm)) hInv]
   have hSome : ∀ x : SeLe4n.ThreadId, (st.getTcb? x).isSome → (({ st with objects := st.objects.insert tid.toObjId (.tcb tcb') } : SystemState).getTcb? x).isSome := by
     intro x hx
     by_cases hEq : x = tid
@@ -2367,13 +2367,13 @@ theorem updatePipBoost_preserves_schedulerInvariantStructuralRegNodup_smp
         · -- oldPrio ≠ newPrio: rebucket the boot run queue.
           -- getTcb? facts for `st'` (the objects insert).
           have hself : ({ st with objects := st.objects.insert tid.toObjId (.tcb tcb') } : SystemState).getTcb? tid = some tcb' := by
-            simp only [SystemState.getTcb?, RHTable_getElem?_eq_get?]
-            rw [RobinHood.RHTable.get_after_insert_eq st.objects tid.toObjId _ hInv]
+            simp only [SystemState.getTcb?]
+            rw [ObjectStore.getElem?_insert_self st.objects tid.toObjId _ hInv]
           have hne : ∀ x : SeLe4n.ThreadId, x ≠ tid → ({ st with objects := st.objects.insert tid.toObjId (.tcb tcb') } : SystemState).getTcb? x = st.getTcb? x := by
             intro x hx
             have hNe : ¬ (tid.toObjId == x.toObjId) = true := fun h => hx (SeLe4n.ThreadId.toObjId_injective _ _ (eq_of_beq h)).symm
-            simp only [SystemState.getTcb?, RHTable_getElem?_eq_get?]
-            rw [RobinHood.RHTable.get_after_insert_ne st.objects tid.toObjId x.toObjId _ hNe hInv]
+            simp only [SystemState.getTcb?]
+            rw [ObjectStore.getElem?_insert_ne st.objects _ (fun e => hNe (beq_iff_eq.mpr e.symm)) hInv]
           -- The rebucket: remove tid then re-insert at the new priority; the
           -- KSC-1 key-change flag wraps the write.
           refine markKeyChangeFor_preserves_schedulerInvariantStructuralRegNodup_smp _ _ _ ?_
@@ -2504,12 +2504,12 @@ theorem storeObject_tcb_preserves_schedulerInvariantStructuralRegNodup_smp
   · intro x hx
     by_cases hEq : x = tid
     · subst hEq
-      simp only [SystemState.getTcb?, hobj, RHTable_getElem?_eq_get?]
-      rw [RobinHood.RHTable.get_after_insert_eq st.objects x.toObjId _ hInv]; rfl
+      simp only [SystemState.getTcb?, hobj]
+      rw [ObjectStore.getElem?_insert_self st.objects x.toObjId _ hInv]; rfl
     · have hNe : ¬ (tid.toObjId == x.toObjId) = true := fun h =>
         hEq (SeLe4n.ThreadId.toObjId_injective _ _ (eq_of_beq h)).symm
-      simp only [SystemState.getTcb?, hobj, RHTable_getElem?_eq_get?]
-      rw [RobinHood.RHTable.get_after_insert_ne st.objects tid.toObjId x.toObjId _ hNe hInv]
+      simp only [SystemState.getTcb?, hobj]
+      rw [ObjectStore.getElem?_insert_ne st.objects _ (fun e => hNe (beq_iff_eq.mpr e.symm)) hInv]
       simpa only [SystemState.getTcb?, RHTable_getElem?_eq_get?] using hx
   · intro c x txcb hcur htcb
     by_cases hEq : x = tid
@@ -2522,13 +2522,13 @@ theorem storeObject_tcb_preserves_schedulerInvariantStructuralRegNodup_smp
       rw [hOld] at htcb
       have hxt : txcb = tcb := (Option.some.injEq _ _).mp htcb.symm
       refine ⟨tcb', ?_, by rw [hEqReg, hxt]⟩
-      simp only [SystemState.getTcb?, hobj, RHTable_getElem?_eq_get?]
-      rw [RobinHood.RHTable.get_after_insert_eq st.objects x.toObjId _ hInv]
+      simp only [SystemState.getTcb?, hobj]
+      rw [ObjectStore.getElem?_insert_self st.objects x.toObjId _ hInv]
     · have hNe : ¬ (tid.toObjId == x.toObjId) = true := fun h =>
         hEq (SeLe4n.ThreadId.toObjId_injective _ _ (eq_of_beq h)).symm
       refine ⟨txcb, ?_, rfl⟩
-      simp only [SystemState.getTcb?, hobj, RHTable_getElem?_eq_get?]
-      rw [RobinHood.RHTable.get_after_insert_ne st.objects tid.toObjId x.toObjId _ hNe hInv]
+      simp only [SystemState.getTcb?, hobj]
+      rw [ObjectStore.getElem?_insert_ne st.objects _ (fun e => hNe (beq_iff_eq.mpr e.symm)) hInv]
       simpa only [SystemState.getTcb?, RHTable_getElem?_eq_get?] using htcb
 
 /-- WS-SM SM5.I.8 (IPC dual-queue atom): a *conditional* TCB link-patch — insert
@@ -2537,7 +2537,7 @@ characterisation: every slot is unchanged, except the patched TCB key whose valu
 becomes `.tcb (f o)`.  The patch is self-guarding (it never touches a non-TCB
 slot), so it preserves `invExt` and the object kind everywhere.  This is the
 building block for `endpointQueueRemove`'s ≤4 conditional inserts. -/
-theorem condTcbPatch_get? (objs objs' : RobinHood.RHTable SeLe4n.ObjId KernelObject)
+theorem condTcbPatch_get? (objs objs' : ObjectStore)
     (hInv : objs.invExt) (k? : Option SeLe4n.ThreadId) (f : TCB → TCB)
     (hNew : objs' = (match k? with
       | none => objs
@@ -2556,7 +2556,7 @@ theorem condTcbPatch_get? (objs objs' : RobinHood.RHTable SeLe4n.ObjId KernelObj
       cases o with
       | tcb ot =>
         simp only [hNew, hk]
-        refine ⟨RobinHood.RHTable.insert_preserves_invExt objs k.toObjId (.tcb (f ot)) hInv, ?_⟩
+        refine ⟨ObjectStore.invExt_insert objs k.toObjId (.tcb (f ot)) hInv, ?_⟩
         intro a obj0 ha
         rw [RHTable_getElem?_insert objs k.toObjId (.tcb (f ot)) hInv a]
         split
@@ -2856,12 +2856,12 @@ theorem getTcb?_isSome_insert_tcb (st : SystemState) (tid : SeLe4n.ThreadId) (v 
     (({ st with objects := st.objects.insert tid.toObjId (.tcb v) } : SystemState).getTcb? x).isSome := by
   by_cases hxt : x = tid
   · rw [hxt]
-    simp only [SystemState.getTcb?, RHTable_getElem?_eq_get?,
-      RobinHood.RHTable.get_after_insert_eq st.objects tid.toObjId _ hInv, Option.isSome_some]
+    simp only [SystemState.getTcb?,
+      ObjectStore.getElem?_insert_self st.objects tid.toObjId _ hInv, Option.isSome_some]
   · have hNe : ¬ (tid.toObjId == x.toObjId) = true :=
       fun hh => hxt (SeLe4n.ThreadId.toObjId_injective _ _ (eq_of_beq hh)).symm
-    simp only [SystemState.getTcb?, RHTable_getElem?_eq_get?]
-    rw [RobinHood.RHTable.get_after_insert_ne st.objects tid.toObjId x.toObjId _ hNe hInv]
+    simp only [SystemState.getTcb?]
+    rw [ObjectStore.getElem?_insert_ne st.objects _ (fun e => hNe (beq_iff_eq.mpr e.symm)) hInv]
     exact hx
 
 /-- WS-SM SM5.I.8 (general run-queue frame): if core `c`'s run queue is unchanged
@@ -3251,51 +3251,49 @@ theorem revertPriorityInheritance_preserves_allThreadsTimeSlicePositive (st : Sy
 -- assumptions (coincidences handled automatically).
 -- ----------------------------------------------------------------------------
 
-private def tsAgree (base T : RobinHood.RHTable SeLe4n.ObjId KernelObject) : Prop :=
-  ∀ k t, T.get? k = some (.tcb t) → ∃ t0, base.get? k = some (.tcb t0) ∧ t.timeSlice = t0.timeSlice
+private def tsAgree (base T : ObjectStore) : Prop :=
+  ∀ (k : SeLe4n.ObjId) (t : TCB), T[k]? = some (.tcb t) → ∃ t0, base[k]? = some (.tcb t0) ∧ t.timeSlice = t0.timeSlice
 
-private theorem tsAgree_rfl (base : RobinHood.RHTable SeLe4n.ObjId KernelObject) : tsAgree base base :=
+private theorem tsAgree_rfl (base : ObjectStore) : tsAgree base base :=
   fun _ t h => ⟨t, h, rfl⟩
 
-private theorem tsAgree_insert_tcb {base T : RobinHood.RHTable SeLe4n.ObjId KernelObject}
+private theorem tsAgree_insert_tcb {base T : ObjectStore}
     {K : SeLe4n.ObjId} {v t0 : TCB}
     (hA : tsAgree base T) (hInvT : T.invExt)
-    (hbase : base.get? K = some (.tcb t0)) (hv : v.timeSlice = t0.timeSlice) :
+    (hbase : base[K]? = some (.tcb t0)) (hv : v.timeSlice = t0.timeSlice) :
     tsAgree base (T.insert K (.tcb v)) := by
   intro k t hk
-  by_cases hkK : (K == k) = true
-  · have hKk : K = k := eq_of_beq hkK
-    subst hKk
-    rw [RobinHood.RHTable.get_after_insert_eq T K (.tcb v) hInvT] at hk
+  by_cases hkK : K = k
+  · subst hkK
+    rw [ObjectStore.getElem?_insert_self T K (.tcb v) hInvT] at hk
     simp only [Option.some.injEq, KernelObject.tcb.injEq] at hk
     exact ⟨t0, hbase, by rw [← hk]; exact hv⟩
-  · rw [RobinHood.RHTable.get_after_insert_ne T K k (.tcb v) hkK hInvT] at hk
+  · rw [ObjectStore.getElem?_insert_ne T (.tcb v) (Ne.symm hkK) hInvT] at hk
     exact hA k t hk
 
-private theorem tsAgree_insert_nontcb {base T : RobinHood.RHTable SeLe4n.ObjId KernelObject}
+private theorem tsAgree_insert_nontcb {base T : ObjectStore}
     {K : SeLe4n.ObjId} {V : KernelObject}
     (hA : tsAgree base T) (hInvT : T.invExt) (hV : ∀ t, V ≠ .tcb t) :
     tsAgree base (T.insert K V) := by
   intro k t hk
-  by_cases hkK : (K == k) = true
-  · have hKk : K = k := eq_of_beq hkK
-    subst hKk
-    rw [RobinHood.RHTable.get_after_insert_eq T K V hInvT] at hk
+  by_cases hkK : K = k
+  · subst hkK
+    rw [ObjectStore.getElem?_insert_self T K V hInvT] at hk
     simp only [Option.some.injEq] at hk
     exact absurd hk (hV t)
-  · rw [RobinHood.RHTable.get_after_insert_ne T K k V hkK hInvT] at hk
+  · rw [ObjectStore.getElem?_insert_ne T V (Ne.symm hkK) hInvT] at hk
     exact hA k t hk
 
 /-- Peel `endpointQueueRemove`'s two outer (unconditional) inserts — the endpoint
 head/tail update (non-TCB) and the removed-thread link clear (a `timeSlice`-
 preserving TCB update). -/
-private theorem tsAgree_peel_ep_tid {base T : RobinHood.RHTable SeLe4n.ObjId KernelObject}
+private theorem tsAgree_peel_ep_tid {base T : ObjectStore}
     {ep : SeLe4n.ObjId} {e : Endpoint} {tidObj : SeLe4n.ObjId} {cleared t0 : TCB}
     (hA : tsAgree base T) (hI : T.invExt)
     (hbase : base.get? tidObj = some (.tcb t0)) (hv : cleared.timeSlice = t0.timeSlice) :
     tsAgree base ((T.insert ep (.endpoint e)).insert tidObj (.tcb cleared)) :=
   tsAgree_insert_tcb (tsAgree_insert_nontcb hA hI (by intro t; simp))
-    (RobinHood.RHTable.insert_preserves_invExt _ _ _ hI) hbase hv
+    (ObjectStore.invExt_insert _ _ _ hI) hbase hv
 
 /-- Thread `tsAgree` through `endpointQueueRemove`'s conditional successor-patch
 insert (`queueNext`): the inserted `{nextTcb with queuePrev := …, queuePPrev := …}`
@@ -3306,7 +3304,7 @@ stale on the successor.  This statement quotes the record update literally, so i
 had to move with it — the proof did not, because it turns on `timeSlice` alone
 and a record update that names neither field preserves it by `rfl`. -/
 private theorem tsAgree_next_step (st : SystemState) (tcb : TCB)
-    (objs1 : RobinHood.RHTable SeLe4n.ObjId KernelObject)
+    (objs1 : ObjectStore)
     (ha1 : tsAgree st.objects objs1) (hi1 : objs1.invExt) :
     tsAgree st.objects (match tcb.queueNext with
       | none => objs1
@@ -3327,7 +3325,7 @@ private theorem tsAgree_next_step (st : SystemState) (tcb : TCB)
       | tcb nextTcb =>
         simp only []
         obtain ⟨t0, hst, hts⟩ :=
-          ha1 nextTid.toObjId nextTcb (by rw [← RHTable_getElem?_eq_get?]; exact hnl)
+          ha1 nextTid.toObjId nextTcb hnl
         exact tsAgree_insert_tcb ha1 hi1 hst hts
       | endpoint _ | notification _ | cnode _ | vspaceRoot _ | untyped _
       | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ => simpa only [] using ha1
@@ -3382,13 +3380,13 @@ theorem endpointQueueRemove_preserves_allThreadsTimeSlicePositive
                   cases pobj with
                   | tcb prevTcb =>
                     exact ⟨tsAgree_insert_tcb (t0 := prevTcb) (tsAgree_rfl _) hInv
-                        (by rw [← RHTable_getElem?_eq_get?]; exact hpl) rfl,
-                      RobinHood.RHTable.insert_preserves_invExt _ _ _ hInv⟩
+                        hpl rfl,
+                      ObjectStore.invExt_insert _ _ _ hInv⟩
                   | endpoint _ | notification _ | cnode _ | vspaceRoot _ | untyped _
                   | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ => exact ⟨tsAgree_rfl _, hInv⟩
             exact tsAgree_next_step st tcb _ hprev.1 hprev.2
           · -- objs2.invExt
-            repeat (first | exact hInv | apply RobinHood.RHTable.insert_preserves_invExt | split)
+            repeat (first | exact hInv | apply ObjectStore.invExt_insert | split)
       | tcb _ | cnode _ | notification _ | vspaceRoot _ | untyped _
       | schedContext _ | reply _ | frame _ | pageTable _ | asidPool _ => simp [hep] at hStep
   intro x tcb' hx
@@ -3405,11 +3403,8 @@ private theorem allThreadsTimeSlicePositive_of_tsAgree {st st' : SystemState}
     (hA : tsAgree st.objects st'.objects) (h : allThreadsTimeSlicePositive st) :
     allThreadsTimeSlicePositive st' := by
   intro x tcb' hx
-  have hx' : st'.objects.get? x.toObjId = some (.tcb tcb') := by
-    rw [← RHTable_getElem?_eq_get?]; exact (SystemState.getTcb?_eq_some_iff st' x tcb').mp hx
-  obtain ⟨t0, h0, hts⟩ := hA x.toObjId tcb' hx'
-  have h0' : st.getTcb? x = some t0 := by
-    rw [SystemState.getTcb?_eq_some_iff, RHTable_getElem?_eq_get?]; exact h0
+  obtain ⟨t0, h0, hts⟩ := hA x.toObjId tcb' ((SystemState.getTcb?_eq_some_iff st' x tcb').mp hx)
+  have h0' : st.getTcb? x = some t0 := (SystemState.getTcb?_eq_some_iff st x t0).mpr h0
   rw [hts]; exact h x t0 h0'
 
 /-- `storeObject` of a `timeSlice`-preserving TCB update preserves
@@ -3424,18 +3419,11 @@ private theorem storeObject_tcb_preserves_allThreads {st st' : SystemState}
   intro k t hk
   by_cases hktid : k = tid.toObjId
   · subst hktid
-    have hself : st'.objects.get? tid.toObjId = some (.tcb tcb') := by
-      rw [← RHTable_getElem?_eq_get?]
-      exact storeObject_objects_eq st st' tid.toObjId (.tcb tcb') hInv hStore
-    rw [hself] at hk
+    rw [storeObject_objects_eq st st' tid.toObjId (.tcb tcb') hInv hStore] at hk
     simp only [Option.some.injEq, KernelObject.tcb.injEq] at hk
-    refine ⟨tcb, ?_, ?_⟩
-    · rw [← RHTable_getElem?_eq_get?]; exact (SystemState.getTcb?_eq_some_iff st tid tcb).mp hpre
-    · rw [← hk]; exact hts
-  · have hne : st'.objects.get? k = st.objects.get? k := by
-      rw [← RHTable_getElem?_eq_get?, ← RHTable_getElem?_eq_get?]
-      exact storeObject_objects_ne st st' tid.toObjId k (.tcb tcb') hktid hInv hStore
-    rw [hne] at hk
+    refine ⟨tcb, (SystemState.getTcb?_eq_some_iff st tid tcb).mp hpre, ?_⟩
+    rw [← hk]; exact hts
+  · rw [storeObject_objects_ne st st' tid.toObjId k (.tcb tcb') hktid hInv hStore] at hk
     exact ⟨t, hk, rfl⟩
 
 /-- The cross-core wake preserves `allThreadsTimeSlicePositive` (its state
@@ -3566,14 +3554,13 @@ private theorem allThreadsTimeSlicePositive_of_insert_pos {st result : SystemSta
     (hpos : tcb'.timeSlice > 0) (h : allThreadsTimeSlicePositive st) :
     allThreadsTimeSlicePositive result := by
   intro x t hx
-  rw [SystemState.getTcb?_eq_some_iff, hobj, RHTable_getElem?_eq_get?] at hx
+  rw [SystemState.getTcb?_eq_some_iff, hobj] at hx
   by_cases hxtid : x.toObjId = tid.toObjId
-  · rw [hxtid, RobinHood.RHTable.get_after_insert_eq _ _ _ hInv] at hx
+  · rw [hxtid, ObjectStore.getElem?_insert_self _ _ _ hInv] at hx
     simp only [Option.some.injEq, KernelObject.tcb.injEq] at hx
     rw [← hx]; exact hpos
-  · rw [RobinHood.RHTable.get_after_insert_ne _ _ _ _
-        (by intro he; exact hxtid (eq_of_beq he).symm) hInv] at hx
-    exact h x t (by rw [SystemState.getTcb?_eq_some_iff, RHTable_getElem?_eq_get?]; exact hx)
+  · rw [ObjectStore.getElem?_insert_ne _ _ hxtid hInv] at hx
+    exact h x t (by rw [SystemState.getTcb?_eq_some_iff]; exact hx)
 
 /-- Inserting a SchedContext (a non-TCB object) preserves `allThreadsTimeSlicePositive`
 (the budget-tick SchedContext-write cases). -/
@@ -3632,7 +3619,7 @@ theorem timerTickBudgetOnCore_preserves_allThreadsTimeSlicePositive
           allThreadsTimeSlicePositive_of_insert_schedContext hInv rfl h
         have hInv1 : ({ st with objects := st.objects.insert scId.toObjId (.schedContext scNew) }
             : SystemState).objects.invExt :=
-          RobinHood.RHTable.insert_preserves_invExt st.objects scId.toObjId _ hInv
+          ObjectStore.invExt_insert st.objects scId.toObjId _ hInv
         have h2 : allThreadsTimeSlicePositive (replenishOnCore
             { st with objects := st.objects.insert scId.toObjId (.schedContext scNew) }
             c scId) :=
@@ -3670,7 +3657,7 @@ theorem timerTickBudgetOnCore_preserves_allThreadsTimeSlicePositive
           allThreadsTimeSlicePositive_of_insert_schedContext hInv rfl h
         have hInv1 : ({ st with objects := st.objects.insert scId.toObjId (.schedContext scNew) }
             : SystemState).objects.invExt :=
-          RobinHood.RHTable.insert_preserves_invExt st.objects scId.toObjId _ hInv
+          ObjectStore.invExt_insert st.objects scId.toObjId _ hInv
         have h2 : allThreadsTimeSlicePositive (replenishOnCore
             { st with objects := st.objects.insert scId.toObjId (.schedContext scNew) }
             c scId) :=
@@ -3739,8 +3726,8 @@ theorem timerTickBudgetOnCore_preserves_runQueueSafetyOnCore
           (fun x hx => getTcb?_isSome_insert_tcb st tid tcbR hInv x hx) h
       have hself : ({ st with objects := st.objects.insert tid.toObjId (.tcb tcbR) }
           : SystemState).getTcb? tid = some tcbR := by
-        simp only [SystemState.getTcb?, RHTable_getElem?_eq_get?]
-        rw [RobinHood.RHTable.get_after_insert_eq st.objects tid.toObjId _ hInv]
+        simp only [SystemState.getTcb?]
+        rw [ObjectStore.getElem?_insert_self st.objects tid.toObjId _ hInv]
       exact runEnqueueOnCore_preserves_runQueueSafetyOnCore _ c tid _ tcbR hself hst'
     · -- case #2: not preempted, decrement time-slice (object insert only)
       simp only [Prod.mk.injEq] at hStep
@@ -3767,7 +3754,7 @@ theorem timerTickBudgetOnCore_preserves_runQueueSafetyOnCore
               rw [getTcb?_insert_schedContext_eq st _ scId sc scNew hInv hOldSc rfl x]; exact hx) h
         have hInv1 : ({ st with objects := st.objects.insert scId.toObjId (.schedContext scNew) }
             : SystemState).objects.invExt :=
-          RobinHood.RHTable.insert_preserves_invExt st.objects scId.toObjId _ hInv
+          ObjectStore.invExt_insert st.objects scId.toObjId _ hInv
         have h2 := replenishOnCore_preserves_runQueueSafetyOnCore
           { st with objects := st.objects.insert scId.toObjId (.schedContext scNew) }
           c scId c h1
@@ -3824,7 +3811,7 @@ theorem timerTickBudgetOnCore_preserves_runQueueSafetyOnCore
               rw [getTcb?_insert_schedContext_eq st _ scId sc scNew hInv hOldSc rfl x]; exact hx) h
         have hInv1 : ({ st with objects := st.objects.insert scId.toObjId (.schedContext scNew) }
             : SystemState).objects.invExt :=
-          RobinHood.RHTable.insert_preserves_invExt st.objects scId.toObjId _ hInv
+          ObjectStore.invExt_insert st.objects scId.toObjId _ hInv
         have h2 := replenishOnCore_preserves_runQueueSafetyOnCore
           { st with objects := st.objects.insert scId.toObjId (.schedContext scNew) }
           c scId c h1
@@ -4346,8 +4333,8 @@ theorem saveOutgoingContextOnCore_preserves_allThreadsTimeSlicePositive (st : Sy
             have hpost : (saveOutgoingContextOnCore st c₀).getTcb? tid
                 = some { outTcb with registerContext := st.machine.regsOnCore c₀ } := by
               simp only [saveOutgoingContextOnCore, hcur, SystemState.updateTcb_eq_of_some hout]
-              simp only [SystemState.getTcb?, RHTable_getElem?_eq_get?]
-              rw [RobinHood.RHTable.get_after_insert_eq st.objects tid.toObjId _ hInv]
+              simp only [SystemState.getTcb?]
+              rw [ObjectStore.getElem?_insert_self st.objects tid.toObjId _ hInv]
             rw [hpost, Option.some.injEq] at htcb'
             refine ⟨outTcb, hout, ?_⟩
             rw [← htcb']
@@ -4355,9 +4342,8 @@ theorem saveOutgoingContextOnCore_preserves_allThreadsTimeSlicePositive (st : Sy
               hEq (ThreadId.toObjId_injective _ _ (by simpa using he)).symm
             have hpost : (saveOutgoingContextOnCore st c₀).getTcb? tid = st.getTcb? tid := by
               simp only [saveOutgoingContextOnCore, hcur, SystemState.updateTcb_eq_of_some hout]
-              simp only [SystemState.getTcb?, RHTable_getElem?_eq_get?]
-              rw [RobinHood.RHTable.get_after_insert_ne st.objects outTid.toObjId tid.toObjId
-                _ hNeO hInv]
+              simp only [SystemState.getTcb?]
+              rw [ObjectStore.getElem?_insert_ne st.objects _ (fun e => hNeO (beq_iff_eq.mpr e.symm)) hInv]
             rw [hpost] at htcb'
             exact ⟨tcb', htcb', rfl⟩
 

@@ -342,11 +342,10 @@ theorem insert {st st' : SystemState} {k : SeLe4n.ObjId} {o : KernelObject}
     by_cases hx : x = k
     · subst hx
       have e : (st.objects.insert x o)[x]? = some o :=
-        RobinHood.RHTable.get_after_insert_eq st.objects x o hInv
+        ObjectStore.getElem?_insert_self st.objects x o hInv
       rw [e]; exact h
     · have e : (st.objects.insert k o)[x]? = st.objects[x]? :=
-        RobinHood.RHTable.get_after_insert_ne st.objects k x o
-          (by intro h'; exact hx (eq_of_beq h').symm) hInv
+        ObjectStore.getElem?_insert_ne st.objects o hx hInv
       rw [e]
 
 /-- A step whose every post-state context was in the pre-state, unchanged,
@@ -778,14 +777,13 @@ theorem of_insert {s : SeLe4n.SchedContextId} {st st' : SystemState} {o : Kernel
     rw [hO] at hx
     by_cases hk : t.toObjId = s.toObjId
     · have e : (st.objects.insert s.toObjId o)[s.toObjId]? = some o :=
-        RobinHood.RHTable.get_after_insert_eq st.objects s.toObjId o hInv
+        ObjectStore.getElem?_insert_self st.objects s.toObjId o hInv
       rw [hk, e] at hx
       cases hx
       obtain ⟨y, hy, hyA⟩ := hT x rfl hA
       exact ⟨y, by rw [getTcb?_eq_some_iff, hk]; exact hy, hyA⟩
     · have e : (st.objects.insert s.toObjId o)[t.toObjId]? = st.objects[t.toObjId]? :=
-        RobinHood.RHTable.get_after_insert_ne st.objects s.toObjId t.toObjId o
-          (by intro h'; exact hk (eq_of_beq h').symm) hInv
+        ObjectStore.getElem?_insert_ne st.objects o hk hInv
       rw [e] at hx
       exact ⟨x, (getTcb?_eq_some_iff _ _ _).mpr hx, hA⟩
   case g =>
@@ -793,8 +791,7 @@ theorem of_insert {s : SeLe4n.SchedContextId} {st st' : SystemState} {o : Kernel
     rw [getSchedContext?_eq_some_iff] at ha ⊢
     rw [hO] at ha
     have e : (st.objects.insert s.toObjId o)[s'.toObjId]? = st.objects[s'.toObjId]? :=
-      RobinHood.RHTable.get_after_insert_ne st.objects s.toObjId s'.toObjId o
-        (by intro h'; exact hne (eq_of_beq h').symm) hInv
+      ObjectStore.getElem?_insert_ne st.objects o hne hInv
     rw [e] at ha; exact ha
 
 /-- A store to `s`'s slot. -/

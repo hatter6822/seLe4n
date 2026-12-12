@@ -3293,7 +3293,7 @@ theorem timerTick_preserves_projection
         have hSchedStep : schedule stInsert = .ok ((), st') := by
           -- AI3-A: timerTick now uses TCB.boostedPriority
           simpa [stInsert, stIT, hCur, hTcbEq] using hStep
-        have hObjInvInsert : stInsert.objects.invExt := RobinHood.RHTable.insert_preserves_invExt st.objects _ _ hObjInv
+        have hObjInvInsert : stInsert.objects.invExt := ObjectStore.invExt_insert st.objects _ _ hObjInv
         rw [schedule_preserves_projection ctx observer stInsert st' hCurSched hAllRunnableSched hObjInvInsert hSchedStep,
             hInsertRqProj, hInsertTickProj]
       · -- Time-slice not expired: insert + tick
@@ -3848,7 +3848,7 @@ theorem endpointQueueRemove_preserves_projection_and_invExt
       rintro o ⟨hp, hi⟩ k v hk
       exact ⟨(objects_insert_preserves_projection_high ctx observer
                 { st with objects := o } k v hk hi).trans hp,
-             RHTable.insert_preserves_invExt _ _ _ hi⟩
+             ObjectStore.invExt_insert _ _ _ hi⟩
     have keyPatch : ∀ (o : RHTable SeLe4n.ObjId KernelObject),
         (projectState ctx observer { st with objects := o } = projectState ctx observer st
           ∧ o.invExt) →
@@ -4771,14 +4771,11 @@ theorem objects_insert_preserves_projection_of_proj_eq
     simp only [projectObjects, SystemState.getObject?]
     cases hObs : objectObservable ctx observer o with
     | true =>
-      simp only [RHTable_getElem?_eq_get?]
       by_cases hEq : oid = o
       · subst hEq
-        rw [RobinHood.RHTable.get_after_insert_eq st.objects oid obj hObjInv]
-        rw [RHTable_getElem?_eq_get?] at hProjEq
+        rw [ObjectStore.getElem?_insert_self st.objects oid obj hObjInv]
         exact hProjEq.symm
-      · rw [RobinHood.RHTable.get_after_insert_ne st.objects oid o obj
-          (fun hb => hEq (eq_of_beq hb)) hObjInv]
+      · rw [ObjectStore.getElem?_insert_ne st.objects obj (Ne.symm hEq) hObjInv]
     | false => rfl
   show (ObservableState.mk (projectObjects ctx observer
                               { st with objects := st.objects.insert oid obj })
@@ -4980,7 +4977,7 @@ theorem setMCPriorityOp_preserves_projection
           objects_insert_preserves_projection_high ctx observer st vTargetTid.val.toObjId _
             hTargetObjHigh hObjInv
         have hObjInvMCP : stAfterMCP.objects.invExt :=
-          SeLe4n.Kernel.RobinHood.RHTable.insert_preserves_invExt _ _ _ hObjInv
+          ObjectStore.invExt_insert _ _ _ hObjInv
         dsimp only [SystemState.rewriteObject] at hStep
         split at hStep
         · -- MCP cap branch: updatePrioritySource + migrate + optional schedule

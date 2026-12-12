@@ -183,7 +183,7 @@ def registerServicePerformImpl (st : SystemState) (reg : ServiceRegistration) : 
       rw [(SystemState.getEndpoint?_eq_some_iff st epId ep).mpr h']
       dsimp only
       unfold SystemState.rewriteObject SystemState.modifyObject
-      rw [RHTable.modify_of_get? h']
+      rw [ObjectStore.modify_of_getElem? h']
       rfl
     · next hN =>
       have hN' : ∀ ep, st.objects[epId]? ≠ some (.endpoint ep) := hN
@@ -316,7 +316,7 @@ def clearServiceRecordImpl (st : SystemState) (e : SeLe4n.ObjId) : SystemState :
     dsimp only
     split
     · unfold SystemState.rewriteObject SystemState.modifyObject
-      rw [RHTable.modify_of_get? h']
+      rw [ObjectStore.modify_of_getElem? h']
       rfl
     · rfl
   · next hN =>
@@ -616,8 +616,7 @@ theorem revokeService_success_removes
     st'.serviceRegistry[sid]? = none := by
   obtain ⟨ep, _, _, rfl⟩ := revokeService_ok hStep
   rw [SystemState.serviceRegistry_getElem?]
-  simp only [RHTable_getElem?_eq_get?]
-  rw [RHTable.get_after_insert_eq _ _ _ hInv]
+  rw [ObjectStore.getElem?_insert_self _ _ _ hInv]
   simp
 
 /-- Revocation preserves scheduler state. -/
@@ -646,39 +645,33 @@ theorem clearServiceRecord_objects_none_iff (st : SystemState) (e : SeLe4n.ObjId
   rcases clearServiceRecord_cases st e with h | ⟨ep, hE, _, h⟩
   · rw [h]
   · rw [h]
-    simp only [RHTable_getElem?_eq_get?]
     by_cases hk : e = k
     · subst hk
-      rw [RHTable.get_after_insert_eq _ _ _ hInv]
-      simp only [RHTable_getElem?_eq_get?] at hE
+      rw [ObjectStore.getElem?_insert_self _ _ _ hInv]
       rw [hE]; simp
-    · rw [RHTable.get_after_insert_ne _ _ _ _ (fun hb => hk (eq_of_beq hb)) hInv]
+    · rw [ObjectStore.getElem?_insert_ne _ _ (Ne.symm hk) hInv]
 
 /-- A successful revocation keeps every key present or absent. -/
 theorem revokeService_objects_none_iff {sid : ServiceId} {st st' : SystemState}
     (hStep : revokeService sid st = .ok ((), st')) (hInv : st.objects.invExt)
     (k : SeLe4n.ObjId) : st'.objects[k]? = none ↔ st.objects[k]? = none := by
   obtain ⟨ep, hE, _, rfl⟩ := revokeService_ok hStep
-  simp only [RHTable_getElem?_eq_get?]
   by_cases hk : SeLe4n.ObjId.ofNat sid.toNat = k
   · subst hk
-    rw [RHTable.get_after_insert_eq _ _ _ hInv]
-    simp only [RHTable_getElem?_eq_get?] at hE
+    rw [ObjectStore.getElem?_insert_self _ _ _ hInv]
     rw [hE]; simp
-  · rw [RHTable.get_after_insert_ne _ _ _ _ (fun hb => hk (eq_of_beq hb)) hInv]
+  · rw [ObjectStore.getElem?_insert_ne _ _ (Ne.symm hk) hInv]
 
 /-- A successful registration keeps every key present or absent. -/
 theorem registerService_objects_none_iff {reg : ServiceRegistration} {st st' : SystemState}
     (hStep : registerService reg st = .ok ((), st')) (hInv : st.objects.invExt)
     (k : SeLe4n.ObjId) : st'.objects[k]? = none ↔ st.objects[k]? = none := by
   obtain ⟨e, ep, _, hE, _, _, rfl⟩ := registerService_ok hStep
-  simp only [RHTable_getElem?_eq_get?]
   by_cases hk : e = k
   · subst hk
-    rw [RHTable.get_after_insert_eq _ _ _ hInv]
-    simp only [RHTable_getElem?_eq_get?] at hE
+    rw [ObjectStore.getElem?_insert_self _ _ _ hInv]
     rw [hE]; simp
-  · rw [RHTable.get_after_insert_ne _ _ _ _ (fun hb => hk (eq_of_beq hb)) hInv]
+  · rw [ObjectStore.getElem?_insert_ne _ _ (Ne.symm hk) hInv]
 
 /-- The one object write the registry makes: an endpoint's service record (its
 flag and the registration's words, `Endpoint.withService`), every other field —
@@ -708,12 +701,11 @@ theorem ServiceRecordRewrite.lookup {o o'} (h : ServiceRecordRewrite o o') (hInv
       o'[k]? = some (.endpoint (ep.withService sv)) := by
   rcases h with rfl | ⟨e, ep, c, hE, rfl⟩
   · exact .inl rfl
-  · simp only [RHTable_getElem?_eq_get?] at hE ⊢
-    by_cases hk : e = k
+  · by_cases hk : e = k
     · subst hk
-      rw [RHTable.get_after_insert_eq _ _ _ hInv]
+      rw [ObjectStore.getElem?_insert_self _ _ _ hInv]
       exact .inr ⟨ep, c, hE, rfl⟩
-    · rw [RHTable.get_after_insert_ne _ _ _ _ (fun hb => hk (eq_of_beq hb)) hInv]
+    · rw [ObjectStore.getElem?_insert_ne _ _ (Ne.symm hk) hInv]
       exact .inl rfl
 
 theorem ServiceRecordRewrite.invExt {o o'} (h : ServiceRecordRewrite o o') (hInv : o.invExt) :

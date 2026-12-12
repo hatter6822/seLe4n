@@ -127,11 +127,10 @@ theorem insert {st st' : SystemState} {k : SeLe4n.ObjId} {o : KernelObject}
     by_cases hx : x = k
     · subst hx
       have e : (st.objects.insert x o)[x]? = some o :=
-        RobinHood.RHTable.get_after_insert_eq st.objects x o hInv
+        ObjectStore.getElem?_insert_self st.objects x o hInv
       rw [e]; exact h
     · have e : (st.objects.insert k o)[x]? = st.objects[x]? :=
-        RobinHood.RHTable.get_after_insert_ne st.objects k x o
-          (by intro h'; exact hx (eq_of_beq h').symm) hInv
+        ObjectStore.getElem?_insert_ne st.objects o hx hInv
       rw [e]
 
 /-- A store whose object holds its slot's yield codes keeps the codes. -/

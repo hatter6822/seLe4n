@@ -132,7 +132,7 @@ theorem updatePipBoostOnCore_getTcb?_pipBoost (st : SystemState) (c : CoreId) (t
     refine ⟨{ tcb with pipBoostCode := SeLe4n.Priority.optCode (computeMaxWaiterPriority st tid) }, ?_,
       SeLe4n.Priority.ofOptCode_optCode _⟩
     rw [SystemState.getTcb?_eq_some_iff]
-    exact RobinHood.RHTable.get_after_insert_eq st.objects tid.toObjId
+    exact ObjectStore.getElem?_insert_self st.objects tid.toObjId
       (.tcb { tcb with pipBoostCode := SeLe4n.Priority.optCode (computeMaxWaiterPriority st tid) }) hInv
 
 -- ============================================================================

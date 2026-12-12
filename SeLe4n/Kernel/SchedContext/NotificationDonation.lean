@@ -767,19 +767,16 @@ theorem schedContextReturnLinks_objects (st : SystemState) (vS : SeLe4n.ValidObj
     SystemState.updateTcb_after_rewriteObject_schedContext_objects st _ _ _ tid tcb _ hInv hT]
   have hScRaw := (SystemState.getSchedContext?_eq_some_iff st _ sc).mp hSc
   have hTRaw := (SystemState.getTcb?_eq_some_iff st _ tcb).mp hT
-  have hInv1 := RobinHood.RHTable.insert_preserves_invExt st.objects vS.val
+  have hInv1 := ObjectStore.invExt_insert st.objects vS.val
     (.schedContext { sc with boundThreadCode := 0 }) hInv
-  simp only [RHTable_getElem?_eq_get?] at hScRaw hTRaw ⊢
   by_cases hT0 : tid.toObjId = oid
   · subst hT0
-    exact Or.inr (Or.inl ⟨tcb, hTRaw, RobinHood.RHTable.get_after_insert_eq _ _ _ hInv1⟩)
-  rw [RobinHood.RHTable.get_after_insert_ne _ tid.toObjId oid _
-    (by simp only [beq_iff_eq]; exact hT0) hInv1]
+    exact Or.inr (Or.inl ⟨tcb, hTRaw, ObjectStore.getElem?_insert_self _ _ _ hInv1⟩)
+  rw [ObjectStore.getElem?_insert_ne _ _ (Ne.symm hT0) hInv1]
   by_cases hS0 : vS.val = oid
   · subst hS0
-    exact Or.inr (Or.inr ⟨sc, hScRaw, RobinHood.RHTable.get_after_insert_eq _ _ _ hInv⟩)
-  rw [RobinHood.RHTable.get_after_insert_ne _ vS.val oid _
-    (by simp only [beq_iff_eq]; exact hS0) hInv]
+    exact Or.inr (Or.inr ⟨sc, hScRaw, ObjectStore.getElem?_insert_self _ _ _ hInv⟩)
+  rw [ObjectStore.getElem?_insert_ne _ _ (Ne.symm hS0) hInv]
   exact Or.inl rfl
 
 /-- **seL4's three writes store the context with its thread link cleared.** -/

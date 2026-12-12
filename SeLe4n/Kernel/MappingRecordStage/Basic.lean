@@ -156,25 +156,23 @@ theorem insert {k : SeLe4n.ObjId} {obj pre : KernelObject}
     (hG : poolsKeptFrom st' st → ghostsKept st' st := by ghosts_kept_given_pools) :
     MappingStage st st' := by
   have hInv : st.objects.invExt → st'.objects.invExt :=
-    fun h => hO ▸ Kernel.RobinHood.RHTable.insert_preserves_invExt st.objects k obj h
+    fun h => hO ▸ ObjectStore.invExt_insert st.objects k obj h
   have hP : poolsKeptFrom st' st := fun h => ⟨hInv h, fun oid => by
     have hAt : st'.objects[k]? = some obj := by
       rw [hO, RHTable_getElem?_eq_get?]
-      exact SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq st.objects k obj h
+      exact ObjectStore.getElem?_insert_self st.objects k obj h
     refine SystemState.asidPoolAt?_of_pointwise hPre hAt (fun j hj => ?_) (hKind ▸ hNotPool) hNotPool oid
     rw [hO, RHTable_getElem?_eq_get?, RHTable_getElem?_eq_get?]
-    exact SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_ne st.objects k j obj
-      (fun hb => hj (eq_of_beq hb).symm) h⟩
+    exact ObjectStore.getElem?_insert_ne st.objects obj hj h⟩
   exact of_mappingFactsKept hInv
     (fun h j => by
       rw [hO]; simp only [RHTable_getElem?_eq_get?]
       by_cases hj : k = j
       · subst hj
-        refine .inr ⟨pre, obj, ?_, SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq st.objects k obj h,
+        refine .inr ⟨pre, obj, ?_, ObjectStore.getElem?_insert_self st.objects k obj h,
           hKind, hNotCnode, hSlots, hMapping⟩
         rw [← RHTable_getElem?_eq_get?]; exact hPre
-      · exact .inl (SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_ne st.objects k j obj
-          (fun hb => hj (eq_of_beq hb)) h)) (hG hP)
+      · exact .inl (ObjectStore.getElem?_insert_ne st.objects obj (Ne.symm hj) h)) (hG hP)
 
 /-- A witnessed in-place rewrite (`rewriteObject`: same kind, never a CNode)
 keeping the object's thread slots and mapping facts. -/

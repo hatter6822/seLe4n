@@ -121,9 +121,7 @@ theorem storeIdleThreadOnCore_objects_ne (st : SystemState) (c : CoreId) (oid : 
     (hInv : st.objects.invExt) (h : (idleThreadId c).toObjId ≠ oid) :
     (storeIdleThreadOnCore st c).objects[oid]? = st.objects[oid]? := by
   rw [storeIdleThreadOnCore_objects]
-  have hNe : ¬(((idleThreadId c).toObjId == oid) = true) := fun heq => h (eq_of_beq heq)
-  simp only [RHTable_getElem?_eq_get?]
-  exact RHTable.get_after_insert_ne st.objects (idleThreadId c).toObjId oid _ hNe hInv
+  exact ObjectStore.getElem?_insert_ne st.objects _ (Ne.symm h) hInv
 
 /-- After the store, core `c`'s idle thread resolves to the ready idle TCB. -/
 theorem storeIdleThreadOnCore_getTcb?_self (st : SystemState) (c : CoreId)

@@ -35,7 +35,7 @@ private theorem saveUpdate_at (st : SystemState) (tid : SeLe4n.ThreadId) (tcb : 
     (st.updateTcb tid fun t => { t with registerContext := rf }).objects[tid.toObjId]? =
       some (.tcb { tcb with registerContext := rf }) := by
   rw [SystemState.updateTcb_eq_of_some hTcb]
-  exact RobinHood.RHTable.get_after_insert_eq st.objects tid.toObjId _ hInv
+  exact ObjectStore.getElem?_insert_self st.objects tid.toObjId _ hInv
 
 /-- **The save preserves the IPC bundle**: it rewrites a field no conjunct
 reads, on one TCB, and a register bank. -/
@@ -120,7 +120,7 @@ theorem updateTcbContext_preserves_ipcInvariantFull (st : SystemState) (tid : Se
       have hAt : (st.updateTcb tid (fun t => { t with registerContext := g t.registerContext })).objects[tid.toObjId]?
           = some (.tcb { tcb with registerContext := g tcb.registerContext }) := by
         rw [SystemState.updateTcb_eq_of_some hT]
-        exact RobinHood.RHTable.get_after_insert_eq st.objects tid.toObjId _ hObjInv
+        exact ObjectStore.getElem?_insert_self st.objects tid.toObjId _ hObjInv
       have hFrame : ∀ oid : SeLe4n.ObjId, oid ≠ tid.toObjId →
           (st.updateTcb tid (fun t => { t with registerContext := g t.registerContext })).objects[oid]?
             = st.objects[oid]? :=

@@ -299,8 +299,8 @@ theorem enqueueRunnableOnCore_makes_ready (st : SystemState) (c : CoreId)
   have hM : ({ st with objects := (st.objects.insert tid.toObjId
       (.tcb (tcb.setIpcState .ready))) } : SystemState).getTcb? tid
         = some (tcb.setIpcState .ready) := by
-    simp only [SystemState.getTcb?_eq_some_iff, RHTable_getElem?_eq_get?]
-    exact RobinHood.RHTable.get_after_insert_eq st.objects tid.toObjId _ hInv
+    simp only [SystemState.getTcb?_eq_some_iff]
+    exact ObjectStore.getElem?_insert_self st.objects tid.toObjId _ hInv
   have h := (enqueueRunnableOnCore_objectsAgree_marked st c tid tcb hTcb hFresh).getTcb? tid
   rw [hM] at h
   cases e : (enqueueRunnableOnCore st c tid).getTcb? tid with
@@ -376,8 +376,8 @@ theorem enqueueRunnableOnCore_getTcb?_ne (st : SystemState) (c : CoreId)
     · rw [(enqueueRunnableOnCore_objectsAgree_marked st c tid tcb hTcb hR).getTcb? other]
       have hNeO : ¬ (tid.toObjId == other.toObjId) = true := fun he =>
         hNe (ThreadId.toObjId_injective _ _ (by simpa using he)).symm
-      simp only [SystemState.getTcb?, RHTable_getElem?_eq_get?]
-      rw [RobinHood.RHTable.get_after_insert_ne st.objects tid.toObjId other.toObjId _ hNeO hInv]
+      simp only [SystemState.getTcb?]
+      rw [ObjectStore.getElem?_insert_ne st.objects _ (fun e => hNeO (beq_iff_eq.mpr e.symm)) hInv]
     · simp only [enqueueRunnableOnCore, SystemState.getTcbWitnessed?_eq_some hTcb, hR, if_true]
 
 /-- WS-ZA ZA4.5: a thread other than the woken one that resolves after the
@@ -568,11 +568,9 @@ theorem enqueueRunnableOnCore_objectsAgreeOffRunLinks_of_ready
     by_cases hEq : oid = tid.toObjId
     · subst hEq
       rw [hObjTcb]
-      simp only [RHTable_getElem?_eq_get?]
-      exact SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq st.objects tid.toObjId (.tcb tcb) hInv
+      exact ObjectStore.getElem?_insert_self st.objects tid.toObjId (.tcb tcb) hInv
     · simp only [RHTable_getElem?_eq_get?]
-      exact SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_ne st.objects tid.toObjId oid (.tcb tcb)
-        (by simp only [beq_iff_eq]; exact fun h => hEq h.symm) hInv
+      exact ObjectStore.getElem?_insert_ne st.objects (.tcb tcb) hEq hInv
 
 /-- WS-SM SM6.A/SM6.B (keystone, wake form): the cross-core `wakeThread` of an
 already-`.ready` thread changes the object store only off the run-queue links. -/
@@ -1476,7 +1474,7 @@ theorem setThreadCpuAffinity_sets_affinity (st : SystemState)
   subst h
   simp only [SystemState.getTcb?_eq_some_iff, RHTable_getElem?_eq_get?,
     SystemState.rewriteObject_objects]
-  exact RobinHood.RHTable.get_after_insert_eq st.objects targetTid.toObjId _ hInv
+  exact ObjectStore.getElem?_insert_self st.objects targetTid.toObjId _ hInv
 
 /-- WS-SM SM5.C.8 (preservation): `setThreadCpuAffinity` preserves the RobinHood
 object-store invariant — its only write is the target TCB's `cpuAffinity` save
@@ -1526,9 +1524,8 @@ theorem setThreadCpuAffinity_getTcb?_ne (st : SystemState)
       have hNeT : targetTid ≠ other := fun he => hNe he.symm
       have hNeO : ¬ (targetTid.toObjId == other.toObjId) = true := fun he =>
         hNeT (ThreadId.toObjId_injective _ _ (by simpa using he))
-      simp only [SystemState.getTcb?, RHTable_getElem?_eq_get?, SystemState.rewriteObject_objects]
-      rw [RobinHood.RHTable.get_after_insert_ne st.objects targetTid.toObjId
-        other.toObjId _ hNeO hInv]
+      simp only [SystemState.getTcb?, SystemState.rewriteObject_objects]
+      rw [ObjectStore.getElem?_insert_ne st.objects _ (fun e => hNeO (beq_iff_eq.mpr e.symm)) hInv]
 
 /-- WS-SM SM5.C.8 (composition with the wake target): after binding `targetTid`
 to `some c`, the thread's wake target (`determineTargetCore`) is `c` — the

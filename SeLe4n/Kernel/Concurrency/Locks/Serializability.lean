@@ -1081,19 +1081,18 @@ theorem updateObjectAt_get? (s : SystemState) (oid k : SeLe4n.ObjId)
     cases hg : s.objects.get? k with
     | none => simp [hg]
     | some o =>
-        show (s.objects.insert k (f o)).get? k = (some o).map f
-        rw [SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_eq s.objects k (f o) hExt]
+        show (s.objects.insert k (f o))[k]? = (some o).map f
+        rw [ObjectStore.getElem?_insert_self s.objects k (f o) hExt]
         rfl
   · rw [if_neg hk]
     cases hg : s.objects.get? oid with
     | none => rfl
     | some o =>
-        show (s.objects.insert oid (f o)).get? k = s.objects.get? k
-        exact SeLe4n.Kernel.RobinHood.RHTable.get_after_insert_ne s.objects oid k (f o)
-          (by simp [Ne.symm hk]) hExt
+        show (s.objects.insert oid (f o))[k]? = s.objects.get? k
+        exact ObjectStore.getElem?_insert_ne s.objects (f o) hk hExt
 
 /-- WS-SM SM3.E.5: `updateObjectAt` preserves the RHTable extension invariant
-(the `insert` branch via `RHTable.insert_preserves_invExt`; the absent branch is
+(the `insert` branch via `ObjectStore.invExt_insert`; the absent branch is
 the identity). -/
 theorem updateObjectAt_preserves_invExt (s : SystemState) (oid : SeLe4n.ObjId)
     (f : KernelObject → KernelObject) (hExt : s.objects.invExt) :
@@ -1102,7 +1101,7 @@ theorem updateObjectAt_preserves_invExt (s : SystemState) (oid : SeLe4n.ObjId)
   cases hg : s.objects.get? oid with
   | none => exact hExt
   | some obj =>
-      exact SeLe4n.Kernel.RobinHood.RHTable.insert_preserves_invExt s.objects oid
+      exact ObjectStore.invExt_insert s.objects oid
         (f obj) hExt
 
 /-- WS-SM SM3.E.5 (observational write/write commute — the realistic

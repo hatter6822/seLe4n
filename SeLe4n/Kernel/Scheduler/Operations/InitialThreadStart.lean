@@ -126,7 +126,7 @@ theorem startFresh_ready {st : SystemState} {tid : SeLe4n.ThreadId} {tcb : TCB}
       (.tcb { tcb with threadState := .Ready })) } : SystemState).getTcb? tid =
         some { tcb with threadState := .Ready } := by
     rw [SystemState.getTcb?_eq_some_iff]
-    exact RHTable.get_after_insert_eq st.objects _ _ hInv
+    exact ObjectStore.getElem?_insert_self st.objects _ _ hInv
   have hA : ({ st with objects := (st.objects.insert tid.toObjId
       (.tcb { tcb with threadState := .Ready })) } : SystemState).runEnqueueAdmits
         (determineTargetCore st tid) tid = st.runEnqueueAdmits (determineTargetCore st tid) tid := by
@@ -163,7 +163,7 @@ theorem startInitialThreadOnCore_objectsAgree {st : SystemState} {tid : SeLe4n.T
       (.tcb { tcb with threadState := .Ready })) } : SystemState).getTcb? tid =
         some { tcb with threadState := .Ready } := by
     rw [SystemState.getTcb?_eq_some_iff]
-    exact RHTable.get_after_insert_eq st.objects _ _ hInv
+    exact ObjectStore.getElem?_insert_self st.objects _ _ hInv
   have hG := startFresh_ready hT hInv
   rw [hNR] at hG
   simp only [Bool.not_true, Bool.or_eq_false_iff, Bool.not_eq_false'] at hG
@@ -187,7 +187,7 @@ theorem startInitialThreadOnCore_scheduler {st : SystemState} {tid : SeLe4n.Thre
       (.tcb { tcb with threadState := .Ready })) } : SystemState).getTcb? tid =
         some { tcb with threadState := .Ready } := by
     rw [SystemState.getTcb?_eq_some_iff]
-    exact RHTable.get_after_insert_eq st.objects _ _ hInv
+    exact ObjectStore.getElem?_insert_self st.objects _ _ hInv
   have hG := startFresh_ready hT hInv
   rw [hNR] at hG
   simp only [Bool.not_true, Bool.or_eq_false_iff, Bool.not_eq_false'] at hG
@@ -237,7 +237,7 @@ theorem startInitialThreadOnCore_eq_of_declined {st : SystemState} {tid : SeLe4n
       (.tcb { tcb with threadState := .Ready })) } : SystemState).getTcb? tid =
         some { tcb with threadState := .Ready } := by
     rw [SystemState.getTcb?_eq_some_iff]
-    exact RHTable.get_after_insert_eq st.objects _ _ hInv
+    exact ObjectStore.getElem?_insert_self st.objects _ _ hInv
   unfold enqueueRunnableOnCore
   rw [SystemState.getTcbWitnessed?_eq_some hT1]
   have hG := startFresh_ready hT hInv
@@ -253,7 +253,7 @@ theorem startInitialThreadOnCore_objects_self {st : SystemState} {tid : SeLe4n.T
     ∃ t', (startInitialThreadOnCore st tid).objects[tid.toObjId]? = some (.tcb t') ∧
       t'.withoutRunLinks = (startedThread tcb).withoutRunLinks :=
   (startInitialThreadOnCore_objectsAgree hT hNR hInv).get_tcb
-    (RHTable.get_after_insert_eq _ _ _ (RHTable.insert_preserves_invExt _ _ _ hInv))
+    (ObjectStore.getElem?_insert_self _ _ _ (ObjectStore.invExt_insert _ _ _ hInv))
 
 /-- **WS-BP BP7.11** (frame): every other key is untouched off TCB run-queue
 fields (the enqueue links the thread beside its queue neighbours). -/
@@ -261,7 +261,6 @@ theorem startInitialThreadOnCore_objects_ne {st : SystemState} {tid : SeLe4n.Thr
     (k : SeLe4n.ObjId) (hNe : tid.toObjId ≠ k) (hInv : st.objects.invExt) :
     ((startInitialThreadOnCore st tid).objects[k]?).map KernelObject.withoutRunLinks =
       (st.objects[k]?).map KernelObject.withoutRunLinks := by
-  have hNeB : ¬(tid.toObjId == k) = true := fun h => hNe (eq_of_beq h)
   cases hT : st.getTcb? tid with
   | none =>
     unfold startInitialThreadOnCore
@@ -272,13 +271,13 @@ theorem startInitialThreadOnCore_objects_ne {st : SystemState} {tid : SeLe4n.Thr
     cases hNR : startFresh st tid with
     | true =>
       rw [startInitialThreadOnCore_objectsAgree hT hNR hInv k]
-      show (((st.objects.insert _ _).insert _ _).get? k).map _ = (st.objects.get? k).map _
-      rw [RHTable.get_after_insert_ne _ _ _ _ hNeB (RHTable.insert_preserves_invExt _ _ _ hInv),
-        RHTable.get_after_insert_ne _ _ _ _ hNeB hInv]
+      show (((st.objects.insert _ _).insert _ _)[k]?).map _ = (st.objects[k]?).map _
+      rw [ObjectStore.getElem?_insert_ne _ _ (Ne.symm hNe) (ObjectStore.invExt_insert _ _ _ hInv),
+        ObjectStore.getElem?_insert_ne _ _ (Ne.symm hNe) hInv]
     | false =>
       rw [startInitialThreadOnCore_eq_of_declined hT hNR hInv]
-      show ((st.objects.insert _ _).get? k).map _ = (st.objects.get? k).map _
-      rw [RHTable.get_after_insert_ne _ _ _ _ hNeB hInv]
+      show ((st.objects.insert _ _)[k]?).map _ = (st.objects[k]?).map _
+      rw [ObjectStore.getElem?_insert_ne _ _ (Ne.symm hNe) hInv]
 
 /-- **WS-BP BP7.11**: the start writes the run queue (ghost queues and concrete
 ends) and the reschedule-pending flags (the KSC-1 accumulator the enqueue
@@ -363,7 +362,7 @@ theorem startInitialThreadOnCore_preserves_allTablesInvExtK (st : SystemState)
     | none => rw [SystemState.updateTcb_eq_self_of_none hT]; exact h
     | some tcb =>
       rw [SystemState.updateTcb_eq_of_some hT]
-      exact RHTable.insert_preserves_invExtK _ _ _ h
+      exact ObjectStore.invExtK_insert _ _ _ h
   exact enqueueRunnableOnCore_objects_invExtK _ _ tid hK1
 
 /-- **WS-BP BP7.11**: **what the start can leave at a key** — the pre-state's
@@ -396,8 +395,8 @@ theorem startInitialThreadOnCore_objects_cases (st : SystemState)
         exact ⟨tcb, t', hT0, rfl, Or.inr (Or.inr ht)⟩
       | false =>
         rw [startInitialThreadOnCore_eq_of_declined hT hNR hInv] at hObj
-        change (st.objects.insert _ _).get? _ = _ at hObj
-        rw [RHTable.get_after_insert_eq _ _ _ hInv] at hObj
+        change (st.objects.insert _ _)[_]? = _ at hObj
+        rw [ObjectStore.getElem?_insert_self _ _ _ hInv] at hObj
         cases hObj; exact ⟨tcb, _, hT0, rfl, Or.inr (Or.inl rfl)⟩
   · obtain ⟨o₀, h₀, ho⟩ := KernelObject.map_withoutRunLinks_eq_some
       (startInitialThreadOnCore_objects_ne k hEq hInv) hObj
@@ -441,7 +440,7 @@ theorem startInitialThreadOnCore_getTcb?_isSome (st : SystemState)
       have : (startInitialThreadOnCore st tid).getTcb? tid =
           some { tcb with threadState := .Ready } := by
         rw [SystemState.getTcb?_eq_some_iff, startInitialThreadOnCore_eq_of_declined hT hNR hInv]
-        exact RHTable.get_after_insert_eq st.objects _ _ hInv
+        exact ObjectStore.getElem?_insert_self st.objects _ _ hInv
       rw [this]; rfl
   · obtain ⟨o', h', ho⟩ := KernelObject.map_withoutRunLinks_eq_some
       (startInitialThreadOnCore_objects_ne _ hEq hInv).symm hObj
@@ -641,7 +640,7 @@ theorem startInitialThreadOnCore_queuedOn_self {st : SystemState} {tid : SeLe4n.
       (.tcb { tcb with threadState := .Ready })) } : SystemState).getTcb? tid =
         some { tcb with threadState := .Ready } := by
     rw [SystemState.getTcb?_eq_some_iff]
-    exact RHTable.get_after_insert_eq st.objects _ _ hInv
+    exact ObjectStore.getElem?_insert_self st.objects _ _ hInv
   have hG := startFresh_ready hT hInv
   rw [hNR] at hG
   simp only [Bool.not_true, Bool.or_eq_false_iff, Bool.not_eq_false'] at hG

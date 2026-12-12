@@ -259,7 +259,7 @@ theorem setMCPriorityOnCore_confinedToCores (st st' : SystemState)
                 vTargetTid.val ec fuel =
               waiterChainWriteSet st vTargetTid.val ec fuel := by
             rintro o t' ec fuel rfl hAff hIpc
-            have hInvR := SeLe4n.Kernel.RobinHood.RHTable.insert_preserves_invExt
+            have hInvR := ObjectStore.invExt_insert
               st.objects vTargetTid.val.toObjId (.tcb t') hObjInv
             obtain ⟨hH, hE⟩ := PriorityInheritance.chainShape_of_tcbFields _ st
               (insertTcb_tcbChainFields st
@@ -271,7 +271,7 @@ theorem setMCPriorityOnCore_confinedToCores (st st' : SystemState)
             (observableSlotsConfinedToCores.append (hSilent _ ?_ ?_)
               (applyPriorityChangeOnCore_confinedToCores _ st' vTargetTid.val _ newMCP
                 executingCore true sgi
-                (SeLe4n.Kernel.RobinHood.RHTable.insert_preserves_invExt _ _ _ hObjInv) hStep))
+                (ObjectStore.invExt_insert _ _ _ hObjInv) hStep))
           · intro c hc
             simp only [List.nil_append, List.mem_append, List.mem_cons, List.not_mem_nil,
               or_false] at hc ⊢

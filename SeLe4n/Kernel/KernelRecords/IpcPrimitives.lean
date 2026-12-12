@@ -124,10 +124,9 @@ theorem updateTcb (st : SystemState) (t : SeLe4n.ThreadId) {f : TCB → TCB}
     have hO := (SystemState.getTcb?_eq_some_iff _ _ _).mp hT
     refine ⟨fun k => ?_, rfl, hP, hInv', hF, rfl⟩
     show rootViewOf (st.objects.insert t.toObjId _)[k]? = _
-    simp only [RHTable_getElem?_eq_get?] at hO ⊢
     by_cases hx : t.toObjId = k
-    · subst hx; rw [RobinHood.RHTable.get_after_insert_eq _ _ _ hInv, hO]; rfl
-    · rw [RobinHood.RHTable.get_after_insert_ne _ _ _ _ (fun hb => hx (eq_of_beq hb)) hInv]
+    · subst hx; rw [ObjectStore.getElem?_insert_self _ _ _ hInv, hO]; rfl
+    · rw [ObjectStore.getElem?_insert_ne _ _ (Ne.symm hx) hInv]
 
 end RecordsStep
 
