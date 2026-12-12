@@ -87,6 +87,14 @@ noncomputable def mapValueAt (s : ObjectStore) (id : SeLe4n.ObjId)
     (f : KernelObject → KernelObject) : ObjectStore :=
   ⟨s.slots.modify id.val (Option.map f), s.count, s.cap, by simp [s.hCap]⟩
 
+/-- `f o`, out of line but specialised to each `f`: `mapValueAtImpl` calls it
+between taking the cell out of its slot and putting it back, so the cell's
+rebuild follows no branch of `f` and reuses the cell (a join after an inlined
+`f`'s branches made a fresh cell on every rewrite). -/
+@[noinline, specialize] def rewriteObject (f : KernelObject → KernelObject) (o : KernelObject) :
+    KernelObject :=
+  f o
+
 /-- **`mapValueAt` as compiled**: the slot holds `none` while `f` runs, so `f`
 receives the cell's only reference on an exclusively owned store and rewrites
 it in place.  `Array.modify` would build a monadic closure around the update;
@@ -100,7 +108,7 @@ builds no closure (`mapValueAt_eq_impl`). -/
       let slots := s.slots.set id.val none h
       match cell with
       | some o =>
-        ⟨slots.set id.val (some (f o)) (by simp [slots, h]), s.count, s.cap,
+        ⟨slots.set id.val (some (rewriteObject f o)) (by simp [slots, h]), s.count, s.cap,
           by simp [slots, s.hCap]⟩
       | none => ⟨slots, s.count, s.cap, by simp [slots, s.hCap]⟩
     else s
@@ -121,7 +129,7 @@ private theorem modify_eq_self {a : Array (Option KernelObject)} {i : Nat}
 
 @[csimp] theorem mapValueAt_eq_impl : @mapValueAt = @mapValueAtImpl := by
   funext s id f
-  unfold mapValueAt mapValueAtImpl
+  unfold mapValueAt mapValueAtImpl rewriteObject
   by_cases h : id.val < s.slots.size
   · simp only [dif_pos h]
     generalize hv : s.slots[id.val] = cell
