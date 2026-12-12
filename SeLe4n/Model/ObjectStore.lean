@@ -95,11 +95,15 @@ builds no closure (`mapValueAt_eq_impl`). -/
 @[specialize] def mapValueAtImpl (s : ObjectStore) (id : SeLe4n.ObjId)
     (f : KernelObject → KernelObject) : ObjectStore :=
   if h : id.val < s.slots.size then
-    match s.slots[id.val] with
-    | some o =>
-      ⟨(s.slots.set id.val none h).set id.val (some (f o)) (by simp [h]), s.count, s.cap,
-        by simp [s.hCap]⟩
-    | none => s
+    if s.slots[id.val].isSome then
+      let cell := s.slots[id.val]
+      let slots := s.slots.set id.val none h
+      match cell with
+      | some o =>
+        ⟨slots.set id.val (some (f o)) (by simp [slots, h]), s.count, s.cap,
+          by simp [slots, s.hCap]⟩
+      | none => ⟨slots, s.count, s.cap, by simp [slots, s.hCap]⟩
+    else s
   else s
 
 /-- An array whose slot `i` already holds what `g` makes of it is its own
@@ -120,15 +124,18 @@ private theorem modify_eq_self {a : Array (Option KernelObject)} {i : Nat}
   unfold mapValueAt mapValueAtImpl
   by_cases h : id.val < s.slots.size
   · simp only [dif_pos h]
-    split
-    · next o hv =>
+    generalize hv : s.slots[id.val] = cell
+    cases cell with
+    | some o =>
+      simp only [Option.isSome_some, if_true]
       congr 1
       apply Array.ext
       · simp
       · intro j h1 h2
         simp only [Array.getElem_set, Array.getElem_modify]
         split <;> simp_all
-    · next hv =>
+    | none =>
+      simp only [Option.isSome_none, Bool.false_eq_true, if_false]
       have := modify_eq_self (a := s.slots) (i := id.val) (g := Option.map f)
         (fun hi => by rw [hv]; rfl)
       simp only [this]
@@ -168,11 +175,15 @@ around the update (`insertNoResize_eq_impl`). -/
 @[noinline] def insertNoResizeImpl (s : ObjectStore) (id : SeLe4n.ObjId) (obj : KernelObject) :
     ObjectStore :=
   if h : id.val < s.slots.size then
-    match s.slots[id.val] with
+    let cell := s.slots[id.val]
+    let slots := s.slots.set id.val none h
+    match cell with
     | some _ =>
-      ⟨(s.slots.set id.val none h).set id.val (some obj) (by simp [h]), s.count, s.cap,
-        by simp [s.hCap]⟩
-    | none => ⟨s.slots.set id.val (some obj), s.count + 1, s.cap, by simp [s.hCap]⟩
+      ⟨slots.set id.val (some obj) (by simp [slots, h]), s.count, s.cap,
+        by simp [slots, s.hCap]⟩
+    | none =>
+      ⟨slots.set id.val (some obj) (by simp [slots, h]), s.count + 1, s.cap,
+        by simp [slots, s.hCap]⟩
   else s
 
 @[csimp] theorem insertNoResize_eq_impl : @insertNoResize = @insertNoResizeImpl := by
@@ -180,15 +191,24 @@ around the update (`insertNoResize_eq_impl`). -/
   unfold insertNoResize insertNoResizeImpl
   by_cases h : id.val < s.slots.size
   · simp only [dif_pos h]
-    split
-    · next o hv =>
+    generalize hv : s.slots[id.val] = cell
+    cases cell with
+    | some o =>
+      dsimp only
       congr 1
       apply Array.ext
       · simp
       · intro j h1 h2
         simp only [Array.getElem_set, Array.getElem_modify]
         split <;> simp_all
-    · rfl
+    | none =>
+      dsimp only
+      congr 1
+      apply Array.ext
+      · simp
+      · intro j h1 h2
+        simp only [Array.getElem_set]
+        split <;> simp_all
   · simp only [dif_neg h]
 
 /-- The store with its array extended to `n` slots (no shorter than it was). -/
