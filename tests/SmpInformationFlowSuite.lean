@@ -3144,7 +3144,15 @@ private def probeState : SystemState :=
   -- The queued threads go on through the kernel's own enqueue, so their TCBs
   -- carry the run-queue links the selector walks.
   let queued := (base.runEnqueueOnCore c0 lowQueued ⟨40⟩).runEnqueueOnCore c1 highQueued ⟨50⟩
+  -- The low endpoint and the probe CNode are written once more, last, with the
+  -- values the builder stored for them.  The theorem-level checks read those
+  -- two objects, and the object array spans the builder's ASID pool ids
+  -- (past `0x10_0000`), far beyond what the kernel can reduce; written last,
+  -- their lookups follow from `ObjectStore.getElem?_insert'` instead.  The
+  -- run-time checks still read every object off the built store.
   { queued with
+      objects := (queued.objects.insert lowEndpoint (.endpoint {})).insert probeCNode
+        (.cnode probeCNodeValue)
       scheduler := (queued.scheduler.setCurrentOnCore c0 (some lowCurrent)).setCurrentOnCore
         c1 (some highCurrent) }
 
@@ -3154,11 +3162,18 @@ private def midObserver : IfObserver := IfObserver.ofLabel midLabel
 private def highObserver : IfObserver := IfObserver.ofLabel highLabel
 
 /-- The fixture's CNode really is in the store, as the exact value the slot
-assertions read.  `KernelObject` has no `DecidableEq` (its CNode arm is
-RHTable-backed), so this is a definitional computation rather than a `decide`;
-it doubles as the fixture non-vacuity gate for §3.8. -/
+assertions read.  It follows from the store's insert lemma (the fixture writes
+the CNode last), and it doubles as the fixture non-vacuity gate for §3.8. -/
 private theorem probeState_holds_probeCNode :
-    probeState.objects[probeCNode]? = some (.cnode probeCNodeValue) := by rfl
+    probeState.objects[probeCNode]? = some (.cnode probeCNodeValue) := by
+  simp only [probeState, SeLe4n.Model.ObjectStore.getElem?_insert', beq_self_eq_true, if_true]
+
+/-- The low endpoint is in the store, as the empty endpoint (written last, like
+the probe CNode). -/
+private theorem probeState_holds_lowEndpoint :
+    probeState.objects[lowEndpoint]? = some (.endpoint {}) := by
+  simp only [probeState, SeLe4n.Model.ObjectStore.getElem?_insert', beq_self_eq_true, if_true]
+  rw [if_neg (by decide)]
 
 /-- The capability the observer at `(c, L)` sees in `probeCNode`'s `slot`,
 read **through the observable state** rather than through `projectCNode`.
@@ -3174,7 +3189,11 @@ private def cnodeSlotThroughView (c : CoreId) (L : SecurityLabel) (slot : SeLe4n
 it is the fixture's actual object and not an assumed one. -/
 private theorem lowEndpoint_view_low :
     (ObservableState.onCore probeLabeling c0 lowLabel probeState).objects lowEndpoint
-      = some (.endpoint {}) := by rfl
+      = some (.endpoint {}) := by
+  simp only [onCore_objects, projectObjects, SystemState.getObject?, probeState_holds_lowEndpoint,
+    show objectObservable probeLabeling (IfObserver.ofLabel lowLabel) lowEndpoint = true by decide,
+    if_true, Option.map_some]
+  rfl
 
 /-- …and the **same** value as the high observer sees it — derived from
 `visibilityLe` alone, not recomputed.  This is the content half of the `objects`
@@ -3303,6 +3322,15 @@ private def runObserverChecks : IO Unit := do
       lowEquivalent_smp_iff_forall_observer probeLabeling lowLabel probeState probeState
      true)
 
+/-- No projection reads the machine timer: `ext_fragments` delivers the whole
+view from its two fragments.  Stated over any state and instantiated at the
+fixture, because the kernel cannot reduce the fixture's object array. -/
+private theorem onCore_timer_irrelevant (ctx : LabelingContext) (c : CoreId)
+    (L : SecurityLabel) (st : SystemState) (t : Nat) :
+    ObservableState.onCore ctx c L { st with machine := { st.machine with timer := t } }
+      = ObservableState.onCore ctx c L st :=
+  ObservableState.ext_fragments rfl rfl
+
 /-- §3.2  The field partition: the per-core components are core-restricted and
 the shared components are not.  Every claim here is *computed* on the fixture,
 so a projection re-pointed at the wrong core fails the run. -/
@@ -3359,7 +3387,7 @@ private def runPartitionChecks : IO Unit := do
       have _h : ObservableState.onCore probeLabeling c lowLabel
             { probeState with machine := { probeState.machine with timer := 987654 } }
           = ObservableState.onCore probeLabeling c lowLabel probeState :=
-        ObservableState.ext_fragments rfl rfl
+        onCore_timer_irrelevant probeLabeling c lowLabel probeState 987654
       true))
 
 /-- §3.3  The decidable slice: it decides, it refutes soundly, and it is
@@ -4137,20 +4165,34 @@ private theorem c0_ne_c1 : c0 ≠ c1 := by decide
 private theorem c2_ne_c1 : c2 ≠ c1 := by decide
 private theorem c3_ne_c1 : c3 ≠ c1 := by decide
 
+/-- A current-thread write on core `c₀` is confined to `c₀`.  This and the next
+lemma are stated over any state and instantiated at the fixture: their `rfl`
+frames compare two states, which over the fixture would make the kernel reduce
+its object array. -/
+private theorem currentWrite_confined (st : SystemState) (c₀ : CoreId)
+    (v : Option SeLe4n.ThreadId) :
+    observableSlotsConfinedToCore st { st with scheduler := st.scheduler.setCurrentOnCore c₀ v } c₀ :=
+  ⟨fun _ _ => rfl,
+   fun c hc => SchedulerState.setCurrentOnCore_currentOnCore_ne _ c₀ c v (Ne.symm hc),
+   fun _ _ => rfl, fun _ _ => rfl, fun _ _ => rfl, fun _ _ => rfl⟩
+
+/-- A current-thread write moves no shared component. -/
+private theorem currentWrite_sharedUnchanged (ctx : LabelingContext) (observer : IfObserver)
+    (st : SystemState) (c₀ : CoreId) (v : Option SeLe4n.ThreadId) :
+    sharedViewUnchanged ctx observer st { st with scheduler := st.scheduler.setCurrentOnCore c₀ v } :=
+  sharedViewUnchanged_of_state_frames ctx observer (fun _ _ => rfl) rfl rfl rfl rfl
+
 /-- The core-1 write is confined to core 1 — the §2 premise of
 `crossCoreNonInterference`, discharged from the SM4.B per-core store/load
 algebra. -/
 private theorem remoteCoreWrite_confined :
     observableSlotsConfinedToCore niState remoteCoreWriteState c1 :=
-  ⟨fun _ _ => rfl,
-   fun c hc => SchedulerState.setCurrentOnCore_currentOnCore_ne _ c1 c none (Ne.symm hc),
-   fun _ _ => rfl, fun _ _ => rfl, fun _ _ => rfl, fun _ _ => rfl⟩
+  currentWrite_confined niState c1 none
 
 /-- …and it moves no shared component at all. -/
 private theorem remoteCoreWrite_sharedUnchanged :
     sharedViewUnchanged niLabeling niLowObserver niState remoteCoreWriteState :=
-  sharedViewUnchanged_of_state_frames niLabeling niLowObserver
-    (fun _ _ => rfl) rfl rfl rfl rfl
+  currentWrite_sharedUnchanged niLabeling niLowObserver niState c1 none
 
 /-- Plan Theorem 3.3.1 instantiated at each of the three bystander cores. -/
 private theorem remoteCoreWrite_invisible_on_c0 :
@@ -5677,6 +5719,15 @@ private def runSchedulingChannelBoundChecks : IO Unit := do
   assertBool "the distinguishing value is well outside a 3-entry alphabet"
     (decide (4242 > (schedState.scheduler.domainSchedule.length)))
 
+/-- A current-thread write off the boot core leaves the global projection,
+which reads the boot core.  Stated over any state, for the reason given at
+`currentWrite_confined`. -/
+private theorem currentWrite_off_boot_projectState (ctx : LabelingContext) (L : SecurityLabel)
+    (st : SystemState) {c : CoreId} (h : bootCoreId ≠ c) (v : Option SeLe4n.ThreadId) :
+    projectState ctx (IfObserver.ofLabel L) { st with scheduler := st.scheduler.setCurrentOnCore c v }
+      = projectState ctx (IfObserver.ofLabel L) st :=
+  onCore_setCurrentOnCore_ne ctx L st h v
+
 /-- §4.9  The catch-all constructors need their confinement premise. -/
 private def runCatchAllPremiseChecks : IO Unit := do
   IO.println "--- §4.9 the four catch-all constructors need hConfined ---"
@@ -5685,7 +5736,7 @@ private def runCatchAllPremiseChecks : IO Unit := do
   assertBool "a core-1 write preserves the global (boot-core) projection"
     (have _h : projectState niLabeling niLowObserver remoteCoreWriteState
         = projectState niLabeling niLowObserver niState :=
-      onCore_setCurrentOnCore_ne niLabeling lowLabel niState
+      currentWrite_off_boot_projectState niLabeling lowLabel niState
         (by decide : bootCoreId ≠ c1) none
      true)
   -- … and yet it MOVES core 1's own view.  So "the global projection is
