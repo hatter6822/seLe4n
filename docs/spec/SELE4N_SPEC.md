@@ -8213,6 +8213,20 @@ Every kernel object has a decidable well-formedness predicate:
   `[0x7006, 0x7146)`, upper range `[0x7200, 0xE200)` (57,856 ids).  The boot
   refuses a range that ends past `maxObjects` (`objIdRangesPlaced`), and the
   pools keep the bound (`idPoolsPlaced.dense`).
+- **The object store is an array indexed by id** (`v0.37.143`, SX53.3 part
+  3.7.4.13).  `SystemState.objects : ObjectStore` holds one cell per id, so a
+  lookup and a write each touch one cell, with no hash, probe sequence or
+  load-factor reserve.  An insert past the array's capacity grows it to
+  `max (2·capacity) (id+1)` cells; on a deployed state no insert does: every id
+  the object index holds is below `maxObjects` (`SystemState.objectIndexBounded`,
+  part of `bookkeepingAgrees`), the boot checks its own ids
+  (`bootObjIdsIndexed`, the last conjunct of `objIdRangesPlaced`) and every id
+  a retype draws lies in its pool's range (`idPoolsPlaced.windowObjId_lt`).  A
+  retype's heap charge counts the grown array where its insert does not fit
+  (`storeInsertGrowHeapBytes`, over a window `storeWindowGrowHeapBytes`).
+  `invExt` keeps its name as the store's well-formedness (its count is the
+  number of stored objects).  The Robin Hood table remains only as the per-root
+  mapping maps, which 3.8 retires.
 - **Every refusal is read exactly** (`v0.37.130`, SX53.3 part 3.7.3).  An
   insert at a present key never resizes (`RHTable.resizeDue`), so no admission
   asks that a table be found in place: the load conditions `findsInPlace` and
