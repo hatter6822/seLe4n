@@ -95,29 +95,46 @@ builds no closure (`mapValueAt_eq_impl`). -/
 @[specialize] def mapValueAtImpl (s : ObjectStore) (id : SeLe4n.ObjId)
     (f : KernelObject → KernelObject) : ObjectStore :=
   if h : id.val < s.slots.size then
-    let v := s.slots[id.val]
-    ⟨(s.slots.set id.val none h).set id.val (v.map f) (by simp [h]), s.count, s.cap,
-      by simp [s.hCap]⟩
+    match s.slots[id.val] with
+    | some o =>
+      ⟨(s.slots.set id.val none h).set id.val (some (f o)) (by simp [h]), s.count, s.cap,
+        by simp [s.hCap]⟩
+    | none => s
   else s
+
+/-- An array whose slot `i` already holds what `g` makes of it is its own
+rewrite. -/
+private theorem modify_eq_self {a : Array (Option KernelObject)} {i : Nat}
+    {g : Option KernelObject → Option KernelObject}
+    (h : ∀ hi : i < a.size, g a[i] = a[i]) : a.modify i g = a := by
+  apply Array.ext
+  · simp
+  · intro j h1 h2
+    simp only [Array.getElem_modify]
+    split
+    · next e => subst e; exact h h2
+    · rfl
 
 @[csimp] theorem mapValueAt_eq_impl : @mapValueAt = @mapValueAtImpl := by
   funext s id f
   unfold mapValueAt mapValueAtImpl
-  split
-  · next h =>
-    congr 1
-    apply Array.ext
-    · simp
-    · intro j h1 h2
-      simp only [Array.getElem_set, Array.getElem_modify]
-      split <;> simp_all
-  · next h =>
-    have : s.slots.modify id.val (Option.map f) = s.slots := by
+  by_cases h : id.val < s.slots.size
+  · simp only [dif_pos h]
+    split
+    · next o hv =>
+      congr 1
       apply Array.ext
       · simp
       · intro j h1 h2
-        simp only [Array.getElem_modify]
+        simp only [Array.getElem_set, Array.getElem_modify]
         split <;> simp_all
+    · next hv =>
+      have := modify_eq_self (a := s.slots) (i := id.val) (g := Option.map f)
+        (fun hi => by rw [hv]; rfl)
+      simp only [this]
+  · simp only [dif_neg h]
+    have := modify_eq_self (a := s.slots) (i := id.val) (g := Option.map f)
+      (fun hi => absurd hi h)
     simp only [this]
 
 /-- Rewrite the object at `id` by `f`, if one is stored there (`mapValueAt`). -/
@@ -151,10 +168,9 @@ around the update (`insertNoResize_eq_impl`). -/
 @[noinline] def insertNoResizeImpl (s : ObjectStore) (id : SeLe4n.ObjId) (obj : KernelObject) :
     ObjectStore :=
   if h : id.val < s.slots.size then
-    let v := s.slots[id.val]
-    match v with
+    match s.slots[id.val] with
     | some _ =>
-      ⟨(s.slots.set id.val none h).set id.val (v.map fun _ => obj) (by simp [h]), s.count, s.cap,
+      ⟨(s.slots.set id.val none h).set id.val (some obj) (by simp [h]), s.count, s.cap,
         by simp [s.hCap]⟩
     | none => ⟨s.slots.set id.val (some obj), s.count + 1, s.cap, by simp [s.hCap]⟩
   else s
@@ -166,14 +182,13 @@ around the update (`insertNoResize_eq_impl`). -/
   · simp only [dif_pos h]
     split
     · next o hv =>
-      simp only [hv, Option.map_some]
       congr 1
       apply Array.ext
       · simp
       · intro j h1 h2
         simp only [Array.getElem_set, Array.getElem_modify]
         split <;> simp_all
-    · next hv => simp only [hv]
+    · rfl
   · simp only [dif_neg h]
 
 /-- The store with its array extended to `n` slots (no shorter than it was). -/
