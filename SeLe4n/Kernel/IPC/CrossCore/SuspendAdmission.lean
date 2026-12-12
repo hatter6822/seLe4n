@@ -9,8 +9,7 @@
 
 import SeLe4n.Kernel.IPC.CrossCore.Cancellation
 import SeLe4n.Kernel.IPC.Operations.CancelAll
-import SeLe4n.Kernel.RobinHood.Invariant.InPlaceCommute
-import SeLe4n.Kernel.RobinHood.Invariant.MapValueAt
+import SeLe4n.Kernel.RobinHood.Invariant.Preservation
 
 /-!
 # The suspend's checks, read before any write

@@ -264,8 +264,8 @@ private def runPreconditionChecks : IO Unit := do
   assertBool "domainSchedule = [] on default ⟹ domainScheduleEntriesPositive (hDSE)"
     (decide ((default : SystemState).scheduler.domainSchedule = []))
   -- `hObjInv` precondition: default.objects.invExt — provable by the
-  -- default state's empty-RHTable structural property.
-  assertBool "default.objects is empty ⟹ invExt (hObjInv via empty Robin-Hood table)"
+  -- default state's empty-store structural property.
+  assertBool "default.objects is empty ⟹ invExt (hObjInv via empty object store)"
     (decide ((default : SystemState).objects.toList = []))
   -- `hConfigTS` precondition (timerTick only): configDefaultTimeSlice > 0.
   assertBool "default.scheduler.configDefaultTimeSlice = 5 > 0 (hConfigTS)"

@@ -223,12 +223,12 @@ instance simPlatformBinding : SeLe4n.Platform.PlatformBinding SimPlatform where
   bindMachineConfig_declaredCoreCount := fun _ => rfl
   bootCoreId := ⟨0, by decide⟩
   sharingDomain := .inner
-  -- WS-RR RR5.1: the harness labeling's source — every fixture id in one
-  -- domain, with the declared separation above `harnessSeparationBoundary` —
-  -- so the trace harness boots under a labeling the fail-closed guard admits
-  -- (and that is `LabelingContextValid`, by construction) without any
-  -- fixture's flow decision changing.
-  deploymentLabeling := SeLe4n.Kernel.harnessDeploymentLabeling
+  -- WS-RR RR5.1: the harness labeling's shape — every configured id in one
+  -- domain — so a simulation boot runs under a labeling the fail-closed guard
+  -- admits (and that is `LabelingContextValid`, by construction).  WS-SX SX53.3
+  -- part 3.7.4.13: at `simSeparationBoundary`, inside the store, since a boot
+  -- stores its upper witness and stores nothing past the store.
+  deploymentLabeling := SeLe4n.Kernel.simDeploymentLabeling
   -- PR #889 review round 5: the harness witnesses (`harnessLowerWitnessIndex`,
   -- the harness boundary) are not the simulation boot root's id
   -- (`simBootVSpaceRootObjId`, `ObjId.ofNat 1`) — decided by evaluation.
@@ -272,7 +272,7 @@ instance simRestrictivePlatformBinding :
   bootCoreId := ⟨0, by decide⟩
   sharingDomain := .inner
   -- WS-RR RR5.1: same labeling as the permissive sim binding.
-  deploymentLabeling := SeLe4n.Kernel.harnessDeploymentLabeling
+  deploymentLabeling := SeLe4n.Kernel.simDeploymentLabeling
   -- PR #889 review round 5: the harness witnesses (`harnessLowerWitnessIndex`,
   -- the harness boundary) are not the simulation boot root's id
   -- (`simBootVSpaceRootObjId`, `ObjId.ofNat 1`) — decided by evaluation.
@@ -325,7 +325,7 @@ instance simSingleCorePlatformBinding :
   bootCoreId := ⟨0, by decide⟩
   sharingDomain := .inner
   -- WS-RR RR5.1: same labeling as the permissive sim binding.
-  deploymentLabeling := SeLe4n.Kernel.harnessDeploymentLabeling
+  deploymentLabeling := SeLe4n.Kernel.simDeploymentLabeling
   -- PR #889 review round 5: the harness witnesses (`harnessLowerWitnessIndex`,
   -- the harness boundary) are not the simulation boot root's id
   -- (`simBootVSpaceRootObjId`, `ObjId.ofNat 1`) — decided by evaluation.

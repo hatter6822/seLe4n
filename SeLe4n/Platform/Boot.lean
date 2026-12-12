@@ -189,7 +189,7 @@ def objectIdsUniqueTransparent (objs : List ObjectEntry) : Bool :=
   listAllDistinct (objs.map (·.id.toNat))
 
 -- U6-F (U-M13): Duplicate object ID detection.
--- `createObject` uses `RHTable.insert` (last-wins, losing earlier objects).
+-- `createObject` uses `ObjectStore.insert` (last-wins, losing earlier objects).
 -- `objectIdsUnique` detects duplicates to prevent silent data loss.
 -- V7-I: O(n) via HashSet, replacing O(n²) naive scan.
 
@@ -304,7 +304,7 @@ def createBootObject (ist : IntermediateState) (entry : ObjectEntry) : Intermedi
 /-- Q3-C: Fold initial objects into the builder state.
 
     **U6-F (U-M13) — Duplicate object ID semantics**: `createObject` uses
-    `RHTable.insert` which implements last-wins on duplicate keys. If the same
+    `ObjectStore.insert` which implements last-wins on duplicate keys. If the same
     ObjId appears multiple times in `objs`, only the final object is retained
     and earlier objects are silently lost. Use `objectIdsUnique` to validate
     before folding to prevent silent object loss.
@@ -1979,6 +1979,16 @@ def labelledBootObjIds (config : PlatformConfig) : List Nat :=
     | none => []
     | some r => (List.range rootServerPages).map fun i => (r.objId i).toNat
 
+/-- **WS-SX SX53.3 part 3.7.4.13: every id the boot gives an object of its
+    configuration is an index of the object store** — below `maxObjects`: each
+    configured object's, the root server's and the boot VSpace root's.  The
+    idle threads and the interrupt nodes sit at fixed ids below it.  Every
+    object of a deployed boot therefore has an id below the bound
+    (`SystemState.objectIndexBounded`). -/
+def bootObjIdsIndexed (config : PlatformConfig) : Bool :=
+  (labelledBootObjIds config).all (fun x => decide (x < maxObjects)) &&
+    config.bootVSpaceRoot.all (fun v => decide (v.id.toNat < maxObjects))
+
 /-- **WS-SX SX53.1 (D87): the seventeenth `wellFormed` conjunct — the id ranges
     are placed.**  No two ranges meet; the ranges, the idle threads, the
     interrupt nodes and the boot VSpace root fit the object table
@@ -2003,13 +2013,14 @@ def objIdRangesPlaced (config : PlatformConfig) : Bool :=
           2 ^ config.machineConfig.physicalAddressWidth / SeLe4n.Kernel.maxObjectAllocSize) &&
         decide (r.1 + r.2 ≤ maxObjects)) &&
     (config.objIdRanges.isEmpty ||
-      (labelledBootObjIds config).all fun x => config.objIdRanges.any fun r => objIdInRange r x)
+      (labelledBootObjIds config).all fun x => config.objIdRanges.any fun r => objIdInRange r x) &&
+    bootObjIdsIndexed config
 
 /-- The seventeenth conjunct's diagnostic. -/
 def objIdRangePlacementBootError : String :=
   "boot: two object-id ranges meet, the ranges do not fit the object table, a range " ++
     "holds a reserved id or ends past the physical address space, or a boot object " ++
-    "lies outside every range (WS-SX SX53.1)"
+    "lies outside every range or at an id past the object table (WS-SX SX53.1)"
 
 /-- Every extent of one label is disjoint from every extent of another. -/
 def partitionsDisjoint : List (List (Nat × Nat)) → Bool
@@ -3271,7 +3282,7 @@ theorem bootSafeObjectCheck_refuses_rpi5BootVSpaceRoot :
     The collision check is necessary because `installBootVSpaceRoot`
     runs AFTER the `foldObjects` step.  Without this gate, a colliding
     ObjId would silently overwrite the prior `initialObjects` entry
-    (last-wins on `RHTable.insert`), losing kernel state.  Returns
+    (last-wins on `ObjectStore.insert`), losing kernel state.  Returns
     `true` vacuously when `bootVSpaceRoot = none`. -/
 def bootVSpaceRootObjIdDistinct (config : PlatformConfig) : Bool :=
   match config.bootVSpaceRoot with
@@ -3953,7 +3964,7 @@ theorem foldObjects_irqSignalLines (objs : List ObjectEntry) (ist : Intermediate
 private theorem bootInitial_state_eq (config : PlatformConfig) :
     (bootInitial config).state =
       { (default : SystemState) with
-        objects := RHTable.empty bootTableCapacity four_le_bootTableCapacity
+        objects := ObjectStore.empty bootTableCapacity four_le_bootTableCapacity
         asidPools := AsidPoolTable.withPools (bootPoolPairs config.initialObjects) } := rfl
 
 /-- The boot's initial store holds no object. -/
@@ -4267,7 +4278,7 @@ theorem bootFromPlatformWithIdleThreads_all_cores_have_idle (config : PlatformCo
     (unoccupied) in intermediate state `ist` — no object already lives at any
     idle thread's `ObjId`.  This is the precondition under which the idle-thread
     install is purely additive (overwrites nothing): `createObject` uses
-    `RHTable.insert`, which overwrites on key collision, so installing an idle
+    `ObjectStore.insert`, which overwrites on key collision, so installing an idle
     thread at an already-occupied slot would silently clobber the prior object.
     The canonical platforms discharge `idleSlotsFreshAt` because their config
     objects live below `idleThreadIdBase` (witnessed generally by
@@ -5077,7 +5088,7 @@ theorem rootServerPlaced_of_withoutExtents (c c' : PlatformConfig)
     are placed. -/
 theorem objIdRangesPlaced_withoutExtents (c : PlatformConfig) :
     objIdRangesPlaced c.withoutExtents = objIdRangesPlaced c := by
-  unfold objIdRangesPlaced labelledBootObjIds PlatformConfig.withoutExtents
+  unfold objIdRangesPlaced bootObjIdsIndexed labelledBootObjIds PlatformConfig.withoutExtents
   cases c.rootServer <;>
     simp only [List.map_map, Function.comp_def, ObjectEntry.withoutUntypedExtent_id,
       Option.map_some, Option.map_none, RootServerReservation.withoutMemory,
@@ -6660,7 +6671,7 @@ theorem proofLayerInvariantBundle_of_bootShape (ist : IntermediateState)
     (hRel : ist.state.releaseQueueRefined)
     (hRefill : ist.state.refillsSound)
     (hFresh : ist.state.idPoolsFresh) (hPlaced : idPoolsPlaced ist.state.idPools)
-    (hCounted : ist.state.idPoolsCounted)
+    (hCounted : ist.state.idPoolsCounted) (hIndexed : ist.state.objectIndexBounded)
     (hMappings : ist.state.liveMappingsRecorded) :
     Architecture.proofLayerInvariantBundle ist.state := by
   obtain ⟨hTlb, hShoot, hPerCoreTlb, hPerCoreICache, hAudit⟩ := hFields
@@ -7127,7 +7138,7 @@ theorem proofLayerInvariantBundle_of_bootShape (ist : IntermediateState)
   exact ⟨h1, hCapBundle, ⟨h1.1, hCapBundle, hIpcFull⟩, hCouplingBundle,
          hLifeBundle, hServiceBundle, hVspaceBundle, hCrossBundle, hTlbBundle, hExtBundle,
          hNtfnWaiter, hPBBundle, hPerCoreTlbBundle, hPerCoreICacheBundle, hAckBounded,
-         hAuditBounded, hRun, hMappings, hRel, hRefill, hYield, ⟨ist.hLifecycleConsistent, hFresh, hPlaced, hCounted⟩, hNtfnLinks⟩
+         hAuditBounded, hRun, hMappings, hRel, hRefill, hYield, ⟨ist.hLifecycleConsistent, hFresh, hPlaced, hCounted, hIndexed⟩, hNtfnLinks⟩
 
 /-- WS-ZA ZA6.8: **a boot-shaped state keeps no linked thread current or
 resident** — no boot thread yields to a context, so every yield-to code is 0
@@ -7237,7 +7248,7 @@ theorem bootFromPlatformCheckedWithIdleThreads_not_mem_runQueueOnCore (config : 
 /-- **WS-RR RR5.13** (purely additive): the idle store overwrites **no**
     platform object.
 
-    `Builder.createObject` inserts, and `RHTable.insert` overwrites on key
+    `Builder.createObject` inserts, and `ObjectStore.insert` overwrites on key
     collision, so a config object placed in the idle `ObjId` range would be
     silently clobbered by the boot fold.  The first cut of this theorem took an
     `idleSlotsFreshAt` hypothesis that nothing on the live path discharged (PR
@@ -9461,7 +9472,8 @@ def bootLinkedShape (ist : IntermediateState) : Prop :=
     scheduler; the rest is passed through. -/
 theorem proofLayerInvariantBundle_of_bootLinkedShape (ist : IntermediateState)
     (h : bootLinkedShape ist) (hFresh : ist.state.idPoolsFresh)
-    (hPlaced : idPoolsPlaced ist.state.idPools) (hCounted : ist.state.idPoolsCounted) :
+    (hPlaced : idPoolsPlaced ist.state.idPools) (hCounted : ist.state.idPoolsCounted)
+    (hIndexed : ist.state.objectIndexBounded) :
     Architecture.proofLayerInvariantBundle ist.state := by
   obtain ⟨hShape, hFields, hAsid, hUntyped, ⟨rq, re, rp, hSch⟩, hRun, ⟨hNodup, hQueue⟩,
     hTree, hBindings, hMaps⟩ := h
@@ -9530,7 +9542,7 @@ theorem proofLayerInvariantBundle_of_bootLinkedShape (ist : IntermediateState)
     (fun oid sc hO => ⟨((hShape _ _ hO).2.2.2.2.2.1 sc rfl).1,
       ((hShape _ _ hO).2.2.2.2.2.1 sc rfl).2.1⟩)
   refine proofLayerInvariantBundle_of_bootShape ist hShape hFields hTree hAsid hUntyped hSched hCur
-    ?_ ?_ hRun hBindings hRel hRefill hFresh hPlaced hCounted hMaps
+    ?_ ?_ hRun hBindings hRel hRefill hFresh hPlaced hCounted hIndexed hMaps
   · have hE : ist.state.scheduler.replenishQueueOnCore bootCoreId = ReplenishQueue.empty := by
       rw [hSch]; exact (default_state_perCoreInitialized bootCoreId).2.2.1
     simp only [replenishQueueValid, hE]
@@ -9637,6 +9649,13 @@ theorem emptyBoot_proofLayerInvariantBundle :
       simp only [List.length_nil] at this
       simp only [List.map_nil, List.sum_nil]
       unfold maxObjects; omega)
+    (fun x hx => by
+      have hO := ((bootFromPlatform { initialObjects := [] }).hLifecycleConsistent.index x).mp hx
+      cases hc : (bootFromPlatform { initialObjects := [] }).state.objects[x]? with
+      | none => exact absurd hc hO
+      | some o =>
+        obtain ⟨e, he, -⟩ := bootFromPlatform_objects_of_config _ x o hc
+        cases he)
 
 /-- U6-G Step 3: Freeze preserves the API invariant bundle.
     If the builder-phase state satisfies `apiInvariantBundle`, then the

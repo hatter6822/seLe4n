@@ -4308,13 +4308,13 @@ private theorem removeFromAllEndpointQueues_id_of_unqueued
     removeFromAllEndpointQueues st tid = st := by
   unfold removeFromAllEndpointQueues
   rw [spliceOutMidQueueNode_id_of_unlinked st tid hLinks]
-  exact RobinHood.RHTable.fold_preserves_of_lookup st.objects st _ (· = st) hObjInv rfl
+  exact ObjectStore.fold_preserves_of_lookup st.objects st _ (· = st) hObjInv rfl
     (fun acc oid obj hGet hAcc => by
       rw [hAcc]
       cases obj with
       | endpoint ep =>
           have hEp : st.objects[oid]? = some (.endpoint ep) := by
-            rw [RHTable_getElem?_eq_get?]; exact hGet
+            exact hGet
           obtain ⟨h1, h2, h3, h4⟩ := hBoundary oid ep hEp
           have hG : (ep.sendQ.head == some tid || ep.sendQ.tail == some tid
               || ep.receiveQ.head == some tid || ep.receiveQ.tail == some tid) = false := by

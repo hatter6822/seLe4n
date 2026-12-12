@@ -283,10 +283,9 @@ theorem ipcBufferReadsAgree_modifyObject (X : SystemState) (k : SeLe4n.ObjId)
     (F : KernelObject → KernelObject) (hF : ∀ o, ipcBufferViewOf (F o) = ipcBufferViewOf o) : ipcBufferReadsAgree (X.modifyObject k F) X := by
   refine ⟨fun x => ?_, ?_⟩
   · rw [SystemState.modifyObject_eq_mapValueAt _ _ _]
-    simp only [RHTable_getElem?_eq_get?]
-    rw [RobinHood.RHTable.get?_mapValueAt]
+    rw [ObjectStore.getElem?_mapValueAt]
     split
-    · cases X.objects.get? x with
+    · cases X.objects[x]? with
       | none => rfl
       | some o => simp only [Option.map_some, Option.bind_some, hF]
     · rfl

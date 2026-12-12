@@ -252,7 +252,7 @@ open SeLe4n.Model
 open SeLe4n.Model.SystemState (objectsAgreeOffTaint)
 open SeLe4n.Kernel.Concurrency (bootCoreId)
 
-variable {st : SystemState} {O : SeLe4n.Kernel.RobinHood.RHTable SeLe4n.ObjId KernelObject}
+variable {st : SystemState} {O : SeLe4n.Model.ObjectStore}
 
 /-! ### The scheduler conjuncts -/
 

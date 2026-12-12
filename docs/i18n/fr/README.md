@@ -8,7 +8,7 @@
 <p align="center">
   <a href="https://github.com/swva-technologies/seLe4n/actions/workflows/lean_action_ci.yml"><img src="https://github.com/swva-technologies/seLe4n/actions/workflows/lean_action_ci.yml/badge.svg?branch=main" alt="CI" /></a>
   <a href="https://github.com/swva-technologies/seLe4n/actions/workflows/platform_security_baseline.yml"><img src="https://github.com/swva-technologies/seLe4n/actions/workflows/platform_security_baseline.yml/badge.svg" alt="Sécurité" /></a>
-  <img src="https://img.shields.io/badge/version-0.37.144-blue" alt="Version" />
+  <img src="https://img.shields.io/badge/version-0.37.145-blue" alt="Version" />
   <img src="https://img.shields.io/badge/Lean-v4.28.0-blueviolet" alt="Lean 4" />
   <a href="../../../LICENSE"><img src="https://img.shields.io/badge/license-GPLv3-blue" alt="Licence" /></a>
 </p>
@@ -114,8 +114,10 @@ points ci-dessous y renvoient.
   taille d'un retype n'alloue que les cellules du nouvel objet. La porte de tas
   QEMU (`scripts/test_qemu_heap_allocations_per_syscall.sh`) mesure chaque
   entrée sur l'image démarrée et échoue sur tout autre compte
-- **Structures de données** — le magasin d'objets et les mappages VSpace sont
-  des tables de hachage Robin Hood vérifiées (`RHTable`, avec `distCorrect`,
+- **Structures de données** — le magasin d'objets est un tableau indexé par
+  identifiant d'objet (`ObjectStore`), si bien qu'une lecture ou une écriture
+  touche une seule cellule ; les mappages de chaque espace d'adressage sont une
+  table de hachage Robin Hood vérifiée (`RHTable`, avec `distCorrect`,
   `noDupKeys` et `probeChainDominant`) ; un CNode est un tableau plat de
   `2^radix` emplacements, comme dans seL4 ; les files d'exécution, les files
   d'endpoint et de notification et les attentes de réponse sont chaînées à
@@ -166,11 +168,11 @@ points ci-dessous y renvoient.
 
 | Attribut | Valeur |
 |----------|--------|
-| **Version** | `0.37.144` |
+| **Version** | `0.37.145` |
 | **Chaîne d'outils Lean** | `v4.28.0` |
-| **LoC Lean de production** | 747 600 réparties sur 773 fichiers |
-| **LoC Lean de test** | 97 113 réparties sur 74 suites de tests |
-| **Déclarations prouvées** | 28 062 déclarations theorem/lemma (zéro sorry/axiom) |
+| **LoC Lean de production** | 747 784 réparties sur 771 fichiers |
+| **LoC Lean de test** | 97 154 réparties sur 74 suites de tests |
+| **Déclarations prouvées** | 28 098 déclarations theorem/lemma (zéro sorry/axiom) |
 | **Crates Rust** | `sele4n-types`, `sele4n-abi`, `sele4n-sys` (enveloppes en espace utilisateur), `sele4n-hal` (la couche matérielle du noyau), et le test hôte `sele4n-lean-boundary` |
 | **Matériel cible** | Raspberry Pi 5 (BCM2712 / ARM Cortex-A76 / ARMv8-A) |
 | **Voies de démarrage** | Chaque voie QEMU démarre d'abord l'image Raspberry Pi 5 sur la machine `raspi5b` de [rpi5_machine](https://github.com/hatter6822/rpi5_machine), puis l'image `virt` sur la machine `virt` de QEMU |
@@ -290,7 +292,7 @@ SeLe4n/
 │   ├── Architecture/            VSpace (W^X), page tables, TLB/cache models, decode, trap frame
 │   ├── InformationFlow/         N-domain policy, projection, enforcement, NI proofs
 │   ├── Concurrency/             Lock model, memory model, per-core runtime
-│   ├── RobinHood/               Verified Robin Hood hash table (RHTable)
+│   ├── RobinHood/               Verified Robin Hood hash table (RHTable), for VSpace mappings
 │   ├── RadixTree/               CNode radix view and its bridge to the slot array
 │   ├── FrozenOps/               Frozen-state operations + commutativity proofs
 │   └── CrossSubsystem.lean      Cross-subsystem invariant composition
@@ -325,7 +327,7 @@ par fichier, voir [`docs/codebase_map.json`](../../../docs/codebase_map.json).
 | **Flux d'information** | Partition binaire haut/bas | Politique configurable à N domaines, frontière d'application épinglée par `enforcementBoundaryExtended_count`, un théorème de non-interférence par pas, et une piste d'audit contrôlée par capacité pour chaque déclassification autorisée |
 | **Héritage de priorité** | Absent du noyau | PIP transitif vérifié par machine, sans cycles de blocage, avec un théorème d'inversion bornée |
 | **Latence bornée** | Aucune borne WCRT formelle | `wcrtBound D L_max N B P = D × L_max + N × (B + P)`, prouvée sur les modules de vivacité |
-| **Magasin d'objets** | Objets à des adresses physiques | Tables de hachage Robin Hood vérifiées (`RHTable`) ; les CNodes sont des tableaux plats d'emplacements comme dans seL4 |
+| **Magasin d'objets** | Objets à des adresses physiques | Un tableau indexé par identifiant d'objet : une lecture ou une écriture est une cellule ; les CNodes sont des tableaux plats d'emplacements comme dans seL4 |
 | **Mappage mémoire** | W^X non imposé par le noyau | W^X imposé par cadre comme invariant ; les contrôles du type de mémoire refusent un alias non mis en cache de la RAM |
 | **Gestion des services** | Hors noyau | Registre de services contrôlé par capacité sur l'endpoint ; politique de dépendances en espace utilisateur |
 | **Preuves** | Isabelle/HOL, sur le C par raffinement | Lean 4, co-localisées avec les transitions exécutables ; zéro sorry/axiom (nombre dans le tableau ci-dessus) |

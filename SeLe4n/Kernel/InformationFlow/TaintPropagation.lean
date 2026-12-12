@@ -1483,7 +1483,7 @@ The taint lives in the object it describes: a thread's or a notification's
 taint words (`TCB.taintWords`, `Notification.taintWords`), and since ZA5.12 it
 lives nowhere else — `SystemState.declassificationTaint` reads it off the
 store.  The step is a fold of per-key joins and clears on the words, each
-written in the key's slot (`RHTable.mapValueAt`): a join's words are the join
+written in the key's slot (`ObjectStore.mapValueAt`): a join's words are the join
 of the slot's words and the source's (`KernelObject.joinTaintWords`, compiled
 on scalars, `TaintWords.join_eq_flat`), a clear writes the carved words.  A
 join whose source words name no provenance and a clear of words naming none
@@ -1558,7 +1558,7 @@ def taintStepTable (plan : TaintPlan) (origins : List (SeLe4n.ObjId × Nat))
         (liveTaintEdges post plan.edges) post.declassificationTaint))
 
 /-- WS-ZA ZA5.11: **one key's slot rewritten in place** by `f`, the store's
-in-place slot write (`RHTable.mapValueAt`, the run queue's link write) — no
+in-place slot write (`ObjectStore.mapValueAt`, the run queue's link write) — no
 probe for a free slot, no resize, and a frame that holds on every table.  An
 absent key is left as it is. -/
 @[inline] def _root_.SeLe4n.Model.SystemState.mapObjectAt (s : SystemState)
@@ -1572,7 +1572,7 @@ theorem _root_.SeLe4n.Model.SystemState.mapObjectAt_objects (s : SystemState)
     (s.mapObjectAt k f).objects[j]? =
       (if k = j then (s.objects[j]?).map f else s.objects[j]?) := by
   unfold SystemState.mapObjectAt
-  simp only [RHTable_getElem?_eq_get?, SeLe4n.Kernel.RobinHood.RHTable.get?_mapValueAt,
+  simp only [ObjectStore.getElem?_mapValueAt,
     beq_iff_eq]
 
 theorem _root_.SeLe4n.Model.SystemState.mapObjectAt_invExt {s : SystemState}
@@ -1612,13 +1612,13 @@ theorem _root_.SeLe4n.Model.SystemState.objectsAgreeOffTaint.objectTypeMetadataC
 @[simp] theorem _root_.SeLe4n.Model.SystemState.mapObjectAt_size (s : SystemState)
     (k : SeLe4n.ObjId) (f : KernelObject → KernelObject) :
     (s.mapObjectAt k f).objects.size = s.objects.size :=
-  SeLe4n.Kernel.RobinHood.RHTable.mapValueAt_size _ _ _
+  ObjectStore.mapValueAt_size _ _ _
 
 /-- WS-UC UC3: a taint write keeps the object table's capacity. -/
 @[simp] theorem _root_.SeLe4n.Model.SystemState.mapObjectAt_capacity (s : SystemState)
     (k : SeLe4n.ObjId) (f : KernelObject → KernelObject) :
     (s.mapObjectAt k f).objects.capacity = s.objects.capacity :=
-  SeLe4n.Kernel.RobinHood.RHTable.mapValueAt_capacity _ _ _
+  ObjectStore.mapValueAt_capacity _ _ _
 
 /-- WS-ZA ZA5.12: **the slot's words name no provenance**, read on scalars at
 one probe (`taintEmptyAt_eq`): the clear's elision, building no words. -/

@@ -19,8 +19,8 @@ on a state nothing else holds (`storeCallRendezvous`), proven equal to the
 specification (`callRendezvous_inPlace_eq`).
 
 What makes the proof go without a table invariant is that each write either
-rewrites a key where it stands (`RHTable.findsKey`) or maps one slot's value
-(`RHTable.mapValueAt`): neither moves a key, so the in-place question asked of
+rewrites a present id in its cell (`ObjectStore.findsKey`) or maps one cell's value
+(`ObjectStore.mapValueAt`): neither touches another cell, so the in-place question asked of
 the pre-state stays answered along the chain (`objectsKeepFinds`).
 -/
 
@@ -31,7 +31,7 @@ open SeLe4n.Kernel.RobinHood
 
 theorem mapTcbInPlace_keepsFinds (st : SystemState) (t : SeLe4n.ThreadId) (g : TCB → TCB) :
     (st.mapTcbInPlace t g).objectsKeepFinds st := fun _ =>
-  RHTable.findsKey_mapValueAt _ _ _ _
+  ObjectStore.findsKey_mapValueAt _ _ _ _
 
 theorem updateTcbAtCode_keepsFinds (st : SystemState) (k : Nat) (g : TCB → TCB) :
     (st.updateTcbAtCode k g).objectsKeepFinds st := by
@@ -70,7 +70,7 @@ theorem enqueueRunnableOnCore_keepsFinds (st : SystemState) (c : Concurrency.Cor
   · split
     · exact .refl _
     · exact fun k => ((SystemState.runEnqueueAdmitted_keepsFinds _ c tid _) k).trans
-        (RHTable.findsKey_insert_of_findsKey k _ hF)
+        (ObjectStore.findsKey_insert_of_findsKey k _ hF)
   · exact .refl _
 
 /-- `enqueueRunnableOnCore_objectsAgreeOffRunLinks_of_ready` with the woken key
@@ -92,12 +92,11 @@ theorem enqueueRunnableOnCore_agree_of_findsKey
     show (st.objects.insert tid.toObjId (.tcb (tcb.setIpcState .ready)))[oid]?
         = st.objects[oid]?
     rw [hVal]
-    simp only [RHTable_getElem?_eq_get?]
     by_cases hEq : tid.toObjId = oid
     · subst hEq
-      rw [RHTable.get?_insert_self_of_findsKey _ hF]
-      simpa only [RHTable_getElem?_eq_get?] using hObjTcb.symm
-    · exact RHTable.get?_insert_ne_of_findsKey oid _ hF hEq
+      rw [ObjectStore.getElem?_insert_self_of_findsKey _ hF]
+      exact hObjTcb.symm
+    · exact ObjectStore.getElem?_insert_ne_of_findsKey oid _ hF hEq
 
 /-- A write that holds every object up to run links keeps every store local:
 the check reads only the kind at each key (WS-UC UC2). -/
@@ -496,15 +495,15 @@ theorem callRendezvous_inPlace_facts (st : SystemState) (endpointId : SeLe4n.Obj
   generalize hS5' : ({ S4 with objects := (S4.objects.insert rid.toObjId
       (.reply { rp with callerCode := SeLe4n.ThreadId.optCode (some caller) })) } : SystemState) = S5 at *
   have hO5 : ∀ k, rid.toObjId ≠ k → S5.objects[k]? = S4.objects[k]? := fun k hk => by
-    rw [← hS5']; exact RHTable.get?_insert_ne_of_findsKey k _ hFR4 hk
+    rw [← hS5']; exact ObjectStore.getElem?_insert_ne_of_findsKey k _ hFR4 hk
   have hOk5 : ∀ k o, (∀ t, o ≠ .tcb t) → (∀ e, o ≠ .endpoint e) → k ≠ rid.toObjId →
       st.objects[k]? = some o → S5.objects[k]? = some o :=
     fun k o hnt hne hq hk => (hO5 k (Ne.symm hq)).trans (hOk4 k o hnt hne hq hk)
   have hS5q : S5.objects[rid.toObjId]? =
       some (.reply { rp with callerCode := SeLe4n.ThreadId.optCode (some caller) }) := by
-    rw [← hS5']; exact RHTable.get?_insert_self_of_findsKey _ hFR4
+    rw [← hS5']; exact ObjectStore.getElem?_insert_self_of_findsKey _ hFR4
   have hK5 : ∀ k, S5.objects.findsKey k = st.objects.findsKey k := fun k => by
-    rw [← hS5']; exact (RHTable.findsKey_insert_of_findsKey k _ hFR4).trans (hK4 k)
+    rw [← hS5']; exact (ObjectStore.findsKey_insert_of_findsKey k _ hFR4).trans (hK4 k)
   have hL5 : ∀ {id ty}, storeLeavesIndexAndTypes st id ty = true →
       storeLeavesIndexAndTypes S5 id ty = true := fun h => by
     rw [← hS5']; exact storeLeavesIndexAndTypes_insert_inPlace hFR4

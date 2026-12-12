@@ -84,7 +84,7 @@ and the thread is unlinked. -/
 /-- **Whether the removal of `tid` writes only its slots**: the specification's
 own checks pass (`dualQueueRemovalEnabled`, and a predecessor names the thread,
 `queuePredecessorNamesSuccessor`), and the endpoint, the thread, its predecessor
-and its successor are each rewritten where they stand (`RHTable.findsKey`),
+and its successor are each rewritten where they stand (`ObjectStore.findsKey`),
 each store changing only `objects` (`storeLeavesIndexAndTypes`), the three
 threads distinct unreserved TCBs. -/
 @[inline] def queueRemoveInPlace (st : SystemState) (endpointId : SeLe4n.ObjId) (isReceiveQ : Bool)
@@ -296,9 +296,9 @@ theorem modifyObject_inPlace {st : SystemState} {k : SeLe4n.ObjId} {o : KernelOb
   have hEq : st.modifyObject k f = { st with objects := st.objects.insert k (f o) } := by
     unfold SystemState.modifyObject; rw [ObjectStore.modify_of_getElem? hO]
   refine ⟨hEq, fun k' => ?_, fun k' hk => ?_, ?_, fun h => ?_⟩
-  · rw [hEq]; exact RHTable.findsKey_insert_of_findsKey k' _ hF
-  · rw [hEq]; exact RHTable.get?_insert_ne_of_findsKey k' _ hF hk
-  · rw [hEq]; exact RHTable.get?_insert_self_of_findsKey _ hF
+  · rw [hEq]; exact ObjectStore.findsKey_insert_of_findsKey k' _ hF
+  · rw [hEq]; exact ObjectStore.getElem?_insert_ne_of_findsKey k' _ hF hk
+  · rw [hEq]; exact ObjectStore.getElem?_insert_self_of_findsKey _ hF
   · rw [hEq]
     exact storeLeavesIndexAndTypes_insert_inPlace hF
       (fun o' ho' => by rw [hO] at ho'; cases ho'; exact hKind.symm) h

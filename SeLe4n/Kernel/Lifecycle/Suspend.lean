@@ -621,7 +621,7 @@ def resumeThreadOnCore (st : SystemState) (vtid : SeLe4n.ValidThreadId) (executi
 target is a TCB in `.Inactive`.  A thread carrying a pending fault has it
 answered first (`retirePendingFaultForResume`, one TCB write), and the check
 also asks that the TCB's slot is found where it lies, so that write reads back
-(`RHTable.findsKey`; it holds of every slot under the store's invariant).
+(`ObjectStore.findsKey`; it holds of every slot under the store's invariant).
 When they pass the operation's state is `resumePerform` of the answered state
 (`resumeThreadOnCore_of_admitted`, `resumeAdmitted_retirePendingFault`). -/
 @[inline] def resumeAdmitted (st : SystemState) (tid : SeLe4n.ThreadId) : Bool :=

@@ -47,15 +47,15 @@ theorem KeepsWordReads.refl (B : SystemState) : KeepsWordReads B B :=
 buffer's words. -/
 theorem KeepsWordReads.mapValueAt {B s : SystemState} (h : KeepsWordReads B s) (k : SeLe4n.ObjId)
     (F : KernelObject → KernelObject)
-    (hF : ∀ o, s.objects.get? k = some o → ipcWordViewOf (F o) = ipcWordViewOf o) :
+    (hF : ∀ o, s.objects[k]? = some o → ipcWordViewOf (F o) = ipcWordViewOf o) :
     KeepsWordReads B { s with objects := s.objects.mapValueAt k F } := by
   refine ipcWordReadsAgree.trans (b := s) ⟨fun x => ?_, rfl⟩ h
-  simp only [RHTable_getElem?_eq_get?, RHTable.get?_mapValueAt]
+  simp only [ObjectStore.getElem?_mapValueAt]
   split
   · next hk =>
     have hk' : k = x := beq_iff_eq.mp hk
     subst hk'
-    cases hg : s.objects.get? k with
+    cases hg : s.objects[k]? with
     | none => rfl
     | some o => simp only [Option.map_some, Option.bind_some, hF o hg]
   · rfl
@@ -81,14 +81,14 @@ theorem KeepsWordReads.cdtAddChild {B s : SystemState} (h : KeepsWordReads B s) 
 theorem KeepsWordReads.storeObject_cnode {B s s' : SystemState} (h : KeepsWordReads B s)
     (k : SeLe4n.ObjId) (cn0 cn : CNode) (hk : s.objects[k]? = some (.cnode cn0))
     (hS : storeObject k (.cnode cn) s = .ok ((), s')) : KeepsWordReads B s' := by
-  have hg : s.objects.get? k = some (.cnode cn0) := by
-    simpa only [RHTable_getElem?_eq_get?] using hk
+  have hg : s.objects[k]? = some (.cnode cn0) := by
+    exact hk
   unfold storeObject at hS
   simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at hS
   rw [← hS]
   have := h.mapValueAt k (fun _ => .cnode cn) (fun o ho => by
     rw [hg] at ho; cases ho; rfl)
-  rw [RHTable.insert_eq_mapValueAt_of_findsKey _ (RHTable.findsKey_of_get? hg)]
+  rw [ObjectStore.insert_eq_mapValueAt_of_findsKey _ (ObjectStore.findsKey_of_getElem? hg)]
   exact this
 
 theorem KeepsWordReads.storeCNodeWith {B s : SystemState} (h : KeepsWordReads B s)

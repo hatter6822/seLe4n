@@ -385,7 +385,7 @@ theorem propagatePipChainCrossCore_head_sgi_remote (st : SystemState) (tid : Thr
 
 /-- WS-SM SM5.F.5: `restoreToReadyOnCore` preserves the object-store invariant —
 each of the three steps (restore IPC clear, pipBoost recompute insert, per-core
-enqueue) is an `invExt`-preserving `RHTable.insert` (or identity). -/
+enqueue) is an `invExt`-preserving `ObjectStore.insert` (or identity). -/
 theorem restoreToReadyOnCore_preserves_objects_invExt (st : SystemState) (c : CoreId)
     (tid : ThreadId) (hInv : st.objects.invExt) :
     (restoreToReadyOnCore st c tid).objects.invExt := by
@@ -1330,14 +1330,14 @@ theorem mem_objectRuleSgis (pre post : SystemState) (execCore : CoreId)
     p ∈ objectRuleSgis pre post execCore ↔
       ∃ (oid : SeLe4n.ObjId) (o : KernelObject), post.objects[oid]? = some o ∧
         crossCoreSgiBody pre post execCore oid = some p :=
-  mem_fold_elim_cons_iff post.objects hInv (fun oid _ => crossCoreSgiBody pre post execCore oid) p
+  ObjectStore.mem_fold_elim_cons_iff post.objects hInv (fun oid _ => crossCoreSgiBody pre post execCore oid) p
 
 /-- WS-UC UC2: an object rule's SGI is warranted by some identifier — the
 forward half of `mem_objectRuleSgis`, with no table invariant. -/
 theorem exists_of_mem_objectRuleSgis {pre post : SystemState} {execCore : CoreId}
     {p : CoreId × SgiKind} (h : p ∈ objectRuleSgis pre post execCore) :
     ∃ oid : SeLe4n.ObjId, crossCoreSgiBody pre post execCore oid = some p := by
-  obtain ⟨oid, _, hg⟩ := exists_of_mem_fold_elim_cons post.objects
+  obtain ⟨oid, _, hg⟩ := ObjectStore.exists_of_mem_fold_elim_cons post.objects
     (fun oid (_ : KernelObject) => crossCoreSgiBody pre post execCore oid) p h
   exact ⟨oid, hg⟩
 
@@ -2176,7 +2176,7 @@ theorem computeCrossCoreSgis_all_reschedule (pre post : SystemState) (ec : CoreI
   have hsub := SeLe4n.Kernel.Concurrency.dedupCrossCoreSgis_subset _ p hp
   -- Round 16: two sources now — the object-indexed rules and the slot rule.
   rcases List.mem_append.mp hsub with hObj | hSlot
-  · obtain ⟨oid, _, hbody⟩ := exists_of_mem_fold_elim_cons post.objects
+  · obtain ⟨oid, _, hbody⟩ := ObjectStore.exists_of_mem_fold_elim_cons post.objects
       (fun oid _ => crossCoreSgiBody pre post ec oid) p hObj
     exact crossCoreSgiBody_reschedule pre post ec oid p hbody
   · exact currentSlotChangeSgis_reschedule pre post ec p hSlot
@@ -2194,7 +2194,7 @@ theorem computeCrossCoreSgis_nil_single_core (pre post : SystemState)
       post.scheduler.currentOnCore c = none) :
     computeCrossCoreSgis pre post bootCoreId = [] := by
   unfold computeCrossCoreSgis currentSlotChangeSgis objectRuleSgis
-  rw [fold_elim_cons_eq_nil post.objects _ (fun oid _ =>
+  rw [ObjectStore.fold_elim_cons_eq_nil post.objects _ (fun oid _ =>
     crossCoreSgiBody_none_single_core pre post oid hAllBoot hNoRemoteCur)]
   -- Round 16: the slot rule is nil for the same reason the object rules are —
   -- on a single-core deployment no remote core is running anything in EITHER

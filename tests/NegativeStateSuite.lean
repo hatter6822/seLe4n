@@ -2228,7 +2228,7 @@ def runWSH15PlatformChecks : IO Unit := do
   -- H15-PLAT-06: RPi5 boot contract — objectTypeMetadata verified by theorem
   -- `rpi5BootContract_objectType_holds` is a proof that the predicate holds.
   -- We verify the equivalent computational check: default objects HashMap is empty.
-  if ({} : SeLe4n.Kernel.RobinHood.RHTable SeLe4n.ObjId KernelObject).size == 0 then
+  if ({} : SeLe4n.Model.ObjectStore).size == 0 then
     IO.println "positive check passed [H15 rpi5BootContract objectTypeMetadata]"
   else
     throw <| IO.userError "H15 rpi5BootContract objectTypeMetadataConsistent should hold"
@@ -2240,8 +2240,9 @@ modelled heap cannot hold (`MachineState.kernelHeapFreeBytes` below
 `CarveRequest.heapBytes`) is refused with `untypedRegionExhausted` before any
 write and after every other check, answered in the state it was handed; the
 same carve at exactly its need,
-and on the default capacity (the whole arena), succeeds; and a CNode's need
-grows with its slots.  The refusal's payload is the issuing untyped's own bytes
+and on the default capacity (the whole arena), succeeds; a CNode's need
+grows with its slots; and a child id past the object store's capacity needs
+the grown array.  The refusal's payload is the issuing untyped's own bytes
 left (seL4's `memoryLeft`), never the heap's free bytes: the heap is shared by
 every security label, so its count must not reach a caller
 (`runRetypeHeapPayloadChecks`). -/
@@ -2262,7 +2263,7 @@ def runRetypeHeapCapacityChecks : IO Unit := do
       |>.buildChecked)
   let carve (st : SystemState) :=
     SeLe4n.Kernel.untypedRetypeObject (slotAt 0) ⟨155⟩ (slotAt 1) .notification st
-  let need := SeLe4n.Kernel.CarveRequest.heapBytes roomy .notification
+  let need := SeLe4n.Kernel.CarveRequest.heapBytes roomy .notification ⟨155⟩
   let low := roomy.withKernelHeapFreeBytes 4096
   expectCond "heap" "the default capacity is the whole arena"
     (roomy.machine.kernelHeapFreeBytes == kernelHeapArenaBytes)
@@ -2293,8 +2294,13 @@ def runRetypeHeapCapacityChecks : IO Unit := do
      | .ok _ => true
      | .error _ => false)
   expectCond "heap" "a CNode's need grows with its slots"
-    (SeLe4n.Kernel.CarveRequest.heapBytes roomy (.cnode 4 (by decide)) <
-      SeLe4n.Kernel.CarveRequest.heapBytes roomy (.cnode 8 (by decide)))
+    (SeLe4n.Kernel.CarveRequest.heapBytes roomy (.cnode 4 (by decide)) ⟨155⟩ <
+      SeLe4n.Kernel.CarveRequest.heapBytes roomy (.cnode 8 (by decide)) ⟨155⟩)
+  -- A child id far past the store's capacity grows the array to the id, and its
+  -- need says so: more than a write at the next free id asks.
+  expectCond "heap" "a child id past the store's capacity needs the grown array"
+    (SeLe4n.Kernel.CarveRequest.heapBytes roomy .notification ⟨155⟩ <
+      SeLe4n.Kernel.CarveRequest.heapBytes roomy .notification ⟨4 * roomy.objects.capacity⟩)
 
 /-- A heap refusal's payload is the issuing untyped's own bytes left (seL4's
 `memoryLeft`) and does not read the kernel heap's free bytes: after one carve
@@ -2325,7 +2331,7 @@ def runRetypeHeapPayloadChecks : IO Unit := do
   let carveAt (free : Nat) :=
     SeLe4n.Kernel.untypedRetypeObject (slotAt 0) ⟨156⟩ (slotAt 2) .notification
       (carved.withKernelHeapFreeBytes free)
-  let need := SeLe4n.Kernel.CarveRequest.heapBytes carved .notification
+  let need := SeLe4n.Kernel.CarveRequest.heapBytes carved .notification ⟨156⟩
   expectErr "heap refusal at 4096 free bytes" (carveAt 4096) (.untypedRegionExhausted left)
   expectErr "heap refusal one byte short" (carveAt (need - 1)) (.untypedRegionExhausted left)
   expectErr "heap refusal with no free bytes" (carveAt 0) (.untypedRegionExhausted left)
@@ -2345,7 +2351,7 @@ def runRetypeHeapPayloadChecks : IO Unit := do
      | .error _ => false)
 
 /-- WS-UC UC2 / WS-SX SX53.1 part 3: the object store fills to its capacity
-(`maxObjects`) without a resize, and no global count refuses a carve: the
+(`maxObjects`) without growing, and no global count refuses a carve: the
 range the carve's untyped lies in does.  With the store one short of capacity
 and its range holding one free id, a window of one carve succeeds and fills
 the store; the next window finds the range empty and is refused with
@@ -2367,31 +2373,30 @@ def runObjectStoreCapacityBoundaryChecks : IO Unit := do
       |>.withLifecycleObjectType cnId .cnode
       |>.buildChecked)
   -- WS-UC UC3: the store re-built in a boot-sized table, as the boot builds it
-  -- (the test builder's `RHTable.ofList` sizes its tables to their contents).
-  let presized : SeLe4n.Kernel.RobinHood.RHTable SeLe4n.ObjId KernelObject :=
-    base.objects.fold (SeLe4n.Kernel.RobinHood.RHTable.empty SeLe4n.Model.bootTableCapacity
+  -- (the test builder's `ObjectStore.ofList` sizes its store to its contents).
+  let presized : SeLe4n.Model.ObjectStore :=
+    base.objects.fold (SeLe4n.Model.ObjectStore.empty SeLe4n.Model.bootTableCapacity
       SeLe4n.Model.four_le_bootTableCapacity) (fun t k v => t.insert k v)
-  -- Pad the store with notifications at identifiers far from the carve's, to
-  -- one short of capacity.
+  -- Pad the store with notifications at identifiers far from the carve's and
+  -- inside the boot-sized array, to one short of capacity.
   let pad := SeLe4n.Model.maxObjects - 1 - presized.size
   let padded : SystemState := { base with
     objects := (List.range pad).foldl
-      (fun t i => t.insert ⟨1000000 + i⟩ (.notification { state := .idle })) presized }
+      (fun t i => t.insert ⟨0x1_0000 + i⟩ (.notification { state := .idle })) presized }
   expectCond "capacity" "the padded store is one short of capacity"
     (padded.objects.size == SeLe4n.Model.maxObjects - 1)
-  -- WS-UC UC3: filling a boot-sized table to maxObjects - 1 never resized it.
+  -- WS-UC UC3: filling a boot-sized store to maxObjects - 1 never grew it.
   expectCond "capacity" "the padded store is still boot-sized"
     (padded.objects.capacity == SeLe4n.Model.bootTableCapacity)
-  -- WS-UC UC3: the boundary insert — at size 65535 into capacity 131072 — is
-  -- below the resize load (4 · 65535 < 3 · 131072): `insert` keeps the slot
-  -- array's size and agrees with `insertNoResize`.
+  -- WS-UC UC3: the boundary insert — at size 65535 into capacity 131072 —
+  -- fits (its id below the capacity, a free slot left after it): `insert` keeps
+  -- the array's size and agrees with `insertNoResize`.
   let boundary := padded.objects.insert ⟨155⟩ (.notification { state := .idle })
   let noResize := padded.objects.insertNoResize ⟨155⟩ (.notification { state := .idle })
-  expectCond "capacity" "the boundary insert does not resize"
-    (padded.objects.size * 4 < padded.objects.capacity * 3 &&
+  expectCond "capacity" "the boundary insert does not grow the store"
+    (padded.objects.fits ⟨155⟩ &&
       boundary.capacity == SeLe4n.Model.bootTableCapacity &&
-      boundary.capacity == noResize.capacity && boundary.size == noResize.size &&
-      boundary.slots.size == SeLe4n.Model.bootTableCapacity)
+      boundary.capacity == noResize.capacity && boundary.size == noResize.size)
   match SeLe4n.Kernel.untypedRetypeWindow (slotAt 0) (slotAt 1) .notification 1
       (withNextObjId padded 155) with
   | .error e => throw <| IO.userError s!"capacity: the carve at maxObjects - 1 failed: {repr e}"
@@ -2399,8 +2404,8 @@ def runObjectStoreCapacityBoundaryChecks : IO Unit := do
     expectCond "capacity" "the carve at maxObjects - 1 fills the store"
       (full.objects.size == SeLe4n.Model.maxObjects &&
         (full.objects[(⟨155⟩ : SeLe4n.ObjId)]?).isSome)
-    -- WS-UC UC3: the carve's own insert, at the boundary, kept the table.
-    expectCond "capacity" "the carve at maxObjects - 1 does not resize the store"
+    -- WS-UC UC3: the carve's own insert, at the boundary, kept the array.
+    expectCond "capacity" "the carve at maxObjects - 1 does not grow the store"
       (full.objects.capacity == SeLe4n.Model.bootTableCapacity)
     let next := SeLe4n.Kernel.untypedRetypeWindow (slotAt 0) (slotAt 2) .notification 1
     expectErr "the next carve finds its range empty" (next full) .objectStoreCapacityExceeded
@@ -3237,14 +3242,14 @@ def runWSM3CapTransferNegativeChecks : IO Unit := do
   | .ok (summary, st') =>
     if summary.results.size != 0 || summary.capInfo != 0 then
       throw <| IO.userError "a refused install still reported a capability"
-    if st'.objects != st0.objects then
+    if st'.objects.toList != st0.objects.toList then
       throw <| IO.userError "a refused install changed the objects"
     IO.println "check passed [a refused install stops the transfer: nothing reported, nothing written]"
   | .error e => throw <| IO.userError s!"ipcUnwrapCaps returned error: {toString e}"
 
   match SeLe4n.Kernel.ipcUnwrapCaps caps endpointObj rtcb none st0 with
   | .ok (summary, st') =>
-    if summary.results.size != 0 || st'.objects != st0.objects then
+    if summary.results.size != 0 || st'.objects.toList != st0.objects.toList then
       throw <| IO.userError "a transfer with no receive slot installed something"
     IO.println "check passed [no receive slot: the transfer stops, nothing written]"
   | .error e => throw <| IO.userError s!"ipcUnwrapCaps returned error: {toString e}"
@@ -3263,7 +3268,7 @@ def runWSM3CapTransferNegativeChecks : IO Unit := do
       throw <| IO.userError s!"expected one unwrapped badge, got {reprStr summary.results}"
     if summary.capInfo != 1 + 4 * 1 then
       throw <| IO.userError s!"expected capInfo 5 (one processed, bit 0 unwrapped), got {summary.capInfo}"
-    if st'.objects != st0.objects then
+    if st'.objects.toList != st0.objects.toList then
       throw <| IO.userError "an unwrap changed the objects"
     IO.println "check passed [an unwrap reports its badge and bit, installs nothing]"
   | .error e => throw <| IO.userError s!"ipcUnwrapCaps returned error: {toString e}"
@@ -3331,7 +3336,7 @@ def runL13CapTransferShortCircuitChecks : IO Unit := do
       throw <| IO.userError s!"expected no results, got {summary.results.size}"
     IO.println "check passed [3 caps, the receive slot's CNode is a TCB → nothing reported]"
     -- L13-02: State unchanged after the stop
-    if st'.objects != st0.objects then
+    if st'.objects.toList != st0.objects.toList then
       throw <| IO.userError "objects should be unchanged after the stop"
     IO.println "check passed [state unchanged after the stop]"
   | .error e =>
@@ -3343,7 +3348,7 @@ def runL13CapTransferShortCircuitChecks : IO Unit := do
       #[TransferCap.fromSlot cap { cnode := senderRoot, slot := SeLe4n.Slot.ofNat 0 }]
       endpointObj tcbObj (some missing) st0 with
   | .ok (summary1, st1') =>
-    if summary1.results.size != 0 || st1'.objects != st0.objects then
+    if summary1.results.size != 0 || st1'.objects.toList != st0.objects.toList then
       throw <| IO.userError "a missing receive CNode installed something"
     IO.println "check passed [1 cap, missing receive CNode → nothing, state unchanged]"
   | .error e =>

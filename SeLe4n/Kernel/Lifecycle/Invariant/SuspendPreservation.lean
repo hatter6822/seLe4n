@@ -109,7 +109,7 @@ theorem returnDonationToCancelledCaller_tcb_lookup (st : SystemState)
     exact ⟨_, hkB, rfl⟩
 
 /-- **WS-RR RR7.22 (residual, remediation)**: the donation return preserves the
-Robin-Hood external invariant — three `storeObject`s, each of which does. -/
+object store's invariant — three `storeObject`s, each of which does. -/
 theorem returnDonationToCancelledCaller_preserves_objects_invExt (st : SystemState)
     (tid : SeLe4n.ThreadId) (tcb : TCB) (hInv : st.objects.invExt) :
     (returnDonationToCancelledCaller st tid tcb).objects.invExt := by
@@ -366,7 +366,7 @@ theorem resumeThread_pipBoost_consistent_post_restore
 -- ============================================================================
 
 /-- WS-RC R5.B.2 / Phase Q1: `restoreToReady` preserves `invExt` (the
-    RHTable external invariant) on the `objects` field. -/
+    object store's count invariant) on the `objects` field. -/
 theorem restoreToReadyStaging_invExt
     (st : SystemState) (tid : SeLe4n.ThreadId)
     (restart : Bool)
@@ -953,7 +953,7 @@ theorem resumeThread_pipBoost_consistent_with_blocking_graph
 -- cross-core cancellation module (`IPC.CrossCore.Cancellation`): every
 -- cancellation arm is a composition of store-sweep removals
 -- (`removeFromAll*`, CleanupPreservation), single-object `insert`s, and
--- `storeObject` steps — each preserving the Robin-Hood external invariant.
+-- `storeObject` steps — each preserving the object store's invariant.
 
 /-- WS-SM SM6.E: `consumeReplyLink` preserves `objects.invExt`.
 
@@ -975,7 +975,7 @@ theorem consumeReplyLink_preserves_objects_invExt
 /-- WS-SM SM6.E: `cancelIpcBlocking` preserves `objects.invExt` — every
 `ipcState` arm composes a store-sweep removal (endpoint queues / notification
 waiter lists), the reply-link consume, and the `restoreToReady` TCB clear,
-each of which preserves the Robin-Hood external invariant. -/
+each of which preserves the object store's invariant. -/
 theorem cancelIpcBlocking_preserves_objects_invExt
     (st : SystemState) (tid : SeLe4n.ThreadId) (tcb : TCB)
     (hInv : st.objects.invExt) :

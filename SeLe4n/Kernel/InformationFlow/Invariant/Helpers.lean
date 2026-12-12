@@ -1535,8 +1535,7 @@ theorem cspaceRevoke_preserves_lowEquivalent
       have hBase : projectObjects ctx observer s₁ oid = projectObjects ctx observer s₂ oid :=
         congrFun hObjLow oid
       simp [projectObjects, hObs, SystemState.getObject?] at hBase ⊢
-      simp only [RHTable_getElem?_eq_get?]
-      rw [RHTable_getElem?_insert _ _ _ hObjInv₁, RHTable_getElem?_insert _ _ _ hObjInv₂]
+      rw [ObjectStore.getElem?_insert _ _ _ hObjInv₁, ObjectStore.getElem?_insert _ _ _ hObjInv₂]
       simp [Ne.symm hNe]
       exact hBase
     · simp [projectObjects, hObs]

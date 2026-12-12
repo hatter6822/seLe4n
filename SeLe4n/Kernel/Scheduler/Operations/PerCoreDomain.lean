@@ -534,9 +534,9 @@ theorem chooseThreadOnCore_respects_activeDomain
     (hTcb : st.getTcb? tid = some tcb) :
     tcb.domain = st.scheduler.activeDomainOnCore c := by
   obtain ⟨p, d, hbucket⟩ := chooseThreadOnCore_eq_some_imp_bucket_some st c tid hSel
-  obtain ⟨rtcb, hObj, hDom⟩ := chooseBestInBucket_result_eligible st.objects.get?
+  obtain ⟨rtcb, hObj, hDom⟩ := chooseBestInBucket_result_eligible (st.objects[·]?)
     (st.scheduler.runQueueOnCore c) (st.scheduler.activeDomainOnCore c) tid p d hbucket
-  have hObjTcb : st.objects.get? tid.toObjId = some (.tcb tcb) :=
+  have hObjTcb : st.objects[tid.toObjId]? = some (.tcb tcb) :=
     (SystemState.getTcb?_eq_some_iff st tid tcb).mp hTcb
   rw [hObj] at hObjTcb
   simp only [Option.some.injEq, KernelObject.tcb.injEq] at hObjTcb

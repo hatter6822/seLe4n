@@ -7,7 +7,7 @@
   under certain conditions. See: https://github.com/swva-technologies/seLe4n/blob/main/LICENSE
 -/
 import SeLe4n.Model.State
-import SeLe4n.Kernel.RobinHood.Invariant.InPlaceCommute
+import SeLe4n.Kernel.RobinHood.Invariant.Preservation
 
 /-!
 # The write of one table entry
@@ -521,7 +521,7 @@ theorem storeThenWriteEntry_field {β : Sort _} (f : SystemState → β)
 
 /-- **A key holding no page table is unchanged by a write below the top level**:
 the table store is an insert over a present key, which never resizes
-(`RHTable.get?_insert_ne_of_findsKey`), on every object table. -/
+(`ObjectStore.getElem?_insert_ne_of_findsKey`), on every object table. -/
 theorem writeSlotEntryState_get?_of_not_table {rootId : SeLe4n.ObjId} {level index : Nat}
     {d e : UInt64} {st : SystemState} {x : SeLe4n.ObjId} (hL : 1 < level)
     (hX : ∀ t, st.objects[x]? ≠ some (.pageTable t)) :
@@ -537,8 +537,8 @@ theorem writeSlotEntryState_get?_of_not_table {rootId : SeLe4n.ObjId} {level ind
         rw [SystemState.storePageTableWith_objects hT]
         have hNe : parentSlotTable st rootId level index ≠ x := by
           intro h; rw [h] at hT; exact hX t hT
-        exact RobinHood.RHTable.get?_insert_ne_of_findsKey x _
-          (RobinHood.RHTable.findsKey_of_get? hT) hNe
+        exact ObjectStore.getElem?_insert_ne_of_findsKey x _
+          (ObjectStore.findsKey_of_getElem? hT) hNe
       | _ => unfold SystemState.storePageTableWith; rw [hT]
   · rfl
 
@@ -555,7 +555,7 @@ theorem writeSlotEntryState_asidPoolAt? {rootId : SeLe4n.ObjId} {level index : N
     rcases writeSlotEntry_cases hW with hE | ⟨_, hL', -, -⟩ | ⟨t', -, -, hT', hS⟩
     · rw [hE]
     · omega
-    · have hTab := RobinHood.RHTable.findsKey_of_get? hT'
+    · have hTab := ObjectStore.findsKey_of_getElem? hT'
       unfold storeObject at hS
       simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at hS
       unfold SystemState.asidPoolAt?
@@ -565,12 +565,10 @@ theorem writeSlotEntryState_asidPoolAt? {rootId : SeLe4n.ObjId} {level index : N
       · have h1 : (st.objects.insert (parentSlotTable st rootId level index)
             (KernelObject.pageTable (t'.withEntry index d e)))[oid]?
               = some (.pageTable (t'.withEntry index d e)) := by
-          rw [SeLe4n.RHTable_getElem?_eq_get?, ← hk,
-            RobinHood.RHTable.get?_insert_self_of_findsKey _ hTab]
+          rw [← hk,
+            ObjectStore.getElem?_insert_self_of_findsKey _ hTab]
         rw [h1, hT]
-      · rw [SeLe4n.RHTable_getElem?_eq_get?,
-          RobinHood.RHTable.get?_insert_ne_of_findsKey _ _ hTab hk,
-          ← SeLe4n.RHTable_getElem?_eq_get?]
+      · rw [ObjectStore.getElem?_insert_ne_of_findsKey _ _ hTab hk]
 
 /-- A root's in-slot store reads the object table alone. -/
 theorem storeVSpaceRootWith_objects_congr {s s' : SystemState} (h : s.objects = s'.objects)
@@ -621,18 +619,16 @@ theorem writeSlotEntryState_table_of_table {rootId : SeLe4n.ObjId} {level index 
   rcases writeSlotEntry_cases hW with hE | ⟨_, hL', -, -⟩ | ⟨t', -, -, hT', hS⟩
   · rw [hE]; exact ⟨t, hT⟩
   · omega
-  · have hTab := RobinHood.RHTable.findsKey_of_get? hT'
+  · have hTab := ObjectStore.findsKey_of_getElem? hT'
     unfold storeObject at hS
     simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at hS
     rw [← hS]
     dsimp only
     by_cases hk : parentSlotTable st rootId level index = x
     · refine ⟨t'.withEntry index d e, ?_⟩
-      rw [SeLe4n.RHTable_getElem?_eq_get?, ← hk,
-        RobinHood.RHTable.get?_insert_self_of_findsKey _ hTab]
+      rw [← hk,
+        ObjectStore.getElem?_insert_self_of_findsKey _ hTab]
     · refine ⟨t, ?_⟩
-      rw [SeLe4n.RHTable_getElem?_eq_get?,
-        RobinHood.RHTable.get?_insert_ne_of_findsKey _ _ hTab hk,
-        ← SeLe4n.RHTable_getElem?_eq_get?, hT]
+      rw [ObjectStore.getElem?_insert_ne_of_findsKey _ _ hTab hk, hT]
 
 end SeLe4n.Kernel.Architecture

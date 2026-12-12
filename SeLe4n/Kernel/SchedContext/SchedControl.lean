@@ -11,7 +11,7 @@ import SeLe4n.Kernel.SchedContext.Operations
 import SeLe4n.Kernel.SchedContext.ReplenishAffinity
 import SeLe4n.Kernel.Scheduler.SchedulerLinkFrame
 import SeLe4n.Kernel.IPC.Operations.Endpoint
-import SeLe4n.Kernel.RobinHood.Invariant.InPlaceCommute
+import SeLe4n.Kernel.RobinHood.Invariant.Preservation
 
 /-!
 # Configure through a core's scheduling control
@@ -148,37 +148,17 @@ scheduling context's budget and period. -/
 slot: each slot's key and what `configureAdmissionView` reads of its object.
 The admission sum walks the table's slots, so two tables with one slot view sum
 alike — with no invariant on either (`admissionUtilizationFrom_eq_of_slotView`). -/
-def admissionSlotView (t : RHTable SeLe4n.ObjId KernelObject) :
+noncomputable def admissionSlotView (t : SeLe4n.Model.ObjectStore) :
     List (Option (SeLe4n.ObjId × (KernelObjectType × Option (Budget × Period)))) :=
-  t.slots.toList.map (Option.map fun e => (e.key, configureAdmissionView e.value))
+  t.slotView configureAdmissionView
 
 /-- WS-UC UC2: a slot write that keeps what the checks read of the object there
 keeps the slot view. -/
-theorem admissionSlotView_mapValueAt (t : RHTable SeLe4n.ObjId KernelObject)
+theorem admissionSlotView_mapValueAt (t : SeLe4n.Model.ObjectStore)
     (k : SeLe4n.ObjId) (f : KernelObject → KernelObject)
-    (h : ∀ v, t.get? k = some v → configureAdmissionView (f v) = configureAdmissionView v) :
-    admissionSlotView (t.mapValueAt k f) = admissionSlotView t := by
-  cases hk : t.get? k with
-  | none => rw [RHTable.mapValueAt_of_get?_none hk]
-  | some v =>
-    obtain ⟨e, he, hev⟩ := RHTable.slot_of_get? hk
-    unfold admissionSlotView
-    rw [RHTable.mapValueAt_slots]
-    apply List.ext_getElem
-    · simp
-    · intro n h1 h2
-      simp only [List.getElem_map, Array.getElem_toList, Array.getElem_modify]
-      split
-      · next hn =>
-        subst hn
-        have hlt : t.probe k < t.slots.size := by simpa using h2
-        have : t.slots[t.probe k]'hlt = some e := by
-          rw [Array.getElem?_eq_getElem hlt] at he
-          exact Option.some.inj he
-        rw [this]
-        simp only [RHEntry.mapValue, Option.map_some, Option.some.injEq, Prod.mk.injEq, true_and]
-        rw [hev]; exact h v hk
-      · rfl
+    (h : ∀ v, t[k]? = some v → configureAdmissionView (f v) = configureAdmissionView v) :
+    admissionSlotView (t.mapValueAt k f) = admissionSlotView t :=
+  t.slotView_mapValueAt k f configureAdmissionView h
 
 /-- WS-UC UC2: the admission sum reads the slot view alone. -/
 theorem admissionUtilizationFrom_eq_slotView (st : SystemState) (hasEx : Bool)
@@ -189,18 +169,22 @@ theorem admissionUtilizationFrom_eq_slotView (st : SystemState) (hasEx : Bool)
         | some (k, (_, some (b, p))) =>
           if hasEx && ex == k then acc else acc + (Bandwidth.mk b.val p.val).utilization
         | _ => acc) 0 := by
-  unfold admissionUtilizationFrom admissionSlotView RHTable.fold
-  rw [← Array.foldl_toList, List.foldl_map]
+  let G : Nat → SeLe4n.ObjId → KernelObjectType × Option (Budget × Period) → Nat :=
+    fun acc k d => match d with
+      | (_, some (b, p)) =>
+        if hasEx && ex == k then acc else acc + (Bandwidth.mk b.val p.val).utilization
+      | _ => acc
+  have hStep : admissionStep hasEx ex = fun acc k o => G acc k (configureAdmissionView o) := by
+    funext acc k o
+    by_cases hx : (hasEx && ex == k) = true
+    · cases o <;> simp only [G, admissionStep, configureAdmissionView, hx, if_true]
+    · cases o <;> simp only [G, admissionStep, configureAdmissionView, hx] <;>
+        simp [SchedContext.utilizationPerMille, SchedContext.bandwidth]
+  unfold admissionUtilizationFrom admissionSlotView
+  rw [hStep, ObjectStore.fold_eq_foldl_slotView]
   congr 1
   funext acc slot
-  cases slot with
-  | none => rfl
-  | some e =>
-    obtain ⟨k, o⟩ := e
-    simp only [Option.map_some, admissionStep]
-    by_cases hx : (hasEx && ex == k) = true <;>
-      cases o <;> simp [hx, configureAdmissionView, SchedContext.utilizationPerMille,
-        SchedContext.bandwidth]
+  rcases slot with _ | ⟨k, _, _ | ⟨b, p⟩⟩ <;> rfl
 
 /-- WS-UC UC2: two tables with one slot view sum alike. -/
 theorem admissionUtilizationFrom_eq_of_slotView {st' st : SystemState}
@@ -491,21 +475,21 @@ theorem updateTcb_of_some {st : SystemState} {tid : SeLe4n.ThreadId} {t : TCB}
     (f : TCB → TCB) (hT : st.getTcb? tid = some t) :
     ConfigureAdmissionFrame (st.updateTcb tid f) st := by
   have hF : st.objects.findsKey tid.toObjId = true :=
-    RHTable.findsKey_of_get? ((SystemState.getTcb?_eq_some_iff _ _ _).mp hT)
+    ObjectStore.findsKey_of_getElem? ((SystemState.getTcb?_eq_some_iff _ _ _).mp hT)
   refine ⟨.updateTcb _ _ _, fun x => ?view, ?slots⟩
   case slots =>
     rw [SystemState.updateTcb_eq_of_some hT f]
     show admissionSlotView (st.objects.insert tid.toObjId (.tcb (f t))) = _
-    rw [RHTable.insert_eq_mapValueAt_of_findsKey _ hF]
+    rw [ObjectStore.insert_eq_mapValueAt_of_findsKey _ hF]
     refine admissionSlotView_mapValueAt _ _ _ fun v hv => ?_
     have hT' := (SystemState.getTcb?_eq_some_iff _ _ _).mp hT
-    rw [show st.objects.get? tid.toObjId = st.objects[tid.toObjId]? from rfl, hT'] at hv
+    rw [hT'] at hv
     cases hv; rfl
   case view =>
   by_cases hx : tid.toObjId = x
   · subst hx
-    rw [SystemState.updateTcb_eq_of_some hT f, RHTable_getElem?_eq_get?,
-      RHTable.get?_insert_self_of_findsKey _ hF, (SystemState.getTcb?_eq_some_iff _ _ _).mp hT]
+    rw [SystemState.updateTcb_eq_of_some hT f,
+      ObjectStore.getElem?_insert_self_of_findsKey _ hF, (SystemState.getTcb?_eq_some_iff _ _ _).mp hT]
     rfl
   · rw [updateTcb_get?_ne_of_some f hT hx]
 

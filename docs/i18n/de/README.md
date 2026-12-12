@@ -8,7 +8,7 @@
 <p align="center">
   <a href="https://github.com/swva-technologies/seLe4n/actions/workflows/lean_action_ci.yml"><img src="https://github.com/swva-technologies/seLe4n/actions/workflows/lean_action_ci.yml/badge.svg?branch=main" alt="CI" /></a>
   <a href="https://github.com/swva-technologies/seLe4n/actions/workflows/platform_security_baseline.yml"><img src="https://github.com/swva-technologies/seLe4n/actions/workflows/platform_security_baseline.yml/badge.svg" alt="Sicherheit" /></a>
-  <img src="https://img.shields.io/badge/version-0.37.144-blue" alt="Version" />
+  <img src="https://img.shields.io/badge/version-0.37.145-blue" alt="Version" />
   <img src="https://img.shields.io/badge/Lean-v4.28.0-blueviolet" alt="Lean 4" />
   <a href="../../../LICENSE"><img src="https://img.shields.io/badge/license-GPLv3-blue" alt="Lizenz" /></a>
 </p>
@@ -114,9 +114,10 @@ folgenden Punkte verweisen darauf.
   eines Retype alloziert nur die Zellen des neuen Objekts. Das QEMU-Heap-Gate
   (`scripts/test_qemu_heap_allocations_per_syscall.sh`) misst jeden Eintrag
   auf dem gebooteten Image und schlägt bei jeder anderen Zahl fehl
-- **Datenstrukturen** — Objektspeicher und VSpace-Mappings sind verifizierte
-  Robin-Hood-Hashtabellen (`RHTable`, mit `distCorrect`, `noDupKeys` und
-  `probeChainDominant`); ein CNode ist ein flaches Array aus `2^radix` Slots,
+- **Datenstrukturen** — der Objektspeicher ist ein nach Objekt-ID indiziertes
+  Array (`ObjectStore`), ein Lesen oder Schreiben berührt also eine Zelle; die
+  Mappings jedes Adressraums sind eine verifizierte Robin-Hood-Hashtabelle
+  (`RHTable`, mit `distCorrect`, `noDupKeys` und `probeChainDominant`); ein CNode ist ein flaches Array aus `2^radix` Slots,
   wie in seL4; Run-Queues, Endpoint- und Notification-Warteschlangen und
   Reply-Wartende sind über die TCBs verkettet, jeweils mit einer abstrakten
   Geister-Warteschlange, deren Übereinstimmung mit den Verweisen bewiesen ist
@@ -163,11 +164,11 @@ folgenden Punkte verweisen darauf.
 
 | Attribut | Wert |
 |----------|------|
-| **Version** | `0.37.144` |
+| **Version** | `0.37.145` |
 | **Lean-Toolchain** | `v4.28.0` |
-| **Produktions-LoC (Lean)** | 747.600 über 773 Dateien |
-| **Test-LoC (Lean)** | 97.113 über 74 Testsuiten |
-| **Bewiesene Deklarationen** | 28.062 Theorem-/Lemma-Deklarationen (null sorry/axiom) |
+| **Produktions-LoC (Lean)** | 747.784 über 771 Dateien |
+| **Test-LoC (Lean)** | 97.154 über 74 Testsuiten |
+| **Bewiesene Deklarationen** | 28.098 Theorem-/Lemma-Deklarationen (null sorry/axiom) |
 | **Rust-Crates** | `sele4n-types`, `sele4n-abi`, `sele4n-sys` (Userspace-Wrapper), `sele4n-hal` (die Hardwareschicht des Kernels) und der Host-Test `sele4n-lean-boundary` |
 | **Zielhardware** | Raspberry Pi 5 (BCM2712 / ARM Cortex-A76 / ARMv8-A) |
 | **Boot-Lanes** | Jede QEMU-Lane bootet zuerst das Raspberry-Pi-5-Image auf der Maschine `raspi5b` von [rpi5_machine](https://github.com/hatter6822/rpi5_machine), dann das `virt`-Image auf QEMUs `virt` |
@@ -288,7 +289,7 @@ SeLe4n/
 │   ├── Architecture/            VSpace (W^X), page tables, TLB/cache models, decode, trap frame
 │   ├── InformationFlow/         N-domain policy, projection, enforcement, NI proofs
 │   ├── Concurrency/             Lock model, memory model, per-core runtime
-│   ├── RobinHood/               Verified Robin Hood hash table (RHTable)
+│   ├── RobinHood/               Verified Robin Hood hash table (RHTable), for VSpace mappings
 │   ├── RadixTree/               CNode radix view and its bridge to the slot array
 │   ├── FrozenOps/               Frozen-state operations + commutativity proofs
 │   └── CrossSubsystem.lean      Cross-subsystem invariant composition
@@ -323,7 +324,7 @@ Datei steht in [`docs/codebase_map.json`](../../../docs/codebase_map.json).
 | **Informationsfluss** | Binäre High/Low-Partition | Konfigurierbare Richtlinie mit N Domänen, eine durch `enforcementBoundaryExtended_count` festgelegte Durchsetzungsgrenze, ein Nichtinterferenz-Theorem pro Schritt und ein capability-gesteuerter Audit-Pfad für jede genehmigte Deklassifizierung |
 | **Prioritätsvererbung** | Nicht im Kernel | Maschinell geprüfte transitive PIP ohne Blockierungszyklen, mit einem Theorem zur beschränkten Inversion |
 | **Beschränkte Latenz** | Keine formale WCRT-Schranke | `wcrtBound D L_max N B P = D × L_max + N × (B + P)`, bewiesen über die Liveness-Module |
-| **Objektspeicher** | Objekte an physischen Adressen | Verifizierte Robin-Hood-Hashtabellen (`RHTable`); CNodes sind flache Slot-Arrays wie in seL4 |
+| **Objektspeicher** | Objekte an physischen Adressen | Ein nach Objekt-ID indiziertes Array: Lesen oder Schreiben ist eine Zelle; CNodes sind flache Slot-Arrays wie in seL4 |
 | **Speicher-Mapping** | W^X vom Kernel nicht erzwungen | W^X pro Frame als Invariante erzwungen; Speichertyp-Prüfungen lehnen einen ungecachten Alias von RAM ab |
 | **Dienstverwaltung** | Nicht im Kernel | Capability-gesteuerte Service-Registry am Endpoint; Abhängigkeitsrichtlinie im Userspace |
 | **Beweise** | Isabelle/HOL, über den C-Code per Verfeinerung | Lean 4, neben den ausführbaren Übergängen; null sorry/axiom (Anzahl in der Tabelle oben) |

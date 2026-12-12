@@ -329,8 +329,9 @@ class PlatformBinding (platform : Type) where
 
       The RPi5 binding supplies the confined two-domain production labeling
       (`Kernel.confinedDeploymentLabeling`); the simulation bindings supply the
-      harness labeling (`Kernel.harnessDeploymentLabeling`), under which every
-      fixture id sits in one domain. -/
+      harness labeling's shape at a boundary inside the store
+      (`Kernel.simDeploymentLabeling`), under which every configured id sits in
+      one domain. -/
   deploymentLabeling : SeLe4n.Kernel.DeploymentLabeling
   /-- **WS-SX SX53.1 (D87): the labeling is constant on each of the binding's
       id ranges** (`labelingConstantOnRanges`), so every id the kernel draws

@@ -348,7 +348,7 @@ noncomputable def cancelNotificationQueue (notificationId : SeLe4n.ObjId) :
 the queue's ends rewritten as `removeFromNotificationWaitQueue` rewrites them —
 the successor heads the queue when the head leaves, the predecessor ends it when
 the tail leaves — and a `.waiting` notification whose queue empties goes
-`.idle`.  `RHTable.modify` hands the update the cell exclusively, so it is
+`.idle`.  `ObjectStore.modify` hands the update the cell exclusively, so it is
 rewritten where it stands. -/
 @[inline] def cancelledNotificationObject (isHead : Bool) (prev next : Option SeLe4n.ThreadId) :
     KernelObject → KernelObject
@@ -396,7 +396,7 @@ theorem cancelIpcBlocking_notification_inPlace {st : SystemState}
   unfold removeFromNotificationWaitQueue
   simp only [hT, hB, SystemState.getNotificationWitnessed?_eq_some hN]
   unfold SystemState.rewriteObject SystemState.modifyObject
-  rw [ObjectStore.modify_of_getElem? (show st.objects.get? notificationId = _ from hNo)]
+  rw [ObjectStore.modify_of_getElem? (show st.objects[notificationId]? = _ from hNo)]
   by_cases hH : ntfn.waitHead = some t <;> simp [hH, cancelledNotificationObject]
 
 /-- **`cancelNotificationQueue` as compiled**: each admitted head is cancelled

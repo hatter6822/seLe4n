@@ -231,7 +231,7 @@ theorem notificationLinksAgree_of_clear {st : SystemState}
 theorem default_notificationLinksAgree : notificationLinksAgree (default : SystemState) :=
   notificationLinksAgree_of_clear fun k => by
     have e : (default : SystemState).objects[k]? = none := by
-      simp only [RHTable_getElem?_eq_get?]; exact RobinHood.RHTable.getElem?_empty _ _ _
+      exact SystemState.default_objects_getElem? k
     rw [e]; rfl
 
 /-- **A link set between two clear ends keeps the agreement**: slot `a`'s
@@ -334,14 +334,10 @@ theorem notificationLinksAgree_of_unlink {st st' : SystemState} (h : notificatio
     · rw [hsnd s hsb]; exact h t s
 
 /-- A record update's object store is the one it names. -/
-private theorem objects_withObjects (st : SystemState) (O : RobinHood.RHTable SeLe4n.ObjId KernelObject) :
+private theorem objects_withObjects (st : SystemState) (O : ObjectStore) :
     ({ st with objects := O } : SystemState).objects = O := rfl
 
-private theorem objects_insert_self (t : RobinHood.RHTable SeLe4n.ObjId KernelObject)
-    (k : SeLe4n.ObjId) (v : KernelObject) (h : t.invExt) : (t.insert k v)[k]? = some v :=
-  ObjectStore.getElem?_insert_self t k v h
-
-private theorem objects_insert_ne (t : RobinHood.RHTable SeLe4n.ObjId KernelObject)
+private theorem objects_insert_ne (t : ObjectStore)
     {k k' : SeLe4n.ObjId} (v : KernelObject) (hNe : k ≠ k') (h : t.invExt) :
     (t.insert k v)[k']? = t[k']? :=
   ObjectStore.getElem?_insert_ne t v (Ne.symm hNe) h
@@ -366,10 +362,10 @@ theorem bindNotificationSchedLink_preserves_notificationLinksAgree (st : SystemS
         (.notification { ntfn with schedContextCode := s.val + 1 }) := by rw [e]
   refine notificationLinksAgree_of_link h (a := n) (b := s.toObjId)
     (by rw [hNraw]; exact hN0) (by rw [hSraw]; exact hS0) ?_ ?_ ?_
-  · rw [hObj, objects_insert_self _ _ _ hI1, hNraw]; rfl
+  · rw [hObj, ObjectStore.getElem?_insert_self _ _ _ hI1, hNraw]; rfl
   · rw [hObj, objects_insert_ne _ _ (Ne.symm hNe) hI1,
       SystemState.updateSchedContext_eq_of_some hS]
-    rw [objects_withObjects, objects_insert_self _ _ _ hInv, hSraw]; rfl
+    rw [objects_withObjects, ObjectStore.getElem?_insert_self _ _ _ hInv, hSraw]; rfl
   · intro k hkn hks
     rw [hObj, objects_insert_ne _ _ (Ne.symm hkn) hI1,
       SystemState.updateSchedContext_objects_ne _ _ _ _ (Ne.symm hks) hInv]
@@ -428,10 +424,10 @@ theorem unbindSchedContextNotification_preserves_notificationLinksAgree (st : Sy
             (.notification { ntfn with schedContextCode := 0 }) := by
         rw [modifyObject_mapNotificationSchedContext_eq h1 0]
       refine notificationLinksAgree_of_unlink h (a := ⟨k⟩) (b := s.toObjId) hk ?_ ?_ ?_
-      · rw [hObj, objects_insert_self _ _ _ hI1, hNraw]; rfl
+      · rw [hObj, ObjectStore.getElem?_insert_self _ _ _ hI1, hNraw]; rfl
       · rw [hObj, objects_insert_ne _ _ (Ne.symm hNe) hI1,
           SystemState.updateSchedContext_eq_of_some hS]
-        rw [objects_withObjects, objects_insert_self _ _ _ hInv, hSraw]; rfl
+        rw [objects_withObjects, ObjectStore.getElem?_insert_self _ _ _ hInv, hSraw]; rfl
       · intro j hj1 hj2
         rw [hObj, objects_insert_ne _ _ (Ne.symm hj1) hI1,
           SystemState.updateSchedContext_objects_ne _ _ _ _ (Ne.symm hj2) hInv]

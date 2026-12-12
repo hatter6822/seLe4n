@@ -328,7 +328,7 @@ theorem notificationLabelsCoherent_entry {st : SystemState} {ctx : LabelingConte
     (h : notificationLabelsCoherent st ctx = true) {oid : SeLe4n.ObjId} {obj : KernelObject}
     (hObj : st.objects[oid]? = some obj) :
     notificationEntryLabelsCoherent ctx oid obj = true :=
-  SeLe4n.Kernel.RobinHood.RHTable.fold_and_true_of_get? st.objects
+  ObjectStore.fold_and_true_of_getElem? st.objects
     (notificationEntryLabelsCoherent ctx) h hObj
 
 /-- What coherence says of a stored notification. -/

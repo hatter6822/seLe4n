@@ -1810,7 +1810,7 @@ theorem updateTcb (st : SystemState) (t : SeLe4n.ThreadId) (f : TCB → TCB)
       finaliseWrite.of_insert hInv rfl hPre
         (finaliseWritable_tcb x) rfl (by simp only [KernelObject.tcbSlots, (hf x).1, (hf x).2]),
       loanWrite.of_insert hInv rfl hPre (objectLoanKept_tcb (hL x)),
-      RobinHood.RHTable.capacity_le_insert _ _ _⟩
+      ObjectStore.capacity_le_insert _ _ _⟩
 
 /-- A thread rewritten in its slot in place, its capability slots, reply link and
 loan kept. -/
@@ -1864,7 +1864,7 @@ theorem modifyObject (st : SystemState) (k : SeLe4n.ObjId) (f : KernelObject →
   cases hG : st.objects[k]? with
   | none =>
     have e : st.objects.modify k f = st.objects := by
-      unfold RobinHood.RHTable.modify; rw [← RHTable_getElem?_eq_get?, hG]
+      exact ObjectStore.modify_of_getElem?_none hG _
     rw [e]; exact .refl hInv
   | some o =>
     rw [ObjectStore.modify_of_getElem? hG]
@@ -1876,10 +1876,10 @@ theorem modifyObject (st : SystemState) (k : SeLe4n.ObjId) (f : KernelObject →
         · subst h; exact (ObjectStore.getElem?_insert_self st.objects oid o hInv).trans hG.symm
         · exact ObjectStore.getElem?_insert_ne st.objects o h hInv
       exact ⟨rfl, ObjectStore.invExt_insert _ _ _ hInv, fun oid => Or.inl (hK oid),
-        fun oid => Or.inl (hK oid), RobinHood.RHTable.capacity_le_insert _ _ _⟩
+        fun oid => Or.inl (hK oid), ObjectStore.capacity_le_insert _ _ _⟩
     · refine ⟨rfl, ObjectStore.invExt_insert _ _ _ hInv,
         finaliseWrite.of_insert hInv rfl hG hW hT hS hH, loanWrite.of_insert hInv rfl hG ?_,
-        RobinHood.RHTable.capacity_le_insert _ _ _⟩
+        ObjectStore.capacity_le_insert _ _ _⟩
       refine objectLoanKept_of_inert (fun t e => hNT ?_) (fun r e => ?_)
       · rw [← hT, e]; rfl
       · subst e; rcases hW with h | h | h | h <;> cases h
@@ -2065,7 +2065,7 @@ theorem updateSchedContext (st : SystemState) (scId : SeLe4n.SchedContextId)
         (finaliseWritable_schedContext x) rfl rfl (by simp [schedContextStackHead?, hf x]),
       loanWrite.of_insert hInv rfl hPre
         (objectLoanKept_of_inert (fun _ e => by cases e) (fun _ e => by cases e)),
-      RobinHood.RHTable.capacity_le_insert _ _ _⟩
+      ObjectStore.capacity_le_insert _ _ _⟩
 
 /-- The key hook rewrites the scheduler alone. -/
 theorem markKeyChangeFrom (pre st : SystemState) (tid : SeLe4n.ThreadId)
@@ -2381,7 +2381,7 @@ theorem modifyObject (st : SystemState) (k : SeLe4n.ObjId) (f : KernelObject →
   cases hG : st.objects[k]? with
   | none =>
     have e : st.objects.modify k f = st.objects := by
-      unfold RobinHood.RHTable.modify; rw [← RHTable_getElem?_eq_get?, hG]
+      exact ObjectStore.modify_of_getElem?_none hG _
     exact of_objects_eq e
   | some o =>
     rw [ObjectStore.modify_of_getElem? hG]
@@ -2449,7 +2449,7 @@ theorem storePopHead (st : SystemState) (endpointId : SeLe4n.ObjId) (isReceiveQ 
     | none =>
       have e : st.objects.modify endpointId
           (popEndpoint isReceiveQ (SeLe4n.ThreadId.optCode next)) = st.objects := by
-        unfold RobinHood.RHTable.modify; rw [← RHTable_getElem?_eq_get?, hG]
+        exact ObjectStore.modify_of_getElem?_none hG _
       rw [e]; exact hInv
     | some o => rw [ObjectStore.modify_of_getElem? hG]; exact ObjectStore.invExt_insert _ _ _ hInv
   cases next with
@@ -2978,14 +2978,12 @@ theorem unstack {s s1 : SystemState} {x : SeLe4n.ObjId}
       finaliseWriteAny.of_insert (o' := .schedContext { y with scReply := none })
         ((SystemState.getSchedContext?_eq_some_iff _ _ _).mp hG)
         (Or.inl (finaliseWritable_schedContext y)) rfl rfl
-        (by dsimp only; rw [RHTable_getElem?_eq_get?]
-            exact ObjectStore.getElem?_insert_self s1.objects _ _ hI)
-        (fun oid hne => ObjectStore.getElem?_insert_ne s1.objects _ hne hI), ⟨rfl, rfl, rfl, RobinHood.RHTable.capacity_le_insert _ _ _, rfl, rfl,
+        (by dsimp only; exact ObjectStore.getElem?_insert_self s1.objects _ _ hI)
+        (fun oid hne => ObjectStore.getElem?_insert_ne s1.objects _ hne hI), ⟨rfl, rfl, rfl, ObjectStore.capacity_le_insert _ _ _, rfl, rfl,
           fun _ => ⟨ObjectStore.invExt_insert _ _ _ hI,
             SystemState.asidPoolAt?_of_pointwise (o' := .schedContext { y with scReply := none })
               ((SystemState.getSchedContext?_eq_some_iff _ _ _).mp hG)
-              (by dsimp only; rw [RHTable_getElem?_eq_get?]
-                  exact ObjectStore.getElem?_insert_self s1.objects _ _ hI)
+              (by dsimp only; exact ObjectStore.getElem?_insert_self s1.objects _ _ hI)
               (fun oid hne => ObjectStore.getElem?_insert_ne s1.objects _ hne hI)⟩⟩⟩
 
 /-- **A thread's owner code cleared names no loan**: its binding is its own
@@ -3017,14 +3015,12 @@ theorem cutUnstack {s s1 : SystemState} {scId : SeLe4n.SchedContextId}
         (o' := .schedContext { y with scReply := none })
         ((SystemState.getSchedContext?_eq_some_iff _ _ _).mp hG)
         (Or.inl (finaliseWritable_schedContext y)) rfl rfl
-        (by dsimp only; rw [RHTable_getElem?_eq_get?]
-            exact ObjectStore.getElem?_insert_self s1.objects _ _ hI)
-        (fun oid hne => ObjectStore.getElem?_insert_ne s1.objects _ hne hI), ⟨rfl, rfl, rfl, RobinHood.RHTable.capacity_le_insert _ _ _, rfl, rfl,
+        (by dsimp only; exact ObjectStore.getElem?_insert_self s1.objects _ _ hI)
+        (fun oid hne => ObjectStore.getElem?_insert_ne s1.objects _ hne hI), ⟨rfl, rfl, rfl, ObjectStore.capacity_le_insert _ _ _, rfl, rfl,
           fun _ => ⟨ObjectStore.invExt_insert _ _ _ hI,
             SystemState.asidPoolAt?_of_pointwise (o' := .schedContext { y with scReply := none })
               ((SystemState.getSchedContext?_eq_some_iff _ _ _).mp hG)
-              (by dsimp only; rw [RHTable_getElem?_eq_get?]
-                  exact ObjectStore.getElem?_insert_self s1.objects _ _ hI)
+              (by dsimp only; exact ObjectStore.getElem?_insert_self s1.objects _ _ hI)
               (fun oid hne => ObjectStore.getElem?_insert_ne s1.objects _ hne hI)⟩⟩⟩
 
 /-- The thread-side cut (seL4-MCS `reply_remove_tcb`): the unstack, then a

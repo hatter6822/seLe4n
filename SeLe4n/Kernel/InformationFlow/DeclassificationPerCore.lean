@@ -1370,7 +1370,7 @@ theorem chainCausal_not_table_derived :
             (·.withTaintWords (DeclassificationTaint.singleton 0).toWords),
           rfl, SystemState.mapObjectAt_objectsAgreeOffTaint _ _ _
             (KernelObject.eraseTaint_withTaintWords · _), rfl, rfl, ?_⟩
-  decide
+  decide +kernel
 
 /-- WS-SM SM9.D.14 (**`chainCausal_not_table_derived`**, loss half): a **retype**
 of the acting subject's TCB clears its taint (SM9.D.12), so a table-derived
@@ -1390,7 +1390,7 @@ theorem chainCausal_survives_subject_retype :
           { (default : SystemState) with
             objects := ((default : SystemState).objects.insert causalWitnessSubject.toObjId
               (.tcb (causalWitnessTcb (DeclassificationTaint.singleton 0).toWords))) },
-          _, rfl, by decide, by decide, by decide, by decide⟩
+          _, rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel⟩
 
 /-- WS-SM SM9.D.15 (**the sub-phase headline**): **`chainLaunders` is sound
 under causal provenance.**

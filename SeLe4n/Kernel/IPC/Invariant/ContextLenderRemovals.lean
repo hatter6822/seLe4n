@@ -300,7 +300,7 @@ theorem contextStackLinksShrink_insert {st : SystemState} {k : SeLe4n.ObjId}
         | (apply objBindingShrink.ofSchedContext (by assumption); exact .inr rfl)) :
     contextStackLinksShrink st { st with objects := st.objects.insert k o } := by
   have hEq : (st.objects.insert k o)[k]? = some o := by
-    simp only [RHTable_getElem?_eq_get?]; exact ObjectStore.getElem?_insert_self _ _ _ hInv
+    exact ObjectStore.getElem?_insert_self _ _ _ hInv
   refine contextStackLinksShrink_of_slot (st' := { st with objects := st.objects.insert k o }) k
     (fun x hx => ?_) (fun s r hk hr => hHead s r hk (hEq ▸ hr)) (fun x hx => hPrev x (hEq ▸ hx))
     (fun l hl => hCaller l (hEq ▸ hl)) (by show objBindingShrink _ (st.objects.insert k o)[k]?; rw [hEq]; exact hBind)
@@ -373,12 +373,11 @@ theorem contextStackLinksShrink_enqueueRunnableOnCore (st : SystemState)
 theorem contextStackLinksShrink_modifyObject_consumed (st : SystemState) (rid : SeLe4n.ReplyId)
     (hInv : st.objects.invExt) :
     contextStackLinksShrink st (st.modifyObject rid.toObjId replyConsumedObject) := by
-  unfold SystemState.modifyObject RobinHood.RHTable.modify
-  cases hG : st.objects.get? rid.toObjId with
-  | none => exact .refl _
+  unfold SystemState.modifyObject
+  cases hPre : st.objects[rid.toObjId]? with
+  | none => rw [ObjectStore.modify_of_getElem?_none hPre]; exact .refl _
   | some v =>
-    have hPre : st.objects[rid.toObjId]? = some v := by rw [RHTable_getElem?_eq_get?]; exact hG
-    simp only []
+    rw [ObjectStore.modify_of_getElem? hPre]
     cases v with
     | reply r =>
       refine contextStackLinksShrink_insert hInv (fun _ _ _ hr => ?_) (fun x hx => ?_)

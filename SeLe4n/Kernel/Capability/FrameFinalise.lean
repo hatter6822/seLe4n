@@ -1211,7 +1211,7 @@ so neither copies a table (`vspaceUnmapFrameCap_eq_performAt`). -/
 /-- **The teardown leaves every object but the root and the leaf table it
 rewrites as it was**: one page's unmap stores the root
 over a present key and writes its leaf table's entry, each an in-place insert
-(`RHTable.get?_insert_ne_of_findsKey`), on every table. -/
+(`ObjectStore.getElem?_insert_ne_of_findsKey`), on every table. -/
 theorem vspaceUnmapFrameCapTeardownAt_objects_ne (ec : Concurrency.CoreId)
     (cnode : SeLe4n.ObjId) (slot : SeLe4n.Slot) (st : SystemState) (x : SeLe4n.ObjId)
     (hX : ∀ r, st.objects[x]? ≠ some (.vspaceRoot r))
@@ -1230,7 +1230,7 @@ theorem vspaceUnmapFrameCapTeardownAt_objects_ne (ec : Concurrency.CoreId)
         obtain ⟨-, hObj, -⟩ := Architecture.resolveAsidRoot_some_implies_obj st asid rid r hR
         rw [(unmapPageState_tables hR hU).1]
         have hNe : rid ≠ x := fun h => hX r (h ▸ hObj)
-        have hIn := RobinHood.RHTable.findsKey_of_get? hObj
+        have hIn := ObjectStore.findsKey_of_getElem? hObj
         have hS : (storeObjectState rid (.vspaceRoot r')
             (Architecture.recordPhysicalWrites st (Architecture.mappingStore? st r' vaddr).toList)).objects
             = st.objects.insert rid (.vspaceRoot r') := by
@@ -1239,7 +1239,7 @@ theorem vspaceUnmapFrameCapTeardownAt_objects_ne (ec : Concurrency.CoreId)
             (Architecture.recordPhysicalWrites st (Architecture.mappingStore? st r' vaddr).toList)).objects[x]?
             = st.objects[x]? := by
           rw [hS]
-          exact RobinHood.RHTable.get?_insert_ne_of_findsKey x _ hIn hNe
+          exact ObjectStore.getElem?_insert_ne_of_findsKey x _ hIn hNe
         rw [Architecture.writeSlotEntryState_get?_of_not_table (by decide)
           (fun t h => hXT t (hS0 ▸ h)), hS0]
   unfold vspaceUnmapFrameCapTeardownAt
@@ -2000,7 +2000,7 @@ theorem mappedPageLive_of_rootMapsAt {st : SystemState} {asid : SeLe4n.ASID}
 open SeLe4n.Kernel.RobinHood in
 /-- **An admitted unmap leaves the root without the page in its slot**: the
 root's store rewrites a present key, so it lands in its slot
-(`RHTable.findsKey_of_get?`), and the leaf entry write below it stores a page
+(`ObjectStore.findsKey_of_getElem?`), and the leaf entry write below it stores a page
 table alone. -/
 theorem unmapPageState_root_of_admitted {ec : Concurrency.CoreId} {asid : SeLe4n.ASID}
     {vaddr : SeLe4n.VAddr} {rootId : SeLe4n.ObjId} {st : SystemState} {root : VSpaceRoot}
@@ -2031,11 +2031,11 @@ theorem unmapPageState_root_of_admitted {ec : Concurrency.CoreId} {asid : SeLe4n
     rw [SystemState.storeObject_vspaceRoot_eq_storeVSpaceRootWith hXR (rootWithoutMapping vaddr)]
   rw [hS]
   have hIn' : X.objects.findsKey rootId = true :=
-    RHTable.findsKey_of_get? (by rw [← RHTable_getElem?_eq_get?]; exact hXR)
+    ObjectStore.findsKey_of_getElem? hXR
   have hO1 := SystemState.storeVSpaceRootWith_objects hXR (rootWithoutMapping vaddr)
   have hS1 : (X.storeVSpaceRootWith rootId (rootWithoutMapping vaddr)).objects[rootId]? =
       some (.vspaceRoot (rootWithoutMapping vaddr root)) := by
-    rw [hO1, RHTable_getElem?_eq_get?, RHTable.get?_insert_self_of_findsKey _ hIn']
+    rw [hO1, ObjectStore.getElem?_insert_self_of_findsKey _ hIn']
   rw [Architecture.writeSlotEntryState_get?_of_not_table (by decide)
     (fun t h => by rw [hS1] at h; cases h)]
   exact hS1
@@ -2139,7 +2139,7 @@ theorem unmapBeneathLoop_eq (ec : Concurrency.CoreId) (asid : SeLe4n.ASID) (root
 
 open SeLe4n.Kernel.RobinHood in
 /-- **The detach leaves the root's translations as they were, in its slot**:
-the root's store lands in place (`RHTable.findsKey`), and the parent
+the root's store lands in place (`ObjectStore.findsKey`), and the parent
 entry's write rewrites the root's top-level entry or stores a page table. -/
 theorem detachTableAt_root (inst : PageTableInstall) (table : SeLe4n.ObjId) (st : SystemState)
     (root : VSpaceRoot) (hR : st.getVSpaceRoot? inst.root = some root)
@@ -2162,13 +2162,12 @@ theorem detachTableAt_root (inst : PageTableInstall) (table : SeLe4n.ObjId) (st 
   have hO1 := SystemState.storeVSpaceRootWith_objects hXR f
   have hS1 : (X.storeVSpaceRootWith inst.root f).objects[inst.root]? =
       some (.vspaceRoot (f root)) := by
-    rw [hO1, RHTable_getElem?_eq_get?, RHTable.get?_insert_self_of_findsKey _ hIn']
+    rw [hO1, ObjectStore.getElem?_insert_self_of_findsKey _ hIn']
   have hInStored : (X.storeVSpaceRootWith inst.root f).objects.findsKey inst.root = true := by
-    rw [hO1, RHTable.findsKey_insert_of_findsKey inst.root _ hIn']; exact hIn'
+    rw [hO1, ObjectStore.findsKey_insert_of_findsKey inst.root _ hIn']; exact hIn'
   by_cases hL : inst.level ≤ 1
   · unfold Architecture.writeSlotEntryState
-    rw [if_pos hL, SystemState.storeVSpaceRootWith_objects hS1, RHTable_getElem?_eq_get?,
-      RHTable.get?_insert_self_of_findsKey _ hInStored]
+    rw [if_pos hL, SystemState.storeVSpaceRootWith_objects hS1, ObjectStore.getElem?_insert_self_of_findsKey _ hInStored]
     exact ⟨_, rfl, Architecture.mappings_withTopEntry _ _ _ _⟩
   · rw [Architecture.writeSlotEntryState_get?_of_not_table (by omega)
       (fun t h => by rw [hS1] at h; cases h)]

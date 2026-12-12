@@ -576,7 +576,7 @@ theorem linkBootCapabilities_idPoolsSound (config : PlatformConfig) (ist : Inter
   have hReach := linkBootSlots_reach ist.state (bootLinkOrder config ist.state)
   unfold objIdRangesPlaced at hPl
   simp only [Bool.and_eq_true, List.all_eq_true] at hPl
-  obtain ⟨⟨⟨hDisj, -⟩, hAll⟩, -⟩ := hPl
+  obtain ⟨⟨⟨⟨hDisj, -⟩, hAll⟩, -⟩, -⟩ := hPl
   have get : ∀ (k : Nat) (p : ObjIdPool),
       (bootIdPools config.objIdRanges ist.state)[k]? = some p →
         ∃ r, config.objIdRanges[k]? = some r ∧ p = bootIdPool ist.state r := by

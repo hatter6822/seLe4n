@@ -445,29 +445,18 @@ theorem zombieObjectSlots_bound (st : SystemState) (x : SeLe4n.ObjId) :
 -- §7  The store's keys
 -- ============================================================================
 
-/-- **The store's keys**, one per occupied entry of its table. -/
-def objectKeys (st : SystemState) : List SeLe4n.ObjId :=
-  st.objects.slots.toList.filterMap fun o => o.map (·.key)
+/-- **The store's keys**, one per stored object. -/
+noncomputable def objectKeys (st : SystemState) : List SeLe4n.ObjId := st.objects.keys
 
 /-- There are as many keys as the store holds objects. -/
 theorem objectKeys_length {st : SystemState} (hInv : st.objects.invExt) :
-    (objectKeys st).length = st.objects.size := by
-  unfold objectKeys
-  rw [List.length_filterMap_eq_countP, hInv.1.sizeCount]
-  unfold SeLe4n.Kernel.RobinHood.countOccupied
-  congr 1
-  funext o
-  cases o <;> rfl
+    (objectKeys st).length = st.objects.size :=
+  st.objects.keys_length hInv
 
 /-- Every object in the store is under a key. -/
 theorem mem_objectKeys {st : SystemState} {x : SeLe4n.ObjId} {o : KernelObject}
-    (h : st.getObject? x = some o) : x ∈ objectKeys st := by
-  obtain ⟨p, hp, e, he, hk, -⟩ := SeLe4n.Kernel.RobinHood.RHTable.get_some_slot_entry
-    st.objects x o h
-  unfold objectKeys
-  refine List.mem_filterMap.2 ⟨some e, ?_, ?_⟩
-  · rw [← he]; exact Array.getElem_mem_toList _
-  · simp only [Option.map_some, Option.some.injEq]; exact beq_iff_eq.1 hk
+    (h : st.getObject? x = some o) : x ∈ objectKeys st :=
+  ObjectStore.mem_keys h
 
 /-- An object holding a capability is under a key. -/
 theorem mem_objectKeys_of_holds {root : SeLe4n.ObjId} {rootSlot : SeLe4n.Slot}
@@ -487,19 +476,6 @@ theorem namesAt_unique {cap : SlotRef → Option Capability} {r : SlotRef} {a b 
 -- ============================================================================
 -- §8  The way down's bound never binds
 -- ============================================================================
-
-/-- A list without repeats inside another is no longer than it. -/
-theorem nodup_length_le {α : Type} [DecidableEq α] :
-    ∀ {l k : List α}, l.Nodup → (∀ a ∈ l, a ∈ k) → l.length ≤ k.length
-  | [], _, _, _ => Nat.zero_le _
-  | a :: l, k, hn, hs => by
-    obtain ⟨ha, hl⟩ := List.nodup_cons.1 hn
-    have hk : a ∈ k := hs a List.mem_cons_self
-    have := nodup_length_le (k := k.erase a) hl fun b hb =>
-      (List.mem_erase_of_ne (fun (e : b = a) => ha (e ▸ hb))).2 (hs b (List.mem_cons_of_mem a hb))
-    rw [List.length_erase_of_mem hk] at this
-    have := List.length_pos_of_mem hk
-    simp only [List.length_cons]; omega
 
 /-- **The way a pass has come down**: the objects it went down to, the one it
 stands on (`x`) first, each once and each under a key; the slot it stands on

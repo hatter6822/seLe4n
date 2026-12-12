@@ -958,9 +958,9 @@ theorem serializability_under_2pl_of_conflicts_ordered
 --
 -- * **Observational** `objStoreEquiv` (the two orders agree on every object-store
 --   lookup) — the correct notion for two writes to *different objects*.  The
---   object store is a Robin-Hood hash table whose internal slot layout depends on
---   insertion order, so two inserts at distinct keys are observationally — but
---   not structurally — equal.  Conflict-serializability is an observational
+--   object store's array grows on an insert past its capacity, by an amount that
+--   depends on insertion order, so two inserts at distinct keys are
+--   observationally — but not structurally — equal.  Conflict-serializability is an observational
 --   property (Bernstein: equivalent schedules agree on the *database state*), so
 --   `objStoreEquiv` is the faithful equivalence for the write/write case.
 
@@ -1040,7 +1040,7 @@ theorem disjointField_actionsCommute (t : TlbState) (sch : SchedulerState)
 agree on every object-store lookup.  This is the business-observable state that
 conflict-serializability preserves (the lock-tracked object contents). -/
 def objStoreEquiv (s₁ s₂ : SystemState) : Prop :=
-  ∀ k : SeLe4n.ObjId, s₁.objects.get? k = s₂.objects.get? k
+  ∀ k : SeLe4n.ObjId, s₁.objects[k]? = s₂.objects[k]?
 
 /-- WS-SM SM3.E.5: `objStoreEquiv` is reflexive. -/
 theorem objStoreEquiv_refl (s : SystemState) : objStoreEquiv s s := fun _ => rfl
@@ -1061,7 +1061,7 @@ of the per-object lock update; the lock words are gone, and this is the only
 store write the serializability model still folds. -/
 def updateObjectAt (s : SystemState) (oid : SeLe4n.ObjId)
     (f : KernelObject → KernelObject) : SystemState :=
-  match s.objects.get? oid with
+  match s.objects[oid]? with
   | some obj => { s with objects := s.objects.insert oid (f obj) }
   | none => s
 
@@ -1072,23 +1072,23 @@ Unifies the present/absent branches: when `oid` is absent, `(s.get? oid).map f =
 none` agrees with the unchanged lookup. -/
 theorem updateObjectAt_get? (s : SystemState) (oid k : SeLe4n.ObjId)
     (f : KernelObject → KernelObject) (hExt : s.objects.invExt) :
-    (updateObjectAt s oid f).objects.get? k
-      = if k = oid then (s.objects.get? oid).map f else s.objects.get? k := by
+    (updateObjectAt s oid f).objects[k]?
+      = if k = oid then (s.objects[oid]?).map f else s.objects[k]? := by
   unfold updateObjectAt
   by_cases hk : k = oid
   · subst hk
     rw [if_pos rfl]
-    cases hg : s.objects.get? k with
+    cases hg : s.objects[k]? with
     | none => simp [hg]
     | some o =>
         show (s.objects.insert k (f o))[k]? = (some o).map f
         rw [ObjectStore.getElem?_insert_self s.objects k (f o) hExt]
         rfl
   · rw [if_neg hk]
-    cases hg : s.objects.get? oid with
+    cases hg : s.objects[oid]? with
     | none => rfl
     | some o =>
-        show (s.objects.insert oid (f o))[k]? = s.objects.get? k
+        show (s.objects.insert oid (f o))[k]? = s.objects[k]?
         exact ObjectStore.getElem?_insert_ne s.objects (f o) hk hExt
 
 /-- WS-SM SM3.E.5: `updateObjectAt` preserves the RHTable extension invariant
@@ -1098,7 +1098,7 @@ theorem updateObjectAt_preserves_invExt (s : SystemState) (oid : SeLe4n.ObjId)
     (f : KernelObject → KernelObject) (hExt : s.objects.invExt) :
     (updateObjectAt s oid f).objects.invExt := by
   unfold updateObjectAt
-  cases hg : s.objects.get? oid with
+  cases hg : s.objects[oid]? with
   | none => exact hExt
   | some obj =>
       exact ObjectStore.invExt_insert s.objects oid
@@ -1112,7 +1112,7 @@ agree on every lookup.
 Two transitions writing different TCBs (the canonical non-conflicting write pair:
 disjoint footprints, no shared lock) have actions of exactly this shape, so they
 commute observationally.  The result is observational (`objStoreEquiv`) rather
-than structural because the Robin-Hood probe order depends on insertion order;
+than structural because the store's array growth depends on insertion order;
 conflict-serializability is an observational property, so this is the faithful
 statement. -/
 theorem updateObjectAt_objStoreEquiv_comm (s : SystemState)
@@ -1250,7 +1250,7 @@ theorem applySequentialWithLockSet_observation {β : Type} (π : SystemState →
 -- §6b's `serializability_under_2pl` proves *structural* state equality, which
 -- holds for the read-only / disjoint-subsystem actions that commute structurally.
 -- Two writes to *different objects* commute only OBSERVATIONALLY (`objStoreEquiv`,
--- §7c) because the Robin-Hood store's slot layout is insertion-order-dependent.
+-- §7c) because the store's array growth is insertion-order-dependent.
 -- This section closes that coverage gap: it re-derives the full serializability
 -- result up to `objStoreEquiv`, so it applies to the realistic write-heavy
 -- workload (transitions whose business action is `updateObjectAt`).  The price is

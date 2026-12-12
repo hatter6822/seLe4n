@@ -59,9 +59,9 @@ theorem KeepsBindings.mapValueAt {B s : SystemState} (h : KeepsBindings B s) (k 
     (hF : ∀ o t', F o = .tcb t' → ∃ t, o = .tcb t ∧ TCB.sameOffLinks t t') :
     KeepsBindings B { s with objects := s.objects.mapValueAt k F } := by
   intro tid tcb' hO
-  simp only [RHTable_getElem?_eq_get?, RHTable.get?_mapValueAt] at hO
+  simp only [ObjectStore.getElem?_mapValueAt] at hO
   split at hO
-  · cases hg : s.objects.get? tid.toObjId with
+  · cases hg : s.objects[tid.toObjId]? with
     | none => rw [hg] at hO; cases hO
     | some o =>
       rw [hg] at hO
@@ -94,13 +94,13 @@ theorem KeepsBindings.cdtAddChild {B s : SystemState} (h : KeepsBindings B s) (p
 theorem KeepsBindings.storeObject_cnode {B s s' : SystemState} (h : KeepsBindings B s)
     (k : SeLe4n.ObjId) (cn0 cn : CNode) (hk : s.objects[k]? = some (.cnode cn0))
     (hS : storeObject k (.cnode cn) s = .ok ((), s')) : KeepsBindings B s' := by
-  have hg : s.objects.get? k = some (.cnode cn0) := by
-    simpa only [RHTable_getElem?_eq_get?] using hk
+  have hg : s.objects[k]? = some (.cnode cn0) := by
+    exact hk
   unfold storeObject at hS
   simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at hS
   rw [← hS]
   have := h.mapValueAt k (fun _ => .cnode cn) (fun _ _ hE => by cases hE)
-  rw [RHTable.insert_eq_mapValueAt_of_findsKey _ (RHTable.findsKey_of_get? hg)]
+  rw [ObjectStore.insert_eq_mapValueAt_of_findsKey _ (ObjectStore.findsKey_of_getElem? hg)]
   exact this
 
 theorem KeepsBindings.storeCNodeWith {B s : SystemState} (h : KeepsBindings B s)
@@ -164,9 +164,9 @@ theorem CarriesThreads.mapValueAt {B s : SystemState} (h : CarriesThreads B s) (
     CarriesThreads B { s with objects := s.objects.mapValueAt k F } := by
   intro tid tcb hB
   obtain ⟨t1, h1, e1⟩ := h tid tcb hB
-  simp only [RHTable_getElem?_eq_get?, RHTable.get?_mapValueAt]
-  have hg : s.objects.get? tid.toObjId = some (.tcb t1) := by
-    simpa only [RHTable_getElem?_eq_get?] using h1
+  simp only [ObjectStore.getElem?_mapValueAt]
+  have hg : s.objects[tid.toObjId]? = some (.tcb t1) := by
+    exact h1
   split
   · next hk =>
     have hk' : k = tid.toObjId := beq_iff_eq.mp hk
@@ -198,13 +198,13 @@ theorem CarriesThreads.cdtAddChild {B s : SystemState} (h : CarriesThreads B s) 
 theorem CarriesThreads.storeObject_cnode {B s s' : SystemState} (h : CarriesThreads B s)
     (k : SeLe4n.ObjId) (cn0 cn : CNode) (hk : s.objects[k]? = some (.cnode cn0))
     (hS : storeObject k (.cnode cn) s = .ok ((), s')) : CarriesThreads B s' := by
-  have hg : s.objects.get? k = some (.cnode cn0) := by
-    simpa only [RHTable_getElem?_eq_get?] using hk
+  have hg : s.objects[k]? = some (.cnode cn0) := by
+    exact hk
   unfold storeObject at hS
   simp only [Except.ok.injEq, Prod.mk.injEq, true_and] at hS
   rw [← hS]
   have := h.mapValueAt k (fun _ => .cnode cn) (fun _ ht => by rw [hk] at ht; cases ht)
-  rw [RHTable.insert_eq_mapValueAt_of_findsKey _ (RHTable.findsKey_of_get? hg)]
+  rw [ObjectStore.insert_eq_mapValueAt_of_findsKey _ (ObjectStore.findsKey_of_getElem? hg)]
   exact this
 
 theorem CarriesThreads.storeCNodeWith {B s : SystemState} (h : CarriesThreads B s)

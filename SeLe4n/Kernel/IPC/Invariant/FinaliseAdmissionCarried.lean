@@ -3,7 +3,7 @@ Copyright (C) 2026 seLe4n contributors
 SPDX-License-Identifier: GPL-3.0-or-later
 -/
 import SeLe4n.Kernel.IPC.Invariant.FinaliseThreadFrames
-import SeLe4n.Kernel.RobinHood.Invariant.InPlaceCommute
+import SeLe4n.Kernel.RobinHood.Invariant.Preservation
 
 /-!
 # The thread finalisation's admission, carried across its steps
@@ -199,7 +199,7 @@ theorem CancelReadsKept.storeUnbindNotification (s : SystemState) (x : SeLe4n.Th
       · rw [h2]; exact Or.inr (Or.inr ⟨m, _, h1, rfl⟩)
     · exact hP1 k
   · show ((s.updateTcb x f).objects.modify n _).findsKey k = _
-    rw [RobinHood.RHTable.modify_eq_mapValueAt _ _, RobinHood.RHTable.findsKey_mapValueAt]
+    rw [ObjectStore.modify_eq_mapValueAt _ _, ObjectStore.findsKey_mapValueAt]
     exact hF1 k
 
 -- ============================================================================

@@ -137,8 +137,8 @@ consumer inherited that.
 
 Same discipline as the v0.32.65 cancellation sweeps (insert-only-on-change).
 Proving the unguarded form inert instead would need "erasing an absent key from
-a Robin Hood table is the identity", a real theorem about backward-shift
-deletion that is not on file and that nothing else wants. -/
+the object store is the identity", a theorem that is not on file and that
+nothing else wants. -/
 def removeRunnableStepOnCore (tid : SeLe4n.ThreadId) (st : SystemState)
     (c : SeLe4n.Kernel.Concurrency.CoreId) : SystemState :=
   if threadOccupiesCore st tid c then
@@ -675,7 +675,7 @@ def modifyTcb (st : SystemState) (tid : SeLe4n.ThreadId) (f : TCB → TCB) :
 
 /-- WS-ZA ZA4.7: the compiled `modifyTcb`.  When the store changes only
 `objects` (`storeLeavesIndexAndTypes`, the case of every write to an existing
-TCB), the TCB is rewritten in its slot (`modifyObject`, `RHTable.modify`), so on
+TCB), the TCB is rewritten in its slot (`modifyObject`, `ObjectStore.modify`), so on
 an exclusively owned state neither the table entry nor the TCB is rebuilt and
 no `Option` carries the looked-up record; otherwise the specification's body. -/
 @[specialize] def modifyTcbImpl (st : SystemState) (tid : SeLe4n.ThreadId) (f : TCB → TCB) :
@@ -731,16 +731,16 @@ theorem storeLeavesIndexAndTypes_insert_inPlace {st : SystemState} {k id : SeLe4
   have h2 := h.2
   by_cases hk : k = id
   · subst hk
-    show (match (st.objects.insert k v).get? k with
+    show (match (st.objects.insert k v)[k]? with
       | some o => o.objectType == ty | none => false) = true
-    rw [SeLe4n.Kernel.RobinHood.RHTable.get?_insert_self_of_findsKey v hF]
+    rw [ObjectStore.getElem?_insert_self_of_findsKey v hF]
     revert h2
     cases ho : st.objects[k]? with
     | none => intro h2; cases h2
     | some o => intro h2; show (v.objectType == ty) = true; rw [← hv o ho]; exact h2
-  · show (match (st.objects.insert k v).get? id with
+  · show (match (st.objects.insert k v)[id]? with
       | some o => o.objectType == ty | none => false) = true
-    rw [SeLe4n.Kernel.RobinHood.RHTable.get?_insert_ne_of_findsKey id v hF hk]
+    rw [ObjectStore.getElem?_insert_ne_of_findsKey id v hF hk]
     exact h2
 
 /-- **A store check survives an insert over an object of the same kind**, at
@@ -757,21 +757,21 @@ theorem storeLeavesIndexAndTypes_insert_of_leaves {st : SystemState}
   cases hk0 : st.objects[k]? with
   | none => rw [hk0] at hv'; cases hv'.2
   | some o0 =>
-  have hF := SeLe4n.Kernel.RobinHood.RHTable.findsKey_of_get? (show st.objects.get? k = some o0
+  have hF := ObjectStore.findsKey_of_getElem? (show st.objects[k]? = some o0
     from hk0)
   refine ⟨h.1, ?_⟩
   have h2 := h.2
   by_cases hk : k = id
   · subst hk
-    show (match (st.objects.insert k v).get? k with
+    show (match (st.objects.insert k v)[k]? with
       | some o => o.objectType == ty | none => false) = true
-    rw [SeLe4n.Kernel.RobinHood.RHTable.get?_insert_self_of_findsKey v hF]
+    rw [ObjectStore.getElem?_insert_self_of_findsKey v hF]
     rw [hk0] at h2 hv'
     show (v.objectType == ty) = true
     rw [← eq_of_beq hv'.2]; exact h2
-  · show (match (st.objects.insert k v).get? id with
+  · show (match (st.objects.insert k v)[id]? with
       | some o => o.objectType == ty | none => false) = true
-    rw [SeLe4n.Kernel.RobinHood.RHTable.get?_insert_ne_of_findsKey id v hF hk]
+    rw [ObjectStore.getElem?_insert_ne_of_findsKey id v hF hk]
     exact h2
 
 /-- WS-UC UC2: the in-place insert, licensed by the slot's own store check. -/
@@ -816,7 +816,7 @@ theorem updateTcb_getTcb?_self_of_findsKey {st : SystemState} {tid : SeLe4n.Thre
     (hF : st.objects.findsKey tid.toObjId = true) :
     (st.updateTcb tid f).getTcb? tid = some (f t) := by
   rw [SystemState.updateTcb_eq_of_some hT, SystemState.getTcb?_eq_some_iff]
-  exact SeLe4n.Kernel.RobinHood.RHTable.get?_insert_self_of_findsKey _ hF
+  exact ObjectStore.getElem?_insert_self_of_findsKey _ hF
 
 /-- WS-ZA ZA4.7: an in-place `updateTcb` leaves every other slot. -/
 theorem updateTcb_get?_ne_of_findsKey {st : SystemState} {tid : SeLe4n.ThreadId}
@@ -825,7 +825,7 @@ theorem updateTcb_get?_ne_of_findsKey {st : SystemState} {tid : SeLe4n.ThreadId}
     (hNe : tid.toObjId ≠ k) :
     (st.updateTcb tid f).objects[k]? = st.objects[k]? := by
   rw [SystemState.updateTcb_eq_of_some hT]
-  exact SeLe4n.Kernel.RobinHood.RHTable.get?_insert_ne_of_findsKey k _ hF hNe
+  exact ObjectStore.getElem?_insert_ne_of_findsKey k _ hF hNe
 
 /-- WS-ZA ZA4.7: an in-place `updateTcb` leaves every in-place question. -/
 theorem updateTcb_findsKey {st : SystemState} {tid : SeLe4n.ThreadId}
@@ -833,7 +833,7 @@ theorem updateTcb_findsKey {st : SystemState} {tid : SeLe4n.ThreadId}
     (hF : st.objects.findsKey tid.toObjId = true) (k : SeLe4n.ObjId) :
     (st.updateTcb tid f).objects.findsKey k = st.objects.findsKey k := by
   rw [SystemState.updateTcb_eq_of_some hT]
-  exact SeLe4n.Kernel.RobinHood.RHTable.findsKey_insert_of_findsKey k _ hF
+  exact ObjectStore.findsKey_insert_of_findsKey k _ hF
 
 /-- WS-ZA ZA4.7: an in-place `updateTcb` leaves every store-locality answer. -/
 theorem updateTcb_storeLeaves {st : SystemState} {tid : SeLe4n.ThreadId}
@@ -852,10 +852,10 @@ theorem updateTcb_get?_ne_of_some {st : SystemState} {tid : SeLe4n.ThreadId}
     {t : TCB} (f : TCB → TCB) (hT : st.getTcb? tid = some t) {k : SeLe4n.ObjId}
     (hNe : tid.toObjId ≠ k) :
     (st.updateTcb tid f).objects[k]? = st.objects[k]? := by
-  have hF := SeLe4n.Kernel.RobinHood.RHTable.findsKey_of_get?
+  have hF := ObjectStore.findsKey_of_getElem?
     ((SystemState.getTcb?_eq_some_iff _ _ _).mp hT)
   rw [SystemState.updateTcb_eq_of_some hT]
-  exact SeLe4n.Kernel.RobinHood.RHTable.get?_insert_ne_of_findsKey k _ hF hNe
+  exact ObjectStore.getElem?_insert_ne_of_findsKey k _ hF hNe
 
 /-- An `updateTcb` whose key is found in place leaves every in-place question,
 whether or not a thread is there to update. -/
@@ -926,9 +926,9 @@ theorem recordReplyStasher_tcbSlotFrame {S : SystemState} {code : Nat}
       rw [← he, hS.2.2] at hO; cases hO
     refine ⟨?_, fun k' => ?_, fun h => ?_⟩
     · rw [SystemState.getTcb?_eq_some_iff]
-      exact (SeLe4n.Kernel.RobinHood.RHTable.get?_insert_ne_of_findsKey _ _ hS.1 hNe).trans
+      exact (ObjectStore.getElem?_insert_ne_of_findsKey _ _ hS.1 hNe).trans
         ((SystemState.getTcb?_eq_some_iff _ _ _).mp hT)
-    · exact SeLe4n.Kernel.RobinHood.RHTable.findsKey_insert_of_findsKey k' _ hS.1
+    · exact ObjectStore.findsKey_insert_of_findsKey k' _ hS.1
     · exact storeLeavesIndexAndTypes_insert_inPlace hS.1
         (fun o ho => by rw [hS.2.2] at ho; cases ho; rfl) h
 
@@ -1215,12 +1215,12 @@ theorem ntfnLinksRewritten.updateTcb {st s : SystemState} (h : ntfnLinksRewritte
     · subst hk
       rw [ObjectStore.getElem?_insert_self _ _ _ hInv]
       have := hRel p.toObjId
-      simp only [RHTable_getElem?_eq_get?, hT] at this
+      simp only [hT] at this
       rcases this with h | ⟨t0, t1, h0, h1, hR⟩
       · exact Or.inr ⟨t, f t, h.symm, rfl, hf t⟩
       · cases h1; exact Or.inr ⟨t0, f t, h0, rfl, (hf t).trans hR⟩
     · rw [ObjectStore.getElem?_insert_ne _ _ (Ne.symm hk) hInv]
-      simpa only [RHTable_getElem?_eq_get?] using hRel k
+      exact hRel k
 
 /-- A TCB before is a link rewrite of itself after. -/
 theorem ntfnLinksRewritten.tcb_fwd {st s : SystemState} (h : ntfnLinksRewritten st s)

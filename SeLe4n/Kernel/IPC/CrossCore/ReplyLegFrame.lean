@@ -34,12 +34,12 @@ theorem objects_modifyObject_ne (s : SystemState) (k : SeLe4n.ObjId) (F : Kernel
     (x : SeLe4n.ObjId) (hx : x ≠ k) :
     (s.modifyObject k F).objects[x]? = s.objects[x]? := by
   rw [SystemState.modifyObject_eq_mapValueAt _ _ _]
-  rw [ObjectStore.getElem?_mapValueAt, if_neg (fun h => hx h.symm)]
+  rw [ObjectStore.getElem?_mapValueAt, if_neg (fun h => hx (eq_of_beq h).symm)]
 
 theorem objects_modifyObject_self (s : SystemState) (k : SeLe4n.ObjId) (F : KernelObject → KernelObject) :
     (s.modifyObject k F).objects[k]? = (s.objects[k]?).map F := by
   rw [SystemState.modifyObject_eq_mapValueAt _ _ _]
-  rw [ObjectStore.getElem?_mapValueAt, if_pos rfl]
+  rw [ObjectStore.getElem?_mapValueAt, if_pos (beq_self_eq_true _)]
 
 /-- **Off the answered caller and its reply object, the reply's writes touch
 only links.** -/
@@ -100,7 +100,7 @@ theorem storeReplyRendezvousReady_keepsFinds (st : SystemState) (c server : SeLe
   refine (SystemState.mapTcbInPlace_keepsFinds _ _ _).trans ?_
   rw [SystemState.modifyObject_eq_mapValueAt _ _ _]
   refine (show SystemState.objectsKeepFinds _ _ from
-    fun _ => RHTable.findsKey_mapValueAt _ _ _ _).trans ?_
+    fun _ => ObjectStore.findsKey_mapValueAt _ _ _ _).trans ?_
   exact (enqueueRunnableOnCore_keepsFinds _ _ c ((hK1 _).trans hFC)).trans hK1
 
 /-- The reply's writes leave its reply object consumed. -/

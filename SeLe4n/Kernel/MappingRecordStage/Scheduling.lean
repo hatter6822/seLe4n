@@ -313,7 +313,7 @@ theorem removeFromAllEndpointQueues_mappingStage (st : SystemState) (tid : SeLe4
     MappingStage st (removeFromAllEndpointQueues st tid) := by
   rw [removeFromAllEndpointQueues_eq_fold]
   refine (spliceOutMidQueueNode_mappingStage st tid).trans ?_
-  refine RobinHood.RHTable.fold_preserves _ _ _ (MappingStage (spliceOutMidQueueNode st tid))
+  refine ObjectStore.fold_preserves _ _ _ (MappingStage (spliceOutMidQueueNode st tid))
     (MappingStage.refl _) fun acc k v hA => hA.trans ?_
   unfold endpointSweepBody
   cases v with

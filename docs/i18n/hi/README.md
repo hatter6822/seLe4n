@@ -8,7 +8,7 @@
 <p align="center">
   <a href="https://github.com/swva-technologies/seLe4n/actions/workflows/lean_action_ci.yml"><img src="https://github.com/swva-technologies/seLe4n/actions/workflows/lean_action_ci.yml/badge.svg?branch=main" alt="CI" /></a>
   <a href="https://github.com/swva-technologies/seLe4n/actions/workflows/platform_security_baseline.yml"><img src="https://github.com/swva-technologies/seLe4n/actions/workflows/platform_security_baseline.yml/badge.svg" alt="सुरक्षा" /></a>
-  <img src="https://img.shields.io/badge/version-0.37.144-blue" alt="संस्करण" />
+  <img src="https://img.shields.io/badge/version-0.37.145-blue" alt="संस्करण" />
   <img src="https://img.shields.io/badge/Lean-v4.28.0-blueviolet" alt="Lean 4" />
   <a href="../../../LICENSE"><img src="https://img.shields.io/badge/license-GPLv3-blue" alt="लाइसेंस" /></a>
 </p>
@@ -96,8 +96,10 @@ seLe4n Lean 4 में शुरू से बनाया गया एक म
   प्रवेश कोई हीप आवंटन नहीं करते; retype की कटाई केवल नए ऑब्जेक्ट की अपनी सेलें आवंटित
   करती है। QEMU हीप गेट (`scripts/test_qemu_heap_allocations_per_syscall.sh`) बूट हुई
   इमेज पर हर प्रवेश मापता है और किसी अन्य गिनती पर विफल होता है
-- **डेटा संरचनाएँ** — ऑब्जेक्ट स्टोर और VSpace मैपिंग सत्यापित Robin Hood हैश तालिकाएँ
-  हैं (`RHTable`, `distCorrect`, `noDupKeys` और `probeChainDominant` सहित); CNode seL4
+- **डेटा संरचनाएँ** — ऑब्जेक्ट स्टोर ऑब्जेक्ट आईडी से अनुक्रमित सरणी है (`ObjectStore`),
+  इसलिए हर पढ़ना या लिखना एक ही सेल छूता है; हर एड्रेस स्पेस की मैपिंग एक सत्यापित
+  Robin Hood हैश तालिका है (`RHTable`, `distCorrect`, `noDupKeys` और
+  `probeChainDominant` सहित); CNode seL4
   की तरह `2^radix` स्लॉटों की सपाट सरणी है; रन कतारें, एंडपॉइंट और नोटिफ़िकेशन कतारें
   तथा उत्तर-प्रतीक्षक TCB के ज़रिए जुड़े हैं, हर एक के साथ एक भूतिया अमूर्त कतार जिसकी
   लिंकों से सहमति सिद्ध है
@@ -139,11 +141,11 @@ seLe4n Lean 4 में शुरू से बनाया गया एक म
 
 | विशेषता | मान |
 |---------|-----|
-| **संस्करण** | `0.37.144` |
+| **संस्करण** | `0.37.145` |
 | **Lean टूलचेन** | `v4.28.0` |
-| **उत्पादन Lean LoC** | 773 फ़ाइलों में 747,600 |
-| **परीक्षण Lean LoC** | 74 परीक्षण सुइट्स में 97,113 |
-| **प्रमाणित घोषणाएँ** | 28,062 प्रमेय/लेम्मा घोषणाएँ (शून्य sorry/axiom) |
+| **उत्पादन Lean LoC** | 771 फ़ाइलों में 747,784 |
+| **परीक्षण Lean LoC** | 74 परीक्षण सुइट्स में 97,154 |
+| **प्रमाणित घोषणाएँ** | 28,098 प्रमेय/लेम्मा घोषणाएँ (शून्य sorry/axiom) |
 | **Rust क्रेट** | `sele4n-types`, `sele4n-abi`, `sele4n-sys` (उपयोगकर्ता-स्थान रैपर), `sele4n-hal` (कर्नेल की हार्डवेयर परत), और होस्ट परीक्षण `sele4n-lean-boundary` |
 | **लक्ष्य हार्डवेयर** | Raspberry Pi 5 (BCM2712 / ARM Cortex-A76 / ARMv8-A) |
 | **बूट लेन** | हर QEMU लेन पहले [rpi5_machine](https://github.com/hatter6822/rpi5_machine) की `raspi5b` मशीन पर Raspberry Pi 5 इमेज बूट करती है, फिर QEMU की `virt` पर `virt` इमेज |
@@ -260,7 +262,7 @@ SeLe4n/
 │   ├── Architecture/            VSpace (W^X), page tables, TLB/cache models, decode, trap frame
 │   ├── InformationFlow/         N-domain policy, projection, enforcement, NI proofs
 │   ├── Concurrency/             Lock model, memory model, per-core runtime
-│   ├── RobinHood/               Verified Robin Hood hash table (RHTable)
+│   ├── RobinHood/               Verified Robin Hood hash table (RHTable), for VSpace mappings
 │   ├── RadixTree/               CNode radix view and its bridge to the slot array
 │   ├── FrozenOps/               Frozen-state operations + commutativity proofs
 │   └── CrossSubsystem.lean      Cross-subsystem invariant composition
@@ -294,7 +296,7 @@ rust/                            sele4n-types, sele4n-abi, sele4n-sys, sele4n-ha
 | **सूचना प्रवाह** | द्विआधारी high/low विभाजन | विन्यास-योग्य N-डोमेन नीति, `enforcementBoundaryExtended_count` द्वारा तय प्रवर्तन सीमा, प्रति चरण एक अहस्तक्षेप प्रमेय, और हर अधिकृत डीक्लासिफ़िकेशन के लिए capability-नियंत्रित ऑडिट ट्रेल |
 | **प्राथमिकता वंशानुक्रम** | कर्नेल में नहीं | अवरोध-चक्र-मुक्त, मशीन-जाँचित सकर्मक PIP, सीमित व्युत्क्रम प्रमेय सहित |
 | **सीमित विलंब** | कोई औपचारिक WCRT सीमा नहीं | `wcrtBound D L_max N B P = D × L_max + N × (B + P)`, लाइवनेस मॉड्यूलों पर सिद्ध |
-| **ऑब्जेक्ट स्टोर** | भौतिक पतों पर ऑब्जेक्ट | सत्यापित Robin Hood हैश तालिकाएँ (`RHTable`); CNode seL4 की तरह सपाट स्लॉट सरणियाँ |
+| **ऑब्जेक्ट स्टोर** | भौतिक पतों पर ऑब्जेक्ट | ऑब्जेक्ट आईडी से अनुक्रमित सरणी: पढ़ना या लिखना एक सेल है; CNode seL4 की तरह सपाट स्लॉट सरणियाँ |
 | **मेमोरी मैपिंग** | कर्नेल W^X लागू नहीं करता | प्रति फ़्रेम W^X अपरिवर्तनीय के रूप में लागू; मेमोरी-प्रकार जाँचें RAM के बिना-कैश उपनाम को अस्वीकार करती हैं |
 | **सेवा प्रबंधन** | कर्नेल से बाहर | एंडपॉइंट पर capability-नियंत्रित सेवा रजिस्ट्री; निर्भरता नीति उपयोगकर्ता-स्थान में |
 | **प्रमाण** | Isabelle/HOL, परिशोधन द्वारा C कोड पर | Lean 4, निष्पादन योग्य संक्रमणों के साथ; शून्य sorry/axiom (गिनती ऊपर की तालिका में) |

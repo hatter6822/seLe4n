@@ -45,21 +45,6 @@ section Stores
 
 variable {G : TCB → TCB} (x : SeLe4n.ThreadId)
 
-/-- An insert at a present key commutes with a slot write at another key. -/
-
-theorem RHTable.insert_mapValueAt_comm_ne {α β : Type} [BEq α] [Hashable α] [LawfulBEq α]
-    (t : RHTable α β) (x k : α) (F : β → β) (v obj : β)
-    (hk : t.get? k = some v) (hx : x ≠ k) :
-    (t.mapValueAt x F).insert k obj = (t.insert k obj).mapValueAt x F := by
-  have hk' : (t.mapValueAt x F).get? k = some v := by
-    rw [RHTable.get?_mapValueAt, hk]
-    have : (x == k) = false := by simp [hx]
-    rw [this]; rfl
-  rw [RHTable.insert_eq_mapValueAt_of_findsKey _ (RHTable.findsKey_of_get? hk),
-    RHTable.insert_eq_mapValueAt_of_findsKey _
-      (RHTable.findsKey_of_get? hk')]
-  exact (RHTable.mapValueAt_comm _ _ _ hx).symm
-
 /-- A store at a present key other than the thread's, which keeps the index
 and the kinds, commutes with the thread write. -/
 
@@ -74,12 +59,12 @@ theorem storeObject_mapTcbInPlace_ne (Z : SystemState) (k : SeLe4n.ObjId) (o0 o 
     rw [this]; rfl
   have hL' : storeLeavesIndexAndTypes (Z.mapTcbInPlace x G) k o.objectType = true := by
     unfold storeLeavesIndexAndTypes storeKeepsKind at hL ⊢; rw [hk']; rw [hk] at hL; exact hL
-  have hg : Z.objects.get? k = some o0 := by
-    simpa only [RHTable_getElem?_eq_get?] using hk
+  have hg : Z.objects[k]? = some o0 := by
+    exact hk
   rw [storeObject_eq_of_leaves hL']
   unfold SystemState.mapTcbInPlace
   simp only [Except.ok.injEq, Prod.mk.injEq, true_and]
-  rw [RHTable.insert_mapValueAt_comm_ne _ _ _ _ _ _ hg (Ne.symm hne)]
+  rw [ObjectStore.insert_mapValueAt_comm_ne _ _ _ _ _ hg (Ne.symm hne)]
 
 /-- A thread that is there is stored over in its kind. -/
 
@@ -124,12 +109,12 @@ theorem storeObject_mapTcbInPlace_of_fixed (Z : SystemState) (k : SeLe4n.ObjId) 
     rw [SystemState.objects_mapTcbInPlace, hk]; split <;> simp [hFix0]
   have hL' : storeLeavesIndexAndTypes (Z.mapTcbInPlace x G) k o.objectType = true := by
     unfold storeLeavesIndexAndTypes storeKeepsKind at hL ⊢; rw [hk']; rw [hk] at hL; exact hL
-  have hg : Z.objects.get? k = some o0 := by
-    simpa only [RHTable_getElem?_eq_get?] using hk
+  have hg : Z.objects[k]? = some o0 := by
+    exact hk
   rw [storeObject_eq_of_leaves hL']
   unfold SystemState.mapTcbInPlace
   simp only [Except.ok.injEq, Prod.mk.injEq, true_and]
-  rw [SeLe4n.Kernel.RHTable.insert_mapValueAt_comm _ _ _ _ _ _ hg hFix]
+  rw [ObjectStore.insert_mapValueAt_comm _ _ _ _ _ hg hFix]
 
 end Stores
 

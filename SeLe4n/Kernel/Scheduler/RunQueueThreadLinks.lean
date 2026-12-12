@@ -9,7 +9,7 @@
 
 import SeLe4n.Model.State
 import SeLe4n.Model.TableReferences
-import SeLe4n.Kernel.RobinHood.Invariant.MapValueAt
+import SeLe4n.Kernel.RobinHood.Invariant.Preservation
 import SeLe4n.Kernel.Scheduler.IdleThread
 import SeLe4n.Kernel.SchedContext.ReleaseLinks
 import SeLe4n.Kernel.SchedContext.RefillState
@@ -209,7 +209,7 @@ theorem runLinkOn_of_objects {st st' : SystemState} (h : st'.objects = st.object
   | o => o
 
 /-- WS-ZA ZA4.5: rewrite thread `t`'s TCB through `g` **in its slot**
-(`RHTable.mapValueAt`): no probe, no resize, no key moved, so the frame holds
+(`ObjectStore.mapValueAt`): one cell is rewritten and no other moves, so the frame holds
 on every object table (`objects_mapTcbInPlace`).  The run queue's link writes
 go through it; a key holding no TCB is left as it is. -/
 @[inline] def mapTcbInPlace (st : SystemState) (t : SeLe4n.ThreadId) (g : TCB → TCB) : SystemState :=
@@ -219,8 +219,8 @@ theorem objects_mapTcbInPlace (st : SystemState) (t : SeLe4n.ThreadId) (g : TCB 
     (x : SeLe4n.ObjId) :
     (st.mapTcbInPlace t g).objects[x]? =
       if t.toObjId == x then (st.objects[x]?).map (KernelObject.mapTcb g) else st.objects[x]? := by
-  simp only [mapTcbInPlace, RHTable_getElem?_eq_get?]
-  exact RHTable.get?_mapValueAt _ _ _ _
+  simp only [mapTcbInPlace]
+  exact ObjectStore.getElem?_mapValueAt _ _ _ _
 
 /-- WS-SX SX53.2 part 8: a TCB rewrite in place leaves every ASID pool object
 as it was — the rewrite maps a TCB only. -/
@@ -335,7 +335,7 @@ theorem mapTcbInPlace_objects_invExt (st : SystemState) (t : SeLe4n.ThreadId) (g
 /-- WS-UC UC3: an in-place thread write keeps the store's capacity. -/
 @[simp] theorem mapTcbInPlace_objects_capacity (st : SystemState) (t : SeLe4n.ThreadId)
     (g : TCB → TCB) : (st.mapTcbInPlace t g).objects.capacity = st.objects.capacity :=
-  RHTable.mapValueAt_capacity _ _ _
+  ObjectStore.mapValueAt_capacity _ _ _
 
 theorem mapTcbInPlace_getTcb?_isSome (st : SystemState) (t : SeLe4n.ThreadId) (g : TCB → TCB)
     (y : SeLe4n.ThreadId) :
@@ -716,8 +716,8 @@ def _root_.SeLe4n.Kernel.RunQueueEnds.bucketTail (e : RunQueueEnds) (p : SeLe4n.
 
 /-- `runAppendLinks`'s three TCB writes, on the object table alone, given the
 queue's and the bucket's last codes. -/
-def appendLinkObjects (o : RHTable SeLe4n.ObjId KernelObject) (c : CoreId) (t : SeLe4n.ThreadId)
-    (p : SeLe4n.Priority) (qtail btail : Nat) : RHTable SeLe4n.ObjId KernelObject :=
+def appendLinkObjects (o : SeLe4n.Model.ObjectStore) (c : CoreId) (t : SeLe4n.ThreadId)
+    (p : SeLe4n.Priority) (qtail btail : Nat) : SeLe4n.Model.ObjectStore :=
   let o1 := o.mapValueAt t.toObjId (KernelObject.mapTcb fun x => { x with
     runCoreCode := c.val + 1, runPrio := p, runPrevCode := qtail, runNextCode := 0,
     runBucketPrevCode := btail, runBucketNextCode := 0 })
@@ -1287,9 +1287,7 @@ theorem runAppendLinks_objects_invExt (st : SystemState) (c : CoreId) (t : SeLe4
 rewrite a resident value, so the size and capacity are unchanged. -/
 theorem mapTcbInPlace_objects_invExtK (st : SystemState) (t : SeLe4n.ThreadId) (g : TCB → TCB)
     (hK : st.objects.invExtK) : (st.mapTcbInPlace t g).objects.invExtK :=
-  ⟨ObjectStore.invExt_mapValueAt _ _ _ hK.1,
-   by simp only [mapTcbInPlace, RHTable.mapValueAt_size, RHTable.mapValueAt_capacity]; exact hK.2.1,
-   by simp only [mapTcbInPlace, RHTable.mapValueAt_capacity]; exact hK.2.2⟩
+  ObjectStore.invExtK_mapValueAt _ _ _ hK
 
 theorem updateTcbAtCode_objects_invExtK (st : SystemState) (k : Nat) (g : TCB → TCB)
     (hK : st.objects.invExtK) : (st.updateTcbAtCode k g).objects.invExtK := by
@@ -1515,8 +1513,7 @@ theorem default_runQueueRefined : (default : SystemState).runQueueRefined := by
     (PerCoreVector.replicate_get _ _ c) (fun t => ?_)
   have hNone : (default : SystemState).getTcb? t = none := by
     unfold getTcb?
-    simp only [RHTable_getElem?_eq_get?]
-    rw [show (default : SystemState).objects = RHTable.empty 16 from rfl, RHTable.getElem?_empty 16 (by omega) _]
+    rw [SystemState.default_objects_getElem?]
   unfold runLinkOn
   rw [hNone]
   rfl
@@ -1631,13 +1628,13 @@ noncomputable def runUnlinkLinks (st : SystemState) (t : SeLe4n.ThreadId) (pv nx
   st4.mapTcbInPlace t TCB.detachRun
 
 /-- A TCB write at a link code on the object table; nothing for the code `0`. -/
-@[inline] def mapTcbAtCodeObjects (o : RHTable SeLe4n.ObjId KernelObject) (k : Nat)
-    (g : TCB → TCB) : RHTable SeLe4n.ObjId KernelObject :=
+@[inline] def mapTcbAtCodeObjects (o : SeLe4n.Model.ObjectStore) (k : Nat)
+    (g : TCB → TCB) : SeLe4n.Model.ObjectStore :=
   if k = 0 then o else o.mapValueAt (decode k).toObjId (KernelObject.mapTcb g)
 
 /-- `runUnlinkLinks`'s five TCB writes, on the object table alone. -/
-def unlinkLinkObjects (o : RHTable SeLe4n.ObjId KernelObject) (t : SeLe4n.ThreadId)
-    (pv nx bpv bnx : Nat) : RHTable SeLe4n.ObjId KernelObject :=
+def unlinkLinkObjects (o : SeLe4n.Model.ObjectStore) (t : SeLe4n.ThreadId)
+    (pv nx bpv bnx : Nat) : SeLe4n.Model.ObjectStore :=
   let o1 := mapTcbAtCodeObjects o pv (fun y => { y with runNextCode := nx })
   let o2 := mapTcbAtCodeObjects o1 nx (fun y => { y with runPrevCode := pv })
   let o3 := mapTcbAtCodeObjects o2 bpv (fun y => { y with runBucketNextCode := bnx })

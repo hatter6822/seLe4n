@@ -38,7 +38,7 @@ theorem storeObject_objects_ne_of_findsKey {st st' : SystemState} {id oid : SeLe
     {obj : KernelObject} (hF : st.objects.findsKey id = true) (hNe : id ≠ oid)
     (h : storeObject id obj st = .ok ((), st')) : st'.objects[oid]? = st.objects[oid]? := by
   unfold storeObject at h; cases h
-  exact SeLe4n.Kernel.RobinHood.RHTable.get?_insert_ne_of_findsKey oid obj hF hNe
+  exact ObjectStore.getElem?_insert_ne_of_findsKey oid obj hF hNe
 
 /-- ...and every in-place question. -/
 theorem storeObject_findsKey_of_findsKey {st st' : SystemState} {id : SeLe4n.ObjId}
@@ -46,14 +46,14 @@ theorem storeObject_findsKey_of_findsKey {st st' : SystemState} {id : SeLe4n.Obj
     (h : storeObject id obj st = .ok ((), st')) (k : SeLe4n.ObjId) :
     st'.objects.findsKey k = st.objects.findsKey k := by
   unfold storeObject at h; cases h
-  exact SeLe4n.Kernel.RobinHood.RHTable.findsKey_insert_of_findsKey k obj hF
+  exact ObjectStore.findsKey_insert_of_findsKey k obj hF
 
 /-- ...and reads back what it wrote at its own key. -/
 theorem storeObject_objects_self_of_findsKey {st st' : SystemState} {id : SeLe4n.ObjId}
     {obj : KernelObject} (hF : st.objects.findsKey id = true)
     (h : storeObject id obj st = .ok ((), st')) : st'.objects[id]? = some obj := by
   unfold storeObject at h; cases h
-  exact SeLe4n.Kernel.RobinHood.RHTable.get?_insert_self_of_findsKey obj hF
+  exact ObjectStore.getElem?_insert_self_of_findsKey obj hF
 
 /-- **The cut from the frame below, as compiled**: the frame below's `next` and
 the cut frame's `prev`, each written in its slot (`storeReplyWith`), with no

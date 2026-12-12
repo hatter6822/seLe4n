@@ -8,7 +8,7 @@
 -/
 
 import SeLe4n.Model.State
-import SeLe4n.Kernel.RobinHood.Invariant.MapValueAt
+import SeLe4n.Kernel.RobinHood.Invariant.Preservation
 import SeLe4n.Kernel.SchedContext.ReleaseChain
 import SeLe4n.Kernel.SchedContext.Budget
 import SeLe4n.Kernel.SchedContext.Invariant.BindingLabels
@@ -75,7 +75,7 @@ open SeLe4n.Kernel.ReleaseChain
 open SeLe4n.Kernel.Concurrency (CoreId)
 
 /-- WS-ZA ZA6.3: rewrite context `s` through `g` **in its slot**
-(`RHTable.mapValueAt`): no probe, no resize, no key moved, so the frame holds
+(`ObjectStore.mapValueAt`): one cell is rewritten and no other moves, so the frame holds
 on every object table.  The release queue's link writes go through it; a key
 holding no context is left as it is. -/
 @[inline] def mapSchedContextInPlace (st : SystemState) (s : SeLe4n.SchedContextId)
@@ -87,8 +87,8 @@ theorem objects_mapSchedContextInPlace (st : SystemState) (s : SeLe4n.SchedConte
     (st.mapSchedContextInPlace s g).objects[x]? =
       if s.toObjId == x then (st.objects[x]?).map (mapSchedContextObject g)
       else st.objects[x]? := by
-  simp only [mapSchedContextInPlace, RHTable_getElem?_eq_get?]
-  exact RHTable.get?_mapValueAt _ _ _ _
+  simp only [mapSchedContextInPlace]
+  exact ObjectStore.getElem?_mapValueAt _ _ _ _
 
 @[simp] theorem mapSchedContextInPlace_scheduler (st : SystemState) (s : SeLe4n.SchedContextId)
     (g : SchedContext → SchedContext) : (st.mapSchedContextInPlace s g).scheduler = st.scheduler := rfl
@@ -665,8 +665,8 @@ theorem default_releaseQueueRefined : (default : SystemState).releaseQueueRefine
     (fun c => PerCoreVector.replicate_get _ _ c)
     (fun c => PerCoreVector.replicate_get _ _ c)
     (fun c s => by
-      have h : (default : SystemState).objects[s.toObjId]? = none := by
-        simp only [RHTable_getElem?_eq_get?]; exact RHTable.getElem?_empty _ _ _
+      have h : (default : SystemState).objects[s.toObjId]? = none :=
+        SystemState.default_objects_getElem? _
       unfold releaseQueuedOn getSchedContext?; rw [h])
 
 /-- ...in particular one that writes neither the objects nor the scheduler. -/
@@ -749,8 +749,8 @@ noncomputable def releaseUnlinkOn (st : SystemState) (c : CoreId) (s : SeLe4n.Sc
 /-- WS-ZA ZA6.3: `releaseUnlinkOn`'s object writes, handed the predecessor `p`
 and the successor `n`: `s` marked on no queue, and its predecessor (when it has
 one) linked to `n`, each context in its slot. -/
-@[noinline] def releaseUnlinkObjects (objs : RHTable SeLe4n.ObjId KernelObject)
-    (s : SeLe4n.SchedContextId) (p n : Nat) : RHTable SeLe4n.ObjId KernelObject :=
+@[noinline] def releaseUnlinkObjects (objs : SeLe4n.Model.ObjectStore)
+    (s : SeLe4n.SchedContextId) (p n : Nat) : SeLe4n.Model.ObjectStore :=
   let o := objs.mapValueAt s.toObjId (mapSchedContextObject SchedContext.leaveRelease)
   if p = 0 then o
   else o.mapValueAt (decode p).toObjId (mapSchedContextObject (SchedContext.withReleaseNext n))
@@ -815,8 +815,8 @@ noncomputable def releaseLinkIn (st : SystemState) (c : CoreId) (s : SeLe4n.Sche
 /-- WS-ZA ZA6.3: `releaseLinkIn`'s object writes, handed the predecessor `p` and
 the successor `n`: `s` linked to `n` at `t` on core `c`, and its predecessor
 (when it has one) linked to `s`, each context in its slot. -/
-@[noinline] def releaseLinkObjects (objs : RHTable SeLe4n.ObjId KernelObject) (c : CoreId)
-    (s : SeLe4n.SchedContextId) (t p n : Nat) : RHTable SeLe4n.ObjId KernelObject :=
+@[noinline] def releaseLinkObjects (objs : SeLe4n.Model.ObjectStore) (c : CoreId)
+    (s : SeLe4n.SchedContextId) (t p n : Nat) : SeLe4n.Model.ObjectStore :=
   let o := objs.mapValueAt s.toObjId (mapSchedContextObject (SchedContext.joinRelease c n t))
   if p = 0 then o
   else o.mapValueAt (decode p).toObjId (mapSchedContextObject (SchedContext.withReleaseNext (code s)))
@@ -2261,7 +2261,7 @@ theorem domainScheduleIndexOnCore {st' st : SystemState} (h : releaseOnlyWrite s
 
 theorem mapSchedContextInPlace (st : SystemState) (s : SeLe4n.SchedContextId)
     (g : SchedContext → SchedContext) : releaseOnlyWrite (st.mapSchedContextInPlace s g) st :=
-  ⟨rfl, rfl, Nat.le_of_eq (RHTable.mapValueAt_capacity _ _ _).symm, fun hI =>
+  ⟨rfl, rfl, Nat.le_of_eq (ObjectStore.mapValueAt_capacity _ _ _).symm, fun hI =>
     ⟨ObjectStore.invExt_mapValueAt _ _ _ hI, fun o => by
     unfold SystemState.asidPoolAt?
     rw [objects_mapSchedContextInPlace]

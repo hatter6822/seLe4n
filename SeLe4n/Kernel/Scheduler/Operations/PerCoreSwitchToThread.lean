@@ -103,11 +103,11 @@ lock-set naming only `tid` would under-lock the preempted thread — exactly the
 cross-domain under-locking class SM5.A's audit (PR #804) closed for
 `chooseThreadOnCore`.
 
-Crucially, the save is an `RHTable.insert`, and **SM3.A.10 guards the RobinHood
+Crucially, the save is an `ObjectStore.insert`, and **SM3.A.10 guards the
 object store's structural concurrency-safety at *table* granularity, not
 per-object** (the `LockKey.objStore` table key, level 0): a
-concurrent insert can relocate slots along the probe sequence, so per-object
-TCB locks would not protect the table structure.  The object-store **table**
+concurrent insert past the store's capacity replaces its whole array, so
+per-object TCB locks would not protect the store's structure.  The object-store **table**
 write lock is therefore the *sound* discipline (and it subsumes the dynamic
 preempted-TCB write that a static `LockId.tcb tid`-only set would miss).
 
@@ -257,7 +257,7 @@ write is the *previous* current thread's register-context save, at key
 `prevTid.toObjId` with `prevTid ≠ incoming` (the `prevTid == incoming` no-op
 branch already discharged the equal case); so the lookup at `incoming` is
 framed out.  Proved through the typed `getTcb?` accessor + the `.get?`-method
-form of `RHTable.getElem?_insert_ne` (no raw object-store `[·]?` bracket in the
+form of `ObjectStore.getElem?_insert_ne` (no raw object-store `[·]?` bracket in the
 proof source), so it composes the `currentThreadValidOnCore` establishment
 below without adding to the AK7 store-read census. -/
 theorem preemptCurrentOnCore_getTcb?_incoming (st : SystemState) (c : CoreId)
@@ -330,7 +330,7 @@ theorem preemptCurrentOnCore_getTcb?_regContext (st : SystemState) (c : CoreId)
               ).getTcb? tid = some tcb := by
             simp only [SystemState.getTcb?]
             rw [ObjectStore.getElem?_insert_ne st.objects _ (fun e => hNeO (beq_iff_eq.mpr e.symm)) hInv]
-            simpa only [SystemState.getTcb?, RHTable_getElem?_eq_get?] using ht
+            simpa only [SystemState.getTcb?] using ht
           obtain ⟨t', h', e⟩ := hA.getTcb?_some h1
           exact ⟨t', h', Or.inl (TCB.proj_eq_of_withoutRunLinks_eq TCB.registerContext e)⟩
       · exact ⟨tcb, ht, Or.inl rfl⟩
@@ -587,7 +587,7 @@ thread that is not core `c`'s current thread — its only object-store write is 
 lookup at every other `tid` is unchanged.  Generalises `_getTcb?_incoming` (which
 frames the *incoming* thread, also `≠ prevTid` via the `prevTid == incoming` no-op
 guard) to any `tid` with `currentOnCore c ≠ some tid`.  Routes through the typed
-`getTcb?` accessor + the `.get?`-method-form `RHTable.getElem?_insert_ne` (no raw
+`getTcb?` accessor + the `.get?`-method-form `ObjectStore.getElem?_insert_ne` (no raw
 object-store `[·]?` bracket — AK7-clean). -/
 theorem preemptCurrentOnCore_getTcb?_ne_current (st : SystemState) (c : CoreId)
     (incoming tid : SeLe4n.ThreadId) (hInv : st.objects.invExt)
@@ -955,7 +955,7 @@ theorem preemptCurrentOnCore_getTcb?_isSome (st : SystemState) (c : CoreId)
                     hT (ThreadId.toObjId_injective _ _ (by simpa using he)).symm
                   simp only [SystemState.getTcb?]
                   rw [ObjectStore.getElem?_insert_ne st.objects _ (fun e => hNeO (beq_iff_eq.mpr e.symm)) hInv]
-                  simpa only [SystemState.getTcb?, RHTable_getElem?_eq_get?] using hx
+                  simpa only [SystemState.getTcb?] using hx
               obtain ⟨x, hx⟩ := hS
               obtain ⟨t', h', _⟩ := (SystemState.runEnqueueOnCore_objectsAgreeOffRunLinks _ c prevTid
                 prevTcb.boostedPriority).getTcb?_some hx
@@ -1169,7 +1169,7 @@ theorem preemptCurrentOnCore_getTcb?_domain (st : SystemState) (c : CoreId)
             refine ⟨tcb, ?_, rfl⟩
             simp only [SystemState.getTcb?]
             rw [ObjectStore.getElem?_insert_ne st.objects _ (fun e => hNeO (beq_iff_eq.mpr e.symm)) hInv]
-            simpa only [SystemState.getTcb?, RHTable_getElem?_eq_get?] using ht
+            simpa only [SystemState.getTcb?] using ht
         obtain ⟨t1, h1, hd⟩ := hS
         obtain ⟨t', h', e⟩ := (SystemState.runEnqueueOnCore_objectsAgreeOffRunLinks _ c prevTid
           prevTcb.boostedPriority).getTcb?_some h1
@@ -1258,17 +1258,16 @@ with the same `cpuAffinity` preserves every thread's home core
 (`determineTargetCore` reads only `cpuAffinity`). -/
 theorem determineTargetCore_insert_tcb (st result : SystemState) (tid0 : SeLe4n.ThreadId)
     (t0 t' : TCB) (hInv : st.objects.invExt)
-    (hOld : st.objects.get? tid0.toObjId = some (.tcb t0))
+    (hOld : st.objects[tid0.toObjId]? = some (.tcb t0))
     (hAff : t'.cpuAffinity = t0.cpuAffinity)
     (hObj : result.objects = st.objects.insert tid0.toObjId (.tcb t')) (tid : SeLe4n.ThreadId) :
     determineTargetCore result tid = determineTargetCore st tid := by
   unfold determineTargetCore SystemState.getTcb?
   rw [hObj]
-  simp only [RHTable_getElem?_eq_get?]
-  rw [RHTable_getElem?_insert st.objects tid0.toObjId (.tcb t') hInv tid.toObjId]
+  rw [ObjectStore.getElem?_insert st.objects tid0.toObjId (.tcb t') hInv tid.toObjId]
   by_cases hk : tid0.toObjId == tid.toObjId
   · simp only [hk, if_pos]
-    have hkey : st.objects.get? tid.toObjId = some (.tcb t0) := by
+    have hkey : st.objects[tid.toObjId]? = some (.tcb t0) := by
       have : tid.toObjId = tid0.toObjId := (eq_of_beq hk).symm
       rw [this]; exact hOld
     rw [hkey, hAff]
@@ -1279,16 +1278,15 @@ leaves every `getSchedContext?` lookup unchanged (a TCB slot is never a SchedCon
 slot — the on-key case is `none = none`). -/
 theorem getSchedContext?_insert_tcb_eq (st result : SystemState) (tid0 : SeLe4n.ThreadId)
     (t0 t' : TCB) (hInv : st.objects.invExt)
-    (hOld : st.objects.get? tid0.toObjId = some (.tcb t0))
+    (hOld : st.objects[tid0.toObjId]? = some (.tcb t0))
     (hObj : result.objects = st.objects.insert tid0.toObjId (.tcb t')) (scId : SeLe4n.SchedContextId) :
     result.getSchedContext? scId = st.getSchedContext? scId := by
   unfold SystemState.getSchedContext?
   rw [hObj]
-  simp only [RHTable_getElem?_eq_get?]
-  rw [RHTable_getElem?_insert st.objects tid0.toObjId (.tcb t') hInv scId.toObjId]
+  rw [ObjectStore.getElem?_insert st.objects tid0.toObjId (.tcb t') hInv scId.toObjId]
   by_cases hk : tid0.toObjId == scId.toObjId
   · simp only [hk, if_pos]
-    have hkey : st.objects.get? scId.toObjId = some (.tcb t0) := by
+    have hkey : st.objects[scId.toObjId]? = some (.tcb t0) := by
       have : scId.toObjId = tid0.toObjId := (eq_of_beq hk).symm
       rw [this]; exact hOld
     rw [hkey]
@@ -1299,16 +1297,15 @@ theorem getSchedContext?_insert_tcb_eq (st result : SystemState) (tid0 : SeLe4n.
 never a TCB slot — the on-key case is `none = none`). -/
 theorem getTcb?_insert_schedContext_eq (st result : SystemState) (scId0 : SeLe4n.SchedContextId)
     (sc0 sc' : SchedContext) (hInv : st.objects.invExt)
-    (hOld : st.objects.get? scId0.toObjId = some (.schedContext sc0))
+    (hOld : st.objects[scId0.toObjId]? = some (.schedContext sc0))
     (hObj : result.objects = st.objects.insert scId0.toObjId (.schedContext sc')) (tid : SeLe4n.ThreadId) :
     result.getTcb? tid = st.getTcb? tid := by
   unfold SystemState.getTcb?
   rw [hObj]
-  simp only [RHTable_getElem?_eq_get?]
-  rw [RHTable_getElem?_insert st.objects scId0.toObjId (.schedContext sc') hInv tid.toObjId]
+  rw [ObjectStore.getElem?_insert st.objects scId0.toObjId (.schedContext sc') hInv tid.toObjId]
   by_cases hk : scId0.toObjId == tid.toObjId
   · simp only [hk, if_pos]
-    have hkey : st.objects.get? tid.toObjId = some (.schedContext sc0) := by
+    have hkey : st.objects[tid.toObjId]? = some (.schedContext sc0) := by
       have : tid.toObjId = scId0.toObjId := (eq_of_beq hk).symm
       rw [this]; exact hOld
     rw [hkey]
@@ -1319,7 +1316,7 @@ the displaced `sc0.boundThread`) at a slot already holding a `.schedContext sc0`
 preserves every SchedContext's `boundThread` projection. -/
 theorem getSchedContext?_boundThread_insert_schedContext (st result : SystemState)
     (scId0 : SeLe4n.SchedContextId) (sc0 sc' : SchedContext) (hInv : st.objects.invExt)
-    (hOld : st.objects.get? scId0.toObjId = some (.schedContext sc0))
+    (hOld : st.objects[scId0.toObjId]? = some (.schedContext sc0))
     (hBT : sc'.boundThread = sc0.boundThread)
     (hObj : result.objects = st.objects.insert scId0.toObjId (.schedContext sc'))
     (scId : SeLe4n.SchedContextId) :
@@ -1327,11 +1324,10 @@ theorem getSchedContext?_boundThread_insert_schedContext (st result : SystemStat
       = (st.getSchedContext? scId).map (·.boundThread) := by
   unfold SystemState.getSchedContext?
   rw [hObj]
-  simp only [RHTable_getElem?_eq_get?]
-  rw [RHTable_getElem?_insert st.objects scId0.toObjId (.schedContext sc') hInv scId.toObjId]
+  rw [ObjectStore.getElem?_insert st.objects scId0.toObjId (.schedContext sc') hInv scId.toObjId]
   by_cases hk : scId0.toObjId == scId.toObjId
   · simp only [hk, if_pos]
-    have hkey : st.objects.get? scId.toObjId = some (.schedContext sc0) := by
+    have hkey : st.objects[scId.toObjId]? = some (.schedContext sc0) := by
       have : scId.toObjId = scId0.toObjId := (eq_of_beq hk).symm
       rw [this]; exact hOld
     rw [hkey]; simp only [Option.map_some]; rw [hBT]

@@ -643,7 +643,7 @@ selection fold consumes.  The two are definitionally connected through
 private theorem runnableThreadsAreTCBs_objects_get?
     (st : SystemState) (c : CoreId) (hRunnable : runnableThreadsAreTCBsOnCore st c) :
     ∀ t ∈ (st.scheduler.runQueueOnCore c).toList,
-      ∃ tcb : TCB, st.objects.get? t.toObjId = some (.tcb tcb) := by
+      ∃ tcb : TCB, st.objects[t.toObjId]? = some (.tcb tcb) := by
   intro t ht
   obtain ⟨tcb, htcb⟩ := hRunnable t ht
   exact ⟨tcb, (SystemState.getTcb?_eq_some_iff st t tcb).mp htcb⟩
@@ -661,7 +661,7 @@ theorem chooseThreadOnCore_ok_of_runnableTCBs
     (st : SystemState) (c : CoreId)
     (hRunnable : runnableThreadsAreTCBsOnCore st c) :
     ∃ r, chooseThreadOnCore st c = .ok r := by
-  obtain ⟨val, hbucket⟩ := chooseBestInBucket_ok_of_allTcb st.objects.get?
+  obtain ⟨val, hbucket⟩ := chooseBestInBucket_ok_of_allTcb (st.objects[·]?)
     (st.scheduler.runQueueOnCore c) (st.scheduler.activeDomainOnCore c)
     (runnableThreadsAreTCBs_objects_get? st c hRunnable)
   exact chooseThreadOnCore_ok_of_bucket_ok st c val hbucket
@@ -680,11 +680,11 @@ theorem chooseThreadOnCore_none_no_eligible
       tcb.domain ≠ st.scheduler.activeDomainOnCore c := by
   intro tid hmem tcb htcb
   have hbucket := chooseThreadOnCore_eq_none_imp_bucket_none st c h
-  have htoList := chooseBestInBucket_none_imp_toList_none st.objects.get?
+  have htoList := chooseBestInBucket_none_imp_toList_none (st.objects[·]?)
     (st.scheduler.runQueueOnCore c) (st.scheduler.activeDomainOnCore c) hbucket
-  have hObjGet : st.objects.get? tid.toObjId = some (.tcb tcb) :=
+  have hObjGet : st.objects[tid.toObjId]? = some (.tcb tcb) :=
     (SystemState.getTcb?_eq_some_iff st tid tcb).mp htcb
-  have hElig := chooseBestRunnableBy_none_no_eligible st.objects.get?
+  have hElig := chooseBestRunnableBy_none_no_eligible (st.objects[·]?)
     (fun t => t.domain == st.scheduler.activeDomainOnCore c)
     (st.scheduler.runQueueOnCore c).toList htoList tid hmem tcb hObjGet
   simpa using hElig
@@ -722,7 +722,7 @@ theorem chooseThreadOnCore_some_mem_runQueueOnCore
     (h : chooseThreadOnCore st c = .ok (some tid)) :
     tid ∈ (st.scheduler.runQueueOnCore c).toList := by
   obtain ⟨p, d, hbucket⟩ := chooseThreadOnCore_eq_some_imp_bucket_some st c tid h
-  exact chooseBestInBucket_result_mem st.objects.get? (st.scheduler.runQueueOnCore c)
+  exact chooseBestInBucket_result_mem (st.objects[·]?) (st.scheduler.runQueueOnCore c)
     (st.scheduler.activeDomainOnCore c) tid p d hbucket
 
 -- ============================================================================
@@ -761,10 +761,10 @@ theorem chooseThreadOnCore_selects_highest
   obtain ⟨resPrio, resDl, hbucket⟩ := chooseThreadOnCore_eq_some_imp_bucket_some st c tid hSel
   have hSelObj : st.getObject? tid.toObjId = some (.tcb selTcb) :=
     (SystemState.getTcb?_eq_some_iff st tid selTcb).mp hSelTcb
-  have hTObj : st.objects.get? t.toObjId = some (.tcb tcb) :=
+  have hTObj : st.objects[t.toObjId]? = some (.tcb tcb) :=
     (SystemState.getTcb?_eq_some_iff st t tcb).mp htTcb
   have hMaxAll : ∀ u ∈ (st.scheduler.runQueueOnCore c).maxPriorityBucket,
-      ∃ utcb : TCB, st.objects.get? u.toObjId = some (.tcb utcb) := by
+      ∃ utcb : TCB, st.objects[u.toObjId]? = some (.tcb utcb) := by
     intro u hu
     exact runnableThreadsAreTCBs_objects_get? st c hRunnable u
       (RunQueue.membership_implies_flat _ u
@@ -796,7 +796,7 @@ theorem chooseThreadOnCore_selects_highest
       exact hNoBeat
     | none =>
       rw [hMax] at hbucket
-      have hNoElig := chooseBestRunnableBy_none_no_eligible st.objects.get?
+      have hNoElig := chooseBestRunnableBy_none_no_eligible (st.objects[·]?)
         (fun tc => tc.domain == st.scheduler.activeDomainOnCore c)
         (st.scheduler.runQueueOnCore c).maxPriorityBucket hMax t ht tcb hTObj
       simp [htDom] at hNoElig
@@ -898,7 +898,7 @@ theorem chooseBestRunnableEffective_ok_of_allTcb
     (st : SystemState) (eligible : TCB → Bool) :
     ∀ (list : List SeLe4n.ThreadId)
       (best : Option (SeLe4n.ThreadId × SeLe4n.Priority × SeLe4n.Deadline)),
-      (∀ t ∈ list, ∃ tcb : TCB, st.objects.get? t.toObjId = some (.tcb tcb)) →
+      (∀ t ∈ list, ∃ tcb : TCB, st.objects[t.toObjId]? = some (.tcb tcb)) →
       ∃ r, chooseBestRunnableEffective st eligible list best = .ok r := by
   intro list
   induction list with
@@ -906,7 +906,7 @@ theorem chooseBestRunnableEffective_ok_of_allTcb
   | cons hd tl ih =>
     intro best hAll
     obtain ⟨hdTcb, hHdObj⟩ := hAll hd (List.mem_cons_self ..)
-    have hAllTl : ∀ t ∈ tl, ∃ tcb : TCB, st.objects.get? t.toObjId = some (.tcb tcb) :=
+    have hAllTl : ∀ t ∈ tl, ∃ tcb : TCB, st.objects[t.toObjId]? = some (.tcb tcb) :=
       fun t ht => hAll t (List.mem_cons_of_mem _ ht)
     unfold chooseBestRunnableEffective
     rw [show st.getTcb? hd = some hdTcb from
@@ -1025,7 +1025,7 @@ private theorem chooseBestRunnableEffective_result_props_aux
       (best : Option (SeLe4n.ThreadId × SeLe4n.Priority × SeLe4n.Deadline))
       (rt : SeLe4n.ThreadId) (rp : SeLe4n.Priority) (rd : SeLe4n.Deadline),
       chooseBestRunnableEffective st eligible list best = .ok (some (rt, rp, rd)) →
-      (rt ∈ list ∧ ∃ rtcb : TCB, st.objects.get? rt.toObjId = some (.tcb rtcb)
+      (rt ∈ list ∧ ∃ rtcb : TCB, st.objects[rt.toObjId]? = some (.tcb rtcb)
           ∧ eligible rtcb = true ∧ hasSufficientBudget st rtcb = true)
         ∨ (∃ p d, best = some (rt, p, d)) := by
   intro list
@@ -1049,7 +1049,7 @@ private theorem chooseBestRunnableEffective_result_props_aux
     | some tcb =>
       -- The conclusion is phrased over the raw store read, so the accessor's
       -- answer is converted once, here, rather than at each use.
-      have hObjRaw : st.objects.get? hd.toObjId = some (.tcb tcb) :=
+      have hObjRaw : st.objects[hd.toObjId]? = some (.tcb tcb) :=
         (SeLe4n.Model.SystemState.getTcb?_eq_some_iff st hd tcb).mp hObj
       · rw [hObj] at h
         by_cases hCond : (eligible tcb && hasSufficientBudget st tcb) = true
@@ -1092,7 +1092,7 @@ theorem chooseBestRunnableEffective_result_props
     (st : SystemState) (eligible : TCB → Bool) (list : List SeLe4n.ThreadId)
     (rt : SeLe4n.ThreadId) (rp : SeLe4n.Priority) (rd : SeLe4n.Deadline)
     (h : chooseBestRunnableEffective st eligible list none = .ok (some (rt, rp, rd))) :
-    rt ∈ list ∧ ∃ rtcb : TCB, st.objects.get? rt.toObjId = some (.tcb rtcb)
+    rt ∈ list ∧ ∃ rtcb : TCB, st.objects[rt.toObjId]? = some (.tcb rtcb)
       ∧ eligible rtcb = true ∧ hasSufficientBudget st rtcb = true := by
   rcases chooseBestRunnableEffective_result_props_aux st eligible list none rt rp rd h with
     hp | ⟨_, _, hb⟩
@@ -1112,10 +1112,10 @@ theorem chooseBestRunnableEffective_result_fields
     (hOk : chooseBestRunnableEffective st eligible runnable init =
       .ok (some (resTid, resPrio, resDl)))
     (hInit : ∀ iTid iPrio iDl, init = some (iTid, iPrio, iDl) →
-      ∃ itcb, st.objects.get? iTid.toObjId = some (.tcb itcb) ∧
+      ∃ itcb, st.objects[iTid.toObjId]? = some (.tcb itcb) ∧
         (resolveEffectivePrioDeadline st itcb).1 = iPrio ∧
         (resolveEffectivePrioDeadline st itcb).2 = iDl) :
-    ∃ tcb, st.objects.get? resTid.toObjId = some (.tcb tcb) ∧
+    ∃ tcb, st.objects[resTid.toObjId]? = some (.tcb tcb) ∧
       (resolveEffectivePrioDeadline st tcb).1 = resPrio ∧
       (resolveEffectivePrioDeadline st tcb).2 = resDl := by
   induction runnable generalizing init with
@@ -1129,7 +1129,7 @@ theorem chooseBestRunnableEffective_result_fields
       -- Round 15: a head that is not a TCB is skipped with `init` untouched.
       | none => rw [hHd] at hOk; exact ih init hOk hInit
       | some hdTcb =>
-          have hHdObj : st.objects.get? hd.toObjId = some (.tcb hdTcb) :=
+          have hHdObj : st.objects[hd.toObjId]? = some (.tcb hdTcb) :=
             (SeLe4n.Model.SystemState.getTcb?_eq_some_iff st hd hdTcb).mp hHd
           rw [hHd] at hOk
           by_cases hCond : (eligible hdTcb && hasSufficientBudget st hdTcb) = true
@@ -1174,9 +1174,9 @@ private theorem chooseBestRunnableEffective_optimal_combined
     (resTid : SeLe4n.ThreadId) (resPrio : SeLe4n.Priority) (resDl : SeLe4n.Deadline)
     (hOk : chooseBestRunnableEffective st eligible runnable init =
            .ok (some (resTid, resPrio, resDl)))
-    (hAllTcb : ∀ t, t ∈ runnable → ∃ tcb, st.objects.get? t.toObjId = some (.tcb tcb)) :
+    (hAllTcb : ∀ t, t ∈ runnable → ∃ tcb, st.objects[t.toObjId]? = some (.tcb tcb)) :
     (∀ t, t ∈ runnable →
-      ∀ tcb, st.objects.get? t.toObjId = some (.tcb tcb) →
+      ∀ tcb, st.objects[t.toObjId]? = some (.tcb tcb) →
         eligible tcb = true → hasSufficientBudget st tcb = true →
           isBetterCandidate resPrio resDl
             (resolveEffectivePrioDeadline st tcb).1
@@ -1192,7 +1192,7 @@ private theorem chooseBestRunnableEffective_optimal_combined
       exact isBetterCandidate_irrefl resPrio resDl
   | cons hd tl ih =>
     unfold chooseBestRunnableEffective at hOk
-    have hAllTl : ∀ t, t ∈ tl → ∃ tcb, st.objects.get? t.toObjId = some (.tcb tcb) :=
+    have hAllTl : ∀ t, t ∈ tl → ∃ tcb, st.objects[t.toObjId]? = some (.tcb tcb) :=
       fun t hMem => hAllTcb t (List.mem_cons.mpr (Or.inr hMem))
     obtain ⟨hdTcb, hHdObj⟩ := hAllTcb hd (List.mem_cons.mpr (Or.inl rfl))
     rw [show st.getTcb? hd = some hdTcb from
@@ -1205,7 +1205,7 @@ private theorem chooseBestRunnableEffective_optimal_combined
       intro t hMem tcb hObj hE hB
       simp only [List.mem_cons] at hMem
       rcases hMem with h_eq | hTl
-      · have h1 : st.objects.get? hd.toObjId = some (.tcb tcb) := h_eq ▸ hObj
+      · have h1 : st.objects[hd.toObjId]? = some (.tcb tcb) := h_eq ▸ hObj
         rw [hHdObj] at h1; cases h1
         simp [hE, hB] at hEligB
       · exact ihP1 t hTl tcb hObj hE hB
@@ -1219,7 +1219,7 @@ private theorem chooseBestRunnableEffective_optimal_combined
         · intro t hMem tcb hObj hE hB
           simp only [List.mem_cons] at hMem
           rcases hMem with h_eq | hTl
-          · have h1 : st.objects.get? hd.toObjId = some (.tcb tcb) := h_eq ▸ hObj
+          · have h1 : st.objects[hd.toObjId]? = some (.tcb tcb) := h_eq ▸ hObj
             rw [hHdObj] at h1; cases h1
             exact ihP2 hd _ _ rfl
           · exact ihP1 t hTl tcb hObj hE hB
@@ -1238,7 +1238,7 @@ private theorem chooseBestRunnableEffective_optimal_combined
           · intro t hMem tcb hObj hE hB
             simp only [List.mem_cons] at hMem
             rcases hMem with h_eq | hTl
-            · have h1 : st.objects.get? hd.toObjId = some (.tcb tcb) := h_eq ▸ hObj
+            · have h1 : st.objects[hd.toObjId]? = some (.tcb tcb) := h_eq ▸ hObj
               rw [hHdObj] at h1; cases h1
               exact ihP2 hd _ _ rfl
             · exact ihP1 t hTl tcb hObj hE hB
@@ -1258,7 +1258,7 @@ private theorem chooseBestRunnableEffective_optimal_combined
           intro t hMem tcb hObj hE hB
           simp only [List.mem_cons] at hMem
           rcases hMem with h_eq | hTl
-          · have h1 : st.objects.get? hd.toObjId = some (.tcb tcb) := h_eq ▸ hObj
+          · have h1 : st.objects[hd.toObjId]? = some (.tcb tcb) := h_eq ▸ hObj
             rw [hHdObj] at h1; cases h1
             exact isBetterCandidate_not_better_trans
               (resolveEffectivePrioDeadline st hdTcb).1 initPrio resPrio
@@ -1276,9 +1276,9 @@ theorem chooseBestRunnableEffective_optimal
     (resTid : SeLe4n.ThreadId) (resPrio : SeLe4n.Priority) (resDl : SeLe4n.Deadline)
     (hOk : chooseBestRunnableEffective st eligible runnable none =
       .ok (some (resTid, resPrio, resDl)))
-    (hAllTcb : ∀ t, t ∈ runnable → ∃ tcb, st.objects.get? t.toObjId = some (.tcb tcb)) :
+    (hAllTcb : ∀ t, t ∈ runnable → ∃ tcb, st.objects[t.toObjId]? = some (.tcb tcb)) :
     ∀ t, t ∈ runnable →
-      ∀ tcb, st.objects.get? t.toObjId = some (.tcb tcb) →
+      ∀ tcb, st.objects[t.toObjId]? = some (.tcb tcb) →
         eligible tcb = true → hasSufficientBudget st tcb = true →
           isBetterCandidate resPrio resDl
             (resolveEffectivePrioDeadline st tcb).1
@@ -1293,7 +1293,7 @@ theorem chooseBestInBucketEffective_result_props
     (st : SystemState) (rq : RunQueue) (ad : SeLe4n.DomainId)
     (rt : SeLe4n.ThreadId) (rp : SeLe4n.Priority) (rd : SeLe4n.Deadline)
     (h : chooseBestInBucketEffective st rq ad = .ok (some (rt, rp, rd))) :
-    rt ∈ rq.toList ∧ ∃ rtcb : TCB, st.objects.get? rt.toObjId = some (.tcb rtcb)
+    rt ∈ rq.toList ∧ ∃ rtcb : TCB, st.objects[rt.toObjId]? = some (.tcb rtcb)
       ∧ rtcb.domain = ad ∧ hasSufficientBudget st rtcb = true := by
   rw [bucketFirstEffective_fullScan_equivalence] at h
   cases hMax : chooseBestRunnableInDomainEffective st rq.maxPriorityBucket ad none with
@@ -1377,10 +1377,10 @@ theorem chooseThreadEffectiveOnCore_ok_of_bucket_ok
 well-formed all-TCB run queue. -/
 theorem chooseBestInBucketEffective_ok_of_allTcb
     (st : SystemState) (rq : RunQueue) (ad : SeLe4n.DomainId)
-    (hAll : ∀ t ∈ rq.toList, ∃ tcb : TCB, st.objects.get? t.toObjId = some (.tcb tcb)) :
+    (hAll : ∀ t ∈ rq.toList, ∃ tcb : TCB, st.objects[t.toObjId]? = some (.tcb tcb)) :
     ∃ val, chooseBestInBucketEffective st rq ad = .ok val := by
   have hMaxAll : ∀ t ∈ rq.maxPriorityBucket, ∃ tcb : TCB,
-      st.objects.get? t.toObjId = some (.tcb tcb) := by
+      st.objects[t.toObjId]? = some (.tcb tcb) := by
     intro t ht
     exact hAll t (RunQueue.membership_implies_flat rq t
       (RunQueue.maxPriorityBucket_subset rq t ht))
@@ -1425,7 +1425,7 @@ theorem chooseBestInWalksEffective_result_tcb
     (st : SystemState) (mb all : List SeLe4n.ThreadId) (ad : SeLe4n.DomainId)
     (rt : SeLe4n.ThreadId) (rp : SeLe4n.Priority) (rd : SeLe4n.Deadline)
     (h : chooseBestInWalksEffective st mb all ad = .ok (some (rt, rp, rd))) :
-    ∃ rtcb : TCB, st.objects.get? rt.toObjId = some (.tcb rtcb)
+    ∃ rtcb : TCB, st.objects[rt.toObjId]? = some (.tcb rtcb)
       ∧ rtcb.domain = ad ∧ hasSufficientBudget st rtcb = true := by
   unfold chooseBestInWalksEffective at h
   cases hMax : chooseBestRunnableInDomainEffective st mb ad none with
@@ -1519,7 +1519,7 @@ theorem chooseBestRunnableEffective_none_no_eligible
     ∀ (list : List SeLe4n.ThreadId),
       chooseBestRunnableEffective st eligible list none = .ok none →
       ∀ tid ∈ list, ∀ tcb : TCB,
-        st.objects.get? tid.toObjId = some (.tcb tcb) →
+        st.objects[tid.toObjId]? = some (.tcb tcb) →
         (eligible tcb && hasSufficientBudget st tcb) = false := by
   intro list
   induction list with
@@ -1575,12 +1575,12 @@ theorem chooseThreadEffectiveOnCore_selects_highest
           (resolveEffectivePrioDeadline st tcb).1 (resolveEffectivePrioDeadline st tcb).2 = false := by
   intro t ht tcb htTcb htDom hBudget
   obtain ⟨resPrio, resDl, hbucket⟩ := chooseThreadEffectiveOnCore_eq_some_imp_bucket_some st c tid hR hSel
-  have hSelObj : st.objects.get? tid.toObjId = some (.tcb selTcb) :=
+  have hSelObj : st.objects[tid.toObjId]? = some (.tcb selTcb) :=
     (SystemState.getTcb?_eq_some_iff st tid selTcb).mp hSelTcb
-  have hTObj : st.objects.get? t.toObjId = some (.tcb tcb) :=
+  have hTObj : st.objects[t.toObjId]? = some (.tcb tcb) :=
     (SystemState.getTcb?_eq_some_iff st t tcb).mp htTcb
   have hMaxAll : ∀ u ∈ (st.scheduler.runQueueOnCore c).maxPriorityBucket,
-      ∃ utcb : TCB, st.objects.get? u.toObjId = some (.tcb utcb) := by
+      ∃ utcb : TCB, st.objects[u.toObjId]? = some (.tcb utcb) := by
     intro u hu
     exact runnableThreadsAreTCBs_objects_get? st c hRunnable u
       (RunQueue.membership_implies_flat _ u
@@ -1661,7 +1661,7 @@ theorem chooseThreadEffectiveOnCore_none_no_eligible
   have hbucket := chooseThreadEffectiveOnCore_eq_none_imp_bucket_none st c hR h
   have htoList := chooseBestInBucketEffective_none_imp_toList_none st
     (st.scheduler.runQueueOnCore c) (st.scheduler.activeDomainOnCore c) hbucket
-  have hObjGet : st.objects.get? tid.toObjId = some (.tcb tcb) :=
+  have hObjGet : st.objects[tid.toObjId]? = some (.tcb tcb) :=
     (SystemState.getTcb?_eq_some_iff st tid tcb).mp htcb
   have hElig := chooseBestRunnableEffective_none_no_eligible st
     (fun t => t.domain == st.scheduler.activeDomainOnCore c)
@@ -1682,7 +1682,7 @@ theorem chooseBestRunnableEffective_result_eligible
     (st : SystemState) (eligible : TCB → Bool) (list : List SeLe4n.ThreadId)
     (rt : SeLe4n.ThreadId) (rp : SeLe4n.Priority) (rd : SeLe4n.Deadline)
     (h : chooseBestRunnableEffective st eligible list none = .ok (some (rt, rp, rd))) :
-    ∃ rtcb : TCB, st.objects.get? rt.toObjId = some (.tcb rtcb) ∧ eligible rtcb = true := by
+    ∃ rtcb : TCB, st.objects[rt.toObjId]? = some (.tcb rtcb) ∧ eligible rtcb = true := by
   obtain ⟨_, rtcb, hObj, hElig, _⟩ := chooseBestRunnableEffective_result_props st eligible list rt rp rd h
   exact ⟨rtcb, hObj, hElig⟩
 
@@ -1694,7 +1694,7 @@ theorem chooseBestInBucketEffective_result_eligible
     (st : SystemState) (rq : RunQueue) (ad : SeLe4n.DomainId)
     (rt : SeLe4n.ThreadId) (rp : SeLe4n.Priority) (rd : SeLe4n.Deadline)
     (h : chooseBestInBucketEffective st rq ad = .ok (some (rt, rp, rd))) :
-    ∃ rtcb : TCB, st.objects.get? rt.toObjId = some (.tcb rtcb) ∧ rtcb.domain = ad := by
+    ∃ rtcb : TCB, st.objects[rt.toObjId]? = some (.tcb rtcb) ∧ rtcb.domain = ad := by
   rw [bucketFirstEffective_fullScan_equivalence] at h
   cases hMax : chooseBestRunnableInDomainEffective st rq.maxPriorityBucket ad none with
   | error e => rw [hMax] at h; simp at h
@@ -1725,7 +1725,7 @@ theorem chooseThreadEffectiveOnCore_respects_activeDomain
     tcb.domain = st.scheduler.activeDomainOnCore c := by
   obtain ⟨p, d, hbucket⟩ := chooseThreadEffectiveOnCore_eq_some_imp_walks_some st c tid hSel
   obtain ⟨rtcb, hObj, hDom, _⟩ := chooseBestInWalksEffective_result_tcb st _ _ _ tid p d hbucket
-  have hObjTcb : st.objects.get? tid.toObjId = some (.tcb tcb) :=
+  have hObjTcb : st.objects[tid.toObjId]? = some (.tcb tcb) :=
     (SystemState.getTcb?_eq_some_iff st tid tcb).mp hTcb
   rw [hObj] at hObjTcb
   simp only [Option.some.injEq, KernelObject.tcb.injEq] at hObjTcb

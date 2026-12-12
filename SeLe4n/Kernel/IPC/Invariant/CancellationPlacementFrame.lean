@@ -121,9 +121,9 @@ theorem endpointQueueRemove_map_frame {α : Type} (f : TCB → α)
   refine SystemState.map_tcbField_eq_of_refines f (fun t0 hT0 => ?_) (fun t' hT' => ?_)
   · obtain ⟨ot', hL', hAff'⟩ := endpointQueueRemove_getTcb_upToField f hLinkFree endpointId
       isReceiveQ tid st st' hInv h x.toObjId t0
-      (by rw [← RHTable_getElem?_eq_get?]; exact (SystemState.getTcb?_eq_some_iff st x t0).mp hT0)
+      (by exact (SystemState.getTcb?_eq_some_iff st x t0).mp hT0)
     exact ⟨ot', (SystemState.getTcb?_eq_some_iff _ x ot').mpr
-      (by rw [RHTable_getElem?_eq_get?]; exact hL'), hAff'.symm⟩
+      hL', hAff'.symm⟩
   · obtain ⟨ot, hL, _⟩ := endpointQueueRemove_getTcb_backward_upToField f hLinkFree
       endpointId isReceiveQ tid st st' hInv h x.toObjId t'
       ((SystemState.getTcb?_eq_some_iff _ x t').mp hT')
@@ -228,7 +228,7 @@ theorem endpointQueueRemove_yieldLinksKept (endpointId : SeLe4n.ObjId) (isReceiv
     (fun a t ha => by
       obtain ⟨t', h', e⟩ := endpointQueueRemove_getTcb_upToField TCB.yieldToCode
         (fun _ _ _ _ => rfl) endpointId isReceiveQ tid st st' hInv h a t ha
-      exact ⟨t', by rw [RHTable_getElem?_eq_get?]; exact h', e⟩)
+      exact ⟨t', by exact h', e⟩)
     (fun a t' ha => endpointQueueRemove_getTcb_backward_upToField TCB.yieldToCode
       (fun _ _ _ _ => rfl) endpointId isReceiveQ tid st st' hInv h a t' ha)
     (fun a sc ha => endpointQueueRemove_schedContext_forward endpointId isReceiveQ tid st st'

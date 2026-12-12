@@ -677,7 +677,7 @@ theorem registerService_objects_none_iff {reg : ServiceRegistration} {st st' : S
 flag and the registration's words, `Endpoint.withService`), every other field —
 its queues — kept.  What a reader of the
 object store transports across a registration or a revocation. -/
-def ServiceRecordRewrite (o o' : SeLe4n.Kernel.RobinHood.RHTable SeLe4n.ObjId KernelObject) : Prop :=
+def ServiceRecordRewrite (o o' : SeLe4n.Model.ObjectStore) : Prop :=
   o' = o ∨ ∃ e ep sv, o[e]? = some (.endpoint ep) ∧
     o' = o.insert e (.endpoint (ep.withService sv))
 
@@ -712,13 +712,12 @@ theorem ServiceRecordRewrite.invExt {o o'} (h : ServiceRecordRewrite o o') (hInv
     o'.invExt := by
   rcases h with rfl | ⟨e, ep, c, _, rfl⟩
   · exact hInv
-  · exact o.insert_preserves_invExt e _ hInv
+  · exact o.invExt_insert e _ hInv
 
 theorem ServiceRecordRewrite.size_le {o o'} (h : ServiceRecordRewrite o o') (hInv : o.invExt) :
     o'.size ≤ o.size := by
   rcases h with rfl | ⟨e, ep, c, hE, rfl⟩
   · exact Nat.le_refl _
-  · simp only [RHTable_getElem?_eq_get?] at hE
-    exact RHTable.size_insert_le_of_get? o e _ _ hInv hE
+  · exact o.size_insert_le_of_getElem? e _ _ hInv hE
 
 end SeLe4n.Kernel

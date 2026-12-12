@@ -1069,7 +1069,10 @@ agreement with the store is the proven `bookkeepingAgrees.types`), so the
 runtime half checks what a compiled read can see: for every entry the store
 enumerates, the type reader `getObjectType?` (which every compiled kind read
 now goes through) finds that entry under its own key with the entry's kind.
-`true` when all agree. -/
+`true` when all agree.  Since the store became an array indexed by id (WS-SX
+SX53.3 part 3.7.4.13) an entry is listed at the slot its id names, so no store
+can disagree: the misfiled-entry state this check once caught is no longer
+representable, and no negative probe builds one. -/
 private def checkLifecycleObjectTypeLockstep (st : SystemState) : Bool :=
   st.objects.toList.all fun (oid, obj) =>
     st.getObjectType? oid == some obj.objectType

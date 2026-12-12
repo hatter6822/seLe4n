@@ -269,7 +269,7 @@ include h
 objects — what keeps the PIP-chain fuel `objects.size` fixed. -/
 theorem objects_size_eq (hInv' : st'.objects.invExt) (hInv : st.objects.invExt) :
     st'.objects.size = st.objects.size :=
-  SeLe4n.Model.size_eq_of_present_iff _ _ hInv' hInv fun x => by
+  ObjectStore.size_eq_of_present_iff _ _ hInv' hInv fun x => by
     have hx := congrArg Option.isSome (h x)
     simp only [Option.isSome_map] at hx
     change st'.objects[x]? ≠ none ↔ st.objects[x]? ≠ none

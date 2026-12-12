@@ -8,7 +8,7 @@
 <p align="center">
   <a href="https://github.com/swva-technologies/seLe4n/actions/workflows/lean_action_ci.yml"><img src="https://github.com/swva-technologies/seLe4n/actions/workflows/lean_action_ci.yml/badge.svg?branch=main" alt="CI" /></a>
   <a href="https://github.com/swva-technologies/seLe4n/actions/workflows/platform_security_baseline.yml"><img src="https://github.com/swva-technologies/seLe4n/actions/workflows/platform_security_baseline.yml/badge.svg" alt="Безпека" /></a>
-  <img src="https://img.shields.io/badge/version-0.37.144-blue" alt="Версія" />
+  <img src="https://img.shields.io/badge/version-0.37.145-blue" alt="Версія" />
   <img src="https://img.shields.io/badge/Lean-v4.28.0-blueviolet" alt="Lean 4" />
   <a href="../../../LICENSE"><img src="https://img.shields.io/badge/license-GPLv3-blue" alt="Ліцензія" /></a>
 </p>
@@ -112,9 +112,10 @@ seLe4n — мікроядро, побудоване з нуля на Lean 4. К�
   виділяє лише комірки нового об'єкта. Перевірка купи в QEMU
   (`scripts/test_qemu_heap_allocations_per_syscall.sh`) вимірює кожен вхід на
   завантаженому образі й падає за будь-якого іншого значення
-- **Структури даних** — сховище об'єктів і відображення VSpace — це перевірені
-  хеш-таблиці Robin Hood (`RHTable`, з `distCorrect`, `noDupKeys` і
-  `probeChainDominant`); CNode — плаский масив із `2^radix` слотів, як у seL4;
+- **Структури даних** — сховище об'єктів — масив, індексований ідентифікатором
+  об'єкта (`ObjectStore`), тож пошук чи запис торкається однієї комірки;
+  відображення кожного адресного простору — перевірена хеш-таблиця Robin Hood
+  (`RHTable`, з `distCorrect`, `noDupKeys` і `probeChainDominant`); CNode — плаский масив із `2^radix` слотів, як у seL4;
   черги виконання, черги endpoint і сповіщень та ті, хто чекає на відповідь,
   зв'язані через TCB, кожна з абстрактною примарною чергою, узгодженість якої
   з посиланнями доведено
@@ -160,11 +161,11 @@ seLe4n — мікроядро, побудоване з нуля на Lean 4. К�
 
 | Атрибут | Значення |
 |---------|----------|
-| **Версія** | `0.37.144` |
+| **Версія** | `0.37.145` |
 | **Тулчейн Lean** | `v4.28.0` |
-| **Продуктовий код (Lean LoC)** | 747 600 рядків у 773 файлах |
-| **Тестовий код (Lean LoC)** | 97 113 рядків у 74 тест-сьютах |
-| **Доведені декларації** | 28 062 декларації theorem/lemma (нуль sorry/axiom) |
+| **Продуктовий код (Lean LoC)** | 747 784 рядки у 771 файлі |
+| **Тестовий код (Lean LoC)** | 97 154 рядки у 74 тест-сьютах |
+| **Доведені декларації** | 28 098 декларацій theorem/lemma (нуль sorry/axiom) |
 | **Крейти Rust** | `sele4n-types`, `sele4n-abi`, `sele4n-sys` (обгортки простору користувача), `sele4n-hal` (апаратний шар ядра) і хостовий тест `sele4n-lean-boundary` |
 | **Цільове обладнання** | Raspberry Pi 5 (BCM2712 / ARM Cortex-A76 / ARMv8-A) |
 | **Лінії завантаження** | Кожна лінія QEMU спершу завантажує образ Raspberry Pi 5 на машині `raspi5b` з [rpi5_machine](https://github.com/hatter6822/rpi5_machine), потім образ `virt` на машині `virt` QEMU |
@@ -284,7 +285,7 @@ SeLe4n/
 │   ├── Architecture/            VSpace (W^X), page tables, TLB/cache models, decode, trap frame
 │   ├── InformationFlow/         N-domain policy, projection, enforcement, NI proofs
 │   ├── Concurrency/             Lock model, memory model, per-core runtime
-│   ├── RobinHood/               Verified Robin Hood hash table (RHTable)
+│   ├── RobinHood/               Verified Robin Hood hash table (RHTable), for VSpace mappings
 │   ├── RadixTree/               CNode radix view and its bridge to the slot array
 │   ├── FrozenOps/               Frozen-state operations + commutativity proofs
 │   └── CrossSubsystem.lean      Cross-subsystem invariant composition
@@ -318,7 +319,7 @@ rust/                            sele4n-types, sele4n-abi, sele4n-sys, sele4n-ha
 | **Інформаційні потоки** | Бінарний поділ high/low | Налаштовувана політика з N доменами, межа застосування, закріплена `enforcementBoundaryExtended_count`, теорема невтручання для кожного кроку та журнал аудиту під керуванням capability для кожної дозволеної декласифікації |
 | **Успадкування пріоритетів** | Немає в ядрі | Машинно перевірене транзитивне PIP без циклів блокування, з теоремою про обмежену інверсію |
 | **Обмежена затримка** | Немає формальної межі WCRT | `wcrtBound D L_max N B P = D × L_max + N × (B + P)`, доведено над модулями живості |
-| **Сховище об'єктів** | Об'єкти за фізичними адресами | Перевірені хеш-таблиці Robin Hood (`RHTable`); CNode — пласкі масиви слотів, як у seL4 |
+| **Сховище об'єктів** | Об'єкти за фізичними адресами | Масив, індексований ідентифікатором об'єкта: пошук чи запис — одна комірка; CNode — пласкі масиви слотів, як у seL4 |
 | **Відображення пам'яті** | W^X ядро не забезпечує | W^X для кожного кадру як інваріант; перевірки типу пам'яті відхиляють некешований псевдонім ОЗП |
 | **Керування сервісами** | Поза ядром | Реєстр сервісів під керуванням capability на endpoint; політика залежностей у просторі користувача |
 | **Доведення** | Isabelle/HOL, над кодом на C через уточнення | Lean 4, поряд із виконуваними переходами; нуль sorry/axiom (кількість у таблиці вище) |

@@ -524,11 +524,10 @@ private theorem chainWitnessSt1_lookup (oid : SeLe4n.ObjId) :
       = if donationChainWitnessContext.toObjId == oid
         then some (.schedContext witnessChainSchedContext) else none := by
   unfold chainWitnessSt1
-  rw [SystemState.withObjectStored_objects, RHTable_getElem?_eq_get?,
-    RHTable_getElem?_insert _ _ _ chainWitnessObjInv0]
+  rw [SystemState.withObjectStored_objects, ObjectStore.getElem?_insert _ _ _ chainWitnessObjInv0]
   split
   · rfl
-  · rw [← RHTable_getElem?_eq_get?, SystemState.default_objects_getElem?]
+  · rw [SystemState.default_objects_getElem?]
 
 private theorem chainWitnessSt2_lookup (oid : SeLe4n.ObjId) :
     chainWitnessSt2.objects[oid]?
@@ -536,11 +535,7 @@ private theorem chainWitnessSt2_lookup (oid : SeLe4n.ObjId) :
         then some (.reply witnessChainOuterReply)
         else chainWitnessSt1.objects[oid]? := by
   unfold chainWitnessSt2
-  rw [SystemState.withObjectStored_objects, RHTable_getElem?_eq_get?,
-    RHTable_getElem?_insert _ _ _ chainWitnessObjInv1]
-  split
-  · rfl
-  · rw [← RHTable_getElem?_eq_get?]
+  rw [SystemState.withObjectStored_objects, ObjectStore.getElem?_insert _ _ _ chainWitnessObjInv1]
 
 private theorem donationChainWitness_lookup (oid : SeLe4n.ObjId) :
     donationChainWitness.objects[oid]?
@@ -548,11 +543,7 @@ private theorem donationChainWitness_lookup (oid : SeLe4n.ObjId) :
         then some (.reply witnessChainInnerReply)
         else chainWitnessSt2.objects[oid]? := by
   unfold donationChainWitness
-  rw [SystemState.withObjectStored_objects, RHTable_getElem?_eq_get?,
-    RHTable_getElem?_insert _ _ _ chainWitnessObjInv2]
-  split
-  · rfl
-  · rw [← RHTable_getElem?_eq_get?]
+  rw [SystemState.withObjectStored_objects, ObjectStore.getElem?_insert _ _ _ chainWitnessObjInv2]
 
 /-- Every object in the witness store, by key: the three the chain needs and
 nothing else.  Public since WS-OD OD3.8, which pops the witness's stack and needs

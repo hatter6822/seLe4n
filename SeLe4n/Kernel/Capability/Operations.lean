@@ -3062,7 +3062,7 @@ theorem cspaceCopy_of_admitted {src dst : CSpaceAddr} {mask : AccessRightSet}
 
 /-- WS-ZA ZA5.3: **`cspaceMove`'s checks**, read before any write: two distinct
 slots, the source holding a capability that is not null, and an admitted
-destination.  The destination CNode is held, so the object table rewrites it
+destination.  The destination CNode is held, so the object store rewrites it
 where it stands at any load (`RHTable.findsKey`), and the source's CNode is read
 back unchanged, or as just written, by the source's write
 (`cspaceMove_of_admitted`); the checks are exactly the move's refusals
@@ -3115,7 +3115,7 @@ theorem cspaceMove_of_admitted {src dst : CSpaceAddr} {st : SystemState}
     | none => simp [hDC] at hD'
     | some cnD =>
     have hDst := (SystemState.getCNode?_eq_some_iff st dst.cnode cnD).mp hDC
-    have hF := SeLe4n.Kernel.RobinHood.RHTable.findsKey_of_get? hDst
+    have hF := ObjectStore.findsKey_of_getElem? hDst
     simp only [hNe, ↓reduceIte, hNN, cspaceInsertSlot_of_admitted hD]
     have h1 : (st.storeCNodeWith dst.cnode (·.insert dst.slot cap)).objects =
         st.objects.insert dst.cnode (.cnode (cnD.insert dst.slot cap)) :=
@@ -3124,12 +3124,10 @@ theorem cspaceMove_of_admitted {src dst : CSpaceAddr} {st : SystemState}
         = some (.cnode cn2) := by
       by_cases hEq : dst.cnode = src.cnode
       · refine ⟨cnD.insert dst.slot cap, ?_⟩
-        show SeLe4n.Kernel.RobinHood.RHTable.get? _ src.cnode = _
         rw [h1, ← hEq]
-        exact SeLe4n.Kernel.RobinHood.RHTable.get?_insert_self_of_findsKey _ hF
+        exact ObjectStore.getElem?_insert_self_of_findsKey _ hF
       · refine ⟨cnS, ?_⟩
-        show SeLe4n.Kernel.RobinHood.RHTable.get? _ src.cnode = _
-        rw [h1, SeLe4n.Kernel.RobinHood.RHTable.get?_insert_ne_of_findsKey _ _ hF hEq]
+        rw [h1, ObjectStore.getElem?_insert_ne_of_findsKey _ _ hF hEq]
         exact hSrc
     obtain ⟨cn2, hS2⟩ := hS1
     have hG2 := (SystemState.getCNode?_eq_some_iff _ src.cnode cn2).mpr hS2

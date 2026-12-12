@@ -128,7 +128,7 @@ theorem endpointSendDualOnCore_post_agrees
 -- §3 RR2.14 — object-store invariant preservation
 -- ============================================================================
 
-/-- WS-RR RR2.14: the cross-core send preserves the Robin Hood object-store
+/-- WS-RR RR2.14: the cross-core send preserves the object-store
 invariant. Needed by the capability-carrying form, whose `ipcUnwrapCaps` leg
 runs on the send's post-state. -/
 theorem endpointSendDualOnCore_preserves_objects_invExt

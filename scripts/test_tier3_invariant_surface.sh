@@ -1208,7 +1208,6 @@ run_check "INVARIANT" rg -n '^def endpointQueueLinksOnlyBlocked \(st : SystemSta
 run_check "INVARIANT" bash -lc 'rg -U -n "queueNextTargetBlocked st ∧ notificationBindingReciprocal st ∧\n  endpointQueueLinksOnlyBlocked st\n" SeLe4n/Kernel/IPC/Invariant/Defs.lean'
 run_check "INVARIANT" rg -n '^theorem endpointQueues_empty_noneBlocked($|[ ({:\[\]])' SeLe4n/Kernel/IPC/Invariant/QueueNextBlocking.lean
 run_check "INVARIANT" rg -n '^theorem endpointQueueLinksOnlyBlocked\.not_ipcInvariantFull($|[ ({:\[\]])' SeLe4n/Kernel/IPC/Invariant/QueueNextBlocking.lean
-run_check "INVARIANT" rg -n '^theorem RHTable\.length_le_size_of_nodup_present($|[ ({:\[\]])' SeLe4n/Kernel/RobinHood/Bridge.lean
 run_check "INVARIANT" rg -n '^def endpointQueueLinksOnlyBlockedChecks \(' SeLe4n/Testing/InvariantChecks.lean
 run_check "INVARIANT" bash -lc 'rg -U -n "def stateInvariantChecksFor[^\n]*(\n([ \t][^\n]*)?)*endpointQueueLinksOnlyBlockedChecks objectIds st" SeLe4n/Testing/InvariantChecks.lean'
 run_check "INVARIANT" rg -n '^  runEndpointQueueLinksOnlyBlockedChecks\b' tests/NegativeStateSuite.lean
@@ -3320,8 +3319,8 @@ run_negative_check "INVARIANT" bash -lc 'rg -U -n "^(private )?def (witnessSt[1-
 # lever needs no scheduler frame, since no IPC conjunct reads the scheduler.
 run_check "INVARIANT" rg -n '^theorem withObjectStored_objects \(st : SystemState\) \(id : SeLe4n\.ObjId\)' SeLe4n/Model/State.lean
 run_check "INVARIANT" rg -n '^theorem withObjectStored_scheduler \(st : SystemState\) \(id : SeLe4n\.ObjId\)' SeLe4n/Model/State.lean
-run_check "INVARIANT" bash -lc 'rg -U -n "^private theorem witnessSt1_lookup[^\n]*(\n([ \t][^\n]*)?)*  unfold witnessSt1\n  rw \[SystemState\.withObjectStored_objects, RHTable_getElem\?_eq_get\?," SeLe4n/Kernel/IPC/Invariant/DispatchPayoff.lean'
-run_check "INVARIANT" bash -lc 'rg -U -n "^private theorem chainWitnessSt1_lookup[^\n]*(\n([ \t][^\n]*)?)*  unfold chainWitnessSt1\n  rw \[SystemState\.withObjectStored_objects, RHTable_getElem\?_eq_get\?," SeLe4n/Kernel/IPC/Invariant/Reachability.lean'
+run_check "INVARIANT" bash -lc 'rg -U -n "^private theorem witnessSt1_lookup[^\n]*(\n([ \t][^\n]*)?)*  unfold witnessSt1\n  rw \[SystemState\.withObjectStored_objects, ObjectStore\.getElem\?_insert " SeLe4n/Kernel/IPC/Invariant/DispatchPayoff.lean'
+run_check "INVARIANT" bash -lc 'rg -U -n "^private theorem chainWitnessSt1_lookup[^\n]*(\n([ \t][^\n]*)?)*  unfold chainWitnessSt1\n  rw \[SystemState\.withObjectStored_objects, ObjectStore\.getElem\?_insert " SeLe4n/Kernel/IPC/Invariant/Reachability.lean'
 run_check "INVARIANT" bash -lc 'rg -U -n "^private theorem witnessInv1[^\n]*(\n([ \t][^\n]*)?)*    \?_ \?_ \?_\n    \(retypeTargetDetached_default _\) Architecture\.default_ipcInvariantFull" SeLe4n/Kernel/IPC/Invariant/DispatchPayoff.lean'
 run_check "INVARIANT" bash -lc 'rg -U -n "^private theorem witnessInv2[^\n]*(\n([ \t][^\n]*)?)*    \?_ \?_ \?_ witnessSt1_detached witnessInv1" SeLe4n/Kernel/IPC/Invariant/DispatchPayoff.lean'
 run_check "INVARIANT" bash -lc 'rg -U -n "^private theorem witnessInv4[^\n]*(\n([ \t][^\n]*)?)*    \?_ \?_ ⟨rfl, rfl⟩\n    \(witnessSt3_detached_of" SeLe4n/Kernel/IPC/Invariant/DispatchPayoff.lean'
@@ -3941,8 +3940,8 @@ run_check "INVARIANT" rg -n -U '^              if !heapOk then\n                
 # The split carve's admission asks the kernel heap's capacity in its
 # conjunction, so the compiled dispatch never performs a carve the heap cannot
 # hold; which refusal answers is the refusal's order, where the heap is last.
-run_check "INVARIANT" rg -n -U '^@\[inline\] def untypedRetypeAdmittedAt [^\n]*\n[^\n]*\n  req\.heapAdmitted st &&$' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
-run_check "INVARIANT" rg -n -U '^def CarveRequest\.heapAdmitted \(st : SystemState\) \(req : CarveRequest\) : Bool :=\n  decide \(req\.heapBytes st ≤ st\.machine\.kernelHeapFreeBytes\)$' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
+run_check "INVARIANT" rg -n -U '^@\[inline\] def untypedRetypeAdmittedAt [^\n]*\n[^\n]*\n  req\.heapAdmitted st childId &&$' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
+run_check "INVARIANT" rg -n -U '^def CarveRequest\.heapAdmitted \(st : SystemState\) \(req : CarveRequest\) \(childId : SeLe4n\.ObjId\) :\n    Bool :=\n  decide \(req\.heapBytes st childId ≤ st\.machine\.kernelHeapFreeBytes\)$' SeLe4n/Kernel/Lifecycle/Operations/ScrubAndUntyped.lean
 # The routed retype arm answers every refusal of the window from the checks'
 # words (`untypedRetypeWindowRefusalCode`) before any write, then makes the
 # carves in place (`untypedRetypeWindowCode`), so the general path (a second
@@ -10666,7 +10665,7 @@ run_check "INVARIANT" rg -n -U '^theorem untypedRetypeWindowResult_preserves_boo
 run_check "INVARIANT" rg -n -U '    fun _ _ => untypedRetypeWindowResult_preserves_bookkeepingAgrees hReady hR$' SeLe4n/Kernel/MappingRecordStage/Retype.lean
 run_check "INVARIANT" rg -n '^theorem bootFromPlatformCheckedStartedFor_idPoolsCounted($|[ ({:\[\]])' SeLe4n/Platform/Boot/InitialThreads.lean
 run_check "INVARIANT" rg -n -U '^    \(bootFromPlatformCheckedStartedFor_idPoolsSound cores config ist h\)\.2\n    \(bootFromPlatformCheckedStartedFor_idPoolsCounted cores hNodup config ist h\)$' SeLe4n/Platform/Boot/InitialThreads.lean
-run_check "INVARIANT" rg -n 'hRefill, hYield, ⟨ist\.hLifecycleConsistent, hFresh, hPlaced, hCounted⟩, hNtfnLinks⟩' SeLe4n/Platform/Boot.lean
+run_check "INVARIANT" rg -n 'hRefill, hYield, ⟨ist\.hLifecycleConsistent, hFresh, hPlaced, hCounted, hIndexed⟩, hNtfnLinks⟩' SeLe4n/Platform/Boot.lean
 run_check "INVARIANT" rg -n -U '^def objIdRangesPlaced \(config : PlatformConfig\) : Bool :=\n  extentsPairwiseDisjoint config\.objIdRanges &&\n    decide \(extentsTotalSize config\.objIdRanges \+ SeLe4n\.Kernel\.Concurrency\.numCores \+\n      InterruptLineSet\.capacity \+ 1 ≤ maxObjects\) &&$' SeLe4n/Platform/Boot.lean
 # No global count refuses a carve: neither the window's refusal nor a carve's
 # admission nor the caller-id carve reads `maxObjects`.
@@ -10677,7 +10676,7 @@ run_negative_check "INVARIANT" rg -n 'objects\.size ≥ maxObjects' SeLe4n/Kerne
 # state and the tables it holds are `never_extract` calls.
 run_check "INVARIANT" rg -n -U '^@\[noinline, never_extract\]\ndef SystemState\.bootEmpty \(_ : Unit\) : SystemState :=$' SeLe4n/Model/State.lean
 run_check "INVARIANT" rg -n -U '^@\[noinline, never_extract\]\ndef mkEmptyIntermediateState \(_ : Unit\) : IntermediateState where$' SeLe4n/Model/IntermediateState.lean
-run_check "INVARIANT" rg -n -U '^@\[noinline, never_extract\]\ndef RHTable\.emptyFresh ' SeLe4n/Kernel/RobinHood/Core.lean
+run_check "INVARIANT" rg -n -U '^@\[noinline, never_extract\]\ndef emptyFresh ' SeLe4n/Model/ObjectStore.lean
 run_check "INVARIANT" rg -n '^theorem emptyBoot_bootLinkedShape($|[ ({:\[\]])' SeLe4n/Platform/Boot.lean
 run_check "INVARIANT" rg -n -U '^def MappingStage \(st st. : SystemState\) : Prop :=\n[^\n]*\n    \(st\.bookkeepingAgrees → st.\.bookkeepingAgrees\)$' SeLe4n/Kernel/MappingRecordStage/Basic.lean
 run_check "INVARIANT" rg -n '^theorem syscallDispatchEntryState_preserves_bookkeepingAgrees($|[ ({:\[\]])' SeLe4n/Kernel/MappingRecordStage/Entry.lean

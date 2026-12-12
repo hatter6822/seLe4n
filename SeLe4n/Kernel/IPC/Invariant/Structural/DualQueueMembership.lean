@@ -5505,7 +5505,6 @@ theorem storeObject_preserves_blockedOnReplyHasReplyObject
   intro tid tcb ep rt hTcb hBlk
   by_cases h : tid.toObjId = oid
   · have hLook : st'.objects[oid]? = some o := by
-      rw [RHTable_getElem?_eq_get?]
       exact storeObject_inserted_object_lookup st oid o hObjInv st' hStep
     rw [h, hLook] at hTcb
     exact hNew tcb ep rt (Option.some.inj hTcb) hBlk
@@ -6458,7 +6457,7 @@ theorem consumeCallerReply_closes_replyCallerLinkageExcept (st st' : SystemState
       refine ⟨{ tcbC with replyObjectCode := 0 }, ?_⟩
       have hLook := storeObject_inserted_object_lookup st1 caller.toObjId
         (.tcb { tcbC with replyObjectCode := 0 }) hObjInv1 st' hStep2
-      rw [RHTable_getElem?_eq_get?]; exact hLook
+      exact hLook
   -- post-conditions: `rid` now caller-less; any surviving caller TCB reply-less.
   have hR1' : st'.getReply? rid = some r0.consumed :=
     consumeCallerReply_getReply?_caller_none st caller rid r0 hObjInv hGetR st' hStep
@@ -13595,7 +13594,7 @@ theorem linkServerStashedReply_preserves_pendingReceiveReplyWellFormed
                 unfold getTcb?
                 rw [storeObject_objects_ne st stLR rid.toObjId caller.toObjId _ hCR hObjInv hLRstore]
               refine ⟨tcbLR, by rw [← hCallerStLR]; exact hT, ?_⟩
-              rw [getTcb?_eq_some_iff, RHTable_getElem?_eq_get?]
+              rw [getTcb?_eq_some_iff]
               exact storeObject_inserted_object_lookup stLR caller.toObjId
                 (.tcb { tcbLR with replyObjectCode := SeLe4n.ReplyId.optCode (some rid) }) hObjInvLR st1 hLink
             · simp at hLink

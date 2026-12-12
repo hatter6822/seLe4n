@@ -144,7 +144,7 @@ def maxWaiterCode (st : SystemState) : Nat → Nat → Nat → Nat
   | n + 1, c, acc =>
     if c = 0 then acc else
     match st.objectEntry? (⟨c - 1⟩ : ThreadId).toObjId with
-    | some e => match e.value with
+    | some e => match e with
       | .tcb t => maxWaiterCode st n t.replyWaiterNextCode (Nat.max acc (t.boostedPriority.val + 1))
       | _ => acc
     | none => acc
@@ -154,7 +154,7 @@ def maxWaiterCode (st : SystemState) : Nat → Nat → Nat → Nat
 `TCB.pipBoostCode`, so the boost never builds the optional priority. -/
 def computeMaxWaiterCode (st : SystemState) (tid : ThreadId) : Nat :=
   match st.objectEntry? tid.toObjId with
-  | some e => match e.value with
+  | some e => match e with
     | .tcb ts => maxWaiterCode st ts.replyWaitersCount ts.replyWaitersHeadCode 0
     | _ => 0
   | none => 0
@@ -168,7 +168,7 @@ def computeMaxWaiterCode (st : SystemState) (tid : ThreadId) : Nat :=
 private theorem objectEntry?_tcb_match (st : SystemState) (tid : ThreadId) {α : Sort _}
     (f : TCB → α) (d : α) :
     (match st.objectEntry? tid.toObjId with
-      | some e => match e.value with
+      | some e => match e with
         | .tcb t => f t
         | _ => d
       | none => d) = (match st.getTcb? tid with
@@ -178,7 +178,7 @@ private theorem objectEntry?_tcb_match (st : SystemState) (tid : ThreadId) {α :
   rw [SystemState.objects_get?_eq_objectEntry?]
   cases st.objectEntry? tid.toObjId with
   | none => rfl
-  | some e => cases h : e.value <;> simp [h]
+  | some e => cases e <;> simp
 
 private theorem cmwpFoldBody_code (st : SystemState) (a : Nat) (w : ThreadId) (t : TCB)
     (h : st.getTcb? w = some t) :

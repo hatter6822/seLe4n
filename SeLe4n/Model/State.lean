@@ -1334,8 +1334,8 @@ def adapterFlushTlbByVAddr (tlb : TlbState) (asid : SeLe4n.ASID) (vaddr : SeLe4n
 
 structure SystemState where
   machine : SeLe4n.MachineState
-  /-- Q2-C: Object store backed by `RHTable` (verified Robin Hood hash table)
-      for O(1) amortized lookup with machine-checked invariants.
+  /-- The object store: an array indexed by object id (WS-SX SX53.3 part
+      3.7.4.13), so a lookup and a write each touch one cell.
 
       WS-SX SX53.3 part 3.7.4.7: its type is `ObjectStore`, the store's
       interface (`Model/ObjectStore.lean`): a lookup `objects[oid]?`, a write
@@ -2167,11 +2167,11 @@ theorem default_state_perCoreInitialized (c : CoreId) :
     (default : SchedulerState).runQueueOnCore c = SeLe4n.Kernel.RunQueue.empty :=
   (default_state_perCoreInitialized c).2.1
 
-/-- WS-UC UC3: **the capacity the boot builds the object and ASID tables at**,
-`2 ^ 17` slots.  It holds `maxObjects` objects, and as many ASIDs, below the
-75% load at which `RHTable.insert` resizes (`4 · 65536 < 3 · 131072`), so on a
-state whose tables are this large (`SystemState.tablesPresized`) and whose
-object count is in bound an insert never rebuilds a slot array
+/-- WS-UC UC3: **the capacity the boot builds the object store and ASID table
+at**, `2 ^ 17` slots.  The store has a slot for every id below `maxObjects`, and
+the ASID table holds as many ASIDs below the 75% load at which `RHTable.insert`
+resizes (`4 · 65536 < 3 · 131072`), so on a state whose tables are this large
+(`SystemState.tablesPresized`) a write in bound never rebuilds an array
 (`SystemState.objects_insert_eq_insertNoResize`). -/
 def bootTableCapacity : Nat := 131072
 
@@ -2260,12 +2260,12 @@ def setDomainScheduleChecked (st : SystemState) (schedule : List DomainScheduleE
   else
     .error "setDomainScheduleChecked: domain schedule contains zero-length entry"
 
-/-- Q2-J: Predicate asserting that every Robin Hood table in the system state
-satisfies the kernel-level invariant extension (WF ∧ distCorrect ∧ noDupKeys ∧
-probeChainDominant, with the capacity bounds). This is the global
+/-- Q2-J: Predicate asserting that the system state's object store satisfies
+its invariant with room to spare (its count is the number of stored objects, a
+free slot, at least four slots). This is the global
 well-formedness condition for the builder-phase state representation.
 
-AI6-D (L-02): the object table is the state's one Robin Hood table, so the
+AI6-D (L-02): the object store is the state's one object table, so the
 predicate is its `invExtK` (the ghost type map and index set are functions,
 `GhostMap`/`GhostSet`, since WS-SX SX53.3 part 3.7.4.3; the run queue carries
 its tables' invariants as its own fields, WS-ZA ZA4.5).  Consumers read it
@@ -2275,14 +2275,14 @@ def SystemState.allTablesInvExtK (st : SystemState) : Prop :=
   st.objects.invExtK
 
 /-- The default SystemState satisfies `allTablesInvExtK` because all tables are
-empty, and empty RHTables with capacity 16 trivially satisfy `invExtK`. -/
+empty, and an empty store with sixteen slots satisfies `invExtK`. -/
 theorem default_allTablesInvExtK : (default : SystemState).allTablesInvExtK :=
-  SeLe4n.Kernel.RobinHood.RHTable.empty_invExtK 16 (by omega)
+  ObjectStore.invExtK_empty 16 (by omega)
 
 /-- WS-UC UC3: **the boot's empty state**: the default state with its object and
 ASID tables built at `bootTableCapacity`, the state the boot builder starts from
 (`mkEmptyIntermediateState`).  The tables are built when it is called
-(`RHTable.emptyFresh`), and it is never a module constant (`never_extract`), so
+(`ObjectStore.emptyFresh`), and it is never a module constant (`never_extract`), so
 the boot that calls it owns both tables and fills them in place, and no module
 initializer builds a boot-sized table.  The default state keeps 16-slot tables:
 it seeds every model and test state that is not a boot, and Lean builds each
@@ -2291,40 +2291,40 @@ built once per closed state and kept for the kernel's life. -/
 @[noinline, never_extract]
 def SystemState.bootEmpty (_ : Unit) : SystemState :=
   { (default : SystemState) with
-    objects := RHTable.emptyFresh bootTableCapacity four_le_bootTableCapacity }
+    objects := ObjectStore.emptyFresh bootTableCapacity four_le_bootTableCapacity }
 
 /-- WS-UC UC3: the boot's empty state has the default state's every field but the
 two tables. -/
 theorem SystemState.bootEmpty_eq :
     SystemState.bootEmpty () =
       { (default : SystemState) with
-        objects := RHTable.empty bootTableCapacity four_le_bootTableCapacity } := rfl
+        objects := ObjectStore.empty bootTableCapacity four_le_bootTableCapacity } := rfl
 
 @[simp] theorem SystemState.bootEmpty_objects :
-    (SystemState.bootEmpty ()).objects = RHTable.empty bootTableCapacity four_le_bootTableCapacity :=
+    (SystemState.bootEmpty ()).objects = ObjectStore.empty bootTableCapacity four_le_bootTableCapacity :=
   rfl
 
 /-- The boot's empty store holds no object. -/
 theorem SystemState.bootEmpty_objects_getElem? (k : SeLe4n.ObjId) :
     (SystemState.bootEmpty ()).objects[k]? = none :=
-  RHTable.getElem?_empty _ _ _
+  ObjectStore.getElem?_empty bootTableCapacity four_le_bootTableCapacity k
 
 /-- The default state's store holds no object. -/
 theorem SystemState.default_objects_getElem? (k : SeLe4n.ObjId) :
     (default : SystemState).objects[k]? = none :=
-  RHTable.getElem?_empty _ _ _
+  ObjectStore.getElem?_emptyCollection _
 
 
 /-- WS-UC UC3: the boot's empty state satisfies `allTablesInvExtK`: its tables
 are empty, the two boot-sized ones as much as the default's. -/
 theorem SystemState.bootEmpty_allTablesInvExtK :
     (SystemState.bootEmpty ()).allTablesInvExtK := by
-  exact SeLe4n.Kernel.RobinHood.RHTable.empty_invExtK _ four_le_bootTableCapacity
+  exact ObjectStore.invExtK_empty _ four_le_bootTableCapacity
 
 /-- The default state's object store has an empty `toList`. -/
 theorem default_objects_toList_empty :
     (default : SystemState).objects.toList = [] :=
-  RHTable.toList_empty _ _
+  ObjectStore.toList_emptyCollection
 
 -- ============================================================================
 -- WS-SM SM7.A — TLB-shootdown state invariants on the default SystemState
@@ -2519,19 +2519,17 @@ theorem objects {st : SystemState} (h : st.allTablesInvExtK) : st.objects.invExt
 
 end SystemState.allTablesInvExtK
 
-/-- The object store's entry for `id`, as stored.  Every typed read below is
-compiled through this one lookup (each by a `@[csimp]` equation beside it):
-it is `@[noinline]` so the store's probe loop is specialised once rather than
-in every module a read is inlined into, and it returns the table's own entry,
-so the read allocates nothing; the inlined read's `some` meets its caller's
-`match` and is never built.  Proofs reason about `st.objects[id]?`. -/
+/-- The object store's cell for `id`, as stored.  Every typed read below is
+compiled through this one lookup (each by a `@[csimp]` equation beside it): it
+is `@[noinline]` so the read is compiled once rather than in every module a
+read is inlined into, and it returns the slot's own cell, so the read allocates
+nothing.  Proofs reason about `st.objects[id]?`. -/
 @[noinline] def SystemState.objectEntry? (st : SystemState) (id : SeLe4n.ObjId) :
-    Option (SeLe4n.Kernel.RobinHood.RHEntry SeLe4n.ObjId KernelObject) :=
-  st.objects.getEntry? id
+    Option KernelObject :=
+  st.objects.get? id
 
 theorem SystemState.objects_get?_eq_objectEntry? (st : SystemState) (id : SeLe4n.ObjId) :
-    st.objects[id]? = (st.objectEntry? id).map SeLe4n.Kernel.RobinHood.RHEntry.value :=
-  SeLe4n.Kernel.RobinHood.RHTable.get?_eq_getEntry?_map st.objects id
+    st.objects[id]? = st.objectEntry? id := rfl
 
 abbrev Kernel := SeLe4n.KernelM SystemState KernelError
 
@@ -2696,26 +2694,26 @@ structure SystemState.tablesPresized (st : SystemState) : Prop where
 
 /-- WS-UC UC3: the boot's empty state is boot-sized. -/
 theorem SystemState.bootEmpty_tablesPresized : (SystemState.bootEmpty ()).tablesPresized :=
-  ⟨Nat.le_refl _⟩
+  ⟨by rw [SystemState.bootEmpty_objects, ObjectStore.capacity_empty]; exact Nat.le_refl _⟩
 
-/-- WS-UC UC3: **an object-table insert on a boot-sized table holding at most
-`maxObjects` objects does not resize**: it is the in-place probe and write
-`insertNoResize`.  At the carve's boundary — 65535 objects, the most a
-store whose objects and free ids fit the table (`SystemState.idPoolsCounted`)
-holds when a carve inserts into it — the load check on the load after the
-entry reads `4 · 65536 < 3 · 131072`. -/
+/-- WS-UC UC3: **an object-store write on a boot-sized store holding at most
+`maxObjects` objects, at an id below `maxObjects`, does not grow the store**: it
+is the in-place write `insertNoResize`.  The id has a slot (`maxObjects <
+bootTableCapacity`), and the store keeps a free slot after the write. -/
 theorem SystemState.objects_insert_eq_insertNoResize {st : SystemState}
     (hP : st.tablesPresized) (hS : st.objects.size ≤ maxObjects) (k : SeLe4n.ObjId)
-    (v : KernelObject) : st.objects.insert k v = st.objects.insertNoResize k v :=
-  st.objects.insert_eq_insertNoResize_of_load k v (by
-    have := hP.objectsBootSized; unfold bootTableCapacity at this; unfold maxObjects at hS; omega)
+    (hK : k.val < maxObjects) (v : KernelObject) :
+    st.objects.insert k v = st.objects.insertNoResize k v :=
+  st.objects.insert_eq_insertNoResize_of_room k v
+    (by have := hP.objectsBootSized; unfold bootTableCapacity at this; unfold maxObjects at hK; omega)
+    (by have := hP.objectsBootSized; unfold bootTableCapacity at this; unfold maxObjects at hS; omega)
 
 /-- S4-B: The default (empty) system state satisfies the object capacity bound. -/
 theorem default_objectCount_le_maxObjects :
     objectCount_le_maxObjects (default : SystemState) := by
   unfold objectCount_le_maxObjects objectCountBounded maxObjects
-  show (RHTable.empty 16 (by omega) : RHTable SeLe4n.ObjId KernelObject).size ≤ 65536
-  simp [RHTable.empty]
+  show ({} : ObjectStore).size ≤ 65536
+  exact Nat.zero_le 65536
 
 /-- WS-SX SX53.2 part 8: **the ASID pool object at `oid`**, `none` when `oid`
 holds no pool. -/
@@ -3199,8 +3197,8 @@ theorem storeObject_size_le_of_some {st st' : SystemState} {id : SeLe4n.ObjId}
     st'.objects.size ≤ st.objects.size := by
   unfold storeObject at hStore; cases hStore
   show (st.objects.insert id obj).size ≤ _
-  exact RHTable.size_insert_le_of_get? st.objects id obj old hInv
-    (by rw [← RHTable_getElem?_eq_get?]; exact hOld)
+  exact ObjectStore.size_insert_le_of_getElem? st.objects id obj old hInv
+    hOld
 
 /-- WS-UC UC2: **the index-set ghost after a store**: a stored ID leaves it, a
 new ID is inserted. -/
@@ -3242,7 +3240,7 @@ theorem storeObject_objects_size_le
     (hStore : storeObject id obj st = .ok ((), st')) :
     st'.objects.size ≤ st.objects.size + 1 := by
   unfold storeObject at hStore; cases hStore
-  exact RHTable.size_insert_le _ _ _ hObjInv.1
+  exact ObjectStore.size_insert_le _ _ _ hObjInv
 
 -- ============================================================================
 -- WS-AL AL6 (cascades AK7-F): storeObject kind-guard wrapper.
@@ -3361,8 +3359,8 @@ theorem storeObject_capacity_safe_of_existing
     objectCountBounded st' := by
   unfold objectCountBounded at hBound ⊢
   unfold storeObject at hStore; cases hStore
-  exact Nat.le_trans (RHTable.size_insert_le_of_get? st.objects id obj w hObjInv
-    (by rw [← RHTable_getElem?_eq_get?]; exact hExists)) hBound
+  exact Nat.le_trans (ObjectStore.size_insert_le_of_getElem? st.objects id obj w hObjInv
+    hExists) hBound
 
 def setCurrentThread (tid : Option SeLe4n.ThreadId) : Kernel Unit :=
   fun st =>
@@ -3662,7 +3660,7 @@ theorem storeObject_cdt_eq
 /-- WS-SX SX53.2 part 8: **a step that keeps every ASID pool object**, read off
 the object table's invariant: when the table before is well formed, so is the
 table after, and every pool object reads as it did.  Stated under the invariant
-because a store into the hashed table keeps its other keys only there; a step
+because a store into the object array keeps its other entries only there; a step
 that keeps the table, or writes it in place, keeps both outright. -/
 def SystemState.poolsKeptFrom (st' st : SystemState) : Prop :=
   st.objects.invExt → st'.objects.invExt ∧ ∀ oid, st'.asidPoolAt? oid = st.asidPoolAt? oid
@@ -3777,8 +3775,8 @@ theorem SystemState.ghostsKept.of_objectsOnly {st st' : SystemState}
   ⟨by rw [h], by rw [h], by rw [h], hC, by rw [h], by rw [h], hP⟩
 
 /-- WS-UC UC3: closes a goal that a step does not shrink a table: the table is
-kept, or written by the `RHTable` writes, each of which never shrinks it
-(`RHTable.le_capacity_insert` and its siblings, `simp` lemmas). -/
+kept, or written by the store's writes, each of which never shrinks it
+(`ObjectStore.le_capacity_insert` and its siblings, `simp` lemmas). -/
 macro "capacity_kept" : tactic => `(tactic| first
   | exact Nat.le_refl _
   | (simp <;> done))
@@ -4239,7 +4237,7 @@ noncomputable def lookupCNode (st : SystemState) (id : SeLe4n.ObjId) : Option CN
 /-- `lookupCNode` as compiled: through `objectEntry?` (see there). -/
 @[inline] def lookupCNodeByEntry (st : SystemState) (id : SeLe4n.ObjId) : Option CNode :=
   match st.objectEntry? id with
-  | some e => match e.value with
+  | some e => match e with
     | .cnode x => some x
     | _ => none
   | none => none
@@ -4247,7 +4245,7 @@ noncomputable def lookupCNode (st : SystemState) (id : SeLe4n.ObjId) : Option CN
 @[csimp] theorem lookupCNode_eq_byEntry : @lookupCNode = @lookupCNodeByEntry := by
   funext st id
   simp only [lookupCNode, lookupCNodeByEntry, SystemState.objects_get?_eq_objectEntry?]
-  rcases st.objectEntry? id with _ | ⟨_, o, _⟩ <;> try cases o
+  rcases st.objectEntry? id with _ | o <;> try cases o
   all_goals rfl
 
 -- ============================================================================
@@ -4274,7 +4272,7 @@ noncomputable def getTcb? (st : SystemState) (tid : SeLe4n.ThreadId) : Option TC
 /-- `getTcb?` as compiled: through `objectEntry?` (see there). -/
 @[inline] def getTcbByEntry? (st : SystemState) (tid : SeLe4n.ThreadId) : Option TCB :=
   match st.objectEntry? tid.toObjId with
-  | some e => match e.value with
+  | some e => match e with
     | .tcb x => some x
     | _ => none
   | none => none
@@ -4282,7 +4280,7 @@ noncomputable def getTcb? (st : SystemState) (tid : SeLe4n.ThreadId) : Option TC
 @[csimp] theorem getTcb_eq_byEntry : @getTcb? = @getTcbByEntry? := by
   funext st tid
   simp only [getTcb?, getTcbByEntry?, SystemState.objects_get?_eq_objectEntry?]
-  rcases st.objectEntry? tid.toObjId with _ | ⟨_, o, _⟩ <;> try cases o
+  rcases st.objectEntry? tid.toObjId with _ | o <;> try cases o
   all_goals rfl
 
 /-- AL2-A: Read a SchedContext from the global object store. -/
@@ -4296,7 +4294,7 @@ noncomputable def getSchedContext? (st : SystemState) (scId : SeLe4n.SchedContex
 @[inline] def getSchedContextByEntry? (st : SystemState) (scId : SeLe4n.SchedContextId) :
     Option SeLe4n.Kernel.SchedContext :=
   match st.objectEntry? scId.toObjId with
-  | some e => match e.value with
+  | some e => match e with
     | .schedContext x => some x
     | _ => none
   | none => none
@@ -4305,7 +4303,7 @@ noncomputable def getSchedContext? (st : SystemState) (scId : SeLe4n.SchedContex
     @getSchedContext? = @getSchedContextByEntry? := by
   funext st scId
   simp only [getSchedContext?, getSchedContextByEntry?, SystemState.objects_get?_eq_objectEntry?]
-  rcases st.objectEntry? scId.toObjId with _ | ⟨_, o, _⟩ <;> try cases o
+  rcases st.objectEntry? scId.toObjId with _ | o <;> try cases o
   all_goals rfl
 
 /-! ### The reschedule-SGI accumulator at state level
@@ -4432,7 +4430,7 @@ noncomputable def getReply? (st : SystemState) (replyId : SeLe4n.ReplyId)
 @[inline] def getReplyByEntry? (st : SystemState) (replyId : SeLe4n.ReplyId) :
     Option SeLe4n.Kernel.Reply :=
   match st.objectEntry? replyId.toObjId with
-  | some e => match e.value with
+  | some e => match e with
     | .reply x => some x
     | _ => none
   | none => none
@@ -4440,7 +4438,7 @@ noncomputable def getReply? (st : SystemState) (replyId : SeLe4n.ReplyId)
 @[csimp] theorem getReply_eq_byEntry : @getReply? = @getReplyByEntry? := by
   funext st replyId
   simp only [getReply?, getReplyByEntry?, SystemState.objects_get?_eq_objectEntry?]
-  rcases st.objectEntry? replyId.toObjId with _ | ⟨_, o, _⟩ <;> try cases o
+  rcases st.objectEntry? replyId.toObjId with _ | o <;> try cases o
   all_goals rfl
 
 /-- AL2-A: Read an Endpoint from the global object store. -/
@@ -4452,7 +4450,7 @@ noncomputable def getEndpoint? (st : SystemState) (id : SeLe4n.ObjId) : Option E
 /-- `getEndpoint?` as compiled: through `objectEntry?` (see there). -/
 @[inline] def getEndpointByEntry? (st : SystemState) (id : SeLe4n.ObjId) : Option Endpoint :=
   match st.objectEntry? id with
-  | some e => match e.value with
+  | some e => match e with
     | .endpoint x => some x
     | _ => none
   | none => none
@@ -4460,7 +4458,7 @@ noncomputable def getEndpoint? (st : SystemState) (id : SeLe4n.ObjId) : Option E
 @[csimp] theorem getEndpoint_eq_byEntry : @getEndpoint? = @getEndpointByEntry? := by
   funext st id
   simp only [getEndpoint?, getEndpointByEntry?, SystemState.objects_get?_eq_objectEntry?]
-  rcases st.objectEntry? id with _ | ⟨_, o, _⟩ <;> try cases o
+  rcases st.objectEntry? id with _ | o <;> try cases o
   all_goals rfl
 
 /-- AL2-A: Read a Notification from the global object store. -/
@@ -4472,7 +4470,7 @@ noncomputable def getNotification? (st : SystemState) (id : SeLe4n.ObjId) : Opti
 /-- `getNotification?` as compiled: through `objectEntry?` (see there). -/
 @[inline] def getNotificationByEntry? (st : SystemState) (id : SeLe4n.ObjId) : Option Notification :=
   match st.objectEntry? id with
-  | some e => match e.value with
+  | some e => match e with
     | .notification x => some x
     | _ => none
   | none => none
@@ -4481,7 +4479,7 @@ noncomputable def getNotification? (st : SystemState) (id : SeLe4n.ObjId) : Opti
     @getNotification? = @getNotificationByEntry? := by
   funext st id
   simp only [getNotification?, getNotificationByEntry?, SystemState.objects_get?_eq_objectEntry?]
-  rcases st.objectEntry? id with _ | ⟨_, o, _⟩ <;> try cases o
+  rcases st.objectEntry? id with _ | o <;> try cases o
   all_goals rfl
 
 /-- AL2-A: Read an UntypedObject from the global object store. -/
@@ -4501,7 +4499,7 @@ theorem getUntyped?_eq_bind (st : SystemState) (id : SeLe4n.ObjId) :
 /-- `getUntyped?` as compiled: through `objectEntry?` (see there). -/
 @[inline] def getUntypedByEntry? (st : SystemState) (id : SeLe4n.ObjId) : Option UntypedObject :=
   match st.objectEntry? id with
-  | some e => match e.value with
+  | some e => match e with
     | .untyped x => some x
     | _ => none
   | none => none
@@ -4509,7 +4507,7 @@ theorem getUntyped?_eq_bind (st : SystemState) (id : SeLe4n.ObjId) :
 @[csimp] theorem getUntyped_eq_byEntry : @getUntyped? = @getUntypedByEntry? := by
   funext st id
   simp only [getUntyped?, getUntypedByEntry?, SystemState.objects_get?_eq_objectEntry?]
-  rcases st.objectEntry? id with _ | ⟨_, o, _⟩ <;> try cases o
+  rcases st.objectEntry? id with _ | o <;> try cases o
   all_goals rfl
 
 /-- AN10-B: Read a CNode from the global object store. Same kind-checked
@@ -4523,7 +4521,7 @@ noncomputable def getCNode? (st : SystemState) (id : SeLe4n.ObjId) : Option CNod
 /-- `getCNode?` as compiled: through `objectEntry?` (see there). -/
 @[inline] def getCNodeByEntry? (st : SystemState) (id : SeLe4n.ObjId) : Option CNode :=
   match st.objectEntry? id with
-  | some e => match e.value with
+  | some e => match e with
     | .cnode x => some x
     | _ => none
   | none => none
@@ -4531,7 +4529,7 @@ noncomputable def getCNode? (st : SystemState) (id : SeLe4n.ObjId) : Option CNod
 @[csimp] theorem getCNode_eq_byEntry : @getCNode? = @getCNodeByEntry? := by
   funext st id
   simp only [getCNode?, getCNodeByEntry?, SystemState.objects_get?_eq_objectEntry?]
-  rcases st.objectEntry? id with _ | ⟨_, o, _⟩ <;> try cases o
+  rcases st.objectEntry? id with _ | o <;> try cases o
   all_goals rfl
 
 /-- AN10-B: Read a VSpaceRoot from the global object store. Used by the
@@ -4545,7 +4543,7 @@ noncomputable def getVSpaceRoot? (st : SystemState) (id : SeLe4n.ObjId) : Option
 /-- `getVSpaceRoot?` as compiled: through `objectEntry?` (see there). -/
 @[inline] def getVSpaceRootByEntry? (st : SystemState) (id : SeLe4n.ObjId) : Option VSpaceRoot :=
   match st.objectEntry? id with
-  | some e => match e.value with
+  | some e => match e with
     | .vspaceRoot x => some x
     | _ => none
   | none => none
@@ -4554,7 +4552,7 @@ noncomputable def getVSpaceRoot? (st : SystemState) (id : SeLe4n.ObjId) : Option
     @getVSpaceRoot? = @getVSpaceRootByEntry? := by
   funext st id
   simp only [getVSpaceRoot?, getVSpaceRootByEntry?, SystemState.objects_get?_eq_objectEntry?]
-  rcases st.objectEntry? id with _ | ⟨_, o, _⟩ <;> try cases o
+  rcases st.objectEntry? id with _ | o <;> try cases o
   all_goals rfl
 
 /-- Read a frame — a page of physical memory the kernel handed out as an
@@ -4570,7 +4568,7 @@ noncomputable def getFrame? (st : SystemState) (id : SeLe4n.ObjId) : Option Fram
 /-- `getFrame?` as compiled: through `objectEntry?` (see there). -/
 @[inline] def getFrameByEntry? (st : SystemState) (id : SeLe4n.ObjId) : Option FrameObject :=
   match st.objectEntry? id with
-  | some e => match e.value with
+  | some e => match e with
     | .frame x => some x
     | _ => none
   | none => none
@@ -4578,7 +4576,7 @@ noncomputable def getFrame? (st : SystemState) (id : SeLe4n.ObjId) : Option Fram
 @[csimp] theorem getFrame_eq_byEntry : @getFrame? = @getFrameByEntry? := by
   funext st id
   simp only [getFrame?, getFrameByEntry?, SystemState.objects_get?_eq_objectEntry?]
-  rcases st.objectEntry? id with _ | ⟨_, o, _⟩ <;> try cases o
+  rcases st.objectEntry? id with _ | o <;> try cases o
   all_goals rfl
 
 /-- **WS-BP BP7.1 (`v0.36.12`)**: read an intermediate translation table from the
@@ -4592,7 +4590,7 @@ noncomputable def getPageTable? (st : SystemState) (id : SeLe4n.ObjId) : Option 
 /-- `getPageTable?` as compiled: through `objectEntry?` (see there). -/
 @[inline] def getPageTableByEntry? (st : SystemState) (id : SeLe4n.ObjId) : Option PageTableObject :=
   match st.objectEntry? id with
-  | some e => match e.value with
+  | some e => match e with
     | .pageTable x => some x
     | _ => none
   | none => none
@@ -4600,7 +4598,7 @@ noncomputable def getPageTable? (st : SystemState) (id : SeLe4n.ObjId) : Option 
 @[csimp] theorem getPageTable_eq_byEntry : @getPageTable? = @getPageTableByEntry? := by
   funext st id
   simp only [getPageTable?, getPageTableByEntry?, SystemState.objects_get?_eq_objectEntry?]
-  rcases st.objectEntry? id with _ | ⟨_, o, _⟩ <;> try cases o
+  rcases st.objectEntry? id with _ | o <;> try cases o
   all_goals rfl
 
 /-- **WS-SM SM8.B**: read a stored object from the global object store without
@@ -4622,14 +4620,11 @@ noncomputable def getObject? (st : SystemState) (id : SeLe4n.ObjId) : Option Ker
 
 /-- `getObject?` as compiled: through `objectEntry?`. -/
 @[inline] def getObjectByEntry? (st : SystemState) (id : SeLe4n.ObjId) : Option KernelObject :=
-  match st.objectEntry? id with
-  | some e => some e.value
-  | none => none
+  st.objectEntry? id
 
 @[csimp] theorem getObject_eq_byEntry : @getObject? = @getObjectByEntry? := by
   funext st id
-  simp only [getObject?, getObjectByEntry?, SystemState.objects_get?_eq_objectEntry?]
-  rcases st.objectEntry? id with _ | ⟨_, o, _⟩ <;> rfl
+  rfl
 
 /-- **WS-SM SM8.B**: `getObject?` is the store read, definitionally. -/
 @[simp] theorem getObject?_eq_getElem (st : SystemState) (id : SeLe4n.ObjId) :
@@ -4732,14 +4727,14 @@ theorem storeKeepsKind_of_getObjectType? {s s' : SystemState} {id : SeLe4n.ObjId
 @[inline] def getObjectTypeByEntry? (st : SystemState) (id : SeLe4n.ObjId) :
     Option KernelObjectType :=
   match st.objectEntry? id with
-  | some e => some e.value.objectType
+  | some e => some e.objectType
   | none => none
 
 @[csimp] theorem getObjectType_eq_byEntry :
     @getObjectType? = @getObjectTypeByEntry? := by
   funext st id
   simp only [getObjectType?, getObjectTypeByEntry?, SystemState.objects_get?_eq_objectEntry?]
-  rcases st.objectEntry? id with _ | ⟨_, o, _⟩ <;> rfl
+  rcases st.objectEntry? id with _ | o <;> rfl
 
 /-- **WS-SM SM7.D**: `getObjectType?` reports exactly the stored object's type —
 the characterisation every consumer reasons through. -/
@@ -5194,7 +5189,7 @@ theorem consumeReply_getReply?_caller_none (st : SystemState) (rid : SeLe4n.Repl
   rw [hGet] at hRun
   have hStore := storeObject_inserted_object_lookup st rid.toObjId
     (.reply r.consumed) hObjInv result hRun
-  rw [getReply?_eq_some_iff, RHTable_getElem?_eq_get?]
+  rw [getReply?_eq_some_iff]
   exact hStore
 
 /-- The consumed record on a Reply carrying no links is the caller clear alone —
@@ -5232,7 +5227,7 @@ theorem linkReply_getReply?_caller_some (st : SystemState) (rid : SeLe4n.ReplyId
   rw [if_pos hIsFree] at hRun
   have hStore := storeObject_inserted_object_lookup st rid.toObjId
     (.reply { r with callerCode := SeLe4n.ThreadId.optCode (some caller) }) hObjInv result hRun
-  rw [getReply?_eq_some_iff, RHTable_getElem?_eq_get?]
+  rw [getReply?_eq_some_iff]
   exact hStore
 
 /-- WS-SM SM6.D: `linkReply` fails closed on an already-linked (in-use) reply. -/
@@ -5629,7 +5624,7 @@ theorem linkCallerReply_replyObject_some (st : SystemState) (caller : SeLe4n.Thr
         have hStore := storeObject_inserted_object_lookup st1 caller.toObjId
           (.tcb { tcb with replyObjectCode := SeLe4n.ReplyId.optCode (some rid) }) hInv1 result hRun
         exact ⟨{ tcb with replyObjectCode := SeLe4n.ReplyId.optCode (some rid) },
-          by rw [getTcb?_eq_some_iff, RHTable_getElem?_eq_get?]; exact hStore, rfl⟩
+          by rw [getTcb?_eq_some_iff]; exact hStore, rfl⟩
       · simp at hRun
 
 /-- WS-SM SM6.D (PR #822 review): `linkCallerReply` preserves the caller's IPC
@@ -5674,7 +5669,7 @@ theorem linkCallerReply_caller_ipcState_preserved (st : SystemState) (caller : S
       · have hStore := storeObject_inserted_object_lookup st1 caller.toObjId
           (.tcb { tcbC with replyObjectCode := SeLe4n.ReplyId.optCode (some rid) }) hObjInv1 result hRun
         have hRes : result.getTcb? caller = some { tcbC with replyObjectCode := SeLe4n.ReplyId.optCode (some rid) } := by
-          rw [getTcb?_eq_some_iff, RHTable_getElem?_eq_get?]; exact hStore
+          rw [getTcb?_eq_some_iff]; exact hStore
         rw [hRes] at hPost; injection hPost with hPost; rw [← hPost]
       · simp at hRun
 
@@ -5703,7 +5698,7 @@ theorem consumeCallerReply_replyObject_none (st : SystemState) (caller : SeLe4n.
       have hStore := storeObject_inserted_object_lookup st1 caller.toObjId
         (.tcb { tcb with replyObjectCode := 0 }) hInv1 result hRun
       have hRes : result.getTcb? caller = some { tcb with replyObjectCode := 0 } := by
-        rw [getTcb?_eq_some_iff, RHTable_getElem?_eq_get?]; exact hStore
+        rw [getTcb?_eq_some_iff]; exact hStore
       rw [hRes] at hGetT; injection hGetT with hEq; rw [← hEq]; rfl
 
 /-- WS-SM SM6.D: `linkCallerReply` establishes the Reply→TCB back-link — on
@@ -6888,7 +6883,7 @@ theorem storeObject_preserves_objectTypeMetadataConsistent
 
 /-- T2-G (M-NEW-2): Bundled preservation theorem for `storeObject`.
 
-    The object table is the state's one Robin Hood table, and `storeObject`
+    The object store is the state's one object table, and `storeObject`
     writes it by `insert`, which preserves `invExtK`. -/
 theorem storeObject_preserves_allTablesInvExtK
     (st st' : SystemState)
@@ -7085,6 +7080,29 @@ theorem idPoolsPlaced.of_extent {pools pools' : Array ObjIdPool} (h : idPoolsPla
   · obtain ⟨p, hpOld, hb, hs⟩ := get k p' hp
     rw [hb, hs]; exact h.dense k p hpOld
 
+/-- **Every id a window draws from placed pools is below `maxObjects`**: a
+draw is a free id of a pool, inside its range, which ends at or below the
+bound (`idPoolsPlaced.dense`); past the pool's free ids the window reads the
+sentinel, id 0. -/
+theorem idPoolsPlaced.windowObjId_lt {pools : Array ObjIdPool} (h : idPoolsPlaced pools)
+    (untypedId : SeLe4n.ObjId) (i : Nat) :
+    (windowObjId pools untypedId i).toNat < maxObjects := by
+  unfold windowObjId drawnObjId?
+  have h0 : SeLe4n.ObjId.sentinel.toNat < maxObjects := by decide
+  split
+  · exact h0
+  · next k _ =>
+    split
+    · exact h0
+    · next p hp =>
+      cases hy : p.peek i with
+      | none => exact h0
+      | some y =>
+        have hR := p.inRange y (ObjIdPool.peek_mem hy)
+        have hD := h.dense k p hp
+        simp only [Option.getD_some]
+        omega
+
 /-- **WS-SX SX53.1 (D87): every free id is held by no object** — what lets a
 retype window take the ids it draws without checking them. -/
 def SystemState.idPoolsFresh (st : SystemState) : Prop :=
@@ -7106,6 +7124,17 @@ a check of the global count. -/
 def SystemState.idPoolsCounted (st : SystemState) : Prop :=
   st.objectIndex.length + idPoolsFreeCount st.idPools ≤ maxObjects
 
+/-- **WS-SX SX53.3 part 3.7.4.13: every stored object's id is below
+`maxObjects`** — read off the ghost index, so an index of the object store's
+slot array.  The boot stores objects only at ids its configuration places
+below the bound (`bootObjIdsIndexed`), a retype window only at ids it draws
+from placed ranges (`idPoolsPlaced.dense`), and no other step adds an id, so
+no kernel write stores past the store's boot size.  It is also why no
+installed thread's id comes near `2 ^ 64 - 1`, the "no current thread"
+sentinel the hardware mirror refuses. -/
+def SystemState.objectIndexBounded (st : SystemState) : Prop :=
+  ∀ id ∈ st.objectIndex, id.toNat < maxObjects
+
 /-- **WS-SX SX53.1 (D87): the bookkeeping agrees, and the id pools are sound
 and count the table** — the 22nd conjunct of `proofLayerInvariantBundle`.
 Every free id is held by no object (`poolsFresh`) and the ranges are placed
@@ -7118,12 +7147,16 @@ object for each id it draws.  A step that adds no object and keeps the pools
 keeps all three; a window's carves store at the ids it draws, which the draw
 then takes out of the pool
 (`untypedRetypeWindowResult_preserves_bookkeepingAgrees`), and an erase returns
-the id it erases (`withObjectErased_preserves_bookkeepingAgrees`). -/
+the id it erases (`withObjectErased_preserves_bookkeepingAgrees`).  (SX53.3
+part 3.7.4.13) Every indexed id is below `maxObjects` (`indexBounded`): the
+boot places its objects there, a window draws from ranges that end there, and
+no other step adds an id. -/
 structure SystemState.bookkeepingAgrees (st : SystemState) : Prop
     extends toUnbounded : SystemState.bookkeepingAgreesUnbounded st where
   poolsFresh : st.idPoolsFresh
   poolsPlaced : idPoolsPlaced st.idPools
   poolsCounted : st.idPoolsCounted
+  indexBounded : st.objectIndexBounded
 
 /-- WS-UC UC2: the boot's empty state's bookkeeping agrees: every table is empty
 (WS-UC UC3: and the object and ASID tables are boot-sized). -/
@@ -7164,6 +7197,9 @@ theorem SystemState.bootEmpty_bookkeepingAgrees :
     have : (SystemState.bootEmpty ()).idPools = #[] := rfl
     unfold SystemState.idPoolsCounted idPoolsFreeCount
     rw [hI, this]; decide
+  indexBounded id hId := by
+    have hI : (SystemState.bootEmpty ()).objectIndex = [] := default_objectIndex
+    rw [hI] at hId; cases hId
 
 /-- The boot's empty state's agreement, without the count bound: where the
 builder starts. -/
@@ -7178,13 +7214,13 @@ theorem SystemState.bookkeepingAgreesUnbounded.objectIndex_length {st : SystemSt
     (h : SystemState.bookkeepingAgreesUnbounded st)
     (hK : st.objects.invExtK) : st.objectIndex.length = st.objects.size := by
   apply Nat.le_antisymm
-  · exact RHTable.length_le_size_of_nodup_present st.objects hK.1 _ h.nodup
-      (fun k hk => by simpa [RHTable_getElem?_eq_get?] using (h.index k).mp hk)
+  · exact ObjectStore.length_le_size_of_nodup_present st.objects hK.1 _ h.nodup
+      (fun k hk => (h.index k).mp hk)
   · have hInj : ∀ a b : SeLe4n.ObjId, a.val = b.val → a = b := fun a b e => SeLe4n.ObjId.ext e
-    have hS := RHTable.size_le_length_of_keys_mem (fun o : SeLe4n.ObjId => o.val) hInj
+    have hS := ObjectStore.size_le_length_of_keys_mem (fun o : SeLe4n.ObjId => o.val) hInj
       (st.objectIndex.map (·.val)) (List.Pairwise.map _ (fun a b hab e => hab (hInj a b e)) h.nodup)
       st.objects hK.1 hK.2.1 (fun k v hkv => List.mem_map.mpr
-        ⟨k, (h.index k).mpr (by simp [RHTable_getElem?_eq_get?, hkv]), rfl⟩)
+        ⟨k, (h.index k).mpr (by simp [hkv]), rfl⟩)
     simpa using hS
 
 /-- WS-UC UC2: **the bookkeeping still agrees after a step that keeps the ghosts
@@ -7220,7 +7256,8 @@ theorem SystemState.bookkeepingAgrees.of_frame {st st' : SystemState}
     poolsFresh := h.poolsFresh.of_absent hPl fun x hx => by
       have e := hP x; rw [hx] at e; simpa using e
     poolsPlaced := hPl ▸ h.poolsPlaced
-    poolsCounted := by unfold SystemState.idPoolsCounted; rw [hI, hPl]; exact h.poolsCounted }
+    poolsCounted := by unfold SystemState.idPoolsCounted; rw [hI, hPl]; exact h.poolsCounted
+    indexBounded := by unfold SystemState.objectIndexBounded; rw [hI]; exact h.indexBounded }
 
 /-- WS-UC UC2: **the stored object IDs, read from the object table** — the
 executable reading of the ghost index, in the table's slot order.  On a state
@@ -7233,10 +7270,9 @@ def SystemState.objectIds (st : SystemState) : List SeLe4n.ObjId :=
 theorem SystemState.bookkeepingAgreesUnbounded.objectIds_perm {st : SystemState}
     (h : SystemState.bookkeepingAgreesUnbounded st) (hInv : st.objects.invExt) :
     st.objectIds.Perm st.objectIndex :=
-  SeLe4n.Model.perm_of_nodup_of_mem_iff (SeLe4n.Model.toList_keys_nodup _ hInv) h.nodup
+  SeLe4n.Model.perm_of_nodup_of_mem_iff (ObjectStore.toList_keys_nodup _ hInv) h.nodup
     fun a => by
-      rw [SystemState.objectIds, SeLe4n.Model.mem_toList_keys_iff _ hInv, h.index a]
-      exact Iff.rfl
+      rw [SystemState.objectIds, ObjectStore.mem_toList_keys_iff _ hInv, h.index a]
 
 /-- WS-UC UC2: a stored ID is in the index set on a state whose bookkeeping
 agrees, and an ID the object table does not hold is not. -/
@@ -7253,7 +7289,7 @@ whose bookkeeping agrees: its entries are a permutation of the index
 theorem SystemState.bookkeepingAgreesUnbounded.objects_size_eq {st : SystemState}
     (h : SystemState.bookkeepingAgreesUnbounded st) (hInv : st.objects.invExt) :
     st.objects.size = st.objectIndex.length := by
-  rw [← SeLe4n.Model.toList_length st.objects hInv, ← (h.objectIds_perm hInv).length_eq,
+  rw [← ObjectStore.toList_length st.objects hInv, ← (h.objectIds_perm hInv).length_eq,
     SystemState.objectIds, List.length_map]
 
 /-- **The index holds at most `maxObjects` objects**, by the counting
@@ -7362,7 +7398,8 @@ theorem SystemState.bookkeepingAgrees.of_kept {st st' : SystemState}
   { toUnbounded := h.toUnbounded.of_kept k
     poolsFresh := h.poolsFresh.of_absent k.pools k.absent
     poolsPlaced := k.pools ▸ h.poolsPlaced
-    poolsCounted := by unfold SystemState.idPoolsCounted; rw [k.index, k.pools]; exact h.poolsCounted }
+    poolsCounted := by unfold SystemState.idPoolsCounted; rw [k.index, k.pools]; exact h.poolsCounted
+    indexBounded := by unfold SystemState.objectIndexBounded; rw [k.index]; exact h.indexBounded }
 
 /-- A step that writes no object and none of the ghosts keeps the agreement. -/
 theorem SystemState.bookkeepingAgrees.of_objects_ghosts {st st' : SystemState}
@@ -7455,7 +7492,11 @@ theorem storeObject_preserves_bookkeepingAgrees
       unfold SystemState.idPoolsCounted
       rw [storeObject_existing_preserves_objectIndex_length st st' id obj hSome hStore,
         storeObject_idPools hStore]
-      exact h.poolsCounted }
+      exact h.poolsCounted
+    indexBounded := by
+      rw [SystemState.objectIndexBounded, storeObject_objectIndex hStore]
+      simp only [hSome, ite_true]
+      exact h.indexBounded }
 
 /-- A store over a stored key keeps the bookkeeping in agreement and bounded. -/
 theorem storeObject_preserves_bookkeepingAgrees_of_some
@@ -7618,7 +7659,7 @@ theorem rewriteObject_objects (st : SystemState) (id : SeLe4n.ObjId) (new : Kern
 @[simp] theorem le_rewriteObject_objects_capacity {n : Nat} (st : SystemState) (id : SeLe4n.ObjId)
     (new : KernelObject) (h : st.rewriteAdmissible id new) (hn : n ≤ st.objects.capacity) :
     n ≤ (st.rewriteObject id new h).objects.capacity :=
-  RHTable.le_capacity_insert _ _ _ hn
+  ObjectStore.le_capacity_insert _ _ _ hn
 
 /-- The rewrite is the object table and nothing else — every other field of the
 state is the pre-state's, stated once for all of them.  A consumer that needs a
@@ -7768,8 +7809,8 @@ theorem rewriteObject_preserves_objectCountBounded (st : SystemState) (id : SeLe
     (hB : objectCountBounded st) :
     objectCountBounded (st.rewriteObject id new h) := by
   obtain ⟨old, hOld, -, -⟩ := h
-  exact Nat.le_trans (RHTable.size_insert_le_of_get? st.objects id new old hInv
-    (by rw [← RHTable_getElem?_eq_get?]; exact hOld)) hB
+  exact Nat.le_trans (ObjectStore.size_insert_le_of_getElem? st.objects id new old hInv
+    hOld) hB
 
 theorem rewriteObject_preserves_objectIndexSetSync (st : SystemState) (id : SeLe4n.ObjId)
     (new : KernelObject) (h : st.rewriteAdmissible id new)
@@ -7831,7 +7872,7 @@ theorem rewriteObject_bookkeepingKept (st : SystemState)
       rw [rewriteObject_objects_self st id new ⟨old, hOld, hTy, hN⟩ hInv, hOld]
       simp [hTy]
     · rw [rewriteObject_objects_ne st id k new h hEq hInv],
-    RHTable.capacity_le_insert _ _ _, rfl⟩
+    ObjectStore.capacity_le_insert _ _ _, rfl⟩
 
 /-- WS-UC UC2: a rewrite keeps the bookkeeping in agreement: it writes one stored
 key with an object of the same kind, so the stored IDs and their types are
@@ -8000,7 +8041,7 @@ theorem modifyObjectInPlace_of_id (st : SystemState) (id : SeLe4n.ObjId)
     (f : KernelObject → KernelObject) (hf : ∀ o, f o = o) :
     st.modifyObjectInPlace id f = st := by
   unfold modifyObjectInPlace
-  rw [SeLe4n.Kernel.RobinHood.RHTable.modifyInPlace_of_id _ _ _ hf]
+  rw [ObjectStore.modifyInPlace_of_id _ _ _ hf]
 
 /-- WS-ZA ZA1.6: the object update a TCB update performs. -/
 @[inline] def mapTcbObject (f : TCB → TCB) : KernelObject → KernelObject
@@ -8008,7 +8049,7 @@ theorem modifyObjectInPlace_of_id (st : SystemState) (id : SeLe4n.ObjId)
   | o => o
 
 /-- WS-ZA ZA1.6: the compiled `updateTcb` — the TCB updated in its slot
-(`RHTable.modify`), so on an exclusively owned state neither the TCB nor its
+(`ObjectStore.modify`), so on an exclusively owned state neither the TCB nor its
 `KernelObject` cell is rebuilt.  Specialised, so the update is compiled in and
 no closure carries it; a call, so the caller's state arrives exclusive. -/
 @[specialize] def updateTcbImpl (st : SystemState) (tid : SeLe4n.ThreadId) (f : TCB → TCB) :
@@ -8247,7 +8288,7 @@ theorem storeVSpaceRootWith_objects {st : SystemState} {id : SeLe4n.ObjId} {r : 
   | o => o
 
 /-- WS-SX SX53.2 part 8: **`f` of the ASID pool at `id`, written in its slot**:
-the object table's slot for `id` is mapped in place (`RHTable.mapValueAt`), so
+the object table's slot for `id` is mapped in place (`ObjectStore.mapValueAt`), so
 on an exclusively owned state neither the table, the pool nor its binding array
 is copied, and no other field of the state is written.  An object at `id` that
 is no pool is left as it is. -/
@@ -8260,7 +8301,7 @@ theorem objects_storeAsidPoolWith (st : SystemState) (id : SeLe4n.ObjId)
     (st.storeAsidPoolWith id f).objects[x]? =
       if id == x then (st.objects[x]?).map (mapAsidPoolObject f) else st.objects[x]? := by
   simp only [storeAsidPoolWith]
-  exact RHTable.get?_mapValueAt _ _ _ _
+  exact ObjectStore.getElem?_mapValueAt _ _ _ _
 
 /-- **The pool write rewrites the pool at `id` and no other pool.** -/
 theorem storeAsidPoolWith_asidPoolAt? (st : SystemState) (id : SeLe4n.ObjId)
@@ -8747,7 +8788,7 @@ the same on both sides. -/
 theorem updateTcb_objects_size (st : SystemState) (tid : SeLe4n.ThreadId) (f : TCB → TCB)
     (hInv : st.objects.invExt) :
     (st.updateTcb tid f).objects.size = st.objects.size := by
-  refine SeLe4n.Model.size_eq_of_present_iff _ _
+  refine ObjectStore.size_eq_of_present_iff _ _
     (updateTcb_preserves_objects_invExt st tid f hInv) hInv fun k => ?_
   change (st.updateTcb tid f).objects[k]? ≠ none ↔ st.objects[k]? ≠ none
   by_cases hk : tid.toObjId = k
@@ -8764,7 +8805,7 @@ theorem updateTcb_objects_size (st : SystemState) (tid : SeLe4n.ThreadId) (f : T
 theorem objects_size_insert_of_present (st : SystemState) (k : SeLe4n.ObjId) (o : KernelObject)
     (hInv : st.objects.invExt) (h : st.objects[k]? ≠ none) :
     (st.objects.insert k o).size = st.objects.size := by
-  refine SeLe4n.Model.size_eq_of_present_iff _ _
+  refine ObjectStore.size_eq_of_present_iff _ _
     (ObjectStore.invExt_insert st.objects k o hInv) hInv fun x => ?_
   show (st.objects.insert k o)[x]? ≠ none ↔ st.objects[x]? ≠ none
   by_cases hk : x = k
@@ -8836,7 +8877,7 @@ theorem updateSchedContext_eq_self_of_none {st : SystemState} {scId : SeLe4n.Sch
   | o => o
 
 /-- WS-ZA ZA5.2: the compiled `updateSchedContext` — the SchedContext updated in
-its slot (`RHTable.modify`), as `updateTcbImpl` is a TCB's. -/
+its slot (`ObjectStore.modify`), as `updateTcbImpl` is a TCB's. -/
 @[specialize] def updateSchedContextImpl (st : SystemState) (scId : SeLe4n.SchedContextId)
     (f : SeLe4n.Kernel.SchedContext → SeLe4n.Kernel.SchedContext) : SystemState :=
   match st.getSchedContext? scId with
@@ -9332,7 +9373,7 @@ write, so `capacity_kept` closes the capacity fields of `ghostsKept` and of
 @[simp] theorem le_modifyObject_objects_capacity {n : Nat} (st : SystemState) (id : SeLe4n.ObjId)
     (f : KernelObject → KernelObject) (h : n ≤ st.objects.capacity) :
     n ≤ (st.modifyObject id f).objects.capacity :=
-  RHTable.le_capacity_modify _ _ _ h
+  ObjectStore.le_capacity_modify _ _ _ h
 
 @[simp] theorem modifyObject_asidPools (st : SystemState) (id : SeLe4n.ObjId)
     (f : KernelObject → KernelObject) : (st.modifyObject id f).asidPools = st.asidPools := rfl
@@ -9340,7 +9381,7 @@ write, so `capacity_kept` closes the capacity fields of `ghostsKept` and of
 @[simp] theorem modifyObjectInPlace_objects_capacity (st : SystemState) (id : SeLe4n.ObjId)
     (f : KernelObject → KernelObject) :
     (st.modifyObjectInPlace id f).objects.capacity = st.objects.capacity :=
-  RHTable.modifyInPlace_capacity _ _ _
+  ObjectStore.modifyInPlace_capacity _ _ _
 
 @[simp] theorem modifyObjectInPlace_asidPools (st : SystemState) (id : SeLe4n.ObjId)
     (f : KernelObject → KernelObject) :
@@ -9349,7 +9390,7 @@ write, so `capacity_kept` closes the capacity fields of `ghostsKept` and of
 @[simp] theorem le_updateTcb_objects_capacity {n : Nat} (st : SystemState) (tid : SeLe4n.ThreadId)
     (f : TCB → TCB) (h : n ≤ st.objects.capacity) : n ≤ (st.updateTcb tid f).objects.capacity := by
   unfold updateTcb; split
-  · exact RHTable.le_capacity_insert _ _ _ h
+  · exact ObjectStore.le_capacity_insert _ _ _ h
   · exact h
 
 attribute [simp] updateTcb_asidPools
@@ -9358,7 +9399,7 @@ attribute [simp] updateTcb_asidPools
     (scId : SeLe4n.SchedContextId) (f : SeLe4n.Kernel.SchedContext → SeLe4n.Kernel.SchedContext)
     (h : n ≤ st.objects.capacity) : n ≤ (st.updateSchedContext scId f).objects.capacity := by
   unfold updateSchedContext; split
-  · exact RHTable.le_capacity_insert _ _ _ h
+  · exact ObjectStore.le_capacity_insert _ _ _ h
   · exact h
 
 attribute [simp] updateSchedContext_asidPools
@@ -9368,7 +9409,7 @@ attribute [simp] updateSchedContext_asidPools
     n ≤ (st.storeCNodeWith id f).objects.capacity := by
   unfold storeCNodeWith; split
   · split
-    · exact RHTable.le_capacity_modify _ _ _ h
+    · exact ObjectStore.le_capacity_modify _ _ _ h
     · split
       · next hS => exact Nat.le_trans h (storeObject_capacity_le hS)
       · exact h
@@ -9378,7 +9419,7 @@ attribute [simp] updateSchedContext_asidPools
     (id : SeLe4n.ObjId) (f : VSpaceRoot → VSpaceRoot) (h : n ≤ st.objects.capacity) :
     n ≤ (st.storeVSpaceRootWith id f).objects.capacity := by
   unfold storeVSpaceRootWith; split
-  · exact RHTable.le_capacity_modify _ _ _ h
+  · exact ObjectStore.le_capacity_modify _ _ _ h
   · exact h
 
 /-- WS-SX SX53.2 part 4: **a root write keeps the ASID pool table** — the store

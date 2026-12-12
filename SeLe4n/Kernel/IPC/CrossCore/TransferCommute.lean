@@ -137,17 +137,17 @@ theorem setSlotLinkWords_eq_modifyObject (Z : SystemState) (o : SeLe4n.ObjId) (s
   unfold SystemState.setSlotLinkWords SystemState.getObject?
   cases hZ : Z.objects[o]? with
   | none =>
-    have hg : Z.objects.get? o = none := by simpa only [RHTable_getElem?_eq_get?] using hZ
-    rw [RHTable.mapValueAt_of_get?_none hg]
+    have hg : Z.objects[o]? = none := hZ
+    rw [ObjectStore.mapValueAt_of_getElem?_none hg]
   | some ob =>
-    have hg : Z.objects.get? o = some ob := by simpa only [RHTable_getElem?_eq_get?] using hZ
+    have hg : Z.objects[o]? = some ob := hZ
     cases ob
     case cnode => simp only []; rw [SystemState.modifyObject_eq_mapValueAt _ _ _]
     case tcb => simp only []; rw [SystemState.modifyObject_eq_mapValueAt _ _ _]
     all_goals
       simp only []
-      rw [RHTable.mapValueAt_congr hg (F := fun ob => KernelObject.setLinkWords ob s f c w)
-        (G := id) rfl, RHTable.mapValueAt_id]
+      rw [ObjectStore.mapValueAt_congr hg (F := fun ob => KernelObject.setLinkWords ob s f c w)
+        (G := id) rfl, ObjectStore.mapValueAt_id]
 
 /-- A link write commutes with the thread write. -/
 theorem setSlotLinkWords_mapTcbInPlace (Z : SystemState) (o : SeLe4n.ObjId) (s : SeLe4n.Slot)
@@ -188,23 +188,6 @@ end
 
 /-! ## Stores over a CNode -/
 
-/-- An insert at a present key commutes with a slot write that keeps the
-inserted value. -/
-theorem RHTable.insert_mapValueAt_comm {α β : Type} [BEq α] [Hashable α] [LawfulBEq α]
-    (t : RHTable α β) (x k : α) (F : β → β) (v obj : β)
-    (hk : t.get? k = some v) (hF : F obj = obj) :
-    (t.mapValueAt x F).insert k obj = (t.insert k obj).mapValueAt x F := by
-  have hk' : (t.mapValueAt x F).get? k = some (if x == k then F v else v) := by
-    rw [RHTable.get?_mapValueAt, hk]; split <;> rfl
-  rw [RHTable.insert_eq_mapValueAt_of_findsKey _ (RHTable.findsKey_of_get? hk),
-    RHTable.insert_eq_mapValueAt_of_findsKey _
-      (RHTable.findsKey_of_get? hk')]
-  by_cases hx : x = k
-  · subst hx
-    rw [RHTable.mapValueAt_mapValueAt, RHTable.mapValueAt_mapValueAt]
-    congr 1; funext _; simp [hF]
-  · exact (RHTable.mapValueAt_comm _ _ _ hx).symm
-
 section
 
 variable {G : TCB → TCB} (x : SeLe4n.ThreadId)
@@ -217,13 +200,11 @@ theorem storeObject_cnode_mapTcbInPlace (Z : SystemState) (k : SeLe4n.ObjId) (cn
         | .ok ((), Z') => Z' | .error _ => Z).mapTcbInPlace x G) := by
   have hk' : (Z.mapTcbInPlace x G).objects[k]? = some (.cnode cn0) := by
     rw [SystemState.objects_mapTcbInPlace, hk]; split <;> rfl
-  have hg : Z.objects.get? k = some (.cnode cn0) := by
-    simpa only [RHTable_getElem?_eq_get?] using hk
   unfold storeObject
   simp only [hk, hk', storeKeepsKind, Option.isSome_some, ↓reduceIte]
   unfold SystemState.mapTcbInPlace
   simp only [Except.ok.injEq, Prod.mk.injEq, true_and]
-  rw [RHTable.insert_mapValueAt_comm _ _ _ _ _ _ hg rfl]
+  rw [ObjectStore.insert_mapValueAt_comm _ _ _ _ _ hk rfl]
 
 theorem storeLeavesIndexAndTypes_mapTcbInPlace (Z : SystemState) (k : SeLe4n.ObjId)
     (ty : KernelObjectType) (cn0 : CNode) (hk : Z.objects[k]? = some (.cnode cn0)) :

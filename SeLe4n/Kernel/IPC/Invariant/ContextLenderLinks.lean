@@ -147,12 +147,12 @@ theorem insert_other {st : SystemState} {k : SeLe4n.ObjId} {o : KernelObject}
   · show (st.objects.insert k o)[x]? = _
     exact ObjectStore.getElem?_insert_ne _ _ hx hInv
   · have hEq : (st.objects.insert k o)[k]? = some o := by
-      simp only [RHTable_getElem?_eq_get?]; exact ObjectStore.getElem?_insert_self _ _ _ hInv
+      exact ObjectStore.getElem?_insert_self _ _ _ hInv
     have : o' = o := Option.some.inj (ho.symm.trans hEq)
     subst this; exact ⟨hRp, hSc⟩
   · show objBindingShrink _ (st.objects.insert k o)[k]?
     rw [show (st.objects.insert k o)[k]? = some o by
-      simp only [RHTable_getElem?_eq_get?]; exact ObjectStore.getElem?_insert_self _ _ _ hInv]
+      exact ObjectStore.getElem?_insert_self _ _ _ hInv]
     exact hB
 
 end chainObjectsKept
@@ -301,14 +301,13 @@ theorem modifyObject {st : SystemState} {k : SeLe4n.ObjId} {f : KernelObject →
       (∀ sc, f o = .schedContext sc → o = .schedContext sc) ∧
       objBindingWords (some (f o)) = objBindingWords (some o)) :
     chainObjectsKept st (st.modifyObject k f) := by
-  unfold SystemState.modifyObject RobinHood.RHTable.modify
-  cases hG : st.objects.get? k with
-  | none => exact refl _
+  unfold SystemState.modifyObject
+  cases hPre : st.objects[k]? with
+  | none => rw [ObjectStore.modify_of_getElem?_none hPre]; exact refl _
   | some v =>
-    have hPre : st.objects[k]? = some v := by rw [RHTable_getElem?_eq_get?]; exact hG
-    simp only []
+    rw [ObjectStore.modify_of_getElem? hPre]
     have hEq : (st.objects.insert k (f v))[k]? = some (f v) := by
-      simp only [RHTable_getElem?_eq_get?]; exact ObjectStore.getElem?_insert_self _ _ _ hInv
+      exact ObjectStore.getElem?_insert_self _ _ _ hInv
     have hNe : ∀ x, x ≠ k → (st.objects.insert k (f v))[x]? = st.objects[x]? := fun x hx => by
       exact ObjectStore.getElem?_insert_ne _ _ hx hInv
     refine ⟨fun x r hx => ?_, fun x sc hx => ?_, bindingViewsShrink_of_slot k hNe
@@ -504,14 +503,12 @@ theorem modifyObject_replyWithCaller_linksShrinkOff (st : SystemState) (rid : Se
   | some o =>
     cases o with
     | reply rep =>
-      unfold SystemState.modifyObject RobinHood.RHTable.modify
-      have hG : st.objects.get? rid.toObjId = some (.reply rep) := by
-        rw [← RHTable_getElem?_eq_get?]; exact hO
-      rw [hG]; simp only []
+      unfold SystemState.modifyObject
+      rw [ObjectStore.modify_of_getElem? hO]
       refine contextStackLinksShrinkOff_of_replyCaller (r' := { rep with
         callerCode := SeLe4n.ThreadId.optCode (some caller) }) hO ?_ (fun x hx => ?_) rfl
       · show (st.objects.insert _ _)[_]? = _
-        simp only [RHTable_getElem?_eq_get?]; exact ObjectStore.getElem?_insert_self _ _ _ hInv
+        exact ObjectStore.getElem?_insert_self _ _ _ hInv
       · show (st.objects.insert _ _)[x]? = _
         exact ObjectStore.getElem?_insert_ne _ _ hx hInv
     | _ =>

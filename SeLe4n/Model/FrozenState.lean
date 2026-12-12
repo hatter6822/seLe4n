@@ -1072,12 +1072,27 @@ theorem freezeMap_data_size [BEq κ] [Hashable κ] [LawfulBEq κ] (word : κ →
 -- Q5-C: Additional Structural Theorems
 -- ============================================================================
 
+/-- An empty table lists nothing, at any capacity (the frozen stack's own use). -/
+private theorem rhTable_toList_empty {κ ν : Type} [BEq κ] [Hashable κ] [LawfulBEq κ] (cap : Nat)
+    (hCapGe4 : 4 ≤ cap) : (RHTable.empty cap hCapGe4 : RHTable κ ν).toList = [] := by
+  unfold RHTable.toList RHTable.fold
+  simp only [RHTable.empty]
+  rw [← Array.foldl_toList]
+  suffices h : ∀ (n : Nat) (init : List (κ × ν)),
+      (List.replicate n (none : Option (RHEntry κ ν))).foldl
+        (fun acc slot => match slot with | none => acc | some e => (e.key, e.value) :: acc)
+        init = init from h cap []
+  intro n
+  induction n with
+  | zero => intro init; rfl
+  | succ k ih => intro init; simp [List.replicate_succ, List.foldl_cons]; exact ih init
+
 /-- Q5-C: Freezing an empty RHTable produces a FrozenMap with empty data. -/
 theorem freezeMap_empty [BEq κ] [Hashable κ] [LawfulBEq κ] (word : κ → Nat)
     (word_inj : ∀ a b, word a = word b → a = b) (cap : Nat) (hCapGe4 : 4 ≤ cap := by omega) :
     (freezeMap word word_inj (RHTable.empty cap hCapGe4 : RHTable κ ν)).data.size = 0 := by
   unfold freezeMap
-  rw [RHTable.toList_empty]; rfl
+  rw [rhTable_toList_empty]; rfl
 
 -- ============================================================================
 -- AK7-A (F-H01 / HIGH): freezeMap capacity-sufficiency witness

@@ -103,7 +103,7 @@ theorem mem_blockingGraphEdges (st : SystemState) (hInv : st.objects.invExt)
     (e : ThreadId × ThreadId) :
     e ∈ blockingGraphEdges st ↔
       ∃ (oid : ObjId) (o : KernelObject), st.objects[oid]? = some o ∧ blockingEdgeOf o = some e :=
-  mem_fold_elim_cons_iff st.objects hInv (fun _ o => blockingEdgeOf o) e
+  ObjectStore.mem_fold_elim_cons_iff st.objects hInv (fun _ o => blockingEdgeOf o) e
 
 -- ============================================================================
 -- D4-D: Blocking graph acyclicity proofs

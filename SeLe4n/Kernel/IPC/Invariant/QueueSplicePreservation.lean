@@ -2990,13 +2990,13 @@ theorem endpointQueueRemoveDual_removed_detached
 -- nineteen-conjunct conclusion from one state to another that holds the same
 -- object at every key.
 --
--- Why pointwise and not `st'.objects = st.objects`: the store is a Robin Hood
--- hash table whose value records the probe displacement its insertion order
--- produced.  This tree's two endpoint-queue removals write the same objects to
--- the same keys, and in the two head branches they write the endpoint a
--- different number of times in a different order, so their post-states agree
--- pointwise and are not equal.  Literal equality is unavailable, and every
--- conjunct reads the store through `getElem?`, so it is also unnecessary.
+-- Why pointwise and not `st'.objects = st.objects`: every conjunct reads the
+-- store through `getElem?`, so agreement at every key is all it can observe,
+-- and it is what each write's lookup lemmas give directly.  This tree's two
+-- endpoint-queue removals write the same objects to the same keys, and in the
+-- two head branches they write the endpoint a different number of times in a
+-- different order; literal equality of the two stores would also need their
+-- capacities, which record how far each has grown.
 
 theorem endpointQueueNoDup_of_storeAgrees {st st' : SystemState}
     (hA : objectStoreAgrees st st') (h : endpointQueueNoDup st) :
@@ -3128,14 +3128,14 @@ theorem ipcInvariantFullExceptMembership_of_storeAgrees
 -- which the cancellation reclaim will call.
 --
 -- The bridge is `storeObject_agrees_insert`: a `storeObject` and the raw
--- `RHTable.insert` it performs agree pointwise.  With it, both removals become
+-- `ObjectStore.insert` it performs agree pointwise.  With it, both removals become
 -- chains of raw inserts on the same starting table, and a chain's lookup is
 -- decided by the last writer at each key.
 
 /-- WS-OD OD1.3: `storeObject` and the raw table insert agree pointwise.
 
 `storeObject` also maintains `objectIndex`, `objectIndexSet` and `lifecycle`;
-on the store itself it is exactly one `RHTable.insert`, so the two
+on the store itself it is exactly one `ObjectStore.insert`, so the two
 agree at every key definitionally.  Every conjunct of `ipcInvariantFull` reads
 the store and nothing else, so this is all the agreement they can observe. -/
 theorem storeObject_agrees_insert {st st' : SystemState} {k : SeLe4n.ObjId}
@@ -3675,8 +3675,7 @@ every key.
 
 They are not *equal* states — the dual also maintains `objectIndex`,
 `objectIndexSet` and `lifecycle`, and in the two head branches it
-writes the endpoint twice, which a Robin Hood table records in its probe
-displacement.  Pointwise agreement is what every conjunct of `ipcInvariantFull`
+writes the endpoint twice.  Pointwise agreement is what every conjunct of `ipcInvariantFull`
 can observe, and it is what §17's bundle frames consume.
 
 **WS-RR RR8.4**: the dual's own success is now the *whole* of what is needed

@@ -60,14 +60,13 @@ theorem storeVSpaceRootWith_getPageTable? {st : SystemState} {rootId : SeLe4n.Ob
     {root : VSpaceRoot} (hR : st.objects[rootId]? = some (.vspaceRoot root))
     (f : VSpaceRoot → VSpaceRoot) (id : SeLe4n.ObjId) :
     (st.storeVSpaceRootWith rootId f).getPageTable? id = st.getPageTable? id := by
-  have hIn := RHTable.findsKey_of_get? (show st.objects.get? rootId = _ from hR)
+  have hIn := ObjectStore.findsKey_of_getElem? hR
   unfold SystemState.getPageTable?
   rw [SystemState.storeVSpaceRootWith_objects hR f]
   by_cases hEq : rootId = id
   · subst hEq
-    rw [RHTable_getElem?_eq_get?, RHTable.get?_insert_self_of_findsKey _ hIn, hR]
-  · rw [RHTable_getElem?_eq_get?, RHTable.get?_insert_ne_of_findsKey _ _ hIn hEq]
-    rfl
+    rw [ObjectStore.getElem?_insert_self_of_findsKey _ hIn, hR]
+  · rw [ObjectStore.getElem?_insert_ne_of_findsKey _ _ hIn hEq]
 
 /-- Recording physical writes touches only the ledger, so it commutes with a
 root written in its slot. -/
@@ -202,7 +201,7 @@ noncomputable def vspaceUnmapPerformAt (ec : Concurrency.CoreId) (asid : SeLe4n.
 invoked capability names carries `asid` and maps `vaddr` (`.translationFault`
 otherwise), and the ASID bindings name that root for `asid`.  The root's
 store rewrites a present key, so it is written in its slot at any load
-(`RHTable.get?_insert_self_of_findsKey`). -/
+(`ObjectStore.getElem?_insert_self_of_findsKey`). -/
 def vspaceUnmapAdmittedAt (st : SystemState) (asid : SeLe4n.ASID) (vaddr : SeLe4n.VAddr)
     (rootId : SeLe4n.ObjId) : Bool :=
   (match st.getVSpaceRoot? rootId with
@@ -227,15 +226,14 @@ theorem vspaceUnmapPageWithShootdownAndIcacheBroadcast_of_admitted (ec : Concurr
   simp only [hGR, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq, Option.isSome_iff_exists] at hA
   obtain ⟨⟨⟨hAs, hVa⟩, e, hE⟩, hH⟩ := hA
   have hIn : st.objects.findsKey rootId = true :=
-    RHTable.findsKey_of_get? (by rw [← RHTable_getElem?_eq_get?]; exact hR)
+    ObjectStore.findsKey_of_getElem? hR
   have hRes := resolveAsidRoot_of_holds hVa hH hR hAs
   let f := rootWithoutMapping vaddr
   have hf : (f root).asid = root.asid := rfl
   let st1 := st.storeVSpaceRootWith rootId f
   have hObj1 : st1.objects[rootId]? = some (.vspaceRoot (f root)) := by
     show (st.storeVSpaceRootWith rootId f).objects[rootId]? = _
-    rw [SystemState.storeVSpaceRootWith_objects hR f, RHTable_getElem?_eq_get?,
-      RHTable.get?_insert_self_of_findsKey _ hIn]
+    rw [SystemState.storeVSpaceRootWith_objects hR f, ObjectStore.getElem?_insert_self_of_findsKey _ hIn]
   have hLedger : mappedRootLedger st1 rootId vaddr =
       (Architecture.mappingStore? st (f root) vaddr).toList := by
     unfold mappedRootLedger

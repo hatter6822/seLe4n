@@ -76,7 +76,7 @@ kind in a future workstream requires:
 3. Updating downstream SM3 ladder-acquisition theorems that pattern-
    match on `LockKind`. -/
 inductive LockKind where
-  | objStore         -- the RobinHood hash table (level 0, coarsest)
+  | objStore         -- the object store         (level 0, coarsest)
   | untyped          -- Untyped memory regions   (level 1)
   | cnode            -- Capability nodes         (level 2)
   | tcb              -- Thread control blocks    (level 3)

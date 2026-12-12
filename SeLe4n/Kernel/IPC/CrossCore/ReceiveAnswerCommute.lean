@@ -378,16 +378,16 @@ theorem storeObject_tcb_answer (Z : SystemState) (x : SeLe4n.ThreadId) (t : TCB)
     rw [storeObject_eq_of_leaves (storeLeavesIndexAndTypes_tcb_of_getTcb? hT'),
       storeObject_eq_of_leaves (storeLeavesIndexAndTypes_tcb_of_getTcb? hT)]
     simp only [mapStepState, Except.ok.injEq, Prod.mk.injEq, true_and]
-    have hg : Z.objects.get? r.toObjId = some (.tcb t) := by
-      simpa only [RHTable_getElem?_eq_get?] using hk
-    have hg' : (Z.objects.mapValueAt r.toObjId (KernelObject.mapTcb (TCB.withAnswerSlots ρ μ id κ))).get? r.toObjId =
+    have hg : Z.objects[r.toObjId]? = some (.tcb t) := by
+      exact hk
+    have hg' : (Z.objects.mapValueAt r.toObjId (KernelObject.mapTcb (TCB.withAnswerSlots ρ μ id κ)))[r.toObjId]? =
         some (.tcb (TCB.withAnswerSlots ρ μ id κ t)) := by
-      rw [RHTable.get?_mapValueAt, hg]; simp; rfl
+      rw [ObjectStore.getElem?_mapValueAt, hg]; simp; rfl
     unfold SystemState.mapTcbInPlace
     dsimp only
-    rw [RHTable.insert_eq_mapValueAt_of_findsKey _ (RHTable.findsKey_of_get? hg'),
-      RHTable.insert_eq_mapValueAt_of_findsKey _ (RHTable.findsKey_of_get? hg),
-      RHTable.mapValueAt_mapValueAt, RHTable.mapValueAt_mapValueAt]
+    rw [ObjectStore.insert_eq_mapValueAt_of_findsKey _ (ObjectStore.findsKey_of_getElem? hg'),
+      ObjectStore.insert_eq_mapValueAt_of_findsKey _ (ObjectStore.findsKey_of_getElem? hg),
+      ObjectStore.mapValueAt_mapValueAt, ObjectStore.mapValueAt_mapValueAt]
     rfl
   · rw [if_neg hx]
     exact storeObject_answer r ρ μ κ Z _ _ _ hk (storeLeavesIndexAndTypes_tcb_of_getTcb? hT)
@@ -405,13 +405,12 @@ theorem recordReplyStasher_getTcb?_inPlace (Z : SystemState) (code : Nat) (recv 
     | some x =>
       dsimp only
       have hk := (SystemState.getReply?_eq_some_iff _ _ _).mp hR
-      have hg : Z.objects.get? (⟨k⟩ : SeLe4n.ReplyId).toObjId = some (.reply x) := by
-        simpa only [RHTable_getElem?_eq_get?] using hk
+      have hg : Z.objects[(⟨k⟩ : SeLe4n.ReplyId).toObjId]? = some (.reply x) := by
+        exact hk
       rw [storeObject_eq_of_leaves (storeLeaves_reply hR _)]
       dsimp only
       unfold SystemState.getTcb?
-      simp only [RHTable_getElem?_eq_get?]
-      rw [RHTable.insert_eq_mapValueAt_of_findsKey _ (RHTable.findsKey_of_get? hg), RHTable.get?_mapValueAt]
+      rw [ObjectStore.insert_eq_mapValueAt_of_findsKey _ (ObjectStore.findsKey_of_getElem? hg), ObjectStore.getElem?_mapValueAt]
       by_cases hEq : (⟨k⟩ : SeLe4n.ReplyId).toObjId = t.toObjId
       · rw [if_pos (by simp [hEq]), ← hEq, hg]; rfl
       · rw [if_neg (by simp [hEq])]

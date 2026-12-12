@@ -104,7 +104,7 @@ endpoint/notification object, but under the IPC invariant bundle's queue
 membership discipline (`ipcStateQueueMembershipConsistent`,
 `notificationWaitListsConsistent`) a blocked victim is a member of exactly the
 one queue named by its `ipcState`, so every other object's rewrite is an
-identical-value Robin-Hood re-insert — lookup-invisible (the same
+identical-value re-insert — lookup-invisible (the same
 identical-value-re-insert argument as SM6.A's `EndpointCallInvariant` §5) —
 and the *semantic* write footprint is the declared single endpoint /
 notification write lock.  The intrusive-queue link patches

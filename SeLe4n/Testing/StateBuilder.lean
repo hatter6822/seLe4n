@@ -181,12 +181,20 @@ private def lookupThreadPriority (objects : List (SeLe4n.ObjId × KernelObject))
   | some (_, .tcb tcb) => tcb.priority
   | _ => ⟨0⟩
 
+/-- A store holding `entries`, written in order into an empty store with room
+for 16 objects (it grows as it fills).  Test-only: defined here rather than
+beside the store's interface, so the kernel's compiled writes keep their own
+specialisations. -/
+def _root_.SeLe4n.Model.ObjectStore.ofList (entries : List (SeLe4n.ObjId × KernelObject)) :
+    ObjectStore :=
+  entries.foldl (fun acc kv => acc.insert kv.1 kv.2) (ObjectStore.empty 16 (by decide))
+
 /-- Materialize a full `SystemState` from the builder tables, before the run
 queue is populated. -/
 private def buildUnqueued (builder : BootstrapBuilder) : SystemState :=
   {
     machine := builder.machine
-    objects := SeLe4n.Kernel.RobinHood.RHTable.ofList builder.objects
+    objects := ObjectStore.ofList builder.objects
     objectIndexGhost := SeLe4n.Erased.mk (builder.objects.map Prod.fst)
     objectIndexSetGhost := SeLe4n.Erased.mk
       (SeLe4n.GhostSet.ofList (builder.objects.map Prod.fst))
@@ -635,6 +643,13 @@ def withReceivePath (st : SystemState) (tid : SeLe4n.ThreadId) (frameId : SeLe4n
       | .ok ((), st2) => st2
       | .error _ => st
 
+/-- **The id of the frame `withSenderCapAddrs` gives thread `tid`'s buffer**:
+just past the harness labelling's separation boundary
+(`harnessSeparationBoundary`), where it has always been labelled, and small
+enough that the object store's array, indexed by id, stays a few megabytes. -/
+def builderSenderFrameId (tid : SeLe4n.ThreadId) : SeLe4n.ObjId :=
+  SeLe4n.ObjId.ofNat (0x10_F000 + tid.toNat % 4096)
+
 /-- **Name a sender's extra capability addresses** where seL4's
 `lookupExtraCaps` reads them: the `caps_or_badges` words of its IPC buffer.  A
 thread whose buffer the kernel cannot read is first given one, in a frame of
@@ -650,7 +665,7 @@ def withSenderCapAddrs (st : SystemState) (tid : SeLe4n.ThreadId)
       if (SeLe4n.Kernel.Architecture.IpcBufferRead.ipcBufferWordPAddrIn?
           (SeLe4n.Kernel.Architecture.IpcBufferRead.lookupIPCBuffer false st tcb)
           (SeLe4n.Kernel.Architecture.IpcBufferRead.ipcBufferCapsOrBadgesWord 0)).isSome then st
-      else withReceivePath st tid ⟨0x7E000000 + tid.toNat⟩ (SeLe4n.VAddr.ofNat 0x7e0000)
+      else withReceivePath st tid (builderSenderFrameId tid) (SeLe4n.VAddr.ofNat 0x7e0000)
         (SeLe4n.PAddr.ofNat (0x2000000 + 0x1000 * (tid.toNat % 4096))) 0 0 0
     match st1.getTcb? tid with
     | none => st1

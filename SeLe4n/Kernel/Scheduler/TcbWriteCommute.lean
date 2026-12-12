@@ -3,7 +3,7 @@ Copyright (C) 2026 seLe4n contributors
 SPDX-License-Identifier: GPL-3.0-or-later
 -/
 import SeLe4n.Kernel.Scheduler.RunQueueThreadLinks
-import SeLe4n.Kernel.RobinHood.Invariant.InPlaceCommute
+import SeLe4n.Kernel.RobinHood.Invariant.Preservation
 
 /-!
 # TCB writes in place commute
@@ -30,7 +30,7 @@ theorem mapTcbInPlace_mapTcbInPlace (st : SystemState) (t : SeLe4n.ThreadId) (f 
     (st.mapTcbInPlace t f).mapTcbInPlace t g = st.mapTcbInPlace t (g ∘ f) := by
   unfold mapTcbInPlace
   dsimp only
-  rw [RHTable.mapValueAt_mapValueAt]
+  rw [ObjectStore.mapValueAt_mapValueAt]
   congr 2
   funext o; cases o <;> rfl
 
@@ -46,7 +46,7 @@ theorem mapTcbInPlace_swap (st : SystemState) {r x : SeLe4n.ThreadId} (g f : TCB
     funext t; exact hc rfl t
   · unfold mapTcbInPlace
     dsimp only
-    rw [RHTable.mapValueAt_comm _ _ _
+    rw [ObjectStore.mapValueAt_comm _ _ _
       (fun h => hx (SeLe4n.ThreadId.toObjId_injective _ _ h))]
 
 theorem updateTcbAtCode_swap (st : SystemState) {r : SeLe4n.ThreadId} (k : Nat)
@@ -68,15 +68,15 @@ theorem mapTcbInPlace_swap_objects (st : SystemState) (r : SeLe4n.ThreadId) (g :
   dsimp only
   by_cases hx : x = r.toObjId
   · subst hx
-    rw [RHTable.mapValueAt_mapValueAt, RHTable.mapValueAt_mapValueAt]
+    rw [ObjectStore.mapValueAt_mapValueAt, ObjectStore.mapValueAt_mapValueAt]
     congr 2
     funext o; exact hc rfl o
-  · rw [RHTable.mapValueAt_comm _ _ _ hx]
+  · rw [ObjectStore.mapValueAt_comm _ _ _ hx]
 
 private theorem objects_get?_of_getTcb? {st : SystemState} {x : SeLe4n.ThreadId} {t : TCB}
-    (h : st.getTcb? x = some t) : st.objects.get? x.toObjId = some (.tcb t) := by
+    (h : st.getTcb? x = some t) : st.objects[x.toObjId]? = some (.tcb t) := by
   have := (getTcb?_eq_some_iff st x t).mp h
-  simpa only [RHTable_getElem?_eq_get?] using this
+  exact this
 
 /-- **A TCB update is a write in place**: it rewrites a present key, and an
 insert at a present key never resizes. -/
@@ -86,24 +86,24 @@ theorem updateTcb_eq_mapTcbInPlace (st : SystemState) (x : SeLe4n.ThreadId) (f :
     rw [updateTcb_eq_of_some h]
     unfold mapTcbInPlace
     have hg := objects_get?_of_getTcb? h
-    rw [RHTable.insert_eq_mapValueAt_of_findsKey _ (RHTable.findsKey_of_get? hg)]
+    rw [ObjectStore.insert_eq_mapValueAt_of_findsKey _ (ObjectStore.findsKey_of_getElem? hg)]
     congr 1
-    exact RHTable.mapValueAt_congr hg rfl
+    exact ObjectStore.mapValueAt_congr hg rfl
   | none =>
     rw [updateTcb_eq_self_of_none h]
     unfold mapTcbInPlace
-    cases hg : st.objects.get? x.toObjId with
-    | none => rw [RHTable.mapValueAt_of_get?_none hg]
+    cases hg : st.objects[x.toObjId]? with
+    | none => rw [ObjectStore.mapValueAt_of_getElem?_none hg]
     | some o =>
       have hid : KernelObject.mapTcb f o = id o := by
         cases o with
         | tcb t =>
           exfalso
           have : st.getTcb? x = some t :=
-            (getTcb?_eq_some_iff st x t).mpr (by simpa only [RHTable_getElem?_eq_get?] using hg)
+            (getTcb?_eq_some_iff st x t).mpr hg
           rw [h] at this; cases this
         | _ => rfl
-      rw [RHTable.mapValueAt_congr hg hid, RHTable.mapValueAt_id]
+      rw [ObjectStore.mapValueAt_congr hg hid, ObjectStore.mapValueAt_id]
 
 /-- **An object update is a slot write**: it rewrites a present key, and an
 insert at a present key never resizes. -/
@@ -111,7 +111,7 @@ theorem modifyObject_eq_mapValueAt (st : SystemState) (x : SeLe4n.ObjId)
     (F : KernelObject → KernelObject) :
     st.modifyObject x F = { st with objects := st.objects.mapValueAt x F } := by
   unfold modifyObject
-  rw [RHTable.modify_eq_mapValueAt _ _]
+  rw [ObjectStore.modify_eq_mapValueAt _ _]
 
 theorem getTcb?_mapTcbInPlace (st : SystemState) (t : SeLe4n.ThreadId) (g : TCB → TCB)
     (y : SeLe4n.ThreadId) :

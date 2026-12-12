@@ -121,7 +121,7 @@ def notificationSignalOnCore (notificationId : SeLe4n.ObjId) (badge : SeLe4n.Bad
 
 /-- WS-ZA ZA1.6: a signal with no waiter, as an update of the notification's
 cell: the badge merged into the pending one, the state `.active`, the queue
-empty.  `RHTable.modify` hands it the cell exclusively, and the pending flag and
+empty.  `ObjectStore.modify` hands it the cell exclusively, and the pending flag and
 word are scalar fields of the notification, so one constructor rewrites the
 cell where it is and nothing is allocated. -/
 @[inline] def signalPendingObject (badge : SeLe4n.Badge) : KernelObject → KernelObject
@@ -173,7 +173,7 @@ so each update is specialised in. -/
     (TCB.signalWoken badge)) waiter next
 
 /-- WS-ZA ZA4.4: **the wake path writes only its two objects' slots** — the
-notification rewritten where it stands (`RHTable.findsKey`), the woken
+notification rewritten where it stands (`ObjectStore.findsKey`), the woken
 waiter an unreserved TCB, and both stores changing only `objects`
 (`storeLeavesIndexAndTypes`). -/
 @[inline] def signalWakesInPlace (st : SystemState) (notificationId : SeLe4n.ObjId)
@@ -209,8 +209,7 @@ theorem notificationSignalOnCore_wake_inPlace_eq (notificationId : SeLe4n.ObjId)
   simp only []
   have hT1 : (st.objects.insert notificationId
       (.notification (ntfn.withHeadPopped next)))[waiter.toObjId]? = some (.tcb tcb) := by
-    show SeLe4n.Kernel.RobinHood.RHTable.get? _ _ = _
-    rw [SeLe4n.Kernel.RobinHood.RHTable.get?_insert_ne_of_findsKey _ _ hIn hNe]
+    rw [ObjectStore.getElem?_insert_ne_of_findsKey _ _ hIn hNe]
     exact hT
   have hLook : lookupTcb
       { st with objects := st.objects.insert notificationId (.notification (ntfn.withHeadPopped next)) }
@@ -376,7 +375,7 @@ def notificationWaitOnCore (notificationId : SeLe4n.ObjId) (waiter : SeLe4n.Thre
 
 /-- WS-ZA ZA4: a wait consuming its notification's pending badge, as an update
 of the notification's cell: idle, no waiters, no badge.  One constructor, so
-`RHTable.modify` rewrites the cell where it stands. -/
+`ObjectStore.modify` rewrites the cell where it stands. -/
 @[inline] def waitConsumedObject : KernelObject → KernelObject
   | .notification n =>
       .notification { n with
@@ -395,7 +394,7 @@ so each update is specialised in rather than carried as a closure. -/
 /-- WS-ZA ZA4: **the badge-consume path writes only the two objects' slots.**
 The waiter is an unreserved TCB, both stores change only `objects`
 (`storeLeavesIndexAndTypes`), and the notification's store rewrites its key
-where it stands (`RHTable.findsKey`), so the waiter's lookup after it is
+where it stands (`ObjectStore.findsKey`), so the waiter's lookup after it is
 its lookup before. -/
 @[inline] def waitConsumesInPlace (st : SystemState) (notificationId : SeLe4n.ObjId)
     (waiter : SeLe4n.ThreadId) : Bool :=
@@ -431,7 +430,7 @@ function so each update is specialised in rather than carried as a closure. -/
 
 /-- WS-ZA ZA4.4: **the blocking path writes only its objects' slots.**  The
 notification and the waiter are rewritten where they stand
-(`RHTable.findsKey`, which every later in-place write leaves as it was), so
+(`ObjectStore.findsKey`, which every later in-place write leaves as it was), so
 each lookup after a write is its lookup before; the old tail is an unreserved
 TCB other than the waiter, and every store changes only `objects`
 (`storeLeavesIndexAndTypes`). -/
@@ -533,8 +532,7 @@ theorem notificationWaitOnCore_consume_eq (notificationId : SeLe4n.ObjId)
   have hT1 : (st.objects.insert notificationId (.notification
       { state := .idle, hasPendingBadge := false, pendingWord := SeLe4n.Badge.zero,
         boundTCBCode := ntfn.boundTCBCode, taintTag0 := ntfn.taintTag0, taintTag1 := ntfn.taintTag1, taintTag2 := ntfn.taintTag2, taintTag3 := ntfn.taintTag3, taintTag4 := ntfn.taintTag4, taintTag5 := ntfn.taintTag5, taintTag6 := ntfn.taintTag6, taintTag7 := ntfn.taintTag7, taintCount := ntfn.taintCount, taintSaturated := ntfn.taintSaturated, schedContextCode := ntfn.schedContextCode }))[waiter.toObjId]? = some (.tcb tcb) := by
-    show SeLe4n.Kernel.RobinHood.RHTable.get? _ _ = _
-    rw [SeLe4n.Kernel.RobinHood.RHTable.get?_insert_ne_of_findsKey _ _ hIn hNe]
+    rw [ObjectStore.getElem?_insert_ne_of_findsKey _ _ hIn hNe]
     exact hT
   have hLook : lookupTcb { st with objects := st.objects.insert notificationId (.notification
       { state := .idle, hasPendingBadge := false, pendingWord := SeLe4n.Badge.zero,
@@ -578,27 +576,27 @@ theorem notificationWaitOnCore_block_inPlace_eq (notificationId : SeLe4n.ObjId)
   -- The notification, written where it stands.
   let O1 := st.objects.insert notificationId (.notification (ntfn.withWaiterAppended waiter))
   have hO1 : ∀ k, notificationId ≠ k → O1[k]? = st.objects[k]? := fun k hk =>
-    SeLe4n.Kernel.RobinHood.RHTable.get?_insert_ne_of_findsKey k _ hInN hk
+    ObjectStore.getElem?_insert_ne_of_findsKey k _ hInN hk
   have hInW1 : O1.findsKey waiter.toObjId = true := by
-    rw [SeLe4n.Kernel.RobinHood.RHTable.findsKey_insert_of_findsKey _ _ hInN]; exact hInW
+    rw [ObjectStore.findsKey_insert_of_findsKey _ _ hInN]; exact hInW
   have hT1 : O1[waiter.toObjId]? = some (.tcb tcb) := by rw [hO1 _ hNe]; exact hT
   -- The waiter blocked, then linked, each written where it stands.
   let W : TCB :=
     (TCB.setIpcState { tcb with pendingMessage := none } (.blockedOnNotification notificationId))
   let O2 := O1.insert waiter.toObjId (.tcb W)
   have hW2 : O2[waiter.toObjId]? = some (.tcb W) :=
-    SeLe4n.Kernel.RobinHood.RHTable.get?_insert_self_of_findsKey _ hInW1
+    ObjectStore.getElem?_insert_self_of_findsKey _ hInW1
   have hO2 : ∀ k, waiter.toObjId ≠ k → O2[k]? = O1[k]? := fun k hk =>
-    SeLe4n.Kernel.RobinHood.RHTable.get?_insert_ne_of_findsKey k _ hInW1 hk
+    ObjectStore.getElem?_insert_ne_of_findsKey k _ hInW1 hk
   have hInW2 : O2.findsKey waiter.toObjId = true := by
-    rw [SeLe4n.Kernel.RobinHood.RHTable.findsKey_insert_of_findsKey _ _ hInW1]
+    rw [ObjectStore.findsKey_insert_of_findsKey _ _ hInW1]
     exact hInW1
   let W3 : TCB :=
     { W with ntfnPrevCode := SeLe4n.ThreadId.optCode ntfn.waitTail,
              ntfnNextCode := SeLe4n.ThreadId.optCode none }
   let O3 := O2.insert waiter.toObjId (.tcb W3)
   have hO3 : ∀ k, waiter.toObjId ≠ k → O3[k]? = O2[k]? := fun k hk =>
-    SeLe4n.Kernel.RobinHood.RHTable.get?_insert_ne_of_findsKey k _ hInW2 hk
+    ObjectStore.getElem?_insert_ne_of_findsKey k _ hInW2 hk
   have hS1 : storeObject notificationId (.notification (ntfn.withWaiterAppended waiter)) st
       = .ok ((), { st with objects := O1 }) :=
     storeObject_eq_of_leaves (by simpa only [KernelObject.objectType] using hLeaveN)

@@ -65,7 +65,7 @@ open SeLe4n.Model
     Takes the objects table directly (not SystemState) to ensure the predicate
     is independent of non-object state fields (machine, scheduler, etc.). -/
 private def collectQueueMembers
-    (objects : SeLe4n.Kernel.RobinHood.RHTable SeLe4n.ObjId KernelObject)
+    (objects : SeLe4n.Model.ObjectStore)
     (start : Option SeLe4n.ThreadId)
     (fuel : Nat) : Option (List SeLe4n.ThreadId) :=
   match fuel, start with
@@ -79,13 +79,13 @@ private def collectQueueMembers
 /-- V4-A: When the starting thread is `none`, `collectQueueMembers` returns `some []`.
     Public bridge lemma for boot-phase proofs that need to discharge interior
     queue member goals when queue heads are empty. -/
-theorem collectQueueMembers_none (objects : SeLe4n.Kernel.RobinHood.RHTable SeLe4n.ObjId KernelObject)
+theorem collectQueueMembers_none (objects : SeLe4n.Model.ObjectStore)
     (fuel : Nat) : collectQueueMembers objects none fuel = some [] := by
   cases fuel <;> rfl
 
 /-- A walk that finished within its fuel finishes the same with more. -/
 theorem collectQueueMembers_fuel_mono
-    (objects : SeLe4n.Kernel.RobinHood.RHTable SeLe4n.ObjId KernelObject) :
+    (objects : SeLe4n.Model.ObjectStore) :
     ∀ (fuel fuel' : Nat) (start : Option SeLe4n.ThreadId) (members : List SeLe4n.ThreadId),
       collectQueueMembers objects start fuel = some members → fuel ≤ fuel' →
       collectQueueMembers objects start fuel' = some members := by
@@ -111,7 +111,7 @@ theorem collectQueueMembers_fuel_mono
 
 /-- The walk reads only which objects are TCBs, and those TCBs. -/
 theorem collectQueueMembers_congr
-    (o o' : SeLe4n.Kernel.RobinHood.RHTable SeLe4n.ObjId KernelObject)
+    (o o' : SeLe4n.Model.ObjectStore)
     (h : ∀ (k : SeLe4n.ObjId) tcb, o'[k]? = some (.tcb tcb) ↔ o[k]? = some (.tcb tcb)) :
     ∀ (fuel : Nat) (start : Option SeLe4n.ThreadId),
       collectQueueMembers o' start fuel = collectQueueMembers o start fuel := by
@@ -136,7 +136,7 @@ theorem collectQueueMembers_congr
 objects are TCBs and, of those, the next link — so two stores that agree there
 walk alike, whatever else their TCBs hold. -/
 theorem collectQueueMembers_congr_queueNext
-    (o o' : SeLe4n.Kernel.RobinHood.RHTable SeLe4n.ObjId KernelObject)
+    (o o' : SeLe4n.Model.ObjectStore)
     (h : ∀ k : SeLe4n.ObjId,
       (o'[k]?).map (fun x => match x with | .tcb t => some t.queueNext | _ => none) =
         (o[k]?).map (fun x => match x with | .tcb t => some t.queueNext | _ => none)) :
@@ -216,7 +216,7 @@ theorem collectQueueMembers_congr_queueNext
 -- (Registered debt index, C.1). Closure requires connecting `QueueNextPath` (inductive path
 -- predicate) to `queueNext` field traversal in `collectQueueMembers`. See INFO-06.
 theorem collectQueueMembers_fuel_sufficiency_documented
-    (objects : SeLe4n.Kernel.RobinHood.RHTable SeLe4n.ObjId KernelObject)
+    (objects : SeLe4n.Model.ObjectStore)
     (start : Option SeLe4n.ThreadId) :
     -- When start is none, result is some [] regardless of fuel
     start = none → collectQueueMembers objects start objects.size = some [] := by
@@ -229,7 +229,7 @@ most 1 element. Combined with the informal argument that `tcbQueueChainAcyclic`
 ensures at most `objects.size` unique threads, this supports the fuel-sufficiency
 argument without requiring the full `QueueNextPath` connection. -/
 theorem collectQueueMembers_length_bounded
-    (objects : SeLe4n.Kernel.RobinHood.RHTable SeLe4n.ObjId KernelObject)
+    (objects : SeLe4n.Model.ObjectStore)
     (start : Option SeLe4n.ThreadId) (fuel : Nat) (result : List SeLe4n.ThreadId) :
     collectQueueMembers objects start fuel = some result →
     result.length ≤ fuel := by
@@ -345,7 +345,7 @@ def schedContextRunQueueConsistent (st : SystemState) : Prop :=
 
 /-- AJ2-D (M-09): Typed ID namespace disjointness — the object store maps each
     ObjId to at most one `KernelObject` variant. This is structurally guaranteed
-    by the `RHTable` (functional map: `ObjId → Option KernelObject`), so the
+    by the object store (one cell per id: `ObjId → Option KernelObject`), so the
     predicate is trivially true. Its purpose is to document that `ThreadId.toObjId`
     and `SchedContextId.toObjId` (both identity mappings to the same `ObjId`
     namespace in `Prelude.lean`) cannot cause type confusion: the same ObjId
@@ -401,10 +401,7 @@ uninhabited for every `oid`. -/
 theorem default_lifecycleObjectTypeLockstep :
     lifecycleObjectTypeLockstep (default : SystemState) := by
   intro oid obj h
-  simp only [RHTable_getElem?_eq_get?] at h
-  have : (default : SystemState).objects.get? oid = none :=
-    SeLe4n.Kernel.RobinHood.RHTable.getElem?_empty _ _ oid
-  simp [this] at h
+  rw [SystemState.default_objects_getElem?] at h; cases h
 
 /-- WS-AM AM1-B (AL6-C hygiene): `storeObject` preserves the
 lockstep invariant. Both the `objects` and `lifecycle.objectTypes`
@@ -539,10 +536,7 @@ vacuously — its `objects` table is empty, so the premise
 theorem default_untypedRegionsDisjoint :
     untypedRegionsDisjoint (default : SystemState) := by
   intro oid₁ oid₂ ut₁ ut₂ h₁ _ _ _ _
-  simp only [RHTable_getElem?_eq_get?] at h₁
-  have : (default : SystemState).objects.get? oid₁ = none :=
-    SeLe4n.Kernel.RobinHood.RHTable.getElem?_empty _ _ oid₁
-  simp [this] at h₁
+  rw [SystemState.default_objects_getElem?] at h₁; cases h₁
 
 /-- AK8-A: Frame lemma — if `st'.objects = st.objects` (no object-store
 mutation), then `untypedRegionsDisjoint` is preserved. This discharges the
@@ -770,28 +764,16 @@ theorem default_crossSubsystemInvariant :
   · exact (default_registryInvariant).1
   · exact (default_registryInvariant).2
   · intro oid ep h
-    simp only [RHTable_getElem?_eq_get?] at h
-    have : (default : SystemState).objects.get? oid = none :=
-      SeLe4n.Kernel.RobinHood.RHTable.getElem?_empty _ _ oid
-    simp [this] at h
+    rw [SystemState.default_objects_getElem?] at h; cases h
   · -- T5-H: noStaleNotificationWaitReferences — vacuously true for empty objects
     intro oid notif h
-    simp only [RHTable_getElem?_eq_get?] at h
-    have : (default : SystemState).objects.get? oid = none :=
-      SeLe4n.Kernel.RobinHood.RHTable.getElem?_empty _ _ oid
-    simp [this] at h
+    rw [SystemState.default_objects_getElem?] at h; cases h
   · -- Z9-A: schedContextStoreConsistent — vacuously true for empty objects
     intro tid tcb h
-    simp only [RHTable_getElem?_eq_get?] at h
-    have : (default : SystemState).objects.get? tid.toObjId = none :=
-      SeLe4n.Kernel.RobinHood.RHTable.getElem?_empty _ _ tid.toObjId
-    simp [this] at h
+    rw [SystemState.default_objects_getElem?] at h; cases h
   · -- Z9-B: schedContextNotDualBound — vacuously true for empty objects
     intro tid₁ tid₂ tcb₁ tcb₂ scId h₁
-    simp only [RHTable_getElem?_eq_get?] at h₁
-    have : (default : SystemState).objects.get? tid₁.toObjId = none :=
-      SeLe4n.Kernel.RobinHood.RHTable.getElem?_empty _ _ tid₁.toObjId
-    simp [this] at h₁
+    rw [SystemState.default_objects_getElem?] at h₁; cases h₁
   · -- Z9-C: schedContextRunQueueConsistent — vacuously true (empty runnable list)
     intro tid hMem
     have : (default : SystemState).scheduler.runnable = [] := by
@@ -2779,10 +2761,7 @@ def untypedAncestorRegionsDisjoint (st : SystemState) : Prop :=
 theorem default_untypedAncestorRegionsDisjoint :
     untypedAncestorRegionsDisjoint (default : SystemState) := by
   intro oid₁ oid₂ ut₁ ut₂ h₁ _ _ _ _
-  simp only [RHTable_getElem?_eq_get?] at h₁
-  have : (default : SystemState).objects.get? oid₁ = none :=
-    SeLe4n.Kernel.RobinHood.RHTable.getElem?_empty _ _ oid₁
-  simp [this] at h₁
+  rw [SystemState.default_objects_getElem?] at h₁; cases h₁
 
 /-- AN6-C.4 (H-09) operational soundness: on a state where every
     `UntypedObject` has `parent := none` (the condition structurally
@@ -2823,7 +2802,7 @@ without requiring the full `QueueNextPath` lifting. -/
 
 /-- AN6-F (CX-M01) helper: `some`-start case returns a non-empty result. -/
 theorem collectQueueMembers_some_start_nonEmpty_result
-    (objects : SeLe4n.Kernel.RobinHood.RHTable SeLe4n.ObjId KernelObject)
+    (objects : SeLe4n.Model.ObjectStore)
     (tid0 : SeLe4n.ThreadId) (fuel : Nat) (result : List SeLe4n.ThreadId)
     (hWalk : collectQueueMembers objects (some tid0) fuel = some result) :
     result ≠ [] := by
@@ -2862,7 +2841,7 @@ theorem collectQueueMembers_some_start_nonEmpty_result
     useful structural property of the walk's output without requiring
     the full `QueueNextPath` lifting. -/
 theorem collectQueueMembers_head_is_start
-    (objects : SeLe4n.Kernel.RobinHood.RHTable SeLe4n.ObjId KernelObject)
+    (objects : SeLe4n.Model.ObjectStore)
     (tid0 : SeLe4n.ThreadId) (fuel : Nat) (result : List SeLe4n.ThreadId)
     (hWalk : collectQueueMembers objects (some tid0) fuel = some result) :
     result.head? = some tid0 := by

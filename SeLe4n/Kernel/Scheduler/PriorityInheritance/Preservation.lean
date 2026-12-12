@@ -22,7 +22,7 @@ open SeLe4n.Kernel.Concurrency (bootCoreId)
 /-- WS-ZA ZA4.5: a re-key over an object write lands in the shape
 `updatePipBoost_frame`'s `h_insert_sched` names. -/
 private theorem extract_runRequeueOnCore_of_objects {F : Type} (extract : SystemState → F)
-    (st : SystemState) (objs : SeLe4n.Kernel.RobinHood.RHTable ObjId KernelObject)
+    (st : SystemState) (objs : SeLe4n.Model.ObjectStore)
     (c : Concurrency.CoreId) (t : ThreadId) (p : SeLe4n.Priority)
     (h_insert_sched : ∀ objs c e rq, extract { st with objects := objs, scheduler :=
       (st.scheduler.setRunQueueEndsOnCore c e).setRunQueueOnCore c rq } = extract st) :

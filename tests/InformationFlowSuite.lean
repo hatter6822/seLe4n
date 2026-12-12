@@ -403,7 +403,7 @@ def runAk6Suite : IO Bool := do
 an audit monitor and a permissive declassification policy — the way a platform
 binding would carry them. -/
 private def policyOverlayLabeling : SeLe4n.Kernel.DeploymentLabeling :=
-  { SeLe4n.Kernel.harnessDeploymentLabeling with
+  { SeLe4n.Kernel.simDeploymentLabeling with
       auditMonitorClearance := some ⟨3⟩,
       declassificationPolicy := { canDeclassify := fun _ _ => true } }
 
@@ -425,7 +425,7 @@ private def runDeploymentPolicyCarriageChecks : IO Unit := do
     (ctx.declassificationPolicy.canDeclassify ⟨0⟩ ⟨1⟩ == true)
   expect "a configured source is still admitted by the fail-closed guard"
     (SeLe4n.Kernel.isInsecureDefaultContext ctx == false)
-  let plain := SeLe4n.Kernel.deploymentLabelingContext SeLe4n.Kernel.harnessDeploymentLabeling
+  let plain := SeLe4n.Kernel.deploymentLabelingContext SeLe4n.Kernel.simDeploymentLabeling
   expect "NEGATIVE: an unconfigured source keeps the fail-closed defaults"
     (plain.auditMonitorClearance == none &&
      plain.declassificationPolicy.canDeclassify ⟨0⟩ ⟨1⟩ == false &&

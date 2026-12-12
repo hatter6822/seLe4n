@@ -282,7 +282,7 @@ def storeBindNotificationImpl (st : SystemState) (notificationId : SeLe4n.ObjId)
 /-- WS-ZA ZA5.2: **a bind that writes only its slots**: both ends present and
 unbound (`bindNotification`'s own checks), the thread unreserved, and both
 stores changing only `objects` (`storeLeavesIndexAndTypes`).  The notification
-is held, so it is rewritten where it stands at any load (`RHTable.findsKey`) and
+is held, so it is rewritten where it stands at any load (`ObjectStore.findsKey`) and
 the thread's store after it still finds its slot. -/
 @[inline] def bindNotificationInPlace (st : SystemState) (notificationId : SeLe4n.ObjId)
     (tcbId : SeLe4n.ThreadId) : Bool :=
@@ -314,7 +314,7 @@ theorem bindNotification_of_inPlace (st : SystemState) (notificationId : SeLe4n.
   obtain ⟨hN, hW⟩ := hN
   have hW' : (n.waitHeadCode != 0) = false := by simp [hW]
   have hnObj := (SystemState.getNotification?_eq_some_iff st _ n).mp hn
-  have hF := SeLe4n.Kernel.RobinHood.RHTable.findsKey_of_get? hnObj
+  have hF := ObjectStore.findsKey_of_getElem? hnObj
   have htObj := (SystemState.getTcb?_eq_some_iff st tcbId t).mp ht
   have hNe : notificationId ≠ tcbId.toObjId := by
     intro hEq; rw [hEq] at hnObj; rw [hnObj] at htObj; cases htObj
@@ -322,7 +322,7 @@ theorem bindNotification_of_inPlace (st : SystemState) (notificationId : SeLe4n.
   have hT1 : ({ st with objects := st.objects.insert notificationId n' } : SystemState).getTcb?
       tcbId = some t := by
     rw [SystemState.getTcb?_eq_some_iff]
-    exact (SeLe4n.Kernel.RobinHood.RHTable.get?_insert_ne_of_findsKey _ _ hF hNe).trans htObj
+    exact (ObjectStore.getElem?_insert_ne_of_findsKey _ _ hF hNe).trans htObj
   have hLT1 := storeLeavesIndexAndTypes_insert_of_leaves
     (v := .notification { n with boundTCBCode := tcbId.val + 1 })
     (by simpa only [KernelObject.objectType] using hLN) hLT
@@ -452,9 +452,9 @@ theorem unbindNotification_of_admitted (st : SystemState) (tcbId : SeLe4n.Thread
     simp only
     unfold storeUnbindNotification SystemState.modifyObject
     congr 2
-    cases ho : (st.updateTcb tcbId (fun t => { t with boundNotificationCode := 0 })).objects.get?
-        ⟨k⟩ with
-    | none => unfold SeLe4n.Kernel.RobinHood.RHTable.modify; rw [ho]
+    cases ho : (st.updateTcb tcbId (fun t => { t with boundNotificationCode := 0 })).objects[
+        (⟨k⟩ : SeLe4n.ObjId)]? with
+    | none => rw [ObjectStore.modify_of_getElem?_none ho]
     | some o =>
       have hfo : mapNotificationObject (fun n => { n with boundTCBCode := 0 }) o = o := by
         cases o with
@@ -464,10 +464,7 @@ theorem unbindNotification_of_admitted (st : SystemState) (tcbId : SeLe4n.Thread
           rw [(SystemState.getNotification?_eq_some_iff _ _ n0).mpr this] at hn
           cases hn
         | _ => rfl
-      rw [ObjectStore.modify_of_getElem? ho, hfo,
-        SeLe4n.Kernel.RobinHood.RHTable.insert_of_findsKey _ _
-          (SeLe4n.Kernel.RobinHood.RHTable.findsKey_of_get? ho),
-        SeLe4n.Kernel.RobinHood.RHTable.insertNoResize_eq_self_of_get? _ _ _ ho]
+      rw [ObjectStore.modify_of_getElem? ho, hfo, ObjectStore.insert_eq_self_of_getElem? ho]
 
 -- ============================================================================
 -- §2  Bound-delivery pre-resolution

@@ -11,7 +11,7 @@ import SeLe4n.Kernel.Lifecycle.Operations.CarvedObjectErase
 import SeLe4n.Model.CapabilityFinality
 import SeLe4n.Kernel.Architecture.PageTeardownClears
 import SeLe4n.Kernel.Architecture.InterruptMask
-import SeLe4n.Kernel.RobinHood.Invariant.InPlaceCommute
+import SeLe4n.Kernel.RobinHood.Invariant.Preservation
 
 /-!
 # Retiring an object with its final capability
@@ -368,7 +368,7 @@ theorem recorderInStore_spec (st : SystemState) (x : SeLe4n.ObjId) (hInv : st.ob
     (recorderInStore st x = 0 → ∀ w, untypedRecordsChild st w x = false) := by
   refine ⟨?_, ?_⟩
   · unfold recorderInStore
-    refine SeLe4n.Kernel.RobinHood.RHTable.fold_preserves_of_lookup st.objects 0 _
+    refine ObjectStore.fold_preserves_of_lookup st.objects 0 _
       (fun acc => acc = 0 ∨ ∃ w, acc = w.val + 1 ∧ untypedRecordsChild st w x)
       hInv (.inl rfl) (fun acc k o hGet hAcc => ?_)
     by_cases ha : acc = 0
@@ -391,7 +391,7 @@ theorem recorderInStore_spec (st : SystemState) (x : SeLe4n.ObjId) (hInv : st.ob
     cases hw : st.objects[w]? with
     | none => simp [untypedRecordsChild, SystemState.getUntyped?, hw]
     | some v =>
-      have hQ := SeLe4n.Kernel.RobinHood.RHTable.fold_pointwise st.objects 0
+      have hQ := ObjectStore.fold_pointwise st.objects 0
         (fun acc k o =>
           if acc != 0 then acc
           else match o with
@@ -973,14 +973,14 @@ open SeLe4n.Kernel.RobinHood in
 theorem clearRetiredChildren_objects_ne (st : SystemState) {x y : SeLe4n.ObjId} (h : y ≠ x) :
     (clearRetiredChildren st x).objects[y]? = st.objects[y]? := by
   unfold clearRetiredChildren
-  rw [ObjectStore.getElem?_mapValueAt, if_neg (Ne.symm h)]
+  rw [ObjectStore.getElem?_mapValueAt, if_neg (fun e => h (eq_of_beq e).symm)]
 
 open SeLe4n.Kernel.RobinHood in
 theorem clearRetiredChildren_objects_self (st : SystemState) (x : SeLe4n.ObjId) :
     (clearRetiredChildren st x).objects[x]? =
       (st.objects[x]?).map (SystemState.mapUntypedObject fun U => { U with children := [] }) := by
   unfold clearRetiredChildren
-  rw [ObjectStore.getElem?_mapValueAt, if_pos rfl]
+  rw [ObjectStore.getElem?_mapValueAt, if_pos (beq_self_eq_true _)]
 
 open SeLe4n.Kernel.RobinHood in
 /-- A store to an untyped other than `x` commutes with the take-out at `x`: both
@@ -1005,8 +1005,8 @@ theorem storeUntypedWith_clearRetiredChildren (st : SystemState) {x y : SeLe4n.O
       split
       · unfold SystemState.modifyObject clearRetiredChildren
         dsimp only
-        rw [RHTable.modify_eq_mapValueAt _ _, RHTable.modify_eq_mapValueAt _ _,
-          RHTable.mapValueAt_comm _ _ _ hne]
+        rw [ObjectStore.modify_eq_mapValueAt _ _, ObjectStore.modify_eq_mapValueAt _ _,
+          ObjectStore.mapValueAt_comm _ _ _ hne]
       · rename_i hNot
         exact absurd (by unfold storeLeavesIndexAndTypes storeKeepsKind; rw [hy]; rfl) hNot
     | _ => rfl
@@ -1039,17 +1039,17 @@ theorem retireCarved_clearRetiredChildren (ec : Concurrency.CoreId) (st : System
      | some root => asidReleaseRound ec (releasedAsid st x root) (retireCarvedObject st x)
      | none => retireCarvedObject st x) := by
   -- At any key but an untyped the take-out is the identity.
-  have hId : (∀ u, st.objects.get? x ≠ some (.untyped u)) → clearRetiredChildren st x = st := by
+  have hId : (∀ u, st.objects[x]? ≠ some (.untyped u)) → clearRetiredChildren st x = st := by
     intro hNU
     unfold clearRetiredChildren
-    cases hx : st.objects.get? x with
-    | none => rw [RHTable.mapValueAt_of_get?_none hx]
+    cases hx : st.objects[x]? with
+    | none => rw [ObjectStore.mapValueAt_of_getElem?_none hx]
     | some v =>
-      rw [RHTable.mapValueAt_congr hx (G := id) (by
+      rw [ObjectStore.mapValueAt_congr hx (G := id) (by
         cases v with
         | untyped u => exact absurd hx (hNU u)
-        | _ => rfl), RHTable.mapValueAt_id]
-  by_cases hU : ∃ u, st.objects.get? x = some (.untyped u)
+        | _ => rfl), ObjectStore.mapValueAt_id]
+  by_cases hU : ∃ u, st.objects[x]? = some (.untyped u)
   · obtain ⟨u, hu⟩ := hU
     have hS := clearRetiredChildren_objects_self st x
     have hu' : st.objects[x]? = some (.untyped u) := hu
@@ -1069,7 +1069,7 @@ theorem retireCarved_clearRetiredChildren (ec : Concurrency.CoreId) (st : System
     have hUS : (st.getUntyped? x).isSome = true := by
       unfold SystemState.getUntyped?; rw [hu']; rfl
     have hEr : (clearRetiredChildren st x).objects.erase x = st.objects.erase x :=
-      RHTable.erase_mapValueAt _ _ _
+      ObjectStore.erase_mapValueAt _ _ _
     unfold retireCarvedObject
     rw [if_pos (hG _ hUC), if_pos (hG _ hUS), hVs, hVs']
     dsimp only
@@ -1274,8 +1274,7 @@ theorem storeUntypedWith_frame (st : SystemState) (w : SeLe4n.ObjId)
         storeObject_scheduler_eq _ _ _ _ hS, storeObject_machine_eq _ _ _ _ hS,
         storeObject_cdt_eq _ _ _ _ hS, fun oid => ?_⟩
       · rw [hObj]
-        exact SeLe4n.Kernel.RobinHood.RHTable.insert_size_lt_capacity _ _ _ hInv hSz
-          st.objects.hCapGe4
+        exact ObjectStore.insert_size_lt_capacity _ _ _ hInv hSz
       · by_cases hK : oid = w
         · subst hK
           exact .inr ⟨U, rfl, hW, storeObject_objects_eq _ _ _ _ hInv hS⟩
@@ -1921,12 +1920,12 @@ theorem eraseRetiredObject_frame (st : SystemState) (x : SeLe4n.ObjId)
           idPools := returnObjId st.idPools x } := by
       rw [eraseRetiredObject_eq, if_pos ((erasableKindAt_iff st x).mpr hP)]
     rw [hE]
-    refine ⟨SeLe4n.Kernel.RobinHood.RHTable.erase_preserves_invExt st.objects x hInv hSz,
-      SeLe4n.Kernel.RobinHood.RHTable.erase_size_lt_capacity st.objects x hSz, rfl, rfl, rfl, rfl,
+    refine ⟨ObjectStore.invExt_erase st.objects x hInv hSz,
+      ObjectStore.erase_size_lt_capacity st.objects x hSz, rfl, rfl, rfl, rfl,
       fun oid hK => ?_,
-      .inr ⟨hP, SeLe4n.Kernel.RobinHood.RHTable.get_after_erase_eq st.objects x hInv⟩⟩
+      .inr ⟨hP, ObjectStore.getElem?_erase_self st.objects x hInv⟩⟩
     have hNe : ¬(x == oid) = true := by intro h; exact hK (eq_of_beq h).symm
-    exact SeLe4n.Kernel.RobinHood.RHTable.get_after_erase_ne st.objects x oid hNe hInv hSz
+    exact ObjectStore.getElem?_erase_ne st.objects x oid hNe hInv hSz
   · rw [eraseRetiredObject_of_not st x hP]
     exact ⟨hInv, hSz, rfl, rfl, rfl, rfl, fun _ _ => rfl, .inl rfl⟩
 
@@ -2710,7 +2709,7 @@ theorem eraseRetiredObject_self {st : SystemState} {x : SeLe4n.ObjId}
     (eraseRetiredObject st x).objects[x]? = none := by
   rw [eraseRetiredObject_eq]
   rw [if_pos ((erasableKindAt_iff st x).mpr hP)]
-  exact SeLe4n.Kernel.RobinHood.RHTable.get_after_erase_eq st.objects x hInv
+  exact ObjectStore.getElem?_erase_self st.objects x hInv
 
 /-- **After the passive erase no passive object stands at `x`.** -/
 theorem eraseRetiredObject_not_passive (st : SystemState) (x : SeLe4n.ObjId)

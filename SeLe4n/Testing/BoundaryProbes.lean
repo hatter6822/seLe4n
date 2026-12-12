@@ -134,7 +134,8 @@ def saveProbeState (tid : UInt64) : SeLe4n.Model.SystemState :=
         ipcBuffer := SeLe4n.VAddr.ofNat 0,
         threadState := .Running })]
   { (default : SeLe4n.Model.SystemState) with
-    objects := SeLe4n.Kernel.RobinHood.RHTable.ofList objs
+    objects := objs.foldl (fun acc kv => acc.insert kv.1 kv.2)
+      (SeLe4n.Model.ObjectStore.empty 16 (by decide))
     objectIndexGhost := SeLe4n.Erased.mk (objs.map Prod.fst)
     objectIndexSetGhost := SeLe4n.Erased.mk (SeLe4n.GhostSet.ofList (objs.map Prod.fst))
     scheduler := (default : SeLe4n.Model.SchedulerState).setCurrentOnCore

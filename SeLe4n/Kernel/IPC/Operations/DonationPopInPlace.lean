@@ -196,9 +196,9 @@ theorem returnDonatedSchedContextResolved_eq_inPlace (st : SystemState)
     { sc with boundThreadCode := SeLe4n.ThreadId.optCode (some owner), scReply := r.prev }) } :
       SystemState) = S1
   have hO1 : ∀ x, scId.toObjId ≠ x → S1.objects[x]? = st.objects[x]? := fun x hx => by
-    rw [← hS1]; exact RobinHood.RHTable.get?_insert_ne_of_findsKey x _ hFsc hx
+    rw [← hS1]; exact ObjectStore.getElem?_insert_ne_of_findsKey x _ hFsc hx
   have hK1 : ∀ x, S1.objects.findsKey x = st.objects.findsKey x := fun x => by
-    rw [← hS1]; exact RobinHood.RHTable.findsKey_insert_of_findsKey x _ hFsc
+    rw [← hS1]; exact ObjectStore.findsKey_insert_of_findsKey x _ hFsc
   have hL1 : ∀ {id ty}, storeLeavesIndexAndTypes st id ty = true →
       storeLeavesIndexAndTypes S1 id ty = true := fun h => by
     rw [← hS1]; exact storeLeavesIndexAndTypes_insert_inPlace_of_leaves hFsc (by simpa only [KernelObject.objectType] using hLsc) h
@@ -220,9 +220,9 @@ theorem returnDonatedSchedContextResolved_eq_inPlace (st : SystemState)
   generalize hS2 : ({ S1 with objects := S1.objects.insert hr.toObjId (.reply
     { r with prev := none, next := none }) } : SystemState) = S2
   have hO2 : ∀ x, hr.toObjId ≠ x → S2.objects[x]? = S1.objects[x]? := fun x hx => by
-    rw [← hS2]; exact RobinHood.RHTable.get?_insert_ne_of_findsKey x _ hFr1 hx
+    rw [← hS2]; exact ObjectStore.getElem?_insert_ne_of_findsKey x _ hFr1 hx
   have hK2 : ∀ x, S2.objects.findsKey x = st.objects.findsKey x := fun x => by
-    rw [← hS2]; exact (RobinHood.RHTable.findsKey_insert_of_findsKey x _ hFr1).trans (hK1 x)
+    rw [← hS2]; exact (ObjectStore.findsKey_insert_of_findsKey x _ hFr1).trans (hK1 x)
   have hL2 : ∀ {id ty}, storeLeavesIndexAndTypes st id ty = true →
       storeLeavesIndexAndTypes S2 id ty = true := fun h => by
     rw [← hS2]; exact storeLeavesIndexAndTypes_insert_inPlace_of_leaves hFr1 (by simpa only [KernelObject.objectType] using hL1 hLr) (hL1 h)
@@ -266,9 +266,9 @@ theorem returnDonatedSchedContextResolved_eq_inPlace (st : SystemState)
         unfold SystemState.modifyObject
         rw [ObjectStore.modify_of_getElem? (by exact hB2), hNext]
         rfl
-      · exact (RobinHood.RHTable.get?_insert_ne_of_findsKey _ _ hFb2 hBOw).trans hTO2
-      · exact (RobinHood.RHTable.get?_insert_ne_of_findsKey _ _ hFb2 hBH).trans hTH2
-      · exact (RobinHood.RHTable.findsKey_insert_of_findsKey _ _ hFb2).trans
+      · exact (ObjectStore.getElem?_insert_ne_of_findsKey _ _ hFb2 hBOw).trans hTO2
+      · exact (ObjectStore.getElem?_insert_ne_of_findsKey _ _ hFb2 hBH).trans hTH2
+      · exact (ObjectStore.findsKey_insert_of_findsKey _ _ hFb2).trans
           ((hK2 _).trans hFo)
       · exact storeLeavesIndexAndTypes_insert_inPlace_of_leaves hFb2 (by simpa only [KernelObject.objectType] using hL2 hLb) (hL2 hLo)
       · exact storeLeavesIndexAndTypes_insert_inPlace_of_leaves hFb2 (by simpa only [KernelObject.objectType] using hL2 hLb) (hL2 hLh)
@@ -283,7 +283,7 @@ theorem returnDonatedSchedContextResolved_eq_inPlace (st : SystemState)
   generalize hT3 : ({ T with objects := T.objects.insert owner.toObjId (.tcb
     { ot with scBindingScCode := scId.val + 1, scBindingOwnerCode := k }) } : SystemState) = T3
   have hX : T3.objects[holder.toObjId]? = some (.tcb ht) := by
-    rw [← hT3]; exact (RobinHood.RHTable.get?_insert_ne_of_findsKey _ _ hFTo hOH).trans hTH
+    rw [← hT3]; exact (ObjectStore.getElem?_insert_ne_of_findsKey _ _ hFTo hOH).trans hTH
   have hXT : T3.getTcb? holder = some ht := (SystemState.getTcb?_eq_some_iff _ _ _).mpr hX
   have hLT3 : storeLeavesIndexAndTypes T3 holder.toObjId .tcb = true := by
     rw [← hT3]; exact storeLeavesIndexAndTypes_insert_inPlace_of_leaves hFTo (by simpa only [KernelObject.objectType] using hLTo) hLTh

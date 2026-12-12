@@ -215,7 +215,7 @@ theorem pipBoostWrite_objects_at (st : SystemState) (tid : ThreadId) (tcb : TCB)
 PIP fuel) is unchanged. -/
 theorem pipBoostWrite_objects_size (st : SystemState) (tid : ThreadId)
     (hInv : st.objects.invExt) : (pipBoostWrite st tid).objects.size = st.objects.size := by
-  refine SeLe4n.Model.size_eq_of_present_iff _ _ (pipBoostWrite_objects_invExt st tid hInv)
+  refine ObjectStore.size_eq_of_present_iff _ _ (pipBoostWrite_objects_invExt st tid hInv)
     hInv fun k => ?_
   change (pipBoostWrite st tid).objects[k]? ≠ none ↔ st.objects[k]? ≠ none
   by_cases hk : (tid.toObjId == k) = true

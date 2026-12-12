@@ -428,13 +428,12 @@ theorem saveOutgoingContext_preserves_projectObjects
               rw [SystemState.updateTcb_eq_of_some hOutT]
               dsimp only
               simp only [Option.map]
-              simp only [RHTable_getElem?_eq_get?]; rw [RHTable_getElem?_insert st.objects _ _ hObjInv]
+              rw [ObjectStore.getElem?_insert st.objects _ _ hObjInv]
               by_cases hEq : outTid.toObjId == oid
               · simp only [hEq, ↓reduceIte, projectKernelObject]
                 have hEq' := beq_iff_eq.mp hEq
                 subst hEq'
-                have : st.objects.get? outTid.toObjId = st.objects[outTid.toObjId]? := (RHTable_getElem?_eq_get? st.objects outTid.toObjId).symm
-                rw [this]; simp only [hOut]
+                simp only [hOut]
               · simp [hEq]
   · rfl
 
@@ -465,11 +464,11 @@ private theorem saveOutgoingContext_preserves_projection
               simp only [projectObjects, SystemState.getObject?]
               split
               · simp only [Option.map]
-                simp only [RHTable_getElem?_eq_get?]; rw [RHTable_getElem?_insert st.objects _ _ hObjInv]
+                rw [ObjectStore.getElem?_insert st.objects _ _ hObjInv]
                 by_cases hEq : outTid.toObjId == oid
                 · simp only [hEq, ↓reduceIte, projectKernelObject]
                   have hEq' := beq_iff_eq.mp hEq
-                  subst hEq'; rw [← RHTable_getElem?_eq_get?]; simp only [hOut]
+                  subst hEq'; simp only [hOut]
                 · simp [hEq]
               · rfl)
 
@@ -511,13 +510,11 @@ theorem writeReturnFrameToTcb_preserves_projection
           simp only [projectObjects, SystemState.getObject?]
           split
           · simp only [Option.map]
-            simp only [RHTable_getElem?_eq_get?]
-            rw [RHTable_getElem?_insert st.objects _ _ hObjInv]
+            rw [ObjectStore.getElem?_insert st.objects _ _ hObjInv]
             by_cases hEq : tid.toObjId == oid
             · simp only [hEq, ↓reduceIte, projectKernelObject]
               have hEq' := beq_iff_eq.mp hEq
               subst hEq'
-              rw [← RHTable_getElem?_eq_get?]
               simp only [hRaw]
               -- The two projected TCBs differ only in `registerContext`,
               -- which both sides override with `default` — definitionally
@@ -561,13 +558,11 @@ theorem writeDeliveredFrameToTcb_preserves_projection
           simp only [projectObjects, SystemState.getObject?]
           split
           · simp only [Option.map]
-            simp only [RHTable_getElem?_eq_get?]
-            rw [RHTable_getElem?_insert st.objects _ _ hObjInv]
+            rw [ObjectStore.getElem?_insert st.objects _ _ hObjInv]
             by_cases hEq : tid.toObjId == oid
             · simp only [hEq, ↓reduceIte, projectKernelObject]
               have hEq' := beq_iff_eq.mp hEq
               subst hEq'
-              rw [← RHTable_getElem?_eq_get?]
               simp only [hRaw]
               -- The two projected TCBs differ only in `registerContext` and
               -- `pendingMessage`, which both sides override — definitionally
@@ -678,11 +673,11 @@ private theorem saveOutgoingContext_with_sched_preserves_projection
               simp only [projectObjects, SystemState.getObject?]
               split
               · simp only [Option.map]
-                simp only [RHTable_getElem?_eq_get?]; rw [RHTable_getElem?_insert st.objects _ _ hObjInv]
+                rw [ObjectStore.getElem?_insert st.objects _ _ hObjInv]
                 by_cases hEq : outTid.toObjId == oid
                 · simp only [hEq, ↓reduceIte, projectKernelObject]
                   have hEq' := beq_iff_eq.mp hEq
-                  subst hEq'; rw [← RHTable_getElem?_eq_get?]; simp only [hOut]
+                  subst hEq'; simp only [hOut]
                 · simp [hEq]
               · rfl)
 
@@ -1242,7 +1237,7 @@ theorem cspaceRevoke_preserves_projection
     · simp [projectObjects, hObs, SystemState.getObject?]
       have hNe : oid ≠ addr.cnode := by
         intro hEq; subst hEq; simp [hAddrHigh] at hObs
-      simp only [RHTable_getElem?_eq_get?]; rw [RHTable_getElem?_insert st.objects _ _ hObjInv]; simp [Ne.symm hNe]
+      rw [ObjectStore.getElem?_insert st.objects _ _ hObjInv]; simp [Ne.symm hNe]
     · simp [projectObjects, hObs]
 
 /-- WS-H9: cspaceInsertSlot at non-observable CNode preserves projection. -/
@@ -3228,7 +3223,7 @@ private theorem insert_tick_preserves_projection
     · simp only [hObs, ite_true]
       by_cases hEq : o = oid
       · subst hEq; simp [hOidHigh] at hObs
-      · simp only [RHTable_getElem?_eq_get?]; rw [RHTable_getElem?_insert st.objects _ _ hObjInv]; simp [show ¬(oid == o) from by simp; exact Ne.symm hEq]
+      · rw [ObjectStore.getElem?_insert st.objects _ _ hObjInv]; simp [show ¬(oid == o) from by simp; exact Ne.symm hEq]
     · simp [hObs]
 
 /-- WS-H9: timerTick with non-observable current thread preserves projection.
@@ -3667,7 +3662,7 @@ def endpointSpliceHigh (ctx : LabelingContext) (observer : IfObserver)
     Only `st.objects` differs between the two states; all other fields are
     definitionally equal. Most projection components are therefore `rfl`;
     only `projectObjects` needs the per-key analysis using
-    `RHTable.getElem?_insert_ne` at a different observable key. -/
+    `ObjectStore.getElem?_insert_ne` at a different observable key. -/
 theorem objects_insert_preserves_projection_high
     (ctx : LabelingContext) (observer : IfObserver)
     (st : SystemState) (oid : SeLe4n.ObjId) (obj : KernelObject)
@@ -3691,8 +3686,7 @@ theorem objects_insert_preserves_projection_high
           match hMatch : oid == o with
           | true => exact absurd (eq_of_beq hMatch).symm hEq
           | false => rfl
-        simp only [RHTable_getElem?_eq_get?]
-        rw [RHTable_getElem?_insert st.objects oid obj hObjInv o]
+        rw [ObjectStore.getElem?_insert st.objects oid obj hObjInv o]
         simp [hNeBeq]
     | false => rfl
   -- All other projections don't read `st.objects` so they're defeq.
@@ -3725,7 +3719,7 @@ a caller that knows the removed node has no predecessor discharges it by `simp`
 instead of inventing one. -/
 theorem queueNeighbourPatch_preserves_projection_high
     (ctx : LabelingContext) (observer : IfObserver) (st : SystemState)
-    (objs : RHTable SeLe4n.ObjId KernelObject)
+    (objs : SeLe4n.Model.ObjectStore)
     (nid? : Option SeLe4n.ThreadId) (upd : TCB → TCB)
     (hHigh : ∀ n : SeLe4n.ThreadId, nid? = some n →
         objectObservable ctx observer n.toObjId = false)
@@ -3801,7 +3795,7 @@ labelling layer under it: `abortPendingIpcOnEndpoint`'s removal is the
 
 Three differences from the dual's lemma, all of them consequences of the two
 removals being written differently rather than of the property differing.  (1)
-The writes are raw `RHTable.insert`s rather than `storeObject` /
+The writes are raw `ObjectStore.insert`s rather than `storeObject` /
 `storeTcbQueueLinks`, so the chain is built from
 `objects_insert_preserves_projection_high` rather than from the two store
 primitives' frames.  (2) The four writes land in **one** record update, not four
@@ -3838,7 +3832,7 @@ theorem endpointQueueRemove_preserves_projection_and_invExt
   | some tcb =>
     -- the two chain steps, each carrying the projection equality *back to `st`*
     -- so the four writes compose without four transitivity hops at the leaves
-    have keyIns : ∀ (o : RHTable SeLe4n.ObjId KernelObject),
+    have keyIns : ∀ (o : SeLe4n.Model.ObjectStore),
         (projectState ctx observer { st with objects := o } = projectState ctx observer st
           ∧ o.invExt) →
         ∀ (k : SeLe4n.ObjId) (v : KernelObject),
@@ -3849,7 +3843,7 @@ theorem endpointQueueRemove_preserves_projection_and_invExt
       exact ⟨(objects_insert_preserves_projection_high ctx observer
                 { st with objects := o } k v hk hi).trans hp,
              ObjectStore.invExt_insert _ _ _ hi⟩
-    have keyPatch : ∀ (o : RHTable SeLe4n.ObjId KernelObject),
+    have keyPatch : ∀ (o : SeLe4n.Model.ObjectStore),
         (projectState ctx observer { st with objects := o } = projectState ctx observer st
           ∧ o.invExt) →
         ∀ (nid? : Option SeLe4n.ThreadId) (upd : TCB → TCB),
@@ -4244,7 +4238,7 @@ theorem declassificationTaint_write_preserves_projection
         { st with objects := st.objects.mapValueAt k (·.withTaintWords w) } =
       projectState ctx observer st :=
   projectState_of_objectsAgreeOffTaint ctx observer (fun j => by
-      simp only [RHTable_getElem?_eq_get?, SeLe4n.Kernel.RobinHood.RHTable.get?_mapValueAt,
+      simp only [ObjectStore.getElem?_mapValueAt,
         beq_iff_eq]
       split
       · simp only [Option.map_map, Function.comp_def, KernelObject.eraseTaint_withTaintWords]

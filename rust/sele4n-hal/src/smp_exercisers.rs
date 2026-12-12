@@ -21540,35 +21540,19 @@ fn heap_allocations_per_syscall() -> Option<bool> {
             }
         }
     }
-    // The busy reply's final delete, run twice as the root task: the partner
-    // resumed (unmeasured) each time, and inactive again after the delete;
-    // then the stashed reply's, the partner resumed and suspended around it.
-    for first in [true, false] {
-        if !unmeasured(&PARTNER_SETUP[0], "the partner was not resumed") {
-            return Some(false);
-        }
-        let which = if first { " (first call)" } else { "" };
-        for step in BUSY_REPLY_SCENARIO.iter() {
-            if heap_allocations_round_trip(step, which) != Some(true) {
-                return Some(false);
-            }
-        }
-        // The stashed reply's final delete: the partner resumed again, and
-        // suspending itself after its send leaves the root task current.
-        if !unmeasured(&PARTNER_SETUP[0], "the partner was not resumed") {
-            return Some(false);
-        }
-        for step in STASHED_REPLY_SCENARIO.iter() {
-            if heap_allocations_round_trip(step, which) != Some(true) {
-                return Some(false);
-            }
-        }
-        if let Dispatched::Failed = dispatch_round_trip(&suspend).0 {
-            crate::kprintln!(
-                "[smp-test] FAIL: heap-allocations-per-syscall: suspend-partner: the partner was not suspended"
-            );
-            return Some(false);
-        }
+    // The busy reply's final delete and the stashed reply's, each run twice
+    // with this core's IRQs masked: each step is issued as whichever thread
+    // is current, and with the partner resumed beside the root task at one
+    // priority a tick between steps can end the root task's timeslice and
+    // make the partner current, so a step meant for the root task ran as the
+    // partner: a retype refused `truncatedMessage` (the partner's IPC buffer
+    // is emptied above, so it names no extra capability), at whichever step
+    // the tick fell before (`busy_and_stashed_reply_scenarios`).
+    let saved_daif = crate::interrupts::disable_interrupts();
+    let replies = busy_and_stashed_reply_scenarios(&suspend);
+    crate::interrupts::restore_interrupts(saved_daif);
+    if !replies {
+        return Some(false);
     }
     for scenario in INVOCATION_SCENARIOS.iter() {
         for first in [true, false] {
@@ -28009,6 +27993,43 @@ fn heap_allocations_yield_to_linked(which: &str) -> Option<bool> {
 
 /// One measured round trip of `heap_allocations_per_syscall`; `which` labels
 /// its printed lines.
+/// **The busy reply's final delete, then the stashed reply's**, each run
+/// twice as the root task: the partner resumed (unmeasured) before each, and
+/// inactive again after the busy reply's delete; suspended after the stashed
+/// reply's.  The caller masks this core's IRQs around it, so no tick rotates
+/// the current thread between steps.
+#[cfg(feature = "hw_target")]
+fn busy_and_stashed_reply_scenarios(suspend: &RoundTrip) -> bool {
+    for first in [true, false] {
+        if !unmeasured(&PARTNER_SETUP[0], "the partner was not resumed") {
+            return false;
+        }
+        let which = if first { " (first call)" } else { "" };
+        for step in BUSY_REPLY_SCENARIO.iter() {
+            if heap_allocations_round_trip(step, which) != Some(true) {
+                return false;
+            }
+        }
+        // The stashed reply's final delete: the partner resumed again, and
+        // suspending itself after its send leaves the root task current.
+        if !unmeasured(&PARTNER_SETUP[0], "the partner was not resumed") {
+            return false;
+        }
+        for step in STASHED_REPLY_SCENARIO.iter() {
+            if heap_allocations_round_trip(step, which) != Some(true) {
+                return false;
+            }
+        }
+        if let Dispatched::Failed = dispatch_round_trip(suspend).0 {
+            crate::kprintln!(
+                "[smp-test] FAIL: heap-allocations-per-syscall: suspend-partner: the partner was not suspended"
+            );
+            return false;
+        }
+    }
+    true
+}
+
 #[cfg(feature = "hw_target")]
 fn heap_allocations_round_trip(trip: &RoundTrip, which: &str) -> Option<bool> {
     heap_allocations_round_trip_resuming(trip, which, None)

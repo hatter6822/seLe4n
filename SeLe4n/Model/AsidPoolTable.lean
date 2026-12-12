@@ -79,7 +79,7 @@ keeps for the program's life, shared by every pool built from it, and the first
 assign into a pool still holding that shared array copies it inside the
 syscall.  The size is a parameter, so the body is not closed, and
 `never_extract` keeps each call where it is written and two calls apart, so
-every pool owns its array (`RHTable.emptyFresh`'s shape).  Every pool object is
+every pool owns its array (`ObjectStore.emptyFresh`'s shape).  Every pool object is
 built through it: the boot's and MakePool's carve. -/
 @[noinline, never_extract]
 def freshPool (size : Nat) : Vector Nat size := Vector.replicate size 0

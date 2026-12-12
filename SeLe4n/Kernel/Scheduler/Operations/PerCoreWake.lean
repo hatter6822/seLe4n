@@ -118,10 +118,10 @@ first):
 
 **Why the table lock rather than `(LockId.tcb tid, .write)` (plan §3.3's
 sketch).**  Identical to the SM5.B rationale: the `ipcState := .ready` save is an
-`RHTable.insert`, and SM3.A.10 guards the object store's structural
-concurrency-safety at *table* granularity (a concurrent insert can relocate
-slots along the probe sequence), so a per-object TCB lock would not protect the
-table.  The object-store **table** write lock is the *sound* discipline.
+`ObjectStore.insert`, and SM3.A.10 guards the object store's structural
+concurrency-safety at *table* granularity (a concurrent insert past the store's
+capacity replaces its whole array), so a per-object TCB lock would not protect
+the store.  The object-store **table** write lock is the *sound* discipline.
 
 The cross-domain order is `wakeThreadLockSet_object_before_runQueue`; the runtime
 `withLockSet` acquisition (in the ascending order certified by
@@ -364,7 +364,7 @@ theorem enqueueRunnableOnCore_currentOnCore (st : SystemState) (c : CoreId)
 other object write is the `.ready` mark at key `tid.toObjId`; the run-queue
 link writes touch the woken thread's queue neighbours' links alone (WS-ZA
 ZA4.5).  Proved through the typed `getTcb?` accessor + the `.get?`-method form
-of `RHTable.getElem?_insert_ne`. -/
+of `ObjectStore.getElem?_insert_ne`. -/
 theorem enqueueRunnableOnCore_getTcb?_ne (st : SystemState) (c : CoreId)
     (tid other : SeLe4n.ThreadId) (hInv : st.objects.invExt) (hNe : other ≠ tid) :
     ((enqueueRunnableOnCore st c tid).getTcb? other).map TCB.withoutRunLinks
@@ -569,8 +569,7 @@ theorem enqueueRunnableOnCore_objectsAgreeOffRunLinks_of_ready
     · subst hEq
       rw [hObjTcb]
       exact ObjectStore.getElem?_insert_self st.objects tid.toObjId (.tcb tcb) hInv
-    · simp only [RHTable_getElem?_eq_get?]
-      exact ObjectStore.getElem?_insert_ne st.objects (.tcb tcb) hEq hInv
+    · exact ObjectStore.getElem?_insert_ne st.objects (.tcb tcb) hEq hInv
 
 /-- WS-SM SM6.A/SM6.B (keystone, wake form): the cross-core `wakeThread` of an
 already-`.ready` thread changes the object store only off the run-queue links. -/
@@ -1472,7 +1471,7 @@ theorem setThreadCpuAffinity_sets_affinity (st : SystemState)
     st'.getTcb? targetTid = some { tcb with cpuAffinity := affinity } := by
   simp only [setThreadCpuAffinity, SystemState.getTcbWitnessed?_eq_some hTcb, Except.ok.injEq] at h
   subst h
-  simp only [SystemState.getTcb?_eq_some_iff, RHTable_getElem?_eq_get?,
+  simp only [SystemState.getTcb?_eq_some_iff,
     SystemState.rewriteObject_objects]
   exact ObjectStore.getElem?_insert_self st.objects targetTid.toObjId _ hInv
 

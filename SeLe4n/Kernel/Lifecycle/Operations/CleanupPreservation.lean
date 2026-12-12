@@ -90,7 +90,7 @@ theorem removeFromAllEndpointQueues_preserves
   -- the proof robust across the AN4-G.5 file-split boundary.
   have hSplice := spliceOutMidQueueNode_preserves st tid
   unfold removeFromAllEndpointQueues
-  exact SeLe4n.Kernel.RobinHood.RHTable.fold_preserves
+  exact ObjectStore.fold_preserves
     (spliceOutMidQueueNode st tid).objects (spliceOutMidQueueNode st tid) _
     (fun acc => acc.scheduler = st.scheduler ∧
                 acc.lifecycle = st.lifecycle)
@@ -118,7 +118,7 @@ theorem removeFromAllEndpointQueues_tlbShootdown_eq
     (removeFromAllEndpointQueues st tid).tlbShootdown = st.tlbShootdown := by
   have hSplice := spliceOutMidQueueNode_tlbShootdown_eq st tid
   unfold removeFromAllEndpointQueues
-  exact SeLe4n.Kernel.RobinHood.RHTable.fold_preserves
+  exact ObjectStore.fold_preserves
     (spliceOutMidQueueNode st tid).objects (spliceOutMidQueueNode st tid) _
     (fun acc => acc.tlbShootdown = st.tlbShootdown)
     hSplice
@@ -133,7 +133,7 @@ theorem removeFromAllEndpointQueues_machine_eq
     (removeFromAllEndpointQueues st tid).machine = st.machine := by
   have hSplice := spliceOutMidQueueNode_machine_eq st tid
   unfold removeFromAllEndpointQueues
-  exact SeLe4n.Kernel.RobinHood.RHTable.fold_preserves
+  exact ObjectStore.fold_preserves
     (spliceOutMidQueueNode st tid).objects (spliceOutMidQueueNode st tid) _
     (fun acc => acc.machine = st.machine)
     hSplice
@@ -224,11 +224,11 @@ theorem cleanupTcbReferences_tlbShootdown_eq
 -- ============================================================================
 -- WS-SM SM6.E: cleanup primitives preserve `objects.invExt`
 -- ============================================================================
--- The per-step Robin-Hood external invariant, needed by the SM6.E
+-- The per-step object-store invariant, needed by the SM6.E
 -- cancellation invariant surface (`cancelIpcBlocking_preserves_objects_invExt`
 -- composes these with `restoreToReady_invExt`).  Every mutation below is an
 -- `objects.insert`, so each step is `ObjectStore.invExt_insert` and the
--- store-wide sweeps compose via `RHTable.fold_preserves`.
+-- store-wide sweeps compose via `ObjectStore.fold_preserves`.
 
 /-- WS-SM SM6.E: `spliceOutMidQueueNode` preserves `objects.invExt` — the two
 link patches (predecessor `queueNext`, successor `queuePrev`) are each a
@@ -260,7 +260,7 @@ theorem removeFromAllEndpointQueues_preserves_objects_invExt
     (hInv : st.objects.invExt) :
     (removeFromAllEndpointQueues st tid).objects.invExt := by
   unfold removeFromAllEndpointQueues
-  exact SeLe4n.Kernel.RobinHood.RHTable.fold_preserves
+  exact ObjectStore.fold_preserves
     (spliceOutMidQueueNode st tid).objects (spliceOutMidQueueNode st tid) _
     (fun acc => acc.objects.invExt)
     (spliceOutMidQueueNode_preserves_objects_invExt st tid hInv)
@@ -648,7 +648,7 @@ theorem removeFromNotificationWaitQueue_objects_off (st : SystemState)
 -- `cpuAffinity`** afterwards (the sweeps rewrite endpoints/notifications and
 -- patch queue-link fields only), and a key holding no TCB never acquires
 -- one.  Built on the SM6.E fold keystone
--- (`RHTable.fold_preserves_of_lookup`): the fold step learns the visited
+-- (`ObjectStore.fold_preserves_of_lookup`): the fold step learns the visited
 -- key's stored value, so an endpoint-valued visit can never alias a
 -- TCB-holding key.
 
@@ -804,7 +804,7 @@ theorem spliceOutMidQueueNode_tcb_lookup
 /-- WS-SM SM6.E: the endpoint sweep preserves TCB-kind and `TCB.placement` (home core and
 run-queue links) at every key (and `objects.invExt`) — every fold step rewrites an
 `.endpoint`-valued key, which can never alias a TCB-holding key (the fold
-keystone `RHTable.fold_preserves_of_lookup` supplies the visited key's
+keystone `ObjectStore.fold_preserves_of_lookup` supplies the visited key's
 stored value, so the kind clash discharges the disequality). -/
 theorem removeFromAllEndpointQueues_tcb_lookup
     (st : SystemState) (tid : SeLe4n.ThreadId) (k : SeLe4n.ObjId) (t0 : TCB)
@@ -819,7 +819,7 @@ theorem removeFromAllEndpointQueues_tcb_lookup
     hRw1.field TCB.placement (fun _ _ _ _ _ _ => rfl)
   have hInvS := spliceOutMidQueueNode_preserves_objects_invExt st tid hInv
   unfold removeFromAllEndpointQueues
-  exact SeLe4n.Kernel.RobinHood.RHTable.fold_preserves_of_lookup
+  exact ObjectStore.fold_preserves_of_lookup
     (spliceOutMidQueueNode st tid).objects (spliceOutMidQueueNode st tid) _
     (fun acc => acc.objects.invExt ∧ ∃ t' : TCB,
       acc.objects[k]? = some (.tcb t') ∧ t'.placement = t0.placement)
@@ -963,7 +963,7 @@ theorem removeFromAllEndpointQueues_no_tcb
       (lookupTcb_eq_none_of_no_tcb st tid hNo)
   unfold removeFromAllEndpointQueues
   rw [hSplice]
-  exact SeLe4n.Kernel.RobinHood.RHTable.fold_preserves_of_lookup st.objects st _
+  exact ObjectStore.fold_preserves_of_lookup st.objects st _
     (fun acc => acc.objects.invExt ∧ ∀ t : TCB,
       acc.objects[tid.toObjId]? ≠ some (.tcb t))
     hInv
@@ -1153,7 +1153,7 @@ theorem removeFromAllEndpointQueues_preserves_ipcInvariant
   have hInvS := spliceOutMidQueueNode_preserves_objects_invExt st tid hInv
   have hIpcS := spliceOutMidQueueNode_preserves_ipcInvariant st tid hInv hIpc
   unfold removeFromAllEndpointQueues
-  exact (SeLe4n.Kernel.RobinHood.RHTable.fold_preserves
+  exact (ObjectStore.fold_preserves
     (spliceOutMidQueueNode st tid).objects (spliceOutMidQueueNode st tid) _
     (fun acc => acc.objects.invExt ∧ ipcInvariant acc)
     ⟨hInvS, hIpcS⟩
@@ -3140,7 +3140,7 @@ theorem removeFromAllEndpointQueues_endpoint_value (st : SystemState) (tid : SeL
         ep.sendQ = removeThreadFromQueue (spliceOutMidQueueNode st tid) ep0.sendQ tid ∧
         ep.receiveQ = removeThreadFromQueue (spliceOutMidQueueNode st tid) ep0.receiveQ tid := by
   rw [removeFromAllEndpointQueues_eq_fold]
-  refine RHTable.fold_pointwise (spliceOutMidQueueNode st tid).objects
+  refine ObjectStore.fold_pointwise (spliceOutMidQueueNode st tid).objects
     (spliceOutMidQueueNode st tid) (endpointSweepBody (spliceOutMidQueueNode st tid) tid)
     (Pre := fun o acc => acc.objects.invExt ∧
       acc.objects[o]? = (spliceOutMidQueueNode st tid).objects[o]?)
@@ -3254,7 +3254,7 @@ theorem removeFromAllEndpointQueues_tcb_frame (st : SystemState) (tid : SeLe4n.T
     (h : (spliceOutMidQueueNode st tid).objects[k]? = some (.tcb t0)) :
     (removeFromAllEndpointQueues st tid).objects[k]? = some (.tcb t0) := by
   rw [removeFromAllEndpointQueues_eq_fold]
-  exact (RHTable.fold_preserves_of_lookup (spliceOutMidQueueNode st tid).objects
+  exact (ObjectStore.fold_preserves_of_lookup (spliceOutMidQueueNode st tid).objects
     (spliceOutMidQueueNode st tid) (endpointSweepBody (spliceOutMidQueueNode st tid) tid)
     (fun acc => acc.objects.invExt ∧ acc.objects[k]? = some (.tcb t0)) hExt ⟨hExt, h⟩
     (by
@@ -3267,10 +3267,10 @@ theorem removeFromAllEndpointQueues_tcb_frame (st : SystemState) (tid : SeLe4n.T
         · split
           · have hNe : k' ≠ k := by
               intro hEq
-              have h2 : (spliceOutMidQueueNode st tid).objects.get? k'
+              have h2 : (spliceOutMidQueueNode st tid).objects[k']?
                   = some (KernelObject.endpoint ep) := hGet
               rw [hEq] at h2
-              have h3 : (spliceOutMidQueueNode st tid).objects.get? k
+              have h3 : (spliceOutMidQueueNode st tid).objects[k]?
                   = some (KernelObject.tcb t0) := h
               rw [h3] at h2
               cases h2
@@ -3291,7 +3291,7 @@ theorem removeFromAllEndpointQueues_tcb_source (st : SystemState) (tid : SeLe4n.
     (h : (removeFromAllEndpointQueues st tid).objects[k]? = some (.tcb t')) :
     (spliceOutMidQueueNode st tid).objects[k]? = some (.tcb t') := by
   rw [removeFromAllEndpointQueues_eq_fold] at h
-  refine ((RHTable.fold_preserves_of_lookup (spliceOutMidQueueNode st tid).objects
+  refine ((ObjectStore.fold_preserves_of_lookup (spliceOutMidQueueNode st tid).objects
     (spliceOutMidQueueNode st tid) (endpointSweepBody (spliceOutMidQueueNode st tid) tid)
     (fun acc => acc.objects.invExt ∧ ∀ t, acc.objects[k]? = some (.tcb t) →
       (spliceOutMidQueueNode st tid).objects[k]? = some (.tcb t)) hExt
@@ -3323,7 +3323,7 @@ theorem removeFromAllEndpointQueues_endpoint_source (st : SystemState) (tid : Se
     (h : (removeFromAllEndpointQueues st tid).objects[k]? = some (.endpoint ep)) :
     ∃ ep0, (spliceOutMidQueueNode st tid).objects[k]? = some (.endpoint ep0) := by
   rw [removeFromAllEndpointQueues_eq_fold] at h
-  refine ((RHTable.fold_preserves_of_lookup (spliceOutMidQueueNode st tid).objects
+  refine ((ObjectStore.fold_preserves_of_lookup (spliceOutMidQueueNode st tid).objects
     (spliceOutMidQueueNode st tid) (endpointSweepBody (spliceOutMidQueueNode st tid) tid)
     (fun acc => acc.objects.invExt ∧ ∀ e, acc.objects[k]? = some (.endpoint e) →
       ∃ e0, (spliceOutMidQueueNode st tid).objects[k]? = some (.endpoint e0)) hExt
@@ -3730,7 +3730,7 @@ theorem removeFromAllEndpointQueues_eq_blocking (st : SystemState) (tid : SeLe4n
         rcases removeFromBlockingEndpoint_cases st tid e with hc | ⟨_, _, _, hc⟩ <;> rw [hc] at h
         · exact h
         · rwa [SystemState.rewriteObject_objects_ne _ _ _ _ _ (fun h' => hk h'.symm) hInvS] at h
-      have hQ := SeLe4n.Kernel.RobinHood.RHTable.fold_pointwise (spliceOutMidQueueNode st tid).objects
+      have hQ := ObjectStore.fold_pointwise (spliceOutMidQueueNode st tid).objects
         (spliceOutMidQueueNode st tid) (endpointSweepBody (spliceOutMidQueueNode st tid) tid)
         (fun j acc => j = e → acc = spliceOutMidQueueNode st tid)
         (fun j acc => j = e → acc = removeFromBlockingEndpoint st tid e) hInvS
@@ -3743,7 +3743,7 @@ theorem removeFromAllEndpointQueues_eq_blocking (st : SystemState) (tid : SeLe4n
         (fun acc k v hv hPre hk => by
           subst hk
           rw [hPre rfl]
-          rw [← RHTable_getElem?_eq_get?, hE] at hv
+          rw [hE] at hv
           cases hv
           exact (hT ep0).symm)
         (fun acc k k' v' hne hQ hk => by
@@ -3751,7 +3751,7 @@ theorem removeFromAllEndpointQueues_eq_blocking (st : SystemState) (tid : SeLe4n
           rw [hQ rfl]
           exact endpointSweepBody_id_off st tid k hInv hOnly _ k' v' (fun h => hne h.symm)
             (hOffT k' (fun h => hne h.symm)))
-        e (.endpoint ep0) (by rw [← RHTable_getElem?_eq_get?]; exact hE)
+        e (.endpoint ep0) (by exact hE)
       exact hQ rfl
     | _ =>
       all_goals
@@ -3765,13 +3765,13 @@ theorem removeFromAllEndpointQueues_eq_blocking (st : SystemState) (tid : SeLe4n
         unfold removeFromBlockingEndpoint; dsimp only
         rw [SystemState.getEndpointWitnessed?_eq_none hNone]
       rw [hTS]
-      refine SeLe4n.Kernel.RobinHood.RHTable.fold_preserves_of_lookup (spliceOutMidQueueNode st tid).objects
+      refine ObjectStore.fold_preserves_of_lookup (spliceOutMidQueueNode st tid).objects
         (spliceOutMidQueueNode st tid) _ (fun acc => acc = spliceOutMidQueueNode st tid) hInvS rfl
         (fun acc k v hv hAcc => ?_)
       subst hAcc
       by_cases hk : k = e
       · subst hk
-        rw [← RHTable_getElem?_eq_get?, hE] at hv
+        rw [hE] at hv
         cases hv
         unfold endpointSweepBody; rfl
       · exact endpointSweepBody_id_off st tid e hInv hOnly _ k v hk (fun _ h => h)
@@ -3786,13 +3786,13 @@ theorem removeFromAllEndpointQueues_eq_blocking (st : SystemState) (tid : SeLe4n
       unfold removeFromBlockingEndpoint; dsimp only
       rw [SystemState.getEndpointWitnessed?_eq_none hNone]
     rw [hTS]
-    refine SeLe4n.Kernel.RobinHood.RHTable.fold_preserves_of_lookup (spliceOutMidQueueNode st tid).objects
+    refine ObjectStore.fold_preserves_of_lookup (spliceOutMidQueueNode st tid).objects
       (spliceOutMidQueueNode st tid) _ (fun acc => acc = spliceOutMidQueueNode st tid) hInvS rfl
       (fun acc k v hv hAcc => ?_)
     subst hAcc
     by_cases hk : k = e
     · subst hk
-      rw [← RHTable_getElem?_eq_get?, hE] at hv
+      rw [hE] at hv
       cases hv
     · exact endpointSweepBody_id_off st tid e hInv hOnly _ k v hk (fun _ h => h)
 

@@ -4034,7 +4034,7 @@ theorem lockSet_refusalSeam_writer_declares_stateLevel_write
 /-! ## Service syscalls (3 transitions)
 
 Services are tracked at the SystemState level (not as per-object
-RHTable entries).  At SM3.B per-object level, the caller TCB and the
+object-store entries).  At SM3.B per-object level, the caller TCB and the
 relevant CNode are the universal locks; `serviceRegister` additionally
 takes a read lock on the endpoint capability target (audit-pass-6
 closure).

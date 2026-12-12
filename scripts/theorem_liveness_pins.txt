@@ -22,7 +22,6 @@ SeLe4n.Kernel.embedLegacyLabel_public	a closed statement over concrete definitio
 SeLe4n.Kernel.enforcementBoundaryExtended_eq_canonical	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.enforcementBoundaryExtended_matches_canonical	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.enforcementBoundary_is_complete	a closed statement over concrete definitions: elaborating it is a build-time check
-SeLe4n.Kernel.harnessLabelingContext_eq_deploymentLabelingContext	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.harnessLabelingContext_valid	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.integrityFlowsTo_denies_write_up_biba_allows	a closed statement over concrete definitions: elaborating it is a build-time check
 SeLe4n.Kernel.integrityFlowsTo_is_not_biba	a closed statement over concrete definitions: elaborating it is a build-time check

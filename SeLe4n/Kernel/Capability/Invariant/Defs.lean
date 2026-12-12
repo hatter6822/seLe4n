@@ -609,8 +609,8 @@ structure CapabilityInvariantBundle (st : SystemState) : Prop where
   cdtAcyclicity : cdtAcyclicity st
   /-- Every slot's capability has seL4's CNode geometry. -/
   capGeometry : cnodeCapGeometry st
-  /-- The kernel-level `objects` `RHTable` invariant holds (external hash,
-      capacity positive, no duplicate keys). -/
+  /-- The object store's invariant holds (its count is the number of
+      stored objects). -/
   objectsInvExt : st.objects.invExt
   /-- Every capability names an object of the kind its target claims: a reply
       capability a Reply, a CNode-slot capability a CNode. -/

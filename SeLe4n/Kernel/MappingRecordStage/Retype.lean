@@ -327,18 +327,18 @@ theorem untypedRetypeWindowResult_preserves_bookkeepingAgrees {src dst : CSpaceA
       (fun _ hF hC => untypedRetypeObject_carveStage hF hC) trivial
   have hU := ((hC hInv).2.2 hB.toUnbounded).withIdPools
     (drawObjIds st.idPools (windowUntypedId st src) count)
+  have hSub : ∀ x ∈ (untypedRetypeWindowResult src dst req count st).objectIndex,
+      x ∈ st.objectIndex ++ (List.range count).map
+        (windowObjId st.idPools (windowUntypedId st src)) := by
+    intro x hx
+    have hx' := (hU.index x).mp hx
+    rw [List.mem_append]
+    by_cases hS : st.objects[x]? = none
+    · refine .inr (Classical.byContradiction fun hn => hx' ?_)
+      exact hAbs x hS fun m hm he => hn (List.mem_map.mpr ⟨m, List.mem_range.mpr hm, he.symm⟩)
+    · exact .inl ((hB.index x).mpr hS)
   have hLen : (untypedRetypeWindowResult src dst req count st).objectIndex.length ≤
       st.objectIndex.length + count := by
-    have hSub : ∀ x ∈ (untypedRetypeWindowResult src dst req count st).objectIndex,
-        x ∈ st.objectIndex ++ (List.range count).map
-          (windowObjId st.idPools (windowUntypedId st src)) := by
-      intro x hx
-      have hx' := (hU.index x).mp hx
-      rw [List.mem_append]
-      by_cases hS : st.objects[x]? = none
-      · refine .inr (Classical.byContradiction fun hn => hx' ?_)
-        exact hAbs x hS fun m hm he => hn (List.mem_map.mpr ⟨m, List.mem_range.mpr hm, he.symm⟩)
-      · exact .inl ((hB.index x).mpr hS)
     have := SeLe4n.Kernel.RobinHood.List.length_le_of_nodup_subset hU.nodup hSub
     simpa using this
   have hFree := drawObjIds_freeCount hD
@@ -347,7 +347,7 @@ theorem untypedRetypeWindowResult_preserves_bookkeepingAgrees {src dst : CSpaceA
     unfold SystemState.idPoolsCounted at hP ⊢
     show _ + idPoolsFreeCount (drawObjIds st.idPools (windowUntypedId st src) count) ≤ _
     omega
-  refine ⟨hU, ?_, ?_, hCnt⟩
+  refine ⟨hU, ?_, ?_, hCnt, fun x hx => ?_⟩
   · intro j q hq x hx
     have hP : (untypedRetypeWindowResult src dst req count st).idPools =
         drawObjIds st.idPools (windowUntypedId st src) count := rfl
@@ -365,6 +365,10 @@ theorem untypedRetypeWindowResult_preserves_bookkeepingAgrees {src dst : CSpaceA
       exact hAbs x (hB.poolsFresh j p hp x hxp) fun m hm =>
         windowObjId_ne_of_free hB.poolsPlaced hp hx hm
   · exact hB.poolsPlaced.of_extent (drawObjIds_extent _ _ _)
+  · rcases List.mem_append.mp (hSub x hx) with hx | hx
+    · exact hB.indexBounded x hx
+    · obtain ⟨m, -, rfl⟩ := List.mem_map.mp hx
+      exact hB.poolsPlaced.windowObjId_lt _ m
 
 /-- The live `.untypedRetype` arm: the window's carves keep the mappings
 recorded, and the window keeps the bookkeeping

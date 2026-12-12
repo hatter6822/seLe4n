@@ -13,7 +13,7 @@ import SeLe4n.Model.State
 # Q3-A: IntermediateState — Builder-Phase State with Invariant Witnesses
 
 `IntermediateState` wraps `SystemState` and carries machine-checked proofs that
-all Robin Hood hash tables satisfy the extended invariant (`invExt`), per-object
+the object store and every Robin Hood table satisfy their extended invariant (`invExt`), per-object
 structural invariants hold (CNode `slotsUnique`, VSpaceRoot `mappings.invExt`),
 and lifecycle metadata is consistent.
 

@@ -1447,22 +1447,28 @@ def harnessLabelingContext : LabelingContext :=
     SecurityLabel.publicLabel SecurityLabel.kernelTrusted (by decide)
     harnessLowerWitnessIndex_admissible harnessLowerWitnessIndex_below_boundary
 
-/-- WS-RR RR5.4 (PR #889 review): the harness labeling's `DeploymentLabeling`
-    source — what the simulation bindings carry (see
-    `confinedDeploymentLabeling` for why a binding stores the source). -/
-def harnessDeploymentLabeling : DeploymentLabeling :=
-  indexPartitionedDeploymentLabeling harnessSeparationBoundary harnessLowerWitnessIndex
-    SecurityLabel.publicLabel SecurityLabel.kernelTrusted (by decide)
-    harnessLowerWitnessIndex_admissible harnessLowerWitnessIndex_below_boundary
-
-/-- WS-RR RR5.4: the harness context is the constructor's output on its source. -/
-theorem harnessLabelingContext_eq_deploymentLabelingContext :
-    harnessLabelingContext = deploymentLabelingContext harnessDeploymentLabeling := rfl
-
 /-- WS-RR RR5.4: the harness labeling is admitted by the guard. -/
 theorem isInsecureDefaultContext_harnessLabelingContext :
     isInsecureDefaultContext harnessLabelingContext = false :=
   isInsecureDefaultContext_indexPartitionedLabelingContext _ _ _ _ _ _ _
+
+/-- WS-SX SX53.3 part 3.7.4.13: **the simulation bindings' separation
+    boundary** — the store's top 256 ids (`maxObjects - 0x100`) form the upper
+    domain.  A boot stores every object below `maxObjects`
+    (`bootObjIdsIndexed`), the upper witness included, so the harness
+    boundary, which lies past the store for the fixtures' sake, is no boundary
+    a boot can witness.  This one keeps the harness labeling's shape, every
+    object a simulation configuration places below it in one domain, and
+    leaves a configuration room for upper-domain objects beside the witness. -/
+def simSeparationBoundary : Nat := 0xFF00
+
+/-- WS-SX SX53.3 part 3.7.4.13: the simulation bindings' labeling source —
+    the harness labeling's labels and lower witness, at
+    `simSeparationBoundary`. -/
+def simDeploymentLabeling : DeploymentLabeling :=
+  indexPartitionedDeploymentLabeling simSeparationBoundary harnessLowerWitnessIndex
+    SecurityLabel.publicLabel SecurityLabel.kernelTrusted (by decide)
+    harnessLowerWitnessIndex_admissible (by decide)
 
 /-- PR #889 review round 5: the harness labeling's witnesses, pinned — the
     declared lower witness and the harness boundary (which lies past the idle

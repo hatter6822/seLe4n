@@ -16,24 +16,10 @@ delete's cancellation of an endpoint's waiters, which is why the pop sits below
 all of them rather than inside the send.
 
 What makes the proof go without a table invariant is that each write either
-rewrites a key where it stands (`RHTable.findsKey`) or maps one slot's value
-(`RHTable.mapValueAt`): neither moves a key, so the in-place question asked of
+rewrites a present id in its cell (`ObjectStore.findsKey`) or maps one cell's value
+(`ObjectStore.mapValueAt`): neither touches another cell, so the in-place question asked of
 the pre-state stays answered along the chain (`objectsKeepFinds`).
 -/
-
-namespace SeLe4n.Kernel.RobinHood
-
-variable {α β : Type} [BEq α] [Hashable α]
-
-/-- Mapping one slot's value moves no key, so every in-place question is
-answered as before. -/
-theorem RHTable.findsKey_mapValueAt (t : RHTable α β) (k k' : α) (f : β → β) :
-    (t.mapValueAt k f).findsKey k' = t.findsKey k' := by
-  unfold RHTable.findsKey RHTable.mapValueAt
-  dsimp only
-  rw [findIdxLoop_modify_mapValue]
-
-end SeLe4n.Kernel.RobinHood
 
 namespace SeLe4n.Model.SystemState
 
@@ -94,7 +80,7 @@ theorem tcbAsQueueHead_eq (t : TCB) :
 
 /-- WS-ZA ZA4.7: **the send rendezvous writes only its slots** — the endpoint,
 the popped receiver and its successor each rewritten where it stands
-(`RHTable.findsKey`), each store changing only `objects`
+(`ObjectStore.findsKey`), each store changing only `objects`
 (`storeLeavesIndexAndTypes`), the receiver and its successor distinct,
 unreserved TCBs. -/
 @[inline] def sendWakesInPlace (st : SystemState) (endpointId : SeLe4n.ObjId)
@@ -227,9 +213,9 @@ theorem popHead_inPlace (st : SystemState) (endpointId : SeLe4n.ObjId) (isReceiv
       (KernelObject.endpoint e).objectType = true := fun _ => by
     simpa only [KernelObject.objectType] using hLE
   have hF1 : ∀ k, S1.objects.findsKey k = st.objects.findsKey k := fun k => by
-    rw [hS1]; exact RHTable.findsKey_insert_of_findsKey k _ hFE
+    rw [hS1]; exact ObjectStore.findsKey_insert_of_findsKey k _ hFE
   have hG1 : ∀ k, endpointId ≠ k → S1.objects[k]? = st.objects[k]? := fun k hk => by
-    rw [hS1]; exact RHTable.get?_insert_ne_of_findsKey k _ hFE hk
+    rw [hS1]; exact ObjectStore.getElem?_insert_ne_of_findsKey k _ hFE hk
   have hL1 : ∀ {id ty}, storeLeavesIndexAndTypes st id ty = true →
       storeLeavesIndexAndTypes S1 id ty = true := fun h => by
     rw [hS1]; exact storeLeavesIndexAndTypes_insert_inPlace hFE hNotV h

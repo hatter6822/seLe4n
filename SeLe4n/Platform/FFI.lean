@@ -1614,7 +1614,7 @@ constructor's output on it: the RPi5 binding's source is
 `Kernel.confinedDeploymentLabeling rpi5UpperDomainBase rpi5LowerWitnessIndex …`, so its labeling is
 `Kernel.confinedLabelingContext rpi5UpperDomainBase rpi5LowerWitnessIndex …`
 (`Platform.RPi5.rpi5_deploymentLabeling`, by `rfl`); the simulation bindings'
-source is `Kernel.harnessDeploymentLabeling`.
+source is `Kernel.simDeploymentLabeling`.
 
 Because the binding stores the source, the guard's admission
 (`PlatformBinding.labeling_admitted`) and the whole of `LabelingContextValid`
@@ -2239,7 +2239,7 @@ def writeFfiRegistersToTcbImpl (st : SystemState) (tid : SeLe4n.ThreadId)
       have hObj : st.objects.get? tid.toObjId = some (.tcb t) :=
         (SystemState.getTcb?_eq_some_iff st tid t).mp hx
       rw [SystemState.updateTcb_eq_of_some hx, ffiRegisterSpill_of_held _ _ _ _ _ _ _ _ t hc,
-        SeLe4n.Kernel.RobinHood.RHTable.insert_eq_self_of_get? _ _ _ hObj]
+        ObjectStore.insert_eq_self_of_getElem? hObj]
     · rfl
   · rfl
 

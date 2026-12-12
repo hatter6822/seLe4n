@@ -50,9 +50,9 @@ theorem releaseUnlinkOn_keepsFinds (st : SystemState) (c : CoreId) (s : SeLe4n.S
   split
   · dsimp only
     split
-    · exact fun _ => RHTable.findsKey_mapValueAt _ _ _ _
-    · exact fun _ => (RHTable.findsKey_mapValueAt _ _ _ _).trans
-        (RHTable.findsKey_mapValueAt _ _ _ _)
+    · exact fun _ => ObjectStore.findsKey_mapValueAt _ _ _ _
+    · exact fun _ => (ObjectStore.findsKey_mapValueAt _ _ _ _).trans
+        (ObjectStore.findsKey_mapValueAt _ _ _ _)
   · exact .refl _
 
 theorem releaseRemoveOn_keepsFinds (st : SystemState) (c : CoreId) (s : SeLe4n.SchedContextId) :
@@ -77,7 +77,7 @@ theorem updateSchedContext_keepsFinds (st : SystemState) (scId : SeLe4n.SchedCon
   unfold SystemState.updateSchedContextImpl
   split
   · rw [SystemState.modifyObject_eq_mapValueAt _ _ _]
-    exact fun _ => RHTable.findsKey_mapValueAt _ _ _ _
+    exact fun _ => ObjectStore.findsKey_mapValueAt _ _ _ _
   · exact .refl _
 
 /-- seL4's three writes keep every key's slot. -/
@@ -182,10 +182,9 @@ theorem returnAgree_mapValueAt (s : SystemState) (k : SeLe4n.ObjId) (F : KernelO
     returnAgree { s with objects := s.objects.mapValueAt k F } s := by
   intro x
   show (s.objects.mapValueAt k F)[x]? = s.objects[x]? ∨ _
-  simp only [RHTable_getElem?_eq_get?]
-  rw [RHTable.get?_mapValueAt]
+  rw [ObjectStore.getElem?_mapValueAt]
   split
-  · cases s.objects.get? x with
+  · cases s.objects[x]? with
     | none => exact Or.inl rfl
     | some o => exact Or.inr ⟨o, F o, rfl, rfl, hF o⟩
   · exact Or.inl rfl

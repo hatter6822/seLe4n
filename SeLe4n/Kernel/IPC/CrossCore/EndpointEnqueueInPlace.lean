@@ -99,7 +99,7 @@ theorem storeEndpointEnqueueCode_eq (st : SystemState) (endpointId : SeLe4n.ObjI
   rcases tailCode with _ | c <;> rfl
 
 /-- **An enqueue writes only its slots**: the endpoint, the appended thread and
-the old tail each rewritten where it stands (`RHTable.findsKey`), each
+the old tail each rewritten where it stands (`ObjectStore.findsKey`), each
 store changing only `objects` (`storeLeavesIndexAndTypes`), the thread and the
 tail distinct unreserved TCBs. -/
 @[inline] def enqueuesInPlace (st : SystemState) (endpointId : SeLe4n.ObjId)
@@ -192,9 +192,9 @@ theorem endpointEnqueue_inPlace_eq (st : SystemState) (endpointId : SeLe4n.ObjId
       (enqueueEndpoint isReceiveQ tid (ThreadId.optCode tail?) (.endpoint ep)).objectType := by
     intro o ho; rw [hE] at ho; cases ho; simp only [enqueueEndpoint]; split <;> rfl
   have hF1 : ∀ k, S1.objects.findsKey k = st.objects.findsKey k := fun k => by
-    rw [hS1]; exact SeLe4n.Kernel.RobinHood.RHTable.findsKey_insert_of_findsKey k _ hFE
+    rw [hS1]; exact ObjectStore.findsKey_insert_of_findsKey k _ hFE
   have hG1 : ∀ k, endpointId ≠ k → S1.objects[k]? = st.objects[k]? := fun k hk => by
-    rw [hS1]; exact SeLe4n.Kernel.RobinHood.RHTable.get?_insert_ne_of_findsKey k _ hFE hk
+    rw [hS1]; exact ObjectStore.getElem?_insert_ne_of_findsKey k _ hFE hk
   have hL1 : ∀ {id ty}, storeLeavesIndexAndTypes st id ty = true →
       storeLeavesIndexAndTypes S1 id ty = true := fun h => by
     rw [hS1]; exact storeLeavesIndexAndTypes_insert_inPlace hFE hNotV h
@@ -299,13 +299,13 @@ theorem storeEndpointEnqueue_replySlotInPlace (st : SystemState) (endpointId : S
   have hF1 : ∀ k, (st.modifyObject endpointId
       (enqueueEndpoint isReceiveQ tid (ThreadId.optCode tail?))).objects.findsKey k =
         st.objects.findsKey k := fun k => by
-    rw [hMo]; exact SeLe4n.Kernel.RobinHood.RHTable.findsKey_insert_of_findsKey k _ hFE
+    rw [hMo]; exact ObjectStore.findsKey_insert_of_findsKey k _ hFE
   have hS1 : replySlotInPlace (st.modifyObject endpointId
       (enqueueEndpoint isReceiveQ tid (ThreadId.optCode tail?))) rk r := by
     refine ⟨(hF1 rk).trans h1, ?_, ?_⟩
     · rw [hMo]; exact storeLeavesIndexAndTypes_insert_inPlace hFE hNotV h2
     · rw [hMo]
-      exact (SeLe4n.Kernel.RobinHood.RHTable.get?_insert_ne_of_findsKey rk _ hFE hNeE).trans h3
+      exact (ObjectStore.getElem?_insert_ne_of_findsKey rk _ hFE hNeE).trans h3
   unfold storeEndpointEnqueue
   cases tail? with
   | none =>

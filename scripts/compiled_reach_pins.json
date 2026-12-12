@@ -989,7 +989,6 @@
   "SeLe4n.Kernel.ReplyStackLink.head.elim",
   "SeLe4n.Kernel.RobinHood.RHTable.empty._auto_5",
   "SeLe4n.Kernel.RobinHood.RHTable.ofList._auto_1",
-  "SeLe4n.Kernel.RobinHood.RHTable.probe",
   "SeLe4n.Kernel.RobinHood.countOccupied",
   "SeLe4n.Kernel.RobinHood.findLoop",
   "SeLe4n.Kernel.RobinHood.getLoop",
@@ -1027,7 +1026,6 @@
   "SeLe4n.Kernel.SchedContextBinding.ctorIdx",
   "SeLe4n.Kernel.SchedContextBinding.donated.elim",
   "SeLe4n.Kernel.SchedContextBinding.unbound.elim",
-  "SeLe4n.Kernel.SchedContextOps.admissionSlotView",
   "SeLe4n.Kernel.SchedContextOps.collectSchedContexts",
   "SeLe4n.Kernel.SchedLinkFrame.modifyTcb._auto_1",
   "SeLe4n.Kernel.SchedLinkFrame.updateSchedContext._auto_1",
@@ -1413,7 +1411,6 @@
   "SeLe4n.Kernel.objStackHead",
   "SeLe4n.Kernel.objStackPrev",
   "SeLe4n.Kernel.objYieldCodes",
-  "SeLe4n.Kernel.objectKeys",
   "SeLe4n.Kernel.originationPass",
   "SeLe4n.Kernel.overflowedDecode",
   "SeLe4n.Kernel.placedThenOffWrite_runQueueEntryStage._auto_1",
@@ -1767,6 +1764,7 @@
   "SeLe4n.Model.NotificationState.ofNat",
   "SeLe4n.Model.NotificationState.toCtorIdx",
   "SeLe4n.Model.NotificationState.waiting.elim",
+  "SeLe4n.Model.ObjectStore.instInhabited",
   "SeLe4n.Model.PerCoreFlags.instInhabited",
   "SeLe4n.Model.QueuePPrev.ctorElim",
   "SeLe4n.Model.QueuePPrev.ctorIdx",
@@ -2001,8 +1999,8 @@
   "SeLe4n.Model.SystemState.ghostsKept.asidPools._autoParam",
   "SeLe4n.Model.SystemState.ghostsKept.pools._autoParam",
   "SeLe4n.Model.SystemState.ghostsKept.storeObject_sameKind._auto_1",
-  "SeLe4n.Model.SystemState.instCoeFunRunQueueLinkFrameForallInvExtObjIdKernelObjectObjectsForallRunQueueRefinedAnd",
-  "SeLe4n.Model.SystemState.instCoeFunRunQueueLinkStageForallInvExtObjIdKernelObjectObjectsForallRunQueueRefinedAnd",
+  "SeLe4n.Model.SystemState.instCoeFunRunQueueLinkFrameForallInvExtObjectsForallRunQueueRefinedAnd",
+  "SeLe4n.Model.SystemState.instCoeFunRunQueueLinkStageForallInvExtObjectsForallRunQueueRefinedAnd",
   "SeLe4n.Model.SystemState.linksOnlyWrite.obj_back._auto_1",
   "SeLe4n.Model.SystemState.mappingFactsKept_storeObject._auto_1",
   "SeLe4n.Model.SystemState.mappingFactsKept_storeObject._auto_3",
@@ -4811,14 +4809,6 @@
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
   {
-   "constant": "SeLe4n.Kernel.RobinHood.RHTable.mapValueAtImpl",
-   "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
-  },
-  {
-   "constant": "SeLe4n.Kernel.RobinHood.RHTable.modifyImpl",
-   "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
-  },
-  {
    "constant": "SeLe4n.Kernel.RobinHood.RHTable.resize",
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
@@ -5704,10 +5694,6 @@
   },
   {
    "constant": "SeLe4n.Kernel.genericFlowCheck",
-   "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
-  },
-  {
-   "constant": "SeLe4n.Kernel.harnessDeploymentLabeling",
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
   {
@@ -6907,6 +6893,10 @@
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
   {
+   "constant": "SeLe4n.Kernel.simDeploymentLabeling",
+   "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
+  },
+  {
    "constant": "SeLe4n.Kernel.sortObjIds",
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
@@ -7363,6 +7353,14 @@
    "reason": "a range's membership bytes over a caller's presence test, built for the test state builder's pool (`ObjIdPool.ofRange`); the boot fills its bytes by a closure-free loop (`bootMemberInto`)"
   },
   {
+   "constant": "SeLe4n.Model.ObjectStore.applyObjectUpdate",
+   "reason": "kernel code a suite, the harness or a probe calls directly (through ObjectStore.mapValueAtImpl's unspecialised copy); KERNEL_IMAGE_PLAN.md moves it out of the image"
+  },
+  {
+   "constant": "SeLe4n.Model.ObjectStore.mapValueAtImpl",
+   "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
+  },
+  {
    "constant": "SeLe4n.Model.PagePermissions.readOnly",
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
@@ -7556,10 +7554,6 @@
   },
   {
    "constant": "SeLe4n.Model.instBEqICacheLine.beq",
-   "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
-  },
-  {
-   "constant": "SeLe4n.Model.instBEqKernelObject",
    "reason": "kernel code a suite, the harness or a probe calls directly; KERNEL_IMAGE_PLAN.md moves it out of the image"
   },
   {
@@ -8264,6 +8258,10 @@
   },
   {
    "constant": "_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map",
+   "reason": "a library function specialised into kernel code that only a suite, the harness or a probe calls; KERNEL_IMAGE_PLAN.md moves the caller out of the image"
+  },
+  {
+   "constant": "_private.Init.Data.Fin.Fold.0.Fin.foldl.loop",
    "reason": "a library function specialised into kernel code that only a suite, the harness or a probe calls; KERNEL_IMAGE_PLAN.md moves the caller out of the image"
   },
   {

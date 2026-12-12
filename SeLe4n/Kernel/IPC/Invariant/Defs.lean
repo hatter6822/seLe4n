@@ -1950,7 +1950,7 @@ theorem replyStashedAt_eq_replyIsStashed {st : SystemState}
             | .blockedOnReceive _ => t.pendingReceiveReply == some rid
             | _ => false
         | _ => false) k v) = true
-  rw [RobinHood.RHTable.fold_or_false_iff _ _ hObjInv]
+  rw [ObjectStore.fold_or_false_iff _ _ hObjInv]
   constructor
   · unfold SystemState.replyStashedAt
     intro hA
@@ -1960,7 +1960,7 @@ theorem replyStashedAt_eq_replyIsStashed {st : SystemState}
       split at hA
       · next t hT =>
         refine ⟨(⟨k⟩ : SeLe4n.ThreadId).toObjId, .tcb t, ?_, ?_⟩
-        · rw [← SeLe4n.RHTable_getElem?_eq_get?]; exact (SystemState.getTcb?_eq_some_iff _ _ _).mp hT
+        · exact (SystemState.getTcb?_eq_some_iff _ _ _).mp hT
         · simp only; rw [← hTest]; exact hA
       · cases hA
   · rintro ⟨k, v, hG, hP⟩
@@ -1971,8 +1971,7 @@ theorem replyStashedAt_eq_replyIsStashed {st : SystemState}
       simp only [Bool.and_eq_true, beq_iff_eq] at hP
       obtain ⟨hI, hPc⟩ := hP
       have hTcb : st.getTcb? (ThreadId.ofObjId k) = some t := by
-        rw [SystemState.getTcb?_eq_some_iff, ThreadId.toObjId_ofObjId,
-          SeLe4n.RHTable_getElem?_eq_get?]; exact hG
+        rw [SystemState.getTcb?_eq_some_iff, ThreadId.toObjId_ofObjId]; exact hG
       have hStash : t.pendingReceiveReply = some rid := by
         unfold TCB.pendingReceiveReply SeLe4n.ReplyId.ofOptCode; rw [hPc]
       obtain ⟨r', hR', hS⟩ := h.2.2 _ t rid hTcb hStash
@@ -2372,7 +2371,7 @@ theorem default_notificationWaiterConsistent :
     notificationWaiterConsistent (default : SystemState) := by
   have h : ∀ oid : SeLe4n.ObjId, (default : SystemState).objects[oid]? = none := by
     intro oid
-    simp only [RHTable_getElem?_eq_get?]; exact RobinHood.RHTable.getElem?_empty _ _ _
+    exact SystemState.default_objects_getElem? oid
   refine ⟨fun oid ntfn hObj => ?_, fun tid tcb _ hObj _ => ?_, fun tid tcb _ hObj _ => ?_,
     fun oid _ _ _ hObj _ _ => ?_, fun tid tcb hObj _ => ?_⟩
   all_goals (rw [h] at hObj; exact absurd hObj (by simp))
@@ -4607,7 +4606,7 @@ the inserted object carries the same reply-stack data as the object it replaces
 and consumes no caller.
 
 The `storeObject`-free sibling of `donationChainFrame_of_storeObject`: several
-transitions write the object store with a direct `RHTable.insert` rather than
+transitions write the object store with a direct `ObjectStore.insert` rather than
 through `storeObject`, and stating the frame once is what keeps each of them
 from re-deriving the same two-case lookup split.
 
@@ -6033,12 +6032,10 @@ def ipcInvariantFull (st : SystemState) : Prop :=
 /-- WS-OD OD1.3: two states hold the same object at every key.
 
 This is the pointwise reading of "the object store is unchanged", and it is
-strictly weaker than `st'.objects = st.objects`.  The difference is
-load-bearing rather than stylistic: the store is a Robin Hood hash table whose
-*value* records the probe displacement its insertion order produced, so two
-runs that write the same objects to the same keys in a different order agree
-here and are **not** equal.  That is exactly the relation between this tree's
-two endpoint-queue removals (`endpointQueueRemove_agrees_with_dual`), whose
+weaker than `st'.objects = st.objects`: the store's capacity records how far
+it has grown, which no lookup reads, so two runs that write the same objects to
+the same keys agree here whatever their growth.  It is the relation between this
+tree's two endpoint-queue removals (`endpointQueueRemove_agrees_with_dual`), whose
 head branches write the endpoint a different number of times in a different
 order.
 
@@ -7044,7 +7041,7 @@ theorem cleanupPreReceiveDonation_preserves_objects_invExt
 -- For any invariant quantified over non-TCB/non-SchedContext objects (endpoints,
 -- notifications), the invariant is trivially preserved because those objects
 -- are unchanged by storeObject on different-typed ObjIds.
--- This is proven via storeObject's insert semantics on the RHTable.
+-- This is proven via storeObject's insert semantics on the object store.
 
 /-- AI4-A: returnDonatedSchedContext preserves objects.invExt.
 (WS-SM SM6.E: promoted from `private`; the reply path's return consumes

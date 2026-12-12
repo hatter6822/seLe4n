@@ -1814,7 +1814,7 @@ noncomputable def enqueueRunnableOnCore (st : SystemState) (c : CoreId)
   | none => st
 
 /-- WS-ZA ZA4.7: the compiled `enqueueRunnableOnCore`.  The `.ready` mark is
-written into the thread's own slot (`RHTable.modify`), with the priority read
+written into the thread's own slot (`ObjectStore.modify`), with the priority read
 first, so on an exclusively owned state the TCB is not copied
 (`enqueueRunnableOnCore_eq_impl`). -/
 def enqueueRunnableOnCoreImpl (st : SystemState) (c : CoreId)
@@ -3442,8 +3442,8 @@ theorem setThreadCpuAffinity_determineTargetCore_eq (st stSet : SystemState)
     rw [Except.ok.injEq] at hSet
     subst hSet
     unfold determineTargetCore SystemState.getTcb?
-    simp only [RHTable_getElem?_eq_get?, SystemState.rewriteObject_objects]
-    rw [RHTable_getElem?_insert st.objects tid.toObjId
+    simp only [SystemState.rewriteObject_objects]
+    rw [ObjectStore.getElem?_insert st.objects tid.toObjId
       (.tcb { tcb with cpuAffinity := affinity }) hInv tid.toObjId]
     simp only [beq_self_eq_true, if_pos]
     cases affinity <;> rfl

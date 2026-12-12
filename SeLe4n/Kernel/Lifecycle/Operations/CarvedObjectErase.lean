@@ -146,15 +146,15 @@ theorem withObjectErased_preserves_bookkeepingAgrees (st : SystemState) (id : Se
     intro k
     show (st.objects.erase id)[k]? = _
     split
-    · next e => subst e; exact RobinHood.RHTable.get_after_erase_eq _ _ hInv
-    · next e => exact RobinHood.RHTable.get_after_erase_ne _ _ _ (fun hb => e (eq_of_beq hb)) hInv hSz
+    · next e => subst e; exact ObjectStore.getElem?_erase_self _ _ hInv
+    · next e => exact ObjectStore.getElem?_erase_ne _ _ _ (fun hb => e (eq_of_beq hb)) hInv hSz
   have hI : (withObjectErased st id).objectIndex = st.objectIndex.filter (· != id) := by
     simp [withObjectErased]
   have hS : (withObjectErased st id).objectIndexSet = st.objectIndexSet.erase id := by
     simp [withObjectErased]
   have hT : (withObjectErased st id).lifecycle.objectTypes = st.lifecycle.objectTypes.erase id := by
     simp [withObjectErased]
-  refine ⟨⟨fun k => ?_, ?_, fun k => ?_, fun k => ?_, ?_⟩, ?_, ?_, ?_⟩
+  refine ⟨⟨fun k => ?_, ?_, fun k => ?_, fun k => ?_, ?_⟩, ?_, ?_, ?_, fun k hk => ?_⟩
   · rw [hI, hObj k, List.mem_filter, h.index k]
     by_cases e : id = k
     · subst e; simp
@@ -208,6 +208,7 @@ theorem withObjectErased_preserves_bookkeepingAgrees (st : SystemState) (id : Se
     unfold SystemState.idPoolsCounted at hC ⊢
     rw [hI, show (withObjectErased st id).idPools = returnObjId st.idPools id from rfl]
     omega
+  · rw [hI] at hk; exact h.indexBounded k (List.mem_filter.mp hk).1
 
 /-- WS-SX SX53.2 part 8: `asid`'s entry cleared in its pool object, out of
 line, so the state is handed over and the pool's array written in place
@@ -427,17 +428,17 @@ theorem retireCarvedObject_frame (st : SystemState) (id : SeLe4n.ObjId)
         rw [SystemState.withAsidEntry_objects_size, SystemState.withAsidEntry_objects_capacity]
         exact hSize
     have hSelf : (W.objects.erase id)[id]? = none :=
-      SeLe4n.Kernel.RobinHood.RHTable.get_after_erase_eq W.objects id hWI
+      ObjectStore.getElem?_erase_self W.objects id hWI
     simp only [hW]
-    refine ⟨SeLe4n.Kernel.RobinHood.RHTable.erase_preserves_invExt W.objects id hWI hWSize,
-      SeLe4n.Kernel.RobinHood.RHTable.erase_size_lt_capacity W.objects id hWSize,
+    refine ⟨ObjectStore.invExt_erase W.objects id hWI hWSize,
+      ObjectStore.erase_size_lt_capacity W.objects id hWSize,
       by first | rfl | trivial, fun oid => ?_, fun _ => hSelf⟩
     by_cases hK : oid = id
     · subst hK; exact Or.inr (Or.inl ⟨hAt, hSelf⟩)
     · have hNe : ¬(id == oid) = true := by
         intro h; exact hK (eq_of_beq h).symm
       have hE : (W.objects.erase id)[oid]? = W.objects[oid]? :=
-        SeLe4n.Kernel.RobinHood.RHTable.get_after_erase_ne W.objects id oid hNe hWI hWSize
+        ObjectStore.getElem?_erase_ne W.objects id oid hNe hWI hWSize
       rcases hWK oid with e | hp
       · exact Or.inl (hE.trans e)
       · exact Or.inr (Or.inr (hp.of_eq hE))
@@ -476,12 +477,12 @@ theorem retireCarvedObject_objects_ne (st : SystemState) (id oid : SeLe4n.ObjId)
     have hNe : ¬(id == oid) = true := fun h => hK (eq_of_beq h).symm
     cases hR : st.getVSpaceRoot? id with
     | none =>
-      left; exact SeLe4n.Kernel.RobinHood.RHTable.get_after_erase_ne st.objects id oid hNe hInv hSz
+      left; exact ObjectStore.getElem?_erase_ne st.objects id oid hNe hInv hSz
     | some root =>
       dsimp only
       have hE : ((st.withAsidEntry (releasedAsid st id root) 0).objects.erase id)[oid]? =
           (st.withAsidEntry (releasedAsid st id root) 0).objects[oid]? :=
-        SeLe4n.Kernel.RobinHood.RHTable.get_after_erase_ne _ id oid hNe
+        ObjectStore.getElem?_erase_ne _ id oid hNe
           (SystemState.withAsidEntry_objects_invExt _ _ hInv)
           (by rw [SystemState.withAsidEntry_objects_size,
             SystemState.withAsidEntry_objects_capacity]; exact hSz)
@@ -539,13 +540,13 @@ theorem retireCarvedObject_asidPoolAt? (st : SystemState) (id : SeLe4n.ObjId)
     by_cases e : o = id
     · subst e
       rw [show (W.objects.erase o)[o]? = none from
-        SeLe4n.Kernel.RobinHood.RHTable.get_after_erase_eq W.objects o hWI]
+        ObjectStore.getElem?_erase_self W.objects o hWI]
       cases hO : W.objects[o]? with
       | none => rfl
       | some v => cases v <;> first | rfl | exact absurd hO (hWid _)
     · have hNe : ¬(id == o) = true := fun h => e (eq_of_beq h).symm
       have hE : (W.objects.erase id)[o]? = W.objects[o]? :=
-        SeLe4n.Kernel.RobinHood.RHTable.get_after_erase_ne W.objects id o hNe hWI hWSize
+        ObjectStore.getElem?_erase_ne W.objects id o hNe hWI hWSize
       rw [hE]
   · have hR : st.getVSpaceRoot? id = none := by
       cases h : st.getVSpaceRoot? id with
